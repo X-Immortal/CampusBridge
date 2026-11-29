@@ -12,14 +12,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedDeque;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 事件记录器：内存环 + 数据库落盘双写。
  *
- * <p>数据库写失败不会影响业务（只记一次警告）：M1 的关键路径是「能演示、能解释」，
- * 而不是「表建好了才能跑」。M4 会把这里扩成正式事件表并加版本号血缘。</p>
+ * <p>数据库写失败不会阻断业务路径，但会累计失败次数并记录日志，便于观测和排查落盘异常。</p>
  */
 @Component
 public class EventRecorder {
@@ -32,7 +30,7 @@ public class EventRecorder {
     private final VersionInfo versionInfo;
     private final ConcurrentLinkedDeque<AiEvent> recent = new ConcurrentLinkedDeque<>();
     private final AtomicLong sequence = new AtomicLong();
-    private final AtomicBoolean persistWarningLogged = new AtomicBoolean();
+    private final AtomicLong persistFailureCount = new AtomicLong();
 
     public EventRecorder(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper, VersionInfo versionInfo) {
         this.jdbcTemplate = jdbcTemplate;
@@ -95,6 +93,10 @@ public class EventRecorder {
         return result;
     }
 
+    public long persistFailureCount() {
+        return persistFailureCount.get();
+    }
+
     private void persist(AiEvent event) {
         try {
             jdbcTemplate.update(
@@ -107,9 +109,9 @@ public class EventRecorder {
                     toJson(event.payload()),
                     java.sql.Timestamp.from(event.createdAt()));
         } catch (RuntimeException ex) {
-            if (persistWarningLogged.compareAndSet(false, true)) {
-                LOG.warn("事件落盘失败，已退回仅内存模式：{}", ex.getMessage());
-            }
+            long failures = persistFailureCount.incrementAndGet();
+            LOG.warn("事件落盘失败（累计 {} 次，type={}，traceId={}）：{}",
+                    failures, event.type(), event.traceId(), ex.getMessage());
         }
     }
 

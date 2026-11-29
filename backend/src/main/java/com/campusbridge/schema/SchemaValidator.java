@@ -22,7 +22,8 @@ import java.util.Set;
 public class SchemaValidator {
 
     public static final Set<String> ALLOWED_BLOCKS = Set.of("Text", "Field", "Choice", "Summary", "Progress");
-    public static final Set<String> ALLOWED_ACTIONS = Set.of("answer", "select", "confirm", "edit", "cancel", "retry", "open");
+    public static final Set<String> ALLOWED_ACTIONS = Set.of(
+            "answer", "select", "confirm", "edit", "cancel", "retry", "open");
     public static final Set<String> CARD_KINDS = Set.of("clarification", "comparison", "confirmation", "progress");
     public static final Set<String> PROGRESS_STATES = Set.of("done", "active", "pending", "failed");
 

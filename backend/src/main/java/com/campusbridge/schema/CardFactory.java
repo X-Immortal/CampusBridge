@@ -177,7 +177,9 @@ public class CardFactory {
             return "";
         }
         return switch (field) {
-            case DEADLINE -> value instanceof LocalDateTime dateTime ? DATE_TIME.format(dateTime) : String.valueOf(value);
+            case DEADLINE -> value instanceof LocalDateTime dateTime
+                    ? DATE_TIME.format(dateTime)
+                    : String.valueOf(value);
             case REWARD_TYPE -> switch (String.valueOf(value).toUpperCase()) {
                 case "CASH" -> "现金";
                 case "POINTS" -> "积分";
