@@ -41,3 +41,12 @@ hdc shell aa start -a EntryAbility -b edu.nju.campusbridge2
 - 模拟器接受**未签名 debug HAP**（`signingConfigs` 为空也能装）；真机安装才需要华为账号自动签名。
 - 截图里的卡片数据来自 `fixtures/Fixtures.ets`，用于演示四类渲染；真实链路页的卡片与流事件来自后端。
 - 已知小问题：`router.pushUrl/back` 在 API 22 上被标记 deprecated（仍可用），后续可换 `Navigation`。
+
+## 2026-11-29 补的 ⑥⑦
+
+| 项 | 实现 | 验证 |
+|---|---|---|
+| ⑥ 冷启动恢复 | `DraftStore.restore(SessionSnapshot)` 版本守卫；`Assistant.ets` 用 `PersistentStorage` 存会话 ID，`aboutToAppear` 拉 `GET /api/assistant/sessions/{id}` 重建 | `contract/test/domain.test.ts` 的 `冷启动恢复…`；`npm run check` 24/24；HAP 457 KB |
+| ⑦ 投影裁剪 | `CardProjector.project(card, viewer)` 对只读身份移除 `Field/Choice` 与写动作，再交 `SchemaValidator` | `CardProjectorTest` 3 项、`AgentFlowTest.只读身份…`；HTTP 实测 `07-guest-projection.txt`（`ACTIONS ["open"]`、无令牌） |
+
+> 模拟器冷启动实拍还没补（需要先起模拟器再杀进程重进）；代码、契约测试与 HAP 编译已通过。

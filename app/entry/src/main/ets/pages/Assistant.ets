@@ -19,8 +19,12 @@ import { StreamEvent } from '../transport/events';
 const DEFAULT_BASE = 'http://127.0.0.1:8081';
 const DEMO_GOAL = '我脚受伤了，今晚需要取三个快递，但不希望把宿舍号直接告诉陌生人';
 
+// 冷启动恢复用：只存会话 ID，不存令牌/卡片；页面重进时向服务端要稳定快照。
+PersistentStorage.persistProp('assistantSessionId', '');
+
 interface StartContext {
   requesterId: number;
+  traceId?: string;
 }
 
 interface StartBody {
@@ -161,8 +165,9 @@ struct Assistant {
   @State busy: boolean = false;
   @State statusText: string = '';
   @State errorText: string = '';
-  @State sessionId: string = '';
+  @StorageLink('assistantSessionId') sessionId: string = '';
   @State sessionState: string = '';
+  @State traceId: string = '';
   @State stepIndex: number = -1;
   @State hasCard: boolean = false;
   @State card: UiCard = emptyCard();
@@ -191,6 +196,7 @@ struct Assistant {
   private knownKeys: string[] = [];
   private knownValues: string[] = [];
   private responseCount: number = 0;
+  private restoreTried: boolean = false;
   private scroller: Scroller = new Scroller();
   private stepLabels: string[] = ['补全', '选方案', '确认', '建单'];
   private editFieldKeys: string[] = [
@@ -216,12 +222,78 @@ struct Assistant {
     return trimmed;
   }
 
+  private newTraceId(): string {
+    return 'app-' + String(Date.now()) + '-' + String(Math.floor(Math.random() * 1000000));
+  }
+
+  /** 同一个会话的所有请求共用一个 trace_id，服务端 /api/events 才能串起来。 */
+  private traceHeader(): string {
+    if (this.traceId.length === 0) {
+      this.traceId = this.newTraceId();
+    }
+    return this.traceId;
+  }
+
+  aboutToAppear(): void {
+    // 只恢复一次：从任务页返回助手页时不要覆盖用户当前正在填的卡。
+    if (!this.restoreTried && this.sessionId.length > 0) {
+      this.restoreTried = true;
+      this.restoreSession();
+    }
+  }
+
+  private async getJson(path: string): Promise<HttpResult> {
+    const request = http.createHttp();
+    try {
+      const response = await request.request(this.base() + path, {
+        method: http.RequestMethod.GET,
+        header: { 'X-Trace-Id': this.traceHeader() },
+        expectDataType: http.HttpDataType.STRING,
+        connectTimeout: 5000,
+        readTimeout: 15000
+      });
+      return { status: Number(response.responseCode), body: String(response.result) };
+    } finally {
+      request.destroy();
+    }
+  }
+
+  /** 冷启动：拿上次会话 ID 向服务端要稳定快照，再用同一套 applyResult 重建界面。 */
+  private async restoreSession(): Promise<void> {
+    this.busy = true;
+    this.statusText = '正在恢复上次会话…';
+    try {
+      const result = await this.getJson(
+        '/api/assistant/sessions/' + encodeURIComponent(this.sessionId));
+      if (result.status === 200) {
+        this.applyResult(result);
+        if (this.errorText.length === 0) {
+          this.statusText = '已恢复上次会话，可继续';
+        }
+      } else if (result.status === 404) {
+        this.sessionId = '';
+        this.stage = 'idle';
+        this.hasCard = false;
+        this.statusText = '上次会话已失效，请重新开始';
+      } else {
+        this.statusText = '恢复失败（HTTP ' + String(result.status) + '），可重新开始';
+      }
+    } catch (error) {
+      this.statusText = '恢复失败：' + String(error);
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private async postJson(path: string, payload: string): Promise<HttpResult> {
     const request = http.createHttp();
     try {
       const response = await request.request(this.base() + path, {
         method: http.RequestMethod.POST,
-        header: { 'Content-Type': 'application/json' },
+        header: {
+          'Content-Type': 'application/json',
+          'X-Trace-Id': this.traceHeader()
+        },
         extraData: payload,
         expectDataType: http.HttpDataType.STRING,
         connectTimeout: 10000,
@@ -243,6 +315,7 @@ struct Assistant {
         + encodeURIComponent(this.sessionId) + '&after=0';
       const response = await request.request(url, {
         method: http.RequestMethod.GET,
+        header: { 'X-Trace-Id': this.traceHeader() },
         expectDataType: http.HttpDataType.STRING,
         connectTimeout: 5000,
         readTimeout: 20000
@@ -278,8 +351,12 @@ struct Assistant {
     }
     this.busy = true;
     this.clearSession();
+    this.traceId = this.newTraceId();
     this.statusText = '正在理解这句话…（真模型 reasoning 一般 10–30 秒）';
-    const body: StartBody = { goal: goalText, context: { requesterId: 1 } };
+    const body: StartBody = {
+      goal: goalText,
+      context: { requesterId: 1, traceId: this.traceId }
+    };
     try {
       const result = await this.postJson('/api/assistant', JSON.stringify(body));
       this.applyResult(result);
@@ -484,6 +561,7 @@ struct Assistant {
   private applyResponse(response: AssistantResponse): void {
     this.responseCount += 1;
     this.sessionId = response.sessionId;
+    this.traceId = response.traceId;
     this.sessionState = response.state;
     this.taskId = response.taskId !== undefined && response.taskId !== null ? response.taskId : -1;
     this.errorText = '';
@@ -887,6 +965,7 @@ struct Assistant {
     this.violations = [];
     this.notesText = '';
     this.assumptionsText = '';
+    this.traceId = '';
     this.sessionId = '';
     this.sessionState = '';
     this.stepIndex = -1;

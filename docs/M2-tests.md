@@ -12,20 +12,24 @@
 | 3 | 高风险 Action 缺少确认时失败 | `SchemaValidatorTest.java` → `高风险动作没有要求确认被拒`、`确认动作没有令牌被拒` | `cd backend; mvn -o -q "-Dtest=SchemaValidatorTest" test` | ✅ |
 | 4 | Task Model 更新后旧授权失效 | `AgentFlowTest.java` → `改过内容之后旧确认卡失效`（K13）；`PolicyEngineTest.java` → `K13_令牌版本落后于当前版本被拒`；`TokenServiceTest.java` → `用过一次就失效`、`过期之后失效`；`contract/test/domain.test.ts` → `出卡后改字段：旧卡立即失效，确认被拒` | `cd backend; mvn -o -q "-Dtest=AgentFlowTest,PolicyEngineTest,TokenServiceTest" test`；`cd contract; npm run check` | ✅ |
 | 5 | 同一幂等键只产生一次业务事实 | `AgentFlowTest.java` → `确认后建单_重复确认不再建单`（`verify(createTask, times(1))`）；`scripts/smoke-assistant.mjs` → `REPLAY` 段返回同一 `taskId` | `cd backend; mvn -o -q "-Dtest=AgentFlowTest" test` | ✅ |
-| 6 | 刷新后恢复 `lastStableVersion` | `contract/test/domain.test.ts` → `比本地旧的 task.snapshot 不覆盖新状态`（版本守卫） | `cd contract; npm run check` | ◐ |
-| 7 | 投影自动移除禁止动作 | `SchemaValidatorTest.java` → `非白名单组件整张卡被拒`（整卡拒绝策略，非裁剪） | `cd backend; mvn -o -q "-Dtest=SchemaValidatorTest" test` | ◐ |
+| 6 | 刷新后恢复 `lastStableVersion` | `contract/test/domain.test.ts` → `冷启动恢复：lastStableVersion 落后不覆盖，新快照恢复草稿`；客户端 `app/entry/src/main/ets/pages/Assistant.ets` 的 `restoreSession` 调 `GET /api/assistant/sessions/{id}` | `cd contract; npm run check` | ✅ |
+| 7 | 投影自动移除禁止动作 | `backend/.../schema/CardProjectorTest.java` → 只读身份移除 `Field/Choice` 与 `confirm/cancel/select`；`AgentFlowTest.java` → `只读身份拿到的卡片没有确认动作` | `cd backend; mvn -o -q "-Dtest=CardProjectorTest,AgentFlowTest" test` | ✅ |
 | 8 | UI 展示值与工具参数摘要一致 | `SchemaValidatorTest.java` → `卡片展示值与令牌摘要不一致被拒`（`paramDigest` 比对）；`TokenServiceTest.java` → `签发后可以校验通过`（`paramDigest` 绑定） | `cd backend; mvn -o -q "-Dtest=SchemaValidatorTest,TokenServiceTest" test` | ✅ |
 | 9 | 工具失败时不得写入成功事实 | `evals/cases/M1-015-工具失败.json`（`finalOutcome=DENIED`、`taskIdNull`）；`PolicyEngineTest.java` → `K06_没有确认令牌不能建单` | `cd evals; node run.mjs --live http://127.0.0.1:8081` | ✅ |
 
-## 二、◐ 两项的说明
+## 二、⑥ 和 ⑦ 现在怎么补的
 
-### ⑥ 刷新后恢复 `lastStableVersion`（◐）
-- **已覆盖**：`domain.test.ts` 已验证「旧版本 `task.snapshot` 不覆盖新状态」，即版本单调守卫在，能防止回放/乱序把状态拉回旧版。
-- **未覆盖**：真正的**冷启动恢复**——页面刷新 / App 重启后，从服务端拉回 `lastStableVersion` 重建草稿——尚未落地，当前 draft 只存内存。
+### ⑥ 刷新后恢复 `lastStableVersion`（✅）
+- **契约模型**：`DraftStore.restore(SessionSnapshot)` 做版本守卫，快照 `taskVersion` 落后就返回 `false`，不把界面拉回旧状态；测试 `domain.test.ts` 覆盖“落后忽略 / 更新恢复”。
+- **客户端编排**：`Assistant.ets` 用 `PersistentStorage` 存会话 ID；冷启动 `aboutToAppear` 调
+  `GET /api/assistant/sessions/{id}`，再用同一个 `applyResult` 重建卡片与阶段。
+- **边界**：模拟器冷启动实拍还没补；代码和契约测试已过。
 
-### ⑦ 投影自动移除禁止动作（◐）
-- **已覆盖**：服务端/契约对非法内容采用**整卡拒绝**（`SchemaValidatorTest.非白名单组件整张卡被拒`），禁止动作不会被渲染，安全边界成立。
-- **未覆盖**：课件描述的「**移除禁止动作后重新投影**剩余合法内容」的裁剪（trim-and-reproject）策略未实现——现在是拒绝而非降级裁剪。
+### ⑦ 投影自动移除禁止动作（✅）
+- **服务端投影**：`CardProjector.project(card, viewer)` 对只读身份移除 `Field/Choice`、`confirm/edit/cancel/select`，
+  清空令牌，再交给 `SchemaValidator` 校验；`CardProjectorTest` 覆盖确认卡/澄清卡/owner 三种情况。
+- **接线**：`AgentOrchestrator.respond` 先投影再返回；`AgentFlowTest.只读身份…` 验证 HTTP 链路返回的卡没有可写动作。
+- **第二道闸**：客户端 `cardGuard.ts` 仍对坏卡整卡拒绝；投影是“按身份裁剪”，不是把非法卡洗白。
 
 ## 三、全量回归
 

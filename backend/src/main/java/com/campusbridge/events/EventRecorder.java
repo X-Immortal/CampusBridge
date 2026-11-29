@@ -84,6 +84,17 @@ public class EventRecorder {
         return result;
     }
 
+    /** 一个 trace_id 串起客户端请求 → Agent → 模型 → 工具。 */
+    public List<AiEvent> byTrace(String traceId) {
+        List<AiEvent> result = new ArrayList<>();
+        for (AiEvent event : recent) {
+            if (traceId == null || traceId.equals(event.traceId())) {
+                result.add(event);
+            }
+        }
+        return result;
+    }
+
     private void persist(AiEvent event) {
         try {
             jdbcTemplate.update(

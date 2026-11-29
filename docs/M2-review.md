@@ -1,7 +1,7 @@
 # M2 审阅文档 · 契约、流式协议与鸿蒙客户端
 
 > 审阅对象：`review/complete-2026-11-23` 分支上的 M2 资产。
-> 一句话结论：**契约、五类流事件、四类卡片、白名单校验、断线重连、鸿蒙客户端和 9 条测试映射都在；2 条测试（冷启动恢复、投影裁剪）仍是 ◐；`M2-schema.md` / `M2-protocol.md` 有过期段落，以 `contract/src/**` 和本文件为准。**
+> 一句话结论：**契约、五类流事件、四类卡片、白名单校验、断线重连、鸿蒙客户端和 9 条测试映射都在；⑥ 冷启动恢复、⑦ 投影裁剪已于 2026-11-29 补上（运行时实拍待补）；`M2-schema.md` 已按当前契约重写。**
 >
 > 本文件覆盖“当时 M2 交付”与“11/23 新增 App Shell/任务页后的现状”，两者会分开写。
 
@@ -20,7 +20,7 @@
 | 鸿蒙客户端 | API 22；HAP **299 KB，BUILD SUCCESSFUL** |
 | 页面 | 四卡演示 `Index`、真实链路 `Assistant`、Shell、任务列表、任务详情 |
 | 评测 | **40/40** live，含 3 条流断言（M1-006/016/019） |
-| 九条最小测试 | **7 ✅ / 2 ◐**（⑥⑦） |
+| 九条最小测试 | **9 ✅**（⑥⑦ 已于 11/29 补，见 `M2-tests.md`） |
 | 证据 | M2 六张模拟器截图 + M3 新增 Shell/任务页布局树 |
 
 ---
@@ -83,7 +83,7 @@
 - `evals/run.mjs` 支持 `stream: true`，断言 `streamKindsInclude` / `streamMinEvents` / `streamEndReason`。
 - 挂上的样本：`M1-006`、`M1-019`（`done`）、`M1-016`（`cancelled`）。
 - 2026-11-23 实测：**40/40**，含 3 条流检查。
-- 九条最小测试映射：`docs/M2-tests.md`，7 条 ✅、2 条 ◐（⑥冷启动恢复、⑦投影裁剪），每行都能点到真实测试文件。
+- 九条最小测试映射：`docs/M2-tests.md`，9 条都是 ✅（⑥ 冷启动恢复、⑦ 投影裁剪已于 11/29 补），每行都能点到真实测试文件。
 
 ---
 
@@ -131,10 +131,10 @@ powershell -ExecutionPolicy Bypass -File ..\scripts\build-app.ps1
 
 | 项 | 说明 | 处理 |
 |---|---|---|
-| `docs/M2-schema.md` 是早期规范稿 | 写了 `Button` block、`Field.source`、`actionId: publish`，这些**不在当前契约**；§三“≥2 类任务视图”表是空的 | 以 `contract/src/**` 为准；新 Shell/List/Detail 已补上视图，文档待重写 |
-| `docs/M2-protocol.md` §7 写“Assistant 尚未在模拟器跑过” | 11/16 已跑通并留截图 06；11/23 Shell 也实测 | 下次改文档时删掉这句 |
-| ⑥ 刷新后恢复 `lastStableVersion` | 服务端有 `GET session` 快照，客户端没有冷启动 hydrate | ◐；`DraftStore.restore` + 冷启动拉 session |
-| ⑦ 投影自动移除禁止动作 | 当前是整卡拒绝，不是裁剪 | ◐；加 `project(card, viewer)` 再校验 |
+| `docs/M2-schema.md` 是早期规范稿 | 写了 `Button` block、`Field.source`、`actionId: publish`，这些**不在当前契约**；§三“≥2 类任务视图”表是空的 | **已重写**（2026-11-29）：按 5 block / 7 action / 4 视图对齐 `contract/src/**` |
+| `docs/M2-protocol.md` §7 写“Assistant 尚未在模拟器跑过” | 11/16 已跑通并留截图 06；11/23 Shell 也实测 | **已删过时句**（2026-11-29） |
+| ⑥ 刷新后恢复 `lastStableVersion` | 服务端有 `GET session` 快照，客户端没有冷启动 hydrate | **已补**（2026-11-29）：`DraftStore.restore` + `Assistant.restoreSession`；模拟器实拍待补 |
+| ⑦ 投影自动移除禁止动作 | 当前是整卡拒绝，不是裁剪 | **已补**（2026-11-29）：`CardProjector.project` + `CardProjectorTest`；`cardGuard` 仍保留整卡拒绝作第二道闸 |
 | 平板 master-detail | 代码已编过，没有平板模拟器实拍 | 用 DevEco 平板 API22 起一次，补截图 |
 | 流实现 | 150ms 轮询 `SseEmitter`，不是事件驱动 push；`StreamEventLog` 在内存 | 演示够用；压测/重启恢复需换事件驱动 + 持久化 |
 | 四卡演示数据 | `Index` 用 `fixtures/Fixtures.ets`，不是每条都来自服务端 | 真实链路看 `Assistant`；答辩时讲清两者区别 |

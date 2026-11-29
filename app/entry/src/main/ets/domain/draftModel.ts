@@ -39,6 +39,18 @@ export interface TaskDraft {
   tokenExpiresAt?: string;
 }
 
+/** 服务端 GET /api/assistant/sessions/{id} 能提供的稳定快照（冷启动恢复用） */
+export interface SessionSnapshot {
+  sessionId: string;
+  state: DraftPhase;
+  taskVersion: number;
+  taskId?: number;
+  taskStatus?: TaskStatus;
+  cardVersion?: number;
+  tokenExpiresAt?: string;
+  fields: DraftFieldValue[];
+}
+
 /** 拒绝原因码；客户端据此显示「这张卡过期了，已按最新内容重出」 */
 export type ConfirmCode =
   | 'OK'
@@ -68,6 +80,37 @@ export class DraftStore {
 
   get draft(): TaskDraft {
     return this.current;
+  }
+
+  /**
+   * 冷启动恢复：用服务端快照补本地草稿。
+   *
+   * <p>只接受不比本地旧的快照（`lastStableVersion` 语义）：服务端 taskVersion 落后时
+   * 宁可继续用本地草稿，也不把界面拉回旧状态。返回 false 表示这次快照被忽略。</p>
+   */
+  restore(snapshot: SessionSnapshot): boolean {
+    if (snapshot === undefined || snapshot === null) {
+      return false;
+    }
+    if (snapshot.sessionId.length > 0 && snapshot.sessionId !== this.current.sessionId) {
+      return false;
+    }
+    if (snapshot.taskVersion < this.current.version) {
+      return false;
+    }
+    const fields: DraftFieldValue[] = [];
+    for (let i = 0; i < snapshot.fields.length; i++) {
+      const item = snapshot.fields[i];
+      fields.push({ field: item.field, value: item.value, source: item.source });
+    }
+    this.current.version = snapshot.taskVersion;
+    this.current.phase = snapshot.state;
+    this.current.fields = fields;
+    this.current.taskId = snapshot.taskId;
+    this.current.taskStatus = snapshot.taskStatus;
+    this.current.cardVersion = snapshot.cardVersion;
+    this.current.tokenExpiresAt = snapshot.tokenExpiresAt;
+    return true;
   }
 
   /** 草稿有没有这个字段（用于「还缺什么」） */

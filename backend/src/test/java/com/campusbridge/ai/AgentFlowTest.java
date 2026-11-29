@@ -176,6 +176,16 @@ class AgentFlowTest {
         assertThat(second.notes()).anyMatch(n -> n.contains("我记得你之前说过"));
     }
 
+    @Test
+    void 只读身份拿到的卡片没有确认动作() {
+        AssistantResponse start = orchestrator.start(new StartRequest(
+                "今晚九点去北门菜鸟驿站帮我取3个快递，预算8元", Map.of("viewer", "guest")));
+        assertThat(start.card().kind()).isEqualTo("comparison");
+        assertThat(start.card().actions()).extracting("actionId").containsExactly("open");
+        assertThat(start.card().blocks())
+                .noneMatch(block -> "Field".equals(block.type()) || "Choice".equals(block.type()));
+    }
+
     private AssistantResponse answerAllRounds(AssistantResponse start) {
         AssistantResponse current = start;
         for (int round = 0; round < 4 && "clarification".equals(current.card().kind()); round++) {

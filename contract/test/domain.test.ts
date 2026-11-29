@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DraftStore } from '../../app/entry/src/main/ets/domain/draftModel.ts';
+import type { SessionSnapshot } from '../../app/entry/src/main/ets/domain/draftModel.ts';
 
 const FUTURE = '2026-11-16T10:05:00.000Z';
 const NOW = '2026-11-16T10:00:00.000Z';
@@ -119,4 +120,37 @@ test('取消后确认不再可能', () => {
 
   assert.equal(store.draft.phase, 'CANCELLED');
   assert.equal(store.confirm('token-abc', NOW).code, 'K13_WRONG_PHASE');
+});
+
+test('冷启动恢复：lastStableVersion 落后不覆盖，新快照恢复草稿', () => {
+  const store = new DraftStore('s-domain-9');
+  store.setUserField('goal', '取快递');
+  store.setUserField('rewardAmount', '8');
+
+  const stale: SessionSnapshot = {
+    sessionId: 's-domain-9',
+    state: 'PROPOSING',
+    taskVersion: 2,
+    fields: [{ field: 'goal', value: '旧目标', source: 'USER' }]
+  };
+  assert.equal(store.restore(stale), false);
+  assert.equal(store.draft.version, 3);
+  assert.equal(store.getField('goal')?.value, '取快递');
+
+  const fresh: SessionSnapshot = {
+    sessionId: 's-domain-9',
+    state: 'AWAITING_CONFIRMATION',
+    taskVersion: 4,
+    cardVersion: 4,
+    tokenExpiresAt: FUTURE,
+    fields: [
+      { field: 'goal', value: '取快递', source: 'USER' },
+      { field: 'rewardAmount', value: '8', source: 'USER' }
+    ]
+  };
+  assert.equal(store.restore(fresh), true);
+  assert.equal(store.draft.phase, 'AWAITING_CONFIRMATION');
+  assert.equal(store.draft.version, 4);
+  assert.equal(store.draft.cardVersion, 4);
+  assert.equal(store.getField('rewardAmount')?.value, '8');
 });
