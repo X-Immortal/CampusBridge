@@ -1,11 +1,16 @@
 package com.campusbridge.ai;
 
 import com.campusbridge.agent.AgentSession;
+import com.campusbridge.agent.AssistantException;
 import com.campusbridge.agent.SessionStore;
+import com.campusbridge.common.CurrentUserResolver;
+import com.campusbridge.controller.StreamController;
 import com.campusbridge.events.StreamEventLog;
 import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.pojo.User;
 import com.campusbridge.utils.JwtUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,17 +18,22 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -135,6 +145,61 @@ class StreamControllerIntegrationTest {
                         .param("sessionId", "s-not-exists"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("SESSION_NOT_FOUND"));
+    }
+
+    @Test
+    void boundedPoolRejectsOverflowAndDisconnectCallbackStopsPolling() throws Exception {
+        String s1 = "s-pool-1-" + UUID.randomUUID();
+        String s2 = "s-pool-2-" + UUID.randomUUID();
+        sessions.save(new AgentSession(s1, "tr-pool-1", 1L, Instant.now()));
+        sessions.save(new AgentSession(s2, "tr-pool-2", 1L, Instant.now()));
+
+        CurrentUserResolver resolver = mock(CurrentUserResolver.class);
+        HttpServletRequest req = new MockHttpServletRequest();
+        when(resolver.requireCurrentUserId(req)).thenReturn(1L);
+
+        AtomicReference<Runnable> completionCallback = new AtomicReference<>();
+        StreamController controller = new StreamController(
+                events, sessions, resolver, new ObjectMapper(), 1) {
+            @Override
+            protected SseEmitter createEmitter(long timeoutMs) {
+                return new SseEmitter(timeoutMs) {
+                    @Override
+                    public synchronized void onCompletion(Runnable callback) {
+                        completionCallback.compareAndSet(null, callback);
+                        super.onCompletion(callback);
+                    }
+                };
+            }
+        };
+
+        try {
+            controller.stream(req, s1, 0L);
+            long deadline = System.currentTimeMillis() + 2_000L;
+            while (controller.activeStreamCount() == 0 && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10L);
+            }
+            assertThat(controller.activeStreamCount()).isEqualTo(1);
+
+            assertThatThrownBy(() -> controller.stream(req, s2, 0L))
+                    .isInstanceOf(AssistantException.class)
+                    .satisfies(ex -> {
+                        AssistantException ae = (AssistantException) ex;
+                        assertThat(ae.status()).isEqualTo(503);
+                        assertThat(ae.code()).isEqualTo("STREAM_BUSY");
+                    });
+
+            assertThat(completionCallback.get()).isNotNull();
+            completionCallback.get().run();
+
+            deadline = System.currentTimeMillis() + 2_000L;
+            while (controller.activeStreamCount() > 0 && System.currentTimeMillis() < deadline) {
+                Thread.sleep(20L);
+            }
+            assertThat(controller.activeStreamCount()).isZero();
+        } finally {
+            controller.shutdown();
+        }
     }
 
     private static User activeUser(Long id, String username) {

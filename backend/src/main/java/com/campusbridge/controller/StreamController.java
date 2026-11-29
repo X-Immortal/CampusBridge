@@ -7,7 +7,9 @@ import com.campusbridge.common.CurrentUserResolver;
 import com.campusbridge.events.StreamEvent;
 import com.campusbridge.events.StreamEventLog;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,8 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 只推送通道：{@code GET /api/stream?sessionId=&after=}。
@@ -31,29 +37,59 @@ import java.util.concurrent.Executors;
 public class StreamController {
 
     private static final long CONNECTION_TIMEOUT_MS = 120_000L;
+    private static final long INITIAL_DELAY_MS = 25L;
     private static final long POLL_INTERVAL_MS = 150L;
     private static final long IDLE_HEARTBEAT_MS = 15_000L;
-
-    private static final ExecutorService PUMP = Executors.newCachedThreadPool(runnable -> {
-        Thread thread = new Thread(runnable, "campusbridge-sse");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private static final int DEFAULT_MAX_POOL_SIZE = 64;
+    private static final long KEEP_ALIVE_SECONDS = 60L;
 
     private final StreamEventLog events;
     private final SessionStore sessions;
     private final CurrentUserResolver currentUser;
     private final ObjectMapper objectMapper;
+    private final ThreadPoolExecutor pumpExecutor;
 
+    @Autowired
     public StreamController(
             StreamEventLog events,
             SessionStore sessions,
             CurrentUserResolver currentUser,
             ObjectMapper objectMapper) {
+        this(events, sessions, currentUser, objectMapper, DEFAULT_MAX_POOL_SIZE);
+    }
+
+    public StreamController(
+            StreamEventLog events,
+            SessionStore sessions,
+            CurrentUserResolver currentUser,
+            ObjectMapper objectMapper,
+            int maxConcurrentStreams) {
         this.events = events;
         this.sessions = sessions;
         this.currentUser = currentUser;
         this.objectMapper = objectMapper;
+        int maxPool = Math.max(1, maxConcurrentStreams);
+        AtomicInteger threadSeq = new AtomicInteger();
+        this.pumpExecutor = new ThreadPoolExecutor(
+                0,
+                maxPool,
+                KEEP_ALIVE_SECONDS,
+                TimeUnit.SECONDS,
+                new SynchronousQueue<>(),
+                runnable -> {
+                    Thread thread = new Thread(runnable, "campusbridge-sse-" + threadSeq.incrementAndGet());
+                    thread.setDaemon(true);
+                    return thread;
+                });
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        pumpExecutor.shutdownNow();
+    }
+
+    public int activeStreamCount() {
+        return pumpExecutor.getActiveCount();
     }
 
     @GetMapping(value = "/api/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -66,21 +102,42 @@ public class StreamController {
         if (!actorId.equals(session.requesterId())) {
             throw new AssistantException(403, "SESSION_FORBIDDEN", "无权操作他人会话");
         }
-        SseEmitter emitter = new SseEmitter(CONNECTION_TIMEOUT_MS);
-        PUMP.execute(() -> pump(sessionId, after, emitter));
+        SseEmitter emitter = createEmitter(CONNECTION_TIMEOUT_MS);
+        AtomicBoolean closed = new AtomicBoolean(false);
+        emitter.onCompletion(() -> closed.set(true));
+        emitter.onTimeout(() -> {
+            closed.set(true);
+            emitter.complete();
+        });
+        emitter.onError(ex -> closed.set(true));
+        try {
+            pumpExecutor.execute(() -> pump(sessionId, after, emitter, closed));
+        } catch (RejectedExecutionException full) {
+            closed.set(true);
+            throw new AssistantException(503, "STREAM_BUSY", "当前流式连接已满，请稍后重试");
+        }
         return emitter;
     }
 
-    private void pump(String sessionId, long after, SseEmitter emitter) {
+    protected SseEmitter createEmitter(long timeoutMs) {
+        return new SseEmitter(timeoutMs);
+    }
+
+    private void pump(String sessionId, long after, SseEmitter emitter, AtomicBoolean closed) {
         long cursor = Math.max(after, 0L);
         long startedAt = System.currentTimeMillis();
         long lastWriteAt = startedAt;
 
         try {
-            while (System.currentTimeMillis() - startedAt < CONNECTION_TIMEOUT_MS) {
+            // 让出极短窗口以便 Servlet 过滤器链完成响应头写入，再开始异步推送
+            Thread.sleep(INITIAL_DELAY_MS);
+            while (!closed.get() && System.currentTimeMillis() - startedAt < CONNECTION_TIMEOUT_MS) {
                 List<StreamEvent> batch = events.after(sessionId, cursor);
                 if (!batch.isEmpty()) {
                     for (StreamEvent event : batch) {
+                        if (closed.get()) {
+                            return;
+                        }
                         String json = objectMapper.writeValueAsString(event);
                         emitter.send(SseEmitter.event()
                                 .id(String.valueOf(event.sequence()))
@@ -89,6 +146,7 @@ public class StreamController {
                         cursor = event.sequence();
                         lastWriteAt = System.currentTimeMillis();
                         if ("stream.end".equals(event.kind())) {
+                            closed.set(true);
                             emitter.complete();
                             return;
                         }
@@ -99,12 +157,17 @@ public class StreamController {
                 }
                 Thread.sleep(POLL_INTERVAL_MS);
             }
-            emitter.complete();
+            if (closed.compareAndSet(false, true)) {
+                emitter.complete();
+            }
         } catch (InterruptedException interrupted) {
+            closed.set(true);
             Thread.currentThread().interrupt();
             emitter.complete();
         } catch (Exception error) {
-            emitter.completeWithError(error);
+            if (closed.compareAndSet(false, true)) {
+                emitter.completeWithError(error);
+            }
         }
     }
 }
