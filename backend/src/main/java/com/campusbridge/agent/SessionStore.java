@@ -23,6 +23,14 @@ public class SessionStore {
         return session;
     }
 
+    public boolean isOwnedBy(String sessionId, Long actorId) {
+        if (sessionId == null || sessionId.isBlank() || actorId == null) {
+            return false;
+        }
+        AgentSession session = sessions.get(sessionId);
+        return session != null && actorId.equals(session.requesterId());
+    }
+
     public int size() {
         return sessions.size();
     }

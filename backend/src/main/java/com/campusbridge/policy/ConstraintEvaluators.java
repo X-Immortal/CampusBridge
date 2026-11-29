@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * 所有确定性约束的唯一实现处。本体 JSON 里的 {@code evaluator} 字段必须在这里找得到，
@@ -23,6 +24,12 @@ import java.util.Set;
  */
 @Component
 public class ConstraintEvaluators {
+
+    private static final Pattern BUILDING_ROOM_PATTERN = Pattern.compile(
+            "(楼|栋|宿舍|寝室)\\s*(?:\\d{1,2}\\s*-\\s*|-)?\\d{2,4}"
+                    + "(?!\\s*(?:[:：点时分元块钱件个份米号层楼]))\\s*(?:室|寝室|寝|房间)?");
+    private static final Pattern SUFFIX_ROOM_PATTERN = Pattern.compile(
+            "(?:\\d{1,2}\\s*-\\s*)?\\d{2,4}\\s*(?:室|寝室|寝|房间)");
 
     private final Map<String, ConstraintEvaluator> registry;
 
@@ -157,14 +164,21 @@ public class ConstraintEvaluators {
 
     // ---- K07 -----------------------------------------------------------------
     private List<String> privacyDorm(EvalContext ctx) {
-        String location = ctx.draft().text(DraftField.LOCATION);
-        if (!hasPreciseRoom(location)) {
-            return List.of();
-        }
         if (Boolean.TRUE.equals(ctx.draft().flag(DraftField.SHARE_DORM_ROOM))) {
             return List.of();
         }
-        return List.of("地点里出现了具体宿舍号（" + location + "），但用户没有同意共享精确位置");
+        List<String> violations = new ArrayList<>();
+        checkPreciseRoom(ctx.draft(), DraftField.LOCATION, violations);
+        checkPreciseRoom(ctx.draft(), DraftField.DELIVERY_LOCATION, violations);
+        checkPreciseRoom(ctx.draft(), DraftField.TITLE, violations);
+        return violations;
+    }
+
+    private static void checkPreciseRoom(TaskDraft draft, DraftField field, List<String> violations) {
+        String value = draft.text(field);
+        if (hasPreciseRoom(value)) {
+            violations.add(field.label() + "里出现了具体宿舍号（" + value + "），但用户没有同意共享精确位置");
+        }
     }
 
     // ---- K08 -----------------------------------------------------------------
@@ -268,12 +282,22 @@ public class ConstraintEvaluators {
 
     // ---- helpers -------------------------------------------------------------
 
-    private static boolean hasPreciseRoom(String location) {
-        if (isBlank(location)) {
+    public static boolean hasPreciseRoom(String text) {
+        if (isBlank(text)) {
             return false;
         }
         // 「5 号楼 502」「502 室」「3 号宿舍楼 4-201」算精确位置；「5 号楼附近」不算。
-        return location.matches(".*(?:(?:楼|宿舍|寝室)\\s*-?\\d{2,4}|\\d{2,4}\\s*(?:室|寝)).*");
+        return BUILDING_ROOM_PATTERN.matcher(text).find()
+                || SUFFIX_ROOM_PATTERN.matcher(text).find();
+    }
+
+    public static String redactPreciseRoom(String text) {
+        if (isBlank(text)) {
+            return text == null ? "" : text;
+        }
+        String redacted = BUILDING_ROOM_PATTERN.matcher(text).replaceAll("$1");
+        redacted = SUFFIX_ROOM_PATTERN.matcher(redacted).replaceAll("");
+        return redacted.replaceAll("[ \\t]{2,}", " ").trim();
     }
 
     private static boolean isLate(LocalDateTime time, String from, String to) {

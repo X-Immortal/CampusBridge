@@ -92,6 +92,21 @@ class PolicyEngineTest {
     }
 
     @Test
+    void K07_送达地点或标题出现精确宿舍号且未授权时被拒() {
+        TaskDraft deliveryDraft = AiFixture.completeDraft();
+        deliveryDraft.put(DraftField.DELIVERY_LOCATION, "3 号宿舍楼 4-201", TaskDraft.Source.USER);
+        deliveryDraft.put(DraftField.RISK_DISCLOSURE_CONFIRMED, true, TaskDraft.Source.USER);
+        assertThat(ruleIds(confirm(deliveryDraft, "idem-1", true))).contains("K07");
+
+        TaskDraft titleDraft = AiFixture.completeDraft();
+        titleDraft.put(DraftField.TITLE, "送到5号楼502室取快递", TaskDraft.Source.USER);
+        assertThat(ruleIds(confirm(titleDraft, "idem-1", true))).contains("K07");
+
+        deliveryDraft.put(DraftField.SHARE_DORM_ROOM, true, TaskDraft.Source.USER);
+        assertThat(ruleIds(confirm(deliveryDraft, "idem-1", true))).doesNotContain("K07");
+    }
+
+    @Test
     void K08_缺幂等键被拒() {
         TaskDraft draft = AiFixture.completeDraft();
         assertThat(ruleIds(confirm(draft, null, true))).contains("K08");

@@ -2,7 +2,7 @@
 -- 真实环境下由注册 + 认证流程产生，这里只是让 M1 的现场演示不依赖外部服务。
 
 INSERT INTO users (username, password_hash, email, role, enabled)
-VALUES ('demo_student', 'not-a-real-hash', 'demo@example.edu.cn', 'USER', 1);
+VALUES ('demo_student', '$2a$10$9np3w/XWv3K9KeiE9Spm4.OfH4S92EGN8A3jhOIetisF8QD5YOSeC', 'demo@example.edu.cn', 'USER', 1);
 
 INSERT INTO user_profiles (user_id, nickname, campus, college)
 VALUES (1, '演示同学', '主校区', '软件工程学院');

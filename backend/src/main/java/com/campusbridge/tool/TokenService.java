@@ -31,7 +31,8 @@ public class TokenService {
     private final byte[] secret;
     private final int ttlSeconds;
     private final Map<String, ConfirmToken> issued = new ConcurrentHashMap<>();
-    private final Set<String> used = ConcurrentHashMap.newKeySet();
+    private final Map<String, ConfirmToken> used = new ConcurrentHashMap<>();
+    private final Set<String> revoked = ConcurrentHashMap.newKeySet();
 
     public TokenService(AiProperties properties, Clock clock) {
         this.clock = clock;
@@ -54,24 +55,49 @@ public class TokenService {
         return token;
     }
 
+    /** 严格校验：令牌必须存在、未撤销、未消费、未过期且签名有效（用于首次执行副作用动作）。 */
     public TokenCheck verify(String value) {
         if (value == null || value.isBlank()) {
             return TokenCheck.fail("缺少确认令牌");
+        }
+        if (revoked.contains(value)) {
+            return TokenCheck.fail("确认卡已作废（会话已取消或已重新生成确认卡）");
+        }
+        if (used.containsKey(value)) {
+            return TokenCheck.fail("这张确认卡已经用过了");
         }
         ConfirmToken token = issued.get(value);
         if (token == null) {
             return TokenCheck.fail("令牌不存在（可能已使用、已过期，或服务器重启过）");
         }
-        if (used.contains(value)) {
-            return TokenCheck.fail("这张确认卡已经用过了");
-        }
         if (Instant.now(clock).isAfter(token.expiresAt())) {
             return TokenCheck.fail("确认卡已过期（有效期 " + ttlSeconds + " 秒）");
         }
-        String expected = sign(signingInput(token.sessionId(), token.action(), token.taskVersion(),
-                token.paramDigest(), token.nonce(), token.expiresAt()));
-        if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
-                value.substring(value.lastIndexOf('.') + 1).getBytes(StandardCharsets.UTF_8))) {
+        if (!hasValidSignature(value, token)) {
+            return TokenCheck.fail("令牌签名不对，可能被改过");
+        }
+        return TokenCheck.pass(token);
+    }
+
+    /**
+     * 校验令牌签名与归属元数据（允许已消费令牌通过，仅用于同会话同键幂等重放识别）。
+     * 已撤销、篡改或未知令牌一律拒绝。
+     */
+    public TokenCheck verifySignature(String value) {
+        if (value == null || value.isBlank()) {
+            return TokenCheck.fail("缺少确认令牌");
+        }
+        if (revoked.contains(value)) {
+            return TokenCheck.fail("确认卡已作废（会话已取消或已重新生成确认卡）");
+        }
+        ConfirmToken token = issued.get(value);
+        if (token == null) {
+            token = used.get(value);
+        }
+        if (token == null) {
+            return TokenCheck.fail("令牌不存在（可能已使用、已过期，或服务器重启过）");
+        }
+        if (!hasValidSignature(value, token)) {
             return TokenCheck.fail("令牌签名不对，可能被改过");
         }
         return TokenCheck.pass(token);
@@ -81,12 +107,37 @@ public class TokenService {
     public void consume(String value) {
         ConfirmToken removed = issued.remove(value);
         if (removed != null) {
-            used.add(value);
+            used.put(value, removed);
         }
+    }
+
+    /** 撤销某会话尚未消费的全部确认令牌（用于取消会话或重新签发新确认卡）。 */
+    public void revokeSession(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        issued.entrySet().removeIf(entry -> {
+            if (sessionId.equals(entry.getValue().sessionId())) {
+                revoked.add(entry.getKey());
+                return true;
+            }
+            return false;
+        });
     }
 
     public int issuedCount() {
         return issued.size();
+    }
+
+    private boolean hasValidSignature(String value, ConfirmToken token) {
+        int lastDot = value.lastIndexOf('.');
+        if (lastDot < 0 || lastDot + 1 >= value.length()) {
+            return false;
+        }
+        String expected = sign(signingInput(token.sessionId(), token.action(), token.taskVersion(),
+                token.paramDigest(), token.nonce(), token.expiresAt()));
+        return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                value.substring(lastDot + 1).getBytes(StandardCharsets.UTF_8));
     }
 
     private String signingInput(String sessionId, String action, int taskVersion,

@@ -4,20 +4,68 @@
 // 评审现场 `node evals/load/run-load.mjs` 就能跑，不需要 npm install。
 
 const JSON_HEADERS = { 'content-type': 'application/json', accept: 'application/json' };
+const tokenCache = new Map();
+
+function hasAuthorizationHeader(headers = {}) {
+  return Object.keys(headers).some((key) => key.toLowerCase() === 'authorization');
+}
+
+export async function getAuthToken(base, options = {}) {
+  if (options.token) {
+    return String(options.token).trim();
+  }
+  const envToken = process.env.EVAL_TOKEN || process.env.CAMPUSBRIDGE_TOKEN;
+  if (envToken && envToken.trim()) {
+    return envToken.trim();
+  }
+  const origin = new URL(base).origin;
+  if (!tokenCache.has(origin)) {
+    const loginPromise = (async () => {
+      const username = process.env.EVAL_USERNAME || 'demo_student';
+      const password = process.env.EVAL_PASSWORD || 'password';
+      const response = await fetch(new URL('/api/v1/auth/login', origin), {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ username, password })
+      });
+      const text = await response.text();
+      let parsed = null;
+      try {
+        parsed = text ? JSON.parse(text) : null;
+      } catch {
+        parsed = null;
+      }
+      const token = parsed?.data?.token ?? parsed?.token ?? null;
+      if (!response.ok || !token) {
+        throw new Error(`POST /api/v1/auth/login 返回 HTTP ${response.status}: ${text.slice(0, 200)}`);
+      }
+      return token;
+    })();
+    tokenCache.set(origin, loginPromise);
+    loginPromise.catch(() => tokenCache.delete(origin));
+  }
+  return tokenCache.get(origin);
+}
 
 export async function requestJson(base, path, options = {}) {
   const {
     method = 'GET',
     body,
     headers = {},
-    timeoutMs = 60000
+    timeoutMs = 60000,
+    auth = true
   } = options;
+  const mergedHeaders = { ...JSON_HEADERS, ...headers };
+  if (auth && !String(path).startsWith('/api/v1/auth/') && !hasAuthorizationHeader(mergedHeaders)) {
+    const token = await getAuthToken(base, options);
+    mergedHeaders.authorization = `Bearer ${token}`;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(new URL(path, base), {
       method,
-      headers: { ...JSON_HEADERS, ...headers },
+      headers: mergedHeaders,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal
     });
@@ -187,8 +235,15 @@ export async function readSse(base, sessionId, options = {}) {
   const {
     after = 0,
     abortAfterFrames = Number.POSITIVE_INFINITY,
-    timeoutMs = 30000
+    timeoutMs = 30000,
+    headers = {},
+    auth = true
   } = options;
+  const mergedHeaders = { accept: 'text/event-stream', ...headers };
+  if (auth && !hasAuthorizationHeader(mergedHeaders)) {
+    const token = await getAuthToken(base, options);
+    mergedHeaders.authorization = `Bearer ${token}`;
+  }
   const url = new URL(
     `/api/stream?sessionId=${encodeURIComponent(sessionId)}&after=${after}`, base);
   const controller = new AbortController();
@@ -199,7 +254,7 @@ export async function readSse(base, sessionId, options = {}) {
   let response;
   try {
     response = await fetch(url, {
-      headers: { accept: 'text/event-stream' },
+      headers: mergedHeaders,
       signal: controller.signal
     });
     if (!response.ok) {

@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -19,6 +20,7 @@ public final class TaskDraft {
 
     private final Map<String, Object> slots = new LinkedHashMap<>();
     private final Map<String, Source> sources = new LinkedHashMap<>();
+    private final Set<String> answeredFields = new LinkedHashSet<>();
     private int version = 1;
 
     public void put(DraftField field, Object value, Source source) {
@@ -51,6 +53,13 @@ public final class TaskDraft {
     /** 用户回答覆盖旧值；即使值相同也升版本，因为「确认过的内容」变了。 */
     public void answer(DraftField field, Object value) {
         put(field, value, Source.USER);
+        if (field != null && has(field)) {
+            answeredFields.add(field.key());
+        }
+    }
+
+    public boolean hasAnswered(DraftField field) {
+        return field != null && answeredFields.contains(field.key());
     }
 
     public boolean has(DraftField field) {

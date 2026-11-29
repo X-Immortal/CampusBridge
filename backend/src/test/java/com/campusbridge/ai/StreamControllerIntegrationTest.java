@@ -1,25 +1,37 @@
 package com.campusbridge.ai;
 
+import com.campusbridge.agent.AgentSession;
+import com.campusbridge.agent.SessionStore;
 import com.campusbridge.events.StreamEventLog;
+import com.campusbridge.mapper.UserMapper;
+import com.campusbridge.pojo.User;
+import com.campusbridge.utils.JwtUtil;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * GET /api/stream 的契约测试：只推 StreamEvent 信封、after 游标生效、stream.end 后收尾。
+ * GET /api/stream 的契约测试：鉴权与归属校验、只推 StreamEvent 信封、after 游标生效、stream.end 后收尾。
  * 不碰业务表，事件直接塞进 StreamEventLog。
  */
 @SpringBootTest
@@ -33,14 +45,36 @@ class StreamControllerIntegrationTest {
     @Autowired
     private StreamEventLog events;
 
+    @Autowired
+    private SessionStore sessions;
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @MockitoBean
+    private UserMapper userMapper;
+
+    private String ownerAuth;
+    private String otherAuth;
+
+    @BeforeEach
+    void setUpUsers() {
+        when(userMapper.selectById(1L)).thenReturn(activeUser(1L, "stream_owner"));
+        when(userMapper.selectById(2L)).thenReturn(activeUser(2L, "stream_other"));
+        ownerAuth = "Bearer " + jwtUtil.generateToken(1L, "USER");
+        otherAuth = "Bearer " + jwtUtil.generateToken(2L, "USER");
+    }
+
     @Test
     void replaysRecordedFramesAndClosesOnStreamEnd() throws Exception {
         String sessionId = "s-stream-" + UUID.randomUUID();
+        sessions.save(new AgentSession(sessionId, "tr-stream-1", 1L, Instant.now()));
         events.append(sessionId, "schema.card", Map.of("card", Map.of("kind", "clarification")));
         events.append(sessionId, "text.delta", Map.of("text", "稍等"));
         events.append(sessionId, "stream.end", Map.of("reason", "done"));
 
         MvcResult result = mockMvc.perform(get("/api/stream")
+                        .header(HttpHeaders.AUTHORIZATION, ownerAuth)
                         .param("sessionId", sessionId)
                         .param("after", "0"))
                 .andExpect(status().isOk())
@@ -58,11 +92,13 @@ class StreamControllerIntegrationTest {
     @Test
     void afterCursorSkipsAlreadyRenderedEvents() throws Exception {
         String sessionId = "s-stream-" + UUID.randomUUID();
+        sessions.save(new AgentSession(sessionId, "tr-stream-2", 1L, Instant.now()));
         events.append(sessionId, "text.delta", Map.of("text", "a"));
         events.append(sessionId, "text.delta", Map.of("text", "b"));
         events.append(sessionId, "stream.end", Map.of("reason", "done"));
 
         MvcResult result = mockMvc.perform(get("/api/stream")
+                        .header(HttpHeaders.AUTHORIZATION, ownerAuth)
                         .param("sessionId", sessionId)
                         .param("after", "2"))
                 .andExpect(status().isOk())
@@ -74,5 +110,39 @@ class StreamControllerIntegrationTest {
 
         assertThat(body).doesNotContain("\"sequence\":1").doesNotContain("\"sequence\":2");
         assertThat(body).contains("\"sequence\":3").contains("stream.end");
+    }
+
+    @Test
+    void rejectsAnonymousForbiddenAndMissingSession() throws Exception {
+        String sessionId = "s-stream-" + UUID.randomUUID();
+        sessions.save(new AgentSession(sessionId, "tr-stream-3", 1L, Instant.now()));
+
+        mockMvc.perform(get("/api/stream")
+                        .accept(MediaType.TEXT_EVENT_STREAM)
+                        .param("sessionId", sessionId))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/stream")
+                        .header(HttpHeaders.AUTHORIZATION, otherAuth)
+                        .accept(MediaType.TEXT_EVENT_STREAM)
+                        .param("sessionId", sessionId))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("SESSION_FORBIDDEN"));
+
+        mockMvc.perform(get("/api/stream")
+                        .header(HttpHeaders.AUTHORIZATION, ownerAuth)
+                        .accept(MediaType.TEXT_EVENT_STREAM)
+                        .param("sessionId", "s-not-exists"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SESSION_NOT_FOUND"));
+    }
+
+    private static User activeUser(Long id, String username) {
+        User user = new User();
+        user.setId(id);
+        user.setUsername(username);
+        user.setRole("USER");
+        user.setEnabled(1);
+        return user;
     }
 }

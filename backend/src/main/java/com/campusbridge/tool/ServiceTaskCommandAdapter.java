@@ -5,9 +5,12 @@ import com.campusbridge.domain.TaskDraft;
 import com.campusbridge.dto.enums.ApiEnums;
 import com.campusbridge.dto.request.RequestDtos;
 import com.campusbridge.dto.view.TaskView;
+import com.campusbridge.policy.ConstraintEvaluators;
 import com.campusbridge.service.TaskService;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -52,15 +55,33 @@ public class ServiceTaskCommandAdapter implements TaskCommandPort {
         return task.getId();
     }
 
-    private String description(TaskDraft draft) {
-        String goal = draft.text(DraftField.GOAL);
-        String standard = draft.text(DraftField.COMPLETION_STANDARD);
-        StringBuilder builder = new StringBuilder();
-        builder.append(goal == null || goal.isBlank() ? draft.text(DraftField.TITLE) : goal);
-        if (standard != null && !standard.isBlank()) {
-            builder.append("\n完成标准：").append(standard);
+    String description(TaskDraft draft) {
+        List<String> parts = new ArrayList<>();
+        String title = draft.text(DraftField.TITLE);
+        if (title != null && !title.isBlank()) {
+            parts.add(title.trim());
         }
-        return builder.toString();
+        String location = draft.text(DraftField.LOCATION);
+        if (location != null && !location.isBlank()) {
+            parts.add("取件地点：" + location.trim());
+        }
+        String deliveryLocation = draft.text(DraftField.DELIVERY_LOCATION);
+        if (deliveryLocation != null && !deliveryLocation.isBlank()) {
+            parts.add("送达地点：" + deliveryLocation.trim());
+        }
+        Integer itemCount = draft.integer(DraftField.ITEM_COUNT);
+        if (itemCount != null) {
+            parts.add("件数：" + itemCount + " 件");
+        }
+        String standard = draft.text(DraftField.COMPLETION_STANDARD);
+        if (standard != null && !standard.isBlank()) {
+            parts.add("完成标准：" + standard.trim());
+        }
+        String text = parts.isEmpty() ? "校园互助任务" : String.join("\n", parts);
+        if (!Boolean.TRUE.equals(draft.flag(DraftField.SHARE_DORM_ROOM))) {
+            text = ConstraintEvaluators.redactPreciseRoom(text);
+        }
+        return text.isBlank() ? "校园互助任务" : text;
     }
 
     private ApiEnums.TaskCategory categoryOf(String value) {
