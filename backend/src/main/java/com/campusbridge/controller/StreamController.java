@@ -1,8 +1,13 @@
 package com.campusbridge.controller;
 
+import com.campusbridge.agent.AgentSession;
+import com.campusbridge.agent.AssistantException;
+import com.campusbridge.agent.SessionStore;
+import com.campusbridge.common.CurrentUserResolver;
 import com.campusbridge.events.StreamEvent;
 import com.campusbridge.events.StreamEventLog;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -36,17 +41,31 @@ public class StreamController {
     });
 
     private final StreamEventLog events;
+    private final SessionStore sessions;
+    private final CurrentUserResolver currentUser;
     private final ObjectMapper objectMapper;
 
-    public StreamController(StreamEventLog events, ObjectMapper objectMapper) {
+    public StreamController(
+            StreamEventLog events,
+            SessionStore sessions,
+            CurrentUserResolver currentUser,
+            ObjectMapper objectMapper) {
         this.events = events;
+        this.sessions = sessions;
+        this.currentUser = currentUser;
         this.objectMapper = objectMapper;
     }
 
     @GetMapping(value = "/api/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(
+            HttpServletRequest request,
             @RequestParam String sessionId,
             @RequestParam(defaultValue = "0") long after) {
+        Long actorId = currentUser.requireCurrentUserId(request);
+        AgentSession session = sessions.get(sessionId);
+        if (!actorId.equals(session.requesterId())) {
+            throw new AssistantException(403, "SESSION_FORBIDDEN", "无权操作他人会话");
+        }
         SseEmitter emitter = new SseEmitter(CONNECTION_TIMEOUT_MS);
         PUMP.execute(() -> pump(sessionId, after, emitter));
         return emitter;

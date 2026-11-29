@@ -14,6 +14,7 @@ import com.campusbridge.gateway.model.ModelUnderstanding;
 import com.campusbridge.memory.MemoryService;
 import com.campusbridge.memory.MemoryType;
 import com.campusbridge.memory.PersonalMemory;
+import com.campusbridge.policy.ConstraintEvaluators;
 import com.campusbridge.policy.PolicyContext;
 import com.campusbridge.policy.PolicyEngine;
 import com.campusbridge.policy.PolicyResult;
@@ -90,29 +91,33 @@ public class AgentOrchestrator {
 
     // ---- 1. 理解 -------------------------------------------------------------
 
-    public AssistantResponse start(StartRequest request) {
+    public AssistantResponse start(Long actorId, StartRequest request) {
+        if (actorId == null) {
+            throw new AssistantException(401, "UNAUTHORIZED", "请先登录后再使用助手");
+        }
         if (request == null || request.goal() == null || request.goal().isBlank()) {
             throw new AssistantException(400, "GOAL_REQUIRED", "请先说说你想做什么");
         }
-        Map<String, Object> context = request.context() == null ? Map.of() : request.context();
-        Long requesterId = requesterIdOf(context);
-        String traceId = context.get("traceId") == null
+        Map<String, Object> rawContext = request.context() == null ? Map.of() : request.context();
+        Map<String, Object> modelContext = new LinkedHashMap<>(rawContext);
+        modelContext.remove("viewer");
+        modelContext.put("requesterId", actorId);
+        String traceId = rawContext.get("traceId") == null
                 ? "tr-" + shortId()
-                : String.valueOf(context.get("traceId"));
+                : String.valueOf(rawContext.get("traceId"));
 
         AgentSession session = new AgentSession(
-                "s-" + shortId(), traceId, requesterId, clock.instant());
+                "s-" + shortId(), traceId, actorId, clock.instant());
         session.draft().put(DraftField.GOAL, request.goal().trim(), TaskDraft.Source.USER);
         session.setPreferSamePerson(prefersSamePerson(request.goal()));
-        session.setViewer(context.get("viewer") == null ? "owner" : String.valueOf(context.get("viewer")));
         sessions.save(session);
-        List<PersonalMemory> memories = memoryService.list(requesterId);
+        List<PersonalMemory> memories = memoryService.list(actorId);
         events.record("session.started", traceId, session.id(), Map.of(
-                "requesterId", String.valueOf(requesterId),
+                "requesterId", String.valueOf(actorId),
                 "goalLength", request.goal().length(),
                 "memoryCount", memories.size()));
 
-        ModelResult modelResult = modelGateway.understand(request.goal(), context, traceId, session.id());
+        ModelResult modelResult = modelGateway.understand(request.goal(), modelContext, traceId, session.id());
         applyUnderstanding(session, modelResult);
         ensureTitle(session);
         events.record("understanding.applied", traceId, session.id(), Map.of(
@@ -165,15 +170,18 @@ public class AgentOrchestrator {
 
     // ---- 2. 澄清 -------------------------------------------------------------
 
-    public AssistantResponse answer(String sessionId, AnswerRequest request) {
-        AgentSession session = sessions.get(sessionId);
-        if (AgentSession.CREATED.equals(session.state())) {
-            throw new AssistantException(409, "ALREADY_CREATED", "这个会话已经建过单了，改内容请新建一次");
-        }
-        if (request == null || request.answers() == null || request.answers().isEmpty()) {
-            throw new AssistantException(400, "ANSWERS_REQUIRED", "没有收到任何回答");
-        }
+    public AssistantResponse answer(Long actorId, String sessionId, AnswerRequest request) {
+        AgentSession session = requireOwnedSession(sessionId, actorId);
         synchronized (session) {
+            if (AgentSession.CREATED.equals(session.state())) {
+                throw new AssistantException(409, "ALREADY_CREATED", "这个会话已经建过单了，改内容请新建一次");
+            }
+            if (AgentSession.CANCELLED.equals(session.state())) {
+                throw new AssistantException(409, "SESSION_CANCELLED", "这个会话已经取消，不能继续修改");
+            }
+            if (request == null || request.answers() == null || request.answers().isEmpty()) {
+                throw new AssistantException(400, "ANSWERS_REQUIRED", "没有收到任何回答");
+            }
             for (AnswerRequest.AnswerInput input : request.answers()) {
                 DraftField field = DraftField.byKey(input.field());
                 if (field == null) {
@@ -194,16 +202,29 @@ public class AgentOrchestrator {
 
     // ---- 3. 提案 -------------------------------------------------------------
 
-    public AssistantResponse select(String sessionId, String optionId) {
-        AgentSession session = sessions.get(sessionId);
+    public AssistantResponse select(Long actorId, String sessionId, String optionId) {
+        AgentSession session = requireOwnedSession(sessionId, actorId);
         synchronized (session) {
-            List<ClarificationQuestion> questions = clarificationPolicy.questionsFor(session.draft());
-            if (!questions.isEmpty()) {
-                throw new AssistantException(409, "STILL_CLARIFYING",
-                        "还有 " + questions.size() + " 个问题没回答，先补全再选方案");
+            if (AgentSession.CREATED.equals(session.state())) {
+                throw new AssistantException(409, "ALREADY_CREATED", "这个会话已经建过单了，不能再重选方案");
             }
-            session.setSelectedOptionId(optionId == null || optionId.isBlank() ? "now" : optionId);
+            if (AgentSession.CANCELLED.equals(session.state())) {
+                throw new AssistantException(409, "SESSION_CANCELLED", "这个会话已经取消，不能再选择方案");
+            }
+            List<ClarificationQuestion> blocking = clarificationPolicy.blockingQuestionsFor(session.draft());
+            if (!blocking.isEmpty()) {
+                throw new AssistantException(409, "STILL_CLARIFYING",
+                        "还有 " + blocking.size() + " 个问题没回答，先补全再选方案");
+            }
+            List<ChoiceOption> options = optionsFor(session);
+            if (optionId == null || optionId.isBlank()
+                    || options.stream().noneMatch(option -> option.id().equals(optionId))) {
+                throw new AssistantException(400, "INVALID_OPTION",
+                        "不支持的方案选项：" + (optionId == null ? "" : optionId));
+            }
+            session.setSelectedOptionId(optionId);
             ensureTitle(session);
+            tokenService.revokeSession(session.id());
             String digest = cardFactory.digestOf(session.draft());
             ConfirmToken token = tokenService.issue(
                     session.id(), "createTask", session.draft().version(), digest);
@@ -231,16 +252,33 @@ public class AgentOrchestrator {
 
     // ---- 4. 确认 → 执行 ------------------------------------------------------
 
-    public AssistantResponse confirm(String sessionId, String tokenValue, String idempotencyKey) {
-        AgentSession session = sessions.get(sessionId);
+    public AssistantResponse confirm(
+            Long actorId, String sessionId, String tokenValue, String idempotencyKey) {
+        AgentSession session = requireOwnedSession(sessionId, actorId);
         synchronized (session) {
-            if (AgentSession.CREATED.equals(session.state()) && session.taskId() != null) {
-                events.record("confirm.replay", session.traceId(), session.id(),
-                        Map.of("taskId", String.valueOf(session.taskId())));
-                UiCard card = progressCard(session, "已发布", "done",
-                        "这次任务早前已经建好了，没有重复建单。");
-                return emit(session, respond(session, card, List.of(), List.of("本次是重复确认，未产生新事实")));
+            if (AgentSession.CANCELLED.equals(session.state())) {
+                throw new AssistantException(409, "SESSION_CANCELLED", "这个会话已经取消，不能确认发布");
             }
+            if (AgentSession.CREATED.equals(session.state())) {
+                ToolResult replayResult = toolGateway.execute(
+                        session.id(), session.requesterId(), session.draft(),
+                        tokenValue, idempotencyKey, session.traceId());
+                if (replayResult.ok() && session.taskId() != null) {
+                    events.record("confirm.replay", session.traceId(), session.id(),
+                            Map.of("taskId", String.valueOf(session.taskId())));
+                    UiCard card = progressCard(session, "已发布", "done",
+                            "这次任务早前已经建好了，没有重复建单。");
+                    return emit(session, respond(session, card, List.of(),
+                            List.of("本次是重复确认，未产生新事实")));
+                }
+                throw new AssistantException(409, "ALREADY_CREATED",
+                        replayResult.message() == null ? "这个会话已经建过单了" : replayResult.message());
+            }
+            if (!AgentSession.AWAITING_CONFIRMATION.equals(session.state())) {
+                throw new AssistantException(409, "INVALID_SESSION_STATE",
+                        "当前会话状态为 " + session.state() + "，请先选择方案生成确认卡");
+            }
+
             events.record("confirm.requested", session.traceId(), session.id(),
                     Map.of("taskVersion", session.draft().version()));
             streamEvents.append(session.id(), "tool.progress", Map.of(
@@ -293,20 +331,32 @@ public class AgentOrchestrator {
 
     // ---- 5. 查询 -------------------------------------------------------------
 
-    public AssistantResponse view(String sessionId) {
-        AgentSession session = sessions.get(sessionId);
+    public AssistantResponse view(Long actorId, String sessionId) {
+        AgentSession session = requireOwnedSession(sessionId, actorId);
         return respond(session, session.lastCard(), List.of(), List.of());
     }
 
     // ---- 6. 撤销 -------------------------------------------------------------
 
     /** 用户放弃：什么都不写库，只留下一条「取消」事件。撤销与取消在 2.0 里是清楚分开的两件事。 */
-    public AssistantResponse cancel(String sessionId, String reason) {
-        AgentSession session = sessions.get(sessionId);
+    public AssistantResponse cancel(Long actorId, String sessionId, String reason) {
+        AgentSession session = requireOwnedSession(sessionId, actorId);
         synchronized (session) {
             if (AgentSession.CREATED.equals(session.state())) {
                 throw new AssistantException(409, "ALREADY_CREATED",
                         "任务已经建好了，撤销请走订单取消流程，不要在这里取消");
+            }
+            tokenService.revokeSession(session.id());
+            session.setTokenValue(null);
+            if (AgentSession.CANCELLED.equals(session.state())) {
+                UiCard terminalCard = session.lastCard() != null
+                        ? session.lastCard()
+                        : cardFactory.progress(
+                                session.nextCardId(), session.id(), session.draft().version(), null,
+                                session.draft().version(), "已取消", "done",
+                                reason == null ? "这个会话已经取消" : reason, session.modelMode());
+                return respond(session, terminalCard, List.of(), "OK",
+                        List.of("会话已处于取消状态，没有产生任何业务事实"));
             }
             session.setState(AgentSession.CANCELLED);
             events.record("session.cancelled", session.traceId(), session.id(),
@@ -321,29 +371,47 @@ public class AgentOrchestrator {
 
     // ---- internals -----------------------------------------------------------
 
+    private AgentSession requireOwnedSession(String sessionId, Long actorId) {
+        AgentSession session = sessions.get(sessionId);
+        if (actorId == null || !actorId.equals(session.requesterId())) {
+            throw new AssistantException(403, "SESSION_FORBIDDEN", "无权操作他人会话");
+        }
+        return session;
+    }
+
     private AssistantResponse advance(AgentSession session, String generatedBy, List<String> notes) {
         TaskDraft draft = session.draft();
         List<ClarificationQuestion> questions = clarificationPolicy.questionsFor(draft);
-        session.setQuestions(questions);
+        List<ClarificationQuestion> blocking = questions.stream()
+                .filter(ClarificationQuestion::blocksAction)
+                .toList();
+        List<ClarificationQuestion> advisories = questions.stream()
+                .filter(question -> !question.blocksAction())
+                .toList();
+        session.setQuestions(blocking);
 
         PolicyResult preview = policyEngine.evaluate(draft, PolicyContext.understand(LocalDateTime.now(clock)));
         List<String> warnings = preview.messages();
 
         UiCard card;
-        if (!questions.isEmpty()) {
+        if (!blocking.isEmpty()) {
             session.setState(AgentSession.CLARIFYING);
             card = cardFactory.clarification(
-                    session.nextCardId(), session.id(), draft.version(), questions,
+                    session.nextCardId(), session.id(), draft.version(), blocking,
                     warnings.stream().filter(w -> !w.startsWith("K03")).toList(),
                     generatedBy);
             events.record("clarify.asked", session.traceId(), session.id(), Map.of(
-                    "fields", questions.stream().map(ClarificationQuestion::field).toList()));
+                    "fields", blocking.stream().map(ClarificationQuestion::field).toList()));
         } else {
             ensureTitle(session);
             session.setState(AgentSession.PROPOSING);
+            List<String> comparisonWarnings = new ArrayList<>(warnings);
+            for (ClarificationQuestion advisory : advisories) {
+                comparisonWarnings.add("建议：" + advisory.question() + "（" + advisory.reason() + "）");
+            }
             card = cardFactory.comparison(
                     session.nextCardId(), session.id(), draft.version(), draft,
-                    optionsFor(session), warnings, generatedBy);
+                    optionsFor(session), comparisonWarnings, generatedBy);
         }
         List<String> merged = new ArrayList<>(notes);
         if (session.degraded()) {
@@ -406,26 +474,10 @@ public class AgentOrchestrator {
     }
 
     private List<ChoiceOption> optionsFor(AgentSession session) {
-        TaskDraft draft = session.draft();
-        List<ChoiceOption> options = new ArrayList<>();
-        if ("FRIEND_FIRST".equalsIgnoreCase(draft.text(DraftField.CONTACT_PREFERENCE))) {
-            options.add(new ChoiceOption("friend", "熟人优先", "先问你以前合作过的人，回得慢一点但更放心"));
-            options.add(new ChoiceOption("now", "立即匹配", "对全网开放，最快被接单，但可能是陌生同学"));
-        } else {
-            options.add(new ChoiceOption("now", "立即匹配", "对全网开放，最快被接单，但可能是陌生同学"));
-            options.add(new ChoiceOption("friend", "熟人优先", "先问你以前合作过的人，回得慢一点但更放心"));
-        }
-        Integer count = draft.integer(DraftField.ITEM_COUNT);
-        if (count != null && count > 1) {
-            options.add(new ChoiceOption("split", "拆成多单", "每单一件更容易被顺路的人接走"));
-        } else {
-            options.add(new ChoiceOption("scheduled", "约到时间再匹配", "到点前 30 分钟再发，减少等待"));
-        }
-        if (session.preferSamePerson()) {
-            options.add(new ChoiceOption("same-person", "只找上次那位",
-                    "按你说的，优先联系同一个人；回得慢但更省心"));
-        }
-        return options;
+        String detail = session.preferSamePerson()
+                ? "发布到校园大厅等待接单；你提到希望以后联系同一个人，确认建单后会记入个人记忆"
+                : "发布到校园大厅，面向认证同学开放接单";
+        return List.of(new ChoiceOption("now", "立即发布", detail));
     }
 
     private UiCard rebuildConfirmation(AgentSession session, List<String> warnings) {
@@ -489,24 +541,9 @@ public class AgentOrchestrator {
                 notes);
     }
 
-    private Long requesterIdOf(Map<String, Object> context) {
-        Object raw = context.get("requesterId");
-        if (raw instanceof Number number) {
-            return number.longValue();
-        }
-        if (raw != null) {
-            try {
-                return Long.parseLong(String.valueOf(raw));
-            } catch (NumberFormatException ignored) {
-                // 落到默认值
-            }
-        }
-        return 1L;
-    }
-
     /**
      * 1.0 业务层要求 title；LLM 可能只给槽位、不给标题。用目标原话兜底，并标成“系统推测”，
-     * 避免确认时被业务层一句 “title is required” 打回。
+     * 避免确认时被业务层一句 “title is required” 打回；未授权共享宿舍号时绝不把房号截进标题。
      */
     private void ensureTitle(AgentSession session) {
         ensureTitle(session.draft());
@@ -517,15 +554,40 @@ public class AgentOrchestrator {
         if (existing != null && !existing.isBlank()) {
             return;
         }
+        boolean shareDormRoom = Boolean.TRUE.equals(draft.flag(DraftField.SHARE_DORM_ROOM));
         String goal = draft.text(DraftField.GOAL);
         String title = goal == null ? "" : goal.trim();
+        if (!shareDormRoom && ConstraintEvaluators.hasPreciseRoom(title)) {
+            String redacted = ConstraintEvaluators.redactPreciseRoom(title);
+            title = redacted.codePointCount(0, redacted.length()) >= 5
+                    ? redacted
+                    : buildSafePublicTitle(draft);
+        }
         if (title.length() > 24) {
             title = title.substring(0, 24);
         }
-        if (title.isBlank()) {
+        if (title.isBlank() || (!shareDormRoom && ConstraintEvaluators.hasPreciseRoom(title))) {
+            title = buildSafePublicTitle(draft);
+        }
+        if (title.codePointCount(0, title.length()) < 5) {
             title = "校园互助任务";
         }
         draft.putIfAbsent(DraftField.TITLE, title, TaskDraft.Source.INFERRED);
+    }
+
+    private static String buildSafePublicTitle(TaskDraft draft) {
+        String location = draft.text(DraftField.LOCATION);
+        if (location != null && !Boolean.TRUE.equals(draft.flag(DraftField.SHARE_DORM_ROOM))) {
+            location = ConstraintEvaluators.redactPreciseRoom(location);
+        }
+        Integer count = draft.integer(DraftField.ITEM_COUNT);
+        StringBuilder builder = new StringBuilder(
+                count != null && count > 0 ? "帮取" + count + "件物品" : "校园互助任务");
+        if (location != null && !location.isBlank()) {
+            builder.append("（").append(location.trim()).append("）");
+        }
+        String candidate = builder.toString();
+        return candidate.length() > 24 ? candidate.substring(0, 24) : candidate;
     }
 
     /**

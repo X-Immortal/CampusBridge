@@ -61,6 +61,35 @@ class TokenServiceTest {
         assertThat(service.verify("  ").ok()).isFalse();
     }
 
+    @Test
+    void 撤销会话令牌后该会话所有未消费令牌失效且不影响其他会话() {
+        TokenService service = new TokenService(properties, AiFixture.CLOCK);
+        ConfirmToken first = service.issue("s-1", "createTask", 2, "digest-1");
+        ConfirmToken second = service.issue("s-1", "createTask", 3, "digest-2");
+        ConfirmToken other = service.issue("s-2", "createTask", 1, "digest-other");
+
+        service.revokeSession("s-1");
+
+        assertThat(service.verify(first.value()).ok()).isFalse();
+        assertThat(service.verifySignature(first.value()).ok()).isFalse();
+        assertThat(service.verify(second.value()).ok()).isFalse();
+        assertThat(service.verifySignature(second.value()).ok()).isFalse();
+        assertThat(service.verify(other.value()).ok()).isTrue();
+    }
+
+    @Test
+    void 已消费令牌严格校验拒绝但验签保留元数据供同会话幂等识别() {
+        TokenService service = new TokenService(properties, AiFixture.CLOCK);
+        ConfirmToken token = service.issue("s-1", "createTask", 3, "digest-A");
+        service.consume(token.value());
+
+        assertThat(service.verify(token.value()).ok()).isFalse();
+        TokenCheck sigCheck = service.verifySignature(token.value());
+        assertThat(sigCheck.ok()).isTrue();
+        assertThat(sigCheck.token().sessionId()).isEqualTo("s-1");
+        assertThat(sigCheck.token().paramDigest()).isEqualTo("digest-A");
+    }
+
     static final class MutableClock extends Clock {
         private Instant instant;
 

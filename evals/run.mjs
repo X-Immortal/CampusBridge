@@ -11,6 +11,7 @@
 import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getAuthToken } from './lib/api.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CASES_DIR = join(HERE, 'cases');
@@ -185,9 +186,14 @@ function checkCase(testCase, trace) {
 async function postJson(baseUrl, path, body) {
   const startedAt = Date.now();
   try {
+    const headers = { 'content-type': 'application/json' };
+    if (!path.startsWith('/api/schema/')) {
+      const token = await getAuthToken(baseUrl);
+      headers.authorization = `Bearer ${token}`;
+    }
     const response = await fetch(new URL(path, baseUrl), {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify(body ?? {}),
     });
     return {
@@ -206,7 +212,10 @@ async function collectStream(baseUrl, sessionId) {
     const url = new URL('/api/stream', baseUrl);
     url.searchParams.set('sessionId', sessionId);
     url.searchParams.set('after', '0');
-    const response = await fetch(url);
+    const token = await getAuthToken(baseUrl);
+    const response = await fetch(url, {
+      headers: { accept: 'text/event-stream', authorization: `Bearer ${token}` },
+    });
     const wire = await response.text();
     const events = [];
     for (const frame of wire.split('\n\n')) {

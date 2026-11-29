@@ -77,7 +77,8 @@ public class ClarificationPolicy {
                     "高风险任务必须先披露风险，否则不允许发布（约束 K05）", 3, true));
         }
         Integer itemCount = draft.integer(DraftField.ITEM_COUNT);
-        if (itemCount != null && itemCount > 3 && itemCount <= 5) {
+        if (itemCount != null && itemCount > 3 && itemCount <= 5
+                && !draft.hasAnswered(DraftField.ITEM_COUNT)) {
             questions.add(new ClarificationQuestion(
                     DraftField.ITEM_COUNT.key(),
                     "一次取 " + itemCount + " 件有点多，要不要拆成两单？（回复件数即可）",
@@ -87,6 +88,13 @@ public class ClarificationPolicy {
         return questions.stream()
                 .sorted(Comparator.comparingInt(ClarificationQuestion::priority))
                 .limit(MAX_QUESTIONS_PER_CARD)
+                .toList();
+    }
+
+    /** 仅返回阻断进入提案/确认的必填澄清项（blocksAction == true）。 */
+    public List<ClarificationQuestion> blockingQuestionsFor(TaskDraft draft) {
+        return questionsFor(draft).stream()
+                .filter(ClarificationQuestion::blocksAction)
                 .toList();
     }
 }

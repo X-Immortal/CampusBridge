@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { getAuthToken } from '../lib/api.mjs';
 
 const taskGoal = '明天上午九点去北门菜鸟驿站帮我取3个快递，预算8元';
 
@@ -10,11 +11,16 @@ export function createDemoChecks(origin) {
     throw new Error('--base 须为本机 demo 的 HTTP 地址，例如 http://127.0.0.1:8081');
   }
 
-  async function request(path, body) {
-    const options = { signal: AbortSignal.timeout(5000), redirect: 'error' };
+  async function request(path, body, { auth = false } = {}) {
+    const headers = {};
+    if (auth) {
+      const token = await getAuthToken(base.origin);
+      headers.authorization = `Bearer ${token}`;
+    }
+    const options = { signal: AbortSignal.timeout(5000), redirect: 'error', headers };
     if (body !== undefined) {
       options.method = 'POST';
-      options.headers = { 'content-type': 'application/json' };
+      headers['content-type'] = 'application/json';
       options.body = JSON.stringify(body);
     }
     const response = await fetch(new URL(path, base), options);
@@ -23,12 +29,12 @@ export function createDemoChecks(origin) {
   }
 
   function start(goal, context = {}) {
-    return request('/api/assistant', { goal, context });
+    return request('/api/assistant', { goal, context }, { auth: true });
   }
 
   async function taskCreatedEvents(sessionId) {
     const params = new URLSearchParams({ sessionId });
-    const events = await request('/api/events?' + params);
+    const events = await request('/api/events?' + params, undefined, { auth: true });
     assert.ok(Array.isArray(events) && events.length, '会话缺少事件记录');
     return events.filter(({ type }) => type === 'task.created');
   }
@@ -48,7 +54,7 @@ export function createDemoChecks(origin) {
       assert.equal(comparison.card?.kind, 'comparison', '普通任务应返回比较卡');
       assert.ok(comparison.sessionId, '会话 ID 缺失');
       const path = '/api/assistant/sessions/' + encodeURIComponent(comparison.sessionId);
-      const confirmation = await request(path + '/select', { optionId: 'now' });
+      const confirmation = await request(path + '/select', { optionId: 'now' }, { auth: true });
       assert.equal(confirmation.state, 'AWAITING_CONFIRMATION', '任务应等待用户确认');
       const recorded = (await taskCreatedEvents(comparison.sessionId)).length;
       const responseHadTask = comparison.taskId != null || confirmation.taskId != null;
@@ -89,11 +95,11 @@ export function createDemoChecks(origin) {
       const token = confirmation.card?.token?.value;
       assert.ok(token, '正常确认缺少令牌');
       const body = { token, idempotencyKey: randomUUID() };
-      const first = await request(path + '/confirm', body);
+      const first = await request(path + '/confirm', body, { auth: true });
       assert.ok(first.outcome === 'OK' && Number.isSafeInteger(first.taskId), '首次确认未成功');
       const countAfterConfirmation = await publicTaskCount();
       assert.equal(countAfterConfirmation, countBeforeConfirmation + 1, '首次确认后应新增一条公开任务');
-      const retry = await request(path + '/confirm', body);
+      const retry = await request(path + '/confirm', body, { auth: true });
       assert.equal(retry.outcome, 'OK', '正常重试未成功');
       const events = await taskCreatedEvents(comparison.sessionId);
       assert.ok(events.some(event => String(event.payload?.taskId) === String(first.taskId)), '缺少首次建单事件');

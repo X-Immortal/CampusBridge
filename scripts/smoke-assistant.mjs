@@ -3,16 +3,20 @@
  * 仅用于本机 demo profile（8081，H2）；规则基线或真实模型都适用。
  */
 import { writeFile } from 'node:fs/promises';
+import { getAuthToken } from '../evals/lib/api.mjs';
 
 const base = 'http://127.0.0.1:8081';
 const traceId = 'tr-smoke-' + Date.now();
+const authToken = await getAuthToken(base);
+const authHeader = { authorization: `Bearer ${authToken}` };
 
 async function post(path, body) {
   const res = await fetch(base + path, {
     method: 'POST',
     headers: {
       'content-type': 'application/json; charset=utf-8',
-      'x-trace-id': traceId
+      'x-trace-id': traceId,
+      ...authHeader
     },
     body: JSON.stringify(body)
   });
@@ -109,7 +113,9 @@ if (!card || card.kind !== 'confirmation') {
   console.log('REPLAY', replay.status, 'outcome=' + replay.body.outcome,
     'taskId=' + replay.body.taskId, 'notes=' + JSON.stringify(replay.body.notes || []));
 
-  const streamRes = await fetch(base + '/api/stream?sessionId=' + encodeURIComponent(sessionId) + '&after=0');
+  const streamRes = await fetch(base + '/api/stream?sessionId=' + encodeURIComponent(sessionId) + '&after=0', {
+    headers: { accept: 'text/event-stream', ...authHeader }
+  });
   const wire = await streamRes.text();
   const frames = wire.split('\n\n').filter((frame) => frame.trim().length > 0);
   const kinds = [];
@@ -125,7 +131,9 @@ if (!card || card.kind !== 'confirmation') {
 }
 
 // 同一个 trace_id 应能串起 session/model/tool/task 各类事件。
-const traceRes = await fetch(base + '/api/events?traceId=' + encodeURIComponent(traceId));
+const traceRes = await fetch(base + '/api/events?traceId=' + encodeURIComponent(traceId), {
+  headers: authHeader
+});
 const tracePayload = await traceRes.json();
 const traceEvents = Array.isArray(tracePayload) ? tracePayload : [];
 const traceTypes = traceEvents.map((event) => event.type);
