@@ -17,6 +17,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 | [开发与运行](docs/development.md) | 配置、启动、数据库重建、构建及分层验证命令 |
 | [后端评审](docs/reviews/backend-review-2026-11-07.md) | 既有修复、实现差距和验证证据 |
 | [2.0 主线评审](docs/reviews/2.0-review-2026-11-30.md) | `main` 的 2.0 工程质量审查、架构评估、修复跟踪与复测记录 |
+| [架构演进与重构评估](docs/reviews/architecture-evolution-review-2026-11-30.md) | 1.0 治理、`backend-refactor` 逐项评估与 Agent 独立服务演进路线 |
 | [历史归档](docs/archive/README.md) | 原课程材料与校验清单 |
 
 SRS 与架构指导后续开发；现有代码与设计的差距按评审记录处理。工程执行约定见 [AGENTS.md](AGENTS.md)。
