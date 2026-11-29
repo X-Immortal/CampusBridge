@@ -8,14 +8,20 @@ import com.campusbridge.policy.PolicyEngine;
 import com.campusbridge.policy.PolicyResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.Comparator;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +40,8 @@ public class ToolGateway {
 
     private static final Logger LOG = LoggerFactory.getLogger(ToolGateway.class);
     private static final String ACTION_CREATE_TASK = "createTask";
+    private static final Duration DEFAULT_IDEMPOTENCY_TTL = Duration.ofHours(2);
+    private static final int DEFAULT_MAX_IDEMPOTENT_ENTRIES = 5_000;
 
     private final TokenService tokenService;
     private final PolicyEngine policyEngine;
@@ -41,10 +49,13 @@ public class ToolGateway {
     private final EventRecorder events;
     private final Clock clock;
     private final FaultSwitch faultSwitch;
+    private final Duration idempotencyTtl;
+    private final int maxIdempotentEntries;
 
     private final Map<String, IdempotentEntry> idempotentResults = new ConcurrentHashMap<>();
     private final Object executionLock = new Object();
 
+    @Autowired
     public ToolGateway(
             TokenService tokenService,
             PolicyEngine policyEngine,
@@ -52,12 +63,27 @@ public class ToolGateway {
             EventRecorder events,
             Clock clock,
             FaultSwitch faultSwitch) {
+        this(tokenService, policyEngine, taskCommands, events, clock, faultSwitch,
+                DEFAULT_IDEMPOTENCY_TTL, DEFAULT_MAX_IDEMPOTENT_ENTRIES);
+    }
+
+    public ToolGateway(
+            TokenService tokenService,
+            PolicyEngine policyEngine,
+            TaskCommandPort taskCommands,
+            EventRecorder events,
+            Clock clock,
+            FaultSwitch faultSwitch,
+            Duration idempotencyTtl,
+            int maxIdempotentEntries) {
         this.tokenService = tokenService;
         this.policyEngine = policyEngine;
         this.taskCommands = taskCommands;
         this.events = events;
         this.clock = clock;
         this.faultSwitch = faultSwitch;
+        this.idempotencyTtl = idempotencyTtl;
+        this.maxIdempotentEntries = Math.max(1, maxIdempotentEntries);
     }
 
     public ToolResult execute(
@@ -92,6 +118,8 @@ public class ToolGateway {
             String scopedKey = requesterId + ":" + sessionId + ":" + ACTION_CREATE_TASK + ":" + rawKey;
             String requestDigest = requestDigest(draft, authToken);
 
+            Instant now = clock.instant();
+            purgeExpiredLocked(now);
             IdempotentEntry existing = idempotentResults.get(scopedKey);
             if (existing != null) {
                 if (existing.requestDigest().equals(requestDigest)) {
@@ -143,7 +171,14 @@ public class ToolGateway {
                 Long taskId = taskCommands.createTask(requesterId, draft);
                 tokenService.consume(token.value());
                 ToolResult result = ToolResult.success(taskId, false, "已创建任务 #" + taskId);
-                idempotentResults.put(scopedKey, new IdempotentEntry(taskId, requestDigest));
+                Instant recordedAt = clock.instant();
+                purgeExpiredLocked(recordedAt);
+                if (!idempotentResults.containsKey(scopedKey)) {
+                    while (idempotentResults.size() >= maxIdempotentEntries) {
+                        evictOldestLocked();
+                    }
+                }
+                idempotentResults.put(scopedKey, new IdempotentEntry(taskId, requestDigest, recordedAt));
                 events.record("tool.success", traceId, sessionId, Map.of(
                         "taskId", String.valueOf(taskId),
                         "idempotencyKey", rawKey));
@@ -159,8 +194,34 @@ public class ToolGateway {
         }
     }
 
+    @Scheduled(fixedDelay = 60_000)
+    public int purgeExpired() {
+        synchronized (executionLock) {
+            return purgeExpiredLocked(clock.instant());
+        }
+    }
+
     public int idempotentSize() {
         return idempotentResults.size();
+    }
+
+    private int purgeExpiredLocked(Instant now) {
+        Instant cutoff = now.minus(idempotencyTtl);
+        int removed = 0;
+        Iterator<Map.Entry<String, IdempotentEntry>> it = idempotentResults.entrySet().iterator();
+        while (it.hasNext()) {
+            if (it.next().getValue().recordedAt().isBefore(cutoff)) {
+                it.remove();
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    private void evictOldestLocked() {
+        idempotentResults.entrySet().stream()
+                .min(Comparator.comparing(entry -> entry.getValue().recordedAt()))
+                .ifPresent(entry -> idempotentResults.remove(entry.getKey()));
     }
 
     private static String requestDigest(TaskDraft draft, ConfirmToken token) {
@@ -183,7 +244,7 @@ public class ToolGateway {
         }
     }
 
-    private record IdempotentEntry(Long taskId, String requestDigest) {
+    private record IdempotentEntry(Long taskId, String requestDigest, Instant recordedAt) {
     }
 
     private static String safe(String value) {

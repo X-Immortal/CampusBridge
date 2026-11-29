@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.Duration;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -152,5 +154,43 @@ class ToolGatewaySecurityTest {
         assertThat(description).doesNotContain("502");
         assertThat(description).contains("取件地点：北门菜鸟驿站");
         assertThat(description).contains("完成标准：");
+    }
+
+    @Test
+    void purgeExpiredAndMaxEntriesBoundIdempotentCache() {
+        AiProperties properties = AiFixture.properties("rule");
+        TokenServiceTest.MutableClock clock =
+                new TokenServiceTest.MutableClock(AiFixture.CLOCK.instant());
+        TokenService localTokens = new TokenService(properties, clock);
+        ToolGateway boundedGateway = new ToolGateway(
+                localTokens,
+                AiFixture.policyEngine(AiFixture.ontology()),
+                taskCommands,
+                events,
+                clock,
+                new FaultSwitch(properties),
+                Duration.ofMinutes(10),
+                2);
+
+        TaskDraft draft = AiFixture.completeDraft();
+        when(taskCommands.createTask(eq(1L), any())).thenReturn(601L, 602L, 603L);
+
+        ConfirmToken t1 = localTokens.issue("s-1", "createTask", draft.version(), "d1");
+        assertThat(boundedGateway.execute("s-1", 1L, draft, t1.value(), "k-1", "tr-1").ok()).isTrue();
+        clock.advanceSeconds(60);
+
+        ConfirmToken t2 = localTokens.issue("s-2", "createTask", draft.version(), "d2");
+        assertThat(boundedGateway.execute("s-2", 1L, draft, t2.value(), "k-2", "tr-2").ok()).isTrue();
+        clock.advanceSeconds(60);
+
+        ConfirmToken t3 = localTokens.issue("s-3", "createTask", draft.version(), "d3");
+        assertThat(boundedGateway.execute("s-3", 1L, draft, t3.value(), "k-3", "tr-3").ok()).isTrue();
+
+        assertThat(boundedGateway.idempotentSize()).isEqualTo(2);
+
+        clock.advanceSeconds(9 * 60 + 30);
+        int removed = boundedGateway.purgeExpired();
+        assertThat(removed).isEqualTo(1);
+        assertThat(boundedGateway.idempotentSize()).isEqualTo(1);
     }
 }

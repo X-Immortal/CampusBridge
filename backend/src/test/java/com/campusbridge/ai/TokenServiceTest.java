@@ -90,6 +90,46 @@ class TokenServiceTest {
         assertThat(sigCheck.token().paramDigest()).isEqualTo("digest-A");
     }
 
+    @Test
+    void purgeExpiredCleansIssuedImmediatelyAndRetainedUsedRevokedAfterGracePeriod() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-11-05T01:30:00Z"));
+        TokenService service = new TokenService(properties, clock);
+        ConfirmToken expiredIssued = service.issue("s-issued", "createTask", 1, "d-1");
+        ConfirmToken usedToken = service.issue("s-used", "createTask", 1, "d-2");
+        service.consume(usedToken.value());
+        service.issue("s-revoked", "createTask", 1, "d-3");
+        service.revokeSession("s-revoked");
+
+        int ttl = properties.getToken().getTtlSeconds();
+        clock.advanceSeconds(ttl + 10L);
+        int firstPurge = service.purgeExpired();
+        assertThat(firstPurge).isEqualTo(1);
+        assertThat(service.verify(expiredIssued.value()).ok()).isFalse();
+        assertThat(service.verifySignature(usedToken.value()).ok()).isTrue();
+        assertThat(service.trackedCount()).isEqualTo(2);
+
+        clock.advanceSeconds(3600L);
+        int secondPurge = service.purgeExpired();
+        assertThat(secondPurge).isEqualTo(2);
+        assertThat(service.trackedCount()).isZero();
+    }
+
+    @Test
+    void issueEvictsOldestTrackedTokenWhenCapacityReached() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-11-05T01:30:00Z"));
+        TokenService service = new TokenService(properties, clock, 2);
+        ConfirmToken first = service.issue("s-1", "createTask", 1, "d-1");
+        clock.advanceSeconds(1);
+        ConfirmToken second = service.issue("s-2", "createTask", 1, "d-2");
+        clock.advanceSeconds(1);
+        ConfirmToken third = service.issue("s-3", "createTask", 1, "d-3");
+
+        assertThat(service.trackedCount()).isEqualTo(2);
+        assertThat(service.verify(first.value()).ok()).isFalse();
+        assertThat(service.verify(second.value()).ok()).isTrue();
+        assertThat(service.verify(third.value()).ok()).isTrue();
+    }
+
     static final class MutableClock extends Clock {
         private Instant instant;
 

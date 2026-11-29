@@ -1,6 +1,8 @@
 package com.campusbridge.tool;
 
 import com.campusbridge.config.AiProperties;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
@@ -8,10 +10,12 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Comparator;
+import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -27,16 +31,26 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class TokenService {
 
+    private static final Duration RETAIN_AFTER_EXPIRY = Duration.ofHours(1);
+    private static final int DEFAULT_MAX_TRACKED = 10_000;
+
     private final Clock clock;
     private final byte[] secret;
     private final int ttlSeconds;
+    private final int maxTracked;
     private final Map<String, ConfirmToken> issued = new ConcurrentHashMap<>();
     private final Map<String, ConfirmToken> used = new ConcurrentHashMap<>();
-    private final Set<String> revoked = ConcurrentHashMap.newKeySet();
+    private final Map<String, Instant> revoked = new ConcurrentHashMap<>();
 
+    @Autowired
     public TokenService(AiProperties properties, Clock clock) {
+        this(properties, clock, DEFAULT_MAX_TRACKED);
+    }
+
+    public TokenService(AiProperties properties, Clock clock, int maxTracked) {
         this.clock = clock;
         this.ttlSeconds = properties.getToken().getTtlSeconds();
+        this.maxTracked = Math.max(1, maxTracked);
         String configured = properties.getToken().getSecret();
         String material = configured == null || configured.isBlank()
                 ? UUID.randomUUID().toString()
@@ -44,7 +58,11 @@ public class TokenService {
         this.secret = material.getBytes(StandardCharsets.UTF_8);
     }
 
-    public ConfirmToken issue(String sessionId, String action, int taskVersion, String paramDigest) {
+    public synchronized ConfirmToken issue(String sessionId, String action, int taskVersion, String paramDigest) {
+        purgeExpired();
+        while (trackedCount() >= maxTracked) {
+            evictOldest();
+        }
         String nonce = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         Instant expiresAt = Instant.now(clock).plusSeconds(ttlSeconds);
         String signingInput = signingInput(sessionId, action, taskVersion, paramDigest, nonce, expiresAt);
@@ -60,7 +78,7 @@ public class TokenService {
         if (value == null || value.isBlank()) {
             return TokenCheck.fail("缺少确认令牌");
         }
-        if (revoked.contains(value)) {
+        if (revoked.containsKey(value)) {
             return TokenCheck.fail("确认卡已作废（会话已取消或已重新生成确认卡）");
         }
         if (used.containsKey(value)) {
@@ -87,7 +105,7 @@ public class TokenService {
         if (value == null || value.isBlank()) {
             return TokenCheck.fail("缺少确认令牌");
         }
-        if (revoked.contains(value)) {
+        if (revoked.containsKey(value)) {
             return TokenCheck.fail("确认卡已作废（会话已取消或已重新生成确认卡）");
         }
         ConfirmToken token = issued.get(value);
@@ -104,7 +122,7 @@ public class TokenService {
     }
 
     /** 只有真正产生业务事实之后才消费令牌；校验失败不能让令牌作废。 */
-    public void consume(String value) {
+    public synchronized void consume(String value) {
         ConfirmToken removed = issued.remove(value);
         if (removed != null) {
             used.put(value, removed);
@@ -112,21 +130,76 @@ public class TokenService {
     }
 
     /** 撤销某会话尚未消费的全部确认令牌（用于取消会话或重新签发新确认卡）。 */
-    public void revokeSession(String sessionId) {
+    public synchronized void revokeSession(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) {
             return;
         }
-        issued.entrySet().removeIf(entry -> {
+        Iterator<Map.Entry<String, ConfirmToken>> it = issued.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, ConfirmToken> entry = it.next();
             if (sessionId.equals(entry.getValue().sessionId())) {
-                revoked.add(entry.getKey());
-                return true;
+                revoked.put(entry.getKey(), entry.getValue().expiresAt());
+                it.remove();
             }
-            return false;
-        });
+        }
+    }
+
+    @Scheduled(fixedDelay = 60_000)
+    public synchronized int purgeExpired() {
+        Instant now = Instant.now(clock);
+        Instant retainedCutoff = now.minus(RETAIN_AFTER_EXPIRY);
+        int removed = 0;
+
+        Iterator<Map.Entry<String, ConfirmToken>> issuedIt = issued.entrySet().iterator();
+        while (issuedIt.hasNext()) {
+            if (issuedIt.next().getValue().expiresAt().isBefore(now)) {
+                issuedIt.remove();
+                removed++;
+            }
+        }
+
+        Iterator<Map.Entry<String, ConfirmToken>> usedIt = used.entrySet().iterator();
+        while (usedIt.hasNext()) {
+            if (usedIt.next().getValue().expiresAt().isBefore(retainedCutoff)) {
+                usedIt.remove();
+                removed++;
+            }
+        }
+
+        Iterator<Map.Entry<String, Instant>> revokedIt = revoked.entrySet().iterator();
+        while (revokedIt.hasNext()) {
+            if (revokedIt.next().getValue().isBefore(retainedCutoff)) {
+                revokedIt.remove();
+                removed++;
+            }
+        }
+        return removed;
     }
 
     public int issuedCount() {
         return issued.size();
+    }
+
+    public int trackedCount() {
+        return issued.size() + used.size() + revoked.size();
+    }
+
+    private void evictOldest() {
+        if (!revoked.isEmpty()) {
+            revoked.entrySet().stream()
+                    .min(Map.Entry.comparingByValue())
+                    .ifPresent(entry -> revoked.remove(entry.getKey()));
+            return;
+        }
+        if (!used.isEmpty()) {
+            used.entrySet().stream()
+                    .min(Comparator.comparing(entry -> entry.getValue().expiresAt()))
+                    .ifPresent(entry -> used.remove(entry.getKey()));
+            return;
+        }
+        issued.entrySet().stream()
+                .min(Comparator.comparing(entry -> entry.getValue().expiresAt()))
+                .ifPresent(entry -> issued.remove(entry.getKey()));
     }
 
     private boolean hasValidSignature(String value, ConfirmToken token) {
