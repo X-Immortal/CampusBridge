@@ -1,5 +1,5 @@
-import { UiCard } from '../protocol/types';
-import { isAllowedBlock, isKnownDraftField, isSideEffectAction } from '../protocol/whitelist';
+import type { UiCard } from '../protocol/types.ts';
+import { isAllowedBlock, isKnownDraftField, isSideEffectAction } from '../protocol/whitelist.ts';
 
 /**
  * 客户端渲染前的最后一道白名单校验（M2 要求 ⑥/⑦ 的客户端半边）。

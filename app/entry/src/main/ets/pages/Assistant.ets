@@ -13,23 +13,60 @@ import type {
 import { emptyCard } from '../renderer/CardRenderer';
 import { cardProblems } from '../ui/cardGuard';
 import { DRAFT_FIELD_DEFS, draftFieldType, isSideEffectAction } from '../protocol/whitelist';
-import { SseFrameParser, StreamAssembler } from '../transport/sseParser';
-import { StreamEvent } from '../transport/events';
+import { DraftStore } from '../domain/draftModel';
+import {
+  AssistantStreamSync,
+  buildEditFieldEntries,
+  extractKnownFields,
+  restoreDraftFromResponse,
+  restoreStoreFromSnapshot,
+  snapshotOfDraft
+} from '../domain/assistantSync';
+import type { StreamConsumeResult } from '../domain/assistantSync';
 
 const DEFAULT_BASE = 'http://127.0.0.1:8081';
 const DEMO_GOAL = '我脚受伤了，今晚需要取三个快递，但不希望把宿舍号直接告诉陌生人';
+const DEFAULT_DEMO_USERNAME = 'demo_student';
+const DEFAULT_DEMO_PASSWORD = 'password';
+const MAX_GAP_RETRIES = 3;
 
-// 冷启动恢复用：只存会话 ID，不存令牌/卡片；页面重进时向服务端要稳定快照。
+// 冷启动恢复用：只存会话 ID 与登录令牌，不存确认令牌/卡片；页面重进时向服务端要稳定快照。
 PersistentStorage.persistProp('assistantSessionId', '');
+PersistentStorage.persistProp('authToken', '');
 
 interface StartContext {
-  requesterId: number;
   traceId?: string;
 }
 
 interface StartBody {
   goal: string;
   context: StartContext;
+}
+
+interface LoginBody {
+  username: string;
+  password: string;
+}
+
+interface LoginData {
+  userId?: number;
+  username?: string;
+  role?: string;
+  token?: string;
+  refreshToken?: string;
+}
+
+interface LoginEnvelope {
+  code?: string;
+  message?: string;
+  data?: LoginData;
+}
+
+interface HttpHeaders {
+  'X-Trace-Id': string;
+  'Authorization'?: string;
+  'Content-Type'?: string;
+  'Accept'?: string;
 }
 
 interface AnswersBody {
@@ -61,18 +98,6 @@ interface ResultProbe {
   code?: string;
   message?: string;
   status?: number;
-}
-
-function pad2(value: number): string {
-  return value < 10 ? '0' + String(value) : String(value);
-}
-
-/** 建议截止时间：现在 + 6 小时，按 LocalDateTime 的 ISO 形式交给后端 */
-function suggestedDeadline(): string {
-  const target = new Date(Date.now() + 6 * 60 * 60 * 1000);
-  return String(target.getFullYear()) + '-' + pad2(target.getMonth() + 1) + '-'
-    + pad2(target.getDate()) + 'T' + pad2(target.getHours()) + ':'
-    + pad2(target.getMinutes()) + ':00';
 }
 
 function isDigits(text: string): boolean {
@@ -160,12 +185,15 @@ function choiceLabelsOf(key: string): string[] {
 struct Assistant {
   @State baseUrl: string = DEFAULT_BASE;
   @State goal: string = DEMO_GOAL;
+  @State demoUsername: string = DEFAULT_DEMO_USERNAME;
+  @State demoPassword: string = DEFAULT_DEMO_PASSWORD;
   /** idle / clarify / compare / confirm / edit / done */
   @State stage: string = 'idle';
   @State busy: boolean = false;
   @State statusText: string = '';
   @State errorText: string = '';
   @StorageLink('assistantSessionId') sessionId: string = '';
+  @StorageLink('authToken') authToken: string = '';
   @State sessionState: string = '';
   @State traceId: string = '';
   @State stepIndex: number = -1;
@@ -177,6 +205,10 @@ struct Assistant {
   @State assumptionsText: string = '';
   @State showAssumptions: boolean = false;
   @State taskId: number = -1;
+  @State streamCursor: number = 0;
+  @State streamEnded: boolean = false;
+  @State assistantStreamText: string = '';
+  @State toolProgressText: string = '';
   @State streamText: string = '';
   @State selectedOptionId: string = '';
   @State idempotencyKey: string = '';
@@ -192,14 +224,22 @@ struct Assistant {
   @State formChoices: string[][] = [];
   @State formChoiceLabels: string[][] = [];
 
-  // 非状态的小账本：记下用户答过哪些字段，确认卡上点「还要改一处」时回填。
+  // 领域状态与流同步器（由 assistantSync.ts 与 draftModel.ts 驱动，与单测共用同一实现）
+  private draftStore: DraftStore | undefined = undefined;
+  private streamSync: AssistantStreamSync | undefined = undefined;
+  private streamRequest: http.HttpRequest | undefined = undefined;
+  private streamConnectionId: number = 0;
+  private streamConnecting: boolean = false;
+  private gapRetryCount: number = 0;
+
+  // 从 DraftStore.draft.fields 统一重建的键值镜像，供表单回填
   private knownKeys: string[] = [];
   private knownValues: string[] = [];
   private responseCount: number = 0;
   private restoreTried: boolean = false;
   private scroller: Scroller = new Scroller();
   private stepLabels: string[] = ['补全', '选方案', '确认', '建单'];
-  private editFieldKeys: string[] = [
+  private editFieldKeys: DraftFieldKey[] = [
     'deadline',
     'location',
     'deliveryLocation',
@@ -210,8 +250,15 @@ struct Assistant {
     'contactPreference',
     'title'
   ];
+  private essentialEditKeys: DraftFieldKey[] = [
+    'title',
+    'deadline',
+    'location',
+    'rewardAmount',
+    'completionStandard'
+  ];
 
-  // ---- 网络 ---------------------------------------------------------------
+  // ---- 网络与认证 ----------------------------------------------------------
 
   /** 去掉末尾斜杠，允许用户手填地址（模拟器走 hdc rport，真机填电脑 IP） */
   private base(): string {
@@ -234,6 +281,124 @@ struct Assistant {
     return this.traceId;
   }
 
+  private buildGetHeaders(): HttpHeaders {
+    const trace = this.traceHeader();
+    if (this.authToken.trim().length > 0) {
+      return {
+        'X-Trace-Id': trace,
+        'Authorization': 'Bearer ' + this.authToken.trim()
+      };
+    }
+    return { 'X-Trace-Id': trace };
+  }
+
+  private buildPostHeaders(): HttpHeaders {
+    const trace = this.traceHeader();
+    if (this.authToken.trim().length > 0) {
+      return {
+        'Content-Type': 'application/json',
+        'X-Trace-Id': trace,
+        'Authorization': 'Bearer ' + this.authToken.trim()
+      };
+    }
+    return {
+      'Content-Type': 'application/json',
+      'X-Trace-Id': trace
+    };
+  }
+
+  private buildStreamHeaders(): HttpHeaders {
+    const trace = this.traceHeader();
+    if (this.authToken.trim().length > 0) {
+      return {
+        'Accept': 'text/event-stream',
+        'X-Trace-Id': trace,
+        'Authorization': 'Bearer ' + this.authToken.trim()
+      };
+    }
+    return {
+      'Accept': 'text/event-stream',
+      'X-Trace-Id': trace
+    };
+  }
+
+  private handleUnauthorized(): void {
+    this.authToken = '';
+    this.errorText = '登录凭证已失效（HTTP 401），已清空旧令牌，请重试重新登录';
+    this.statusText = '登录失效';
+  }
+
+  /** 本地无 authToken 时自动用演示账号调用 /api/v1/auth/login 获取令牌 */
+  private async ensureAuthToken(): Promise<boolean> {
+    if (this.authToken.trim().length > 0) {
+      return true;
+    }
+    const username = this.demoUsername.trim();
+    if (username.length === 0 || this.demoPassword.length === 0) {
+      this.errorText = '请先填写演示账号和密码以获取登录令牌';
+      return false;
+    }
+    const body: LoginBody = { username: username, password: this.demoPassword };
+    const request = http.createHttp();
+    try {
+      const response = await request.request(this.base() + '/api/v1/auth/login', {
+        method: http.RequestMethod.POST,
+        header: {
+          'Content-Type': 'application/json',
+          'X-Trace-Id': this.traceHeader()
+        },
+        extraData: JSON.stringify(body),
+        expectDataType: http.HttpDataType.STRING,
+        connectTimeout: 5000,
+        readTimeout: 10000
+      });
+      const status = Number(response.responseCode);
+      const text = String(response.result);
+      if (status !== 200) {
+        this.errorText = '登录失败（HTTP ' + String(status) + '），请检查演示账号配置';
+        return false;
+      }
+      const envelope = JSON.parse(text) as LoginEnvelope;
+      if (
+        envelope.code === 'SUCCESS'
+        && envelope.data !== undefined
+        && envelope.data !== null
+        && envelope.data.token !== undefined
+        && envelope.data.token.length > 0
+      ) {
+        this.authToken = envelope.data.token;
+        return true;
+      }
+      const message = envelope.message !== undefined && envelope.message.length > 0
+        ? envelope.message : '未返回有效令牌';
+      this.errorText = '登录失败：' + message;
+      return false;
+    } catch (error) {
+      this.errorText = '登录请求失败：' + String(error);
+      return false;
+    } finally {
+      request.destroy();
+    }
+  }
+
+  private ensureDraftStore(sessionId: string): DraftStore {
+    if (this.draftStore === undefined || this.draftStore.draft.sessionId !== sessionId) {
+      this.draftStore = new DraftStore(sessionId);
+    }
+    return this.draftStore;
+  }
+
+  private syncKnownFromDraft(): void {
+    if (this.draftStore === undefined) {
+      this.knownKeys = [];
+      this.knownValues = [];
+      return;
+    }
+    const known = extractKnownFields(this.draftStore.draft);
+    this.knownKeys = known.keys;
+    this.knownValues = known.values;
+  }
+
   aboutToAppear(): void {
     // 只恢复一次：从任务页返回助手页时不要覆盖用户当前正在填的卡。
     if (!this.restoreTried && this.sessionId.length > 0) {
@@ -242,23 +407,35 @@ struct Assistant {
     }
   }
 
+  aboutToDisappear(): void {
+    this.stopStream();
+  }
+
   private async getJson(path: string): Promise<HttpResult> {
+    const authed = await this.ensureAuthToken();
+    if (!authed) {
+      return { status: 401, body: '' };
+    }
     const request = http.createHttp();
     try {
       const response = await request.request(this.base() + path, {
         method: http.RequestMethod.GET,
-        header: { 'X-Trace-Id': this.traceHeader() },
+        header: this.buildGetHeaders(),
         expectDataType: http.HttpDataType.STRING,
         connectTimeout: 5000,
         readTimeout: 15000
       });
-      return { status: Number(response.responseCode), body: String(response.result) };
+      const status = Number(response.responseCode);
+      if (status === 401) {
+        this.handleUnauthorized();
+      }
+      return { status: status, body: String(response.result) };
     } finally {
       request.destroy();
     }
   }
 
-  /** 冷启动：拿上次会话 ID 向服务端要稳定快照，再用同一套 applyResult 重建界面。 */
+  /** 冷启动：拿上次会话 ID 向服务端要稳定快照，经 DraftStore.restore 重建草稿与已知字段。 */
   private async restoreSession(): Promise<void> {
     this.busy = true;
     this.statusText = '正在恢复上次会话…';
@@ -270,10 +447,13 @@ struct Assistant {
         if (this.errorText.length === 0) {
           this.statusText = '已恢复上次会话，可继续';
         }
+      } else if (result.status === 401) {
+        // 已在 getJson 中清空旧 token 并提示登录失效
       } else if (result.status === 404) {
-        this.sessionId = '';
+        this.clearSession();
+        this.knownKeys = [];
+        this.knownValues = [];
         this.stage = 'idle';
-        this.hasCard = false;
         this.statusText = '上次会话已失效，请重新开始';
       } else {
         this.statusText = '恢复失败（HTTP ' + String(result.status) + '），可重新开始';
@@ -286,59 +466,244 @@ struct Assistant {
   }
 
   private async postJson(path: string, payload: string): Promise<HttpResult> {
+    const authed = await this.ensureAuthToken();
+    if (!authed) {
+      return { status: 401, body: '' };
+    }
     const request = http.createHttp();
     try {
       const response = await request.request(this.base() + path, {
         method: http.RequestMethod.POST,
-        header: {
-          'Content-Type': 'application/json',
-          'X-Trace-Id': this.traceHeader()
-        },
+        header: this.buildPostHeaders(),
         extraData: payload,
         expectDataType: http.HttpDataType.STRING,
         connectTimeout: 10000,
         readTimeout: 60000
       });
-      return { status: Number(response.responseCode), body: String(response.result) };
+      const status = Number(response.responseCode);
+      if (status === 401) {
+        this.handleUnauthorized();
+      }
+      return { status: status, body: String(response.result) };
     } finally {
       request.destroy();
     }
   }
 
-  private async loadStream(): Promise<void> {
+  private stopStream(): void {
+    this.streamConnectionId += 1;
+    this.streamConnecting = false;
+    if (this.streamRequest !== undefined) {
+      try {
+        this.streamRequest.off('dataReceive');
+        this.streamRequest.off('dataEnd');
+        this.streamRequest.destroy();
+      } catch (error) {
+        // 销毁阶段忽略底层重复关闭错误
+      }
+      this.streamRequest = undefined;
+    }
+  }
+
+  /** 按当前 streamCursor 增量拉取 SSE 流，并在遇到序号缺口时按 expected - 1 重连补拉。 */
+  private async loadStream(forceReconnect: boolean = false): Promise<void> {
     if (this.sessionId.length === 0) {
       return;
     }
+    if (this.streamSync === undefined || this.streamSync.sessionId !== this.sessionId) {
+      this.streamSync = new AssistantStreamSync(this.sessionId, this.streamCursor);
+      this.streamEnded = false;
+      this.gapRetryCount = 0;
+    }
+    if (this.streamSync.isEnded && !forceReconnect) {
+      return;
+    }
+    if (this.streamConnecting && !forceReconnect) {
+      return;
+    }
+    if (forceReconnect) {
+      this.stopStream();
+      this.streamSync.prepareForReconnect();
+    }
+
+    this.streamConnecting = true;
+    const authed = await this.ensureAuthToken();
+    if (!authed) {
+      this.streamConnecting = false;
+      return;
+    }
+
+    const activeSessionId = this.sessionId;
+    const sync = this.streamSync;
+    const afterCursor = this.streamCursor;
+    const url = this.base() + '/api/stream?sessionId='
+      + encodeURIComponent(activeSessionId) + '&after=' + String(afterCursor);
+
     const request = http.createHttp();
+    this.streamRequest = request;
+    this.streamConnectionId += 1;
+    const connId = this.streamConnectionId;
+
+    request.on('dataReceive', (data: ArrayBuffer) => {
+      if (connId !== this.streamConnectionId || this.sessionId !== activeSessionId) {
+        return;
+      }
+      const store = this.ensureDraftStore(activeSessionId);
+      const consumed = sync.consumeBytes(new Uint8Array(data), store);
+      this.applyStreamConsumeResult(consumed, sync);
+    });
+
+    request.on('dataEnd', () => {
+      if (connId !== this.streamConnectionId || this.sessionId !== activeSessionId) {
+        return;
+      }
+      const store = this.ensureDraftStore(activeSessionId);
+      const flushed = sync.flush(store);
+      if (flushed.acceptedCount > 0 || flushed.gapDetected || flushed.ended) {
+        this.applyStreamConsumeResult(flushed, sync);
+      }
+      this.streamConnecting = false;
+    });
+
     try {
-      const url = this.base() + '/api/stream?sessionId='
-        + encodeURIComponent(this.sessionId) + '&after=0';
-      const response = await request.request(url, {
+      const statusCode = await request.requestInStream(url, {
         method: http.RequestMethod.GET,
-        header: { 'X-Trace-Id': this.traceHeader() },
-        expectDataType: http.HttpDataType.STRING,
+        header: this.buildStreamHeaders(),
         connectTimeout: 5000,
-        readTimeout: 20000
+        readTimeout: 120000
       });
-      const frames = new SseFrameParser().feed(String(response.result));
-      const assembler = new StreamAssembler(this.sessionId);
-      const kinds: string[] = [];
-      for (let i = 0; i < frames.length; i++) {
-        const parsed = assembler.acceptFrame(frames[i]);
-        if (parsed.status === 'accepted' && parsed.event !== undefined) {
-          const event: StreamEvent = parsed.event;
-          kinds.push(event.kind);
+      if (connId !== this.streamConnectionId) {
+        return;
+      }
+      if (statusCode === 401) {
+        this.handleUnauthorized();
+        this.stopStream();
+      } else if (statusCode !== 200) {
+        this.streamText = '证据流连接失败（HTTP ' + String(statusCode)
+          + '，游标 #' + String(this.streamCursor) + '）';
+      }
+    } catch (error) {
+      if (connId === this.streamConnectionId) {
+        this.streamText = '证据流读取中断：' + String(error)
+          + '（游标 #' + String(this.streamCursor) + '）';
+      }
+    } finally {
+      if (connId === this.streamConnectionId) {
+        this.streamConnecting = false;
+        if (this.streamRequest === request) {
+          try {
+            request.off('dataReceive');
+            request.off('dataEnd');
+            request.destroy();
+          } catch (destroyError) {
+            // 忽略重复销毁异常
+          }
+          this.streamRequest = undefined;
         }
       }
-      this.streamText = '证据流 ' + String(kinds.length) + ' 条：' + kinds.join(' / ');
-    } catch (error) {
-      this.streamText = '证据流读取失败：' + String(error);
-    } finally {
-      request.destroy();
     }
   }
 
-  // ---- 四个用户动作 ---------------------------------------------------------
+  private applyStreamConsumeResult(result: StreamConsumeResult, sync: AssistantStreamSync): void {
+    if (result.acceptedCount > 0 && !result.gapDetected) {
+      this.gapRetryCount = 0;
+    }
+    this.streamCursor = result.cursor;
+
+    if (result.textChanged) {
+      this.assistantStreamText = result.assistantText;
+    }
+    if (result.toolProgressChanged) {
+      this.toolProgressText = result.toolStatusText;
+      this.statusText = result.toolStatusText;
+    }
+    if (result.cardRejectedReason.length > 0) {
+      this.errorText = '流卡片已拒绝：' + result.cardRejectedReason;
+    }
+    if (result.cardUpdated && result.latestCard !== undefined) {
+      this.applyStreamCard(result.latestCard);
+    }
+    if (result.snapshotApplied) {
+      if (result.taskId !== undefined) {
+        this.taskId = result.taskId;
+      }
+      if (this.draftStore !== undefined) {
+        this.sessionState = this.draftStore.draft.phase;
+        this.stepIndex = this.stepOfState(this.sessionState);
+        if (this.draftStore.draft.phase === 'CREATED') {
+          this.stage = 'done';
+          const statusLabel = result.taskStatus !== undefined ? String(result.taskStatus) : 'OPEN';
+          this.statusText = '任务 #' + String(this.taskId) + ' 已同步（状态 ' + statusLabel + '）';
+        }
+      }
+    }
+    if (result.gapDetected) {
+      this.handleStreamGap(result.expectedSequence, result.reconnectAfter);
+      return;
+    }
+    if (result.ended) {
+      if (result.needsFullRefresh) {
+        this.streamCursor = 0;
+        this.streamEnded = false;
+        this.streamText = '服务端事件游标已过期，正在全量恢复会话…';
+        this.stopStream();
+        this.restoreSession();
+        return;
+      }
+      this.streamEnded = true;
+    }
+
+    const kinds = sync.kinds;
+    const tail = this.streamEnded
+      ? '已结束（' + (result.endReason.length > 0 ? result.endReason : 'done') + '）'
+      : '增量同步中';
+    this.streamText = '证据流游标 #' + String(this.streamCursor) + ' · ' + tail
+      + (kinds.length > 0 ? ' · ' + String(kinds.length) + ' 条：' + kinds.join(' / ') : '');
+  }
+
+  private applyStreamCard(streamCard: UiCard): void {
+    this.syncKnownFromDraft();
+    // 同一张卡由同步接口和流通道各到一次时，不打断用户当前正在输入的表单
+    if (this.hasCard && this.card.cardId === streamCard.cardId) {
+      return;
+    }
+    this.card = streamCard;
+    this.hasCard = true;
+    this.warnings = streamCard.warnings !== undefined ? streamCard.warnings : [];
+    if (this.draftStore !== undefined) {
+      this.sessionState = this.draftStore.draft.phase;
+      this.stepIndex = this.stepOfState(this.sessionState);
+    }
+    if (streamCard.kind === 'clarification') {
+      this.stage = 'clarify';
+      this.buildClarifyForm(streamCard);
+    } else if (streamCard.kind === 'comparison') {
+      this.stage = 'compare';
+      this.selectedOptionId = this.firstOptionId(streamCard);
+    } else if (streamCard.kind === 'confirmation') {
+      this.stage = 'confirm';
+      this.idempotencyKey = '';
+    } else {
+      this.stage = 'done';
+    }
+  }
+
+  private handleStreamGap(expectedSequence: number, reconnectAfter: number): void {
+    this.stopStream();
+    this.gapRetryCount += 1;
+    if (this.gapRetryCount > MAX_GAP_RETRIES) {
+      this.streamText = '证据流序号缺口（期望 #' + String(expectedSequence)
+        + '），已达最大重连次数 ' + String(MAX_GAP_RETRIES);
+      return;
+    }
+    this.streamCursor = reconnectAfter;
+    this.streamText = '检测到证据流缺口（期望 #' + String(expectedSequence)
+      + '），按 after=' + String(reconnectAfter) + ' 重连补拉（第 '
+      + String(this.gapRetryCount) + '/' + String(MAX_GAP_RETRIES) + ' 次）';
+    this.loadStream(true);
+  }
+
+  // ---- 用户动作 -----------------------------------------------------------
 
   private async handleStart(): Promise<void> {
     if (this.busy) {
@@ -351,15 +716,19 @@ struct Assistant {
     }
     this.busy = true;
     this.clearSession();
+    this.knownKeys = [];
+    this.knownValues = [];
     this.traceId = this.newTraceId();
     this.statusText = '正在理解这句话…（真模型 reasoning 一般 10–30 秒）';
     const body: StartBody = {
       goal: goalText,
-      context: { requesterId: 1, traceId: this.traceId }
+      context: { traceId: this.traceId }
     };
     try {
       const result = await this.postJson('/api/assistant', JSON.stringify(body));
-      this.applyResult(result);
+      if (result.status !== 401) {
+        this.applyResult(result);
+      }
     } catch (error) {
       this.errorText = '连不上后端：' + String(error);
       this.statusText = '';
@@ -368,13 +737,18 @@ struct Assistant {
     }
   }
 
-  private async submitForm(): Promise<void> {
+  private async handleEditSubmit(): Promise<void> {
     if (this.busy) {
       return;
     }
     this.errorText = '';
+    const isEditStage = this.stage === 'edit';
+    const store = this.ensureDraftStore(this.sessionId);
     const answers: AnswerInput[] = [];
+    const submittedValues: string[] = [];
+
     for (let i = 0; i < this.formFields.length; i++) {
+      const key = this.formFields[i] as DraftFieldKey;
       const raw = this.formValues[i].trim();
       if (raw.length === 0) {
         if (this.formRequired[i]) {
@@ -396,29 +770,57 @@ struct Assistant {
         return;
       }
       let value: Object = raw;
+      let normalizedText = raw;
       if (kind === 'number') {
         value = Number(raw);
+        normalizedText = String(value);
       } else if (kind === 'bool') {
         value = raw === 'true';
+        normalizedText = raw === 'true' ? 'true' : 'false';
       } else if (kind === 'datetime') {
-        value = raw.replace(' ', 'T');
+        normalizedText = raw.replace(' ', 'T');
+        value = normalizedText;
       }
-      answers.push({ field: this.formFields[i] as DraftFieldKey, value: value });
-      this.remember(this.formFields[i], String(value));
+      if (isEditStage) {
+        const existing = store.getField(key);
+        if (existing !== undefined && existing.value === normalizedText) {
+          continue;
+        }
+      }
+      answers.push({ field: key, value: value });
+      submittedValues.push(normalizedText);
     }
     if (answers.length === 0) {
-      this.errorText = '至少填一项才能继续';
+      this.errorText = isEditStage ? '还没有修改任何内容' : '至少填一项才能继续';
       this.scrollTop();
       return;
     }
+
+    // 提交前先通过 DraftStore 记下用户输入并立即作废旧确认卡（K13）；若请求失败则回滚
+    const preSnapshot = snapshotOfDraft(store.draft);
+    for (let i = 0; i < answers.length; i++) {
+      store.setUserField(answers[i].field, submittedValues[i]);
+    }
+    this.syncKnownFromDraft();
+
     this.busy = true;
     this.statusText = '提交中，等后端生成下一张卡…';
     const body: AnswersBody = { answers: answers };
     try {
       const result = await this.postJson(
-        '/api/assistant/sessions/' + this.sessionId + '/answers', JSON.stringify(body));
-      this.applyResult(result);
+        '/api/assistant/sessions/' + encodeURIComponent(this.sessionId) + '/answers',
+        JSON.stringify(body)
+      );
+      if (result.status !== 200) {
+        this.draftStore = restoreStoreFromSnapshot(preSnapshot);
+        this.syncKnownFromDraft();
+      }
+      if (result.status !== 401) {
+        this.applyResult(result);
+      }
     } catch (error) {
+      this.draftStore = restoreStoreFromSnapshot(preSnapshot);
+      this.syncKnownFromDraft();
       this.errorText = '提交失败：' + String(error);
     } finally {
       this.busy = false;
@@ -440,8 +842,12 @@ struct Assistant {
     const body: SelectBody = { optionId: this.selectedOptionId };
     try {
       const result = await this.postJson(
-        '/api/assistant/sessions/' + this.sessionId + '/select', JSON.stringify(body));
-      this.applyResult(result);
+        '/api/assistant/sessions/' + encodeURIComponent(this.sessionId) + '/select',
+        JSON.stringify(body)
+      );
+      if (result.status !== 401) {
+        this.applyResult(result);
+      }
     } catch (error) {
       this.errorText = '选择失败：' + String(error);
     } finally {
@@ -449,13 +855,17 @@ struct Assistant {
     }
   }
 
-  private async confirmCard(): Promise<void> {
+  private async handleConfirm(): Promise<void> {
     if (this.busy) {
       return;
     }
     const token = this.card.token;
-    if (token === undefined) {
-      this.errorText = '这张确认卡没有令牌，不能建单';
+    const tokenValue = token !== undefined ? token.value : '';
+    const store = this.ensureDraftStore(this.sessionId);
+    const precheck = store.confirm(tokenValue, new Date().toISOString());
+    if (!precheck.ok) {
+      this.errorText = precheck.message;
+      this.scrollTop();
       return;
     }
     if (this.idempotencyKey.length === 0) {
@@ -465,10 +875,18 @@ struct Assistant {
     this.busy = true;
     this.errorText = '';
     this.statusText = '正在校验令牌并写入业务库…';
-    const body: ConfirmBody = { token: token.value, idempotencyKey: this.idempotencyKey };
+    const body: ConfirmBody = { token: tokenValue, idempotencyKey: this.idempotencyKey };
     try {
       const result = await this.postJson(
-        '/api/assistant/sessions/' + this.sessionId + '/confirm', JSON.stringify(body));
+        '/api/assistant/sessions/' + encodeURIComponent(this.sessionId) + '/confirm',
+        JSON.stringify(body)
+      );
+      if (result.status === 401) {
+        return;
+      }
+      if (result.status === 409) {
+        store.markConfirmRejected();
+      }
       this.applyResult(result);
       if (result.status === 409) {
         if (this.violations.length > 0) {
@@ -486,7 +904,7 @@ struct Assistant {
     }
   }
 
-  private async cancelSession(): Promise<void> {
+  private async handleCancel(): Promise<void> {
     if (this.busy) {
       return;
     }
@@ -496,7 +914,15 @@ struct Assistant {
     const body: CancelBody = { reason: '用户取消' };
     try {
       const result = await this.postJson(
-        '/api/assistant/sessions/' + this.sessionId + '/cancel', JSON.stringify(body));
+        '/api/assistant/sessions/' + encodeURIComponent(this.sessionId) + '/cancel',
+        JSON.stringify(body)
+      );
+      if (result.status === 401) {
+        return;
+      }
+      if (result.status === 200 && this.draftStore !== undefined) {
+        this.draftStore.cancel();
+      }
       this.applyResult(result);
     } catch (error) {
       this.errorText = '撤销失败：' + String(error);
@@ -518,15 +944,15 @@ struct Assistant {
       return;
     }
     if (actionId === 'answer') {
-      this.submitForm();
+      this.handleEditSubmit();
     } else if (actionId === 'select') {
       this.chooseOption();
     } else if (actionId === 'confirm') {
-      this.confirmCard();
+      this.handleConfirm();
     } else if (actionId === 'edit') {
       this.beginEdit();
     } else if (actionId === 'cancel') {
-      this.cancelSession();
+      this.handleCancel();
     } else if (actionId === 'open') {
       this.openTask();
     } else {
@@ -539,7 +965,9 @@ struct Assistant {
   private applyResult(result: HttpResult): void {
     const text = result.body;
     if (text.length === 0) {
-      this.errorText = '后端返回了空 body（HTTP ' + String(result.status) + '）';
+      if (result.status !== 401) {
+        this.errorText = '后端返回了空 body（HTTP ' + String(result.status) + '）';
+      }
       return;
     }
     let probe: ResultProbe = { message: text };
@@ -565,6 +993,16 @@ struct Assistant {
     this.sessionState = response.state;
     this.taskId = response.taskId !== undefined && response.taskId !== null ? response.taskId : -1;
     this.errorText = '';
+
+    // 统一经 DraftStore.restore() 同步快照并完整重建 knownKeys / knownValues
+    const synced = restoreDraftFromResponse(this.draftStore, response);
+    this.draftStore = synced.store;
+    this.knownKeys = synced.known.keys;
+    this.knownValues = synced.known.values;
+    const restoredGoal = this.draftStore.getField('goal');
+    if (restoredGoal !== undefined && restoredGoal.value.length > 0) {
+      this.goal = restoredGoal.value;
+    }
 
     const violationLines: string[] = [];
     if (response.violations !== undefined) {
@@ -598,6 +1036,7 @@ struct Assistant {
 
     if (response.card === undefined || response.card === null) {
       this.statusText = '后端这次没有生成卡片';
+      this.loadStream(false);
       return;
     }
     const problems = cardProblems(response.card);
@@ -638,11 +1077,12 @@ struct Assistant {
       this.stage = 'done';
       if (this.taskId >= 0) {
         this.statusText = '任务 #' + String(this.taskId) + ' 已创建，可回任务页看到它';
-        this.loadStream();
       } else {
         this.statusText = '会话结束，没有产生业务事实';
       }
     }
+    // 每个阶段都按当前 streamCursor 增量拉取/保持 SSE 流同步
+    this.loadStream(false);
     this.scrollTop();
   }
 
@@ -706,7 +1146,7 @@ struct Assistant {
       hints.push(block.hint !== undefined ? block.hint : '');
       kinds.push(kind);
       required.push(block.required === true);
-      values.push(initial.length > 0 ? initial : (kind === 'datetime' ? suggestedDeadline() : ''));
+      values.push(initial);
       choices.push(options);
       choiceLabels.push(optionLabels);
     }
@@ -720,7 +1160,7 @@ struct Assistant {
     this.formChoiceLabels = choiceLabels;
   }
 
-  /** 确认卡上的「还要改一处」：把答过的字段（外加几个关键字段）重新变成输入框 */
+  /** 确认卡上的「还要改一处」：按 DraftStore 已恢复/已知字段完整重建编辑表单，不伪造建议时间 */
   private buildEditForm(): void {
     const fields: string[] = [];
     const labels: string[] = [];
@@ -730,20 +1170,12 @@ struct Assistant {
     const values: string[] = [];
     const choices: string[][] = [];
     const choiceLabels: string[][] = [];
-    // 业务层对 title 有硬要求，模型不一定会推断出来；所以「还要改一处」里始终给出标题。
-    const essentials: string[] = ['title', 'deadline', 'location', 'rewardAmount', 'completionStandard'];
-    for (let i = 0; i < this.editFieldKeys.length; i++) {
-      const key = this.editFieldKeys[i];
-      const remembered = this.recall(key);
-      let essential = false;
-      for (let k = 0; k < essentials.length; k++) {
-        if (essentials[k] === key) {
-          essential = true;
-        }
-      }
-      if (remembered.length === 0 && !essential) {
-        continue;
-      }
+    const store = this.ensureDraftStore(this.sessionId);
+    const entries = buildEditFieldEntries(store.draft, this.editFieldKeys, this.essentialEditKeys);
+
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      const key = String(entry.key);
       const type = draftFieldType(key);
       let kind = 'text';
       let options: string[] = [];
@@ -769,8 +1201,7 @@ struct Assistant {
       hints.push('');
       kinds.push(kind);
       required.push(false);
-      values.push(remembered.length > 0 ? remembered
-        : (kind === 'datetime' ? suggestedDeadline() : ''));
+      values.push(entry.value);
       choices.push(options);
       choiceLabels.push(optionLabels);
     }
@@ -886,17 +1317,6 @@ struct Assistant {
     }
   }
 
-  private remember(key: string, value: string): void {
-    for (let i = 0; i < this.knownKeys.length; i++) {
-      if (this.knownKeys[i] === key) {
-        this.knownValues[i] = value;
-        return;
-      }
-    }
-    this.knownKeys.push(key);
-    this.knownValues.push(value);
-  }
-
   private recall(key: string): string {
     for (let i = 0; i < this.knownKeys.length; i++) {
       if (this.knownKeys[i] === key) {
@@ -957,6 +1377,14 @@ struct Assistant {
   }
 
   private clearSession(): void {
+    this.stopStream();
+    this.draftStore = undefined;
+    this.streamSync = undefined;
+    this.streamCursor = 0;
+    this.streamEnded = false;
+    this.assistantStreamText = '';
+    this.toolProgressText = '';
+    this.gapRetryCount = 0;
     this.responseCount = 0;
     this.hasCard = false;
     this.showAssumptions = false;
@@ -1089,6 +1517,32 @@ struct Assistant {
       }
       .width('100%')
       .margin({ top: 8 })
+
+      Row() {
+        Text('账号')
+          .fontSize(11)
+          .fontColor('#7A8BA6')
+          .width(32)
+        TextInput({ text: this.demoUsername, placeholder: '演示账号' })
+          .fontSize(12)
+          .height(34)
+          .layoutWeight(1)
+          .margin({ left: 4 })
+          .onChange((value: string) => {
+            this.demoUsername = value;
+          })
+        TextInput({ text: this.demoPassword, placeholder: '密码' })
+          .fontSize(12)
+          .height(34)
+          .layoutWeight(1)
+          .margin({ left: 6 })
+          .type(InputType.Password)
+          .onChange((value: string) => {
+            this.demoPassword = value;
+          })
+      }
+      .width('100%')
+      .margin({ top: 6 })
 
       Button(this.busy ? '正在理解…' : '一句话开始')
         .width('100%')
@@ -1434,7 +1888,7 @@ struct Assistant {
           .margin({ left: 8 })
           .enabled(!this.busy)
           .onClick(() => {
-            this.submitForm();
+            this.handleEditSubmit();
           })
       }
       .width('100%')
@@ -1561,12 +2015,34 @@ struct Assistant {
             this.detailPanel()
           }
 
-          if (this.streamText.length > 0) {
-            Text(this.streamText)
-              .fontSize(10)
-              .fontColor('#A6B4C8')
-              .width('100%')
-              .margin({ top: 12 })
+          if (this.assistantStreamText.length > 0 || this.toolProgressText.length > 0 || this.streamText.length > 0) {
+            Column() {
+              if (this.assistantStreamText.length > 0) {
+                Text('助理流式进展：' + this.assistantStreamText)
+                  .fontSize(11)
+                  .fontColor('#34495E')
+                  .width('100%')
+              }
+              if (this.toolProgressText.length > 0) {
+                Text('执行进度：' + this.toolProgressText)
+                  .fontSize(11)
+                  .fontColor('#2F6FDE')
+                  .width('100%')
+                  .margin({ top: 4 })
+              }
+              if (this.streamText.length > 0) {
+                Text(this.streamText)
+                  .fontSize(10)
+                  .fontColor('#A6B4C8')
+                  .width('100%')
+                  .margin({ top: 4 })
+              }
+            }
+            .width('100%')
+            .padding(10)
+            .margin({ top: 12 })
+            .backgroundColor('#FFFFFF')
+            .borderRadius(10)
           }
         }
         .width('100%')
