@@ -125,21 +125,46 @@ node evals/load/run-load.mjs --base http://127.0.0.1:8081
 
 | 环节 | 记了什么 | 在哪看 |
 |---|---|---|
-| 客户端 | 探针/请求日志（`CampusBridge HTTP <code> ...`） | hdc hilog / DevEco Log |
-| Agent | `session.started`、`understanding.applied`、`clarify.asked`、`confirm.requested` | `GET /api/events?sessionId=` |
-| 模型网关 | `model.route`、`model.cache.hit/miss`、`model.quota.exceeded`、`model.cost`、`model.fallback`、`model.error` | `GET /api/events`；`ai_event` 表 |
+| 客户端 | `Assistant.ets` 生成 `app-…` 并随每个请求带 `X-Trace-Id`；同会话复用同一个 | hdc hilog / DevEco Log |
+| Agent | `session.started`、`understanding.applied`、`clarify.asked`、`confirm.requested` | `GET /api/events?traceId=` |
+| 模型网关 | `model.route`、`model.cache.hit/miss`、`model.quota.exceeded`、`model.cost`、`model.fallback`、`model.error` | `GET /api/events?traceId=`；`ai_event` 表 |
 | 工具网关 | `tool.request`、`tool.denied`、`tool.failure`、`tool.success`、`tool.idempotent.replay` | 同上 |
 | 业务 | `task.created`（含 taskId/replay） | 同上；`tasks` 表 + `task_histories` |
 
-**演示动作**：现场给一个 trace_id，打开 `/api/events?sessionId=...`，从 `session.started`
-翻到 `task.created`；每条事件都带 `modelVersion/ontologyVersion/promptVersion/schemaVersion/toolVersion`。
+**演示动作**：
+
+```powershell
+# 客户端/脚本带同一个 trace_id 跑完整链路，再按 trace_id 拉事件
+node scripts/smoke-assistant.mjs
+# 末尾应看到：TRACE tr-smoke-… events=N …  /  TRACE-CHECK PASS
+```
+
+服务端 `TraceIdFilter` 透传或生成 `X-Trace-Id`，`AssistantController` 的 `/api/events` 支持
+`traceId` 过滤；真实模型的一次完整链路原始事件见
+`evidence/M3/08b-trace-llm-events-2026-11-29.json`（规则基线版见 `08-trace-2026-11-29.txt`）。
+每条事件都带 `modelVersion/ontologyVersion/promptVersion/schemaVersion/toolVersion`。
 
 ---
 
-## 五、自查
+## 五、三级降级现场演法（G3 用）
+
+| 级别 | 现场动作 | 预期看到 |
+|---|---|---|
+| L0 正常 | 直接发一条完整目标 | 卡片正常，`degraded=false`，`modelMode=rule/llm` |
+| L1 规则 | `POST /api/assistant` 的 `context.model=unavailable`；或后端带 `--ai.fault.mode=model_timeout` 重启 | HTTP 200，`degraded=true`，`modelMode=rule`，notes 里有“模型降级/规则基线”；事件有 `model.fallback` |
+| L2 固定页面 | 停掉后端，回到 App 助手页/任务页 | Shell 顶部 `L2 降级：后端不可用，助手暂停；任务页可重试`，助手按钮禁用；任务页仍显示已加载数据 |
+| 恢复 | 重启后端，点 App 的「重试」 | 横条消失，恢复 `后端在线`；任务不重复建单 |
+
+证据：L1 见 `09-faults-2026-11-29.txt` 的 PASS ①；L2 见 `evidence/M3/00-l2-degraded.json`、
+`01-shell-online.json`。现场按“正常 → 关模型 → 停后端 → 恢复”的顺序演，三级各停 20 秒。
+
+---
+
+## 六、自查
 
 - [x] SLO 有明确目标值，不是“感觉还行”
 - [x] 压测脚本别人能跑（`node evals/load/run-load.mjs --base ...`）
-- [x] 三个故障都能现场注入、现场恢复（`node evals/faults/run-faults.mjs` 3/3）
+- [x] 三个故障都能现场注入、现场恢复（`node evals/faults/run-faults.mjs` 3/3；日志 `evidence/M3/09-faults-2026-11-29.txt`）
 - [x] 原始日志/数据进了 `evals/reports/` 与 `evidence/M3/`
 - [x] 降级时界面明确说明了当前是哪一级（Shell 顶部 L2 横条 + 助手按钮禁用）
+- [x] 一个 trace_id 从客户端串到模型/工具/业务（`TRACE-CHECK PASS`，原始事件 `evidence/M3/08b-trace-llm-events-2026-11-29.json`）

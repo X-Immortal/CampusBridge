@@ -1,6 +1,6 @@
 # M4 证据包
 
-> 2026-11-28 整理。环境：Windows + Java 23（Maven `--release 17`）+ demo H2 + 规则基线；
+> 2026-11-29 更新（原 2026-11-28）。环境：Windows + Java 23（Maven `--release 17`）+ demo H2 + 规则基线；
 > 后端 `http://127.0.0.1:8081`，契约 `contract/`。
 
 ## 1. 固定评测集
@@ -15,7 +15,7 @@
 
 - 证据：`02-agent-memory.txt`。现场挑战原题走完澄清 → 比较 → 确认建单；比较卡多出“只找上次那位”，确认后写入 `DECLARED` 记忆，新会话能召回。
 - 记忆“修改”端点已补：`PUT /api/memory/{id}`（`MemoryController`）。
-- 测试：`AgentFlowTest` 6 项、`MemoryStoreTest` 6 项、`MemoryControllerIntegrationTest` 4 项全绿。
+- 测试：`AgentFlowTest` 7 项、`MemoryStoreTest` 6 项、`MemoryControllerIntegrationTest` 4 项全绿（后端全量 311 项）。
 - 文档：`docs/M4-data.md`（端点、三类记忆、Agent 接入说明）。
 
 ## 3. 红队五类

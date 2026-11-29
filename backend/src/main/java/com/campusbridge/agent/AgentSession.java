@@ -35,6 +35,7 @@ public final class AgentSession {
     private String modelMode = "rule";
     private boolean degraded;
     private boolean preferSamePerson;
+    private String viewer = "owner";
     private List<ClarificationQuestion> questions = List.of();
     private String selectedOptionId;
     private String tokenValue;
@@ -130,6 +131,14 @@ public final class AgentSession {
 
     public void setPreferSamePerson(boolean preferSamePerson) {
         this.preferSamePerson = preferSamePerson;
+    }
+
+    public String viewer() {
+        return viewer;
+    }
+
+    public void setViewer(String viewer) {
+        this.viewer = viewer == null || viewer.isBlank() ? "owner" : viewer;
     }
 
     public List<ClarificationQuestion> questions() {

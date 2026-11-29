@@ -20,7 +20,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest(properties = "memory.http.enabled=true")
+@SpringBootTest(properties = {
+        "memory.http.enabled=true",
+        "spring.datasource.url=jdbc:h2:mem:campusbridge_memory;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
+})
 @AutoConfigureMockMvc
 @ActiveProfiles("demo")
 @Transactional

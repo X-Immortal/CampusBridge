@@ -1,0 +1,212 @@
+[
+  {
+    "seq": 12,
+    "type": "confirm.replay",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "taskId": "1",
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:58.907796200Z"
+  },
+  {
+    "seq": 11,
+    "type": "task.created",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "taskId": "1",
+      "replay": false,
+      "memoryWritten": false,
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:58.893541400Z"
+  },
+  {
+    "seq": 10,
+    "type": "tool.success",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "taskId": "1",
+      "idempotencyKey": "smoke-1795945498780",
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:58.892543200Z"
+  },
+  {
+    "seq": 9,
+    "type": "tool.request",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "idempotencyKey": "smoke-1795945498780",
+      "taskVersion": 16,
+      "action": "createTask",
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:58.802542100Z"
+  },
+  {
+    "seq": 8,
+    "type": "confirm.requested",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "taskVersion": 16,
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:58.800541800Z"
+  },
+  {
+    "seq": 7,
+    "type": "confirmation.issued",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "option": "now",
+      "paramDigest": "title=北门菜鸟驿站代取三个快递;location=北门菜鸟驿站;deadline=11-29 21:00;itemCount=3 件;rewardType=现金;rewardAmount=8 元;rewardDescription=预算8元;completionStandard=从北门菜鸟驿站取出三个快递并交付给发布者本人;riskLevel=低;onlyInAppContact=是;",
+      "taskVersion": 16,
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:58.775542100Z"
+  },
+  {
+    "seq": 6,
+    "type": "understanding.applied",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "mode": "llm",
+      "memoryCount": 0,
+      "slotCount": 15,
+      "declaredCount": 7,
+      "degraded": false,
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:58.709010500Z"
+  },
+  {
+    "seq": 5,
+    "type": "model.cost",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "model": "deepseek-v4.1-flash",
+      "routeId": "default",
+      "inputTokens": 196,
+      "outputTokens": 326,
+      "totalTokens": 522,
+      "estimatedCost": 0.001044,
+      "currency": "CNY",
+      "pricePer1kTokens": 0.002,
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:58.708010900Z"
+  },
+  {
+    "seq": 4,
+    "type": "model.success",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "mode": "llm",
+      "model": "deepseek-v4.1-flash",
+      "routeId": "default",
+      "latencyMs": 21789,
+      "attempts": 1,
+      "confidence": 0.86,
+      "degraded": false,
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:58.705009700Z"
+  },
+  {
+    "seq": 3,
+    "type": "model.cache.miss",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "routeId": "default",
+      "model": "deepseek-v4.1-flash",
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:36.915696400Z"
+  },
+  {
+    "seq": 2,
+    "type": "model.route",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "routeId": "default",
+      "model": "deepseek-v4.1-flash",
+      "reason": "routing-disabled",
+      "cache": "miss",
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:36.914692800Z"
+  },
+  {
+    "seq": 1,
+    "type": "session.started",
+    "traceId": "tr-smoke-1795945476736",
+    "sessionId": "s-c5a607cc45",
+    "payload": {
+      "goalLength": 23,
+      "memoryCount": 0,
+      "requesterId": "1",
+      "modelVersion": "deepseek-v4.1-flash",
+      "ontologyVersion": "1.0.0",
+      "promptVersion": "m1-prompt-v1",
+      "schemaVersion": "1.0",
+      "toolVersion": "m1-tools-v1"
+    },
+    "createdAt": "2026-11-29T09:44:36.889694400Z"
+  }
+]

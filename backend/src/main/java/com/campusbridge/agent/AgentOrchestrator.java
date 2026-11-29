@@ -19,6 +19,7 @@ import com.campusbridge.policy.PolicyEngine;
 import com.campusbridge.policy.PolicyResult;
 import com.campusbridge.policy.PolicyViolation;
 import com.campusbridge.schema.CardFactory;
+import com.campusbridge.schema.CardProjector;
 import com.campusbridge.schema.ChoiceOption;
 import com.campusbridge.schema.SchemaValidator;
 import com.campusbridge.schema.TokenView;
@@ -103,6 +104,7 @@ public class AgentOrchestrator {
                 "s-" + shortId(), traceId, requesterId, clock.instant());
         session.draft().put(DraftField.GOAL, request.goal().trim(), TaskDraft.Source.USER);
         session.setPreferSamePerson(prefersSamePerson(request.goal()));
+        session.setViewer(context.get("viewer") == null ? "owner" : String.valueOf(context.get("viewer")));
         sessions.save(session);
         List<PersonalMemory> memories = memoryService.list(requesterId);
         events.record("session.started", traceId, session.id(), Map.of(
@@ -112,6 +114,7 @@ public class AgentOrchestrator {
 
         ModelResult modelResult = modelGateway.understand(request.goal(), context, traceId, session.id());
         applyUnderstanding(session, modelResult);
+        ensureTitle(session);
         events.record("understanding.applied", traceId, session.id(), Map.of(
                 "mode", modelResult.mode(),
                 "degraded", modelResult.degraded(),
@@ -200,6 +203,7 @@ public class AgentOrchestrator {
                         "还有 " + questions.size() + " 个问题没回答，先补全再选方案");
             }
             session.setSelectedOptionId(optionId == null || optionId.isBlank() ? "now" : optionId);
+            ensureTitle(session);
             String digest = cardFactory.digestOf(session.draft());
             ConfirmToken token = tokenService.issue(
                     session.id(), "createTask", session.draft().version(), digest);
@@ -335,6 +339,7 @@ public class AgentOrchestrator {
             events.record("clarify.asked", session.traceId(), session.id(), Map.of(
                     "fields", questions.stream().map(ClarificationQuestion::field).toList()));
         } else {
+            ensureTitle(session);
             session.setState(AgentSession.PROPOSING);
             card = cardFactory.comparison(
                     session.nextCardId(), session.id(), draft.version(), draft,
@@ -450,13 +455,17 @@ public class AgentOrchestrator {
     private AssistantResponse respond(
             AgentSession session, UiCard card, List<PolicyViolation> violations,
             String outcome, List<String> notes) {
+        UiCard responseCard = card;
         if (card != null) {
-            SchemaValidator.SchemaValidation validation = schemaValidator.validate(card);
+            // 先按查看者投影（裁掉不该出现的动作/输入块），再走白名单校验。
+            UiCard projected = CardProjector.project(card, session.viewer());
+            SchemaValidator.SchemaValidation validation = schemaValidator.validate(projected);
             if (!validation.valid()) {
                 throw new AssistantException(500, "SCHEMA_INVALID",
                         "卡片没通过校验：" + String.join("；", validation.errors()));
             }
-            session.setLastCard(card);
+            session.setLastCard(projected);
+            responseCard = projected;
         }
         sessions.save(session);
         Map<String, Object> understanding = new LinkedHashMap<>();
@@ -474,7 +483,7 @@ public class AgentOrchestrator {
                 session.modelMode(),
                 session.degraded(),
                 session.taskId(),
-                card,
+                responseCard,
                 violations,
                 outcome,
                 notes);
@@ -493,6 +502,30 @@ public class AgentOrchestrator {
             }
         }
         return 1L;
+    }
+
+    /**
+     * 1.0 业务层要求 title；LLM 可能只给槽位、不给标题。用目标原话兜底，并标成“系统推测”，
+     * 避免确认时被业务层一句 “title is required” 打回。
+     */
+    private void ensureTitle(AgentSession session) {
+        ensureTitle(session.draft());
+    }
+
+    static void ensureTitle(TaskDraft draft) {
+        String existing = draft.text(DraftField.TITLE);
+        if (existing != null && !existing.isBlank()) {
+            return;
+        }
+        String goal = draft.text(DraftField.GOAL);
+        String title = goal == null ? "" : goal.trim();
+        if (title.length() > 24) {
+            title = title.substring(0, 24);
+        }
+        if (title.isBlank()) {
+            title = "校园互助任务";
+        }
+        draft.putIfAbsent(DraftField.TITLE, title, TaskDraft.Source.INFERRED);
     }
 
     /**

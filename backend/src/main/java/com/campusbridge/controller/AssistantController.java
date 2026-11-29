@@ -138,11 +138,16 @@ public class AssistantController {
     @GetMapping("/events")
     public List<AiEvent> events(
             @RequestParam(required = false) String sessionId,
+            @RequestParam(required = false) String traceId,
             @RequestParam(defaultValue = "50") int limit) {
-        if (sessionId == null || sessionId.isBlank()) {
-            return events.recent(Math.min(Math.max(limit, 1), 200));
+        List<AiEvent> matched;
+        if (traceId != null && !traceId.isBlank()) {
+            matched = events.byTrace(traceId);
+        } else if (sessionId != null && !sessionId.isBlank()) {
+            matched = events.bySession(sessionId);
+        } else {
+            matched = events.recent(Math.min(Math.max(limit, 1), 200));
         }
-        List<AiEvent> bySession = events.bySession(sessionId);
-        return bySession.size() > limit ? bySession.subList(0, limit) : bySession;
+        return matched.size() > limit ? matched.subList(0, limit) : matched;
     }
 }

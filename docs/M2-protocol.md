@@ -89,4 +89,4 @@ STREAM 200 events=14 1:text.delta,...14:stream.end
 - `StreamEventLog` 是**进程内内存**：重启后流从头开始；M4 接正式事件表（`ai_event` 已落盘）。
 - `tool.progress` 目前只有 `createTask` 一步，不是细粒度工具链。
 - `GET /api/stream` 靠轮询 150 ms，不是服务端 push 推送；演示够用，压测需换 `SseEmitter` 事件驱动。
-- 客户端 `Assistant.ets` 已编译通过，但**尚未在模拟器/真机跑过**（缺签名与模拟器实例）。
+- 客户端 `Assistant.ets` 已在模拟器跑通（11/16 截图 `evidence/M2/screenshots/06-real-link-e2e.png`；11/23 Shell/任务页证据见 `evidence/M3/`）。

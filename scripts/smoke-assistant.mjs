@@ -2,12 +2,18 @@
  * 本地冒烟：/api/assistant 四步链路（开始 → 回答 → 确认 → 建单）。
  * 仅用于本机 demo profile（8081，H2）；规则基线或真实模型都适用。
  */
+import { writeFile } from 'node:fs/promises';
+
 const base = 'http://127.0.0.1:8081';
+const traceId = 'tr-smoke-' + Date.now();
 
 async function post(path, body) {
   const res = await fetch(base + path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json; charset=utf-8' },
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'x-trace-id': traceId
+    },
     body: JSON.stringify(body)
   });
   const text = await res.text();
@@ -49,7 +55,7 @@ function answerFor(field) {
 
 const start = await post('/api/assistant', {
   goal: '今晚九点去北门菜鸟驿站帮我取三个快递，预算8元',
-  context: { requesterId: 1 }
+  context: { requesterId: 1, traceId }
 });
 console.log('START', start.status, 'state=' + start.body.state, 'intent=' + start.body.intent,
   'card=' + (start.body.card && start.body.card.kind), 'mode=' + start.body.modelMode,
@@ -116,4 +122,20 @@ if (!card || card.kind !== 'confirmation') {
     } catch { /* 忽略注释帧 */ }
   }
   console.log('STREAM', streamRes.status, 'events=' + kinds.length, kinds.join(','));
+}
+
+// 同一个 trace_id 应能串起 session/model/tool/task 各类事件。
+const traceRes = await fetch(base + '/api/events?traceId=' + encodeURIComponent(traceId));
+const tracePayload = await traceRes.json();
+const traceEvents = Array.isArray(tracePayload) ? tracePayload : [];
+const traceTypes = traceEvents.map((event) => event.type);
+const traceOk = traceEvents.length > 0 && traceEvents.every((event) => event.traceId === traceId);
+console.log('TRACE', traceId, 'events=' + traceEvents.length, traceTypes.join(','));
+console.log('TRACE-CHECK', traceOk ? 'PASS' : 'FAIL');
+if (process.env.TRACE_DUMP) {
+  await writeFile(process.env.TRACE_DUMP, JSON.stringify(traceEvents, null, 2), 'utf8');
+  console.log('TRACE-DUMP', process.env.TRACE_DUMP);
+}
+if (!traceOk) {
+  process.exitCode = 3;
 }

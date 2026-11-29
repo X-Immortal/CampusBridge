@@ -1,20 +1,20 @@
 M4 回归测试记录（2026-11-28）
 
-1) 后端全量
+1) 后端全量（2026-11-29）
    cd backend
    mvn -o test
-   结果：Tests run: 304, Failures: 0, Errors: 0, Skipped: 40
+   结果：Tests run: 311, Failures: 0, Errors: 0, Skipped: 40
          BUILD SUCCESS
 
 2) 契约 / transport / domain
    cd contract
    npm run check
-   结果：23/23 pass，0 fail
+   结果：24/24 pass，0 fail
 
 3) M4 定向
    cd backend
    mvn -o -q "-Dtest=AgentFlowTest,MemoryStoreTest,MemoryControllerIntegrationTest" test
-   结果：AgentFlowTest 6、MemoryStoreTest 6、MemoryControllerIntegrationTest 4，全部 0 失败
+   结果：AgentFlowTest 7、MemoryStoreTest 6、MemoryControllerIntegrationTest 4，全部 0 失败
 
 4) 40 条评测（2026-11-28 复跑）
    cd evals

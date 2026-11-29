@@ -1,6 +1,10 @@
 # M3 · 用 OpenCode Go + DeepSeek Flash 跑真实模型
 
 > 2026-11-23 实测通过：`START mode=llm`，完整链路 `confirm outcome=OK taskId=2`。
+>
+> **2026-11-29 复测**：LLM 只给槽位、不给 `title` 时由 `AgentOrchestrator.ensureTitle` 用目标原话兜底，
+> `confirm outcome=OK taskId=1`；同一 `trace_id` 的 12 条事件（含 `model.route/cache.miss/success/cost`、
+> `tool.request/success`、`task.created`）见 `evidence/M3/08b-trace-llm-events-2026-11-29.json`。
 > 端点：`https://opencode.ai/zen/go/v1`；模型：`deepseek-v4.1-flash`。
 > 本机 `OPENCODE_API_KEY` 在 **User 环境变量**里；命令只引用变量，不打印 key。
 
