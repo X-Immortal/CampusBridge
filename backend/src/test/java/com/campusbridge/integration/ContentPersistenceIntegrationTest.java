@@ -112,7 +112,8 @@ class ContentPersistenceIntegrationTest {
         try (Connection connection = dataSource.getConnection()) {
             connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=0");
             for (String table : new String[]{"attachments", "post_interactions", "replies", "posts",
-                    "reports", "campus_verifications", "messages", "conversations", "user_blocks", "user_profiles", "users"}) {
+                    "reports", "campus_verifications", "messages", "conversations", "user_blocks",
+                    "user_profiles", "users"}) {
                 connection.createStatement().execute("TRUNCATE TABLE " + table);
             }
             connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=1");
@@ -159,7 +160,8 @@ class ContentPersistenceIntegrationTest {
             var missing = mapper.selectRepliedByUser(new Page<>(1, 20), 2L, "INQUIRY_HELP", "PUBLISHED", "missing");
             assertThat(missing.getRecords()).isEmpty();
             assertThat(missing.getTotal()).isZero();
-            var beyondLastPage = mapper.selectRepliedByUser(new Page<>(3, 1), 2L, "INQUIRY_HELP", "PUBLISHED", "Parcel");
+            var beyondLastPage = mapper.selectRepliedByUser(
+                    new Page<>(3, 1), 2L, "INQUIRY_HELP", "PUBLISHED", "Parcel");
             assertThat(beyondLastPage.getRecords()).isEmpty();
             assertThat(beyondLastPage.getTotal()).isEqualTo(2);
             assertThat(beyondLastPage.getCurrent()).isEqualTo(3);
@@ -292,7 +294,8 @@ class ContentPersistenceIntegrationTest {
     void pendingVerificationUpdatesClearOptionalFieldsAndDeleteOnlyPendingRows() {
         jdbc.update("INSERT INTO campus_verifications(id,user_id,method,real_name_cipher,"
                 + "student_number_cipher,school,department,evidence_url,reject_reason,status) "
-                + "VALUES(1,1,'MANUAL_REVIEW','Name','12345678','Campus','Old department','old.png','Old reason','PENDING')");
+                + "VALUES(1,1,'MANUAL_REVIEW','Name','12345678','Campus','Old department',"
+                + "'old.png','Old reason','PENDING')");
         try (SqlSession session = sessions.openSession(true)) {
             CampusVerificationMapper mapper = session.getMapper(CampusVerificationMapper.class);
             CampusVerification entity = mapper.selectById(1L);

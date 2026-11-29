@@ -26,7 +26,8 @@ public class AiSchemaInitializer {
         try {
             jdbcTemplate.execute("""
                     CREATE TABLE IF NOT EXISTS ai_event (
-                      seq BIGINT NOT NULL PRIMARY KEY,
+                      id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                      seq BIGINT NOT NULL,
                       event_type VARCHAR(64) NOT NULL,
                       trace_id VARCHAR(64),
                       session_id VARCHAR(64),

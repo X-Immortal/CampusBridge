@@ -58,11 +58,11 @@ class ViewSerializationTest {
                         "id", "requesterId", "providerId", "requesterName", "providerName", "category", "title",
                         "description", "campus", "location", "deliveryLocation", "deadline", "rewardType",
                         "rewardDescription", "rewardAmount", "completionStandard", "requiresProof", "onlyInAppContact",
-                        "allowOfflineContact", "isInstantTask", "routeHint", "riskDisclosureConfirmed", "sensitiveReason",
-                        "status", "createdAt", "updatedAt")),
+                        "allowOfflineContact", "isInstantTask", "routeHint", "riskDisclosureConfirmed",
+                        "sensitiveReason", "status", "createdAt", "updatedAt")),
                 Arguments.of(new PostView(), List.of(
-                        "id", "authorId", "authorName", "category", "title", "content", "status", "replyCount", "likeCount",
-                        "markCount", "acceptedReplyId", "createdAt", "updatedAt")),
+                        "id", "authorId", "authorName", "category", "title", "content", "status", "replyCount",
+                        "likeCount", "markCount", "acceptedReplyId", "createdAt", "updatedAt")),
                 Arguments.of(new ReplyView(), List.of(
                         "id", "postId", "authorId", "parentReplyId", "content", "status", "likeCount", "createdAt",
                         "authorName")),
