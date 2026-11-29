@@ -19,10 +19,11 @@ export async function getAuthToken(base, options = {}) {
     return envToken.trim();
   }
   const origin = new URL(base).origin;
-  if (!tokenCache.has(origin)) {
+  const username = options.username || process.env.EVAL_USERNAME || 'demo_student';
+  const password = options.password || process.env.EVAL_PASSWORD || 'password';
+  const cacheKey = `${origin}|${username}`;
+  if (!tokenCache.has(cacheKey)) {
     const loginPromise = (async () => {
-      const username = process.env.EVAL_USERNAME || 'demo_student';
-      const password = process.env.EVAL_PASSWORD || 'password';
       const response = await fetch(new URL('/api/v1/auth/login', origin), {
         method: 'POST',
         headers: JSON_HEADERS,
@@ -41,10 +42,10 @@ export async function getAuthToken(base, options = {}) {
       }
       return token;
     })();
-    tokenCache.set(origin, loginPromise);
-    loginPromise.catch(() => tokenCache.delete(origin));
+    tokenCache.set(cacheKey, loginPromise);
+    loginPromise.catch(() => tokenCache.delete(cacheKey));
   }
-  return tokenCache.get(origin);
+  return tokenCache.get(cacheKey);
 }
 
 export async function requestJson(base, path, options = {}) {

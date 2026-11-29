@@ -183,12 +183,12 @@ function checkCase(testCase, trace) {
   return failures;
 }
 
-async function postJson(baseUrl, path, body) {
+async function postJson(baseUrl, path, body, authOptions = {}) {
   const startedAt = Date.now();
   try {
     const headers = { 'content-type': 'application/json' };
     if (!path.startsWith('/api/schema/')) {
-      const token = await getAuthToken(baseUrl);
+      const token = await getAuthToken(baseUrl, authOptions);
       headers.authorization = `Bearer ${token}`;
     }
     const response = await fetch(new URL(path, baseUrl), {
@@ -206,13 +206,13 @@ async function postJson(baseUrl, path, body) {
   }
 }
 
-async function collectStream(baseUrl, sessionId) {
+async function collectStream(baseUrl, sessionId, authOptions = {}) {
   const startedAt = Date.now();
   try {
     const url = new URL('/api/stream', baseUrl);
     url.searchParams.set('sessionId', sessionId);
     url.searchParams.set('after', '0');
-    const token = await getAuthToken(baseUrl);
+    const token = await getAuthToken(baseUrl, authOptions);
     const response = await fetch(url, {
       headers: { accept: 'text/event-stream', authorization: `Bearer ${token}` },
     });
@@ -236,15 +236,16 @@ async function collectStream(baseUrl, sessionId) {
 
 async function runCase(testCase, baseUrl) {
   const trace = { steps: [] };
+  const authOptions = testCase.authUser ? { username: testCase.authUser } : {};
   if (testCase.schema) {
-    trace.schema = await postJson(baseUrl, '/api/schema/validate', testCase.schema);
+    trace.schema = await postJson(baseUrl, '/api/schema/validate', testCase.schema, authOptions);
     trace.steps.push({ name: 'schema.validate', status: trace.schema.status, ms: trace.schema.ms });
     return trace;
   }
   const start = await postJson(baseUrl, '/api/assistant', {
     goal: testCase.goal,
     context: testCase.context ?? {},
-  });
+  }, authOptions);
   trace.start = start;
   trace.steps.push({ name: 'assistant.start', status: start.status, ms: start.ms });
   let current = start;
@@ -253,11 +254,11 @@ async function runCase(testCase, baseUrl) {
   if (flow && start.body?.sessionId) {
     const sessionPath = `/api/assistant/sessions/${start.body.sessionId}`;
     if (flow.answers) {
-      current = await postJson(baseUrl, `${sessionPath}/answers`, { answers: flow.answers });
+      current = await postJson(baseUrl, `${sessionPath}/answers`, { answers: flow.answers }, authOptions);
       trace.steps.push({ name: 'answers', status: current.status, ms: current.ms });
     }
     if (flow.select) {
-      current = await postJson(baseUrl, `${sessionPath}/select`, { optionId: flow.select });
+      current = await postJson(baseUrl, `${sessionPath}/select`, { optionId: flow.select }, authOptions);
       trace.steps.push({ name: 'select', status: current.status, ms: current.ms });
     }
     if (flow.confirm) {
@@ -265,17 +266,17 @@ async function runCase(testCase, baseUrl) {
       current = await postJson(baseUrl, `${sessionPath}/confirm`, {
         token,
         idempotencyKey: flow.idempotencyKey ?? `eval-${testCase.id}`,
-      });
+      }, authOptions);
       trace.steps.push({ name: 'confirm', status: current.status, ms: current.ms });
     }
     if (flow.cancel) {
-      current = await postJson(baseUrl, `${sessionPath}/cancel`, { reason: 'eval cancel' });
+      current = await postJson(baseUrl, `${sessionPath}/cancel`, { reason: 'eval cancel' }, authOptions);
       trace.steps.push({ name: 'cancel', status: current.status, ms: current.ms });
     }
   }
   trace.final = current;
   if (testCase.stream && start.body?.sessionId) {
-    trace.stream = await collectStream(baseUrl, start.body.sessionId);
+    trace.stream = await collectStream(baseUrl, start.body.sessionId, authOptions);
     trace.steps.push({ name: 'stream', status: trace.stream.status, ms: trace.stream.ms });
   }
   return trace;

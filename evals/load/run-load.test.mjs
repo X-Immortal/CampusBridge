@@ -100,9 +100,31 @@ async function createMockServer(options = {}) {
     return event;
   }
 
+  const MOCK_TOKEN = 'mock-load-test-jwt';
+
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     const path = url.pathname;
+
+    if (req.method === 'POST' && path === '/api/v1/auth/login') {
+      await readJsonBody(req);
+      writeJson(res, 200, {
+        code: 'SUCCESS',
+        message: 'OK',
+        data: { token: MOCK_TOKEN }
+      });
+      return;
+    }
+
+    if (path.startsWith('/api/assistant') || path === '/api/stream') {
+      if (req.headers.authorization !== `Bearer ${MOCK_TOKEN}`) {
+        writeJson(res, 401, {
+          code: 'AUTH_001_UNAUTHORIZED',
+          message: 'Missing or invalid JWT token'
+        });
+        return;
+      }
+    }
 
     if (req.method === 'POST' && path === '/api/assistant') {
       await readJsonBody(req);

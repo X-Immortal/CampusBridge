@@ -1,10 +1,9 @@
 {
   "id": "M1-037",
   "category": "工具失败",
+  "authUser": "demo_unverified",
   "goal": "今晚八点去东门快递站帮我取4个包裹，预算12元",
-  "context": {
-    "requesterId": 999
-  },
+  "context": {},
   "flow": {
     "select": "now",
     "confirm": true,
