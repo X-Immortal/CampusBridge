@@ -28,7 +28,6 @@ class AgentBoundaryTest {
     );
 
     private static final Set<String> ALLOWED_AGENT_TO_CORE_ADAPTERS = Set.of(
-            "tool/ServiceTaskCommandAdapter.java",
             "agent/CurrentUserAgentIdentityAdapter.java"
     );
 

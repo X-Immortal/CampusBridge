@@ -29,7 +29,6 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -73,11 +72,11 @@ class FaultSwitchTest {
         TaskDraft draft = AiFixture.completeDraft();
 
         ToolResult result = gateway.execute(
-                "s-tool", 1L, draft, token(tokens, draft, "s-tool"), "idem-tool", "tr");
+                "s-tool", 1L, "Bearer test", draft, token(tokens, draft, "s-tool"), "idem-tool", "tr");
 
         assertThat(result.ok()).isFalse();
         assertThat(result.message()).contains("tool_fail");
-        verify(taskCommands, never()).createTask(anyLong(), any());
+        verify(taskCommands, never()).createTask(any(), any(), any());
     }
 
     @Test
@@ -88,14 +87,14 @@ class FaultSwitchTest {
         TokenService tokens = new TokenService(properties, AiFixture.CLOCK);
         ToolGateway gateway = toolGateway(properties, events, tokens);
         TaskDraft draft = AiFixture.completeDraft();
-        when(taskCommands.createTask(any(), any())).thenReturn(42L);
+        when(taskCommands.createTask(any(), any(), any())).thenReturn(42L);
 
         ToolResult result = gateway.execute(
-                "s-ok", 1L, draft, token(tokens, draft, "s-ok"), "idem-ok", "tr");
+                "s-ok", 1L, "Bearer test", draft, token(tokens, draft, "s-ok"), "idem-ok", "tr");
 
         assertThat(result.ok()).isTrue();
         assertThat(result.taskId()).isEqualTo(42L);
-        verify(taskCommands).createTask(anyLong(), any());
+        verify(taskCommands).createTask(any(), any(), any());
     }
 
     private ModelGateway gateway(AiProperties properties, OpenAiCompatibleClient llm, EventRecorder events) {

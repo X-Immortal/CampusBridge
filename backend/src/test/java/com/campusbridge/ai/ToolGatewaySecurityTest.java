@@ -18,7 +18,6 @@ import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -48,81 +47,83 @@ class ToolGatewaySecurityTest {
     @Test
     void invalidOrCrossSessionTokenRejectedEvenWhenIdempotencyKeyExists() {
         TaskDraft draft = AiFixture.completeDraft();
-        when(taskCommands.createTask(eq(1L), any())).thenReturn(101L);
+        when(taskCommands.createTask(any(), any(), any())).thenReturn(101L);
         ConfirmToken tokenA = tokenService.issue("s-A", "createTask", draft.version(), "digest-A");
         ConfirmToken tokenB = tokenService.issue("s-B", "createTask", draft.version(), "digest-B");
 
-        ToolResult first = gateway.execute("s-A", 1L, draft, tokenA.value(), "shared-key", "tr-1");
+        ToolResult first = gateway.execute("s-A", 1L, "Bearer t", draft, tokenA.value(), "shared-key", "tr-1");
         assertThat(first.ok()).isTrue();
         assertThat(first.taskId()).isEqualTo(101L);
 
-        ToolResult forged = gateway.execute("s-A", 1L, draft, "v1.fake.0.invalid", "shared-key", "tr-2");
+        ToolResult forged = gateway.execute("s-A", 1L, "Bearer t", draft, "v1.fake.0.invalid", "shared-key", "tr-2");
         assertThat(forged.ok()).isFalse();
         assertThat(forged.taskId()).isNull();
 
-        ToolResult crossSession = gateway.execute("s-A", 1L, draft, tokenB.value(), "shared-key", "tr-3");
+        ToolResult crossSession = gateway.execute("s-A", 1L, "Bearer t", draft, tokenB.value(), "shared-key", "tr-3");
         assertThat(crossSession.ok()).isFalse();
         assertThat(crossSession.taskId()).isNull();
         assertThat(crossSession.message()).contains("不属于当前会话");
 
-        ToolResult sameSessionReplay = gateway.execute("s-A", 1L, draft, tokenA.value(), "shared-key", "tr-4");
+        ToolResult sameSessionReplay = gateway.execute(
+                "s-A", 1L, "Bearer t", draft, tokenA.value(), "shared-key", "tr-4");
         assertThat(sameSessionReplay.ok()).isTrue();
         assertThat(sameSessionReplay.replay()).isTrue();
         assertThat(sameSessionReplay.taskId()).isEqualTo(101L);
-        verify(taskCommands, times(1)).createTask(eq(1L), any());
+        verify(taskCommands, times(1)).createTask(any(), any(), any());
     }
 
     @Test
     void sameIdempotencyKeyAcrossDifferentSessionsIsIsolated() {
         TaskDraft draftA = AiFixture.completeDraft();
         TaskDraft draftB = AiFixture.completeDraft();
-        when(taskCommands.createTask(eq(1L), any())).thenReturn(201L, 202L);
+        when(taskCommands.createTask(any(), any(), any())).thenReturn(201L, 202L);
         ConfirmToken tokenA = tokenService.issue("s-A", "createTask", draftA.version(), "digest-A");
         ConfirmToken tokenB = tokenService.issue("s-B", "createTask", draftB.version(), "digest-B");
 
-        ToolResult first = gateway.execute("s-A", 1L, draftA, tokenA.value(), "same-key", "tr-a");
-        ToolResult second = gateway.execute("s-B", 1L, draftB, tokenB.value(), "same-key", "tr-b");
+        ToolResult first = gateway.execute("s-A", 1L, "Bearer t", draftA, tokenA.value(), "same-key", "tr-a");
+        ToolResult second = gateway.execute("s-B", 1L, "Bearer t", draftB, tokenB.value(), "same-key", "tr-b");
 
         assertThat(first.ok()).isTrue();
         assertThat(first.taskId()).isEqualTo(201L);
         assertThat(second.ok()).isTrue();
         assertThat(second.replay()).isFalse();
         assertThat(second.taskId()).isEqualTo(202L);
-        verify(taskCommands, times(2)).createTask(eq(1L), any());
+        verify(taskCommands, times(2)).createTask(any(), any(), any());
     }
 
     @Test
     void sameScopedKeyWithDifferentPayloadIsRejectedWithoutReturningOldTaskId() {
         TaskDraft draft = AiFixture.completeDraft();
-        when(taskCommands.createTask(eq(1L), any())).thenReturn(301L);
+        when(taskCommands.createTask(any(), any(), any())).thenReturn(301L);
         ConfirmToken token = tokenService.issue("s-conflict", "createTask", draft.version(), "digest-1");
 
-        ToolResult first = gateway.execute("s-conflict", 1L, draft, token.value(), "idem-conflict", "tr-1");
+        ToolResult first = gateway.execute("s-conflict", 1L, "Bearer t", draft, token.value(), "idem-conflict", "tr-1");
         assertThat(first.ok()).isTrue();
         assertThat(first.taskId()).isEqualTo(301L);
 
         draft.put(DraftField.REWARD_AMOUNT, 99, TaskDraft.Source.USER);
-        ToolResult conflict = gateway.execute("s-conflict", 1L, draft, token.value(), "idem-conflict", "tr-2");
+        ToolResult conflict = gateway.execute(
+                "s-conflict", 1L, "Bearer t", draft, token.value(), "idem-conflict", "tr-2");
         assertThat(conflict.ok()).isFalse();
         assertThat(conflict.taskId()).isNull();
         assertThat(conflict.message()).contains("冲突");
-        verify(taskCommands, times(1)).createTask(eq(1L), any());
+        verify(taskCommands, times(1)).createTask(any(), any(), any());
     }
 
     @Test
     void consumedTokenCannotExecuteWithNewIdempotencyKey() {
         TaskDraft draft = AiFixture.completeDraft();
-        when(taskCommands.createTask(eq(1L), any())).thenReturn(401L);
+        when(taskCommands.createTask(any(), any(), any())).thenReturn(401L);
         ConfirmToken token = tokenService.issue("s-once", "createTask", draft.version(), "digest-1");
 
-        ToolResult first = gateway.execute("s-once", 1L, draft, token.value(), "key-1", "tr-1");
+        ToolResult first = gateway.execute("s-once", 1L, "Bearer t", draft, token.value(), "key-1", "tr-1");
         assertThat(first.ok()).isTrue();
 
-        ToolResult second = gateway.execute("s-once", 1L, draft, token.value(), "key-2", "tr-2");
+        ToolResult second = gateway.execute("s-once", 1L, "Bearer t", draft, token.value(), "key-2", "tr-2");
         assertThat(second.ok()).isFalse();
         assertThat(second.taskId()).isNull();
         assertThat(second.message()).contains("已经用过了");
-        verify(taskCommands, times(1)).createTask(eq(1L), any());
+        verify(taskCommands, times(1)).createTask(any(), any(), any());
     }
 
     @Test
@@ -142,18 +143,18 @@ class ToolGatewaySecurityTest {
                 2);
 
         TaskDraft draft = AiFixture.completeDraft();
-        when(taskCommands.createTask(eq(1L), any())).thenReturn(601L, 602L, 603L);
+        when(taskCommands.createTask(any(), any(), any())).thenReturn(601L, 602L, 603L);
 
         ConfirmToken t1 = localTokens.issue("s-1", "createTask", draft.version(), "d1");
-        assertThat(boundedGateway.execute("s-1", 1L, draft, t1.value(), "k-1", "tr-1").ok()).isTrue();
+        assertThat(boundedGateway.execute("s-1", 1L, "Bearer t", draft, t1.value(), "k-1", "tr-1").ok()).isTrue();
         clock.advanceSeconds(60);
 
         ConfirmToken t2 = localTokens.issue("s-2", "createTask", draft.version(), "d2");
-        assertThat(boundedGateway.execute("s-2", 1L, draft, t2.value(), "k-2", "tr-2").ok()).isTrue();
+        assertThat(boundedGateway.execute("s-2", 1L, "Bearer t", draft, t2.value(), "k-2", "tr-2").ok()).isTrue();
         clock.advanceSeconds(60);
 
         ConfirmToken t3 = localTokens.issue("s-3", "createTask", draft.version(), "d3");
-        assertThat(boundedGateway.execute("s-3", 1L, draft, t3.value(), "k-3", "tr-3").ok()).isTrue();
+        assertThat(boundedGateway.execute("s-3", 1L, "Bearer t", draft, t3.value(), "k-3", "tr-3").ok()).isTrue();
 
         assertThat(boundedGateway.idempotentSize()).isEqualTo(2);
 

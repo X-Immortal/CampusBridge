@@ -1,5 +1,6 @@
 package com.campusbridge.ai;
 
+import com.campusbridge.agent.AgentActor;
 import com.campusbridge.agent.AgentIdentityPort;
 import com.campusbridge.agent.AgentSession;
 import com.campusbridge.agent.AssistantException;
@@ -156,7 +157,7 @@ class StreamControllerIntegrationTest {
 
         AgentIdentityPort resolver = mock(AgentIdentityPort.class);
         HttpServletRequest req = new MockHttpServletRequest();
-        when(resolver.requireCurrentUserId(req)).thenReturn(1L);
+        when(resolver.requireActor(req)).thenReturn(new AgentActor(1L, "Bearer test"));
 
         AtomicReference<Runnable> completionCallback = new AtomicReference<>();
         StreamController controller = new StreamController(

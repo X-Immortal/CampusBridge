@@ -89,6 +89,7 @@ public class ToolGateway {
     public ToolResult execute(
             String sessionId,
             Long requesterId,
+            String authorizationHeader,
             TaskDraft draft,
             String tokenValue,
             String idempotencyKey,
@@ -168,7 +169,7 @@ public class ToolGateway {
                 return ToolResult.denied("工具故障开关已开启（tool_fail），本次没有落库", List.of());
             }
             try {
-                Long taskId = taskCommands.createTask(requesterId, draft);
+                Long taskId = taskCommands.createTask(draft, authorizationHeader, traceId);
                 tokenService.consume(token.value());
                 ToolResult result = ToolResult.success(taskId, false, "已创建任务 #" + taskId);
                 Instant recordedAt = clock.instant();

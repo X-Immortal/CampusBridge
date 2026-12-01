@@ -30,6 +30,8 @@ public class AiProperties {
 
     private String toolVersion = "m1-tools-v1";
 
+    private Core core = new Core();
+
     @Data
     public static class Model {
         /** auto / rule / llm */
@@ -87,5 +89,13 @@ public class AiProperties {
     @Data
     public static class Ontology {
         private String location = "classpath:ontology/campus-ontology.v1.json";
+    }
+
+    @Data
+    public static class Core {
+        /** 1.0 业务后端基址；为空时在同进程模式下自动指向当前监听端口。 */
+        private String baseUrl;
+        private int connectTimeoutMs = 2000;
+        private int readTimeoutMs = 5000;
     }
 }

@@ -1,5 +1,6 @@
 package com.campusbridge.controller;
 
+import com.campusbridge.agent.AgentActor;
 import com.campusbridge.agent.AgentIdentityPort;
 import com.campusbridge.agent.AgentOrchestrator;
 import com.campusbridge.agent.AgentSession;
@@ -69,7 +70,7 @@ public class AssistantController {
     /** 一句话进来：能发就出比较卡，不能发就出澄清卡。 */
     @PostMapping("/assistant")
     public AssistantResponse start(HttpServletRequest httpRequest, @RequestBody StartRequest request) {
-        Long actorId = currentUser.requireCurrentUserId(httpRequest);
+        Long actorId = currentUser.requireActor(httpRequest).userId();
         return orchestrator.start(actorId, request);
     }
 
@@ -78,7 +79,7 @@ public class AssistantController {
             HttpServletRequest httpRequest,
             @PathVariable String sessionId,
             @RequestBody AnswerRequest request) {
-        Long actorId = currentUser.requireCurrentUserId(httpRequest);
+        Long actorId = currentUser.requireActor(httpRequest).userId();
         return orchestrator.answer(actorId, sessionId, request);
     }
 
@@ -87,7 +88,7 @@ public class AssistantController {
             HttpServletRequest httpRequest,
             @PathVariable String sessionId,
             @RequestBody SelectRequest request) {
-        Long actorId = currentUser.requireCurrentUserId(httpRequest);
+        Long actorId = currentUser.requireActor(httpRequest).userId();
         return orchestrator.select(actorId, sessionId, request == null ? null : request.optionId());
     }
 
@@ -97,9 +98,10 @@ public class AssistantController {
             HttpServletRequest httpRequest,
             @PathVariable String sessionId,
             @RequestBody ConfirmRequest request) {
-        Long actorId = currentUser.requireCurrentUserId(httpRequest);
+        AgentActor actor = currentUser.requireActor(httpRequest);
         AssistantResponse response = orchestrator.confirm(
-                actorId,
+                actor.userId(),
+                actor.authorizationHeader(),
                 sessionId,
                 request == null ? null : request.token(),
                 request == null ? null : request.idempotencyKey());
@@ -111,7 +113,7 @@ public class AssistantController {
 
     @GetMapping("/assistant/sessions/{sessionId}")
     public AssistantResponse view(HttpServletRequest httpRequest, @PathVariable String sessionId) {
-        Long actorId = currentUser.requireCurrentUserId(httpRequest);
+        Long actorId = currentUser.requireActor(httpRequest).userId();
         return orchestrator.view(actorId, sessionId);
     }
 
@@ -121,7 +123,7 @@ public class AssistantController {
             HttpServletRequest httpRequest,
             @PathVariable String sessionId,
             @RequestBody(required = false) Map<String, Object> body) {
-        Long actorId = currentUser.requireCurrentUserId(httpRequest);
+        Long actorId = currentUser.requireActor(httpRequest).userId();
         String reason = body == null || body.get("reason") == null
                 ? null : String.valueOf(body.get("reason"));
         return orchestrator.cancel(actorId, sessionId, reason);
@@ -140,7 +142,7 @@ public class AssistantController {
     /** 现场改完 JSON 后调用：不重启就把新约束装进去。 */
     @PostMapping("/ontology/reload")
     public Map<String, Object> reloadOntology(HttpServletRequest httpRequest) {
-        currentUser.requireCurrentUserId(httpRequest);
+        currentUser.requireActor(httpRequest);
         ontology.reload();
         Map<String, Object> result = new LinkedHashMap<>(ontology.summary());
         result.put("reloaded", true);
@@ -169,7 +171,7 @@ public class AssistantController {
             @RequestParam(required = false) String sessionId,
             @RequestParam(required = false) String traceId,
             @RequestParam(defaultValue = "50") int limit) {
-        Long actorId = currentUser.requireCurrentUserId(httpRequest);
+        Long actorId = currentUser.requireActor(httpRequest).userId();
         int safeLimit = Math.min(Math.max(limit, 1), 200);
         List<AiEvent> matched;
         if (sessionId != null && !sessionId.isBlank()) {

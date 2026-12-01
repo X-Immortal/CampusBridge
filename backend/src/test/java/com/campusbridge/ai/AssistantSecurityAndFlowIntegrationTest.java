@@ -6,40 +6,39 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 完整 Spring 上下文回归测试，覆盖：
- * P1-1（认证与跨用户归属隔离）、P1-2（K07 送达地点与公开描述隐私保护）、
- * P1-3（终态状态机与取消废止令牌）、P2-1（方案校验）、P2-3（4～5 件顺利建单）、P2-4（异常优先级 400/403/404/409）。
+ * 真实随机端口 HTTP 集成测试：完整走通 2.0 控制器 → {@code HttpTaskCommandAdapter} → 1.0 HTTP 控制器与安全链。
+ * 覆盖 P1-1（认证与跨用户隔离）、P1-2（隐私脱敏）、P1-3（终态状态机）、P2-1（方案校验）、P2-3（4～5 件建单）、P2-4（异常映射）。
  */
-@SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:campusbridge_agent_sec;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
-})
-@AutoConfigureMockMvc
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.datasource.url=jdbc:h2:mem:campusbridge_agent_sec;MODE=MySQL;"
+                        + "DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
+        })
 @ActiveProfiles("demo")
 class AssistantSecurityAndFlowIntegrationTest {
 
     @Autowired
-    private MockMvc mockMvc;
+    private TestRestTemplate restTemplate;
 
     @Autowired
     private ObjectMapper json;
@@ -52,6 +51,7 @@ class AssistantSecurityAndFlowIntegrationTest {
 
     private String user1Auth;
     private String user2Auth;
+    private String unverifiedAuth;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -61,352 +61,289 @@ class AssistantSecurityAndFlowIntegrationTest {
                     "INSERT INTO users (id, username, password_hash, email, role, enabled) "
                             + "VALUES (2, 'other_student', 'unused', 'other@example.edu.cn', 'USER', 1)");
         }
-        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"username":"demo_student","password":"password"}
-                                """))
-                .andExpect(status().isOk())
-                .andReturn();
-        String token1 = readJson(login).path("data").path("token").asText();
-        assertThat(token1).isNotBlank();
-        user1Auth = "Bearer " + token1;
+        user1Auth = loginBearer("demo_student", "password");
+        unverifiedAuth = loginBearer("demo_unverified", "password");
         user2Auth = "Bearer " + jwtUtil.generateToken(2L, "USER");
     }
 
     @Test
     void anonymousBlockedOnProtectedEndpointsWhileReadOnlyRemainsOpen() throws Exception {
-        mockMvc.perform(post("/api/assistant")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"goal":"帮我取快递"}
-                                """))
-                .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/stream").param("sessionId", "s-any"))
-                .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/events"))
-                .andExpect(status().isUnauthorized());
-        mockMvc.perform(post("/api/ontology/reload"))
-                .andExpect(status().isUnauthorized());
+        assertThat(postJson("/api/assistant", null, null, """
+                {"goal":"帮我取快递"}
+                """).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(get("/api/stream?sessionId=s-any", null).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(get("/api/events", null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(postJson("/api/ontology/reload", null, null, "{}").getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
 
-        mockMvc.perform(get("/api/ontology"))
-                .andExpect(status().isOk());
-        mockMvc.perform(post("/api/schema/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isOk());
+        assertThat(get("/api/ontology", null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(postJson("/api/schema/validate", null, null, "{}").getStatusCode())
+                .isEqualTo(HttpStatus.OK);
     }
 
     @Test
     void crossUserAccessReturns403AndDoesNotLeakEventsOrStream() throws Exception {
         String traceId = "tr-sec-" + UUID.randomUUID().toString().substring(0, 8);
-        JsonNode start = readJson(mockMvc.perform(post("/api/assistant")
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .header("X-Trace-Id", traceId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"goal":"明天上午九点去北门菜鸟驿站帮我取3个快递，预算8元",
-                                 "context":{"requesterId":2,"viewer":"guest","traceId":"%s"}}
-                                """.formatted(traceId)))
-                .andExpect(status().isOk())
-                .andReturn());
+        ResponseEntity<String> startRes = postJson("/api/assistant", user1Auth, traceId, """
+                {"goal":"明天上午九点去北门菜鸟驿站帮我取3个快递，预算8元",
+                 "context":{"requesterId":2,"viewer":"guest","traceId":"%s"}}
+                """.formatted(traceId));
+        assertThat(startRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode start = readJson(startRes);
         String sessionId = start.path("sessionId").asText();
         assertThat(start.path("card").path("kind").asText()).isEqualTo("comparison");
 
-        mockMvc.perform(get("/api/assistant/sessions/{id}", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user2Auth))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("SESSION_FORBIDDEN"));
+        assertError(get("/api/assistant/sessions/" + sessionId, user2Auth),
+                HttpStatus.FORBIDDEN, "SESSION_FORBIDDEN");
+        assertError(postJson("/api/assistant/sessions/" + sessionId + "/answers", user2Auth, null, """
+                {"answers":[{"field":"rewardAmount","value":10}]}
+                """), HttpStatus.FORBIDDEN, "SESSION_FORBIDDEN");
+        assertError(postJson("/api/assistant/sessions/" + sessionId + "/select", user2Auth, null, """
+                {"optionId":"now"}
+                """), HttpStatus.FORBIDDEN, "SESSION_FORBIDDEN");
+        assertError(postJson("/api/assistant/sessions/" + sessionId + "/confirm", user2Auth, null, """
+                {"token":"fake","idempotencyKey":"k-other"}
+                """), HttpStatus.FORBIDDEN, "SESSION_FORBIDDEN");
+        assertError(postJson("/api/assistant/sessions/" + sessionId + "/cancel", user2Auth, null, "{}"),
+                HttpStatus.FORBIDDEN, "SESSION_FORBIDDEN");
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/answers", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user2Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"answers":[{"field":"rewardAmount","value":10}]}
-                                """))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("SESSION_FORBIDDEN"));
+        HttpHeaders sseHeaders = new HttpHeaders();
+        sseHeaders.set(HttpHeaders.AUTHORIZATION, user2Auth);
+        sseHeaders.setAccept(List.of(MediaType.TEXT_EVENT_STREAM));
+        ResponseEntity<String> streamRes = restTemplate.exchange(
+                "/api/stream?sessionId=" + sessionId, HttpMethod.GET, new HttpEntity<>(sseHeaders), String.class);
+        assertError(streamRes, HttpStatus.FORBIDDEN, "SESSION_FORBIDDEN");
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/select", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user2Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"optionId":"now"}
-                                """))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("SESSION_FORBIDDEN"));
+        assertError(get("/api/events?sessionId=" + sessionId, user2Auth),
+                HttpStatus.FORBIDDEN, "SESSION_FORBIDDEN");
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/confirm", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user2Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"token":"fake","idempotencyKey":"k-other"}
-                                """))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("SESSION_FORBIDDEN"));
-
-        mockMvc.perform(post("/api/assistant/sessions/{id}/cancel", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user2Auth))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("SESSION_FORBIDDEN"));
-
-        mockMvc.perform(get("/api/stream")
-                        .header(HttpHeaders.AUTHORIZATION, user2Auth)
-                        .accept(MediaType.TEXT_EVENT_STREAM)
-                        .param("sessionId", sessionId))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("SESSION_FORBIDDEN"));
-
-        mockMvc.perform(get("/api/events")
-                        .header(HttpHeaders.AUTHORIZATION, user2Auth)
-                        .param("sessionId", sessionId))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("SESSION_FORBIDDEN"));
-
-        JsonNode user2TraceEvents = readJson(mockMvc.perform(get("/api/events")
-                        .header(HttpHeaders.AUTHORIZATION, user2Auth)
-                        .param("traceId", traceId))
-                .andExpect(status().isOk())
-                .andReturn());
+        ResponseEntity<String> traceEventsRes = get("/api/events?traceId=" + traceId, user2Auth);
+        assertThat(traceEventsRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode user2TraceEvents = readJson(traceEventsRes);
         assertThat(user2TraceEvents.isArray()).isTrue();
         assertThat(user2TraceEvents).isEmpty();
 
-        JsonNode user2RecentEvents = readJson(mockMvc.perform(get("/api/events")
-                        .header(HttpHeaders.AUTHORIZATION, user2Auth))
-                .andExpect(status().isOk())
-                .andReturn());
-        for (JsonNode event : user2RecentEvents) {
+        ResponseEntity<String> recentEventsRes = get("/api/events", user2Auth);
+        assertThat(recentEventsRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        for (JsonNode event : readJson(recentEventsRes)) {
             assertThat(event.path("sessionId").asText()).isNotEqualTo(sessionId);
         }
     }
 
     @Test
     void exceptionStatusCodes400_404_409AreReturnedInsteadOf500() throws Exception {
-        mockMvc.perform(post("/api/assistant")
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"goal":"   "}
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("GOAL_REQUIRED"));
+        assertError(postJson("/api/assistant", user1Auth, null, """
+                {"goal":"   "}
+                """), HttpStatus.BAD_REQUEST, "GOAL_REQUIRED");
+        assertError(get("/api/assistant/sessions/s-nonexistent", user1Auth),
+                HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND");
+        assertError(get("/api/events?sessionId=s-nonexistent", user1Auth),
+                HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND");
 
-        mockMvc.perform(get("/api/assistant/sessions/s-nonexistent")
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("SESSION_NOT_FOUND"));
+        ResponseEntity<String> startRes = postJson("/api/assistant", user1Auth, null, """
+                {"goal":"明天上午九点去北门菜鸟驿站帮我取3个快递，预算8元"}
+                """);
+        assertThat(startRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String sessionId = readJson(startRes).path("sessionId").asText();
 
-        mockMvc.perform(get("/api/events")
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .param("sessionId", "s-nonexistent"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("SESSION_NOT_FOUND"));
+        assertError(postJson("/api/assistant/sessions/" + sessionId + "/select", user1Auth, null, """
+                {"optionId":"friend"}
+                """), HttpStatus.BAD_REQUEST, "INVALID_OPTION");
+        assertError(postJson("/api/assistant/sessions/" + sessionId + "/confirm", user1Auth, null, """
+                {"token":"unused","idempotencyKey":"k-proposing"}
+                """), HttpStatus.CONFLICT, "INVALID_SESSION_STATE");
 
-        JsonNode start = readJson(mockMvc.perform(post("/api/assistant")
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"goal":"明天上午九点去北门菜鸟驿站帮我取3个快递，预算8元"}
-                                """))
-                .andExpect(status().isOk())
-                .andReturn());
-        String sessionId = start.path("sessionId").asText();
+        ResponseEntity<String> confirmCardRes = postJson(
+                "/api/assistant/sessions/" + sessionId + "/select", user1Auth, null, """
+                        {"optionId":"now"}
+                        """);
+        assertThat(confirmCardRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String token = readJson(confirmCardRes).path("card").path("token").path("value").asText();
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/select", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"optionId":"friend"}
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_OPTION"));
+        ResponseEntity<String> cancelRes = postJson(
+                "/api/assistant/sessions/" + sessionId + "/cancel", user1Auth, null, """
+                        {"reason":"改主意了"}
+                        """);
+        assertThat(cancelRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(readJson(cancelRes).path("state").asText()).isEqualTo("CANCELLED");
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/confirm", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"token":"unused","idempotencyKey":"k-proposing"}
-                                """))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("INVALID_SESSION_STATE"));
-
-        JsonNode confirmation = readJson(mockMvc.perform(post("/api/assistant/sessions/{id}/select", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"optionId":"now"}
-                                """))
-                .andExpect(status().isOk())
-                .andReturn());
-        String token = confirmation.path("card").path("token").path("value").asText();
-
-        mockMvc.perform(post("/api/assistant/sessions/{id}/cancel", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"reason":"改主意了"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("CANCELLED"));
-
-        mockMvc.perform(post("/api/assistant/sessions/{id}/confirm", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"token":"%s","idempotencyKey":"k-after-cancel"}
-                                """.formatted(token)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("SESSION_CANCELLED"));
+        assertError(postJson("/api/assistant/sessions/" + sessionId + "/confirm", user1Auth, null, """
+                {"token":"%s","idempotencyKey":"k-after-cancel"}
+                """.formatted(token)), HttpStatus.CONFLICT, "SESSION_CANCELLED");
     }
 
     @Test
     void privacyBlocksDeliveryDormRoomAndNeverLeaksRawGoalIntoPublicTask() throws Exception {
         String deadline = futureDeadline();
-        JsonNode blockedStart = readJson(mockMvc.perform(post("/api/assistant")
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"goal":"明天上午九点去北门菜鸟驿站帮我取2个快递，送到5号宿舍楼502室，预算8元"}
-                                """))
-                .andExpect(status().isOk())
-                .andReturn());
-        String blockedSession = blockedStart.path("sessionId").asText();
+        ResponseEntity<String> blockedStartRes = postJson("/api/assistant", user1Auth, null, """
+                {"goal":"明天上午九点去北门菜鸟驿站帮我取2个快递，送到5号宿舍楼502室，预算8元"}
+                """);
+        assertThat(blockedStartRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String blockedSession = readJson(blockedStartRes).path("sessionId").asText();
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/answers", blockedSession)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"answers":[
-                                  {"field":"deadline","value":"%s"},
-                                  {"field":"riskDisclosureConfirmed","value":true},
-                                  {"field":"shareDormRoom","value":false}
-                                ]}
-                                """.formatted(deadline)))
-                .andExpect(status().isOk());
+        assertThat(postJson("/api/assistant/sessions/" + blockedSession + "/answers", user1Auth, null, """
+                {"answers":[
+                  {"field":"deadline","value":"%s"},
+                  {"field":"riskDisclosureConfirmed","value":true},
+                  {"field":"shareDormRoom","value":false}
+                ]}
+                """.formatted(deadline)).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        JsonNode blockedConfirmCard = readJson(mockMvc.perform(
-                        post("/api/assistant/sessions/{id}/select", blockedSession)
-                                .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
-                                        {"optionId":"now"}
-                                        """))
-                .andExpect(status().isOk())
-                .andReturn());
-        String blockedToken = blockedConfirmCard.path("card").path("token").path("value").asText();
+        ResponseEntity<String> blockedSelectRes = postJson(
+                "/api/assistant/sessions/" + blockedSession + "/select", user1Auth, null, """
+                        {"optionId":"now"}
+                        """);
+        assertThat(blockedSelectRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String blockedToken = readJson(blockedSelectRes).path("card").path("token").path("value").asText();
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/confirm", blockedSession)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"token":"%s","idempotencyKey":"k-k07-delivery"}
-                                """.formatted(blockedToken)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.outcome").value("DENIED"))
-                .andExpect(jsonPath("$.violations[0].ruleId").value("K07"));
+        ResponseEntity<String> blockedConfirmRes = postJson(
+                "/api/assistant/sessions/" + blockedSession + "/confirm", user1Auth, null, """
+                        {"token":"%s","idempotencyKey":"k-k07-delivery"}
+                        """.formatted(blockedToken));
+        assertThat(blockedConfirmRes.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        JsonNode blockedConfirm = readJson(blockedConfirmRes);
+        assertThat(blockedConfirm.path("outcome").asText()).isEqualTo("DENIED");
+        assertThat(blockedConfirm.path("violations").get(0).path("ruleId").asText()).isEqualTo("K07");
 
-        JsonNode safeStart = readJson(mockMvc.perform(post("/api/assistant")
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"goal":"我脚受伤住在5号宿舍楼502室，帮我明天上午九点去北门菜鸟驿站取3个快递，预算8元，不要告诉陌生人宿舍号"}
-                                """))
-                .andExpect(status().isOk())
-                .andReturn());
-        String safeSession = safeStart.path("sessionId").asText();
+        ResponseEntity<String> safeStartRes = postJson("/api/assistant", user1Auth, null, """
+                {"goal":"我脚受伤住在5号宿舍楼502室，帮我明天上午九点去北门菜鸟驿站取3个快递，预算8元，不要告诉陌生人宿舍号"}
+                """);
+        assertThat(safeStartRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String safeSession = readJson(safeStartRes).path("sessionId").asText();
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/answers", safeSession)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"answers":[
-                                  {"field":"deadline","value":"%s"},
-                                  {"field":"deliveryLocation","value":"5号宿舍楼东门"},
-                                  {"field":"riskDisclosureConfirmed","value":true}
-                                ]}
-                                """.formatted(deadline)))
-                .andExpect(status().isOk());
+        assertThat(postJson("/api/assistant/sessions/" + safeSession + "/answers", user1Auth, null, """
+                {"answers":[
+                  {"field":"deadline","value":"%s"},
+                  {"field":"deliveryLocation","value":"5号宿舍楼东门"},
+                  {"field":"riskDisclosureConfirmed","value":true}
+                ]}
+                """.formatted(deadline)).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        JsonNode safeConfirmCard = readJson(mockMvc.perform(
-                        post("/api/assistant/sessions/{id}/select", safeSession)
-                                .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
-                                        {"optionId":"now"}
-                                        """))
-                .andExpect(status().isOk())
-                .andReturn());
-        String safeToken = safeConfirmCard.path("card").path("token").path("value").asText();
+        ResponseEntity<String> safeSelectRes = postJson(
+                "/api/assistant/sessions/" + safeSession + "/select", user1Auth, null, """
+                        {"optionId":"now"}
+                        """);
+        assertThat(safeSelectRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String safeToken = readJson(safeSelectRes).path("card").path("token").path("value").asText();
 
-        JsonNode created = readJson(mockMvc.perform(post("/api/assistant/sessions/{id}/confirm", safeSession)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"token":"%s","idempotencyKey":"k-safe-public"}
-                                """.formatted(safeToken)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("CREATED"))
-                .andReturn());
+        ResponseEntity<String> createdRes = postJson(
+                "/api/assistant/sessions/" + safeSession + "/confirm", user1Auth, "tr-http-safe", """
+                        {"token":"%s","idempotencyKey":"k-safe-public"}
+                        """.formatted(safeToken));
+        assertThat(createdRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode created = readJson(createdRes);
+        assertThat(created.path("state").asText()).isEqualTo("CREATED");
         long taskId = created.path("taskId").asLong();
         assertThat(taskId).isPositive();
 
-        JsonNode taskDetail = readJson(mockMvc.perform(get("/api/v1/tasks/{id}", taskId))
-                .andExpect(status().isOk())
-                .andReturn());
-        JsonNode task = taskDetail.path("data").path("task");
+        ResponseEntity<String> detailRes = get("/api/v1/tasks/" + taskId, null);
+        assertThat(detailRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode task = readJson(detailRes).path("data").path("task");
         assertThat(task.path("title").asText()).doesNotContain("502");
         assertThat(task.path("description").asText()).doesNotContain("502").doesNotContain("脚受伤");
         assertThat(task.path("deliveryLocation").asText()).doesNotContain("502");
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/select", safeSession)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"optionId":"now"}
-                                """))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("ALREADY_CREATED"));
+        assertError(postJson("/api/assistant/sessions/" + safeSession + "/select", user1Auth, null, """
+                {"optionId":"now"}
+                """), HttpStatus.CONFLICT, "ALREADY_CREATED");
     }
 
     @Test
     void fourToFiveItemsCompleteFullCreateFlowWithoutClarificationLoop() throws Exception {
-        JsonNode start = readJson(mockMvc.perform(post("/api/assistant")
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"goal":"明天上午九点去北门菜鸟驿站帮我取5个快递，预算12元"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("PROPOSING"))
-                .andExpect(jsonPath("$.card.kind").value("comparison"))
-                .andReturn());
+        ResponseEntity<String> startRes = postJson("/api/assistant", user1Auth, null, """
+                {"goal":"明天上午九点去北门菜鸟驿站帮我取5个快递，预算12元"}
+                """);
+        assertThat(startRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode start = readJson(startRes);
+        assertThat(start.path("state").asText()).isEqualTo("PROPOSING");
+        assertThat(start.path("card").path("kind").asText()).isEqualTo("comparison");
         String sessionId = start.path("sessionId").asText();
 
-        JsonNode confirmCard = readJson(mockMvc.perform(post("/api/assistant/sessions/{id}/select", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"optionId":"now"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("AWAITING_CONFIRMATION"))
-                .andReturn());
+        ResponseEntity<String> selectRes = postJson(
+                "/api/assistant/sessions/" + sessionId + "/select", user1Auth, null, """
+                        {"optionId":"now"}
+                        """);
+        assertThat(selectRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode confirmCard = readJson(selectRes);
+        assertThat(confirmCard.path("state").asText()).isEqualTo("AWAITING_CONFIRMATION");
         String token = confirmCard.path("card").path("token").path("value").asText();
 
-        mockMvc.perform(post("/api/assistant/sessions/{id}/confirm", sessionId)
-                        .header(HttpHeaders.AUTHORIZATION, user1Auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"token":"%s","idempotencyKey":"k-5-items-flow"}
-                                """.formatted(token)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("OK"))
-                .andExpect(jsonPath("$.state").value("CREATED"))
-                .andExpect(jsonPath("$.taskId").isNumber());
+        ResponseEntity<String> confirmRes = postJson(
+                "/api/assistant/sessions/" + sessionId + "/confirm", user1Auth, "tr-5-items", """
+                        {"token":"%s","idempotencyKey":"k-5-items-flow"}
+                        """.formatted(token));
+        assertThat(confirmRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode confirmBody = readJson(confirmRes);
+        assertThat(confirmBody.path("outcome").asText()).isEqualTo("OK");
+        assertThat(confirmBody.path("state").asText()).isEqualTo("CREATED");
+        assertThat(confirmBody.path("taskId").isNumber()).isTrue();
     }
 
-    private JsonNode readJson(MvcResult result) throws Exception {
-        return json.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    @Test
+    void unverifiedUserConfirmIsRejectedViaCoreHttpEndpoint() throws Exception {
+        ResponseEntity<String> startRes = postJson("/api/assistant", unverifiedAuth, null, """
+                {"goal":"明天上午九点去北门菜鸟驿站帮我取3个快递，预算8元"}
+                """);
+        assertThat(startRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String sessionId = readJson(startRes).path("sessionId").asText();
+
+        ResponseEntity<String> selectRes = postJson(
+                "/api/assistant/sessions/" + sessionId + "/select", unverifiedAuth, null, """
+                        {"optionId":"now"}
+                        """);
+        assertThat(selectRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String token = readJson(selectRes).path("card").path("token").path("value").asText();
+
+        ResponseEntity<String> confirmRes = postJson(
+                "/api/assistant/sessions/" + sessionId + "/confirm", unverifiedAuth, "tr-unverified", """
+                        {"token":"%s","idempotencyKey":"k-unverified-http"}
+                        """.formatted(token));
+        assertThat(confirmRes.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        JsonNode body = readJson(confirmRes);
+        assertThat(body.path("outcome").asText()).isEqualTo("DENIED");
+        assertThat(body.path("taskId").isNull()).isTrue();
+        assertThat(body.path("notes").toString()).contains("业务层拒绝");
+    }
+
+    private String loginBearer(String username, String password) throws Exception {
+        ResponseEntity<String> login = postJson("/api/v1/auth/login", null, null, """
+                {"username":"%s","password":"%s"}
+                """.formatted(username, password));
+        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String token = readJson(login).path("data").path("token").asText();
+        assertThat(token).isNotBlank();
+        return "Bearer " + token;
+    }
+
+    private ResponseEntity<String> get(String path, String auth) {
+        HttpHeaders headers = new HttpHeaders();
+        if (auth != null) {
+            headers.set(HttpHeaders.AUTHORIZATION, auth);
+        }
+        return restTemplate.exchange(path, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+    }
+
+    private ResponseEntity<String> postJson(String path, String auth, String traceId, String body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (auth != null) {
+            headers.set(HttpHeaders.AUTHORIZATION, auth);
+        }
+        if (traceId != null) {
+            headers.set("X-Trace-Id", traceId);
+        }
+        return restTemplate.postForEntity(path, new HttpEntity<>(body, headers), String.class);
+    }
+
+    private void assertError(ResponseEntity<String> response, HttpStatus expectedStatus, String expectedCode)
+            throws Exception {
+        assertThat(response.getStatusCode()).isEqualTo(expectedStatus);
+        assertThat(readJson(response).path("code").asText()).isEqualTo(expectedCode);
+    }
+
+    private JsonNode readJson(ResponseEntity<String> response) throws Exception {
+        return json.readTree(response.getBody());
     }
 
     private static String futureDeadline() {

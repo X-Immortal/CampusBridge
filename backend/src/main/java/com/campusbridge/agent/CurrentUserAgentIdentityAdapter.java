@@ -2,10 +2,11 @@ package com.campusbridge.agent;
 
 import com.campusbridge.common.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 /**
- * 通过 1.0 {@link CurrentUserResolver} 解析当前已认证用户 ID 的适配器。
+ * 通过 1.0 {@link CurrentUserResolver} 解析当前已认证用户 ID 并保留原始 Authorization 请求头的适配器。
  */
 @Component
 public class CurrentUserAgentIdentityAdapter implements AgentIdentityPort {
@@ -17,7 +18,9 @@ public class CurrentUserAgentIdentityAdapter implements AgentIdentityPort {
     }
 
     @Override
-    public Long requireCurrentUserId(HttpServletRequest request) {
-        return currentUserResolver.requireCurrentUserId(request);
+    public AgentActor requireActor(HttpServletRequest request) {
+        Long userId = currentUserResolver.requireCurrentUserId(request);
+        String authorizationHeader = request == null ? null : request.getHeader(HttpHeaders.AUTHORIZATION);
+        return new AgentActor(userId, authorizationHeader);
     }
 }

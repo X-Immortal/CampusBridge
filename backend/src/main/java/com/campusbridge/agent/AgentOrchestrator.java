@@ -253,7 +253,11 @@ public class AgentOrchestrator {
     // ---- 4. 确认 → 执行 ------------------------------------------------------
 
     public AssistantResponse confirm(
-            Long actorId, String sessionId, String tokenValue, String idempotencyKey) {
+            Long actorId,
+            String authorizationHeader,
+            String sessionId,
+            String tokenValue,
+            String idempotencyKey) {
         AgentSession session = requireOwnedSession(sessionId, actorId);
         synchronized (session) {
             if (AgentSession.CANCELLED.equals(session.state())) {
@@ -261,7 +265,7 @@ public class AgentOrchestrator {
             }
             if (AgentSession.CREATED.equals(session.state())) {
                 ToolResult replayResult = toolGateway.execute(
-                        session.id(), session.requesterId(), session.draft(),
+                        session.id(), session.requesterId(), authorizationHeader, session.draft(),
                         tokenValue, idempotencyKey, session.traceId());
                 if (replayResult.ok() && session.taskId() != null) {
                     events.record("confirm.replay", session.traceId(), session.id(),
@@ -288,7 +292,7 @@ public class AgentOrchestrator {
                     "message", "正在创建任务"));
 
             ToolResult result = toolGateway.execute(
-                    session.id(), session.requesterId(), session.draft(),
+                    session.id(), session.requesterId(), authorizationHeader, session.draft(),
                     tokenValue, idempotencyKey, session.traceId());
             streamEvents.append(session.id(), "tool.progress", Map.of(
                     "toolName", "createTask",

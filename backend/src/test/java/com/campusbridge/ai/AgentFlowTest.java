@@ -39,7 +39,6 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -61,11 +60,12 @@ class AgentFlowTest {
 
     @BeforeEach
     void setUp() {
-        when(taskCommands.createTask(any(), any())).thenReturn(99L);
+        when(taskCommands.createTask(any(), any(), any())).thenReturn(99L);
         orchestrator = build(AiFixture.properties("rule"));
     }
 
     private static final Long ACTOR_ID = 1L;
+    private static final String ACTOR_AUTH = "Bearer test-actor";
     private static final Long OTHER_ACTOR_ID = 2L;
 
     @Test
@@ -92,18 +92,18 @@ class AgentFlowTest {
         assertThat(confirmation.state()).isEqualTo("AWAITING_CONFIRMATION");
 
         AssistantResponse created = orchestrator.confirm(
-                ACTOR_ID, confirmation.sessionId(), confirmation.card().token().value(), "idem-1");
+                ACTOR_ID, ACTOR_AUTH, confirmation.sessionId(), confirmation.card().token().value(), "idem-1");
         assertThat(created.outcome()).isEqualTo("OK");
         assertThat(created.taskId()).isEqualTo(99L);
         assertThat(created.card().kind()).isEqualTo("progress");
         assertThat(created.state()).isEqualTo("CREATED");
-        verify(taskCommands, times(1)).createTask(any(), any());
+        verify(taskCommands, times(1)).createTask(any(), any(), any());
 
         AssistantResponse replay = orchestrator.confirm(
-                ACTOR_ID, confirmation.sessionId(), confirmation.card().token().value(), "idem-1");
+                ACTOR_ID, ACTOR_AUTH, confirmation.sessionId(), confirmation.card().token().value(), "idem-1");
         assertThat(replay.outcome()).isEqualTo("OK");
         assertThat(replay.taskId()).isEqualTo(99L);
-        verify(taskCommands, times(1)).createTask(any(), any());
+        verify(taskCommands, times(1)).createTask(any(), any(), any());
     }
 
     @Test
@@ -122,7 +122,8 @@ class AgentFlowTest {
         assertThat(changed.card().kind()).isEqualTo("comparison");
         assertThat(changed.state()).isEqualTo("PROPOSING");
 
-        assertThatThrownBy(() -> orchestrator.confirm(ACTOR_ID, start.sessionId(), oldToken, "idem-old"))
+        assertThatThrownBy(() -> orchestrator.confirm(
+                ACTOR_ID, ACTOR_AUTH, start.sessionId(), oldToken, "idem-old"))
                 .isInstanceOf(AssistantException.class)
                 .extracting("status")
                 .isEqualTo(409);
@@ -130,9 +131,10 @@ class AgentFlowTest {
         AssistantResponse refreshed = orchestrator.select(ACTOR_ID, start.sessionId(), "now");
         assertThat(refreshed.card().token().value()).isNotEqualTo(oldToken);
 
-        AssistantResponse denied = orchestrator.confirm(ACTOR_ID, start.sessionId(), oldToken, "idem-old");
+        AssistantResponse denied = orchestrator.confirm(
+                ACTOR_ID, ACTOR_AUTH, start.sessionId(), oldToken, "idem-old");
         assertThat(denied.outcome()).isEqualTo("DENIED");
-        verify(taskCommands, times(0)).createTask(anyLong(), any());
+        verify(taskCommands, times(0)).createTask(any(), any(), any());
     }
 
     @Test
@@ -151,7 +153,7 @@ class AgentFlowTest {
         AssistantResponse comparison = answerAllRounds(start);
         AssistantResponse confirmation = orchestrator.select(ACTOR_ID, comparison.sessionId(), "now");
         orchestrator.confirm(
-                ACTOR_ID, confirmation.sessionId(), confirmation.card().token().value(), "idem-stream");
+                ACTOR_ID, ACTOR_AUTH, confirmation.sessionId(), confirmation.card().token().value(), "idem-stream");
 
         List<com.campusbridge.events.StreamEvent> stream =
                 streamEvents.after(start.sessionId(), 0L);
@@ -175,14 +177,15 @@ class AgentFlowTest {
 
         AssistantResponse confirmation = orchestrator.select(ACTOR_ID, start.sessionId(), "now");
         AssistantResponse created = orchestrator.confirm(
-                ACTOR_ID, start.sessionId(), confirmation.card().token().value(), "idem-memory");
+                ACTOR_ID, ACTOR_AUTH, start.sessionId(), confirmation.card().token().value(), "idem-memory");
         assertThat(created.outcome()).isEqualTo("OK");
         assertThat(created.notes()).anyMatch(n -> n.contains("已记入个人记忆"));
         assertThat(memoryService.list(1)).hasSize(1);
         assertThat(memoryService.list(1).get(0).type()).isEqualTo(MemoryType.DECLARED);
         assertThat(memoryService.list(1).get(0).value()).contains("同一个人");
 
-        orchestrator.confirm(ACTOR_ID, start.sessionId(), confirmation.card().token().value(), "idem-memory");
+        orchestrator.confirm(
+                ACTOR_ID, ACTOR_AUTH, start.sessionId(), confirmation.card().token().value(), "idem-memory");
         assertThat(memoryService.list(1)).hasSize(1);
 
         AssistantResponse second = orchestrator.start(ACTOR_ID, new StartRequest("帮我取个快递", Map.of()));
@@ -220,7 +223,8 @@ class AgentFlowTest {
         AssistantResponse cancelledAgain = orchestrator.cancel(ACTOR_ID, start.sessionId(), "重复取消");
         assertThat(cancelledAgain.state()).isEqualTo("CANCELLED");
 
-        assertThatThrownBy(() -> orchestrator.confirm(ACTOR_ID, start.sessionId(), cancelledToken, "idem-c"))
+        assertThatThrownBy(() -> orchestrator.confirm(
+                ACTOR_ID, ACTOR_AUTH, start.sessionId(), cancelledToken, "idem-c"))
                 .isInstanceOf(AssistantException.class)
                 .extracting("status", "code")
                 .containsExactly(409, "SESSION_CANCELLED");
@@ -238,7 +242,7 @@ class AgentFlowTest {
                 ACTOR_ID, new StartRequest("今晚九点去北门菜鸟驿站帮我取3个快递，预算8元", Map.of()));
         AssistantResponse secondConfirm = orchestrator.select(ACTOR_ID, second.sessionId(), "now");
         AssistantResponse created = orchestrator.confirm(
-                ACTOR_ID, second.sessionId(), secondConfirm.card().token().value(), "idem-created");
+                ACTOR_ID, ACTOR_AUTH, second.sessionId(), secondConfirm.card().token().value(), "idem-created");
         assertThat(created.state()).isEqualTo("CREATED");
 
         assertThatThrownBy(() -> orchestrator.select(ACTOR_ID, second.sessionId(), "now"))
@@ -283,7 +287,7 @@ class AgentFlowTest {
 
         AssistantResponse confirmation = orchestrator.select(ACTOR_ID, start.sessionId(), "now");
         AssistantResponse created = orchestrator.confirm(
-                ACTOR_ID, start.sessionId(), confirmation.card().token().value(), "idem-5items");
+                ACTOR_ID, ACTOR_AUTH, start.sessionId(), confirmation.card().token().value(), "idem-5items");
         assertThat(created.outcome()).isEqualTo("OK");
         assertThat(created.state()).isEqualTo("CREATED");
         assertThat(created.taskId()).isEqualTo(99L);

@@ -34,7 +34,7 @@ public class MemoryController {
     @GetMapping
     public ResponseEntity<List<PersonalMemory>> list(
             HttpServletRequest request, @RequestParam(required = false) Long userId) {
-        long ownerId = currentUser.requireCurrentUserId(request);
+        long ownerId = currentUser.requireActor(request).userId();
         if (userId != null && userId != ownerId) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
@@ -44,7 +44,7 @@ public class MemoryController {
     @PostMapping
     public ResponseEntity<PersonalMemory> add(
             HttpServletRequest request, @RequestBody CreateMemoryRequest body) {
-        long ownerId = currentUser.requireCurrentUserId(request);
+        long ownerId = currentUser.requireActor(request).userId();
         if (body.userId() != null && body.userId() != ownerId) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
@@ -58,7 +58,7 @@ public class MemoryController {
     @PutMapping("/{id}")
     public ResponseEntity<PersonalMemory> update(
             HttpServletRequest request, @PathVariable UUID id, @RequestBody UpdateMemoryRequest body) {
-        long ownerId = currentUser.requireCurrentUserId(request);
+        long ownerId = currentUser.requireActor(request).userId();
         if (body.value() == null || body.value().isBlank()) {
             throw new IllegalArgumentException("value is required");
         }
@@ -71,7 +71,7 @@ public class MemoryController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(HttpServletRequest request, @PathVariable UUID id) {
-        long ownerId = currentUser.requireCurrentUserId(request);
+        long ownerId = currentUser.requireActor(request).userId();
         if (!service.delete(ownerId, id)) {
             return ResponseEntity.notFound().build();
         }

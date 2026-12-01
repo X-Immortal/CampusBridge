@@ -97,7 +97,7 @@ public class StreamController {
             HttpServletRequest request,
             @RequestParam String sessionId,
             @RequestParam(defaultValue = "0") long after) {
-        Long actorId = currentUser.requireCurrentUserId(request);
+        Long actorId = currentUser.requireActor(request).userId();
         AgentSession session = sessions.get(sessionId);
         if (!actorId.equals(session.requesterId())) {
             throw new AssistantException(403, "SESSION_FORBIDDEN", "无权操作他人会话");
