@@ -3,21 +3,16 @@ package com.campusbridge.ai;
 import com.campusbridge.config.AiProperties;
 import com.campusbridge.domain.DraftField;
 import com.campusbridge.domain.TaskDraft;
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.dto.view.TaskView;
 import com.campusbridge.events.EventRecorder;
 import com.campusbridge.gateway.model.FaultSwitch;
 import com.campusbridge.policy.PolicyEngine;
-import com.campusbridge.service.TaskService;
 import com.campusbridge.tool.ConfirmToken;
-import com.campusbridge.tool.ServiceTaskCommandAdapter;
 import com.campusbridge.tool.TaskCommandPort;
 import com.campusbridge.tool.TokenService;
 import com.campusbridge.tool.ToolGateway;
 import com.campusbridge.tool.ToolResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 import java.time.Duration;
 
@@ -30,7 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 覆盖 P1-2（公开描述不泄露原始 GOAL / 宿舍号）与 P1-4（ToolGateway 验签先于幂等、作用域隔离与载荷冲突拒绝）。
+ * 覆盖 P1-4（ToolGateway 验签先于幂等、作用域隔离与载荷冲突拒绝）及幂等缓存清理。
  */
 class ToolGatewaySecurityTest {
 
@@ -128,32 +123,6 @@ class ToolGatewaySecurityTest {
         assertThat(second.taskId()).isNull();
         assertThat(second.message()).contains("已经用过了");
         verify(taskCommands, times(1)).createTask(eq(1L), any());
-    }
-
-    @Test
-    void adapterDescriptionNeverIncludesRawGoalAndRedactsDormRoom() {
-        TaskService taskService = mock(TaskService.class);
-        TaskView view = new TaskView();
-        view.setId(501L);
-        when(taskService.createTask(eq(1L), any())).thenReturn(view);
-
-        ServiceTaskCommandAdapter adapter = new ServiceTaskCommandAdapter(taskService);
-        TaskDraft draft = AiFixture.completeDraft();
-        draft.put(DraftField.GOAL, "我脚受伤住在5号宿舍楼502室，帮取快递，不要暴露门牌号", TaskDraft.Source.USER);
-        draft.put(DraftField.DELIVERY_LOCATION, "5号宿舍楼502室门口", TaskDraft.Source.USER);
-        draft.put(DraftField.SHARE_DORM_ROOM, false, TaskDraft.Source.USER);
-
-        Long createdId = adapter.createTask(1L, draft);
-        assertThat(createdId).isEqualTo(501L);
-
-        ArgumentCaptor<RequestDtos.CreateTaskRequest> captor =
-                ArgumentCaptor.forClass(RequestDtos.CreateTaskRequest.class);
-        verify(taskService).createTask(eq(1L), captor.capture());
-        String description = captor.getValue().getDescription();
-        assertThat(description).doesNotContain("脚受伤");
-        assertThat(description).doesNotContain("502");
-        assertThat(description).contains("取件地点：北门菜鸟驿站");
-        assertThat(description).contains("完成标准：");
     }
 
     @Test

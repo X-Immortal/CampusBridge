@@ -1,5 +1,6 @@
 package com.campusbridge.controller;
 
+import com.campusbridge.agent.AgentIdentityPort;
 import com.campusbridge.agent.AgentOrchestrator;
 import com.campusbridge.agent.AgentSession;
 import com.campusbridge.agent.AssistantException;
@@ -9,7 +10,6 @@ import com.campusbridge.agent.dto.AssistantResponse;
 import com.campusbridge.agent.dto.ConfirmRequest;
 import com.campusbridge.agent.dto.SelectRequest;
 import com.campusbridge.agent.dto.StartRequest;
-import com.campusbridge.common.CurrentUserResolver;
 import com.campusbridge.events.AiEvent;
 import com.campusbridge.events.EventRecorder;
 import com.campusbridge.ontology.OntologyRegistry;
@@ -46,7 +46,7 @@ public class AssistantController {
     private final SchemaValidator schemaValidator;
     private final EventRecorder events;
     private final SessionStore sessions;
-    private final CurrentUserResolver currentUser;
+    private final AgentIdentityPort currentUser;
     private final ObjectMapper objectMapper;
 
     public AssistantController(
@@ -55,7 +55,7 @@ public class AssistantController {
             SchemaValidator schemaValidator,
             EventRecorder events,
             SessionStore sessions,
-            CurrentUserResolver currentUser,
+            AgentIdentityPort currentUser,
             ObjectMapper objectMapper) {
         this.orchestrator = orchestrator;
         this.ontology = ontology;

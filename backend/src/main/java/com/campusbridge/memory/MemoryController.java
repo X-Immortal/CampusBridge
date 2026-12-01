@@ -1,6 +1,6 @@
 package com.campusbridge.memory;
 
-import com.campusbridge.common.CurrentUserResolver;
+import com.campusbridge.agent.AgentIdentityPort;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.List;
@@ -24,9 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemoryController {
 
     private final MemoryService service;
-    private final CurrentUserResolver currentUser;
+    private final AgentIdentityPort currentUser;
 
-    public MemoryController(MemoryService service, CurrentUserResolver currentUser) {
+    public MemoryController(MemoryService service, AgentIdentityPort currentUser) {
         this.service = service;
         this.currentUser = currentUser;
     }

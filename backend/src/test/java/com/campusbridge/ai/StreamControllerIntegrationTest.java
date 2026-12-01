@@ -1,9 +1,9 @@
 package com.campusbridge.ai;
 
+import com.campusbridge.agent.AgentIdentityPort;
 import com.campusbridge.agent.AgentSession;
 import com.campusbridge.agent.AssistantException;
 import com.campusbridge.agent.SessionStore;
-import com.campusbridge.common.CurrentUserResolver;
 import com.campusbridge.controller.StreamController;
 import com.campusbridge.events.StreamEventLog;
 import com.campusbridge.mapper.UserMapper;
@@ -154,7 +154,7 @@ class StreamControllerIntegrationTest {
         sessions.save(new AgentSession(s1, "tr-pool-1", 1L, Instant.now()));
         sessions.save(new AgentSession(s2, "tr-pool-2", 1L, Instant.now()));
 
-        CurrentUserResolver resolver = mock(CurrentUserResolver.class);
+        AgentIdentityPort resolver = mock(AgentIdentityPort.class);
         HttpServletRequest req = new MockHttpServletRequest();
         when(resolver.requireCurrentUserId(req)).thenReturn(1L);
 

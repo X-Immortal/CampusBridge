@@ -1,9 +1,9 @@
 package com.campusbridge.controller;
 
+import com.campusbridge.agent.AgentIdentityPort;
 import com.campusbridge.agent.AgentSession;
 import com.campusbridge.agent.AssistantException;
 import com.campusbridge.agent.SessionStore;
-import com.campusbridge.common.CurrentUserResolver;
 import com.campusbridge.events.StreamEvent;
 import com.campusbridge.events.StreamEventLog;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,7 +45,7 @@ public class StreamController {
 
     private final StreamEventLog events;
     private final SessionStore sessions;
-    private final CurrentUserResolver currentUser;
+    private final AgentIdentityPort currentUser;
     private final ObjectMapper objectMapper;
     private final ThreadPoolExecutor pumpExecutor;
 
@@ -53,7 +53,7 @@ public class StreamController {
     public StreamController(
             StreamEventLog events,
             SessionStore sessions,
-            CurrentUserResolver currentUser,
+            AgentIdentityPort currentUser,
             ObjectMapper objectMapper) {
         this(events, sessions, currentUser, objectMapper, DEFAULT_MAX_POOL_SIZE);
     }
@@ -61,7 +61,7 @@ public class StreamController {
     public StreamController(
             StreamEventLog events,
             SessionStore sessions,
-            CurrentUserResolver currentUser,
+            AgentIdentityPort currentUser,
             ObjectMapper objectMapper,
             int maxConcurrentStreams) {
         this.events = events;
