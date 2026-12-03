@@ -20,4 +20,4 @@
 | [openapi.yaml](openapi.yaml) | 由 Controller/DTO 导出的实际接口契约 |
 | [数据库 Schema](../deploy/mysql/schema.sql) | 完整数据库结构 |
 
-课程材料和历史归档不作为 1.0 开发规格。工程评审用于记录实现与规格的差距，不代替核心文档。文件存储方案的实现状态见[本地文件存储实现差距](reviews/local-file-storage-gap.md)。
+课程材料和历史归档不作为 1.0 开发规格。工程评审用于记录实现与规格的差距，不代替核心文档。文件存储的实现与验证见[本地文件存储实施与验证](reviews/local-file-storage-gap.md)。
