@@ -265,7 +265,7 @@ export CAMPUSBRIDGE_MYSQL_TEST_PASSWORD='YOUR_TEST_PASSWORD'
 
 ### 6.4 GitHub Actions CI
 
-CI 在分支推送、面向 main 的 Pull Request 和手动运行时启动。路径规则集中在 .github/filters.yml；推送比较本次推送前后的差异，Pull Request 比较整个请求的改动，手动运行执行全部检查。
+CI 仅在推送到 main 时启动，按本次推送前后的差异选择检查项。路径规则集中在 .github/filters.yml。
 
 | 改动范围 | 执行检查 |
 | --- | --- |

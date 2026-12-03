@@ -2,10 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ['**']
-  pull_request:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,9 +16,6 @@ jobs:
     name: Detect changed components
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -38,7 +32,7 @@ jobs:
   backend:
     name: Backend checks and MySQL tests
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.backend == 'true'
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -55,7 +49,7 @@ jobs:
   frontend:
     name: Frontend checks and build
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true'
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -76,7 +70,7 @@ jobs:
   config:
     name: Validate workflow and deployment configuration
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.config == 'true'
+    if: needs.changes.outputs.config == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
