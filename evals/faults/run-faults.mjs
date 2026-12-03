@@ -1,8 +1,8 @@
 // M3 故障注入回归：三种故障必须现场能复现，且不能把系统打挂。
 //
 // 用法：
-//   node evals/faults/run-faults.mjs --base http://127.0.0.1:8081
-//   node evals/faults/run-faults.mjs --base http://127.0.0.1:8081 --fault-mode model_timeout
+//   node evals/faults/run-faults.mjs --base http://127.0.0.1:8080
+//   node evals/faults/run-faults.mjs --base http://127.0.0.1:8080 --fault-mode model_timeout
 //
 // ① 模型超时：默认用 context.model=unavailable 模拟；若后端以 ai.fault.mode=model_timeout
 //    启动，加 --fault-mode model_timeout 直接打故障开关。
@@ -97,7 +97,7 @@ async function checkStreamReconnect(base) {
 }
 
 async function main() {
-  const base = argValue('base', 'http://127.0.0.1:8081');
+  const base = argValue('base', 'http://127.0.0.1:8080');
   const faultMode = argValue('fault-mode', '');
   const checks = [
     ['model-timeout', () => checkModelTimeout(base, faultMode)],

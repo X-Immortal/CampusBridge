@@ -3,7 +3,7 @@
 // 用法：
 //   node run.mjs --dry-run                       只校验样本格式 + 打印覆盖矩阵（不连服务）
 //   node run.mjs --dry-run --min 15              M1 阶段用：门槛降到 15 条照样算完整
-//   node run.mjs --live http://127.0.0.1:8081    逐条打真实服务，检查 expect/check 并写 reports/
+//   node run.mjs --live http://127.0.0.1:8080    逐条打真实服务，检查 expect/check 并写 reports/
 //
 // 设计意图：把"我们测过了"变成可重复的一行命令。评审时老师让你现场跑，就这一句。
 // 样本放置：cases/*.json，一条一个文件，方便 review 和 diff。

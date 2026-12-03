@@ -67,6 +67,3 @@ ai:
     mode: none
   token:
     ttl-seconds: 300
-
-server:
-  port: 8081

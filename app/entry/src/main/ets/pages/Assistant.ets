@@ -24,7 +24,7 @@ import {
 } from '../domain/assistantSync';
 import type { StreamConsumeResult } from '../domain/assistantSync';
 
-const DEFAULT_BASE = 'http://127.0.0.1:8081';
+const DEFAULT_BASE = 'http://127.0.0.1:8080';
 const DEMO_GOAL = '我脚受伤了，今晚需要取三个快递，但不希望把宿舍号直接告诉陌生人';
 const DEFAULT_DEMO_USERNAME = 'demo_student';
 const DEFAULT_DEMO_PASSWORD = 'password';

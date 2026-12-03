@@ -1,11 +1,11 @@
 /**
  * 本地冒烟：/api/assistant 四步链路（开始 → 回答 → 确认 → 建单）。
- * 仅用于本机 demo profile（8081，H2）；规则基线或真实模型都适用。
+ * 仅用于本机 demo profile（8080，H2）；规则基线或真实模型都适用。
  */
 import { writeFile } from 'node:fs/promises';
 import { getAuthToken } from '../evals/lib/api.mjs';
 
-const base = 'http://127.0.0.1:8081';
+const base = 'http://127.0.0.1:8080';
 const traceId = 'tr-smoke-' + Date.now();
 const authToken = await getAuthToken(base);
 const authHeader = { authorization: `Bearer ${authToken}` };

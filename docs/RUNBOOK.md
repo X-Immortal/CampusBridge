@@ -10,9 +10,9 @@
 
 ```text
 模拟器 App
-   │  127.0.0.1:8081（设备里的 localhost）
+   │  127.0.0.1:8080（设备里的 localhost）
    ▼
-hdc rport 8081  ──►  电脑 127.0.0.1:8081
+hdc rport 8080  ──►  电脑 127.0.0.1:8080
                         │
                         ▼
               Spring Boot demo（H2 内存库）
@@ -58,12 +58,12 @@ mvn -o -f backend/pom.xml spring-boot:run `
   "-Dspring-boot.run.arguments=--server.address=127.0.0.1 --ai.model.mode=llm --ai.model.base-url=https://opencode.ai/zen/go/v1 --ai.model.name=deepseek-v4.1-flash --ai.model.session-header=x-opencode-session --ai.model.timeout-ms=60000 --ai.model.routing.enabled=false"
 ```
 
-看到 `Tomcat started on port 8081` 即成功。
+看到 `Tomcat started on port 8080` 即成功。
 
 验证：
 
 ```powershell
-Invoke-WebRequest 'http://127.0.0.1:8081/api/v1/tasks?page=1&size=1' -UseBasicParsing |
+Invoke-WebRequest 'http://127.0.0.1:8080/api/v1/tasks?page=1&size=1' -UseBasicParsing |
   Select-Object StatusCode
 # 期望：200
 ```
@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\emulator-net.ps1
 & $hdc fport ls
 # 期望两行：
 # tcp:4390 tcp:4390 [Reverse]
-# tcp:8081 tcp:8081 [Reverse]
+# tcp:8080 tcp:8080 [Reverse]
 ```
 
 如果 `[Empty]`，说明模拟器重启过，重跑本步。
@@ -167,7 +167,7 @@ $hap = 'D:\MWSE-2026\CampusBridge\app\entry\build\default\outputs\default\entry-
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | App 显示「后端不可用」 | `hdc fport ls` 为空（模拟器重启过） | 重跑第 3 步；再重启 App |
-| 仍不可用 | 后端没起/端口被占 | `Get-NetTCPConnection -LocalPort 8081`，重启后端 |
+| 仍不可用 | 后端没起/端口被占 | `Get-NetTCPConnection -LocalPort 8080`，重启后端 |
 | `400 MissingSessionID` | 请求没带 `x-opencode-session` | 本仓库已支持；确认启动参数里有 `--ai.model.session-header=x-opencode-session` |
 | `mode=rule degraded=true` | key 无效/网络/60s 超时 | 看后端日志 `model.error`；确认 User 环境变量和端点 |
 | 确认 409 `K04` | 模型把截止时间算成过去 | 已注入当前时间；重启后端并重跑 |

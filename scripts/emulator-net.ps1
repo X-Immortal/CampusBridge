@@ -1,4 +1,4 @@
-﻿# 给模拟器/真机做反向端口，让设备里的 App 能连到电脑上的 mock(4390) 和后端(8081)。
+﻿# 给模拟器/真机做反向端口，让设备里的 App 能连到电脑上的 mock(4390) 和后端(8080)。
 #
 # 用法（在 CampusBridge 目录）：
 #   powershell -ExecutionPolicy Bypass -File .\scripts\emulator-net.ps1
@@ -23,7 +23,7 @@ if ($targets -match '\[Empty\]' -or $targets -match '^\s*$') {
 }
 
 Write-Host ''
-foreach ($port in 4390, 8081) {
+foreach ($port in 4390, 8080) {
     & $hdc rport ("tcp:" + $port) ("tcp:" + $port) 2>&1 | ForEach-Object { Write-Host $_ }
 }
 
@@ -31,4 +31,4 @@ Write-Host ''
 Write-Host '当前转发规则：'
 & $hdc fport ls 2>&1 | ForEach-Object { Write-Host $_ }
 Write-Host ''
-Write-Host 'App 里直接写 http://127.0.0.1:4390（mock）和 http://127.0.0.1:8081（后端）。'
+Write-Host 'App 里直接写 http://127.0.0.1:4390（mock）和 http://127.0.0.1:8080（后端）。'

@@ -5,7 +5,7 @@
 ```powershell
 node run.mjs --dry-run                  # 只校验样本格式 + 打印八类覆盖矩阵
 node run.mjs --dry-run --min 15         # M1 阶段门槛是 15 条（M4 要 40 条）
-node run.mjs --live http://127.0.0.1:8081
+node run.mjs --live http://127.0.0.1:8080
 ```
 
 `--live` 会真的打服务，逐条检查 `check`，把结果写成 `reports/run-<时间戳>.json`。

@@ -8,7 +8,7 @@ export function createDemoChecks(origin) {
   const base = new URL(origin);
   if (base.protocol !== 'http:' || base.hostname !== '127.0.0.1'
       || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
-    throw new Error('--base 须为本机 demo 的 HTTP 地址，例如 http://127.0.0.1:8081');
+    throw new Error('--base 须为本机 demo 的 HTTP 地址，例如 http://127.0.0.1:8080');
   }
 
   async function request(path, body, { auth = false } = {}) {

@@ -9,7 +9,7 @@
  * 四个功能点：隐私位置（K07）、多包裹（3 件）、协商报酬（请喝咖啡）、长期偏好（记忆写回与召回）。
  *
  * 用法：
- *   node scripts/challenge-demo.mjs [--base http://127.0.0.1:8081]
+ *   node scripts/challenge-demo.mjs [--base http://127.0.0.1:8080]
  *   账号默认 demo_student / password，可用 EVAL_USERNAME / EVAL_PASSWORD / EVAL_TOKEN 覆盖。
  *
  * 退出码 0 = 所有断言通过；1 = 有断言没通过。
@@ -20,7 +20,7 @@ const baseIndex = process.argv.indexOf('--base');
 const base =
   (baseFlag ? baseFlag.slice('--base='.length) : null) ||
   (baseIndex >= 0 ? process.argv[baseIndex + 1] : null) ||
-  'http://127.0.0.1:8081';
+  'http://127.0.0.1:8080';
 
 const GOAL =
   '我脚受伤了，今晚需要取三个快递，但不希望把宿舍号直接告诉陌生人；' +

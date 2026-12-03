@@ -97,5 +97,5 @@ SRS 与架构指导后续开发；现有代码与设计的差距按评审记录�
 (cd evals && node run.mjs --dry-run)
 ```
 
-- 启动本地服务后，可执行 `(cd evals && node run.mjs --live http://127.0.0.1:8081)` 运行 40 条端到端评测。
+- 启动本地服务后，可执行 `(cd evals && node run.mjs --live http://127.0.0.1:8080)` 运行 40 条端到端评测。
 - MySQL 并发与持久化测试需要专用测试库，命令及数据清理范围见[运行说明](docs/development.md#62-真实-mysql-测试)。修改接口后重新执行 OpenAPI 导出；测试执行记录与未覆盖范围见评审。

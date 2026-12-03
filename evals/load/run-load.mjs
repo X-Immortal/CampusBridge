@@ -1,10 +1,10 @@
 // M3 压测：四类场景 + P50/P95/P99 + 错误率 + 吞吐 + 门禁判定，报告落 evals/reports/load-*.json
 //
 // 用法：
-//   node evals/load/run-load.mjs --base http://127.0.0.1:8081
-//   node evals/load/run-load.mjs --base http://127.0.0.1:8081 --scenario assistant
-//   node evals/load/run-load.mjs --base http://127.0.0.1:8081 --scenario stream-live --concurrency 10
-//   node evals/load/run-load.mjs --base http://127.0.0.1:8081 --mode measure --max-error-rate 0 --max-p95-ms 2000
+//   node evals/load/run-load.mjs --base http://127.0.0.1:8080
+//   node evals/load/run-load.mjs --base http://127.0.0.1:8080 --scenario assistant
+//   node evals/load/run-load.mjs --base http://127.0.0.1:8080 --scenario stream-live --concurrency 10
+//   node evals/load/run-load.mjs --base http://127.0.0.1:8080 --mode measure --max-error-rate 0 --max-p95-ms 2000
 //
 // 场景：
 //   assistant      N 并发 POST /api/assistant，每个请求走完整链路（追问→比较→确认→建单）
@@ -343,7 +343,7 @@ function evaluateGate(results, thresholds) {
 }
 
 async function main() {
-  const base = argValue('base', 'http://127.0.0.1:8081');
+  const base = argValue('base', 'http://127.0.0.1:8080');
   const scenario = argValue('scenario', 'all');
   const mode = argValue('mode', 'gate');
   if (mode !== 'gate' && mode !== 'measure') {

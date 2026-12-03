@@ -6,7 +6,7 @@ import { http } from '@kit.NetworkKit';
  * 只走免登录接口：GET /api/v1/tasks、GET /api/v1/tasks/{id}。
  * 不在这里做业务写操作；建单仍由助手确认链路完成。
  */
-export const DEFAULT_BASE = 'http://127.0.0.1:8081';
+export const DEFAULT_BASE = 'http://127.0.0.1:8080';
 
 export interface TaskItem {
   id: number;
