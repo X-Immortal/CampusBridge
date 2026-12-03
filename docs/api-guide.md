@@ -1,8 +1,8 @@
 # CampusBridge 接口使用说明
 
-**版本：** 1.2 · **更新日期：** 2026-11-16
+**版本：** 1.3 · **更新日期：** 2026-12-03
 
-[OpenAPI](openapi.yaml) 提供从 Controller 导出的路由、方法和可识别类型；本文说明公共响应、业务载荷和关键操作顺序。业务字段约束与状态条件在 [SRS](srs.md) 中维护，不另行复制全量接口清单。
+[OpenAPI](openapi.yaml) 提供从 Controller 导出的路由、方法和可识别类型；本文说明公共响应、业务载荷和关键操作顺序。业务字段约束与状态条件在 [SRS](srs.md) 中维护，不另行复制全量接口清单。文件相关章节定义本地存储方案的调用约定；当前代码与导出契约的差距见[文件存储实现差距](reviews/local-file-storage-gap.md)。
 
 ## 1. 契约来源与使用方式
 
@@ -22,7 +22,7 @@ Controller 使用 `ApiResponse<T>` 声明具体响应类型。请求字段由请
 
 ## 2. 认证与请求格式
 
-JSON 业务接口使用 /api/v1 前缀。除公开入口外，请求携带：
+业务接口使用 /api/v1 前缀。除公开入口外，请求携带访问令牌；JSON 请求示例如下：
 
 ```http
 Authorization: Bearer <登录结果中的 token>
@@ -42,6 +42,8 @@ POST /api/v1/auth/login 接受 username、password。成功 data 的实际字段
 ```
 
 访问令牌字段名是 token。刷新令牌不能调用普通业务接口，当前没有换取新访问令牌的 endpoint。公开接口允许不携带令牌访问；请求携带无效、过期或刷新令牌时返回 401。禁用账号的访问令牌返回 401；ADMIN 权限由当前账号角色判断。登录、注册及注册验证码请求不附带已有令牌。X-User-Id 即使仍在旧客户端发送，也不能作为身份凭据。
+
+带图片的业务请求使用 multipart/form-data；浏览器发送 FormData 时由运行时生成带 boundary 的 Content-Type，不能沿用 JSON 请求头。图片提交与读取规则见第 6 节。
 
 时间使用不带时区偏移的 LocalDateTime 文本，例如 2026-11-17T18:30:00；前后端及数据库运行环境需保持一致的业务时间配置。
 
@@ -118,7 +120,7 @@ ErrorResponse 没有 data；details 是字符串列表或 null。业务失败由
 
 表中路径均相对于 /api/v1。校园邮箱待审验证码可通过 POST /verifications/email/code 重发。认证结果须读 data.status，HTTP 202 只说明请求按入口语义返回，不能当成已通过认证。
 
-学生证或人工认证提交提供 evidenceUrl，进入待审，由管理员审核；该 URL 不等同于通过 attachmentIds 完成业务绑定。
+学生证或人工认证将认证资料和一张证明图片一起提交，进入待审，由管理员审核。客户端提供图片内容，服务端生成文件引用和受控读取地址；校园邮箱认证继续提交 campusEmail 并完成验证码确认。
 
 帖子编辑使用 PUT /api/v1/posts/{postId}，完整提交 title 和 content；两者均非空，title 最长 100 字符。status 可选，提供时按作者可执行的状态变更规则处理，省略时保留原状态。请求字段校验由入口完成，业务服务检查归属、状态权限和内容审核后保存。
 
@@ -134,7 +136,7 @@ ErrorResponse 没有 data；details 是字符串列表或 null。业务失败由
 | 2 | 另一用户 POST /tasks/{taskId}/applications，提供 message | applicationId |
 | 3 | 发布者 POST /tasks/{taskId}/applications/{applicationId}/accept | 被选 provider 和 ACCEPTED 状态 |
 | 4 | 接单者 POST /tasks/{taskId}/status-transitions，body 为 action=START | IN_PROGRESS |
-| 5 | 接单者 POST /tasks/{taskId}/completion，提供 description、可选 attachmentIds | 完成凭证；任务进入 PENDING_CONFIRMATION |
+| 5 | 接单者 POST /tasks/{taskId}/completion，同时提供 description 和可选图片 | 完成凭证；任务进入 PENDING_CONFIRMATION |
 | 6 | 发布者 POST /tasks/{taskId}/completion/confirm | 查询详情确认 COMPLETED、积分和历史 |
 | 7 | 双方分别 POST /tasks/{taskId}/reviews，提供另一方 revieweeId、rating、可选 comment | 各自唯一评价 |
 
@@ -153,8 +155,7 @@ ErrorResponse 没有 data；details 是字符串列表或 null。业务失败由
   "rewardAmount": 5,
   "completionStandard": "材料完整交付并在站内确认。",
   "requiresProof": false,
-  "onlyInAppContact": true,
-  "attachmentIds": []
+  "onlyInAppContact": true
 }
 ```
 
@@ -180,23 +181,25 @@ PUT /api/v1/tasks/{taskId} 完整替换任务的可编辑字段。请求必须�
 
 POST /api/v1/tasks/{taskId}/resend 接受与正式创建任务相同的完整发布请求。DRAFT 或 CANCELLED 的发布者可提交修订后的内容和未来截止时间；服务端重新检查校园认证、请求约束、奖励及内容审核，在同一事务中保存新内容、清空接单者、将状态设为 OPEN 并记录历史。任务编号、发布者和原创建时间保留，可选字段省略或传 null 时按本次表单保存。草稿恢复发布也使用此接口。
 
-## 6. 图片上传与图片消息
+## 6. 图片随业务提交与受控读取
 
-附件仅支持 PNG、JPEG、WebP 图片，使用 multipart 字段 file，用途使用请求头：
+前端选图后在浏览器本地预览。提交时将业务字段和文件放在同一请求中，成功后采用服务端返回的业务对象与图片读取地址。失败时保留本次表单和已选文件；超时且结果未知时先重新查询业务结果，再决定是否重试。
 
-```bash
-curl --fail-with-body \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "X-Expected-Owner-Type: COMPLETION_PROOF" \
-  -F "file=@/absolute/path/proof.png" \
-  http://localhost:8080/api/v1/attachments
-```
+| 业务动作 | 请求组织 |
+| --- | --- |
+| 修改头像 | 沿用头像修改入口，以 multipart 字段 file 提交一张图片 |
+| 提交学生证或人工认证 | multipart 字段 data 为认证资料 JSON，files 为一张证明图片 |
+| 发布帖子 | multipart 字段 data 为帖子 JSON，files 为可选的多张图片 |
+| 提交完成 | multipart 字段 data 为完成说明 JSON，files 为可选的多张履约图片 |
+| 发送图片消息 | multipart 字段 data 为 type=IMAGE 的消息 JSON，files 为一张图片 |
 
-ACCESS_TOKEN 由调用者在当前终端设置。curl 的 --fail-with-body 只检查 HTTP 错误，仍须检查返回 JSON 的 code。
+data 部分使用 application/json，多个 files 部分使用相同字段名重复提交。无图片的帖子与履约请求可继续使用 JSON；校园邮箱认证及文本消息沿用 JSON。正式字段和媒体类型在实现后从 Controller/DTO 导出为 OpenAPI。
 
-上传成功返回附件元数据，保存 id；完成提交使用 attachmentIds 引用。帖子上传使用 POST 用途，图片消息使用 MESSAGE 用途。附件元数据保留 contentType，不另设 type 分类。用途可省略，但后续绑定要求与业务用途一致，调用者应明确提供。
+文件所属用户、用途和业务关系由服务端确定。业务提交直接携带本次文件内容，不接受客户端提供的磁盘路径、远端图片 URL 或先前上传的文件编号作为新图片来源。图片消息的 content 由服务端按保存结果生成，TEXT 消息仍提交正文。数量、单文件大小和整次请求限制见 SRS FR-FILE-01。
 
-图片消息需同时提交 type=IMAGE、content=上传结果中的 fileUrl、attachmentIds=[上传结果中的 id]。文本消息使用 TEXT 和正文，不带附件。当前没有通用附件列表或签名下载接口；业务详情返回可见附件的元数据和 URL。
+业务查询返回允许用户查看的图片信息和同源读取地址，不返回存储路径。客户端使用业务读取地址获取文件；服务端每次根据当前业务状态、身份与关系判定访问资格。公开头像及公开帖子图片按公开资源访问；认证、履约、私聊图片须携带访问令牌，不能因取得地址而跳过鉴权。
+
+私密图片通过带 Authorization 的 fetch 获取内容，转为浏览器对象 URL 显示，不能把 JWT 放入 URL 查询参数。离开页面、替换图片或退出登录时撤销对象 URL；私密响应使用 Cache-Control: no-store。权限拒绝后移除当前展示，不缓存为永久公开链接。
 
 ## 7. 私聊、通知与已读
 
@@ -227,7 +230,7 @@ POST /api/v1/posts/{postId}/replies/{replyId}/accept 成功后，data 返回 pos
 
 内容列表的 itemTypes 使用 POST、TASK，多个类型以逗号分隔；rewardType 使用奖励类型枚举；sortBy 使用 CREATED_AT、DEADLINE。非法枚举编码返回 HTTP 400。
 
-任务列表的 sortBy 使用 CREATED_AT_DESC、DEADLINE_ASC、DEADLINE_DESC。举报查询 status、会话 relatedType、附件 X-Expected-Owner-Type 均按 OpenAPI 中的大写枚举编码传入；非法编码返回 HTTP 400。附件用途可省略；上传服务检查图片 Content-Type，非支持格式返回 FILE_002_UNSUPPORTED_TYPE。
+任务列表的 sortBy 使用 CREATED_AT_DESC、DEADLINE_ASC、DEADLINE_DESC。举报查询 status、会话 relatedType 按 OpenAPI 中的大写枚举编码传入；非法编码返回 HTTP 400。图片用途由所属业务入口决定，格式和数量约束见 SRS FR-FILE-01。
 
 ## 9. 导出和维护
 

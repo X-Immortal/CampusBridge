@@ -1,12 +1,12 @@
 # CampusBridge 开发与运行说明
 
-**版本：** 1.1 · **更新日期：** 2026-11-16
+**版本：** 1.2 · **更新日期：** 2026-12-03
 
-本文提供当前仓库的配置、启动、数据库重建和验证操作。业务目标见 [SRS](srs.md)，模块与事务设计见[架构](architecture.md)，既有实现差距见[评审记录](reviews/backend-review-2026-11-07.md)。
+本文提供 1.0 的配置、启动、数据库重建和验证操作。本地文件配置与上传卷为本版运行方案，实际实现状态见[文件存储实现差距](reviews/local-file-storage-gap.md)。业务目标见 [SRS](srs.md)，模块与事务设计见[架构](architecture.md)，既有实现差距见[评审记录](reviews/backend-review-2026-11-07.md)。
 
 ## Docker 开发与测试环境
 
-安装 Docker Engine 与 Compose 插件。两套环境共享 deploy/mysql 下的建表、演示数据和字符集配置，并使用各自的命名数据卷。
+安装 Docker Engine 与 Compose 插件。两套环境共享 deploy/mysql 下的建表、演示数据和字符集配置，并使用各自的数据库数据卷。开发环境的上传目录与 test 环境的上传卷分别保存，避免不同数据库引用同一批文件。
 
 | 环境 | Compose 目录 | 运行内容 | 宿主机入口 |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ cp -n deploy/dev/.env.example deploy/dev/.env
 (cd deploy/dev && docker compose up -d --wait)
 ```
 
-按第 3 节配置本地后端：数据库地址使用 127.0.0.1 和 MYSQL_PORT，账号为 campusbridge，密码与 deploy/dev/.env 中 MYSQL_PASSWORD 一致；另行设置 JWT_SECRET。Compose 的 .env 只供编排读取，不会自动导出到本机 Java 进程。前后端按第 4 节分别启动，浏览器访问 http://localhost:5173。
+按第 3 节配置本地后端：数据库地址使用 127.0.0.1 和 MYSQL_PORT，账号为 campusbridge，密码与 deploy/dev/.env 中 MYSQL_PASSWORD 一致；另行设置 JWT_SECRET。Compose 的 .env 只供编排读取，不会自动导出到本机 Java 进程。后端本地文件目录按第 3.3 节配置。前后端按第 4 节分别启动，浏览器访问 http://localhost:5173。
 
 ### test：完整容器测试
 
@@ -56,11 +56,11 @@ docker compose ps
 
 Spring Boot 默认加载已提交的 application.yml，环境变量统一覆盖连接和凭据；Docker 构建上下文排除 application-local.*、.env、测试源码和本地构建产物。前端 API 使用同源 /api 地址。
 
-默认不配置 SMTP，通过 VERIFICATION_DEBUG_CODE_ENABLED=true 在验证码接口响应中返回 debugCode。测试真实邮件时填写 SMTP 配置并关闭调试回显。上传真实附件需要配置 OSS；所有配置填写在 deploy/test/.env，字段说明见第 3 节。
+默认不配置 SMTP，通过 VERIFICATION_DEBUG_CODE_ENABLED=true 在验证码接口响应中返回 debugCode。测试真实邮件时填写 SMTP 配置并关闭调试回显。图片由后端写入本地持久卷，目录与备份要求见第 3.3 节。邮件配置填写在 deploy/test/.env，字段说明见第 3 节。
 
 ### 数据初始化与日常操作
 
-两套环境首次使用空数据卷时均按顺序执行 deploy/mysql/schema.sql 和 reseed_demo_data.sql，导入示例账号、帖子和任务。admin、chenyue 等演示账号的密码均为 password。示例头像 URL 是占位地址。
+两套环境首次使用空数据卷时均按顺序执行 deploy/mysql/schema.sql 和 reseed_demo_data.sql，导入示例账号、帖子和任务。admin、chenyue 等演示账号的密码均为 password。演示图片使用明确的测试文件，通过业务提交入口写入对应环境的文件存储并生成引用。
 
 在对应的 deploy/dev 或 deploy/test 目录执行：
 
@@ -70,14 +70,14 @@ docker compose logs -f
 docker compose down
 ```
 
-服务使用 unless-stopped 重启策略，后端停止等待时间为 30 秒。down 保留该环境的数据库卷。test 代码更新后运行 `docker compose up -d --build --wait` 重新构建。结构变更后，在对应环境目录执行以下命令，清除该环境数据并按最新 SQL 重建：
+服务使用 unless-stopped 重启策略，后端停止等待时间为 30 秒。down 保留该环境的数据库和上传卷。test 代码更新后运行 `docker compose up -d --build --wait` 重新构建。结构变更后，在可重建的开发或测试环境目录执行以下命令，清除该 Compose 项目的数据卷并按最新 SQL 重建。test 环境的数据库和上传卷一起重建；dev 的宿主机上传目录不受 down -v 管理，须按第 3.3 节核对后单独重建：
 
 ```bash
 docker compose down -v
 docker compose up -d --build --wait
 ```
 
-已有数据卷不会重新执行初始化脚本。建表与演示数据的唯一维护位置是 deploy/mysql。
+已有数据库卷不会重新执行初始化脚本。建表与演示数据的唯一维护位置是 deploy/mysql。
 
 ## 1. 本地开发环境与命令位置
 
@@ -106,7 +106,7 @@ mysql -h 127.0.0.1 -u YOUR_DB_USER -p < deploy/mysql/schema.sql
 
 ## 3. 后端配置
 
-backend/src/main/resources/application.yml 是受 Git 跟踪的公共主配置，Spring Boot 启动时自动加载。数据库、JWT、邮件和 OSS 的环境差异通过环境变量注入。
+backend/src/main/resources/application.yml 是受 Git 跟踪的公共主配置，Spring Boot 启动时自动加载。数据库、JWT、邮件和本地存储目录的环境差异通过环境变量注入。
 
 首次本地开发时复制精简覆盖模板：
 
@@ -146,19 +146,21 @@ mail.host 非空时，当前邮件实现仍会尝试 SMTP，即使 email.enabled
 
 注册与改邮箱验证码保存在进程内，重启后须重新发送；校园邮箱挑战保存在认证记录中。调试回显只用于开发环境，真实投递验收关闭该开关。
 
-### 3.3 OSS 与文件限制
+### 3.3 本地文件目录与请求限制
 
-| 配置或环境变量 | 内容 |
+| 配置 | 约定 |
 | --- | --- |
-| ALIYUN_OSS_ENDPOINT | OSS endpoint |
-| ALIYUN_OSS_BUCKET | bucket 名称 |
-| ALIYUN_OSS_REGION | 区域，示例 cn-beijing |
-| OSS_ACCESS_KEY_ID / OSS_ACCESS_KEY_SECRET | 当前 OSS SDK 环境凭据提供器读取的密钥 |
-| OSS_SESSION_TOKEN | 使用临时安全凭据时提供 |
-| spring.servlet.multipart.max-file-size | 默认 5MB |
-| spring.servlet.multipart.max-request-size | 默认 10MB |
+| FILE_STORAGE_ROOT | 后端存储根目录；本机默认 ./runtime/uploads，相对于后端工作目录，可覆盖为绝对路径 |
+| 容器目录 | /app/uploads，通过独立 uploads 命名卷持久保存，仅挂载给后端 |
+| spring.servlet.multipart.max-file-size | 5MB |
+| spring.servlet.multipart.max-request-size | 50MB |
+| Nginx client_max_body_size | 50m，与后端整次请求限制协调 |
 
-OSS 凭据来自进程环境，不是 ALIYUN_OSS_ENDPOINT 等位置配置的一部分。未配置 OSS 可运行普通文本流程，不能据此验收头像或附件上传。私有对象的实际读取权限须在真实桶上验证。
+本机从 backend 目录启动时，默认上传目录为 backend/runtime/uploads。目录不提交 Git，也不进入 JAR 或镜像。应用使用独立目录管理文件，启动时检查目录可创建、可读写；配置错误时明确报错。容器设置 FILE_STORAGE_ROOT=/app/uploads，由 uploads 卷保存内容。后端进程需要目录读写权限，前端静态服务和入口 Nginx 不挂载上传卷。
+
+数据库保存文件元数据及业务引用，磁盘目录保存内容。备份前暂停文件相关业务写入，将数据库和上传目录作为同一恢复点保存；恢复时成对恢复，并验证头像、帖子及私密材料的读取权限。重建测试数据库时同步处理对应上传目录，避免旧文件与新数据库混用；操作前核对环境和绝对路径。
+
+已提交文件按业务留存规则保留。数据库写入失败或业务回滚时清理本次新文件；清理失败、磁盘空间不足和引用文件缺失通过日志排查。物理删除期限与备份目标见待决事项第 3 节。
 
 ### 3.4 超时扫描
 
@@ -195,7 +197,7 @@ OSS 凭据来自进程环境，不是 ALIYUN_OSS_ENDPOINT 等位置配置的一�
 (cd frontend && npm run build)
 ```
 
-构建产物分别在 backend/target 和 frontend/dist。直接运行 JAR 时仍需提供数据库、JWT、OSS 和邮件配置。test 环境的 API 转发由入口 Nginx 提供。
+构建产物分别在 backend/target 和 frontend/dist。直接运行 JAR 时需提供数据库、JWT、本地文件目录及所需邮件配置。test 环境的 API 转发由入口 Nginx 提供。
 
 ## 5. 数据库重建
 
@@ -278,7 +280,7 @@ CI 在分支推送、面向 main 的 Pull Request 和手动运行时启动。路
 
 ## 7. 流程验收与问题定位
 
-演示使用两个普通账号和一个管理员账号。按 SRS 各节验收表先执行任务主流程，再执行越权、并发选人、重复确认、草稿、争议、附件绑定及消息已读场景。验证码调试回显只替代开发邮件接收，不证明 SMTP 可用；真实附件、浏览器交互和目标部署分别验收。
+演示使用两个普通账号和一个管理员账号。按 SRS 各节验收表先执行任务主流程，再执行越权、并发选人、重复确认、草稿、争议、图片随业务保存、文件读取权限及消息已读场景。验证码调试回显只替代开发邮件接收，不证明 SMTP 可用；实际文件读写、浏览器交互和目标部署分别验收。
 
 | 现象 | 检查位置 |
 | --- | --- |
@@ -286,9 +288,10 @@ CI 在分支推送、面向 main 的 Pull Request 和手动运行时启动。路
 | 验证码失败或请求等待 SMTP | mail.host、发件地址、SSL/端口及邮件开关；本地调试是否清空示例 host |
 | 任务发布失败 | 认证状态、字段、未来截止时间、报酬上限、内容检查 |
 | 重发失败 | 原任务保存的数据是否完整，截止是否过期；重发请求不接受更新字段 |
-| 文件上传失败 | OSS 凭据、endpoint/bucket/region、文件大小及用途头 |
+| 文件保存失败 | 存储目录及卷挂载、进程写权限、磁盘空间、图片格式与大小、所属业务状态 |
+| 文件存在但无法读取 | 当前身份与业务可见性、文件引用、卷挂载和磁盘文件是否对应；不要通过开放整个目录绕过权限 |
 | MySQL 测试被跳过或拒绝 | 环境变量前缀、精确库名和测试账号权限 |
-| 认证或上传失败 | 检查非 2xx 响应的 code/message；502 对应外部邮件或存储服务失败，500 对应服务端处理或保存失败 |
+| 认证或文件提交失败 | 检查非 2xx 响应的 code/message，区分输入不合法、权限或状态冲突、邮件失败和文件保存失败 |
 | API 请求进入静态页面 | 检查 test 入口对 /api 与 SPA 回退的路由顺序 |
 
 单次执行的代码版本、环境、命令及结果记录在评审或交付记录中，不写入本操作说明作为永久通过结论。
