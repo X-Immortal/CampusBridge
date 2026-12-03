@@ -225,7 +225,15 @@ mysql -h 127.0.0.1 -u YOUR_DB_USER -p < deploy/mysql/reseed_demo_data.sql
 
 ### 6.2 真实 MySQL 测试
 
-先创建两个专用测试库，分别配置账号：
+推荐使用一次性 Docker MySQL 执行后端完整检查：
+
+```bash
+bash backend/test-mysql.sh
+```
+
+脚本使用 MySQL 9.7.4 和仓库的字符集、时区配置，在临时容器内导入完整建表与演示数据 SQL，再创建任务与内容专用测试库，执行 Checkstyle、全部后端测试及 JAR 打包。宿主机端口自动分配，结束时删除容器及临时数据。运行前准备 Java 17、Maven、Docker 和 OpenSSL；无需填写本地数据库凭据。
+
+如需手动指定测试数据库，先创建两个专用测试库，分别配置账号：
 
 ```bash
 export CAMPUSBRIDGE_TEST_MYSQL_URL='jdbc:mysql://127.0.0.1:3306/campusbridge_task_test'
