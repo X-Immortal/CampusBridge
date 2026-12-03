@@ -33,6 +33,7 @@ public enum ErrorCode {
     FILE_001_TOO_LARGE("文件过大", HttpStatus.BAD_REQUEST),
     FILE_002_UNSUPPORTED_TYPE("不支持的文件类型", HttpStatus.BAD_REQUEST),
     FILE_003_NOT_FOUND("文件不存在", HttpStatus.NOT_FOUND),
+    FILE_005_SAVE_FAILED("文件保存失败", HttpStatus.INTERNAL_SERVER_ERROR),
     FILE_004_INVALID_ATTACHMENT("附件无效或无权使用", HttpStatus.BAD_REQUEST),
     REPORT_001_NOT_FOUND("举报不存在", HttpStatus.NOT_FOUND),
     MOD_001_PERMISSION_DENIED("无管理权限", HttpStatus.FORBIDDEN),

@@ -45,3 +45,6 @@ backend/src/main/resources/application.yml
 # Temporary files
 *.tmp
 *.swp
+
+# Local uploaded files
+backend/runtime/

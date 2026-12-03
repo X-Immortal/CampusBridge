@@ -19,6 +19,21 @@ CREATE TABLE `users` (
   KEY `idx_users_role_enabled` (`role`,`enabled`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户主表';
 
+CREATE TABLE `files` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `uploader_id` BIGINT UNSIGNED NOT NULL,
+  `purpose` ENUM('AVATAR','VERIFICATION','POST','COMPLETION_PROOF','MESSAGE') NOT NULL,
+  `relative_path` VARCHAR(500) NOT NULL,
+  `file_name` VARCHAR(255) NOT NULL,
+  `content_type` VARCHAR(100) NOT NULL,
+  `size` BIGINT UNSIGNED NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_files_relative_path` (`relative_path`),
+  KEY `idx_files_uploader` (`uploader_id`, `created_at`),
+  CONSTRAINT `fk_files_uploader` FOREIGN KEY (`uploader_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='本地文件元数据';
+
 CREATE TABLE `user_profiles` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` BIGINT UNSIGNED NOT NULL,

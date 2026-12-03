@@ -13,7 +13,7 @@ spring:
     multipart:
       # File upload limits
       max-file-size: 5MB
-      max-request-size: 10MB
+      max-request-size: 50MB
   mail:
     host: ${SMTP_HOST:}
     port: ${SMTP_PORT:465}
@@ -49,6 +49,8 @@ jwt:
   refresh-expiration: 2592000000
 
 campusbridge:
+  files:
+    root: ${FILE_STORAGE_ROOT:./runtime/uploads}
   verification:
     email:
       enabled: ${VERIFICATION_EMAIL_ENABLED:false}
