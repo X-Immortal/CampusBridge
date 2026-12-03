@@ -1,19 +1,24 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.mapper.CompletionProofMapper;
+import com.campusbridge.core.report.dto.request.CreateReportRequest;
+import com.campusbridge.core.report.enums.ReportTargetType;
+import com.campusbridge.core.report.service.ReportService;
+import com.campusbridge.core.report.service.impl.ReportServiceImpl;
 
-import com.campusbridge.core.entity.CompletionProof;
+import com.campusbridge.core.task.mapper.CompletionProofMapper;
 
-import com.campusbridge.core.enums.TaskSort;
-import com.campusbridge.core.file.FileService;
+import com.campusbridge.core.task.entity.CompletionProof;
+
+import com.campusbridge.core.task.enums.TaskSort;
+import com.campusbridge.core.file.service.FileService;
 import org.apache.ibatis.annotations.Mapper;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockMultipartFile;
 import java.util.Map;
 import java.util.Base64;
 import java.util.Comparator;
-import com.campusbridge.core.enums.TaskHistoryEventType;
-import com.campusbridge.core.enums.CreditSourceType;
+import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.credit.enums.CreditSourceType;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
@@ -22,43 +27,43 @@ import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.config.MybatisPlusConfig;
-import com.campusbridge.core.dto.query.TaskQuery;
-import com.campusbridge.core.dto.request.CreateReviewRequest;
-import com.campusbridge.core.dto.request.CreateTaskApplicationRequest;
-import com.campusbridge.core.dto.request.CreateTaskRequest;
-import com.campusbridge.core.dto.request.SaveTaskDraftRequest;
-import com.campusbridge.core.dto.request.SubmitCompletionRequest;
-import com.campusbridge.core.dto.request.TaskStatusTransitionRequest;
-import com.campusbridge.core.dto.request.UpdateTaskRequest;
-import com.campusbridge.core.dto.view.TaskView;
-import com.campusbridge.core.entity.Task;
-import com.campusbridge.core.entity.TaskApplication;
-import com.campusbridge.core.enums.RewardType;
-import com.campusbridge.core.enums.TaskCategory;
-import com.campusbridge.core.enums.TaskStatus;
-import com.campusbridge.core.enums.TaskStatusTransitionAction;
-import com.campusbridge.core.mapper.TaskMapper;
-import com.campusbridge.core.mapper.UserMapper;
-import com.campusbridge.core.service.CompletionService;
-import com.campusbridge.core.service.ContentModerationService;
-import com.campusbridge.core.service.CreditService;
-import com.campusbridge.core.service.TaskNotificationService;
-import com.campusbridge.core.service.NotificationService;
-import com.campusbridge.core.service.impl.NotificationServiceImpl;
-import com.campusbridge.core.mapper.NotificationMapper;
-import com.campusbridge.core.service.ReviewService;
-import com.campusbridge.core.service.TaskApplicationService;
-import com.campusbridge.core.service.TaskService;
-import com.campusbridge.core.service.TaskTimeoutService;
-import com.campusbridge.core.service.impl.CompletionServiceImpl;
-import com.campusbridge.core.service.impl.CreditServiceImpl;
-import com.campusbridge.core.service.impl.TaskNotificationServiceImpl;
-import com.campusbridge.core.service.impl.ReviewServiceImpl;
-import com.campusbridge.core.service.impl.TaskApplicationServiceImpl;
-import com.campusbridge.core.service.impl.TaskHistoryServiceImpl;
-import com.campusbridge.core.service.impl.TaskModerationService;
-import com.campusbridge.core.service.impl.TaskServiceImpl;
-import com.campusbridge.core.service.impl.TaskTimeoutServiceImpl;
+import com.campusbridge.core.task.dto.query.TaskQuery;
+import com.campusbridge.core.review.dto.request.CreateReviewRequest;
+import com.campusbridge.core.task.dto.request.CreateTaskApplicationRequest;
+import com.campusbridge.core.task.dto.request.CreateTaskRequest;
+import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
+import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
+import com.campusbridge.core.task.dto.request.TaskStatusTransitionRequest;
+import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
+import com.campusbridge.core.task.dto.view.TaskView;
+import com.campusbridge.core.task.entity.Task;
+import com.campusbridge.core.task.entity.TaskApplication;
+import com.campusbridge.core.task.enums.RewardType;
+import com.campusbridge.core.task.enums.TaskCategory;
+import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.task.enums.TaskStatusTransitionAction;
+import com.campusbridge.core.task.mapper.TaskMapper;
+import com.campusbridge.core.account.mapper.UserMapper;
+import com.campusbridge.core.task.service.CompletionService;
+import com.campusbridge.core.moderation.service.ContentModerationService;
+import com.campusbridge.core.credit.service.CreditService;
+import com.campusbridge.core.task.service.TaskNotificationService;
+import com.campusbridge.core.notification.service.NotificationService;
+import com.campusbridge.core.notification.service.impl.NotificationServiceImpl;
+import com.campusbridge.core.notification.mapper.NotificationMapper;
+import com.campusbridge.core.review.service.ReviewService;
+import com.campusbridge.core.task.service.TaskApplicationService;
+import com.campusbridge.core.task.service.TaskService;
+import com.campusbridge.core.task.service.TaskTimeoutService;
+import com.campusbridge.core.task.service.impl.CompletionServiceImpl;
+import com.campusbridge.core.credit.service.impl.CreditServiceImpl;
+import com.campusbridge.core.task.service.impl.TaskNotificationServiceImpl;
+import com.campusbridge.core.review.service.impl.ReviewServiceImpl;
+import com.campusbridge.core.task.service.impl.TaskApplicationServiceImpl;
+import com.campusbridge.core.task.service.impl.TaskHistoryServiceImpl;
+import com.campusbridge.core.task.service.TaskModerationService;
+import com.campusbridge.core.task.service.impl.TaskServiceImpl;
+import com.campusbridge.core.task.service.impl.TaskTimeoutServiceImpl;
 import javax.sql.DataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -702,9 +707,9 @@ class TaskConsistencyMySqlTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories "
                 + "WHERE task_id=? AND event_type='OPEN_TIMEOUT_REMINDER' AND note IS NULL",
                 Integer.class, task.getId())).isEqualTo(1);
-        var history = context.getBean(com.campusbridge.core.mapper.TaskHistoryMapper.class)
+        var history = context.getBean(com.campusbridge.core.task.mapper.TaskHistoryMapper.class)
                 .selectByTaskId(task.getId());
-        assertThat(history).extracting(com.campusbridge.core.entity.TaskHistory::getEventType)
+        assertThat(history).extracting(com.campusbridge.core.task.entity.TaskHistory::getEventType)
                 .contains(TaskHistoryEventType.OPEN_TIMEOUT_REMINDER);
 
         jdbc.update("UPDATE task_histories SET note='已提醒发布者', "
@@ -842,6 +847,49 @@ class TaskConsistencyMySqlTest {
         assertThat(tasks.listTasks(query).getTotal()).isZero();
     }
 
+    @Test
+    void participantReportCommitsTaskDisputeWithHistoryAndNotifications() {
+        TaskView task = taskInState("IN_PROGRESS");
+        var report = context.getBean(ReportService.class).createReport(1L, taskReport(task.getId()));
+        assertThat(report.getId()).isNotNull();
+        assertThat(status(task.getId())).isEqualTo("DISPUTED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories "
+                + "WHERE task_id=? AND event_type='REPORT_CREATED'", Integer.class, task.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE related_id=?",
+                Integer.class, task.getId())).isPositive();
+    }
+
+    @Test
+    void outsiderReportDoesNotChangeTaskState() {
+        TaskView task = taskInState("IN_PROGRESS");
+        context.getBean(ReportService.class).createReport(3L, taskReport(task.getId()));
+        assertThat(status(task.getId())).isEqualTo("IN_PROGRESS");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM reports", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories "
+                + "WHERE event_type='REPORT_CREATED'", Integer.class)).isZero();
+    }
+
+    @Test
+    void reportNotificationFailureRollsBackReportAndTaskDispute() {
+        TaskView task = taskInState("IN_PROGRESS");
+        doThrow(new IllegalStateException("notification persistence failed")).when(notifications)
+                .notifyTaskStatusChanged(any(), eq(TaskStatus.DISPUTED), eq(1L), anyString());
+        assertThatThrownBy(() -> context.getBean(ReportService.class)
+                .createReport(1L, taskReport(task.getId()))).isInstanceOf(IllegalStateException.class);
+        assertThat(status(task.getId())).isEqualTo("IN_PROGRESS");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM reports", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories "
+                + "WHERE event_type='REPORT_CREATED'", Integer.class)).isZero();
+    }
+
+    private CreateReportRequest taskReport(Long taskId) {
+        CreateReportRequest request = new CreateReportRequest();
+        request.setTargetType(ReportTargetType.TASK);
+        request.setTargetId(taskId);
+        request.setReason("Test task dispute");
+        return request;
+    }
+
     private CreateTaskRequest request() {
         CreateTaskRequest request = new CreateTaskRequest();
         request.setCategory(TaskCategory.ERRAND);
@@ -916,11 +964,11 @@ class TaskConsistencyMySqlTest {
 
     @Configuration
     @EnableTransactionManagement(proxyTargetClass = true)
-    @MapperScan(basePackages = {"com.campusbridge.core.mapper", "com.campusbridge.core.file"},
+    @MapperScan(basePackages = "com.campusbridge.core",
             annotationClass = Mapper.class)
     @Import({FileService.class, TaskServiceImpl.class, TaskApplicationServiceImpl.class, CompletionServiceImpl.class,
             CreditServiceImpl.class, ReviewServiceImpl.class, TaskHistoryServiceImpl.class,
-            TaskTimeoutServiceImpl.class, TaskModerationService.class})
+            TaskTimeoutServiceImpl.class, TaskModerationService.class, ReportServiceImpl.class})
     static class TestConfig {
 
         @Bean
@@ -937,7 +985,7 @@ class TaskConsistencyMySqlTest {
             MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
             factory.setDataSource(source);
             factory.setMapperLocations(new PathMatchingResourcePatternResolver()
-                    .getResources("classpath*:com/campusbridge/core/mapper/*.xml"));
+                    .getResources("classpath*:com/campusbridge/core/*/mapper/*.xml"));
             MybatisConfiguration configuration = new MybatisConfiguration();
             configuration.setMapUnderscoreToCamelCase(true);
             factory.setConfiguration(configuration);
@@ -945,7 +993,10 @@ class TaskConsistencyMySqlTest {
             factory.setGlobalConfig(new GlobalConfig().setDbConfig(new GlobalConfig.DbConfig()
                     .setInsertStrategy(FieldStrategy.ALWAYS).setUpdateStrategy(FieldStrategy.ALWAYS)));
             SqlSessionFactory sessions = factory.getObject();
-            sessions.getConfiguration().addMappers("com.campusbridge.core.mapper");
+            for (String module : List.of("account", "chat", "community", "credit", "dashboard", "discovery",
+                    "file", "notification", "report", "review", "task")) {
+                sessions.getConfiguration().addMappers("com.campusbridge.core." + module + ".mapper");
+            }
             return sessions;
         }
 

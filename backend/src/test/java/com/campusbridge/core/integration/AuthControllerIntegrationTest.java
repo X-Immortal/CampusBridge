@@ -1,12 +1,12 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.dto.request.RegisterRequest;
-import com.campusbridge.core.entity.User;
-import com.campusbridge.core.enums.UserRole;
-import com.campusbridge.core.mapper.UserMapper;
-import com.campusbridge.core.service.AuthService;
-import com.campusbridge.core.service.PostService;
-import com.campusbridge.core.security.JwtTokenIssuer;
+import com.campusbridge.core.account.dto.request.RegisterRequest;
+import com.campusbridge.core.account.entity.User;
+import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.account.mapper.UserMapper;
+import com.campusbridge.core.account.service.AuthService;
+import com.campusbridge.core.community.service.PostService;
+import com.campusbridge.core.account.security.JwtTokenIssuer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;

@@ -1,7 +1,7 @@
 package com.campusbridge.core.common;
 
-import com.campusbridge.core.dto.request.ConfirmEmailVerificationRequest;
-import com.campusbridge.core.dto.request.CreateVerificationRequest;
+import com.campusbridge.core.account.dto.request.ConfirmEmailVerificationRequest;
+import com.campusbridge.core.account.dto.request.CreateVerificationRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;

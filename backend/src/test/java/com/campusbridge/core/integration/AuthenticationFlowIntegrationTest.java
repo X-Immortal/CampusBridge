@@ -1,10 +1,10 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.entity.User;
-import com.campusbridge.core.enums.UserRole;
-import com.campusbridge.core.mapper.UserMapper;
-import com.campusbridge.core.service.NotificationService;
-import com.campusbridge.core.security.UserPrincipal;
+import com.campusbridge.core.account.entity.User;
+import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.account.mapper.UserMapper;
+import com.campusbridge.core.notification.service.NotificationService;
+import com.campusbridge.core.account.security.UserPrincipal;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

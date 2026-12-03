@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbridge.core.chat.mapper.ConversationMapper">
+
+  <sql id="conversationColumns">
+    c.*,
+    COALESCE((
+      SELECT COUNT(*)
+      FROM messages m_unread
+      WHERE m_unread.conversation_id = c.id
+        AND m_unread.read_at IS NULL
+    ), 0) AS unread_count,
+    (
+      SELECT m_preview.content
+      FROM messages m_preview
+      WHERE m_preview.conversation_id = c.id
+      ORDER BY m_preview.created_at DESC, m_preview.id DESC
+      LIMIT 1
+    ) AS last_message_preview,
+    (
+      SELECT MAX(m_read.read_at)
+      FROM messages m_read
+      WHERE m_read.conversation_id = c.id
+    ) AS last_read_at
+  </sql>
+
+  <select id="selectByOwnerId" resultType="com.campusbridge.core.chat.dto.view.ConversationView">
+    SELECT
+      <include refid="conversationColumns"/>
+    FROM conversations c
+    WHERE c.owner_id = #{ownerId}
+    ORDER BY c.last_message_at DESC, c.id DESC
+  </select>
+
+  <select id="selectOwnedViewById" resultType="com.campusbridge.core.chat.dto.view.ConversationView">
+    SELECT
+      <include refid="conversationColumns"/>
+    FROM conversations c
+    WHERE c.id = #{id}
+      AND c.owner_id = #{ownerId}
+  </select>
+
+  <update id="updateLastMessageAt">
+    UPDATE conversations
+    SET peer_user_id = #{peerUserId},
+        last_message_at = GREATEST(COALESCE(last_message_at, #{lastMessageAt}), #{lastMessageAt})
+    WHERE id = #{id}
+  </update>
+
+</mapper>

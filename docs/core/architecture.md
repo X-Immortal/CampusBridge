@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 1.3 · **更新日期：** 2026-12-04
+**版本：** 1.4 · **更新日期：** 2026-12-04
 
 本文依据 [SRS](srs.md)，规定系统技术选型、模块职责、数据归属、核心协作和一致性机制，作为实现与重构的设计依据。接口字段由代码及 [OpenAPI](../openapi.yaml) 维护，完整数据库结构由 [Schema](../../deploy/mysql/schema.sql) 维护；实现差距记录在评审中。
 
@@ -51,15 +51,15 @@ MySQL 保存业务数据与文件元数据，本地上传卷保存图片内容�
 
 | 包或入口 | 职责 |
 | --- | --- |
-| `core` | 1.0 账号、社区、任务、积分、私聊、通知、治理、文件与统计；包含对应的 controller、service、mapper、entity、dto、enums、security 和 common |
+| `core` | 1.0 业务模块；模块内部按 controller、service、mapper、entity、dto、enums 分层，账号模块另含 security |
 | `ai` | 2.0 助手入口、编排、模型网关、本体、策略、卡片协议、工具、记忆与事件；专用配置位于 ai.config |
 | `config` | 应用级 Security、JWT、MVC 与 MyBatis-Plus 配置，负责组合两部分能力 |
 | `filter` | 共用的请求追踪过滤器 |
 | `CampusBridgeApplication` | 应用启动与根包组件扫描 |
 
-`core` 不依赖 `ai`。助手通过 `ai.tool.HttpTaskCommandAdapter` 调用 1.0 HTTP 接口；`ai.agent.CurrentUserAgentIdentityAdapter` 从 `core.security.UserPrincipal` 取得当前用户身份，是助手直接引用业务底座类型的唯一入口。两部分沿用各自的接口路径与响应结构。
+`core` 不依赖 `ai`。助手通过 `ai.tool.HttpTaskCommandAdapter` 调用 1.0 HTTP 接口；`ai.agent.CurrentUserAgentIdentityAdapter` 从 `core.account.security.UserPrincipal` 取得当前用户身份，是助手直接引用业务底座类型的唯一入口。两部分沿用各自的接口路径与响应结构。
 
-测试分别放在 `com.campusbridge.core` 和 `com.campusbridge.ai` 下，应用启动测试保留在根包。业务 Mapper XML 与命名空间对应，位于 `backend/src/main/resources/com/campusbridge/core/mapper/`。包依赖约束由 `AgentBoundaryTest` 检查。
+测试分别放在 `com.campusbridge.core` 和 `com.campusbridge.ai` 下，1.0 单模块测试随业务模块组织，跨模块集成测试位于 `core.integration`，应用启动测试保留在根包。业务 Mapper XML 与命名空间对应，位于 `backend/src/main/resources/com/campusbridge/core/<模块>/mapper/`。版本边界由 `AgentBoundaryTest` 检查；业务包归属与层间引用由 `CorePackageBoundaryTest` 检查。
 
 ## 3. 模块职责与数据所有权
 
@@ -67,17 +67,23 @@ MySQL 保存业务数据与文件元数据，本地上传卷保存图片内容�
 
 每组数据由所属模块维护写入规则。跨模块写入通过公开业务能力完成，调用方不能直接修改对方表或绕过其校验。
 
-| 模块 | 公开业务能力 | 管理的数据 | 主要业务依赖 |
+| 模块（core 下的包） | 公开业务能力 | 管理的数据 | 主要业务依赖 |
 | --- | --- | --- | --- |
-| 账户与校园认证 | 注册登录、资料与账号维护、校园认证提交/确认/审核；提供当前账号与认证资格 | users、user_profiles、campus_verifications | 文件、验证码投递基础设施 |
-| 社区 | 帖子发布与编辑、回复、点赞收藏、采纳 | posts、replies、post_interactions | 内容检查、附件、站内通知 |
-| 任务协作 | 发布/草稿、申请与选人、履约、取消退出、重发、争议裁决、超时处理 | tasks、task_applications、completion_proofs、task_histories | 账户资格、内容检查、附件、积分、站内通知 |
-| 积分与评价 | 积分增减及流水、等级计算；参与者互评与评价查询 | user_credits、credit_records、reviews | 任务只读参与关系、站内通知 |
-| 私聊 | 建立私聊、发送与读取消息、会话已读、拉黑 | conversations、messages、user_blocks | 账号状态、业务对象访问资格、附件 |
-| 站内通知 | 保存业务通知、分页筛选、独立已读与未读统计 | notifications | 业务模块提供接收人、通知类型、正文及关联对象 |
-| 举报治理 | 举报提交、查询和一次性裁决 | reports、moderation_records | 目标只读资格、任务争议能力、积分 |
-| 文件 | 图片校验、本地保存、文件元数据与内容读取、写入失败清理 | 统一文件元数据与上传卷中的内容 | 本地文件系统 |
-| 管理统计 | 总览、趋势、状态分布与待办查询 | 只读统计结果 | 各模块的受控只读查询 |
+| 账户与校园认证（account） | 注册登录、资料与账号维护、校园认证提交/确认/审核；当前账号与认证资格 | users、user_profiles、campus_verifications | 文件、验证码投递 |
+| 社区（community） | 帖子发布与编辑、回复、点赞收藏、采纳 | posts、replies、post_interactions、post_files | 内容检查、文件、站内通知 |
+| 任务协作（task） | 发布/草稿、申请与选人、履约、取消退出、重发、争议裁决、超时处理 | tasks、task_applications、completion_proofs、completion_proof_files、task_histories | 账户资格、内容检查、文件、积分、站内通知 |
+| 积分（credit） | 积分增减及流水、等级计算 | user_credits、credit_records | 业务模块提供积分来源 |
+| 评价（review） | 参与者互评与评价查询 | reviews | 任务参与关系、任务评价通知 |
+| 私聊与拉黑（chat） | 建立私聊、发送与读取消息、会话已读、拉黑 | conversations、messages、user_blocks | 账号状态、业务对象访问资格、文件 |
+| 站内通知（notification） | 保存业务通知、分页筛选、已读与未读统计 | notifications | 业务模块提供接收人、类型、正文及关联对象 |
+| 举报治理（report） | 举报提交、查询和一次性裁决 | reports、moderation_records | 目标资格查询、任务争议能力、积分 |
+| 内容检查（moderation） | 发布和编辑时检查违禁内容及联系信息 | 内容检查规则 | 公共错误结构 |
+| 内容发现（discovery） | 跨帖子和任务的内容列表、首页与个性化推荐 | 只读聚合结果 | 社区、任务及互动偏好查询 |
+| 文件（file） | 图片校验、保存、文件元数据与内容读取、失败清理 | files、上传卷 | 本地文件系统 |
+| 管理统计（dashboard） | 总览、趋势、状态分布与待办查询 | 只读统计结果 | 各模块统计数据 |
+| 公共结构（common） | 响应外层、分页、异常映射和跨模块通用载荷 | 无业务表 | Web 协议及声明式校验 |
+
+模块内同层文件集中在对应目录，服务实现位于 service.impl；独立的具体服务直接位于 service。DTO 按 request、query 和 view 组织。管理入口按处理对象放回 account、task 和 report；首页组合查询归 discovery。任务专用的游客字段隐藏与通知组合归 task，回复通知组合归 community。
 
 任务历史属于任务协作模块，记录状态流转与相关业务动作。每条记录使用独立的事件类型标识业务动作，保留前后状态、操作人、时间及可选备注；提醒去重和宽限期判断依据事件类型、所属状态阶段与发生时间。举报裁决、积分流水和消息各自保留领域所需记录。
 
@@ -116,7 +122,7 @@ flowchart TD
 
 私聊和站内通知分别保存和查询。业务模块负责决定通知接收人、事件类型和通知内容；任务通知的组合逻辑集中在任务通知服务。通用通知服务只管理通知记录及访问权限，不查询任务、帖子或聊天会话。前端使用通知类型决定分类与样式，使用关联类型和编号跳转业务详情。私聊建立查询关联对象的访问资格。评价查询任务参与关系，任务详情的评价组合由查询服务完成，避免任务写服务与评价写服务形成相互调用。
 
-管理端复用同一套领域能力：任务裁决通过任务服务，认证审核通过认证服务，举报处罚通过积分服务。统计查询不得修改来源数据。
+管理端复用同一套领域能力：任务裁决通过任务服务，认证审核通过认证服务，举报处罚通过积分服务。举报引起的任务争议状态、任务历史和通知由任务服务统一写入，并加入举报动作的本地事务。统计查询不得修改来源数据。
 
 ## 4. 关键数据关系
 

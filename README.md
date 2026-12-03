@@ -18,6 +18,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 | 目录 | 说明 |
 | --- | --- |
 | `backend/` | Spring Boot 后端服务（1.0 业务接口 + 2.0 AI 助手与网关） |
+| `backend/src/main/java/com/campusbridge/core/` | 1.0 按业务模块组织，模块内再按 Controller、Service、Mapper、实体与 DTO 分层 |
 | `frontend/` | Vue 3 + Vite Web 客户端 |
 | `app/` | HarmonyOS ArkTS 客户端工程 |
 | `contract/` | 前后端与鸿蒙端共用的协议类型、白名单及 Mock SSE |

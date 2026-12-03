@@ -1,15 +1,15 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.dto.query.NotificationQuery;
+import com.campusbridge.core.notification.dto.query.NotificationQuery;
 import com.campusbridge.core.common.PagedResult;
-import com.campusbridge.core.dto.view.NotificationView;
-import com.campusbridge.core.entity.User;
-import com.campusbridge.core.enums.NotificationType;
-import com.campusbridge.core.enums.ContentItemType;
-import com.campusbridge.core.enums.UserRole;
-import com.campusbridge.core.mapper.UserMapper;
-import com.campusbridge.core.service.NotificationService;
-import com.campusbridge.core.security.JwtTokenIssuer;
+import com.campusbridge.core.notification.dto.view.NotificationView;
+import com.campusbridge.core.account.entity.User;
+import com.campusbridge.core.notification.enums.NotificationType;
+import com.campusbridge.core.common.enums.ContentItemType;
+import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.account.mapper.UserMapper;
+import com.campusbridge.core.notification.service.NotificationService;
+import com.campusbridge.core.account.security.JwtTokenIssuer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;

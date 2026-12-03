@@ -152,7 +152,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-task-controller
   /api/v1/admin/appeals/{taskId}/dismiss:
     post:
       description: 需要当前账号具有 ADMIN 角色。
@@ -186,7 +186,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-task-controller
   /api/v1/admin/appeals/{taskId}/punish:
     post:
       description: 需要当前账号具有 ADMIN 角色。
@@ -220,7 +220,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-task-controller
   /api/v1/admin/dashboard/report-status:
     get:
       description: 需要当前账号具有 ADMIN 角色。
@@ -432,7 +432,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-task-controller
   /api/v1/admin/moderation/tasks/{taskId}/approve:
     post:
       description: 需要当前账号具有 ADMIN 角色。
@@ -466,7 +466,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-task-controller
   /api/v1/admin/moderation/tasks/{taskId}/reject:
     post:
       description: 需要当前账号具有 ADMIN 角色。
@@ -505,7 +505,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-task-controller
   /api/v1/admin/reports:
     get:
       description: 需要当前账号具有 ADMIN 角色。
@@ -559,7 +559,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-report-controller
   /api/v1/admin/reports/{reportId}/resolve:
     post:
       description: 需要当前账号具有 ADMIN 角色。
@@ -599,7 +599,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-report-controller
   /api/v1/admin/verifications/pending:
     get:
       description: 需要当前账号具有 ADMIN 角色。
@@ -641,7 +641,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-verification-controller
   /api/v1/admin/verifications/{id}/approve:
     post:
       description: 需要当前账号具有 ADMIN 角色。
@@ -699,7 +699,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-verification-controller
   /api/v1/admin/verifications/{id}/reject:
     post:
       description: 需要当前账号具有 ADMIN 角色。
@@ -763,7 +763,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-moderation-controller
+      - admin-verification-controller
   /api/v1/auth/login:
     post:
       operationId: login
@@ -4564,8 +4564,8 @@ components:
           format: int64
         readAt:
           type:
-          - "null"
           - string
+          - "null"
           format: date-time
         relatedId:
           type: integer
@@ -5327,8 +5327,8 @@ components:
           format: int64
         note:
           type:
-          - "null"
           - string
+          - "null"
           maxLength: 300
         operatorId:
           type: integer
@@ -5539,16 +5539,16 @@ components:
           type: boolean
         rewardAmount:
           type:
-          - "null"
           - integer
+          - "null"
           format: int32
           description: 正整数；传 null 或省略时清除原金额
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
           type:
-          - "null"
           - string
+          - "null"
           description: 传 null 或省略时清除原奖励说明
           maxLength: 200
           minLength: 0

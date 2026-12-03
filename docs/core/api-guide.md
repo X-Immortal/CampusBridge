@@ -12,12 +12,12 @@ Controller 使用 `ApiResponse<T>` 声明具体响应类型。请求字段由请
 
 | 内容 | 代码入口 |
 | --- | --- |
-| 请求 DTO、枚举 | [请求 DTO](../../backend/src/main/java/com/campusbridge/core/dto/request/)、[枚举](../../backend/src/main/java/com/campusbridge/core/enums/) |
+| 请求 DTO、枚举 | [业务模块](../../backend/src/main/java/com/campusbridge/core/)内的 dto/request、dto/query 与 enums |
 | 成功外层 | [ApiResponse](../../backend/src/main/java/com/campusbridge/core/common/ApiResponse.java) |
 | 异常外层及状态码 | [ErrorResponse](../../backend/src/main/java/com/campusbridge/core/common/ErrorResponse.java)、[ErrorCode](../../backend/src/main/java/com/campusbridge/core/common/ErrorCode.java) |
-| 登录响应字段 | [AuthServiceImpl.login](../../backend/src/main/java/com/campusbridge/core/service/impl/AuthServiceImpl.java) |
-| 账号修改请求字段 | [AccountController](../../backend/src/main/java/com/campusbridge/core/controller/AccountController.java) |
-| 任务分页及动作 | [TaskController](../../backend/src/main/java/com/campusbridge/core/controller/TaskController.java)、[TaskServiceImpl](../../backend/src/main/java/com/campusbridge/core/service/impl/TaskServiceImpl.java) |
+| 登录响应字段 | [AuthServiceImpl.login](../../backend/src/main/java/com/campusbridge/core/account/service/impl/AuthServiceImpl.java) |
+| 账号修改请求字段 | [AccountController](../../backend/src/main/java/com/campusbridge/core/account/controller/AccountController.java) |
+| 任务分页及动作 | [TaskController](../../backend/src/main/java/com/campusbridge/core/task/controller/TaskController.java)、[TaskServiceImpl](../../backend/src/main/java/com/campusbridge/core/task/service/impl/TaskServiceImpl.java) |
 | 前端现有调用 | [api.js](../../frontend/src/services/api.js) |
 
 ## 2. 认证与请求格式

@@ -1,6 +1,6 @@
 package com.campusbridge.ai.agent;
 
-import com.campusbridge.core.security.UserPrincipal;
+import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;

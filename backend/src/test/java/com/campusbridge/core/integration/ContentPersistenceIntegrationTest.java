@@ -1,52 +1,52 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.enums.ContentItemType;
-import com.campusbridge.core.file.FileService;
-import com.campusbridge.core.mapper.PostFileMapper;
+import com.campusbridge.core.common.enums.ContentItemType;
+import com.campusbridge.core.file.service.FileService;
+import com.campusbridge.core.community.mapper.PostFileMapper;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.campusbridge.config.MybatisPlusConfig;
-import com.campusbridge.core.dto.request.CreateConversationRequest;
-import com.campusbridge.core.dto.request.CreateReplyRequest;
-import com.campusbridge.core.dto.request.SendMessageRequest;
-import com.campusbridge.core.dto.view.CategoryCount;
-import com.campusbridge.core.dto.view.PostView;
-import com.campusbridge.core.entity.CampusVerification;
-import com.campusbridge.core.entity.Post;
-import com.campusbridge.core.entity.Reply;
-import com.campusbridge.core.entity.UserProfile;
-import com.campusbridge.core.enums.MessageType;
-import com.campusbridge.core.enums.PostCategory;
-import com.campusbridge.core.enums.PostInteractionType;
-import com.campusbridge.core.enums.PostStatus;
-import com.campusbridge.core.enums.ReportStatus;
-import com.campusbridge.core.enums.VerificationStatus;
-import com.campusbridge.core.mapper.AdminDashboardMapper;
-import com.campusbridge.core.mapper.CampusVerificationMapper;
-import com.campusbridge.core.mapper.ConversationMapper;
-import com.campusbridge.core.mapper.MessageMapper;
-import com.campusbridge.core.mapper.NotificationMapper;
-import com.campusbridge.core.enums.NotificationType;
-import com.campusbridge.core.dto.query.NotificationQuery;
-import com.campusbridge.core.mapper.PostInteractionMapper;
-import com.campusbridge.core.mapper.PostMapper;
-import com.campusbridge.core.mapper.ReplyMapper;
-import com.campusbridge.core.mapper.ReportMapper;
-import com.campusbridge.core.mapper.UserBlockMapper;
-import com.campusbridge.core.mapper.UserMapper;
-import com.campusbridge.core.mapper.UserProfileMapper;
-import com.campusbridge.core.service.NotificationService;
-import com.campusbridge.core.service.impl.ReplyNotificationServiceImpl;
-import com.campusbridge.core.service.impl.ConversationServiceImpl;
-import com.campusbridge.core.service.impl.EmailVerificationCodeSender;
-import com.campusbridge.core.service.impl.InteractionServiceImpl;
-import com.campusbridge.core.service.impl.NotificationServiceImpl;
-import com.campusbridge.core.service.impl.ReplyServiceImpl;
-import com.campusbridge.core.service.impl.ReportServiceImpl;
-import com.campusbridge.core.service.impl.VerificationServiceImpl;
+import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
+import com.campusbridge.core.community.dto.request.CreateReplyRequest;
+import com.campusbridge.core.chat.dto.request.SendMessageRequest;
+import com.campusbridge.core.dashboard.dto.view.CategoryCount;
+import com.campusbridge.core.community.dto.view.PostView;
+import com.campusbridge.core.account.entity.CampusVerification;
+import com.campusbridge.core.community.entity.Post;
+import com.campusbridge.core.community.entity.Reply;
+import com.campusbridge.core.account.entity.UserProfile;
+import com.campusbridge.core.chat.enums.MessageType;
+import com.campusbridge.core.community.enums.PostCategory;
+import com.campusbridge.core.community.enums.PostInteractionType;
+import com.campusbridge.core.community.enums.PostStatus;
+import com.campusbridge.core.report.enums.ReportStatus;
+import com.campusbridge.core.account.enums.VerificationStatus;
+import com.campusbridge.core.dashboard.mapper.AdminDashboardMapper;
+import com.campusbridge.core.account.mapper.CampusVerificationMapper;
+import com.campusbridge.core.chat.mapper.ConversationMapper;
+import com.campusbridge.core.chat.mapper.MessageMapper;
+import com.campusbridge.core.notification.mapper.NotificationMapper;
+import com.campusbridge.core.notification.enums.NotificationType;
+import com.campusbridge.core.notification.dto.query.NotificationQuery;
+import com.campusbridge.core.community.mapper.PostInteractionMapper;
+import com.campusbridge.core.community.mapper.PostMapper;
+import com.campusbridge.core.community.mapper.ReplyMapper;
+import com.campusbridge.core.report.mapper.ReportMapper;
+import com.campusbridge.core.chat.mapper.UserBlockMapper;
+import com.campusbridge.core.account.mapper.UserMapper;
+import com.campusbridge.core.account.mapper.UserProfileMapper;
+import com.campusbridge.core.notification.service.NotificationService;
+import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl;
+import com.campusbridge.core.chat.service.impl.ConversationServiceImpl;
+import com.campusbridge.core.account.service.EmailVerificationCodeSender;
+import com.campusbridge.core.community.service.impl.InteractionServiceImpl;
+import com.campusbridge.core.notification.service.impl.NotificationServiceImpl;
+import com.campusbridge.core.community.service.impl.ReplyServiceImpl;
+import com.campusbridge.core.report.service.impl.ReportServiceImpl;
+import com.campusbridge.core.account.service.impl.VerificationServiceImpl;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeAll;
@@ -66,6 +66,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.util.List;
 import java.time.LocalDateTime;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -115,10 +116,13 @@ class ContentPersistenceIntegrationTest {
                         .setInsertStrategy(FieldStrategy.ALWAYS)
                         .setUpdateStrategy(FieldStrategy.ALWAYS)));
         factory.setMapperLocations(new PathMatchingResourcePatternResolver()
-                .getResources("classpath:com/campusbridge/core/mapper/*.xml"));
+                .getResources("classpath:com/campusbridge/core/*/mapper/*.xml"));
         factory.setPlugins(new MybatisPlusConfig().mybatisPlusInterceptor());
         sessions = factory.getObject();
-        sessions.getConfiguration().addMappers("com.campusbridge.core.mapper");
+        for (String module : List.of("account", "chat", "community", "credit", "dashboard", "discovery",
+                    "file", "notification", "report", "review", "task")) {
+                sessions.getConfiguration().addMappers("com.campusbridge.core." + module + ".mapper");
+            }
     }
 
     @BeforeEach
@@ -669,18 +673,18 @@ class ContentPersistenceIntegrationTest {
                 + "(2,'POST',10,'Other user','PENDING')");
         try (SqlSession session = sessions.openSession(true)) {
             ReportServiceImpl service = new ReportServiceImpl(session.getMapper(ReportMapper.class),
-                    null, null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null);
             var own = service.listReports(1L, null, 1, 1);
             assertThat(own.getTotal()).isEqualTo(2);
-            assertThat(own.getItems()).extracting(com.campusbridge.core.entity.Report::getReason)
+            assertThat(own.getItems()).extracting(com.campusbridge.core.report.entity.Report::getReason)
                     .containsExactly("Second");
             var filtered = service.listReports(1L, ReportStatus.PENDING, 1, 20);
             assertThat(filtered.getTotal()).isEqualTo(1);
-            assertThat(filtered.getItems()).extracting(com.campusbridge.core.entity.Report::getReason)
+            assertThat(filtered.getItems()).extracting(com.campusbridge.core.report.entity.Report::getReason)
                     .containsExactly("First");
             var admin = service.listReportsForAdmin(ReportStatus.PENDING, 1, 20);
             assertThat(admin.getTotal()).isEqualTo(2);
-            assertThat(admin.getItems()).extracting(com.campusbridge.core.entity.Report::getReporterId)
+            assertThat(admin.getItems()).extracting(com.campusbridge.core.report.entity.Report::getReporterId)
                     .containsExactly(2L, 1L);
         }
     }
@@ -698,7 +702,8 @@ class ContentPersistenceIntegrationTest {
         try (SqlSession session = sessions.openSession(true)) {
             ReplyMapper replies = session.getMapper(ReplyMapper.class);
             assertThat(replies.selectByPostId(10L, 0, 20))
-                    .extracting(com.campusbridge.core.dto.view.ReplyView::getAuthorName).containsExactly("Reader");
+                    .extracting(com.campusbridge.core.community.dto.view.ReplyView::getAuthorName)
+                    .containsExactly("Reader");
             assertThat(replies.selectById(20L).getAuthorId()).isEqualTo(2L);
             ConversationMapper conversations = session.getMapper(ConversationMapper.class);
             var view = conversations.selectOwnedViewById(100L, 1L);

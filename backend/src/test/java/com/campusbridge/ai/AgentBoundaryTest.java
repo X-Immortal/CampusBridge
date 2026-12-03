@@ -75,7 +75,7 @@ class AgentBoundaryTest {
             String relative, List<String> imports, List<String> violations) {
         for (String target : imports) {
             boolean identityAdapter = relative.equals("ai/agent/CurrentUserAgentIdentityAdapter.java")
-                    && target.equals("com.campusbridge.core.security.UserPrincipal");
+                    && target.equals("com.campusbridge.core.account.security.UserPrincipal");
             if (target.startsWith("com.campusbridge.core.") && !identityAdapter) {
                 violations.add(relative + " must not import core type " + target);
             }

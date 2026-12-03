@@ -1,15 +1,15 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.enums.DashboardTodoType;
-import com.campusbridge.core.dto.view.DashboardDistributionItem;
-import com.campusbridge.core.dto.view.DashboardSummary;
-import com.campusbridge.core.dto.view.DashboardTodo;
-import com.campusbridge.core.dto.view.DashboardTrend;
-import com.campusbridge.core.entity.User;
-import com.campusbridge.core.enums.UserRole;
-import com.campusbridge.core.mapper.UserMapper;
-import com.campusbridge.core.service.AdminDashboardService;
-import com.campusbridge.core.security.JwtTokenIssuer;
+import com.campusbridge.core.dashboard.enums.DashboardTodoType;
+import com.campusbridge.core.dashboard.dto.view.DashboardDistributionItem;
+import com.campusbridge.core.dashboard.dto.view.DashboardSummary;
+import com.campusbridge.core.dashboard.dto.view.DashboardTodo;
+import com.campusbridge.core.dashboard.dto.view.DashboardTrend;
+import com.campusbridge.core.account.entity.User;
+import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.account.mapper.UserMapper;
+import com.campusbridge.core.dashboard.service.AdminDashboardService;
+import com.campusbridge.core.account.security.JwtTokenIssuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

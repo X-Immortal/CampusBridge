@@ -1,10 +1,10 @@
 package com.campusbridge.config;
 
-import com.campusbridge.core.enums.UserRole;
+import com.campusbridge.core.account.enums.UserRole;
 
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.ErrorResponse;
-import com.campusbridge.core.security.JwtUserAuthenticationConverter;
+import com.campusbridge.core.account.security.JwtUserAuthenticationConverter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;

@@ -1,13 +1,13 @@
 package com.campusbridge.core.integration;
 
 import com.campusbridge.core.common.PagedResult;
-import com.campusbridge.core.dto.view.ContentItemView;
-import com.campusbridge.core.enums.ContentItemType;
-import com.campusbridge.core.enums.ContentSort;
-import com.campusbridge.core.enums.RewardType;
+import com.campusbridge.core.discovery.dto.view.ContentItemView;
+import com.campusbridge.core.common.enums.ContentItemType;
+import com.campusbridge.core.discovery.enums.ContentSort;
+import com.campusbridge.core.task.enums.RewardType;
 import java.util.Set;
-import com.campusbridge.core.mapper.ContentMapper;
-import com.campusbridge.core.service.impl.ContentServiceImpl;
+import com.campusbridge.core.discovery.mapper.ContentMapper;
+import com.campusbridge.core.discovery.service.impl.ContentServiceImpl;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSession;
@@ -128,7 +128,7 @@ class ContentQueryIntegrationTest {
         var task = query(Set.of(ContentItemType.TASK), null, 1, 20).getItems().get(0);
         assertThat(task.getCategory()).isEqualTo("ERRAND");
         assertThat(task.getStatus()).isEqualTo("OPEN");
-        assertThat(task.getRewardType()).isEqualTo(com.campusbridge.core.enums.RewardType.POINTS);
+        assertThat(task.getRewardType()).isEqualTo(com.campusbridge.core.task.enums.RewardType.POINTS);
         assertThat(task.getRewardAmount()).isEqualTo(5);
         assertThat(task.getRewardDescription()).isEqualTo("Thank you");
         var post = query(Set.of(ContentItemType.POST), null, 1, 20).getItems().get(0);
