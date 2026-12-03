@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,35 +16,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AgentBoundaryTest {
 
-    private static final Set<String> AGENT_PACKAGES = Set.of(
-            "agent", "domain", "events", "gateway", "memory", "ontology", "policy", "schema", "tool"
-    );
-
-    private static final Set<String> AGENT_CONTROLLER_FILES = Set.of(
-            "controller/AssistantController.java",
-            "controller/StreamController.java",
-            "controller/AssistantExceptionHandler.java"
-    );
-
-    private static final Set<String> ALLOWED_AGENT_TO_CORE_ADAPTERS = Set.of(
-            "agent/CurrentUserAgentIdentityAdapter.java"
-    );
-
-    private static final List<String> CORE_PACKAGE_PREFIXES = List.of(
-            "com.campusbridge.service.",
-            "com.campusbridge.mapper.",
-            "com.campusbridge.entity.",
-            "com.campusbridge.enums.",
-            "com.campusbridge.security.",
-            "com.campusbridge.dto.",
-            "com.campusbridge.common.",
-            "com.campusbridge.filter.",
-            "com.campusbridge.utils."
-    );
-
     @Test
     void enforcesStrictPackageBoundaryBetweenCoreAndAgent() throws IOException {
         Path sourceRoot = resolveSourceRoot();
+        assertThat(sourceRoot.resolve("core")).isDirectory();
+        assertThat(sourceRoot.resolve("ai")).isDirectory();
         List<String> violations = new ArrayList<>();
 
         try (Stream<Path> walk = Files.walk(sourceRoot)) {
@@ -55,12 +30,13 @@ class AgentBoundaryTest {
             for (Path file : javaFiles) {
                 String relative = sourceRoot.relativize(file).toString().replace('\\', '/');
                 List<String> imports = readImports(file);
-                if (isAgentSource(relative)) {
-                    if (!ALLOWED_AGENT_TO_CORE_ADAPTERS.contains(relative)) {
-                        checkAgentImports(relative, imports, violations);
-                    }
-                } else {
+                if (relative.startsWith("ai/")) {
+                    checkAgentImports(relative, imports, violations);
+                } else if (relative.startsWith("core/")) {
                     checkCoreImports(relative, imports, violations);
+                } else if (!relative.startsWith("config/") && !relative.startsWith("filter/")
+                        && !relative.equals("CampusBridgeApplication.java")) {
+                    violations.add(relative + " must belong to core, ai or application infrastructure");
                 }
             }
         }
@@ -78,17 +54,6 @@ class AgentBoundaryTest {
             return nested;
         }
         throw new IllegalStateException("Cannot locate main source root com/campusbridge");
-    }
-
-    private static boolean isAgentSource(String relativePath) {
-        if (AGENT_CONTROLLER_FILES.contains(relativePath)) {
-            return true;
-        }
-        int slash = relativePath.indexOf('/');
-        if (slash < 0) {
-            return false;
-        }
-        return AGENT_PACKAGES.contains(relativePath.substring(0, slash));
     }
 
     private static List<String> readImports(Path file) throws IOException {
@@ -109,14 +74,14 @@ class AgentBoundaryTest {
     private static void checkAgentImports(
             String relative, List<String> imports, List<String> violations) {
         for (String target : imports) {
-            for (String corePrefix : CORE_PACKAGE_PREFIXES) {
-                if (target.startsWith(corePrefix)) {
-                    violations.add(relative + " must not import core type " + target);
-                }
+            boolean identityAdapter = relative.equals("ai/agent/CurrentUserAgentIdentityAdapter.java")
+                    && target.equals("com.campusbridge.core.security.UserPrincipal");
+            if (target.startsWith("com.campusbridge.core.") && !identityAdapter) {
+                violations.add(relative + " must not import core type " + target);
             }
             if (target.startsWith("com.campusbridge.config.")
-                    && !"com.campusbridge.config.AiProperties".equals(target)) {
-                violations.add(relative + " must not import core config " + target);
+                    || target.startsWith("com.campusbridge.filter.")) {
+                violations.add(relative + " must not import application infrastructure " + target);
             }
         }
     }
@@ -124,10 +89,8 @@ class AgentBoundaryTest {
     private static void checkCoreImports(
             String relative, List<String> imports, List<String> violations) {
         for (String target : imports) {
-            for (String agentPkg : AGENT_PACKAGES) {
-                if (target.startsWith("com.campusbridge." + agentPkg + ".")) {
-                    violations.add(relative + " (1.0) must not import 2.0 type " + target);
-                }
+            if (target.startsWith("com.campusbridge.ai.")) {
+                violations.add(relative + " (1.0) must not import 2.0 type " + target);
             }
         }
     }

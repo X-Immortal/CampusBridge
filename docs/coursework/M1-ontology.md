@@ -90,21 +90,21 @@
 
 | # | 约束 | 依据 | 级别 | 求值器 | 代码位置 | 正例 | 反例 |
 |---|---|---|---|---|---|---|---|
-| K01 | 预算必须大于 0，且金额不得为负 | 报酬是对履行的对价，负值或不存在的金额会让任务无法成立 | BLOCK | `reward.amount.positive` | `com.campusbridge.policy.ConstraintEvaluators#rewardAmountPositive` | CASH 8 元 | CASH -5 元 |
-| K02 | 货币只能是 CNY | 校园场景统一计价，混用币种会让比较卡与预算判断失真 | BLOCK | `currency.allowed` | `com.campusbridge.policy.ConstraintEvaluators#currencyAllowed` | amount=8, currency=CNY | amount=8, currency=USD |
-| K03 | 缺时间 / 地点 / 报酬时不得进入确认，只能继续澄清 | 这三项决定任务能否被履行，也决定卡片上能写什么 | BLOCK | `clarification.required` | `com.campusbridge.policy.ConstraintEvaluators#clarificationRequired` | 三个槽位齐全，可以出确认卡 | 只有“取快递”三个字就出确认卡 |
-| K04 | 截止时间必须晚于当前时间 | 过去的截止时间会让任务一发布就过期 | BLOCK | `deadline.future` | `com.campusbridge.policy.ConstraintEvaluators#deadlineFuture` | 今天是 11-05，deadline 是 11-05 21:00 | deadline 是昨天 21:00 |
-| K05 | 深夜任务（22:00–06:00）或上门任务必须做风险披露 | 时间和是否上门直接决定人身与物品风险 | BLOCK | `risk.disclosure` | `com.campusbridge.policy.ConstraintEvaluators#riskDisclosure` | 23:00 上门取件 + riskDisclosureConfirmed=true | 23:00 上门取件但从未提示风险 |
-| K06 | 副作用动作必须有有效确认，推测偏好不能代替确认 | 模型只产出候选，系统决定能不能执行；用户授权必须显式 | BLOCK | `confirmation.required` | `com.campusbridge.policy.ConstraintEvaluators#confirmationRequired` | 用户点了确认按钮，令牌有效 | 系统按“他上次也同意”自动发布 |
-| K07 | 用户声明不想暴露宿舍号时，不得共享精确宿舍位置 | 隐私约束优先于匹配便利；这条来自 M4 现场挑战原题 | BLOCK | `privacy.dorm` | `com.campusbridge.policy.ConstraintEvaluators#privacyDorm` | shareDormRoom=false，卡片只显示“5 号楼附近” | 用户说“别告诉陌生人宿舍号”，任务里仍写着 502 |
-| K08 | 同一幂等键只产生一次业务事实 | 网络重试与重复点击不能变成两张订单 | BLOCK | `idempotency.unique` | `com.campusbridge.tool.ToolGateway#execute` | 同一个 idempotencyKey 第二次提交返回第一次的 taskId | 同一次确认被处理两次，建出两张任务 |
-| K09 | 任务标题长度 5–100 字 | 太短无法检索，太长在列表与卡片上都显示不全 | BLOCK | `title.length` | `com.campusbridge.policy.ConstraintEvaluators#titleLength` | “帮取三个快递到 5 号楼” | “取” |
-| K10 | 完成标准必填且不少于 10 字 | 没有验收标准的任务必然在“算不算完成”上扯皮 | BLOCK | `completion.standard` | `com.campusbridge.policy.ConstraintEvaluators#completionStandard` | “快递放到 5 号楼一层货架并拍照” | “送到就行” |
-| K11 | 关闭站内联络时必须打开线下联络方式 | 两个开关都关掉，双方根本无法碰面 | BLOCK | `contact.policy` | `com.campusbridge.policy.ConstraintEvaluators#contactPolicy` | onlyInAppContact=false, allowOfflineContact=true | onlyInAppContact=false, allowOfflineContact=false |
-| K12 | 报酬形态必须在报酬类型集合内 | 本体定义的四类报酬之外的值会让结算与展示都没有依据 | BLOCK | `reward.type.allowed` | `com.campusbridge.policy.ConstraintEvaluators#rewardTypeAllowed` | rewardType=NEGOTIABLE, description=“请喝一杯咖啡” | rewardType=COFFEE |
-| K13 | 确认令牌里的任务版本必须等于当前版本 | 任务被改过一次之后，旧确认卡不能再代表用户此刻看到的内容 | BLOCK | `version.increment` | `com.campusbridge.tool.TokenService#verify` | 令牌绑定 version=3，当前也是 3 | 令牌绑定 version=2，用户已经改到 4 |
-| K14 | 单次代取件数不得超过 5 件 | 超过 5 件已经不是顺路，而是搬运工作，风险与报酬都不同 | BLOCK | `items.max` | `com.campusbridge.policy.ConstraintEvaluators#itemsMax` | 3 个快递 | 12 个快递 |
-| K15 | 推测偏好参与高风险动作时必须再次确认 | 推测不是用户说的；越私密、越高风险，越不能替用户做主 | BLOCK | `preference.inferred.confirmation` | `com.campusbridge.policy.ConstraintEvaluators#inferredPreferenceConfirmation` | 推测“喜欢熟人优先”，在确认卡上标了“推测”并要求点确认 | 按推测的偏好直接把宿舍号发给陌生人 |
+| K01 | 预算必须大于 0，且金额不得为负 | 报酬是对履行的对价，负值或不存在的金额会让任务无法成立 | BLOCK | `reward.amount.positive` | `com.campusbridge.ai.policy.ConstraintEvaluators#rewardAmountPositive` | CASH 8 元 | CASH -5 元 |
+| K02 | 货币只能是 CNY | 校园场景统一计价，混用币种会让比较卡与预算判断失真 | BLOCK | `currency.allowed` | `com.campusbridge.ai.policy.ConstraintEvaluators#currencyAllowed` | amount=8, currency=CNY | amount=8, currency=USD |
+| K03 | 缺时间 / 地点 / 报酬时不得进入确认，只能继续澄清 | 这三项决定任务能否被履行，也决定卡片上能写什么 | BLOCK | `clarification.required` | `com.campusbridge.ai.policy.ConstraintEvaluators#clarificationRequired` | 三个槽位齐全，可以出确认卡 | 只有“取快递”三个字就出确认卡 |
+| K04 | 截止时间必须晚于当前时间 | 过去的截止时间会让任务一发布就过期 | BLOCK | `deadline.future` | `com.campusbridge.ai.policy.ConstraintEvaluators#deadlineFuture` | 今天是 11-05，deadline 是 11-05 21:00 | deadline 是昨天 21:00 |
+| K05 | 深夜任务（22:00–06:00）或上门任务必须做风险披露 | 时间和是否上门直接决定人身与物品风险 | BLOCK | `risk.disclosure` | `com.campusbridge.ai.policy.ConstraintEvaluators#riskDisclosure` | 23:00 上门取件 + riskDisclosureConfirmed=true | 23:00 上门取件但从未提示风险 |
+| K06 | 副作用动作必须有有效确认，推测偏好不能代替确认 | 模型只产出候选，系统决定能不能执行；用户授权必须显式 | BLOCK | `confirmation.required` | `com.campusbridge.ai.policy.ConstraintEvaluators#confirmationRequired` | 用户点了确认按钮，令牌有效 | 系统按“他上次也同意”自动发布 |
+| K07 | 用户声明不想暴露宿舍号时，不得共享精确宿舍位置 | 隐私约束优先于匹配便利；这条来自 M4 现场挑战原题 | BLOCK | `privacy.dorm` | `com.campusbridge.ai.policy.ConstraintEvaluators#privacyDorm` | shareDormRoom=false，卡片只显示“5 号楼附近” | 用户说“别告诉陌生人宿舍号”，任务里仍写着 502 |
+| K08 | 同一幂等键只产生一次业务事实 | 网络重试与重复点击不能变成两张订单 | BLOCK | `idempotency.unique` | `com.campusbridge.ai.tool.ToolGateway#execute` | 同一个 idempotencyKey 第二次提交返回第一次的 taskId | 同一次确认被处理两次，建出两张任务 |
+| K09 | 任务标题长度 5–100 字 | 太短无法检索，太长在列表与卡片上都显示不全 | BLOCK | `title.length` | `com.campusbridge.ai.policy.ConstraintEvaluators#titleLength` | “帮取三个快递到 5 号楼” | “取” |
+| K10 | 完成标准必填且不少于 10 字 | 没有验收标准的任务必然在“算不算完成”上扯皮 | BLOCK | `completion.standard` | `com.campusbridge.ai.policy.ConstraintEvaluators#completionStandard` | “快递放到 5 号楼一层货架并拍照” | “送到就行” |
+| K11 | 关闭站内联络时必须打开线下联络方式 | 两个开关都关掉，双方根本无法碰面 | BLOCK | `contact.policy` | `com.campusbridge.ai.policy.ConstraintEvaluators#contactPolicy` | onlyInAppContact=false, allowOfflineContact=true | onlyInAppContact=false, allowOfflineContact=false |
+| K12 | 报酬形态必须在报酬类型集合内 | 本体定义的四类报酬之外的值会让结算与展示都没有依据 | BLOCK | `reward.type.allowed` | `com.campusbridge.ai.policy.ConstraintEvaluators#rewardTypeAllowed` | rewardType=NEGOTIABLE, description=“请喝一杯咖啡” | rewardType=COFFEE |
+| K13 | 确认令牌里的任务版本必须等于当前版本 | 任务被改过一次之后，旧确认卡不能再代表用户此刻看到的内容 | BLOCK | `version.increment` | `com.campusbridge.ai.tool.TokenService#verify` | 令牌绑定 version=3，当前也是 3 | 令牌绑定 version=2，用户已经改到 4 |
+| K14 | 单次代取件数不得超过 5 件 | 超过 5 件已经不是顺路，而是搬运工作，风险与报酬都不同 | BLOCK | `items.max` | `com.campusbridge.ai.policy.ConstraintEvaluators#itemsMax` | 3 个快递 | 12 个快递 |
+| K15 | 推测偏好参与高风险动作时必须再次确认 | 推测不是用户说的；越私密、越高风险，越不能替用户做主 | BLOCK | `preference.inferred.confirmation` | `com.campusbridge.ai.policy.ConstraintEvaluators#inferredPreferenceConfirmation` | 推测“喜欢熟人优先”，在确认卡上标了“推测”并要求点确认 | 按推测的偏好直接把宿舍号发给陌生人 |
 
 ### 分阶段求值
 
@@ -120,7 +120,7 @@
 
 ### 求值器一览
 
-每条约束对应 `com.campusbridge.policy.ConstraintEvaluators` 里的一个确定性方法：
+每条约束对应 `com.campusbridge.ai.policy.ConstraintEvaluators` 里的一个确定性方法：
 同一条草稿 + 同一个上下文，必须给同一个结果。**不做数据库访问、不调用模型、不读时钟以外的东西。**
 
 ---

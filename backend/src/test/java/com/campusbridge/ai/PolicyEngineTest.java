@@ -1,10 +1,10 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.domain.DraftField;
-import com.campusbridge.domain.TaskDraft;
-import com.campusbridge.policy.PolicyContext;
-import com.campusbridge.policy.PolicyEngine;
-import com.campusbridge.policy.PolicyResult;
+import com.campusbridge.ai.domain.DraftField;
+import com.campusbridge.ai.domain.TaskDraft;
+import com.campusbridge.ai.policy.PolicyContext;
+import com.campusbridge.ai.policy.PolicyEngine;
+import com.campusbridge.ai.policy.PolicyResult;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

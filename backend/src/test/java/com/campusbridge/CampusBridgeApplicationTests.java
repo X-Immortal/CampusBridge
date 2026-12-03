@@ -1,12 +1,12 @@
 package com.campusbridge;
 
 import com.campusbridge.config.SecurityConfig;
-import com.campusbridge.controller.AuthController;
-import com.campusbridge.controller.ConversationController;
-import com.campusbridge.controller.TaskController;
-import com.campusbridge.service.AuthService;
-import com.campusbridge.service.ConversationService;
-import com.campusbridge.service.TaskService;
+import com.campusbridge.core.controller.AuthController;
+import com.campusbridge.core.controller.ConversationController;
+import com.campusbridge.core.controller.TaskController;
+import com.campusbridge.core.service.AuthService;
+import com.campusbridge.core.service.ConversationService;
+import com.campusbridge.core.service.TaskService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

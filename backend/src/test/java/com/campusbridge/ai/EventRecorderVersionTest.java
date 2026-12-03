@@ -1,9 +1,9 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.config.AiProperties;
-import com.campusbridge.events.AiEvent;
-import com.campusbridge.events.EventRecorder;
-import com.campusbridge.events.VersionInfo;
+import com.campusbridge.ai.config.AiProperties;
+import com.campusbridge.ai.events.AiEvent;
+import com.campusbridge.ai.events.EventRecorder;
+import com.campusbridge.ai.events.VersionInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;

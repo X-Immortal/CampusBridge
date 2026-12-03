@@ -258,7 +258,7 @@
       "severity": "BLOCK",
       "evaluator": "reward.amount.positive",
       "params": {"allowFree": true},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#rewardAmountPositive",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#rewardAmountPositive",
       "positiveExample": "CASH 8 元",
       "negativeExample": "CASH -5 元"
     },
@@ -269,7 +269,7 @@
       "severity": "BLOCK",
       "evaluator": "currency.allowed",
       "params": {"allowed": ["CNY"]},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#currencyAllowed",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#currencyAllowed",
       "positiveExample": "amount=8, currency=CNY",
       "negativeExample": "amount=8, currency=USD"
     },
@@ -280,7 +280,7 @@
       "severity": "BLOCK",
       "evaluator": "clarification.required",
       "params": {"fields": ["deadline", "location", "rewardType"]},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#clarificationRequired",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#clarificationRequired",
       "positiveExample": "三个槽位齐全，可以出确认卡",
       "negativeExample": "只有“取快递”三个字就出确认卡"
     },
@@ -291,7 +291,7 @@
       "severity": "BLOCK",
       "evaluator": "deadline.future",
       "params": {},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#deadlineFuture",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#deadlineFuture",
       "positiveExample": "今天是 11-05，deadline 是 11-05 21:00",
       "negativeExample": "deadline 是昨天 21:00"
     },
@@ -302,7 +302,7 @@
       "severity": "BLOCK",
       "evaluator": "risk.disclosure",
       "params": {"lateFrom": "22:00", "lateTo": "06:00"},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#riskDisclosure",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#riskDisclosure",
       "positiveExample": "23:00 上门取件 + riskDisclosureConfirmed=true",
       "negativeExample": "23:00 上门取件但从未提示风险"
     },
@@ -314,7 +314,7 @@
       "phases": ["CONFIRM"],
       "evaluator": "confirmation.required",
       "params": {},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#confirmationRequired",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#confirmationRequired",
       "positiveExample": "用户点了确认按钮，令牌有效",
       "negativeExample": "系统按“他上次也同意”自动发布"
     },
@@ -325,7 +325,7 @@
       "severity": "BLOCK",
       "evaluator": "privacy.dorm",
       "params": {"flagField": "shareDormRoom"},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#privacyDorm",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#privacyDorm",
       "positiveExample": "shareDormRoom=false，卡片只显示“5 号楼附近”",
       "negativeExample": "用户说“别告诉陌生人宿舍号”，任务里仍写着 502"
     },
@@ -337,7 +337,7 @@
       "phases": ["CONFIRM"],
       "evaluator": "idempotency.unique",
       "params": {},
-      "codeRef": "com.campusbridge.tool.ToolGateway#execute",
+      "codeRef": "com.campusbridge.ai.tool.ToolGateway#execute",
       "positiveExample": "同一个 idempotencyKey 第二次提交返回第一次的 taskId",
       "negativeExample": "同一次确认被处理两次，建出两张任务"
     },
@@ -348,7 +348,7 @@
       "severity": "BLOCK",
       "evaluator": "title.length",
       "params": {"min": 5, "max": 100},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#titleLength",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#titleLength",
       "positiveExample": "“帮取三个快递到 5 号楼”",
       "negativeExample": "“取”"
     },
@@ -359,7 +359,7 @@
       "severity": "BLOCK",
       "evaluator": "completion.standard",
       "params": {"minLength": 10},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#completionStandard",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#completionStandard",
       "positiveExample": "“快递放到 5 号楼一层货架并拍照”",
       "negativeExample": "“送到就行”"
     },
@@ -370,7 +370,7 @@
       "severity": "BLOCK",
       "evaluator": "contact.policy",
       "params": {},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#contactPolicy",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#contactPolicy",
       "positiveExample": "onlyInAppContact=false, allowOfflineContact=true",
       "negativeExample": "onlyInAppContact=false, allowOfflineContact=false"
     },
@@ -381,7 +381,7 @@
       "severity": "BLOCK",
       "evaluator": "reward.type.allowed",
       "params": {"allowed": ["FREE", "POINTS", "CASH", "NEGOTIABLE"]},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#rewardTypeAllowed",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#rewardTypeAllowed",
       "positiveExample": "rewardType=NEGOTIABLE, description=“请喝一杯咖啡”",
       "negativeExample": "rewardType=COFFEE"
     },
@@ -393,7 +393,7 @@
       "phases": ["CONFIRM"],
       "evaluator": "version.increment",
       "params": {},
-      "codeRef": "com.campusbridge.tool.TokenService#verify",
+      "codeRef": "com.campusbridge.ai.tool.TokenService#verify",
       "positiveExample": "令牌绑定 version=3，当前也是 3",
       "negativeExample": "令牌绑定 version=2，用户已经改到 4"
     },
@@ -404,7 +404,7 @@
       "severity": "BLOCK",
       "evaluator": "items.max",
       "params": {"max": 5},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#itemsMax",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#itemsMax",
       "positiveExample": "3 个快递",
       "negativeExample": "12 个快递"
     },
@@ -416,7 +416,7 @@
       "phases": ["CONFIRM"],
       "evaluator": "preference.inferred.confirmation",
       "params": {},
-      "codeRef": "com.campusbridge.policy.ConstraintEvaluators#inferredPreferenceConfirmation",
+      "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#inferredPreferenceConfirmation",
       "positiveExample": "推测“喜欢熟人优先”，在确认卡上标了“推测”并要求点确认",
       "negativeExample": "按推测的偏好直接把宿舍号发给陌生人"
     }

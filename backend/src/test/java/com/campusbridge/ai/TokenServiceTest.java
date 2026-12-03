@@ -1,9 +1,9 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.config.AiProperties;
-import com.campusbridge.tool.ConfirmToken;
-import com.campusbridge.tool.TokenCheck;
-import com.campusbridge.tool.TokenService;
+import com.campusbridge.ai.config.AiProperties;
+import com.campusbridge.ai.tool.ConfirmToken;
+import com.campusbridge.ai.tool.TokenCheck;
+import com.campusbridge.ai.tool.TokenService;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;

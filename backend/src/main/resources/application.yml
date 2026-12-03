@@ -28,7 +28,7 @@ spring:
 
 # MyBatis-Plus
 mybatis-plus:
-  mapper-locations: classpath*:com/campusbridge/mapper/*.xml
+  mapper-locations: classpath*:com/campusbridge/core/mapper/*.xml
   global-config:
     db-config:
       # 实体写入包含空值，允许编辑时清除可选字段。

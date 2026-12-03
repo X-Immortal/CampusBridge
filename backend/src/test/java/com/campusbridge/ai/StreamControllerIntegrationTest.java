@@ -1,16 +1,16 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.agent.AgentActor;
-import com.campusbridge.agent.AgentIdentityPort;
-import com.campusbridge.agent.AgentSession;
-import com.campusbridge.agent.AssistantException;
-import com.campusbridge.agent.SessionStore;
-import com.campusbridge.controller.StreamController;
-import com.campusbridge.events.StreamEventLog;
-import com.campusbridge.mapper.UserMapper;
-import com.campusbridge.entity.User;
-import com.campusbridge.security.JwtTokenIssuer;
-import com.campusbridge.enums.UserRole;
+import com.campusbridge.ai.agent.AgentActor;
+import com.campusbridge.ai.agent.AgentIdentityPort;
+import com.campusbridge.ai.agent.AgentSession;
+import com.campusbridge.ai.agent.AssistantException;
+import com.campusbridge.ai.agent.SessionStore;
+import com.campusbridge.ai.controller.StreamController;
+import com.campusbridge.ai.events.StreamEventLog;
+import com.campusbridge.core.mapper.UserMapper;
+import com.campusbridge.core.entity.User;
+import com.campusbridge.core.security.JwtTokenIssuer;
+import com.campusbridge.core.enums.UserRole;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;

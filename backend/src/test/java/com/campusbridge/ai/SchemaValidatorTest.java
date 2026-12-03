@@ -1,14 +1,14 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.domain.TaskDraft;
-import com.campusbridge.schema.CardAction;
-import com.campusbridge.schema.CardBlock;
-import com.campusbridge.schema.CardFactory;
-import com.campusbridge.schema.ChoiceOption;
-import com.campusbridge.schema.SchemaValidator;
-import com.campusbridge.schema.SummaryRow;
-import com.campusbridge.schema.TokenView;
-import com.campusbridge.schema.UiCard;
+import com.campusbridge.ai.domain.TaskDraft;
+import com.campusbridge.ai.schema.CardAction;
+import com.campusbridge.ai.schema.CardBlock;
+import com.campusbridge.ai.schema.CardFactory;
+import com.campusbridge.ai.schema.ChoiceOption;
+import com.campusbridge.ai.schema.SchemaValidator;
+import com.campusbridge.ai.schema.SummaryRow;
+import com.campusbridge.ai.schema.TokenView;
+import com.campusbridge.ai.schema.UiCard;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

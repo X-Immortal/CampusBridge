@@ -1,6 +1,6 @@
 package com.campusbridge.config;
 
-import com.campusbridge.security.AccessTokenValidator;
+import com.campusbridge.core.security.AccessTokenValidator;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

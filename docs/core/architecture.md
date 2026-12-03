@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 1.2 · **更新日期：** 2026-12-03
+**版本：** 1.3 · **更新日期：** 2026-12-04
 
 本文依据 [SRS](srs.md)，规定系统技术选型、模块职责、数据归属、核心协作和一致性机制，作为实现与重构的设计依据。接口字段由代码及 [OpenAPI](../openapi.yaml) 维护，完整数据库结构由 [Schema](../../deploy/mysql/schema.sql) 维护；实现差距记录在评审中。
 
@@ -45,9 +45,25 @@ HTTP 入口由独立 Nginx 承担，将页面请求转发给前端静态服务�
 
 MySQL 保存业务数据与文件元数据，本地上传卷保存图片内容。业务通过文件编号关联，磁盘路径只由文件模块使用。邮件发送是外部 I/O，投递结果不能由数据库提交成功推断。目标部署的 TLS 和网络暴露要求在[待决事项](open-questions.md)中确定，具体操作见运行说明。
 
+### 2.1 后端包结构
+
+后端在同一 Spring Boot 应用中按职责隔离 1.0 业务底座与 2.0 助手。源码根包为 `com.campusbridge`：
+
+| 包或入口 | 职责 |
+| --- | --- |
+| `core` | 1.0 账号、社区、任务、积分、私聊、通知、治理、文件与统计；包含对应的 controller、service、mapper、entity、dto、enums、security 和 common |
+| `ai` | 2.0 助手入口、编排、模型网关、本体、策略、卡片协议、工具、记忆与事件；专用配置位于 ai.config |
+| `config` | 应用级 Security、JWT、MVC 与 MyBatis-Plus 配置，负责组合两部分能力 |
+| `filter` | 共用的请求追踪过滤器 |
+| `CampusBridgeApplication` | 应用启动与根包组件扫描 |
+
+`core` 不依赖 `ai`。助手通过 `ai.tool.HttpTaskCommandAdapter` 调用 1.0 HTTP 接口；`ai.agent.CurrentUserAgentIdentityAdapter` 从 `core.security.UserPrincipal` 取得当前用户身份，是助手直接引用业务底座类型的唯一入口。两部分沿用各自的接口路径与响应结构。
+
+测试分别放在 `com.campusbridge.core` 和 `com.campusbridge.ai` 下，应用启动测试保留在根包。业务 Mapper XML 与命名空间对应，位于 `backend/src/main/resources/com/campusbridge/core/mapper/`。包依赖约束由 `AgentBoundaryTest` 检查。
+
 ## 3. 模块职责与数据所有权
 
-顶层按业务域组织代码，模块内保持 Controller → Service → Mapper 的单向调用。Controller 负责身份取得、请求转换和结果输出；Service 负责业务条件、跨模块协作及事务；Mapper 负责查询和持久化。状态、角色、类型、排序及错误码采用强类型枚举。
+业务模块保持 Controller → Service → Mapper 的单向调用。Controller 负责身份取得、请求转换和结果输出；Service 负责业务条件、跨模块协作及事务；Mapper 负责查询和持久化。状态、角色、类型、排序及错误码采用强类型枚举。
 
 每组数据由所属模块维护写入规则。跨模块写入通过公开业务能力完成，调用方不能直接修改对方表或绕过其校验。
 

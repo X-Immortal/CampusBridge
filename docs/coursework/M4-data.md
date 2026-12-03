@@ -13,7 +13,7 @@
 | [conversations](../../deploy/mysql/schema.sql#L239) | `owner_id`、`peer_user_id` 表示会话视角，`related_type`、`related_id` 关联任务 | 创建会话、交互 | 消息模块 | 私密 |
 | [messages](../../deploy/mysql/schema.sql#L269) | `conversation_id`、`sender_id`、`content` 记录站内沟通 | 发信 | 消息模块 | 私密 |
 | [reports](../../deploy/mysql/schema.sql#L303)、[moderation_records](../../deploy/mysql/schema.sql#L319) | `reporter_id`、`target_type`、`target_id` 定位举报，`report_id`、`handler_id`、`status` 追踪处理 | 举报、审核 | 治理模块 | 受限 |
-| [ai_event](../../backend/src/main/java/com/campusbridge/events/AiSchemaInitializer.java#L28) | `seq`、`event_type`、`trace_id`、`session_id`、`payload`、`created_at` 支持助手链路诊断 | 助手及网关记录事件时 | 事件模块 | 受限，载荷按事件审查 |
+| [ai_event](../../backend/src/main/java/com/campusbridge/ai/events/AiSchemaInitializer.java#L28) | `seq`、`event_type`、`trace_id`、`session_id`、`payload`、`created_at` 支持助手链路诊断 | 助手及网关记录事件时 | 事件模块 | 受限，载荷按事件审查 |
 
 任务、身份、消息和审核数据使用各自的业务接口。评测样本来自 `evals/cases/`，个人记忆当前保存在服务实例内存中，实例重启后清空。持久化事件和业务资料的保留期限待项目确认。
 

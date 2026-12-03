@@ -1,16 +1,16 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.config.AiProperties;
-import com.campusbridge.domain.DraftField;
-import com.campusbridge.domain.TaskDraft;
-import com.campusbridge.events.EventRecorder;
-import com.campusbridge.gateway.model.FaultSwitch;
-import com.campusbridge.policy.PolicyEngine;
-import com.campusbridge.tool.ConfirmToken;
-import com.campusbridge.tool.TaskCommandPort;
-import com.campusbridge.tool.TokenService;
-import com.campusbridge.tool.ToolGateway;
-import com.campusbridge.tool.ToolResult;
+import com.campusbridge.ai.config.AiProperties;
+import com.campusbridge.ai.domain.DraftField;
+import com.campusbridge.ai.domain.TaskDraft;
+import com.campusbridge.ai.events.EventRecorder;
+import com.campusbridge.ai.gateway.model.FaultSwitch;
+import com.campusbridge.ai.policy.PolicyEngine;
+import com.campusbridge.ai.tool.ConfirmToken;
+import com.campusbridge.ai.tool.TaskCommandPort;
+import com.campusbridge.ai.tool.TokenService;
+import com.campusbridge.ai.tool.ToolGateway;
+import com.campusbridge.ai.tool.ToolResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

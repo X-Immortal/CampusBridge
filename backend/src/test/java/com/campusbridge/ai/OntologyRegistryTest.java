@@ -1,9 +1,9 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.ontology.OntologyConcept;
-import com.campusbridge.ontology.OntologyConstraint;
-import com.campusbridge.ontology.OntologyRegistry;
-import com.campusbridge.ontology.OntologyRelation;
+import com.campusbridge.ai.ontology.OntologyConcept;
+import com.campusbridge.ai.ontology.OntologyConstraint;
+import com.campusbridge.ai.ontology.OntologyRegistry;
+import com.campusbridge.ai.ontology.OntologyRelation;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -93,7 +93,7 @@ class OntologyRegistryTest {
                 new DefaultResourceLoader(),
                 mapper,
                 copy.toUri().toString(),
-                new com.campusbridge.policy.ConstraintEvaluators());
+                new com.campusbridge.ai.policy.ConstraintEvaluators());
         assertThat(editable.constraint("K09").params().get("min").asInt()).isEqualTo(20);
         assertThat(editable.hash()).isNotEqualTo(originalHash);
         assertThat(editable.reload().constraints()).hasSizeGreaterThanOrEqualTo(10);
@@ -107,7 +107,7 @@ class OntologyRegistryTest {
                 """);
         assertThatThrownBy(() -> new OntologyRegistry(
                 new DefaultResourceLoader(), new ObjectMapper(), broken.toUri().toString(),
-                new com.campusbridge.policy.ConstraintEvaluators()))
+                new com.campusbridge.ai.policy.ConstraintEvaluators()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("概念不足");
     }

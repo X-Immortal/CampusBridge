@@ -1,9 +1,9 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.config.AiProperties;
-import com.campusbridge.domain.DraftField;
-import com.campusbridge.domain.TaskDraft;
-import com.campusbridge.tool.HttpTaskCommandAdapter;
+import com.campusbridge.ai.config.AiProperties;
+import com.campusbridge.ai.domain.DraftField;
+import com.campusbridge.ai.domain.TaskDraft;
+import com.campusbridge.ai.tool.HttpTaskCommandAdapter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;

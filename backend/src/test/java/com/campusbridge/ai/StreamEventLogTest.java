@@ -1,7 +1,7 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.events.StreamEvent;
-import com.campusbridge.events.StreamEventLog;
+import com.campusbridge.ai.events.StreamEvent;
+import com.campusbridge.ai.events.StreamEventLog;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

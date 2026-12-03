@@ -1,7 +1,7 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.gateway.model.ModelUnderstanding;
-import com.campusbridge.gateway.model.RuleModelClient;
+import com.campusbridge.ai.gateway.model.ModelUnderstanding;
+import com.campusbridge.ai.gateway.model.RuleModelClient;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;

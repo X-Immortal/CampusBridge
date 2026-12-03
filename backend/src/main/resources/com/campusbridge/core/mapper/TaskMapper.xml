@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbridge.core.mapper.TaskMapper">
+
+  <select id="selectDetailById" resultType="com.campusbridge.core.dto.view.TaskView">
+    SELECT t.*, req.nickname AS requester_name, prov.nickname AS provider_name
+    FROM tasks t
+    LEFT JOIN user_profiles req ON req.user_id = t.requester_id
+    LEFT JOIN user_profiles prov ON prov.user_id = t.provider_id
+    WHERE t.id = #{id}
+  </select>
+
+  <select id="selectWithFilters" resultType="com.campusbridge.core.dto.view.TaskView">
+    SELECT t.*, req.nickname AS requester_name, prov.nickname AS provider_name
+    FROM tasks t
+    LEFT JOIN user_profiles req ON req.user_id = t.requester_id
+    LEFT JOIN user_profiles prov ON prov.user_id = t.provider_id
+    <where>
+      <if test="query.includePrivate != true">
+        AND t.status NOT IN ('DRAFT', 'PENDING_REVIEW', 'REJECTED')
+      </if>
+      <if test="query.keyword != null and query.keyword != ''">
+        AND (t.title LIKE CONCAT('%', #{query.keyword}, '%') OR t.description LIKE CONCAT('%', #{query.keyword}, '%'))
+      </if>
+      <if test="query.category != null">
+        AND t.category = #{query.category}
+      </if>
+      <if test="query.campus != null and query.campus != ''">
+        AND t.campus = #{query.campus}
+      </if>
+      <if test="query.status != null">
+        AND t.status = #{query.status}
+      </if>
+      <if test="query.status == null">
+        AND t.status NOT IN ('DISPUTED', 'CANCELLED')
+      </if>
+      <if test="query.rewardType != null">
+        AND t.reward_type = #{query.rewardType}
+      </if>
+      <if test="query.requiresProof != null">
+        AND t.requires_proof = #{query.requiresProof}
+      </if>
+      <if test="query.excludeExpired == true">
+        AND t.deadline &gt; NOW()
+      </if>
+    </where>
+    <choose>
+      <when test="query.sortBy != null and query.sortBy.name() == 'DEADLINE_ASC'">
+        ORDER BY t.deadline ASC
+      </when>
+      <when test="query.sortBy != null and query.sortBy.name() == 'DEADLINE_DESC'">
+        ORDER BY t.deadline DESC
+      </when>
+      <when test="query.sortBy != null and query.sortBy.name() == 'CREATED_AT_DESC'">
+        ORDER BY t.created_at DESC
+      </when>
+      <otherwise>
+        ORDER BY t.created_at DESC
+      </otherwise>
+    </choose>
+  </select>
+
+  <select id="selectOpenTasksNeedingTimeoutReminder" resultType="com.campusbridge.core.entity.Task">
+    SELECT * FROM tasks t
+    WHERE t.status = 'OPEN' AND t.deadline &lt;= #{referenceTime}
+      AND NOT EXISTS (
+        SELECT 1 FROM task_histories h
+        WHERE h.task_id = t.id
+          AND h.event_type = #{reminderEventType}
+          AND h.created_at &gt;= t.updated_at
+      )
+    ORDER BY t.updated_at ASC, t.id ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectUnconfirmedTasksNeedingTimeoutReminder" resultType="com.campusbridge.core.entity.Task">
+    SELECT * FROM tasks t
+    WHERE t.status = 'PENDING_CONFIRMATION' AND t.updated_at &lt;= #{referenceTime}
+      AND NOT EXISTS (
+        SELECT 1 FROM task_histories h
+        WHERE h.task_id = t.id
+          AND h.event_type = #{reminderEventType}
+          AND h.created_at &gt;= t.updated_at
+      )
+    ORDER BY t.updated_at ASC, t.id ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectTasksReadyForTimeoutTransition" resultType="com.campusbridge.core.entity.Task">
+    SELECT * FROM tasks t
+    WHERE t.status = #{status}
+      AND EXISTS (
+        SELECT 1 FROM task_histories h
+        WHERE h.task_id = t.id
+          AND h.event_type = #{reminderEventType}
+          AND h.created_at &gt;= t.updated_at
+          AND h.created_at &lt;= #{reminderCreatedBefore}
+      )
+    ORDER BY t.updated_at ASC, t.id ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectRecommendedTasks" resultType="com.campusbridge.core.dto.view.TaskView">
+    SELECT * FROM tasks
+    WHERE status = #{status}
+      AND deadline &gt; NOW()
+    ORDER BY created_at DESC
+    LIMIT #{size}
+  </select>
+
+  <select id="selectPreferredCampuses" resultType="java.lang.String">
+    SELECT campus
+    FROM (
+      SELECT requester_id AS user_id, campus FROM tasks WHERE campus IS NOT NULL
+      UNION ALL
+      SELECT provider_id AS user_id, campus FROM tasks WHERE provider_id IS NOT NULL AND campus IS NOT NULL
+    ) combined
+    WHERE user_id = #{userId}
+    GROUP BY campus
+    ORDER BY COUNT(*) DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectOpenTasksWithDeadline" resultType="com.campusbridge.core.dto.view.TaskView">
+    SELECT t.*, req.nickname AS requester_name
+    FROM tasks t
+    LEFT JOIN user_profiles req ON req.user_id = t.requester_id
+    WHERE t.status = 'OPEN'
+      AND t.deadline &gt; NOW()
+    ORDER BY t.created_at DESC
+  </select>
+
+</mapper>

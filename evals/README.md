@@ -87,4 +87,4 @@ M1 阶段共 18 条（门槛 15）；2026-11-16 已扩到 **40 条**（八类分
 
 `POST /api/assistant` 请求体 `{ goal, context }`；响应体至少包含
 `{ sessionId, state, card, unknowns, assumptions, modelMode, degraded, taskId, violations, outcome }`。
-完整流程见 `backend/src/main/java/com/campusbridge/controller/AssistantController.java`。
+完整流程见 `backend/src/main/java/com/campusbridge/ai/controller/AssistantController.java`。

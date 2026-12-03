@@ -1,0 +1,34 @@
+package com.campusbridge.core.service;
+
+import com.campusbridge.core.common.PagedResult;
+import com.campusbridge.core.dto.request.CreatePostRequest;
+import com.campusbridge.core.dto.request.UpdatePostRequest;
+import com.campusbridge.core.dto.view.MyReplyPostView;
+import com.campusbridge.core.dto.view.PostDetailView;
+import com.campusbridge.core.dto.view.PostView;
+import com.campusbridge.core.enums.PostCategory;
+import com.campusbridge.core.enums.PostStatus;
+
+import com.campusbridge.core.file.FileContent;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
+
+public interface PostService {
+    PostView createPost(Long userId, CreatePostRequest request);
+
+    PostView createPost(Long userId, CreatePostRequest request, List<MultipartFile> files);
+
+    FileContent readImage(Long postId, Long fileId, Long currentUserId);
+
+    PagedResult<PostView> listPosts(
+            String keyword, PostCategory category, PostStatus status, Integer page, Integer size);
+
+    PagedResult<MyReplyPostView> listPostsRepliedByUser(
+            Long userId, String keyword, PostCategory category, PostStatus status, Integer page, Integer size);
+
+    PostDetailView getPostDetail(Long postId, Long currentUserId);
+
+    PostView updatePost(Long userId, Long postId, UpdatePostRequest request);
+
+    void deletePost(Long userId, Long postId);
+}

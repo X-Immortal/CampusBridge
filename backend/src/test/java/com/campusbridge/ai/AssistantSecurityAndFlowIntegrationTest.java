@@ -1,7 +1,7 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.security.JwtTokenIssuer;
-import com.campusbridge.enums.UserRole;
+import com.campusbridge.core.security.JwtTokenIssuer;
+import com.campusbridge.core.enums.UserRole;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;

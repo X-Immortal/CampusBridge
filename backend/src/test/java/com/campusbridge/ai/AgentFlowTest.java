@@ -1,33 +1,33 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.agent.AgentOrchestrator;
-import com.campusbridge.agent.AssistantException;
-import com.campusbridge.agent.ClarificationPolicy;
-import com.campusbridge.agent.SessionStore;
-import com.campusbridge.agent.dto.AnswerRequest;
-import com.campusbridge.agent.dto.AssistantResponse;
-import com.campusbridge.agent.dto.StartRequest;
-import com.campusbridge.config.AiProperties;
-import com.campusbridge.domain.ClarificationQuestion;
-import com.campusbridge.events.EventRecorder;
-import com.campusbridge.gateway.model.FaultSwitch;
-import com.campusbridge.gateway.model.ModelCache;
-import com.campusbridge.gateway.model.ModelGateway;
-import com.campusbridge.gateway.model.ModelQuota;
-import com.campusbridge.gateway.model.ModelRouter;
-import com.campusbridge.gateway.model.OpenAiCompatibleClient;
-import com.campusbridge.gateway.model.RuleModelClient;
-import com.campusbridge.memory.MemoryService;
-import com.campusbridge.memory.MemoryStore;
-import com.campusbridge.memory.MemoryType;
-import com.campusbridge.ontology.OntologyRegistry;
-import com.campusbridge.policy.PolicyEngine;
-import com.campusbridge.schema.CardFactory;
-import com.campusbridge.schema.ChoiceOption;
-import com.campusbridge.schema.SchemaValidator;
-import com.campusbridge.tool.TaskCommandPort;
-import com.campusbridge.tool.TokenService;
-import com.campusbridge.tool.ToolGateway;
+import com.campusbridge.ai.agent.AgentOrchestrator;
+import com.campusbridge.ai.agent.AssistantException;
+import com.campusbridge.ai.agent.ClarificationPolicy;
+import com.campusbridge.ai.agent.SessionStore;
+import com.campusbridge.ai.agent.dto.AnswerRequest;
+import com.campusbridge.ai.agent.dto.AssistantResponse;
+import com.campusbridge.ai.agent.dto.StartRequest;
+import com.campusbridge.ai.config.AiProperties;
+import com.campusbridge.ai.domain.ClarificationQuestion;
+import com.campusbridge.ai.events.EventRecorder;
+import com.campusbridge.ai.gateway.model.FaultSwitch;
+import com.campusbridge.ai.gateway.model.ModelCache;
+import com.campusbridge.ai.gateway.model.ModelGateway;
+import com.campusbridge.ai.gateway.model.ModelQuota;
+import com.campusbridge.ai.gateway.model.ModelRouter;
+import com.campusbridge.ai.gateway.model.OpenAiCompatibleClient;
+import com.campusbridge.ai.gateway.model.RuleModelClient;
+import com.campusbridge.ai.memory.MemoryService;
+import com.campusbridge.ai.memory.MemoryStore;
+import com.campusbridge.ai.memory.MemoryType;
+import com.campusbridge.ai.ontology.OntologyRegistry;
+import com.campusbridge.ai.policy.PolicyEngine;
+import com.campusbridge.ai.schema.CardFactory;
+import com.campusbridge.ai.schema.ChoiceOption;
+import com.campusbridge.ai.schema.SchemaValidator;
+import com.campusbridge.ai.tool.TaskCommandPort;
+import com.campusbridge.ai.tool.TokenService;
+import com.campusbridge.ai.tool.ToolGateway;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,8 +53,8 @@ class AgentFlowTest {
     private final EventRecorder events = mock(EventRecorder.class);
     private final TaskCommandPort taskCommands = mock(TaskCommandPort.class);
     private final MemoryService memoryService = new MemoryService(new MemoryStore());
-    private final com.campusbridge.events.StreamEventLog streamEvents =
-            new com.campusbridge.events.StreamEventLog();
+    private final com.campusbridge.ai.events.StreamEventLog streamEvents =
+            new com.campusbridge.ai.events.StreamEventLog();
 
     private AgentOrchestrator orchestrator;
 
@@ -155,7 +155,7 @@ class AgentFlowTest {
         orchestrator.confirm(
                 ACTOR_ID, ACTOR_AUTH, confirmation.sessionId(), confirmation.card().token().value(), "idem-stream");
 
-        List<com.campusbridge.events.StreamEvent> stream =
+        List<com.campusbridge.ai.events.StreamEvent> stream =
                 streamEvents.after(start.sessionId(), 0L);
         java.util.Set<String> kinds = new java.util.HashSet<>();
         for (int i = 0; i < stream.size(); i++) {
