@@ -599,8 +599,7 @@ function buildPayload() {
     isInstantTask: taskForm.isInstantTask,
     routeHint: taskForm.isInstantTask ? optionalText(taskForm.routeHint) : undefined,
     riskDisclosureConfirmed: taskForm.riskDisclosureConfirmed,
-    sensitiveReason: optionalText(taskForm.sensitiveReason),
-    attachmentIds: []
+    sensitiveReason: optionalText(taskForm.sensitiveReason)
   }
 }
 
@@ -623,8 +622,7 @@ function buildDraftPayload() {
     isInstantTask: taskForm.isInstantTask,
     routeHint: optionalText(taskForm.routeHint),
     riskDisclosureConfirmed: taskForm.riskDisclosureConfirmed,
-    sensitiveReason: optionalText(taskForm.sensitiveReason),
-    attachmentIds: []
+    sensitiveReason: optionalText(taskForm.sensitiveReason)
   }
 }
 

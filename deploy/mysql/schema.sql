@@ -42,7 +42,7 @@ CREATE TABLE `user_profiles` (
   `campus` VARCHAR(100) NULL,
   `college` VARCHAR(100) NULL,
   `contact_info` VARCHAR(255) NULL COMMENT '用户主动公开的联系方式',
-  `avatar_url` VARCHAR(500) NULL,
+  `avatar_file_id` BIGINT UNSIGNED NULL,
   `interest_tags` JSON NULL,
   `skill_tags` JSON NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -50,6 +50,7 @@ CREATE TABLE `user_profiles` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_profiles_user_id` (`user_id`),
   KEY `idx_user_profiles_campus` (`campus`),
+  CONSTRAINT `fk_user_profiles_avatar` FOREIGN KEY (`avatar_file_id`) REFERENCES `files` (`id`),
   CONSTRAINT `fk_user_profiles_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户公开资料';
 
@@ -62,7 +63,8 @@ CREATE TABLE `campus_verifications` (
   `student_number_hash` CHAR(64) NULL COMMENT '学号哈希，用于查重',
   `school` VARCHAR(100) NOT NULL,
   `department` VARCHAR(100) NULL,
-  `evidence_url` VARCHAR(500) NULL,
+  `evidence_file_id` BIGINT UNSIGNED NULL,
+  `email_evidence` TEXT NULL,
   `status` ENUM('UNVERIFIED','PENDING','VERIFIED','REJECTED') NOT NULL DEFAULT 'PENDING',
   `reviewer_id` BIGINT UNSIGNED NULL,
   `reject_reason` VARCHAR(300) NULL,
@@ -72,6 +74,7 @@ CREATE TABLE `campus_verifications` (
   KEY `idx_campus_verifications_user_status` (`user_id`,`status`),
   KEY `idx_campus_verifications_status` (`status`),
   KEY `idx_campus_verifications_reviewer` (`reviewer_id`),
+  CONSTRAINT `fk_verifications_file` FOREIGN KEY (`evidence_file_id`) REFERENCES `files` (`id`),
   CONSTRAINT `fk_campus_verifications_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_campus_verifications_reviewer` FOREIGN KEY (`reviewer_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='校园身份认证';
@@ -122,6 +125,16 @@ CREATE TABLE `posts` (
   KEY `idx_posts_accepted_reply` (`accepted_reply_id`),
   CONSTRAINT `fk_posts_author` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='社区型需求帖子';
+
+CREATE TABLE `post_files` (
+  `post_id` BIGINT UNSIGNED NOT NULL,
+  `file_id` BIGINT UNSIGNED NOT NULL,
+  `sort_order` INT NOT NULL,
+  PRIMARY KEY (`post_id`, `file_id`),
+  UNIQUE KEY `uk_post_files_order` (`post_id`, `sort_order`),
+  CONSTRAINT `fk_post_files_owner` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`),
+  CONSTRAINT `fk_post_files_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE `replies` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -212,11 +225,21 @@ CREATE TABLE `completion_proofs` (
   `description` VARCHAR(1000) NOT NULL,
   `submitted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_completion_proofs_task` (`task_id`),
+  KEY `idx_completion_proofs_task_time` (`task_id`, `submitted_at`, `id`),
   KEY `idx_completion_proofs_submitter` (`submitter_id`),
   CONSTRAINT `fk_completion_proofs_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
   CONSTRAINT `fk_completion_proofs_submitter` FOREIGN KEY (`submitter_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务完成凭证';
+
+CREATE TABLE `completion_proof_files` (
+  `proof_id` BIGINT UNSIGNED NOT NULL,
+  `file_id` BIGINT UNSIGNED NOT NULL,
+  `sort_order` INT NOT NULL,
+  PRIMARY KEY (`proof_id`, `file_id`),
+  UNIQUE KEY `uk_completion_proof_files_order` (`proof_id`, `sort_order`),
+  CONSTRAINT `fk_completion_proof_files_owner` FOREIGN KEY (`proof_id`) REFERENCES `completion_proofs` (`id`),
+  CONSTRAINT `fk_completion_proof_files_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE `task_histories` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -301,32 +324,17 @@ CREATE TABLE `messages` (
   `sender_id` BIGINT UNSIGNED NOT NULL,
   `type` ENUM('TEXT','IMAGE') NOT NULL DEFAULT 'TEXT',
   `content` TEXT NOT NULL,
+  `file_id` BIGINT UNSIGNED NULL,
   `read_at` DATETIME NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_messages_conversation_created` (`conversation_id`,`created_at`),
   KEY `idx_messages_sender` (`sender_id`),
   KEY `idx_messages_read` (`conversation_id`,`read_at`),
+  CONSTRAINT `fk_messages_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`),
   CONSTRAINT `fk_messages_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`),
   CONSTRAINT `fk_messages_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话消息';
-
-CREATE TABLE `attachments` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `uploader_id` BIGINT UNSIGNED NOT NULL,
-  `owner_type` ENUM('POST','REPLY','TASK','COMPLETION_PROOF','MESSAGE','REPORT','VERIFICATION') NULL,
-  `owner_id` BIGINT UNSIGNED NULL,
-  `file_name` VARCHAR(255) NOT NULL,
-  `file_url` VARCHAR(500) NOT NULL,
-  `content_type` VARCHAR(100) NOT NULL,
-  `size` BIGINT UNSIGNED NOT NULL,
-  `status` ENUM('TEMPORARY','BOUND','DELETED') NOT NULL DEFAULT 'TEMPORARY',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_attachments_owner` (`owner_type`,`owner_id`),
-  KEY `idx_attachments_uploader_status` (`uploader_id`,`status`,`created_at`),
-  CONSTRAINT `fk_attachments_uploader` FOREIGN KEY (`uploader_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='通用附件';
 
 CREATE TABLE `reports` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

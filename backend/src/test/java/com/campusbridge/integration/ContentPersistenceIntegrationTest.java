@@ -1,6 +1,8 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.enums.ContentItemType;
+import com.campusbridge.file.FileService;
+import com.campusbridge.mapper.PostFileMapper;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
@@ -16,8 +18,6 @@ import com.campusbridge.entity.CampusVerification;
 import com.campusbridge.entity.Post;
 import com.campusbridge.entity.Reply;
 import com.campusbridge.entity.UserProfile;
-import com.campusbridge.enums.AttachmentOwnerType;
-import com.campusbridge.enums.AttachmentStatus;
 import com.campusbridge.enums.MessageType;
 import com.campusbridge.enums.PostCategory;
 import com.campusbridge.enums.PostInteractionType;
@@ -25,7 +25,6 @@ import com.campusbridge.enums.PostStatus;
 import com.campusbridge.enums.ReportStatus;
 import com.campusbridge.enums.VerificationStatus;
 import com.campusbridge.mapper.AdminDashboardMapper;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.CampusVerificationMapper;
 import com.campusbridge.mapper.ConversationMapper;
 import com.campusbridge.mapper.MessageMapper;
@@ -126,7 +125,8 @@ class ContentPersistenceIntegrationTest {
     void seedRows() throws Exception {
         try (Connection connection = dataSource.getConnection()) {
             connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=0");
-            for (String table : new String[]{"attachments", "post_interactions", "replies", "posts",
+            for (String table : new String[]{"post_files", "completion_proof_files", "files",
+                    "post_interactions", "replies", "posts",
                     "reports", "campus_verifications", "notifications", "messages", "conversations",
                     "user_blocks", "user_profiles", "users"}) {
                 connection.createStatement().execute("TRUNCATE TABLE " + table);
@@ -334,7 +334,7 @@ class ContentPersistenceIntegrationTest {
     @Test
     void pendingVerificationUpdatesClearOptionalFieldsAndDeleteOnlyPendingRows() {
         jdbc.update("INSERT INTO campus_verifications(id,user_id,method,real_name_cipher,"
-                + "student_number_cipher,school,department,evidence_url,reject_reason,status) "
+                + "student_number_cipher,school,department,email_evidence,reject_reason,status) "
                 + "VALUES(1,1,'MANUAL_REVIEW','Name','12345678','Campus','Old department',"
                 + "'old.png','Old reason','PENDING')");
         try (SqlSession session = sessions.openSession(true)) {
@@ -342,13 +342,13 @@ class ContentPersistenceIntegrationTest {
             CampusVerification entity = mapper.selectById(1L);
             entity.setSchool("Updated campus");
             entity.setDepartment(null);
-            entity.setEvidenceUrl(null);
+            entity.setEmailEvidence(null);
             entity.setRejectReason(null);
             assertThat(mapper.updatePending(entity)).isEqualTo(1);
             var updated = mapper.selectById(1L);
             assertThat(updated.getSchool()).isEqualTo("Updated campus");
             assertThat(updated.getDepartment()).isNull();
-            assertThat(updated.getEvidenceUrl()).isNull();
+            assertThat(updated.getEmailEvidence()).isNull();
             assertThat(updated.getRejectReason()).isNull();
             assertThat(mapper.deletePendingById(1L)).isEqualTo(1);
             assertThat(mapper.selectById(1L)).isNull();
@@ -397,7 +397,7 @@ class ContentPersistenceIntegrationTest {
         ConversationServiceImpl service = new ConversationServiceImpl(
                 template.getMapper(ConversationMapper.class), template.getMapper(MessageMapper.class),
                 template.getMapper(UserMapper.class), template.getMapper(UserBlockMapper.class),
-                template.getMapper(AttachmentMapper.class));
+                mock(FileService.class));
         TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -438,7 +438,7 @@ class ContentPersistenceIntegrationTest {
         ConversationServiceImpl service = new ConversationServiceImpl(
                 template.getMapper(ConversationMapper.class), template.getMapper(MessageMapper.class),
                 template.getMapper(UserMapper.class), template.getMapper(UserBlockMapper.class),
-                template.getMapper(AttachmentMapper.class));
+                mock(FileService.class));
         TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         CreateConversationRequest create = new CreateConversationRequest();
         create.setPeerUserId(2L);
@@ -578,15 +578,16 @@ class ContentPersistenceIntegrationTest {
     }
 
     @Test
-    void attachmentBindingUsesValidEnumAndCannotBeRebound() {
-        jdbc.update("INSERT INTO attachments(id,uploader_id,owner_type,file_name,file_url,content_type,size) "
-                + "VALUES(1,1,'POST','test.png','https://example.test/test.png','image/png',1)");
+    void postImageReferencesPersistInOrderAndRejectDuplicates() {
+        jdbc.update("INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size,created_at) "
+                + "VALUES(1,1,'POST','post/one.png','one.png','image/png',1,NOW()),"
+                + "(2,1,'POST','post/two.png','two.png','image/png',1,NOW())");
         try (SqlSession session = sessions.openSession(true)) {
-            AttachmentMapper mapper = session.getMapper(AttachmentMapper.class);
-            assertThat(mapper.bindTemporaryToOwner(1L, 1L, AttachmentOwnerType.POST, 10L)).isEqualTo(1);
-            assertThat(mapper.bindTemporaryToOwner(1L, 1L, AttachmentOwnerType.POST, 11L)).isZero();
-            assertThat(mapper.selectById(1L).getStatus()).isEqualTo(AttachmentStatus.BOUND);
-            assertThat(mapper.selectById(1L).getOwnerId()).isEqualTo(10L);
+            PostFileMapper mapper = session.getMapper(PostFileMapper.class);
+            assertThat(mapper.insert(10L, 2L, 0)).isEqualTo(1);
+            assertThat(mapper.insert(10L, 1L, 1)).isEqualTo(1);
+            assertThat(mapper.selectFileIds(10L)).containsExactly(2L, 1L);
+            assertThatThrownBy(() -> mapper.insert(10L, 1L, 2)).isInstanceOf(RuntimeException.class);
         }
     }
 
@@ -650,7 +651,8 @@ class ContentPersistenceIntegrationTest {
                 + "(2,'MANUAL_REVIEW','C','3','Campus','VERIFIED','2026-01-03')");
         try (SqlSession session = sessions.openSession(true)) {
             VerificationServiceImpl service = new VerificationServiceImpl(
-                    session.getMapper(CampusVerificationMapper.class), mock(EmailVerificationCodeSender.class));
+                    session.getMapper(CampusVerificationMapper.class), mock(EmailVerificationCodeSender.class),
+                    session.getMapper(UserMapper.class), mock(FileService.class));
             var page = service.listPending(2, 1);
             assertThat(page.getTotal()).isEqualTo(2);
             assertThat(page.getItems()).extracting(CampusVerification::getRealNameCipher).containsExactly("A");
@@ -726,7 +728,7 @@ class ContentPersistenceIntegrationTest {
             ConversationServiceImpl service = new ConversationServiceImpl(
                     session.getMapper(ConversationMapper.class), session.getMapper(MessageMapper.class),
                     session.getMapper(UserMapper.class), session.getMapper(UserBlockMapper.class),
-                    session.getMapper(AttachmentMapper.class));
+                    mock(FileService.class));
             var first = service.listConversations(1L, 1, 1);
             assertThat(first.getTotal()).isEqualTo(2);
             assertThat(first.getItems()).singleElement().satisfies(item -> {

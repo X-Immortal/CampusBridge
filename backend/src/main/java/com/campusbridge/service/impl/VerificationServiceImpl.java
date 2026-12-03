@@ -16,6 +16,13 @@ import com.campusbridge.enums.VerificationMethod;
 import com.campusbridge.enums.VerificationStatus;
 import com.campusbridge.mapper.CampusVerificationMapper;
 import com.campusbridge.service.VerificationService;
+import com.campusbridge.enums.UserRole;
+import com.campusbridge.mapper.UserMapper;
+import com.campusbridge.file.FileService;
+import com.campusbridge.file.FilePurpose;
+import com.campusbridge.file.FileContent;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -40,13 +47,15 @@ public class VerificationServiceImpl implements VerificationService {
 
     private final CampusVerificationMapper campusVerificationMapper;
     private final EmailVerificationCodeSender emailVerificationCodeSender;
+    private final UserMapper userMapper;
+    private final FileService fileService;
 
     @Value("${campusbridge.verification.email.code-secret:campusbridge-email-code}")
     private String emailCodeSecret;
 
     @Override
     public VerificationSubmissionView submit(Long userId, CreateVerificationRequest request) {
-        if (userId == null) {
+        if (userId == null || request == null || request.method != VerificationMethod.CAMPUS_EMAIL) {
             throw new BusinessException(ErrorCode.VERIFY_001_INVALID_INPUT);
         }
 
@@ -55,8 +64,7 @@ public class VerificationServiceImpl implements VerificationService {
             throw new BusinessException(ErrorCode.VERIFY_002_ALREADY_PENDING_OR_VERIFIED);
         }
         if (latest != null && latest.getStatus() == VerificationStatus.PENDING) {
-            if (request.method == VerificationMethod.CAMPUS_EMAIL
-                    && latest.getMethod() == VerificationMethod.CAMPUS_EMAIL) {
+            if (latest.getMethod() == VerificationMethod.CAMPUS_EMAIL) {
                 applyRequestToEntity(latest, request);
                 return persistEmailCode(latest, request.campusEmail, false);
             }
@@ -69,16 +77,51 @@ public class VerificationServiceImpl implements VerificationService {
         entity.setCreatedAt(now);
         applyRequestToEntity(entity, request);
 
-        if (request.method == VerificationMethod.CAMPUS_EMAIL) {
-            return persistEmailCode(entity, request.campusEmail, true);
-        }
+        return persistEmailCode(entity, request.campusEmail, true);
+    }
 
-        int affected = campusVerificationMapper.insert(entity);
-        if (affected <= 0) {
+    @Override
+    @Transactional
+    public VerificationSubmissionView submitImage(
+            Long userId, CreateVerificationRequest request, List<MultipartFile> files) {
+        if (userId == null || request == null
+                || (request.method != VerificationMethod.STUDENT_CARD_IMAGE
+                && request.method != VerificationMethod.MANUAL_REVIEW)
+                || files == null || files.size() != 1) {
+            throw new BusinessException(ErrorCode.VERIFY_001_INVALID_INPUT, "Submit exactly one verification image");
+        }
+        if (userMapper.selectByIdForUpdate(userId) == null) {
+            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND);
+        }
+        CampusVerification latest = campusVerificationMapper.selectLatestByUserId(userId);
+        if (latest != null && (latest.getStatus() == VerificationStatus.PENDING
+                || latest.getStatus() == VerificationStatus.VERIFIED)) {
+            throw new BusinessException(ErrorCode.VERIFY_002_ALREADY_PENDING_OR_VERIFIED);
+        }
+        CampusVerification entity = new CampusVerification();
+        entity.setUserId(userId);
+        entity.setCreatedAt(LocalDateTime.now());
+        applyRequestToEntity(entity, request);
+        entity.setEvidenceFileId(fileService.save(userId, FilePurpose.VERIFICATION, files.get(0)).getId());
+        if (campusVerificationMapper.insert(entity) != 1) {
             throw new BusinessException(ErrorCode.VERIFY_003_SUBMIT_FAILED);
         }
-
         return buildPayload(entity);
+    }
+
+    @Override
+    public FileContent readImage(Long userId, UserRole role, Long verificationId) {
+        CampusVerification entity = campusVerificationMapper.selectById(verificationId);
+        if (entity == null) {
+            throw new BusinessException(ErrorCode.VERIFY_004_NOT_FOUND);
+        }
+        if (userId == null || (!userId.equals(entity.getUserId()) && role != UserRole.ADMIN)) {
+            throw new BusinessException(ErrorCode.MOD_001_PERMISSION_DENIED);
+        }
+        if (entity.getEvidenceFileId() == null) {
+            throw new BusinessException(ErrorCode.VERIFY_004_NOT_FOUND, "Verification image not found");
+        }
+        return fileService.read(entity.getEvidenceFileId());
     }
 
     @Override
@@ -96,7 +139,7 @@ public class VerificationServiceImpl implements VerificationService {
             throw new BusinessException(ErrorCode.VERIFY_006_EMAIL_CODE_NOT_PENDING);
         }
 
-        EmailCodeRecord record = parseEmailCodeRecord(latest.getEvidenceUrl());
+        EmailCodeRecord record = parseEmailCodeRecord(latest.getEmailEvidence());
         if (record == null) {
             throw new BusinessException(ErrorCode.VERIFY_006_EMAIL_CODE_NOT_PENDING);
         }
@@ -110,7 +153,7 @@ public class VerificationServiceImpl implements VerificationService {
         latest.setStatus(VerificationStatus.VERIFIED);
         latest.setReviewerId(null);
         latest.setRejectReason(null);
-        latest.setEvidenceUrl(record.email());
+        latest.setEmailEvidence(record.email());
         latest.setReviewedAt(LocalDateTime.now());
 
         int affected = campusVerificationMapper.updatePending(latest);
@@ -134,7 +177,7 @@ public class VerificationServiceImpl implements VerificationService {
             throw new BusinessException(ErrorCode.VERIFY_006_EMAIL_CODE_NOT_PENDING);
         }
 
-        EmailCodeRecord record = parseEmailCodeRecord(latest.getEvidenceUrl());
+        EmailCodeRecord record = parseEmailCodeRecord(latest.getEmailEvidence());
         if (record == null || !isValidEmail(record.email())) {
             throw new BusinessException(ErrorCode.VERIFY_006_EMAIL_CODE_NOT_PENDING);
         }
@@ -169,7 +212,7 @@ public class VerificationServiceImpl implements VerificationService {
             return null;
         }
         CampusVerification verification = campusVerificationMapper.selectLatestByUserId(userId);
-        hideEmailChallenge(verification);
+        prepareEvidenceView(verification);
         return verification;
     }
 
@@ -184,7 +227,7 @@ public class VerificationServiceImpl implements VerificationService {
                         .orderByDesc(CampusVerification::getCreatedAt));
         List<CampusVerification> list = result.getRecords();
         long total = result.getTotal();
-        list.forEach(this::hideEmailChallenge);
+        list.forEach(this::prepareEvidenceView);
         return new PagedResult<>(list, safePage, safeSize, total);
     }
 
@@ -230,7 +273,6 @@ public class VerificationServiceImpl implements VerificationService {
         entity.setStudentNumberHash(sha256(request.studentNumber));
         entity.setSchool(request.school);
         entity.setDepartment(request.department);
-        entity.setEvidenceUrl(request.evidenceUrl);
         entity.setStatus(VerificationStatus.PENDING);
         entity.setRejectReason(null);
         entity.setReviewerId(null);
@@ -247,7 +289,7 @@ public class VerificationServiceImpl implements VerificationService {
             throw new BusinessException(ErrorCode.VERIFY_005_EMAIL_SEND_FAILED);
         }
 
-        entity.setEvidenceUrl(buildEmailCodeEvidence(email, code, expiresAt));
+        entity.setEmailEvidence(buildEmailCodeEvidence(email, code, expiresAt));
         int affected = insert
                 ? campusVerificationMapper.insert(entity)
                 : campusVerificationMapper.updatePending(entity);
@@ -261,12 +303,17 @@ public class VerificationServiceImpl implements VerificationService {
                 !sent && emailVerificationCodeSender.isDebugCodeEnabled() ? code : null);
     }
 
-    private void hideEmailChallenge(CampusVerification verification) {
-        if (verification != null && verification.getMethod() == VerificationMethod.CAMPUS_EMAIL) {
-            EmailCodeRecord record = parseEmailCodeRecord(verification.getEvidenceUrl());
-            if (record != null) {
-                verification.setEvidenceUrl(record.email());
-            }
+    private void prepareEvidenceView(CampusVerification verification) {
+        if (verification == null) {
+            return;
+        }
+        if (verification.getMethod() == VerificationMethod.CAMPUS_EMAIL) {
+            EmailCodeRecord record = parseEmailCodeRecord(verification.getEmailEvidence());
+            String email = record == null ? verification.getEmailEvidence() : record.email();
+            verification.setEvidenceUrl(isValidEmail(email) ? normalizeEmail(email) : null);
+        } else {
+            verification.setEvidenceUrl(verification.getEvidenceFileId() == null
+                    ? null : "/api/v1/verifications/" + verification.getId() + "/image");
         }
     }
 

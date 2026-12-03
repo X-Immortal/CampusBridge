@@ -1,16 +1,16 @@
 package com.campusbridge.unit;
 
 import com.campusbridge.dto.view.TaskView;
-import com.campusbridge.entity.Attachment;
 import com.campusbridge.entity.CompletionProof;
-import com.campusbridge.enums.AttachmentOwnerType;
 import com.campusbridge.enums.TaskStatus;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.CompletionProofMapper;
 import com.campusbridge.mapper.ReviewMapper;
 import com.campusbridge.mapper.TaskHistoryMapper;
 import com.campusbridge.service.TaskService;
 import com.campusbridge.service.impl.TaskDetailServiceImpl;
+import com.campusbridge.file.FileService;
+import com.campusbridge.file.FileView;
+import com.campusbridge.mapper.CompletionProofFileMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +37,10 @@ class TaskDetailServiceImplTest {
     private CompletionProofMapper completionProofMapper;
 
     @Mock
-    private AttachmentMapper attachmentMapper;
+    private FileService fileService;
+
+    @Mock
+    private CompletionProofFileMapper proofFiles;
 
     @Mock
     private TaskHistoryMapper taskHistoryMapper;
@@ -52,7 +55,8 @@ class TaskDetailServiceImplTest {
         taskDetailService = new TaskDetailServiceImpl(
                 taskService,
                 completionProofMapper,
-                attachmentMapper,
+                fileService,
+                proofFiles,
                 taskHistoryMapper,
                 reviewMapper);
     }
@@ -61,12 +65,13 @@ class TaskDetailServiceImplTest {
     void requesterCanSeeCompletionProofAndAttachments() {
         TaskView task = task();
         CompletionProof proof = proof();
-        Attachment attachment = new Attachment();
-        attachment.setId(30L);
+        FileView attachment = new FileView(
+                30L, "proof.png", "/api/v1/tasks/10/completion/20/images/30", "image/png", 1L);
         when(taskService.getTaskDetail(TASK_ID, REQUESTER_ID)).thenReturn(task);
         when(completionProofMapper.selectByTaskId(TASK_ID)).thenReturn(proof);
-        when(attachmentMapper.selectByOwner(AttachmentOwnerType.COMPLETION_PROOF, proof.getId()))
-                .thenReturn(List.of(attachment));
+        when(proofFiles.selectFileIds(proof.getId()))
+                .thenReturn(List.of(30L));
+        when(fileService.view(30L, "/api/v1/tasks/10/completion/20/images/30")).thenReturn(attachment);
         when(taskHistoryMapper.selectByTaskId(TASK_ID)).thenReturn(List.of());
         when(reviewMapper.selectByTaskId(TASK_ID)).thenReturn(List.of());
 
@@ -82,7 +87,7 @@ class TaskDetailServiceImplTest {
         CompletionProof proof = proof();
         when(taskService.getTaskDetail(TASK_ID, PROVIDER_ID)).thenReturn(task);
         when(completionProofMapper.selectByTaskId(TASK_ID)).thenReturn(proof);
-        when(attachmentMapper.selectByOwner(AttachmentOwnerType.COMPLETION_PROOF, proof.getId()))
+        when(proofFiles.selectFileIds(proof.getId()))
                 .thenReturn(List.of());
         when(taskHistoryMapper.selectByTaskId(TASK_ID)).thenReturn(List.of());
         when(reviewMapper.selectByTaskId(TASK_ID)).thenReturn(List.of());

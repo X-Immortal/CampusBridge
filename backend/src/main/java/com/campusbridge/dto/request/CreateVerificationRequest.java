@@ -32,15 +32,6 @@ public class CreateVerificationRequest {
 
     public String campusEmail;
 
-    public String evidenceUrl;
-
-    @JsonIgnore
-    @AssertTrue(message = "evidenceUrl is required for document verification")
-    public boolean isEvidenceProvided() {
-        return (method == null || !method.isEvidenceRequired())
-                || (evidenceUrl != null && !evidenceUrl.isBlank());
-    }
-
     @JsonIgnore
     @AssertTrue(message = "campusEmail must be an edu.cn address")
     public boolean isCampusEmailValid() {

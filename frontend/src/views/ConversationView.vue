@@ -1,4 +1,6 @@
 <script setup>
+import BusinessImage from '../components/BusinessImage.vue'
+import { imagePreview } from '../services/imageFiles'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -82,6 +84,7 @@ const messagePage = reactive({
   total: 0
 })
 
+const pendingImage = ref(null)
 const composer = reactive({
   text: ''
 })
@@ -572,40 +575,36 @@ async function handleImageSelected(event) {
   const file = event.target.files?.[0]
   if (!file) return
   event.target.value = ''
-
-  if (!activeConversation.value?.id) return
-  if (!file.type.startsWith('image/')) {
-    showToast('请选择图片文件。', { type: 'danger' })
-    return
+  try {
+    const previewUrl = await imagePreview(file)
+    pendingImage.value = { file, previewUrl }
+  } catch (error) {
+    showToast(error.message, { type: 'danger' })
   }
-  if (file.size > 10 * 1024 * 1024) {
-    showToast('图片大小不能超过 10MB。', { type: 'danger' })
-    return
-  }
+}
 
+async function sendSelectedImage() {
+  if (!pendingImage.value || !activeConversation.value?.id || !conversationReplyable.value) return
+  const conversationId = activeConversation.value.id
+  const selected = pendingImage.value
   sending.value = true
   try {
-    const attachment = await api.uploadAttachment({
-      file,
-      expectedOwnerType: 'MESSAGE'
-    })
-    const attachmentId = attachment?.id || attachment?.attachmentId
-    const payload = {
-      type: 'IMAGE',
-      content: attachment?.url || attachment?.fileUrl || '',
-      attachmentIds: attachmentId ? [attachmentId] : []
-    }
-    const result = await api.sendConversationMessage(activeConversation.value.id, payload)
-    const message = result ? normalizeMessage(result) : buildOptimisticMessage(payload)
+    const payload = { type: 'IMAGE' }
+    const result = await api.sendConversationMessage(conversationId, payload, [selected.file])
+    if (activeConversation.value?.id !== conversationId) return
+    const message = normalizeMessage(result)
     messages.value = [...messages.value, message]
     syncConversationAfterSend(message, payload)
+    pendingImage.value = null
     await scrollMessagesToBottom()
   } catch (error) {
-    showToast(error.message || '图片发送失败，请稍后重试。', { type: 'danger' })
+    showToast(error.message || '图片发送失败，可保留图片重试。', { type: 'danger' })
   } finally {
     sending.value = false
   }
 }
+
+watch(() => activeConversation.value?.id, () => { pendingImage.value = null })
 
 async function scrollMessagesToBottom() {
   await nextTick()
@@ -1001,18 +1000,12 @@ onMounted(async () => {
                     <span v-else>{{ profileInitial(messageSenderProfile(entry.payload).nickname) }}</span>
                   </span>
                   <div class="message-bubble">
-                    <a
+                    <BusinessImage
                       v-if="isImageMessage(entry.payload)"
                       class="message-image"
-                      :href="entry.payload.content"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <img
-                        :src="entry.payload.content"
-                        alt="消息图片"
-                      >
-                    </a>
+                      :src="entry.payload.content"
+                      alt="消息图片"
+                    />
                     <p v-else>
                       {{ entry.payload.content }}
                     </p>
@@ -1042,6 +1035,30 @@ onMounted(async () => {
                 aria-hidden="true"
               />
             </div>
+          </div>
+
+          <div
+            v-if="pendingImage"
+            class="pending-image"
+          >
+            <img
+              :src="pendingImage.previewUrl"
+              alt="待发送图片"
+            >
+            <button
+              type="button"
+              :disabled="sending || !conversationReplyable"
+              @click="sendSelectedImage"
+            >
+              {{ sending ? '发送中…' : '发送图片' }}
+            </button>
+            <button
+              type="button"
+              :disabled="sending"
+              @click="pendingImage = null"
+            >
+              取消
+            </button>
           </div>
 
           <form
@@ -1106,6 +1123,9 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.pending-image { display: flex; align-items: center; gap: 12px; padding: 12px; }
+.pending-image img { max-width: 160px; max-height: 120px; object-fit: contain; }
+
 .message-page {
   display: grid;
   gap: 16px;

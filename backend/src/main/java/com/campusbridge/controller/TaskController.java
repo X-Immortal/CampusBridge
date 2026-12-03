@@ -23,6 +23,12 @@ import com.campusbridge.service.TaskDetailService;
 import com.campusbridge.service.TaskService;
 import com.campusbridge.security.UserPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -170,13 +176,32 @@ public class TaskController {
         return ApiResponse.success(taskService.transitionTaskStatus(currentUserId, taskId, request));
     }
 
-    @PostMapping("/{taskId}/completion")
+    @PostMapping(value = "/{taskId}/completion", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<CompletionProof> submitCompletion(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
             @Valid @RequestBody SubmitCompletionRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(completionService.submitCompletionProof(currentUserId, taskId, request));
+    }
+
+    @PostMapping(value = "/{taskId}/completion", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<CompletionProof> submitCompletionWithImages(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long taskId,
+            @Valid @RequestPart("data") SubmitCompletionRequest request,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        return ApiResponse.success(completionService.submitCompletionProof(
+                principal.getUserId(), taskId, request, files == null ? List.of() : files));
+    }
+
+    @GetMapping("/{taskId}/completion/{proofId}/images/{fileId}")
+    public ResponseEntity<Resource> readCompletionImage(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long taskId,
+            @PathVariable Long proofId,
+            @PathVariable Long fileId) {
+        return completionService.readImage(principal.getUserId(), taskId, proofId, fileId).toResponse();
     }
 
     @PostMapping("/{taskId}/completion/confirm")

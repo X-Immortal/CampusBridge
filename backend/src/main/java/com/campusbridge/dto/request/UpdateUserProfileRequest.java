@@ -26,9 +26,6 @@ public class UpdateUserProfileRequest {
     @Size(max = 255, message = "contactInfo is too long")
     public String contactInfo;
 
-    @Size(max = 500, message = "avatarUrl is too long")
-    public String avatarUrl;
-
     @Size(max = 20, message = "interestTags count exceeds limit")
     public List<@Size(max = 30, message = "tag length exceeds limit") String> interestTags;
 

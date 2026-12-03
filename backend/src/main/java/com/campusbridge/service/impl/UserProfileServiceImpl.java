@@ -16,32 +16,30 @@ import com.campusbridge.mapper.UserCreditMapper;
 import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.mapper.UserProfileMapper;
 import com.campusbridge.service.UserProfileService;
-import com.campusbridge.utils.AliOSSUtils;
+import com.campusbridge.file.FileService;
+import com.campusbridge.file.FilePurpose;
+import com.campusbridge.file.FileContent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class UserProfileServiceImpl implements UserProfileService {
-    private static final long MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5MB
-    private static final Set<String> ALLOWED_AVATAR_TYPES =
-            Set.of("image/png", "image/jpeg", "image/webp");
-
     private final UserMapper userMapper;
     private final UserProfileMapper userProfileMapper;
     private final ObjectMapper objectMapper;
     private final UserCreditMapper userCreditMapper;
     private final CampusVerificationMapper campusVerificationMapper;
-    private final AliOSSUtils aliOSSUtils;
+    private final FileService fileService;
 
     @Override
     public UserView getCurrentUser(Long currentUserId) {
@@ -50,17 +48,19 @@ public class UserProfileServiceImpl implements UserProfileService {
     }
 
     @Override
+    @Transactional
     public UserProfileView getMyProfile(Long currentUserId) {
-        requireUser(currentUserId);
+        requireUserForUpdate(currentUserId);
         UserProfile profile = getOrCreateProfile(currentUserId);
         return toProfileView(profile, currentUserId);
     }
 
     @Override
+    @Transactional
     public UserProfileView updateMyProfile(
             Long currentUserId,
             UpdateUserProfileRequest request) {
-        requireUser(currentUserId);
+        requireUserForUpdate(currentUserId);
 
         UserProfile profile = getOrCreateProfile(currentUserId);
         profile.setNickname(request.getNickname());
@@ -68,7 +68,6 @@ public class UserProfileServiceImpl implements UserProfileService {
         profile.setCampus(request.getCampus());
         profile.setCollege(request.getCollege());
         profile.setContactInfo(request.getContactInfo());
-        profile.setAvatarUrl(request.getAvatarUrl());
         profile.setInterestTags(toJson(request.getInterestTags()));
         profile.setSkillTags(toJson(request.getSkillTags()));
         profile.setUpdatedAt(LocalDateTime.now());
@@ -115,49 +114,33 @@ public class UserProfileServiceImpl implements UserProfileService {
     }
 
     @Override
+    @Transactional
     public String updateAvatar(Long currentUserId, MultipartFile file) {
-        requireUser(currentUserId);
-
-        if (file == null || file.isEmpty()) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "file must not be empty");
-        }
-
-        String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_AVATAR_TYPES.contains(contentType.toLowerCase())) {
-            throw new BusinessException(
-                    ErrorCode.FILE_002_UNSUPPORTED_TYPE,
-                    "avatar must be PNG, JPEG or WebP");
-        }
-
-        if (file.getSize() > MAX_AVATAR_SIZE) {
-            throw new BusinessException(
-                    ErrorCode.FILE_001_TOO_LARGE,
-                    "avatar must not exceed 5MB");
-        }
-
-        String avatarUrl;
-        try {
-            avatarUrl = aliOSSUtils.upload(file);
-        } catch (Exception ex) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_999_INTERNAL_ERROR,
-                    "Failed to upload avatar to OSS");
-        }
-
+        requireUserForUpdate(currentUserId);
         UserProfile profile = getOrCreateProfile(currentUserId);
-        profile.setAvatarUrl(avatarUrl);
+        var saved = fileService.save(currentUserId, FilePurpose.AVATAR, file);
+        profile.setAvatarFileId(saved.getId());
         profile.setUpdatedAt(LocalDateTime.now());
-
-        int affectedRows = userProfileMapper.updateById(profile);
-        if (affectedRows != 1) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_999_INTERNAL_ERROR,
-                    "Failed to update avatar URL in profile");
+        if (userProfileMapper.updateById(profile) != 1) {
+            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to update avatar");
         }
+        return profile.getAvatarUrl();
+    }
 
-        return avatarUrl;
+    @Override
+    public FileContent readAvatar(Long userId) {
+        requireUser(userId);
+        UserProfile profile = userProfileMapper.selectByUserId(userId);
+        if (profile == null || profile.getAvatarFileId() == null) {
+            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND, "Avatar not found");
+        }
+        return fileService.read(profile.getAvatarFileId());
+    }
+
+    private void requireUserForUpdate(Long userId) {
+        if (userId == null || userMapper.selectByIdForUpdate(userId) == null) {
+            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND);
+        }
     }
 
     private User requireUser(Long userId) {

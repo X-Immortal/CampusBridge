@@ -4,6 +4,7 @@ import test from 'node:test'
 
 const source = (await readFile(new URL('../src/services/api.js', import.meta.url), 'utf8'))
   .replace('import.meta.env.VITE_API_BASE_URL', 'undefined')
+  .replace("'./imageFiles'", JSON.stringify(new URL('../src/services/imageFiles.js', import.meta.url).href))
 const { default: api, ApiError } = await import(
   'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
 )
@@ -80,6 +81,40 @@ test('login omits stale token while protected requests still carry it', async (c
     assert.ok(requests[0].url.endsWith('/auth/login'))
     assert.equal(requests[0].headers.Authorization, undefined)
     assert.equal(requests[1].headers.Authorization, 'Bearer expired-token')
+  } finally {
+    globalThis.window = originalWindow
+    globalThis.localStorage = originalStorage
+  }
+})
+
+test('image business calls send one multipart request with bearer token and browser boundary', async context => {
+  const requests = []
+  const file = new File(['image'], 'test.png', { type: 'image/png' })
+  const originalWindow = globalThis.window
+  const originalStorage = globalThis.localStorage
+  globalThis.window = { setTimeout, clearTimeout }
+  globalThis.localStorage = { getItem: () => JSON.stringify({ token: 'image-test-token' }) }
+  context.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push({ url, options })
+    return new Response(JSON.stringify({ code: 'SUCCESS', data: { id: 3 } }), {
+      headers: { 'Content-Type': 'application/json' }
+    })
+  })
+  try {
+    await api.submitVerification({ method: 'STUDENT_CARD_IMAGE' }, [file])
+    await api.createPost({ title: 'test', content: 'test' }, [file])
+    await api.submitTaskCompletion(7, { description: '完成' }, [file])
+    await api.sendConversationMessage(8, { type: 'IMAGE' }, [file])
+    assert.equal(requests.length, 4)
+    for (const { url, options } of requests) {
+      assert.equal(url.includes('/attachments'), false)
+      assert.equal(options.headers.Authorization, 'Bearer image-test-token')
+      assert.equal(options.headers['Content-Type'], undefined)
+      assert.ok(options.body instanceof FormData)
+      assert.equal(options.body.get('data').type, 'application/json')
+      assert.deepEqual(options.body.getAll('files'), [file])
+    }
+    assert.deepEqual(JSON.parse(await requests[3].options.body.get('data').text()), { type: 'IMAGE' })
   } finally {
     globalThis.window = originalWindow
     globalThis.localStorage = originalStorage

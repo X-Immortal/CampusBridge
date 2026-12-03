@@ -10,6 +10,10 @@ import java.time.LocalDateTime;
 @Mapper
 public interface UserMapper extends BaseMapper<User> {
 
+    default User selectByIdForUpdate(Long userId) {
+        return selectOne(Wrappers.<User>lambdaQuery().eq(User::getId, userId).last("FOR UPDATE"));
+    }
+
     default User selectByUsername(String username) {
         return selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
     }

@@ -3,28 +3,27 @@ package com.campusbridge.service.impl;
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
 import com.campusbridge.dto.request.SubmitCompletionRequest;
-import com.campusbridge.entity.Attachment;
 import com.campusbridge.entity.CompletionProof;
 import com.campusbridge.entity.Task;
-import com.campusbridge.enums.AttachmentOwnerType;
-import com.campusbridge.enums.AttachmentStatus;
 import com.campusbridge.enums.TaskStatus;
 import com.campusbridge.enums.TaskHistoryEventType;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.CompletionProofMapper;
 import com.campusbridge.mapper.TaskMapper;
 import com.campusbridge.service.CompletionService;
 import com.campusbridge.service.CreditService;
 import com.campusbridge.service.TaskNotificationService;
 import com.campusbridge.service.TaskHistoryService;
+import com.campusbridge.file.FileContent;
+import com.campusbridge.file.FilePurpose;
+import com.campusbridge.file.FileService;
+import com.campusbridge.mapper.CompletionProofFileMapper;
+import org.springframework.web.multipart.MultipartFile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 @Transactional
 @Service
@@ -32,17 +31,26 @@ import java.util.Set;
 public class CompletionServiceImpl implements CompletionService {
 
     private final CompletionProofMapper completionProofMapper;
-    private final AttachmentMapper attachmentMapper;
+    private final FileService fileService;
+    private final CompletionProofFileMapper completionProofFileMapper;
     private final TaskMapper taskMapper;
     private final TaskHistoryService taskHistoryService;
     private final CreditService creditService;
     private final TaskNotificationService notificationService;
 
     @Override
+    public CompletionProof submitCompletionProof(Long submitterId, Long taskId, SubmitCompletionRequest request) {
+        return submitCompletionProof(submitterId, taskId, request, List.of());
+    }
+
+    @Override
     public CompletionProof submitCompletionProof(
             Long submitterId,
             Long taskId,
-            SubmitCompletionRequest request) {
+            SubmitCompletionRequest request, List<MultipartFile> files) {
+        if (files.size() > 9) {
+            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "最多提交 9 张图片");
+        }
         validateSubmitterId(submitterId);
         validateTaskId(taskId);
 
@@ -73,7 +81,13 @@ public class CompletionServiceImpl implements CompletionService {
             throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to submit completion proof");
         }
 
-        bindAttachments(submitterId, proof.getId(), request.getAttachmentIds());
+        for (int i = 0; i < files.size(); i++) {
+            Long fileId = fileService.save(submitterId, FilePurpose.COMPLETION_PROOF, files.get(i)).getId();
+            if (completionProofFileMapper.insert(proof.getId(), fileId, i) != 1) {
+                throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR,
+                        "Failed to save proof image reference");
+            }
+        }
 
         // 更新任务状态为 PENDING_CONFIRMATION
         LocalDateTime now = LocalDateTime.now();
@@ -100,43 +114,21 @@ public class CompletionServiceImpl implements CompletionService {
         return proof;
     }
 
-    private void bindAttachments(
-            Long submitterId,
-            Long proofId,
-            List<Long> attachmentIds) {
-        if (attachmentIds == null || attachmentIds.isEmpty()) {
-            return;
+    @Override
+    public FileContent readImage(Long userId, Long taskId, Long proofId, Long fileId) {
+        Task task = taskMapper.selectById(taskId);
+        if (task == null) {
+            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
-
-        Set<Long> uniqueIds = new HashSet<>(attachmentIds);
-        if (uniqueIds.size() != attachmentIds.size() || uniqueIds.contains(null)) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "attachmentIds must be unique and non-null");
+        if (userId == null || (!userId.equals(task.getRequesterId()) && !userId.equals(task.getProviderId()))) {
+            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
         }
-
-        for (Long attachmentId : attachmentIds.stream().sorted().toList()) {
-            Attachment attachment = attachmentMapper.selectById(attachmentId);
-            validateAttachmentOwnership(attachment, submitterId);
-            if (attachmentMapper.bindTemporaryToOwner(
-                    attachmentId, submitterId, AttachmentOwnerType.COMPLETION_PROOF, proofId) != 1) {
-                throw new BusinessException(
-                        ErrorCode.COMMON_999_INTERNAL_ERROR,
-                        "Failed to bind completion attachment");
-            }
+        CompletionProof proof = completionProofMapper.selectById(proofId);
+        if (proof == null || !taskId.equals(proof.getTaskId())
+                || !completionProofFileMapper.selectFileIds(proofId).contains(fileId)) {
+            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
-    }
-
-    private void validateAttachmentOwnership(Attachment attachment, Long submitterId) {
-        if (attachment == null
-                || !submitterId.equals(attachment.getUploaderId())
-                || attachment.getOwnerType() != AttachmentOwnerType.COMPLETION_PROOF
-                || attachment.getOwnerId() != null
-                || attachment.getStatus() != AttachmentStatus.TEMPORARY) {
-            throw new BusinessException(
-                    ErrorCode.TASK_003_PERMISSION_DENIED,
-                    "Completion attachment is unavailable");
-        }
+        return fileService.read(fileId);
     }
 
     @Override

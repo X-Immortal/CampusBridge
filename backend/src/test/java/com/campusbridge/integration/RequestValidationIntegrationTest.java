@@ -162,7 +162,6 @@ class RequestValidationIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "{}",
-            "{\"method\":\"MANUAL_REVIEW\",\"realName\":\"Student\",\"studentNumber\":\"123\",\"school\":\"Campus\"}",
             "{\"method\":\"CAMPUS_EMAIL\",\"realName\":\"Student\",\"studentNumber\":\"123\","
                     + "\"school\":\"Campus\",\"campusEmail\":\"student@example.com\"}"
     })
@@ -227,7 +226,7 @@ class RequestValidationIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "{\"rewardAmount\":0}", "{\"attachmentIds\":[1]}",
+            "{\"rewardAmount\":0}",
             "{\"title\":\"%s\"}"
     })
     void draftStillEnforcesFieldLimits(String body) throws Exception {
@@ -264,13 +263,11 @@ class RequestValidationIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"/api/v1/tasks", "/api/v1/tasks/drafts", "/api/v1/tasks/1/resend"})
     void taskPublicationRejectsUnsupportedAttachments(String path) throws Exception {
-        String body = updateBody("2099-01-01T00:00:00").replace(
-                "\"title\":", "\"attachmentIds\":[1],\"category\":\"ERRAND\","
-                        + "\"campus\":\"仙林\",\"location\":\"南门\",\"title\":");
-        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "files", "photo.png", "image/png", new byte[]{1})))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.details", hasItem(startsWith("attachmentIds:"))));
+                .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"));
         verifyNoInteractions(tasks);
     }
 

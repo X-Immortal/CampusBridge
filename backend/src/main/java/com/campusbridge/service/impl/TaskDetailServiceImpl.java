@@ -4,15 +4,15 @@ import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
 import com.campusbridge.dto.view.TaskDetailView;
 import com.campusbridge.dto.view.TaskView;
-import com.campusbridge.entity.Attachment;
 import com.campusbridge.entity.CompletionProof;
-import com.campusbridge.enums.AttachmentOwnerType;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.CompletionProofMapper;
 import com.campusbridge.mapper.ReviewMapper;
 import com.campusbridge.mapper.TaskHistoryMapper;
 import com.campusbridge.service.TaskDetailService;
 import com.campusbridge.service.TaskService;
+import com.campusbridge.file.FileView;
+import com.campusbridge.file.FileService;
+import com.campusbridge.mapper.CompletionProofFileMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -25,7 +25,8 @@ public class TaskDetailServiceImpl implements TaskDetailService {
 
     private final TaskService taskService;
     private final CompletionProofMapper completionProofMapper;
-    private final AttachmentMapper attachmentMapper;
+    private final FileService fileService;
+    private final CompletionProofFileMapper completionProofFileMapper;
     private final TaskHistoryMapper taskHistoryMapper;
     private final ReviewMapper reviewMapper;
 
@@ -50,9 +51,11 @@ public class TaskDetailServiceImpl implements TaskDetailService {
         }
 
         CompletionProof proof = completionProofMapper.selectByTaskId(taskId);
-        List<Attachment> attachments = proof == null
+        List<FileView> attachments = proof == null
                 ? Collections.emptyList()
-                : attachmentMapper.selectByOwner(AttachmentOwnerType.COMPLETION_PROOF, proof.getId());
+                : completionProofFileMapper.selectFileIds(proof.getId()).stream()
+                        .map(id -> fileService.view(id, "/api/v1/tasks/" + taskId + "/completion/"
+                                + proof.getId() + "/images/" + id)).toList();
 
         return new TaskDetailView(
                 task,

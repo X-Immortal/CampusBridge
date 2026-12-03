@@ -6,7 +6,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 
 ## 技术栈与模块组成
 
-- **1.0 业务后端（`backend/`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS，验证码邮件使用 SMTP，附件使用阿里云 OSS。
+- **1.0 业务后端（`backend/`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS，验证码邮件使用 SMTP，图片使用本地持久卷存储。
 - **2.0 助手后端（`backend/`）**：会话编排（`agent`）、模型路由/配额/缓存网关（`gateway`）、本体与约束校验（`ontology`/`policy`/`schema`）、确认令牌工具网关（`tool`）、个人记忆（`memory`）及事件血缘（`events`）。
 - **Web 前端（`frontend/`）**：Vue 3、Vite、Vue Router。
 - **鸿蒙客户端（`app/`）**：HarmonyOS（Target SDK 6.0.2 / API 22）ArkTS 应用，包含助手对话页、任务列表与详情页及平板断点适配。

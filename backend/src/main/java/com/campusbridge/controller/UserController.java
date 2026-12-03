@@ -1,6 +1,8 @@
 package com.campusbridge.controller;
 
 import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.ErrorCode;
 import com.campusbridge.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.dto.view.AvatarView;
 import com.campusbridge.dto.view.UserHomepageView;
@@ -13,6 +15,9 @@ import com.campusbridge.security.UserPrincipal;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -57,13 +62,21 @@ public class UserController {
         return ApiResponse.success(userProfileService.getUserHomepage(userId));
     }
 
-    @PostMapping("/me/avatar")
+    @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<AvatarView> uploadAvatar(
             @AuthenticationPrincipal UserPrincipal principal,
-            @RequestParam("file") MultipartFile file) {
+            @RequestParam("file") List<MultipartFile> files) {
+        if (files.size() != 1) {
+            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "Submit exactly one avatar");
+        }
         Long currentUserId = principal.getUserId();
-        String avatarUrl = userProfileService.updateAvatar(currentUserId, file);
+        String avatarUrl = userProfileService.updateAvatar(currentUserId, files.get(0));
         return ApiResponse.success(new AvatarView(avatarUrl));
+    }
+
+    @GetMapping("/{userId}/avatar")
+    public ResponseEntity<Resource> readAvatar(@PathVariable Long userId) {
+        return userProfileService.readAvatar(userId).toResponse();
     }
 
     @GetMapping("/{userId}/reviews")

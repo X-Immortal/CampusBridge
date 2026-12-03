@@ -10,20 +10,21 @@ import com.campusbridge.dto.request.SendMessageRequest;
 import com.campusbridge.dto.view.ConversationView;
 import com.campusbridge.dto.view.ReadAllConversationsView;
 import com.campusbridge.dto.view.UnreadCountView;
-import com.campusbridge.entity.Attachment;
 import com.campusbridge.entity.Conversation;
 import com.campusbridge.entity.Message;
 import com.campusbridge.entity.User;
-import com.campusbridge.enums.AttachmentOwnerType;
-import com.campusbridge.enums.AttachmentStatus;
 import com.campusbridge.enums.ConversationType;
 import com.campusbridge.enums.MessageType;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.ConversationMapper;
 import com.campusbridge.mapper.MessageMapper;
 import com.campusbridge.mapper.UserBlockMapper;
 import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.service.impl.ConversationServiceImpl;
+import com.campusbridge.file.FileService;
+import com.campusbridge.file.FilePurpose;
+import com.campusbridge.file.StoredFile;
+import org.springframework.mock.web.MockMultipartFile;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,7 +59,7 @@ class BE13ConversationReadServiceImplTest {
     private UserBlockMapper userBlockMapper;
 
     @Mock
-    private AttachmentMapper attachmentMapper;
+    private FileService fileService;
 
     private ConversationServiceImpl conversationService;
 
@@ -69,7 +70,7 @@ class BE13ConversationReadServiceImplTest {
                 messageMapper,
                 userMapper,
                 userBlockMapper,
-                attachmentMapper);
+                fileService);
     }
 
     @Test
@@ -153,42 +154,56 @@ class BE13ConversationReadServiceImplTest {
     }
 
     @Test
-    void imageMessageBindsOwnedTemporaryAttachmentToCreatedMessage() {
+    void imageMessageCopiesShareFileAndReturnOwnersReadUrl() {
         when(userMapper.selectById(2L)).thenReturn(enabledPeer());
-        Conversation ownerConversation = conversation();
-        Conversation peerConversation = conversation();
-        peerConversation.setId(11L);
-        peerConversation.setOwnerId(2L);
-        peerConversation.setPeerUserId(OWNER_ID);
-
-        Attachment attachment = new Attachment();
-        attachment.setId(30L);
-        attachment.setUploaderId(OWNER_ID);
-        attachment.setOwnerType(AttachmentOwnerType.MESSAGE);
-        attachment.setStatus(AttachmentStatus.TEMPORARY);
-        attachment.setFileUrl("https://cdn.example/image.png");
-
-        when(conversationMapper.selectOwnedById(CONVERSATION_ID, OWNER_ID)).thenReturn(ownerConversation);
-        when(conversationMapper.selectPrivateByOwnerAndPeer(2L, OWNER_ID))
-                .thenReturn(peerConversation);
-        when(attachmentMapper.selectById(30L)).thenReturn(attachment);
-        when(attachmentMapper.bindTemporaryToOwner(30L, OWNER_ID, AttachmentOwnerType.MESSAGE, 100L)).thenReturn(1);
+        Conversation peer = conversation();
+        peer.setId(11L);
+        peer.setOwnerId(2L);
+        peer.setPeerUserId(OWNER_ID);
+        StoredFile stored = org.mockito.Mockito.mock(StoredFile.class);
+        when(stored.getId()).thenReturn(30L);
+        MockMultipartFile image = new MockMultipartFile("files", "chat.png", "image/png", new byte[]{1});
+        when(conversationMapper.selectOwnedById(CONVERSATION_ID, OWNER_ID)).thenReturn(conversation());
+        when(conversationMapper.selectPrivateByOwnerAndPeer(2L, OWNER_ID)).thenReturn(peer);
+        when(fileService.save(OWNER_ID, FilePurpose.MESSAGE, image)).thenReturn(stored);
+        when(conversationMapper.updateLastMessageAt(any(), any(), any())).thenReturn(1);
         when(messageMapper.insert(any(Message.class))).thenAnswer(invocation -> {
             Message inserted = invocation.getArgument(0);
-            if (inserted.getId() == null) {
-                inserted.setId(inserted.getConversationId().equals(CONVERSATION_ID) ? 100L : 101L);
-            }
+            inserted.setId(inserted.getConversationId().equals(CONVERSATION_ID) ? 100L : 101L);
             return 1;
         });
-
         SendMessageRequest request = new SendMessageRequest();
         request.setType(MessageType.IMAGE);
-        request.setContent(attachment.getFileUrl());
-        request.setAttachmentIds(List.of(30L));
+        Message response = conversationService.sendMessage(OWNER_ID, CONVERSATION_ID, request, List.of(image));
+        ArgumentCaptor<Message> copies = ArgumentCaptor.forClass(Message.class);
+        verify(messageMapper, org.mockito.Mockito.times(2)).insert(copies.capture());
+        assertThat(copies.getAllValues()).extracting(Message::getFileId).containsExactly(30L, 30L);
+        assertThat(response.getContent()).isEqualTo("/api/v1/conversations/10/messages/100/image");
+    }
 
-        conversationService.sendMessage(OWNER_ID, CONVERSATION_ID, request);
+    @Test
+    void imageReadRejectsMessageFromAnotherConversation() {
+        when(conversationMapper.selectOwnedById(CONVERSATION_ID, OWNER_ID)).thenReturn(conversation());
+        Message other = message();
+        other.setConversationId(11L);
+        other.setType(MessageType.IMAGE);
+        other.setFileId(30L);
+        when(messageMapper.selectById(100L)).thenReturn(other);
+        assertThatThrownBy(() -> conversationService.readImage(OWNER_ID, CONVERSATION_ID, 100L))
+                .isInstanceOf(BusinessException.class);
+        org.mockito.Mockito.verifyNoInteractions(fileService);
+    }
 
-        verify(attachmentMapper).bindTemporaryToOwner(30L, OWNER_ID, AttachmentOwnerType.MESSAGE, 100L);
+    @Test
+    void textCannotCarryFilesAndImageRequiresExactlyOne() {
+        MockMultipartFile image = new MockMultipartFile("files", "chat.png", "image/png", new byte[]{1});
+        SendMessageRequest request = new SendMessageRequest(MessageType.TEXT, "hello");
+        assertThatThrownBy(() -> conversationService.sendMessage(OWNER_ID, CONVERSATION_ID, request, List.of(image)))
+                .isInstanceOf(BusinessException.class);
+        request.setType(MessageType.IMAGE);
+        assertThatThrownBy(() -> conversationService.sendMessage(OWNER_ID, CONVERSATION_ID, request))
+                .isInstanceOf(BusinessException.class);
+        org.mockito.Mockito.verifyNoInteractions(fileService);
     }
 
     @Test

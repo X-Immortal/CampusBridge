@@ -23,12 +23,6 @@ campusbridge:
       debug-code-enabled: true
       code-secret: test-email-code-secret
 
-aliyun:
-  oss:
-    endpoint: https://oss-test.example.com
-    bucketName: campusbridge-test
-    region: cn-test
-
 task:
   timeout:
     scan-initial-delay-ms: 3600000

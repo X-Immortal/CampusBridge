@@ -6,15 +6,11 @@ import com.campusbridge.dto.request.CreatePostRequest;
 import com.campusbridge.dto.request.CreateReplyRequest;
 import com.campusbridge.dto.request.UpdatePostRequest;
 import com.campusbridge.dto.view.PostView;
-import com.campusbridge.entity.Attachment;
 import com.campusbridge.entity.Post;
 import com.campusbridge.entity.PostInteraction;
 import com.campusbridge.entity.Reply;
-import com.campusbridge.enums.AttachmentOwnerType;
-import com.campusbridge.enums.AttachmentStatus;
 import com.campusbridge.enums.PostCategory;
 import com.campusbridge.enums.PostStatus;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.PostInteractionMapper;
 import com.campusbridge.mapper.PostMapper;
 import com.campusbridge.mapper.ReplyMapper;
@@ -24,6 +20,11 @@ import com.campusbridge.service.impl.ContentModerationServiceImpl;
 import com.campusbridge.service.impl.InteractionServiceImpl;
 import com.campusbridge.service.impl.PostServiceImpl;
 import com.campusbridge.service.impl.ReplyServiceImpl;
+import com.campusbridge.file.FileService;
+import com.campusbridge.file.FilePurpose;
+import com.campusbridge.file.StoredFile;
+import com.campusbridge.mapper.PostFileMapper;
+import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -41,7 +42,8 @@ class PostIntegrityTest {
     private PostMapper posts;
     private ReplyMapper replies;
     private PostInteractionMapper interactions;
-    private AttachmentMapper attachments;
+    private FileService files;
+    private PostFileMapper postFiles;
     private PostServiceImpl service;
     private ReplyServiceImpl replyService;
     private InteractionServiceImpl interactionService;
@@ -51,8 +53,10 @@ class PostIntegrityTest {
         posts = mock(PostMapper.class);
         replies = mock(ReplyMapper.class);
         interactions = mock(PostInteractionMapper.class);
-        attachments = mock(AttachmentMapper.class);
-        service = new PostServiceImpl(posts, replies, interactions, attachments, new ContentModerationServiceImpl());
+        files = mock(FileService.class);
+        postFiles = mock(PostFileMapper.class);
+        service = new PostServiceImpl(
+                posts, replies, interactions, files, postFiles, new ContentModerationServiceImpl());
         replyService = new ReplyServiceImpl(replies, posts,
                 new ReplyNotificationServiceImpl(mock(NotificationService.class)));
         interactionService = new InteractionServiceImpl(interactions, posts, replies);
@@ -98,25 +102,31 @@ class PostIntegrityTest {
     }
 
     @Test
-    void postAttachmentUsesAtomicTemporaryOwnershipBinding() {
-        Attachment attachment = new Attachment();
-        attachment.setId(3L);
-        attachment.setUploaderId(1L);
-        attachment.setOwnerType(AttachmentOwnerType.POST);
-        attachment.setStatus(AttachmentStatus.TEMPORARY);
-        when(attachments.selectById(3L)).thenReturn(attachment);
-        when(attachments.bindTemporaryToOwner(3L, 1L, AttachmentOwnerType.POST, 10L)).thenReturn(1);
+    void postImagesAreSavedAndReferencedInSelectionOrder() {
+        StoredFile stored = mock(StoredFile.class);
+        when(stored.getId()).thenReturn(3L);
+        MockMultipartFile image = new MockMultipartFile("files", "picture.png", "image/png", new byte[]{1});
+        when(files.save(1L, FilePurpose.POST, image)).thenReturn(stored);
+        when(postFiles.insert(10L, 3L, 0)).thenReturn(1);
         when(posts.insert(any(Post.class))).thenAnswer(invocation -> {
             ((Post) invocation.getArgument(0)).setId(10L);
             return 1;
         });
-        CreatePostRequest request = request();
-        request.setAttachmentIds(List.of(3L));
 
-        service.createPost(1L, request);
+        service.createPost(1L, request(), List.of(image));
 
-        verify(attachments).bindTemporaryToOwner(3L, 1L, AttachmentOwnerType.POST, 10L);
-        verify(attachments, never()).updateById(any(Attachment.class));
+        verify(postFiles).insert(10L, 3L, 0);
+    }
+
+    @Test
+    void imageReadRechecksVisibilityAndPostAssociation() {
+        when(posts.selectById(10L)).thenReturn(post(PostStatus.HIDDEN));
+        assertThatThrownBy(() -> service.readImage(10L, 3L, 2L)).isInstanceOf(BusinessException.class);
+        verify(files, never()).read(any());
+        when(posts.selectById(10L)).thenReturn(post(PostStatus.PUBLISHED));
+        when(postFiles.selectFileIds(10L)).thenReturn(List.of(4L));
+        assertThatThrownBy(() -> service.readImage(10L, 3L, null)).isInstanceOf(BusinessException.class);
+        verify(files, never()).read(any());
     }
 
     @Test

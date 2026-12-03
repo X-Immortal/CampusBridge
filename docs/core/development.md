@@ -2,7 +2,7 @@
 
 **版本：** 1.2 · **更新日期：** 2026-12-03
 
-本文提供 1.0 的配置、启动、数据库重建和验证操作。本地文件配置与上传卷为本版运行方案，实际实现状态见[文件存储实现差距](../reviews/local-file-storage-gap.md)。业务目标见 [SRS](srs.md)，模块与事务设计见[架构](architecture.md)，既有实现差距见[评审记录](../reviews/backend-review-2026-11-07.md)。
+本文提供 1.0 的配置、启动、数据库重建和验证操作。文件存储验证记录见[本地文件存储评审](../reviews/local-file-storage-gap.md)。业务目标见 [SRS](srs.md)，模块与事务设计见[架构](architecture.md)，既有实现差距见[评审记录](../reviews/backend-review-2026-11-07.md)。
 
 ## Docker 开发与测试环境
 
@@ -60,7 +60,7 @@ Spring Boot 默认加载已提交的 application.yml，环境变量统一覆盖�
 
 ### 数据初始化与日常操作
 
-两套环境首次使用空数据卷时均按顺序执行 deploy/mysql/schema.sql 和 reseed_demo_data.sql，导入示例账号、帖子和任务。admin、chenyue 等演示账号的密码均为 password。演示图片使用明确的测试文件，通过业务提交入口写入对应环境的文件存储并生成引用。
+两套环境首次使用空数据卷时均按顺序执行 deploy/mysql/schema.sql 和 reseed_demo_data.sql，导入示例账号、帖子和任务。admin、chenyue 等演示账号的密码均为 password。演示账号初始不带图片，认证样例使用校园邮箱记录。后端启动后，在可重建的本地演示环境运行 `python3 scripts/seed-demo-images.py --base-url http://localhost:8080`，通过业务入口生成测试头像及带图帖子；每次运行都会新增帖子。脚本默认使用 chenyue 演示账号及 password，可用 --username 和 CAMPUSBRIDGE_DEMO_PASSWORD 覆盖。
 
 在对应的 deploy/dev 或 deploy/test 目录执行：
 

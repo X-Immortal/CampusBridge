@@ -47,6 +47,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({
+            org.springframework.web.HttpMediaTypeNotSupportedException.class,
             IllegalArgumentException.class,
             HttpMessageNotReadableException.class,
             MethodArgumentNotValidException.class,

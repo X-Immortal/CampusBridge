@@ -16,7 +16,7 @@ import com.campusbridge.mapper.UserCreditMapper;
 import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.mapper.UserProfileMapper;
 import com.campusbridge.service.impl.UserProfileServiceImpl;
-import com.campusbridge.utils.AliOSSUtils;
+import com.campusbridge.file.FileService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,7 +49,7 @@ class BE03UserProfileServiceImplTest {
     private CampusVerificationMapper campusVerificationMapper;
 
     @Mock
-    private AliOSSUtils aliOSSUtils;
+    private FileService fileService;
 
     private UserProfileServiceImpl userProfileService;
 
@@ -61,12 +61,12 @@ class BE03UserProfileServiceImplTest {
                 new ObjectMapper(),
                 userCreditMapper,
                 campusVerificationMapper,
-                aliOSSUtils);
+                fileService);
     }
 
     @Test
     void getMyProfileCreatesEmptyProfileWhenMissing() {
-        when(userMapper.selectById(USER_ID)).thenReturn(user());
+        when(userMapper.selectByIdForUpdate(USER_ID)).thenReturn(user());
         when(userProfileMapper.selectByUserId(USER_ID)).thenReturn(null);
         when(userProfileMapper.insert(any(UserProfile.class))).thenAnswer(invocation -> {
             UserProfile profile = invocation.getArgument(0);
@@ -84,7 +84,7 @@ class BE03UserProfileServiceImplTest {
     @Test
     void updateMyProfileAllowsNullableFieldsAndSerializesTags() {
         UserProfile existing = profile();
-        when(userMapper.selectById(USER_ID)).thenReturn(user());
+        when(userMapper.selectByIdForUpdate(USER_ID)).thenReturn(user());
         when(userProfileMapper.selectByUserId(USER_ID)).thenReturn(existing);
         when(userProfileMapper.updateById(any(UserProfile.class))).thenReturn(1);
 
@@ -98,6 +98,7 @@ class BE03UserProfileServiceImplTest {
         UserProfileView updated = userProfileService.updateMyProfile(USER_ID, request);
 
         assertThat(updated.getNickname()).isEqualTo("小桥");
+        assertThat(existing.getAvatarFileId()).isEqualTo(20L);
         assertThat(updated.getBio()).isNull();
         assertThat(updated.getInterestTags()).containsExactly("跑腿", "二手");
         assertThat(updated.getSkillTags()).containsExactly("Java");
@@ -114,6 +115,7 @@ class BE03UserProfileServiceImplTest {
         UserHomepageView homepage = userProfileService.getUserHomepage(USER_ID);
 
         assertThat(homepage.getUserId()).isEqualTo(USER_ID);
+        assertThat(homepage.getAvatarUrl()).isEqualTo("/api/v1/users/1/avatar");
         assertThat(homepage.getVerified()).isTrue();
         assertThat(homepage.getCreditLevel()).isEqualTo(3);
         assertThat(homepage.getPoints()).isEqualTo(120);
@@ -123,7 +125,7 @@ class BE03UserProfileServiceImplTest {
 
     @Test
     void getMyProfileRejectsMissingUser() {
-        when(userMapper.selectById(USER_ID)).thenReturn(null);
+        when(userMapper.selectByIdForUpdate(USER_ID)).thenReturn(null);
 
         assertThatThrownBy(() -> userProfileService.getMyProfile(USER_ID))
                 .isInstanceOfSatisfying(BusinessException.class, ex ->
@@ -150,7 +152,7 @@ class BE03UserProfileServiceImplTest {
         profile.setCampus("仙林校区");
         profile.setCollege("软件学院");
         profile.setContactInfo("只在个人资料接口可见");
-        profile.setAvatarUrl("https://example.com/avatar.png");
+        profile.setAvatarFileId(20L);
         profile.setInterestTags("[\"跑腿\"]");
         profile.setSkillTags("[\"Java\"]");
         return profile;

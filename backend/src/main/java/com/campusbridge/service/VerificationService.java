@@ -7,9 +7,17 @@ import com.campusbridge.dto.view.VerificationCancelledView;
 import com.campusbridge.dto.view.VerificationReviewView;
 import com.campusbridge.dto.view.VerificationSubmissionView;
 import com.campusbridge.entity.CampusVerification;
+import com.campusbridge.enums.UserRole;
+import com.campusbridge.file.FileContent;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 
 public interface VerificationService {
     VerificationSubmissionView submit(Long userId, CreateVerificationRequest request);
+
+    VerificationSubmissionView submitImage(Long userId, CreateVerificationRequest request, List<MultipartFile> files);
+
+    FileContent readImage(Long userId, UserRole role, Long verificationId);
 
     VerificationSubmissionView confirmEmail(Long userId, ConfirmEmailVerificationRequest request);
 

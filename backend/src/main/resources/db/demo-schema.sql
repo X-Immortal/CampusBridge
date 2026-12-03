@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   campus VARCHAR(100),
   college VARCHAR(100),
   contact_info VARCHAR(255),
-  avatar_url VARCHAR(500),
+  avatar_file_id BIGINT,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uk_user_profiles_user_id UNIQUE (user_id)
@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS campus_verifications (
   student_number_hash CHAR(64),
   school VARCHAR(100) NOT NULL,
   department VARCHAR(100),
-  evidence_url VARCHAR(500),
+  evidence_file_id BIGINT,
+  email_evidence TEXT,
   status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
   reviewer_id BIGINT,
   reject_reason VARCHAR(300),

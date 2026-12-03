@@ -11,29 +11,27 @@ import com.campusbridge.dto.request.SendMessageRequest;
 import com.campusbridge.dto.view.ConversationView;
 import com.campusbridge.dto.view.ReadAllConversationsView;
 import com.campusbridge.dto.view.UnreadCountView;
-import com.campusbridge.entity.Attachment;
 import com.campusbridge.entity.Conversation;
 import com.campusbridge.entity.Message;
 import com.campusbridge.entity.User;
-import com.campusbridge.enums.AttachmentOwnerType;
-import com.campusbridge.enums.AttachmentStatus;
 import com.campusbridge.enums.ConversationType;
 import com.campusbridge.enums.MessageType;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.ConversationMapper;
 import com.campusbridge.mapper.MessageMapper;
 import com.campusbridge.mapper.UserBlockMapper;
 import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.service.ConversationService;
+import com.campusbridge.file.FileContent;
+import com.campusbridge.file.FilePurpose;
+import com.campusbridge.file.FileService;
+import org.springframework.web.multipart.MultipartFile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 @Transactional
 @Service
@@ -48,7 +46,12 @@ public class ConversationServiceImpl implements ConversationService {
     private final MessageMapper messageMapper;
     private final UserMapper userMapper;
     private final UserBlockMapper userBlockMapper;
-    private final AttachmentMapper attachmentMapper;
+    private final FileService fileService;
+
+    @Override
+    public Message sendMessage(Long senderId, Long conversationId, SendMessageRequest request) {
+        return sendMessage(senderId, conversationId, request, List.of());
+    }
 
     @Override
     public PagedResult<ConversationView> listConversations(
@@ -116,16 +119,17 @@ public class ConversationServiceImpl implements ConversationService {
                 Wrappers.<Message>lambdaQuery().eq(Message::getConversationId, conversation.getId())
                         .orderByDesc(Message::getCreatedAt, Message::getId));
         return new PagedResult<>(
-                result.getRecords(), (int) result.getCurrent(), (int) result.getSize(), result.getTotal());
+                result.getRecords().stream().map(this::withImageUrl).toList(),
+                (int) result.getCurrent(), (int) result.getSize(), result.getTotal());
     }
 
     @Override
     public Message sendMessage(
             Long senderId,
             Long conversationId,
-            SendMessageRequest request) {
+            SendMessageRequest request, List<MultipartFile> files) {
         requireUserId(senderId);
-        List<Attachment> attachments = validateMessageAttachments(senderId, request);
+        validateMessage(request, files);
 
         Conversation conversation = requireOwnedConversation(senderId, conversationId);
         if (!Integer.valueOf(1).equals(conversation.getReplyable())) {
@@ -142,26 +146,29 @@ public class ConversationServiceImpl implements ConversationService {
                 conversation.getRelatedId(),
                 now);
         touchConversationPair(conversation, peerConversation, now);
+        Long fileId = request.getType() == MessageType.IMAGE
+                ? fileService.save(senderId, FilePurpose.MESSAGE, files.get(0)).getId() : null;
         Message message = buildMessage(
                 conversation.getId(),
                 senderId,
                 request.getType(),
-                request.getContent(),
+                fileId == null ? request.getContent() : "[图片]",
                 now,
                 now);
+        message.setFileId(fileId);
         insertMessage(message);
-        bindMessageAttachments(message.getId(), attachments);
 
         Message peerMessage = buildMessage(
                 peerConversation.getId(),
                 senderId,
                 request.getType(),
-                request.getContent(),
+                fileId == null ? request.getContent() : "[图片]",
                 null,
                 now);
+        peerMessage.setFileId(fileId);
         insertMessage(peerMessage);
 
-        return message;
+        return withImageUrl(message);
     }
 
     @Override
@@ -196,48 +203,37 @@ public class ConversationServiceImpl implements ConversationService {
         }
     }
 
-    private List<Attachment> validateMessageAttachments(
-            Long senderId,
-            SendMessageRequest request) {
-        List<Long> attachmentIds = request.getAttachmentIds();
-        MessageType type = request.getType();
-        int attachmentCount = attachmentIds == null ? 0 : attachmentIds.size();
-        if (attachmentCount != type.getAttachmentCount()) {
-            throw new BusinessException(ErrorCode.FILE_004_INVALID_ATTACHMENT);
+    private void validateMessage(SendMessageRequest request, List<MultipartFile> files) {
+        if (request.getType() == null) {
+            throwValidation("type is required");
         }
-        if (attachmentCount == 0) {
-            return List.of();
-        }
-
-        Set<Long> uniqueIds = new HashSet<>();
-        List<Attachment> attachments = attachmentIds.stream().map(id -> {
-            if (id == null || !uniqueIds.add(id)) {
-                throw new BusinessException(ErrorCode.FILE_004_INVALID_ATTACHMENT);
+        if (request.getType() == MessageType.TEXT) {
+            if (!files.isEmpty() || isBlank(request.getContent()) || request.getContent().length() > 2000) {
+                throwValidation("文本消息需要非空正文且不能携带图片");
             }
-            Attachment attachment = attachmentMapper.selectById(id);
-            if (attachment == null
-                    || !senderId.equals(attachment.getUploaderId())
-                    || attachment.getStatus() != AttachmentStatus.TEMPORARY
-                    || attachment.getOwnerType() != AttachmentOwnerType.MESSAGE) {
-                throw new BusinessException(ErrorCode.FILE_004_INVALID_ATTACHMENT);
-            }
-            return attachment;
-        }).toList();
-
-        if (attachments.stream().noneMatch(item -> request.getContent().equals(item.getFileUrl()))) {
-            throw new BusinessException(ErrorCode.FILE_004_INVALID_ATTACHMENT);
+        } else if (files.size() != 1) {
+            throwValidation("图片消息必须提交一张图片");
         }
-        return attachments;
     }
 
-    private void bindMessageAttachments(Long messageId, List<Attachment> attachments) {
-        for (Attachment attachment : attachments) {
-            if (attachmentMapper.bindTemporaryToOwner(
-                    attachment.getId(), attachment.getUploaderId(),
-                    AttachmentOwnerType.MESSAGE, messageId) != 1) {
-                throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to bind message attachment");
-            }
+    private Message withImageUrl(Message message) {
+        if (message.getType() == MessageType.IMAGE) {
+            message.setContent("/api/v1/conversations/" + message.getConversationId()
+                    + "/messages/" + message.getId() + "/image");
         }
+        return message;
+    }
+
+    @Override
+    public FileContent readImage(Long ownerId, Long conversationId, Long messageId) {
+        requireUserId(ownerId);
+        requireOwnedConversation(ownerId, conversationId);
+        Message message = messageMapper.selectById(messageId);
+        if (message == null || !conversationId.equals(message.getConversationId())
+                || message.getType() != MessageType.IMAGE || message.getFileId() == null) {
+            throw new BusinessException(ErrorCode.CONV_001_NOT_FOUND);
+        }
+        return fileService.read(message.getFileId());
     }
 
     private Conversation requireOwnedConversation(Long ownerId, Long conversationId) {
@@ -350,10 +346,9 @@ public class ConversationServiceImpl implements ConversationService {
             Conversation conversation,
             Long peerUserId,
             LocalDateTime lastMessageAt) {
-        conversationMapper.updateLastMessageAt(
-                conversation.getId(),
-                peerUserId,
-                lastMessageAt);
+        if (conversationMapper.updateLastMessageAt(conversation.getId(), peerUserId, lastMessageAt) != 1) {
+            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "Conversation changed before sending");
+        }
         conversation.setPeerUserId(peerUserId);
         conversation.setLastMessageAt(lastMessageAt);
     }

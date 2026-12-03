@@ -12,7 +12,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -79,6 +78,4 @@ public class CreateTaskRequest {
     @Positive(message = "rewardAmount must be positive")
     public Integer rewardAmount;
 
-    @Size(max = 0, message = "Task publication attachments are not supported")
-    public List<Long> attachmentIds;
 }

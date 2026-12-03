@@ -3,6 +3,10 @@ package com.campusbridge.service;
 import com.campusbridge.dto.request.SubmitCompletionRequest;
 import com.campusbridge.entity.CompletionProof;
 
+import com.campusbridge.file.FileContent;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
+
 public interface CompletionService {
     /**
      * 提交完成凭证
@@ -12,6 +16,11 @@ public interface CompletionService {
      * @return 完成凭证
      */
     CompletionProof submitCompletionProof(Long submitterId, Long taskId, SubmitCompletionRequest request);
+
+    CompletionProof submitCompletionProof(
+            Long submitterId, Long taskId, SubmitCompletionRequest request, List<MultipartFile> files);
+
+    FileContent readImage(Long userId, Long taskId, Long proofId, Long fileId);
 
     /**
      * 确认完成（Requester操作）

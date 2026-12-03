@@ -8,6 +8,10 @@ import com.campusbridge.dto.view.ReadAllConversationsView;
 import com.campusbridge.dto.view.UnreadCountView;
 import com.campusbridge.entity.Message;
 
+import com.campusbridge.file.FileContent;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
+
 public interface ConversationService {
     PagedResult<ConversationView> listConversations(
             Long ownerId,
@@ -24,10 +28,11 @@ public interface ConversationService {
             Integer page,
             Integer size);
 
-    Message sendMessage(
-            Long senderId,
-            Long conversationId,
-            SendMessageRequest request);
+    Message sendMessage(Long senderId, Long conversationId, SendMessageRequest request);
+
+    Message sendMessage(Long senderId, Long conversationId, SendMessageRequest request, List<MultipartFile> files);
+
+    FileContent readImage(Long ownerId, Long conversationId, Long messageId);
 
     ConversationView markConversationRead(
             Long ownerId,

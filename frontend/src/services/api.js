@@ -1,3 +1,5 @@
+import { businessImageBody } from './imageFiles'
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 const AUTH_STORAGE_KEY = 'campusbridge.auth'
 
@@ -116,7 +118,7 @@ export default {
   sendAccountEmailCode: (body) => request('/account/email', { method: 'PUT', body }),
   confirmAccountEmail: (body) => request('/account/email/confirm', { method: 'PUT', body }),
   updatePhone: (body) => request('/account/phone', { method: 'PUT', body }),
-  submitVerification: (body) => request('/verifications', { method: 'POST', body }),
+  submitVerification: (data, files = []) => request('/verifications', { method: 'POST', body: businessImageBody(data, files), timeoutMs: 60000 }),
   resendEmailVerificationCode: () =>
     request('/verifications/email/code', { method: 'POST' }),
   confirmEmailVerification: (body) =>
@@ -125,7 +127,7 @@ export default {
   getVerification: () => request('/verifications'),
   getContent: (params) => request(`/content${buildQuery(params)}`),
   getHomeRecommendations: () => request('/home/recommendations'),
-  createPost: (body) => request('/posts', { method: 'POST', body }),
+  createPost: (data, files = []) => request('/posts', { method: 'POST', body: businessImageBody(data, files), timeoutMs: 60000 }),
   getPosts: (params) => request(`/posts${buildQuery(params)}`),
   getPostDetail: (postId) => request(`/posts/${postId}`),
   updatePost: (postId, body) => request(`/posts/${postId}`, { method: 'PUT', body }),
@@ -152,8 +154,8 @@ export default {
   resendTask: (taskId, body) => request(`/tasks/${taskId}/resend`, { method: 'POST', body }),
   transitionTaskStatus: (taskId, body) =>
     request(`/tasks/${taskId}/status-transitions`, { method: 'POST', body }),
-  submitTaskCompletion: (taskId, body) =>
-    request(`/tasks/${taskId}/completion`, { method: 'POST', body }),
+  submitTaskCompletion: (taskId, data, files = []) =>
+    request(`/tasks/${taskId}/completion`, { method: 'POST', body: businessImageBody(data, files), timeoutMs: 60000 }),
   confirmTaskCompletion: (taskId) =>
     request(`/tasks/${taskId}/completion/confirm`, { method: 'POST' }),
   rejectTaskCompletion: (taskId, body) =>
@@ -209,15 +211,8 @@ export default {
   markAllConversationsRead: () => request('/conversations/read-all', { method: 'POST' }),
   getConversationMessages: (conversationId, params) =>
     request(`/conversations/${conversationId}/messages${buildQuery(params)}`),
-  sendConversationMessage: (conversationId, body) =>
-    request(`/conversations/${conversationId}/messages`, { method: 'POST', body }),
-  uploadAttachment: ({ file, expectedOwnerType } = {}) => {
-    const formData = new FormData()
-    formData.append('file', file)
-    const extraHeaders = {}
-    if (expectedOwnerType) extraHeaders['X-Expected-Owner-Type'] = expectedOwnerType
-    return request('/attachments', { method: 'POST', body: formData, headers: extraHeaders, timeoutMs: 60000 })
-  },
+  sendConversationMessage: (conversationId, data, files = []) =>
+    request(`/conversations/${conversationId}/messages`, { method: 'POST', body: businessImageBody(data, files), timeoutMs: 60000 }),
   uploadAvatar: (file) => {
     const formData = new FormData()
     formData.append('file', file)

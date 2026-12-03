@@ -150,8 +150,7 @@ function buildPayload(form) {
     isInstantTask: form.isInstantTask,
     routeHint: form.isInstantTask ? optionalText(form.routeHint) : undefined,
     riskDisclosureConfirmed: form.riskDisclosureConfirmed,
-    sensitiveReason: optionalText(form.sensitiveReason),
-    attachmentIds: []
+    sensitiveReason: optionalText(form.sensitiveReason)
   }
 }
 
@@ -367,8 +366,7 @@ test('发布普通任务会生成文档要求的请求体并清理表单空白',
     isInstantTask: false,
     routeHint: undefined,
     riskDisclosureConfirmed: false,
-    sensitiveReason: undefined,
-    attachmentIds: []
+    sensitiveReason: undefined
   })
 })
 

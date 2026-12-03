@@ -14,6 +14,13 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,13 +36,29 @@ public class VerificationController {
 
     private final VerificationService verificationService;
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<VerificationSubmissionView> submitVerification(
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CreateVerificationRequest request) {
         Long userId = principal.getUserId();
         return ApiResponse.success(verificationService.submit(userId, request));
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ApiResponse<VerificationSubmissionView> submitVerificationImage(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestPart("data") CreateVerificationRequest request,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        return ApiResponse.success(verificationService.submitImage(principal.getUserId(), request, files));
+    }
+
+    @GetMapping("/{verificationId}/image")
+    public ResponseEntity<Resource> readImage(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long verificationId) {
+        return verificationService.readImage(principal.getUserId(), principal.getRole(), verificationId).toResponse();
     }
 
     @PostMapping("/email/code")

@@ -1,6 +1,6 @@
 package com.campusbridge.dto.view;
 
-import com.campusbridge.entity.Attachment;
+import com.campusbridge.file.FileView;
 import com.campusbridge.entity.CompletionProof;
 import com.campusbridge.entity.Review;
 import com.campusbridge.entity.TaskApplication;
@@ -18,7 +18,7 @@ public class TaskDetailView {
     private TaskView task;
     private List<TaskApplication> applications;
     private CompletionProof completionProof;
-    private List<Attachment> attachments;
+    private List<FileView> attachments;
     private List<TaskHistory> history;
     private List<Review> reviews;
 }

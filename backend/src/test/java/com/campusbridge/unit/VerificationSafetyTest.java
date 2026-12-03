@@ -7,6 +7,15 @@ import com.campusbridge.dto.request.CreateVerificationRequest;
 import com.campusbridge.dto.view.VerificationSubmissionView;
 import com.campusbridge.entity.CampusVerification;
 import com.campusbridge.enums.VerificationMethod;
+import com.campusbridge.enums.UserRole;
+import com.campusbridge.entity.User;
+import com.campusbridge.file.FileService;
+import com.campusbridge.file.FilePurpose;
+import com.campusbridge.file.StoredFile;
+import com.campusbridge.mapper.UserMapper;
+import org.springframework.mock.web.MockMultipartFile;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
 import com.campusbridge.enums.VerificationStatus;
 import com.campusbridge.mapper.CampusVerificationMapper;
 import com.campusbridge.service.impl.EmailVerificationCodeSender;
@@ -27,12 +36,16 @@ class VerificationSafetyTest {
     private CampusVerificationMapper mapper;
     private VerificationServiceImpl verification;
     private EmailVerificationCodeSender sender;
+    private UserMapper users;
+    private FileService files;
 
     @BeforeEach
     void setUp() {
         mapper = mock(CampusVerificationMapper.class);
         sender = mock(EmailVerificationCodeSender.class);
-        verification = new VerificationServiceImpl(mapper, sender);
+        users = mock(UserMapper.class);
+        files = mock(FileService.class);
+        verification = new VerificationServiceImpl(mapper, sender, users, files);
         ReflectionTestUtils.setField(verification, "emailCodeSecret", "test-only-secret");
     }
 
@@ -101,6 +114,62 @@ class VerificationSafetyTest {
         verify(mapper, never()).updatePending(any());
     }
 
+    @Test
+    void privateImageRequiresOwnerOrAdministrator() {
+        when(mapper.selectById(1L)).thenReturn(pending());
+        assertThatThrownBy(() -> verification.readImage(8L, UserRole.USER, 1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MOD_001_PERMISSION_DENIED);
+        verify(files, never()).read(any());
+        verification.readImage(7L, UserRole.USER, 1L);
+        verification.readImage(99L, UserRole.ADMIN, 1L);
+        verify(files, org.mockito.Mockito.times(2)).read(20L);
+    }
+
+    @Test
+    void imageMustBeUploadedWithVerificationInsteadOfJsonOnly() {
+        CreateVerificationRequest request = emailRequest();
+        request.setMethod(VerificationMethod.STUDENT_CARD_IMAGE);
+        assertThatThrownBy(() -> verification.submit(7L, request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.VERIFY_001_INVALID_INPUT);
+        assertThatThrownBy(() -> verification.submitImage(7L, request, List.of()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.VERIFY_001_INVALID_INPUT);
+        verify(files, never()).save(any(), any(), any());
+    }
+
+    @Test
+    void imageSubmissionUsesSavedFileReferenceAndStaysPending() {
+        CreateVerificationRequest request = emailRequest();
+        request.setMethod(VerificationMethod.STUDENT_CARD_IMAGE);
+        when(users.selectByIdForUpdate(7L)).thenReturn(new User());
+        MockMultipartFile image = new MockMultipartFile("files", "card.png", "image/png", new byte[]{1});
+        StoredFile saved = new StoredFile();
+        saved.setId(20L);
+        when(files.save(7L, FilePurpose.VERIFICATION, image)).thenReturn(saved);
+        when(mapper.insert(any(CampusVerification.class))).thenAnswer(invocation -> {
+            CampusVerification entity = invocation.getArgument(0);
+            entity.setId(1L);
+            assertThat(entity.getEvidenceFileId()).isEqualTo(20L);
+            assertThat(entity.getEmailEvidence()).isNull();
+            return 1;
+        });
+        assertThat(verification.submitImage(7L, request, List.of(image)).status())
+                .isEqualTo(VerificationStatus.PENDING);
+        verify(sender, never()).sendCode(any(), any(), any());
+    }
+
+    @Test
+    void queryExposesBusinessUrlWithoutStorageOrChallengeFields() throws Exception {
+        CampusVerification entity = pending();
+        when(mapper.selectLatestByUserId(7L)).thenReturn(entity);
+        CampusVerification result = verification.getMyLatest(7L);
+        assertThat(result.getEvidenceUrl()).isEqualTo("/api/v1/verifications/1/image");
+        String json = new ObjectMapper().writeValueAsString(result);
+        assertThat(json).doesNotContain("evidenceFileId", "emailEvidence");
+    }
+
     private CreateVerificationRequest emailRequest() {
         CreateVerificationRequest request = new CreateVerificationRequest();
         request.setMethod(VerificationMethod.CAMPUS_EMAIL);
@@ -117,7 +186,7 @@ class VerificationSafetyTest {
         entity.setUserId(7L);
         entity.setMethod(VerificationMethod.STUDENT_CARD_IMAGE);
         entity.setStatus(VerificationStatus.PENDING);
-        entity.setEvidenceUrl("https://example.test/student.png");
+        entity.setEvidenceFileId(20L);
         entity.setRealNameCipher("Student");
         entity.setStudentNumberCipher("12345678");
         entity.setSchool("Campus");

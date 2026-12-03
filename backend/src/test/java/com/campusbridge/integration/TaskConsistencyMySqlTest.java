@@ -1,6 +1,17 @@
 package com.campusbridge.integration;
 
+import com.campusbridge.mapper.CompletionProofMapper;
+
+import com.campusbridge.entity.CompletionProof;
+
 import com.campusbridge.enums.TaskSort;
+import com.campusbridge.file.FileService;
+import org.apache.ibatis.annotations.Mapper;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.mock.web.MockMultipartFile;
+import java.util.Map;
+import java.util.Base64;
+import java.util.Comparator;
 import com.campusbridge.enums.TaskHistoryEventType;
 import com.campusbridge.enums.CreditSourceType;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
@@ -22,12 +33,10 @@ import com.campusbridge.dto.request.UpdateTaskRequest;
 import com.campusbridge.dto.view.TaskView;
 import com.campusbridge.entity.Task;
 import com.campusbridge.entity.TaskApplication;
-import com.campusbridge.enums.AttachmentOwnerType;
 import com.campusbridge.enums.RewardType;
 import com.campusbridge.enums.TaskCategory;
 import com.campusbridge.enums.TaskStatus;
 import com.campusbridge.enums.TaskStatusTransitionAction;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.TaskMapper;
 import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.service.CompletionService;
@@ -111,6 +120,7 @@ import static org.mockito.Mockito.reset;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class TaskConsistencyMySqlTest {
     private AnnotationConfigApplicationContext context;
+    private Path uploads;
     private DataSource dataSource;
     private JdbcTemplate jdbc;
     private TaskService tasks;
@@ -121,7 +131,12 @@ class TaskConsistencyMySqlTest {
 
     @BeforeAll
     void initializeDatabase() throws Exception {
-        context = new AnnotationConfigApplicationContext(TestConfig.class);
+        uploads = Files.createTempDirectory("campusbridge-proof-test-");
+        context = new AnnotationConfigApplicationContext();
+        context.getEnvironment().getPropertySources().addFirst(
+                new MapPropertySource("file-test", Map.of("campusbridge.files.root", uploads.toString())));
+        context.register(TestConfig.class);
+        context.refresh();
         dataSource = context.getBean(DataSource.class);
         jdbc = new JdbcTemplate(dataSource);
         tasks = context.getBean(TaskService.class);
@@ -167,9 +182,16 @@ class TaskConsistencyMySqlTest {
     }
 
     @AfterAll
-    void closeContext() {
+    void closeContext() throws Exception {
         if (context != null) {
             context.close();
+        }
+        if (uploads != null) {
+            try (var paths = Files.walk(uploads)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(path);
+                }
+            }
         }
     }
 
@@ -540,7 +562,7 @@ class TaskConsistencyMySqlTest {
     @Test
     void simultaneousCompletionProofsForOneTaskReturnAConflictWithoutAForeignKeyLockUpgrade() throws Exception {
         TaskView task = taskInState("IN_PROGRESS");
-        SubmitCompletionRequest proof = new SubmitCompletionRequest("Delivered", List.of());
+        SubmitCompletionRequest proof = new SubmitCompletionRequest("Delivered");
         assertThat(runTogether(List.of(
                 () -> attempt(() -> completions.submitCompletionProof(2L, task.getId(), proof)),
                 () -> attempt(() -> completions.submitCompletionProof(2L, task.getId(), proof)))))
@@ -579,24 +601,88 @@ class TaskConsistencyMySqlTest {
     }
 
     @Test
-    void oneTemporaryAttachmentCannotBeClaimedByTwoCompletionProofs() throws Exception {
-        TaskView first = taskInState("IN_PROGRESS");
-        TaskView second = taskInState("IN_PROGRESS");
-        jdbc.update("INSERT INTO attachments "
-                + "(id,uploader_id,owner_type,file_name,file_url,content_type,size,status) "
-                + "VALUES (1,2,'COMPLETION_PROOF','test.png','https://example.invalid/test.png',"
-                + "'image/png',10,'TEMPORARY')");
-        SubmitCompletionRequest proof = new SubmitCompletionRequest("Delivered", List.of(1L));
-        List<Boolean> outcomes = runTogether(List.of(
-                () -> attempt(() -> completions.submitCompletionProof(2L, first.getId(), proof)),
-                () -> attempt(() -> completions.submitCompletionProof(2L, second.getId(), proof))));
+    void competingCompletionSubmissionsRetainOnlyWinningImage() throws Exception {
+        TaskView task = taskInState("IN_PROGRESS");
+        SubmitCompletionRequest proof = new SubmitCompletionRequest("Delivered");
+        long before = storedFileCount();
+        Callable<Boolean> submit = () -> attempt(() ->
+                completions.submitCompletionProof(2L, task.getId(), proof, List.of(image())));
+        List<Boolean> outcomes = runTogether(List.of(submit, submit));
         assertThat(outcomes).containsExactlyInAnyOrder(true, false);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM completion_proofs", Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT status FROM attachments WHERE id=1", String.class)).isEqualTo("BOUND");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM completion_proof_files", Integer.class)).isEqualTo(1);
+        assertThat(storedFileCount()).isEqualTo(before + 1);
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM tasks WHERE status='PENDING_CONFIRMATION'", Integer.class)).isEqualTo(1);
-        assertThat(context.getBean(AttachmentMapper.class)
-                .bindTemporaryToOwner(1L, 2L, AttachmentOwnerType.COMPLETION_PROOF, 999L)).isZero();
+    }
+
+    @Test
+    void rejectedProofCanBeResubmittedWithoutOverwritingEarlierImages() throws Exception {
+        TaskView task = taskInState("IN_PROGRESS");
+        long before = storedFileCount();
+        CompletionProof first = completions.submitCompletionProof(
+                2L, task.getId(), new SubmitCompletionRequest("First delivery"), List.of(image()));
+        completions.rejectCompletion(1L, task.getId(), "Please correct the delivery");
+        assertThatThrownBy(() -> completions.submitCompletionProof(
+                2L, task.getId(), new SubmitCompletionRequest("Invalid replacement"),
+                List.of(new MockMultipartFile("files", "fake.png", "image/png", new byte[]{1}))))
+                .isInstanceOf(BusinessException.class);
+        assertThat(storedFileCount()).isEqualTo(before + 1);
+        assertThat(status(task.getId())).isEqualTo("IN_PROGRESS");
+        CompletionProof second = completions.submitCompletionProof(
+                2L, task.getId(), new SubmitCompletionRequest("Corrected delivery"), List.of(image()));
+        assertThat(second.getId()).isNotEqualTo(first.getId());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM completion_proofs", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM completion_proof_files", Integer.class)).isEqualTo(2);
+        assertThat(storedFileCount()).isEqualTo(before + 2);
+        assertThat(context.getBean(CompletionProofMapper.class).selectByTaskId(task.getId()).getId())
+                .isEqualTo(second.getId());
+    }
+
+    @Test
+    void outerTransactionRollbackRemovesProofImageAndMetadata() throws Exception {
+        TaskView task = taskInState("IN_PROGRESS");
+        long before = storedFileCount();
+        TransactionTemplate transaction = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+            completions.submitCompletionProof(2L, task.getId(), new SubmitCompletionRequest("Delivered"),
+                    List.of(image()));
+            throw new IllegalStateException("outer business operation failed");
+        })).isInstanceOf(IllegalStateException.class);
+        assertThat(storedFileCount()).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM completion_proof_files", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM completion_proofs", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task.getId()))
+                .isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    void invalidSecondImageRollsBackFirstImageAndProof() throws Exception {
+        TaskView task = taskInState("IN_PROGRESS");
+        long before = storedFileCount();
+        MockMultipartFile invalid = new MockMultipartFile("files", "fake.png", "image/png", new byte[]{1, 2});
+        assertThatThrownBy(() -> completions.submitCompletionProof(2L, task.getId(),
+                new SubmitCompletionRequest("Delivered"), List.of(image(), invalid)))
+                .isInstanceOf(BusinessException.class);
+        assertThat(storedFileCount()).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM completion_proofs", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task.getId()))
+                .isEqualTo("IN_PROGRESS");
+    }
+
+    private MockMultipartFile image() {
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
+        return new MockMultipartFile("files", "proof.png", "image/png", png);
+    }
+
+    private long storedFileCount() throws Exception {
+        try (var paths = Files.walk(uploads)) {
+            return paths.filter(Files::isRegularFile).count();
+        }
     }
 
     @Test
@@ -829,8 +915,8 @@ class TaskConsistencyMySqlTest {
 
     @Configuration
     @EnableTransactionManagement(proxyTargetClass = true)
-    @MapperScan("com.campusbridge.mapper")
-    @Import({TaskServiceImpl.class, TaskApplicationServiceImpl.class, CompletionServiceImpl.class,
+    @MapperScan(basePackages = {"com.campusbridge.mapper", "com.campusbridge.file"}, annotationClass = Mapper.class)
+    @Import({FileService.class, TaskServiceImpl.class, TaskApplicationServiceImpl.class, CompletionServiceImpl.class,
             CreditServiceImpl.class, ReviewServiceImpl.class, TaskHistoryServiceImpl.class,
             TaskTimeoutServiceImpl.class, TaskModerationService.class})
     static class TestConfig {

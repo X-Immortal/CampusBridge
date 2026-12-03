@@ -2,11 +2,11 @@
 
 **版本：** 1.3 · **更新日期：** 2026-12-03
 
-[OpenAPI](../openapi.yaml) 提供从 Controller 导出的路由、方法和可识别类型；本文说明公共响应、业务载荷和关键操作顺序。业务字段约束与状态条件在 [SRS](srs.md) 中维护，不另行复制全量接口清单。文件相关章节定义本地存储方案的调用约定；当前代码与导出契约的差距见[文件存储实现差距](../reviews/local-file-storage-gap.md)。
+[OpenAPI](../openapi.yaml) 提供从 Controller 导出的路由、方法和可识别类型；本文说明公共响应、业务载荷和关键操作顺序。业务字段约束与状态条件在 [SRS](srs.md) 中维护，不另行复制全量接口清单。文件相关章节说明本地图片的提交与读取；实现与验证记录见[本地文件存储评审](../reviews/local-file-storage-gap.md)。
 
 ## 1. 契约来源与使用方式
 
-当前导出覆盖 68 条路径、83 个操作。生成测试会比较实际 MVC 映射与 YAML 的路径、方法集合。该比较不证明业务字段完整，也不验证每条路径的认证、输入校验和响应语义。
+当前导出覆盖 76 条路径、92 个操作。生成测试会比较实际 MVC 映射与 YAML 的路径、方法集合。该比较不证明业务字段完整，也不验证每条路径的认证、输入校验和响应语义。
 
 Controller 使用 `ApiResponse<T>` 声明具体响应类型。请求字段由请求 DTO 定义，成功载荷由响应 DTO、视图或实体定义，分页保留元素类型。接口调用入口如下：
 
@@ -93,18 +93,18 @@ BusinessException 和已登记的 MVC 错误由 GlobalExceptionHandler 转换：
 }
 ```
 
-ErrorResponse 没有 data；details 是字符串列表或 null。业务失败由 Service 抛出 BusinessException，统一异常处理器按 ErrorCode 返回非 2xx 状态。认证和附件上传的失败同样使用此结构；前端公共请求函数根据 HTTP 状态、code 和 message 展示错误。
+ErrorResponse 没有 data；details 是字符串列表或 null。业务失败由 Service 抛出 BusinessException，统一异常处理器按 ErrorCode 返回非 2xx 状态。认证和图片提交的失败同样使用此结构；前端公共请求函数根据 HTTP 状态、code 和 message 展示错误。
 
 | HTTP | 具体含义或代表错误码 |
 | --- | --- |
-| 400 | COMMON_001_VALIDATION_ERROR、ATTACH_001_INVALID_INPUT、ATTACH_002_INVALID_OWNER_TYPE、VERIFY_001_INVALID_INPUT、VERIFY_007_EMAIL_CODE_EXPIRED、VERIFY_008_EMAIL_CODE_MISMATCH；文件大小和附件校验失败也映射为 400 |
+| 400 | COMMON_001_VALIDATION_ERROR、FILE_001_TOO_LARGE、FILE_002_UNSUPPORTED_TYPE、VERIFY_001_INVALID_INPUT、VERIFY_007_EMAIL_CODE_EXPIRED、VERIFY_008_EMAIL_CODE_MISMATCH；文件大小和附件校验失败也映射为 400 |
 | 401 | AUTH_001_UNAUTHORIZED、AUTH_002_INVALID_CREDENTIALS |
 | 403 | USER_002_NOT_VERIFIED、TASK_003_PERMISSION_DENIED、CONV_003_BLOCKED、MOD_001_PERMISSION_DENIED 等 |
 | 404 | TASK_001_NOT_FOUND、POST_001_NOT_FOUND、CONV_001_NOT_FOUND、VERIFY_004_NOT_FOUND 等 |
 | 409 | TASK_002_INVALID_STATUS_TRANSITION、TASK_007_ALREADY_APPLIED、REVIEW_001_DUPLICATE_REVIEW、COMMON_003_CONFLICT、VERIFY_002_ALREADY_PENDING_OR_VERIFIED、VERIFY_006_EMAIL_CODE_NOT_PENDING、VERIFY_009_CANNOT_CANCEL |
 | 422 | CONTENT_001_BLOCKED |
-| 500 | COMMON_999_INTERNAL_ERROR、ATTACH_005_SAVE_FAILED、VERIFY_003_SUBMIT_FAILED |
-| 502 | ATTACH_004_UPLOAD_FAILED、VERIFY_005_EMAIL_SEND_FAILED |
+| 500 | COMMON_999_INTERNAL_ERROR、FILE_005_SAVE_FAILED、VERIFY_003_SUBMIT_FAILED |
+| 502 | VERIFY_005_EMAIL_SEND_FAILED |
 
 应用对上传过大异常当前返回 400，不是 413；入口代理另行拒绝请求时可能使用自己的状态及响应体。错误码枚举中存在某个值不等于当前业务路径一定会触发它，例如验证码限流尚未实现。
 
@@ -193,7 +193,7 @@ POST /api/v1/tasks/{taskId}/resend 接受与正式创建任务相同的完整发
 | 提交完成 | multipart 字段 data 为完成说明 JSON，files 为可选的多张履约图片 |
 | 发送图片消息 | multipart 字段 data 为 type=IMAGE 的消息 JSON，files 为一张图片 |
 
-data 部分使用 application/json，多个 files 部分使用相同字段名重复提交。无图片的帖子与履约请求可继续使用 JSON；校园邮箱认证及文本消息沿用 JSON。正式字段和媒体类型在实现后从 Controller/DTO 导出为 OpenAPI。
+data 部分使用 application/json，多个 files 部分使用相同字段名重复提交。无图片的帖子与履约请求可继续使用 JSON；校园邮箱认证及文本消息沿用 JSON。字段和媒体类型由 Controller/DTO 导出为 OpenAPI。
 
 文件所属用户、用途和业务关系由服务端确定。业务提交直接携带本次文件内容，不接受客户端提供的磁盘路径、远端图片 URL 或先前上传的文件编号作为新图片来源。图片消息的 content 由服务端按保存结果生成，TEXT 消息仍提交正文。数量、单文件大小和整次请求限制见 SRS FR-FILE-01。
 

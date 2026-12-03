@@ -1,6 +1,7 @@
 package com.campusbridge.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
@@ -22,9 +23,13 @@ public class UserProfile {
     private String campus;
     private String college;
     private String contactInfo;
-    private String avatarUrl;
+    @JsonIgnore
+    private Long avatarFileId;
     private String interestTags;
     private String skillTags;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    public String getAvatarUrl() {
+        return avatarFileId == null ? null : "/api/v1/users/" + userId + "/avatar";
+    }
 }

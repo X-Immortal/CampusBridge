@@ -15,6 +15,12 @@ import com.campusbridge.service.PostService;
 import com.campusbridge.service.ReplyService;
 import com.campusbridge.security.UserPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
@@ -36,13 +42,31 @@ public class PostController {
     private final PostService postService;
     private final ReplyService replyService;
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<PostView> createPost(
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CreatePostRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(postService.createPost(currentUserId, request));
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<PostView> createPostWithImages(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestPart("data") CreatePostRequest request,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        return ApiResponse.success(postService.createPost(
+                principal.getUserId(), request, files == null ? List.of() : files));
+    }
+
+    @GetMapping("/{postId}/images/{fileId}")
+    public ResponseEntity<Resource> readImage(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long postId,
+            @PathVariable Long fileId) {
+        return postService.readImage(postId, fileId, principal == null ? null : principal.getUserId()).toResponse();
     }
 
     @GetMapping

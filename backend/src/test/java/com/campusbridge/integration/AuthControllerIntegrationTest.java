@@ -167,7 +167,7 @@ class AuthControllerIntegrationTest {
     @Test
     void missingUploadPartReturnsValidationError() throws Exception {
         stubUser("USER", 1);
-        mockMvc.perform(multipart("/api/v1/attachments")
+        mockMvc.perform(multipart("/api/v1/users/me/avatar")
                         .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"));

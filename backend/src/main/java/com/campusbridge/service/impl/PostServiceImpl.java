@@ -11,30 +11,29 @@ import com.campusbridge.dto.view.MyReplyPostView;
 import com.campusbridge.dto.view.PostDetailView;
 import com.campusbridge.dto.view.PostView;
 import com.campusbridge.dto.view.ReplyView;
-import com.campusbridge.entity.Attachment;
 import com.campusbridge.entity.Post;
 import com.campusbridge.entity.PostInteraction;
-import com.campusbridge.enums.AttachmentOwnerType;
-import com.campusbridge.enums.AttachmentStatus;
 import com.campusbridge.enums.PostCategory;
 import com.campusbridge.enums.PostInteractionType;
 import com.campusbridge.enums.PostStatus;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.PostInteractionMapper;
 import com.campusbridge.mapper.PostMapper;
 import com.campusbridge.mapper.ReplyMapper;
 import com.campusbridge.service.ContentModerationService;
 import com.campusbridge.service.PostService;
+import com.campusbridge.file.FileContent;
+import com.campusbridge.file.FilePurpose;
+import com.campusbridge.file.FileService;
+import com.campusbridge.mapper.PostFileMapper;
+import org.springframework.web.multipart.MultipartFile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Transactional
@@ -49,11 +48,20 @@ public class PostServiceImpl implements PostService {
     private final PostMapper postMapper;
     private final ReplyMapper replyMapper;
     private final PostInteractionMapper postInteractionMapper;
-    private final AttachmentMapper attachmentMapper;
+    private final FileService fileService;
+    private final PostFileMapper postFileMapper;
     private final ContentModerationService contentModerationService;
 
     @Override
     public PostView createPost(Long userId, CreatePostRequest request) {
+        return createPost(userId, request, List.of());
+    }
+
+    @Override
+    public PostView createPost(Long userId, CreatePostRequest request, List<MultipartFile> files) {
+        if (files.size() > MAX_ATTACHMENT_COUNT) {
+            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "最多提交 9 张图片");
+        }
         contentModerationService.assertPostPublishAllowed(userId, request);
 
         LocalDateTime now = LocalDateTime.now();
@@ -73,7 +81,12 @@ public class PostServiceImpl implements PostService {
             throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR,
                     "Failed to create post");
         }
-        bindAttachments(userId, post.getId(), request.getAttachmentIds());
+        for (int i = 0; i < files.size(); i++) {
+            Long fileId = fileService.save(userId, FilePurpose.POST, files.get(i)).getId();
+            if (postFileMapper.insert(post.getId(), fileId, i) != 1) {
+                throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to save post image reference");
+            }
+        }
         return PostView.from(post);
     }
 
@@ -150,7 +163,8 @@ public class PostServiceImpl implements PostService {
         }
         return new PostDetailView(
                 post, replies, likedByCurrentUser, markedByCurrentUser,
-                post.getAcceptedReplyId(), attachmentMapper.selectByOwner(AttachmentOwnerType.POST, postId));
+                post.getAcceptedReplyId(), postFileMapper.selectFileIds(postId).stream()
+                        .map(id -> fileService.view(id, imageUrl(postId, id))).toList());
     }
 
     @Override
@@ -193,45 +207,21 @@ public class PostServiceImpl implements PostService {
         postMapper.markDeletedById(postId);
     }
 
-    private void bindAttachments(
-            Long userId, Long postId, List<Long> attachmentIds) {
-        if (attachmentIds == null || attachmentIds.isEmpty()) {
-            return;
+    @Override
+    public FileContent readImage(Long postId, Long fileId, Long currentUserId) {
+        Post post = requirePostExists(postId);
+        if (post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED
+                && !post.getAuthorId().equals(currentUserId)) {
+            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
         }
-        if (attachmentIds.size() > MAX_ATTACHMENT_COUNT) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "attachmentIds exceeds limit");
+        if (!postFileMapper.selectFileIds(postId).contains(fileId)) {
+            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
         }
-
-        Set<Long> uniqueIds = new HashSet<>(attachmentIds);
-        if (uniqueIds.size() != attachmentIds.size() || uniqueIds.contains(null)) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "attachmentIds must be unique and non-null");
-        }
-
-        for (Long attachmentId : attachmentIds) {
-            Attachment attachment = attachmentMapper.selectById(attachmentId);
-            validateAttachmentOwnership(attachment, userId);
-            if (attachmentMapper.bindTemporaryToOwner(attachmentId, userId, AttachmentOwnerType.POST, postId) != 1) {
-                throw new BusinessException(
-                        ErrorCode.COMMON_999_INTERNAL_ERROR,
-                        "Failed to bind post attachment");
-            }
-        }
+        return fileService.read(fileId);
     }
 
-    private void validateAttachmentOwnership(Attachment attachment, Long userId) {
-        if (attachment == null
-                || !userId.equals(attachment.getUploaderId())
-                || attachment.getOwnerType() != AttachmentOwnerType.POST
-                || attachment.getOwnerId() != null
-                || attachment.getStatus() != AttachmentStatus.TEMPORARY) {
-            throw new BusinessException(
-                    ErrorCode.FILE_004_INVALID_ATTACHMENT,
-                    "Post attachment is unavailable");
-        }
+    private String imageUrl(Long postId, Long fileId) {
+        return "/api/v1/posts/" + postId + "/images/" + fileId;
     }
 
     private Post requirePostExists(Long postId) {

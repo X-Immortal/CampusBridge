@@ -1,16 +1,14 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.common.GlobalExceptionHandler;
-import com.campusbridge.controller.AttachmentController;
 import com.campusbridge.controller.VerificationController;
 import com.campusbridge.entity.CampusVerification;
 import com.campusbridge.enums.VerificationStatus;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.CampusVerificationMapper;
-import com.campusbridge.service.impl.AttachmentServiceImpl;
+import com.campusbridge.mapper.UserMapper;
+import com.campusbridge.file.FileService;
 import com.campusbridge.service.impl.EmailVerificationCodeSender;
 import com.campusbridge.service.impl.VerificationServiceImpl;
-import com.campusbridge.utils.AliOSSUtils;
 import com.campusbridge.entity.User;
 import com.campusbridge.enums.UserRole;
 import com.campusbridge.security.UserPrincipal;
@@ -21,7 +19,6 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -30,7 +27,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -41,17 +37,13 @@ class TypedResponseErrorIntegrationTest {
              "school":"Campus","campusEmail":"student@campus.edu.cn"}
             """;
     private CampusVerificationMapper verifications;
-    private AttachmentMapper attachments;
     private EmailVerificationCodeSender sender;
-    private AliOSSUtils oss;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         verifications = mock(CampusVerificationMapper.class);
-        attachments = mock(AttachmentMapper.class);
         sender = mock(EmailVerificationCodeSender.class);
-        oss = mock(AliOSSUtils.class);
         User user = new User();
         user.setId(7L);
         user.setRole(UserRole.USER);
@@ -60,13 +52,12 @@ class TypedResponseErrorIntegrationTest {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
 
-        VerificationServiceImpl verificationService = new VerificationServiceImpl(verifications, sender);
+        VerificationServiceImpl verificationService = new VerificationServiceImpl(
+                verifications, sender, mock(UserMapper.class), mock(FileService.class));
         ReflectionTestUtils.setField(verificationService, "emailCodeSecret", "test-only-secret");
         VerificationController verificationController = new VerificationController(verificationService);
 
-        AttachmentServiceImpl attachmentService = new AttachmentServiceImpl(attachments, oss);
-        AttachmentController attachmentController = new AttachmentController(attachmentService);
-        mvc = MockMvcBuilders.standaloneSetup(verificationController, attachmentController)
+        mvc = MockMvcBuilders.standaloneSetup(verificationController)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
@@ -123,23 +114,6 @@ class TypedResponseErrorIntegrationTest {
                 .andExpect(jsonPath("$.data.evidenceUrl").doesNotExist());
     }
 
-    @Test
-    void nonImageUploadReturns400InsteadOfCreated() throws Exception {
-        mvc.perform(multipart("/api/v1/attachments")
-                        .file(new MockMultipartFile("file", "proof.pdf", "application/pdf", new byte[]{1})))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("FILE_002_UNSUPPORTED_TYPE"));
-    }
-
-    @Test
-    void metadataSaveFailureIsNotMisreportedAsUploadFailure() throws Exception {
-        when(oss.upload(any())).thenReturn("https://example.test/card.png");
-        when(attachments.insert(any(com.campusbridge.entity.Attachment.class))).thenReturn(0);
-        mvc.perform(multipart("/api/v1/attachments")
-                        .file(new MockMultipartFile("file", "card.png", "image/png", new byte[]{1})))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.code").value("ATTACH_005_SAVE_FAILED"));
-    }
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();

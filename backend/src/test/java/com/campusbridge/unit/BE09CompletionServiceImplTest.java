@@ -4,20 +4,21 @@ import com.campusbridge.enums.TaskHistoryEventType;
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
 import com.campusbridge.dto.request.SubmitCompletionRequest;
-import com.campusbridge.entity.Attachment;
 import com.campusbridge.entity.CompletionProof;
 import com.campusbridge.entity.Task;
-import com.campusbridge.enums.AttachmentOwnerType;
-import com.campusbridge.enums.AttachmentStatus;
 import com.campusbridge.enums.RewardType;
 import com.campusbridge.enums.TaskStatus;
-import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.CompletionProofMapper;
 import com.campusbridge.mapper.TaskMapper;
 import com.campusbridge.service.CreditService;
 import com.campusbridge.service.TaskNotificationService;
 import com.campusbridge.service.TaskHistoryService;
 import com.campusbridge.service.impl.CompletionServiceImpl;
+import com.campusbridge.file.FileService;
+import com.campusbridge.file.FilePurpose;
+import com.campusbridge.file.StoredFile;
+import com.campusbridge.mapper.CompletionProofFileMapper;
+import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +46,10 @@ class BE09CompletionServiceImplTest {
     private CompletionProofMapper completionProofMapper;
 
     @Mock
-    private AttachmentMapper attachmentMapper;
+    private FileService fileService;
+
+    @Mock
+    private CompletionProofFileMapper proofFiles;
 
     @Mock
     private TaskMapper taskMapper;
@@ -65,7 +69,8 @@ class BE09CompletionServiceImplTest {
     void setUp() {
         completionService = new CompletionServiceImpl(
                 completionProofMapper,
-                attachmentMapper,
+                fileService,
+                proofFiles,
                 taskMapper,
                 taskHistoryService,
                 creditService,
@@ -120,31 +125,39 @@ class BE09CompletionServiceImplTest {
     }
 
     @Test
-    void submitProofBindsOwnedTemporaryAttachments() {
+    void submitProofSavesImageReferenceBeforeStateTransition() {
         Task task = task(TASK_ID, REQUESTER_ID, PROVIDER_ID, "IN_PROGRESS", "POINTS", 20);
-        Attachment attachment = new Attachment();
-        attachment.setId(30L);
-        attachment.setUploaderId(PROVIDER_ID);
-        attachment.setOwnerType(AttachmentOwnerType.COMPLETION_PROOF);
-        attachment.setStatus(AttachmentStatus.TEMPORARY);
+        StoredFile stored = org.mockito.Mockito.mock(StoredFile.class);
+        when(stored.getId()).thenReturn(30L);
+        MockMultipartFile image = new MockMultipartFile("files", "proof.png", "image/png", new byte[]{1});
         when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(task);
         when(completionProofMapper.insert(any(CompletionProof.class))).thenAnswer(invocation -> {
             CompletionProof proof = invocation.getArgument(0);
             proof.setId(40L);
             return 1;
         });
-        when(attachmentMapper.selectById(30L)).thenReturn(attachment);
-        when(attachmentMapper.bindTemporaryToOwner(30L, PROVIDER_ID, AttachmentOwnerType.COMPLETION_PROOF,
-                40L)).thenReturn(1);
+        when(fileService.save(PROVIDER_ID, FilePurpose.COMPLETION_PROOF, image)).thenReturn(stored);
+        when(proofFiles.insert(40L, 30L, 0)).thenReturn(1);
         when(taskMapper.updateStatusById(
-                eq(TASK_ID), eq(TaskStatus.IN_PROGRESS), eq(TaskStatus.PENDING_CONFIRMATION), any()))
-                .thenReturn(1);
-        SubmitCompletionRequest request = submitRequest("已完成并附图");
-        request.setAttachmentIds(List.of(30L));
+                eq(TASK_ID), eq(TaskStatus.IN_PROGRESS), eq(TaskStatus.PENDING_CONFIRMATION), any())).thenReturn(1);
 
-        completionService.submitCompletionProof(PROVIDER_ID, TASK_ID, request);
+        completionService.submitCompletionProof(PROVIDER_ID, TASK_ID, submitRequest("已完成并附图"), List.of(image));
 
-        verify(attachmentMapper).bindTemporaryToOwner(30L, PROVIDER_ID, AttachmentOwnerType.COMPLETION_PROOF, 40L);
+        verify(proofFiles).insert(40L, 30L, 0);
+    }
+
+    @Test
+    void proofImageRejectsThirdPartyAndAnotherTasksProof() {
+        when(taskMapper.selectById(TASK_ID))
+                .thenReturn(task(TASK_ID, REQUESTER_ID, PROVIDER_ID, "IN_PROGRESS", "POINTS", 20));
+        assertThatThrownBy(() -> completionService.readImage(999L, TASK_ID, 40L, 30L))
+                .isInstanceOf(BusinessException.class);
+        CompletionProof proof = new CompletionProof();
+        proof.setTaskId(999L);
+        when(completionProofMapper.selectById(40L)).thenReturn(proof);
+        assertThatThrownBy(() -> completionService.readImage(REQUESTER_ID, TASK_ID, 40L, 30L))
+                .isInstanceOf(BusinessException.class);
+        org.mockito.Mockito.verifyNoInteractions(fileService);
     }
 
     // ---- confirmCompletion ----

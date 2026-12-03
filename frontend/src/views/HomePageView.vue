@@ -1,4 +1,5 @@
 <script setup>
+import BusinessImage from '../components/BusinessImage.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -568,21 +569,13 @@ onMounted(async () => {
           >
             <h3>图片</h3>
             <div class="detail-image-grid">
-              <a
+              <BusinessImage
                 v-for="(att, idx) in postModalData.attachments"
                 :key="att.id || idx"
-                :href="att.fileUrl || att.url"
-                target="_blank"
-                rel="noreferrer"
-                class="detail-image-grid__link"
-              >
-                <img
-                  :src="att.fileUrl || att.url"
-                  :alt="att.fileName || `图片 ${idx + 1}`"
-                  class="detail-image-grid__img"
-                  loading="lazy"
-                >
-              </a>
+                :src="att.fileUrl || att.url"
+                :alt="att.fileName || '帖子图片'"
+                :require-auth="false"
+              />
             </div>
           </section>
 

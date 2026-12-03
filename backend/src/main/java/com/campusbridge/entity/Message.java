@@ -21,6 +21,8 @@ public class Message {
     private Long senderId;
     private MessageType type;
     private String content;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long fileId;
     private LocalDateTime readAt;
     private LocalDateTime createdAt;
 }

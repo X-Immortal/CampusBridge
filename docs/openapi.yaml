@@ -764,75 +764,6 @@ paths:
       - bearerAuth: []
       tags:
       - admin-moderation-controller
-  /api/v1/attachments:
-    post:
-      operationId: uploadAttachment
-      parameters:
-      - in: header
-        name: X-User-Id
-        required: false
-        schema:
-          type: integer
-          format: int64
-      - in: header
-        name: X-Expected-Owner-Type
-        required: false
-        schema:
-          type: string
-          enum:
-          - POST
-          - REPLY
-          - TASK
-          - COMPLETION_PROOF
-          - MESSAGE
-          - REPORT
-          - VERIFICATION
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                file:
-                  type: string
-                  format: binary
-              required:
-              - file
-      responses:
-        "201":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseAttachment"
-          description: Created
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-        "502":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-      security:
-      - bearerAuth: []
-      tags:
-      - attachment-controller
   /api/v1/auth/login:
     post:
       operationId: login
@@ -1259,7 +1190,7 @@ paths:
       tags:
       - conversation-controller
     post:
-      operationId: sendMessage
+      operationId: sendImageMessage
       parameters:
       - in: path
         name: conversationId
@@ -1272,6 +1203,19 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SendMessageRequest"
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/SendMessageRequest"
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
         required: true
       responses:
         "201":
@@ -1280,6 +1224,40 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseMessage"
           description: Created
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - conversation-controller
+  /api/v1/conversations/{conversationId}/messages/{messageId}/image:
+    get:
+      operationId: readMessageImage
+      parameters:
+      - in: path
+        name: conversationId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: messageId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+          description: OK
         "401":
           content:
             application/json:
@@ -1544,12 +1522,25 @@ paths:
       tags:
       - post-controller
     post:
-      operationId: createPost
+      operationId: createPostWithImages
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/CreatePostRequest"
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/CreatePostRequest"
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
         required: true
       responses:
         "201":
@@ -1713,6 +1704,40 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponsePostView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - post-controller
+  /api/v1/posts/{postId}/images/{fileId}:
+    get:
+      operationId: readImage_1
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: fileId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
           description: OK
         "401":
           content:
@@ -2290,7 +2315,7 @@ paths:
       - task-application-controller
   /api/v1/tasks/{taskId}/completion:
     post:
-      operationId: submitCompletion
+      operationId: submitCompletionWithImages
       parameters:
       - in: path
         name: taskId
@@ -2303,6 +2328,19 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SubmitCompletionRequest"
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/SubmitCompletionRequest"
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
         required: true
       responses:
         "200":
@@ -2403,6 +2441,46 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - task-controller
+  /api/v1/tasks/{taskId}/completion/{proofId}/images/{fileId}:
+    get:
+      operationId: readCompletionImage
+      parameters:
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: proofId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: fileId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
           description: OK
         "401":
           content:
@@ -2652,13 +2730,15 @@ paths:
       operationId: uploadAvatar
       requestBody:
         content:
-          application/json:
+          multipart/form-data:
             schema:
               type: object
               properties:
                 file:
-                  type: string
-                  format: binary
+                  type: array
+                  items:
+                    type: string
+                    format: binary
               required:
               - file
       responses:
@@ -2712,6 +2792,34 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseUserProfileView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - user-controller
+  /api/v1/users/{userId}/avatar:
+    get:
+      operationId: readAvatar
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
           description: OK
         "401":
           content:
@@ -2788,12 +2896,25 @@ paths:
       tags:
       - verification-controller
     post:
-      operationId: submitVerification
+      operationId: submitVerificationImage
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/CreateVerificationRequest"
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/CreateVerificationRequest"
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
         required: true
       responses:
         "202":
@@ -2980,6 +3101,34 @@ paths:
       - bearerAuth: []
       tags:
       - verification-controller
+  /api/v1/verifications/{verificationId}/image:
+    get:
+      operationId: readImage
+      parameters:
+      - in: path
+        name: verificationId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - verification-controller
 components:
   schemas:
     AcceptedReplyView:
@@ -2998,17 +3147,6 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/AcceptedReplyView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseAttachment:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/Attachment"
         message:
           type: string
         meta:
@@ -3623,46 +3761,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    Attachment:
-      type: object
-      properties:
-        contentType:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        fileName:
-          type: string
-        fileUrl:
-          type: string
-        id:
-          type: integer
-          format: int64
-        ownerId:
-          type: integer
-          format: int64
-        ownerType:
-          type: string
-          enum:
-          - POST
-          - REPLY
-          - TASK
-          - COMPLETION_PROOF
-          - MESSAGE
-          - REPORT
-          - VERIFICATION
-        size:
-          type: integer
-          format: int64
-        status:
-          type: string
-          enum:
-          - TEMPORARY
-          - BOUND
-          - DELETED
-        uploaderId:
-          type: integer
-          format: int64
     AvatarView:
       type: object
       properties:
@@ -3888,11 +3986,6 @@ components:
     CreatePostRequest:
       type: object
       properties:
-        attachmentIds:
-          type: array
-          items:
-            type: integer
-            format: int64
         category:
           type: string
           enum:
@@ -3983,13 +4076,6 @@ components:
       properties:
         allowOfflineContact:
           type: boolean
-        attachmentIds:
-          type: array
-          items:
-            type: integer
-            format: int64
-          maxItems: 0
-          minItems: 0
         campus:
           type: string
           maxLength: 50
@@ -4074,8 +4160,6 @@ components:
         campusEmail:
           type: string
         department:
-          type: string
-        evidenceUrl:
           type: string
         method:
           type: string
@@ -4220,6 +4304,21 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    FileView:
+      type: object
+      properties:
+        contentType:
+          type: string
+        fileName:
+          type: string
+        fileUrl:
+          type: string
+        id:
+          type: integer
+          format: int64
+        size:
+          type: integer
+          format: int64
     HomePostView:
       type: object
       properties:
@@ -4465,8 +4564,8 @@ components:
           format: int64
         readAt:
           type:
-          - string
           - "null"
+          - string
           format: date-time
         relatedId:
           type: integer
@@ -4651,7 +4750,7 @@ components:
         attachments:
           type: array
           items:
-            $ref: "#/components/schemas/Attachment"
+            $ref: "#/components/schemas/FileView"
         likedByCurrentUser:
           type: boolean
         markedByCurrentUser:
@@ -4916,13 +5015,6 @@ components:
       properties:
         allowOfflineContact:
           type: boolean
-        attachmentIds:
-          type: array
-          items:
-            type: integer
-            format: int64
-          maxItems: 0
-          minItems: 0
         campus:
           type: string
           maxLength: 50
@@ -4989,36 +5081,20 @@ components:
     SendMessageRequest:
       type: object
       properties:
-        attachmentIds:
-          type: array
-          items:
-            type: integer
-            format: int64
-          maxItems: 9
-          minItems: 0
         content:
           type: string
           maxLength: 2000
           minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
         type:
           type: string
           enum:
           - TEXT
           - IMAGE
       required:
-      - content
       - type
     SubmitCompletionRequest:
       type: object
       properties:
-        attachmentIds:
-          type: array
-          items:
-            type: integer
-            format: int64
-          maxItems: 9
-          minItems: 0
         description:
           type: string
           maxLength: 1000
@@ -5187,7 +5263,7 @@ components:
         attachments:
           type: array
           items:
-            $ref: "#/components/schemas/Attachment"
+            $ref: "#/components/schemas/FileView"
         completionProof:
           $ref: "#/components/schemas/CompletionProof"
         history:
@@ -5251,8 +5327,8 @@ components:
           format: int64
         note:
           type:
-          - string
           - "null"
+          - string
           maxLength: 300
         operatorId:
           type: integer
@@ -5463,16 +5539,16 @@ components:
           type: boolean
         rewardAmount:
           type:
-          - integer
           - "null"
+          - integer
           format: int32
           description: 正整数；传 null 或省略时清除原金额
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
           type:
-          - string
           - "null"
+          - string
           description: 传 null 或省略时清除原奖励说明
           maxLength: 200
           minLength: 0
@@ -5500,10 +5576,6 @@ components:
     UpdateUserProfileRequest:
       type: object
       properties:
-        avatarUrl:
-          type: string
-          maxLength: 500
-          minLength: 0
         bio:
           type: string
           maxLength: 500

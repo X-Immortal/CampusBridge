@@ -59,6 +59,19 @@ class FileServiceTest {
     }
 
     @Test
+    void decodesActualWebpContent() throws Exception {
+        byte[] bytes;
+        try (var input = getClass().getResourceAsStream("/files/pixel.webp")) {
+            bytes = input.readAllBytes();
+        }
+        StoredFile saved = transaction.execute(status -> service.save(1L, FilePurpose.POST,
+                new MockMultipartFile("files", "pixel.webp", "image/webp", bytes)));
+        assertEquals("image/webp", saved.getContentType());
+        assertEquals(38, saved.getSize());
+        assertEquals(1, fileCount());
+    }
+
+    @Test
     void outerRollbackRemovesAllNewFiles() {
         assertThrows(IllegalStateException.class, () -> transaction.executeWithoutResult(status -> {
             service.save(1L, FilePurpose.POST, image("png"));

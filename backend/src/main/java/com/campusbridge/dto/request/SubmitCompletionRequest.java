@@ -7,7 +7,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -18,6 +17,4 @@ public class SubmitCompletionRequest {
     @Size(max = 1000, message = "description is too long")
     public String description;
 
-    @Size(max = 9, message = "attachmentIds exceeds limit")
-    public List<Long> attachmentIds;
 }

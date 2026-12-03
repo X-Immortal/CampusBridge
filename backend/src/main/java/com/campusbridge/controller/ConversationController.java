@@ -11,6 +11,12 @@ import com.campusbridge.entity.Message;
 import com.campusbridge.service.ConversationService;
 import com.campusbridge.security.UserPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
@@ -58,7 +64,7 @@ public class ConversationController {
                 conversationService.listMessages(currentUserId, conversationId, page, size));
     }
 
-    @PostMapping("/{conversationId}/messages")
+    @PostMapping(value = "/{conversationId}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Message> sendMessage(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -67,6 +73,25 @@ public class ConversationController {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(
                 conversationService.sendMessage(currentUserId, conversationId, request));
+    }
+
+    @PostMapping(value = "/{conversationId}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<Message> sendImageMessage(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long conversationId,
+            @Valid @RequestPart("data") SendMessageRequest request,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        return ApiResponse.success(conversationService.sendMessage(
+                principal.getUserId(), conversationId, request, files == null ? List.of() : files));
+    }
+
+    @GetMapping("/{conversationId}/messages/{messageId}/image")
+    public ResponseEntity<Resource> readMessageImage(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long conversationId,
+            @PathVariable Long messageId) {
+        return conversationService.readImage(principal.getUserId(), conversationId, messageId).toResponse();
     }
 
     @PostMapping("/read-all")

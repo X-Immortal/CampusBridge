@@ -41,6 +41,7 @@ import { useTheme } from '../composables/useTheme'
 import { useToast } from '../composables/useToast'
 import { optionLabel, STATUS_OPTIONS, VERIFICATION_METHODS } from '../constants'
 import api from '../services/api'
+import { imagePreview, validateImage } from '../services/imageFiles'
 import { useAuth } from '../stores/auth'
 
 const route = useRoute()
@@ -71,7 +72,8 @@ const verificationForm = reactive({
   school: '',
   department: '',
   campusEmail: '',
-  evidenceUrl: ''
+  evidenceFile: null,
+  evidencePreview: ''
 })
 
 const showAccountModal = ref(false)
@@ -79,6 +81,7 @@ const profileEditing = ref(false)
 const profileSubmitting = ref(false)
 const profileErrors = reactive({})
 const avatarUploading = ref(false)
+const avatarRevision = ref(0)
 const avatarFileInput = ref(null)
 const verificationEvidenceFileInput = ref(null)
 const verificationEvidenceUploading = ref(false)
@@ -306,8 +309,8 @@ const verificationEvidenceLabel = computed(() =>
 
 const verificationEvidenceHint = computed(() =>
   verificationForm.method === 'MANUAL_REVIEW'
-    ? '上传能够证明校园身份的照片，管理员会人工审核。'
-    : '上传清晰的学生证照片，系统会尝试自动识别并提交审核。'
+    ? '选择能够证明校园身份的照片，随资料提交后由管理员审核。'
+    : '选择清晰的学生证照片，随资料提交后由管理员审核。'
 )
 
 function formatDate(value) {
@@ -402,7 +405,6 @@ function validateProfileForm() {
       campus: profileForm.campus.trim(),
       college: profileForm.college.trim(),
       contactInfo: profileForm.contactInfo.trim(),
-      avatarUrl: profileForm.avatarUrl.trim(),
       interestTags: interestTagsPayload,
       skillTags: skillTagsPayload
     }
@@ -440,23 +442,23 @@ async function handleAvatarFileChange(event) {
 
   avatarUploading.value = true
   try {
+    validateImage(file)
     const result = await api.uploadAvatar(file)
     const url = typeof result === 'string' ? result : result?.avatarUrl
     if (url) {
-      profileForm.avatarUrl = url
+      const displayUrl = `${url}${url.includes('?') ? '&' : '?'}v=${++avatarRevision.value}`
+      profileForm.avatarUrl = displayUrl
       avatarLoadFailed.value = false
       if (state.profile) {
-        state.profile.avatarUrl = url
+        state.profile.avatarUrl = displayUrl
       }
+      event.target.value = ''
       showToast('头像已上传并更新。')
     }
   } catch (error) {
     showToast(error.message || '头像上传失败，请稍后重试。', { type: 'danger' })
   } finally {
     avatarUploading.value = false
-    if (avatarFileInput.value) {
-      avatarFileInput.value.value = ''
-    }
   }
 }
 
@@ -470,20 +472,13 @@ async function handleVerificationEvidenceFileChange(event) {
 
   verificationEvidenceUploading.value = true
   try {
-    const result = await api.uploadAttachment({
-      file,
-      expectedOwnerType: 'VERIFICATION'
-    })
-    const url = result?.fileUrl || result?.url
-    if (!url) {
-      throw new Error('上传成功但未返回材料地址。')
-    }
-    verificationForm.evidenceUrl = url
+    const preview = await imagePreview(file)
+    verificationForm.evidenceFile = file
+    verificationForm.evidencePreview = preview
     verificationEvidenceFileName.value = file.name
-    showToast('认证材料照片已上传。')
   } catch (error) {
     const detail = error.code ? ` [${error.code}]` : ''
-    showToast((error.message || '认证材料上传失败，请稍后重试。') + detail, { type: 'danger' })
+    showToast((error.message || '认证材料读取失败，请重新选择。') + detail, { type: 'danger' })
   } finally {
     verificationEvidenceUploading.value = false
     if (verificationEvidenceFileInput.value) {
@@ -542,8 +537,8 @@ async function handleRefresh() {
 }
 
 async function handleSubmitVerification() {
-  if (requiresVerificationEvidence.value && !verificationForm.evidenceUrl) {
-    showToast(`请先上传${verificationEvidenceLabel.value}。`, { type: 'danger' })
+  if (requiresVerificationEvidence.value && !verificationForm.evidenceFile) {
+    showToast(`请先选择${verificationEvidenceLabel.value}。`, { type: 'danger' })
     return
   }
   if (isEmailVerificationMethod.value && !isValidEmail(verificationForm.campusEmail)) {
@@ -559,13 +554,15 @@ async function handleSubmitVerification() {
       studentNumber: verificationForm.studentNumber,
       school: verificationForm.school,
       department: verificationForm.department,
-      campusEmail: verificationForm.campusEmail,
-      evidenceUrl: verificationForm.evidenceUrl
-    })
+      campusEmail: verificationForm.campusEmail
+    }, requiresVerificationEvidence.value ? [verificationForm.evidenceFile] : [])
     if (isEmailVerificationMethod.value) {
       showToast(formatEmailCodeFeedback(result))
     } else {
       await refreshSession()
+      verificationForm.evidenceFile = null
+      verificationForm.evidencePreview = ''
+      verificationEvidenceFileName.value = ''
       showToast('校内认证资料已提交，等待平台审核。')
     }
   } catch (error) {
@@ -612,7 +609,8 @@ async function handleCancelVerification() {
   try {
     await cancelCurrentVerification()
     emailVerificationCode.value = ''
-    verificationForm.evidenceUrl = ''
+    verificationForm.evidenceFile = null
+    verificationForm.evidencePreview = ''
     verificationEvidenceFileName.value = ''
     showToast('已撤回本次校园认证，你可以重新填写资料。')
   } catch (error) {
@@ -637,7 +635,8 @@ watch(avatarPreviewUrl, () => {
 watch(
   () => verificationForm.method,
   () => {
-    verificationForm.evidenceUrl = ''
+    verificationForm.evidenceFile = null
+    verificationForm.evidencePreview = ''
     verificationEvidenceFileName.value = ''
     emailVerificationCode.value = ''
   }
@@ -1325,7 +1324,7 @@ onMounted(async () => {
                 >
                 <div
                   class="evidence-upload-box"
-                  :class="{ 'evidence-upload-box--empty': requiresVerificationEvidence && !verificationForm.evidenceUrl }"
+                  :class="{ 'evidence-upload-box--empty': requiresVerificationEvidence && !verificationForm.evidenceFile }"
                 >
                   <button
                     class="ghost-action upload-evidence-button"
@@ -1344,27 +1343,27 @@ onMounted(async () => {
                       :size="17"
                       aria-hidden="true"
                     />
-                    {{ verificationEvidenceUploading ? '上传中' : '上传照片' }}
+                    {{ verificationEvidenceUploading ? '读取中' : '选择照片' }}
                   </button>
                   <div>
-                    <strong>{{ verificationEvidenceFileName || '尚未上传照片' }}</strong>
+                    <strong>{{ verificationEvidenceFileName || '尚未选择照片' }}</strong>
                     <small>{{ verificationEvidenceHint }}</small>
                   </div>
                 </div>
                 <p
-                  v-if="requiresVerificationEvidence && !verificationForm.evidenceUrl"
+                  v-if="requiresVerificationEvidence && !verificationForm.evidenceFile"
                   class="evidence-required-hint"
                 >
-                  请先上传{{ verificationEvidenceLabel }}，否则无法提交认证。
+                  请先选择{{ verificationEvidenceLabel }}，否则无法提交认证。
                 </p>
                 <a
-                  v-if="verificationForm.evidenceUrl"
+                  v-if="verificationForm.evidenceFile"
                   class="evidence-link"
-                  :href="verificationForm.evidenceUrl"
+                  :href="verificationForm.evidencePreview"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  查看已上传照片
+                  预览待提交照片
                 </a>
               </div>
 

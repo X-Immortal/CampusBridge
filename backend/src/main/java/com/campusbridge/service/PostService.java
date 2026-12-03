@@ -9,8 +9,16 @@ import com.campusbridge.dto.view.PostView;
 import com.campusbridge.enums.PostCategory;
 import com.campusbridge.enums.PostStatus;
 
+import com.campusbridge.file.FileContent;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
+
 public interface PostService {
     PostView createPost(Long userId, CreatePostRequest request);
+
+    PostView createPost(Long userId, CreatePostRequest request, List<MultipartFile> files);
+
+    FileContent readImage(Long postId, Long fileId, Long currentUserId);
 
     PagedResult<PostView> listPosts(
             String keyword, PostCategory category, PostStatus status, Integer page, Integer size);

@@ -134,8 +134,8 @@ async function refreshSession() {
   }
 }
 
-async function submitVerification(payload) {
-  const result = await api.submitVerification(payload)
+async function submitVerification(payload, files = []) {
+  const result = await api.submitVerification(payload, files)
   authState.verification = result
   persistAuth()
   return result

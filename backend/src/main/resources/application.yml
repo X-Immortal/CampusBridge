@@ -35,13 +35,6 @@ mybatis-plus:
       insert-strategy: always
       update-strategy: always
 
-# Aliyun OSS
-aliyun:
-  oss:
-    endpoint: ${ALIYUN_OSS_ENDPOINT:https://oss-cn-beijing.aliyuncs.com}
-    bucketName: ${ALIYUN_OSS_BUCKET:campusbridge}
-    region: ${ALIYUN_OSS_REGION:cn-beijing}
-
 # JWT
 jwt:
   secret: ${JWT_SECRET}

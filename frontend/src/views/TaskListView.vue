@@ -1,4 +1,6 @@
 <script setup>
+import { imagePreview } from '../services/imageFiles'
+import BusinessImage from '../components/BusinessImage.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -362,7 +364,6 @@ const proofAttachmentItems = computed(() =>
       taskDetail.value?.attachments ||
       completionProof.value?.attachmentUrls ||
       completionProof.value?.fileUrls ||
-      completionProof.value?.attachmentIds ||
       []
   )
 )
@@ -1080,12 +1081,6 @@ function normalizeProofAttachments(value = []) {
     .filter(Boolean)
 }
 
-function completionAttachmentIds() {
-  return completionAttachments.value
-    .map((item) => Number(item.id ?? item.attachmentId))
-    .filter((id) => Number.isInteger(id) && id > 0)
-}
-
 function buildCompletionStageItems(status) {
   const stageIndex = {
     ACCEPTED: 0,
@@ -1715,61 +1710,23 @@ function removeCompletionAttachment(index) {
   clearCompletionError('attachments')
 }
 
-function readFileAsDataUri(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result || ''))
-    reader.onerror = () => reject(new Error('图片读取失败，请重新选择。'))
-    reader.readAsDataURL(file)
-  })
-}
-
 async function handleCompletionFiles(event) {
   const files = Array.from(event.target.files || [])
   if (!files.length) return
-
   clearCompletionError('attachments')
-  const remaining = 9 - completionAttachments.value.length
-  const selectedFiles = files.slice(0, Math.max(remaining, 0))
-
-  if (files.length > remaining) {
-    setCompletionError('attachments', '完成凭证最多提交 9 个附件，超出的图片没有加入。')
+  if (completionAttachments.value.length + files.length > 9) {
+    setCompletionError('attachments', '完成凭证最多提交 9 张图片。')
+    event.target.value = ''
+    return
   }
-
-  const nextAttachments = [...completionAttachments.value]
   completionUploading.value = true
   try {
-    for (const file of selectedFiles) {
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-        setCompletionError('attachments', '请选择 PNG、JPEG 或 WebP 图片。')
-        continue
-      }
-      if (file.size > 4 * 1024 * 1024) {
-        setCompletionError('attachments', '单张图片请控制在 4MB 以内，避免提交失败。')
-        continue
-      }
-
-      try {
-        const previewUrl = await readFileAsDataUri(file)
-        const uploaded = await api.uploadAttachment({
-          file,
-          expectedOwnerType: 'COMPLETION_PROOF'
-        })
-        const normalized = normalizeAttachmentItem(
-          {
-            ...uploaded,
-            previewUrl,
-            name: uploaded?.fileName || file.name
-          },
-          nextAttachments.length
-        )
-        if (normalized) nextAttachments.push(normalized)
-      } catch (error) {
-        setCompletionError('attachments', error.message || `${file.name || '附件'} 上传失败，请稍后重试。`)
-      }
-    }
-
-    completionAttachments.value = nextAttachments
+    const selected = await Promise.all(files.map(async file => ({
+      file, name: file.name, previewUrl: await imagePreview(file)
+    })))
+    completionAttachments.value.push(...selected)
+  } catch (error) {
+    setCompletionError('attachments', error.message || '图片读取失败，请重新选择。')
   } finally {
     completionUploading.value = false
     event.target.value = ''
@@ -1792,9 +1749,6 @@ function validateCompletionForm() {
     setCompletionError('attachments', '完成凭证最多提交 9 个附件。')
   }
 
-  if (completionAttachments.value.length && completionAttachmentIds().length !== completionAttachments.value.length) {
-    setCompletionError('attachments', '只有上传成功并生成附件 ID 的凭证才能提交。')
-  }
 
   return !Object.keys(completionErrors).length
 }
@@ -1823,11 +1777,9 @@ async function submitCompletionProof() {
 
   completionSubmitting.value = true
   try {
-    const attachmentIds = completionAttachmentIds()
     await api.submitTaskCompletion(detailTask.value.id, {
-      description: completionDescription.value.trim(),
-      attachmentIds
-    })
+      description: completionDescription.value.trim()
+    }, completionAttachments.value.map(item => item.file))
     showToast('完成凭证已提交，任务进入待确认状态。', { type: 'success' })
     resetCompletionState()
     await refreshTasks()
@@ -3049,19 +3001,13 @@ onMounted(async () => {
                   v-if="proofAttachmentItems.length"
                   class="proof-attachment-list"
                 >
-                  <a
+                  <BusinessImage
                     v-for="attachment in proofAttachmentItems"
                     :key="attachment.id || attachment.url || attachment.name"
-                    :href="attachment.url || undefined"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <FileCheck2
-                      :size="14"
-                      aria-hidden="true"
-                    />
-                    {{ attachment.name }}
-                  </a>
+                    :src="attachment.url"
+                    :alt="attachment.name"
+                    link-only
+                  />
                 </div>
                 <span
                   v-else
@@ -3134,8 +3080,8 @@ onMounted(async () => {
                       aria-hidden="true"
                     />
                     <span>
-                      <strong>{{ completionUploading ? '正在上传...' : '上传凭证图片' }}</strong>
-                      <small>PNG、JPEG、WebP 图片，单张不超过 4MB，最多 9 张。</small>
+                      <strong>{{ completionUploading ? '正在读取...' : '选择凭证图片' }}</strong>
+                      <small>PNG、JPEG、WebP 图片，单张不超过 5MB，最多 9 张。</small>
                     </span>
                     <input
                       type="file"
@@ -3154,14 +3100,20 @@ onMounted(async () => {
                   <span
                     v-for="(attachment, index) in completionAttachments"
                     :key="attachment.id || attachment.url || attachment.name"
-                    :class="{ 'attachment-preview-list__item--pending': !attachment.id }"
                   >
                     <FileCheck2
                       :size="14"
                       aria-hidden="true"
                     />
+                    <img
+                      :src="attachment.previewUrl"
+                      :alt="attachment.name"
+                      width="64"
+                      height="48"
+                      style="object-fit: contain"
+                    >
                     {{ attachment.name }}
-                    <small>{{ attachment.id ? '已上传' : '未上传' }}</small>
+                    <small>待提交</small>
                     <button
                       type="button"
                       :aria-label="`移除 ${attachment.name}`"

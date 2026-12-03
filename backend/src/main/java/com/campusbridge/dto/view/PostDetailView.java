@@ -1,6 +1,6 @@
 package com.campusbridge.dto.view;
 
-import com.campusbridge.entity.Attachment;
+import com.campusbridge.file.FileView;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,5 +16,5 @@ public class PostDetailView {
     private Boolean likedByCurrentUser;
     private Boolean markedByCurrentUser;
     private Long acceptedReplyId;
-    private List<Attachment> attachments;
+    private List<FileView> attachments;
 }

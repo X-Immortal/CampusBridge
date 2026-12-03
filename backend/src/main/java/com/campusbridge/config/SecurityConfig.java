@@ -80,6 +80,8 @@ public class SecurityConfig {
                             "/api/v1/posts",
                             "/api/v1/posts/*",
                             "/api/v1/users/*/profile",
+                            "/api/v1/users/*/avatar",
+                            "/api/v1/posts/*/images/*",
                             "/api/v1/users/*/reviews"
                     ).permitAll();
                     auth.requestMatchers("/api/v1/admin/**").hasRole(UserRole.ADMIN.name());

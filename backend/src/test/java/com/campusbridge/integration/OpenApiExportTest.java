@@ -206,7 +206,6 @@ class OpenApiExportTest {
                 case "/api/v1/auth/login" -> List.of(400, 401, 500);
                 case "/api/v1/auth/register" -> List.of(400, 409, 500);
                 case "/api/v1/auth/register/send-code" -> List.of(400, 500);
-                case "/api/v1/attachments" -> List.of(400, 500, 502);
                 case "/api/v1/verifications" -> method.equals("GET")
                         ? List.of(404) : List.of(400, 409, 500, 502);
                 case "/api/v1/verifications/email/code" -> List.of(400, 404, 409, 500, 502);

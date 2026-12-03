@@ -1,4 +1,5 @@
 <script setup>
+import BusinessImage from '../components/BusinessImage.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -765,15 +766,13 @@ async function punishAppeal(task) {
                 </div>
               </dl>
 
-              <a
+              <BusinessImage
                 v-if="record.evidenceUrl"
                 class="evidence-link"
-                :href="record.evidenceUrl"
-                target="_blank"
-                rel="noreferrer"
-              >
-                查看认证材料
-              </a>
+                :src="record.evidenceUrl"
+                alt="查看认证材料"
+                link-only
+              />
 
               <label
                 class="field-control field-control--wide"

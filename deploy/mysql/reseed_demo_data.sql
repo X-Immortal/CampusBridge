@@ -7,7 +7,9 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- clear old data
 DELETE FROM moderation_records;
 DELETE FROM reports;
-DELETE FROM attachments;
+DELETE FROM post_files;
+DELETE FROM completion_proof_files;
+DELETE FROM files;
 DELETE FROM notifications;
 DELETE FROM messages;
 DELETE FROM conversations;
@@ -42,7 +44,7 @@ ALTER TABLE reviews AUTO_INCREMENT = 1;
 ALTER TABLE conversations AUTO_INCREMENT = 1;
 ALTER TABLE messages AUTO_INCREMENT = 1;
 ALTER TABLE notifications AUTO_INCREMENT = 1;
-ALTER TABLE attachments AUTO_INCREMENT = 1;
+ALTER TABLE files AUTO_INCREMENT = 1;
 ALTER TABLE reports AUTO_INCREMENT = 1;
 ALTER TABLE moderation_records AUTO_INCREMENT = 1;
 ALTER TABLE user_blocks AUTO_INCREMENT = 1;
@@ -178,7 +180,7 @@ FROM seed_users su
 ORDER BY su.id;
 
 INSERT INTO user_profiles (
-  id, user_id, nickname, bio, campus, college, contact_info, avatar_url,
+  id, user_id, nickname, bio, campus, college, contact_info, avatar_file_id,
   interest_tags, skill_tags, created_at, updated_at
 )
 SELECT
@@ -189,7 +191,7 @@ SELECT
   su.campus,
   su.college,
   CONCAT('站内联系优先 / ', su.email),
-  CONCAT('https://campusbridge.example/avatar/u', su.id, '.png'),
+  NULL,
   su.interest_tags_json,
   su.skill_tags_json,
   DATE_ADD('2026-08-15 09:00:00', INTERVAL su.id HOUR),
@@ -199,25 +201,18 @@ ORDER BY su.id;
 
 INSERT INTO campus_verifications (
   id, user_id, method, real_name_cipher, student_number_cipher, student_number_hash,
-  school, department, evidence_url, status, reviewer_id, reject_reason, created_at, reviewed_at
+  school, department, email_evidence, status, reviewer_id, reject_reason, created_at, reviewed_at
 )
 SELECT
   su.id,
   su.id,
-  CASE MOD(su.id, 3)
-    WHEN 0 THEN 'CAMPUS_EMAIL'
-    WHEN 1 THEN 'STUDENT_CARD_IMAGE'
-    ELSE 'MANUAL_REVIEW'
-  END,
+  'CAMPUS_EMAIL',
   su.nickname,
   CONCAT('2026', LPAD(su.id, 4, '0')),
   SHA2(CONCAT('2026', LPAD(su.id, 4, '0')), 256),
   '南京大学',
   su.college,
-  CASE
-    WHEN MOD(su.id, 3) = 0 THEN NULL
-    ELSE CONCAT('https://campusbridge.example/verify/u', su.id, '.jpg')
-  END,
+  su.email,
   su.verify_status,
   CASE WHEN su.verify_status = 'VERIFIED' THEN 1 ELSE NULL END,
   NULL,

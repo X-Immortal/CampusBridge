@@ -37,12 +37,6 @@ campusbridge:
       enabled: false
       code-secret: demo-email-code-secret
 
-aliyun:
-  oss:
-    endpoint: https://oss-demo.example.com
-    bucketName: campusbridge-demo
-    region: cn-demo
-
 task:
   timeout:
     scan-initial-delay-ms: 3600000

@@ -1,4 +1,6 @@
 <script setup>
+import { imagePreview } from '../services/imageFiles'
+import BusinessImage from './BusinessImage.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
@@ -224,6 +226,8 @@ function normalizeTaskDetail(r) {
 
 // --- watchers ---
 watch(() => props.taskId, (id) => {
+  completionAttachments.value = []
+  completionDescription.value = ''
   if (id) {
     cancelPanelOpen.value = false
     applicationPanelOpen.value = false
@@ -293,16 +297,18 @@ async function withdrawPendingApplication(task) {
 }
 async function handleCompletionFiles(e) {
   const files = Array.from(e.target.files || [])
-  if (files.some(file => !['image/png', 'image/jpeg', 'image/webp'].includes(file.type))) {
-    showToast('请选择 PNG、JPEG 或 WebP 图片。', { type: 'warning' })
+  if (completionAttachments.value.length + files.length > 9) {
+    showToast('最多选择 9 张图片', { type: 'warning' })
     e.target.value = ''
     return
   }
-  if (completionAttachments.value.length + files.length > 9) { showToast('最多上传9张', { type: 'warning' }); return }
   completionUploading.value = true
   try {
-    for (const f of files) { const r = await api.uploadAttachment({ file: f, expectedOwnerType: 'COMPLETION_PROOF' }); completionAttachments.value.push({ id: r?.id, file: f, name: r?.fileName || f.name, url: r?.fileUrl || r?.url }) }
-  } catch (err) { showToast(err.message || '上传失败', { type: 'danger' }) }
+    const selected = await Promise.all(files.map(async file => ({
+      file, name: file.name, url: await imagePreview(file)
+    })))
+    completionAttachments.value.push(...selected)
+  } catch (err) { showToast(err.message || '图片读取失败', { type: 'danger' }) }
   finally { completionUploading.value = false; e.target.value = '' }
 }
 async function startDetailTask() {
@@ -314,7 +320,7 @@ async function startDetailTask() {
 async function submitCompletionProof() {
   if (!completionDescription.value.trim()) { completionErrors.description = '请填写完成说明'; return }
   completionSubmitting.value = true
-  try { await api.submitTaskCompletion(detailTask.value.id, { description: completionDescription.value.trim(), attachmentIds: completionAttachments.value.map(a => a.id).filter(Boolean) }); completionDescription.value = ''; completionAttachments.value = []; emit('updated'); await loadTaskDetail(detailTask.value.id) }
+  try { await api.submitTaskCompletion(detailTask.value.id, { description: completionDescription.value.trim() }, completionAttachments.value.map(a => a.file)); completionDescription.value = ''; completionAttachments.value = []; emit('updated'); await loadTaskDetail(detailTask.value.id) }
   catch (e) { showToast(e.message || '提交失败', { type: 'danger' }) }
   finally { completionSubmitting.value = false }
 }
@@ -688,19 +694,13 @@ function normalizeCandidate(app = {}) {
                   v-if="proofAttachmentItems.length"
                   class="proof-attachment-list"
                 >
-                  <a
+                  <BusinessImage
                     v-for="attachment in proofAttachmentItems"
                     :key="attachment.id || attachment.url || attachment.name"
-                    :href="attachment.url || undefined"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <FileCheck2
-                      :size="14"
-                      aria-hidden="true"
-                    />
-                    {{ attachment.name }}
-                  </a>
+                    :src="attachment.url"
+                    :alt="attachment.name"
+                    link-only
+                  />
                 </div>
                 <span
                   v-else
@@ -773,8 +773,8 @@ function normalizeCandidate(app = {}) {
                       aria-hidden="true"
                     />
                     <span>
-                      <strong>{{ completionUploading ? '正在上传...' : '上传凭证图片' }}</strong>
-                      <small>PNG、JPEG、WebP 图片，单张不超过 4MB，最多 9 张。</small>
+                      <strong>{{ completionUploading ? '正在读取...' : '选择凭证图片' }}</strong>
+                      <small>PNG、JPEG、WebP 图片，单张不超过 5MB，最多 9 张。</small>
                     </span>
                     <input
                       type="file"
@@ -793,15 +793,20 @@ function normalizeCandidate(app = {}) {
                   <span
                     v-for="(attachment, index) in completionAttachments"
                     :key="attachment.id || attachment.url || attachment.name"
-                    :class="{ 'attachment-preview-list__item--pending': !attachment.id }"
                   >
                     <FileCheck2
                       :size="14"
                       aria-hidden="true"
                     />
+                    <img
+                      :src="attachment.url"
+                      :alt="attachment.name"
+                      width="64"
+                      height="48"
+                      style="object-fit: contain"
+                    >
                     {{ attachment.name }}
-                    <small v-if="attachment.id">#{{ attachment.id }}</small>
-                    <small v-else>未上传</small>
+                    <small>待提交</small>
                     <button
                       type="button"
                       :aria-label="`移除 ${attachment.name}`"

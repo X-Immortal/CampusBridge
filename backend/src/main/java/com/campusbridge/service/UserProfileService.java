@@ -1,6 +1,7 @@
 package com.campusbridge.service;
 
 import com.campusbridge.dto.request.UpdateUserProfileRequest;
+import com.campusbridge.file.FileContent;
 import com.campusbridge.dto.view.UserHomepageView;
 import com.campusbridge.dto.view.UserProfileView;
 import com.campusbridge.dto.view.UserView;
@@ -14,6 +15,8 @@ public interface UserProfileService {
     UserProfileView updateMyProfile(Long currentUserId, UpdateUserProfileRequest request);
 
     UserHomepageView getUserHomepage(Long userId);
+
+    FileContent readAvatar(Long userId);
 
     String updateAvatar(Long currentUserId, MultipartFile file);
 }

@@ -1,4 +1,5 @@
 ﻿<script setup>
+import BusinessImage from '../components/BusinessImage.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -76,7 +77,7 @@ const postAttachments = ref([])
 const postUploading = ref(false)
 const postAttachmentFileInput = ref(null)
 const MAX_POST_IMAGES = 9
-const MAX_IMAGE_SIZE = 10 * 1024 * 1024
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
 const profileUserId = ref(null)
 const showProfileModal = ref(false)
@@ -452,10 +453,15 @@ async function handlePostAttachmentFileChange(event) {
     showToast(`最多上传 ${MAX_POST_IMAGES} 张图片，超出部分未添加。`, { type: 'warning' })
   }
 
-  const imageFiles = selectedFiles.filter((f) => f.type.startsWith('image/'))
-  const oversized = imageFiles.filter((f) => f.size > MAX_IMAGE_SIZE)
+  const imageFiles = selectedFiles.filter((f) => ['image/png', 'image/jpeg', 'image/webp'].includes(f.type))
+  if (imageFiles.length !== selectedFiles.length) {
+    showToast('请选择 PNG、JPEG 或 WebP 图片。', { type: 'danger' })
+    event.target.value = ''
+    return
+  }
+  const oversized = imageFiles.filter((f) => !f.size || f.size > MAX_IMAGE_SIZE)
   if (oversized.length) {
-    showToast(`图片大小不能超过 10MB：${oversized.map((f) => f.name).join('、')}`, { type: 'danger' })
+    showToast(`图片大小不能超过 5MB：${oversized.map((f) => f.name).join('、')}`, { type: 'danger' })
     event.target.value = ''
     return
   }
@@ -466,18 +472,11 @@ async function handlePostAttachmentFileChange(event) {
   try {
     for (const file of imageFiles) {
       const previewUrl = await readFileAsDataUri(file)
-      const uploaded = await api.uploadAttachment({
-        file,
-        expectedOwnerType: 'POST'
-      })
-
-      const id = uploaded?.id ?? uploaded?.attachmentId ?? null
       nextAttachments.push({
-        id,
         file,
         previewUrl,
-        name: uploaded?.fileName || file.name,
-        url: uploaded?.fileUrl || uploaded?.url || previewUrl
+        name: file.name,
+        url: previewUrl
       })
     }
     postAttachments.value = nextAttachments
@@ -553,15 +552,11 @@ async function focusFirstInvalidField() {
 }
 
 function buildCreatePostPayload() {
-  const attachmentIds = postAttachments.value
-    .map((item) => Number(item.id ?? item.attachmentId))
-    .filter((id) => Number.isInteger(id) && id > 0)
 
   return {
     category: postForm.category,
     title: postForm.title.trim(),
-    content: postForm.content.trim(),
-    attachmentIds
+    content: postForm.content.trim()
   }
 }
 
@@ -573,7 +568,7 @@ async function handlePublishPost() {
 
   publishing.value = true
   try {
-    const createdPost = normalizePost(await api.createPost(buildCreatePostPayload()))
+    const createdPost = normalizePost(await api.createPost(buildCreatePostPayload(), postAttachments.value.map(item => item.file)))
     showToast('帖子已发布。')
     publishDialogOpen.value = false
 
@@ -1374,21 +1369,13 @@ onMounted(() => {
             >
               <h3>图片</h3>
               <div class="detail-image-grid">
-                <a
+                <BusinessImage
                   v-for="(attachment, index) in detailAttachments"
                   :key="attachment.id || index"
-                  :href="attachment.fileUrl || attachment.url"
-                  target="_blank"
-                  rel="noreferrer"
-                  class="detail-image-grid__link"
-                >
-                  <img
-                    :src="attachment.fileUrl || attachment.url"
-                    :alt="attachment.fileName || `帖子图片 ${index + 1}`"
-                    class="detail-image-grid__img"
-                    loading="lazy"
-                  >
-                </a>
+                  :src="attachment.fileUrl || attachment.url"
+                  :alt="attachment.fileName || '帖子图片'"
+                  :require-auth="false"
+                />
               </div>
             </section>
 
@@ -1782,7 +1769,7 @@ onMounted(() => {
             <fieldset class="attachment-uploader">
               <legend>上传图片</legend>
               <p class="attachment-uploader__hint">
-                支持 JPG/PNG/GIF，每张 ≤10MB，最多 {{ MAX_POST_IMAGES }} 张。
+                支持 PNG/JPEG/WebP，每张 ≤5MB，最多 {{ MAX_POST_IMAGES }} 张。
               </p>
 
               <div
@@ -1825,7 +1812,7 @@ onMounted(() => {
                   :size="20"
                   aria-hidden="true"
                 />
-                {{ postUploading ? '上传中...' : '选择图片' }}
+                {{ postUploading ? '读取中...' : '选择图片' }}
               </button>
 
               <input
