@@ -10,14 +10,18 @@
 | M1 | [M1-baseline-audit.md](M1-baseline-audit.md) | **1.0 接管审计**：旧语义发现/保留/改造/迁移（课件 02 p68） | A | ☑ |
 | M1 | [M1-traceability.md](M1-traceability.md) | 需求→本体→代码→事件→卡片→测试 追溯矩阵 | A | ☑ |
 | M1 | [M1-demo.md](M1-demo.md) | **现场演示脚本**：8 分钟演完追问→出卡→建单→改约束 | 全员 | ☑ |
-| M2 | [M2-schema.md](M2-schema.md) | UI Schema 规范 + 白名单 + 校验规则 | C | ◐ |
-| M3 | [M3-adr-llm.md](M3-adr-llm.md) | LLM 部署 ADR + 路由策略 + 成本预算 | B | ☐ |
-| M3 | [M3-slo-loadtest.md](M3-slo-loadtest.md) | 压测 + SLO + 三种故障注入 | B | ☐ |
-| M4 | [M4-data.md](M4-data.md) | 事件表 + 数据目录 + 质量 + 权限 + 血缘 | D | ☐ |
-| M4 | [M4-evals.md](M4-evals.md) | ≥40 条评测集 + 数据飞轮实验 | D | ☐ |
-| M4 | [M4-redteam.md](M4-redteam.md) | 红队五类 + 修复回归 | D | ☐ |
-| 全程 | [ai-ledger.md](ai-ledger.md) | AI 任务采用/拒绝记录（含 1 条**被推翻**的方案） | 全员 | ◐ |
-| 全程 | [failures.md](failures.md) | 失败案例库（7 条，6 条已回归） | 全员 | ◐ |
+| M2 | [M2-schema.md](M2-schema.md) | UI Schema 规范 + 白名单 + 校验规则 | C | ☑ |
+| M3 | [M3-adr-llm.md](M3-adr-llm.md) | LLM 部署 ADR + 路由策略 + 成本预算 | B | ☑ |
+| M3 | [M3-slo-loadtest.md](M3-slo-loadtest.md) | 压测 + SLO + 三种故障注入 | B | ☑ |
+| M4 | [M4-data.md](M4-data.md) | 事件表 + 数据目录 + 质量 + 权限 + 血缘 | D | ☑ |
+| M4 | [M4-evals.md](M4-evals.md) | ≥40 条评测集 + 数据飞轮实验 | D | ◐ 飞轮见 [M4-flywheel.md](M4-flywheel.md) |
+| M4 | [M4-redteam.md](M4-redteam.md) | 红队五类 + 修复回归 | D | ☑ |
+| 全程 | [ai-ledger.md](ai-ledger.md) | AI 任务采用/拒绝记录（含 1 条**被推翻**的方案） | 全员 | ☑ |
+| 全程 | [failures.md](failures.md) | 失败案例库（8 条，6 条已回归；F-004/F-005 开放） | 全员 | ☑ |
+
+> 截至 2026-12-03：契约 **30/30**、后端 **342 项**（0 失败 / 40 跳过）、评测 **40/40**、
+> 红队 **5/5**、三故障 **3/3**、HAP **575 KB**。M4 飞轮尚未跑真人，
+> 按 [M4-flywheel.md](M4-flywheel.md) 的 AI 扮演参与者协议执行并如实标注。
 
 ## 两条规矩
 
