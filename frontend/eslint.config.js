@@ -7,6 +7,10 @@ export default [
     ignores: ['dist/**', 'node_modules/**']
   },
   js.configs.recommended,
+  {
+    files: ['verification/**/*.mjs'],
+    languageOptions: { globals: globals.node }
+  },
   ...vue.configs['flat/recommended'],
   {
     files: ['**/*.js', '**/*.vue'],

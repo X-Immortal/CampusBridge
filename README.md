@@ -79,7 +79,7 @@ SRS 与架构指导后续开发；现有代码与设计的差距按评审记录�
 (cd frontend && npm ci && npm run dev)
 ```
 
-前端默认 `http://localhost:5173`，后端默认 `http://localhost:8081`；开发代理将 `/api` 转发到后端。
+前端默认 `http://localhost:5173`，后端默认 `http://localhost:8080`；开发代理将 `/api` 转发到后端。
 
 ### 2.0 鸿蒙端与 AI 助手联调
 

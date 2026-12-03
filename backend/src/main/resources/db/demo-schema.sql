@@ -1,5 +1,5 @@
 -- M1 演示库：只建「对话建单」这一条链路会用到的最小表集。
--- 生产仍以 backend/sql/schema.sql（MySQL）为准，这份只在 demo profile 下使用。
+-- 生产仍以 deploy/mysql/schema.sql（MySQL）为准，这份只在 demo profile 下使用。
 -- 与 MySQL 版的差别：ENUM 降级成 VARCHAR、去掉 ENGINE/CHARSET/UNSIGNED —— H2 也能跑。
 
 CREATE TABLE IF NOT EXISTS users (
@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS task_histories (
   from_status VARCHAR(30),
   to_status VARCHAR(30) NOT NULL,
   operator_id BIGINT,
+  event_type VARCHAR(40) NOT NULL,
   note VARCHAR(300),
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

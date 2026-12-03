@@ -44,7 +44,7 @@ async function request(path, { method = 'GET', body, headers = {}, timeoutMs = 3
     requestHeaders['Content-Type'] = 'application/json'
   }
 
-  if (auth.token) {
+  if (auth.token && !path.startsWith('/auth/')) {
     requestHeaders.Authorization = `Bearer ${auth.token}`
   }
 
@@ -128,7 +128,7 @@ export default {
   createPost: (body) => request('/posts', { method: 'POST', body }),
   getPosts: (params) => request(`/posts${buildQuery(params)}`),
   getPostDetail: (postId) => request(`/posts/${postId}`),
-  updatePost: (postId, body) => request(`/posts/${postId}`, { method: 'PATCH', body }),
+  updatePost: (postId, body) => request(`/posts/${postId}`, { method: 'PUT', body }),
   deletePost: (postId) => request(`/posts/${postId}`, { method: 'DELETE' }),
   getMyRepliedPosts: (params) => request(`/posts/replied${buildQuery(params)}`),
   createPostReply: (postId, body) =>
@@ -148,7 +148,7 @@ export default {
   withdrawFromTask: (taskId, body) =>
     request(`/tasks/${taskId}/provider-withdrawal`, { method: 'POST', body }),
   deleteTaskDraft: (taskId) => request(`/tasks/${taskId}/draft`, { method: 'DELETE' }),
-  resendTask: (taskId) => request(`/tasks/${taskId}/resend`, { method: 'POST' }),
+  resendTask: (taskId, body) => request(`/tasks/${taskId}/resend`, { method: 'POST', body }),
   transitionTaskStatus: (taskId, body) =>
     request(`/tasks/${taskId}/status-transitions`, { method: 'POST', body }),
   submitTaskCompletion: (taskId, body) =>
@@ -197,6 +197,10 @@ export default {
   getMyTaskApplications: () => request('/task-applications/mine'),
   withdrawTaskApplication: (applicationId) =>
     request(`/task-applications/${applicationId}`, { method: 'DELETE' }),
+  getNotifications: (params) => request('/notifications' + buildQuery(params)),
+  getNotificationUnreadCount: () => request('/notifications/unread-count'),
+  markNotificationRead: (id) => request('/notifications/' + id + '/read', { method: 'POST' }),
+  markAllNotificationsRead: () => request('/notifications/read-all', { method: 'POST' }),
   getConversations: (params) => request(`/conversations${buildQuery(params)}`),
   getConversationUnreadCount: () => request('/conversations/unread-count'),
   createConversation: (body) => request('/conversations', { method: 'POST', body }),
@@ -206,12 +210,11 @@ export default {
     request(`/conversations/${conversationId}/messages${buildQuery(params)}`),
   sendConversationMessage: (conversationId, body) =>
     request(`/conversations/${conversationId}/messages`, { method: 'POST', body }),
-  uploadAttachment: ({ file, expectedOwnerType, type } = {}) => {
+  uploadAttachment: ({ file, expectedOwnerType } = {}) => {
     const formData = new FormData()
     formData.append('file', file)
     const extraHeaders = {}
     if (expectedOwnerType) extraHeaders['X-Expected-Owner-Type'] = expectedOwnerType
-    if (type) extraHeaders['X-Attachment-Type'] = type
     return request('/attachments', { method: 'POST', body: formData, headers: extraHeaders, timeoutMs: 60000 })
   },
   uploadAvatar: (file) => {

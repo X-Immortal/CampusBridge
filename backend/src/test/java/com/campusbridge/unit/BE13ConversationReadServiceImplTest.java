@@ -1,21 +1,28 @@
 package com.campusbridge.unit;
 
+import com.campusbridge.enums.ContentItemType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.response.ResponseDtos;
-import com.campusbridge.mapper.ConversationMapper;
+import com.campusbridge.common.PagedResult;
+import com.campusbridge.dto.request.CreateConversationRequest;
+import com.campusbridge.dto.request.SendMessageRequest;
+import com.campusbridge.dto.view.ConversationView;
+import com.campusbridge.dto.view.ReadAllConversationsView;
+import com.campusbridge.dto.view.UnreadCountView;
+import com.campusbridge.entity.Attachment;
+import com.campusbridge.entity.Conversation;
+import com.campusbridge.entity.Message;
+import com.campusbridge.entity.User;
+import com.campusbridge.enums.AttachmentOwnerType;
+import com.campusbridge.enums.AttachmentStatus;
+import com.campusbridge.enums.ConversationType;
+import com.campusbridge.enums.MessageType;
 import com.campusbridge.mapper.AttachmentMapper;
+import com.campusbridge.mapper.ConversationMapper;
 import com.campusbridge.mapper.MessageMapper;
 import com.campusbridge.mapper.UserBlockMapper;
 import com.campusbridge.mapper.UserMapper;
-import com.campusbridge.dto.enums.ApiEnums;
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.pojo.Attachment;
-import com.campusbridge.pojo.Conversation;
-import com.campusbridge.dto.view.ConversationView;
-import com.campusbridge.pojo.Message;
-import com.campusbridge.pojo.User;
 import com.campusbridge.service.impl.ConversationServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +32,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -77,7 +83,7 @@ class BE13ConversationReadServiceImplTest {
             return result;
         });
 
-        ResponseDtos.PagedResult<Message> result = conversationService.listMessages(
+        PagedResult<Message> result = conversationService.listMessages(
                 OWNER_ID,
                 CONVERSATION_ID,
                 1,
@@ -106,23 +112,19 @@ class BE13ConversationReadServiceImplTest {
         when(messageMapper.markOwnerUnreadAsRead(eq(OWNER_ID), any(LocalDateTime.class))).thenReturn(5);
         when(messageMapper.countOwnerUnread(OWNER_ID)).thenReturn(0L);
 
-        Map<String, Object> result = conversationService.markAllConversationsRead(OWNER_ID);
+        ReadAllConversationsView result = conversationService.markAllConversationsRead(OWNER_ID);
 
-        assertThat(result)
-                .containsEntry("updatedCount", 5)
-                .containsEntry("unreadCount", 0L);
+        assertThat(result.updatedCount()).isEqualTo(5);
+        assertThat(result.unreadCount()).isZero();
     }
 
     @Test
     void getUnreadSummaryReturnsOwnerUnreadCount() {
-        when(messageMapper.countOwnerUnreadBySystemType(OWNER_ID, true)).thenReturn(3L);
-        when(messageMapper.countOwnerUnreadBySystemType(OWNER_ID, false)).thenReturn(4L);
+        when(messageMapper.countOwnerUnread(OWNER_ID)).thenReturn(4L);
 
-        Map<String, Object> result = conversationService.getUnreadSummary(OWNER_ID);
+        UnreadCountView result = conversationService.getUnreadSummary(OWNER_ID);
 
-        assertThat(result).containsEntry("total", 7L);
-        assertThat(result).containsEntry("system", 3L);
-        assertThat(result).containsEntry("private", 4L);
+        assertThat(result.unreadCount()).isEqualTo(4L);
     }
 
     @Test
@@ -141,8 +143,8 @@ class BE13ConversationReadServiceImplTest {
                 .thenReturn(conversation());
         when(userBlockMapper.existsEitherDirection(OWNER_ID, 2L)).thenReturn(true);
 
-        RequestDtos.SendMessageRequest request = new RequestDtos.SendMessageRequest();
-        request.setType(ApiEnums.MessageType.TEXT);
+        SendMessageRequest request = new SendMessageRequest();
+        request.setType(MessageType.TEXT);
         request.setContent("hello");
 
         assertThatThrownBy(() -> conversationService.sendMessage(OWNER_ID, CONVERSATION_ID, request))
@@ -162,16 +164,15 @@ class BE13ConversationReadServiceImplTest {
         Attachment attachment = new Attachment();
         attachment.setId(30L);
         attachment.setUploaderId(OWNER_ID);
-        attachment.setOwnerType("MESSAGE");
-        attachment.setType("IMAGE");
-        attachment.setStatus("TEMPORARY");
+        attachment.setOwnerType(AttachmentOwnerType.MESSAGE);
+        attachment.setStatus(AttachmentStatus.TEMPORARY);
         attachment.setFileUrl("https://cdn.example/image.png");
 
         when(conversationMapper.selectOwnedById(CONVERSATION_ID, OWNER_ID)).thenReturn(ownerConversation);
         when(conversationMapper.selectPrivateByOwnerAndPeer(2L, OWNER_ID))
                 .thenReturn(peerConversation);
         when(attachmentMapper.selectById(30L)).thenReturn(attachment);
-        when(attachmentMapper.bindTemporaryToOwner(30L, OWNER_ID, "MESSAGE", 100L)).thenReturn(1);
+        when(attachmentMapper.bindTemporaryToOwner(30L, OWNER_ID, AttachmentOwnerType.MESSAGE, 100L)).thenReturn(1);
         when(messageMapper.insert(any(Message.class))).thenAnswer(invocation -> {
             Message inserted = invocation.getArgument(0);
             if (inserted.getId() == null) {
@@ -180,14 +181,14 @@ class BE13ConversationReadServiceImplTest {
             return 1;
         });
 
-        RequestDtos.SendMessageRequest request = new RequestDtos.SendMessageRequest();
-        request.setType(ApiEnums.MessageType.IMAGE);
+        SendMessageRequest request = new SendMessageRequest();
+        request.setType(MessageType.IMAGE);
         request.setContent(attachment.getFileUrl());
         request.setAttachmentIds(List.of(30L));
 
         conversationService.sendMessage(OWNER_ID, CONVERSATION_ID, request);
 
-        verify(attachmentMapper).bindTemporaryToOwner(30L, OWNER_ID, "MESSAGE", 100L);
+        verify(attachmentMapper).bindTemporaryToOwner(30L, OWNER_ID, AttachmentOwnerType.MESSAGE, 100L);
     }
 
     @Test
@@ -207,9 +208,9 @@ class BE13ConversationReadServiceImplTest {
         when(conversationMapper.selectPrivateByOwnerAndPeer(2L, OWNER_ID))
                 .thenReturn(peerConversation);
 
-        RequestDtos.CreateConversationRequest request = new RequestDtos.CreateConversationRequest();
+        CreateConversationRequest request = new CreateConversationRequest();
         request.setPeerUserId(2L);
-        request.setRelatedType("POST");
+        request.setRelatedType(ContentItemType.POST);
         request.setRelatedId(99L);
 
         when(conversationMapper.selectOwnedViewById(CONVERSATION_ID, OWNER_ID))
@@ -217,7 +218,7 @@ class BE13ConversationReadServiceImplTest {
         ConversationView result = conversationService.createConversation(OWNER_ID, request);
 
         assertThat(result.getId()).isEqualTo(CONVERSATION_ID);
-        assertThat(result.getRelatedType()).isEqualTo("TASK");
+        assertThat(result.getRelatedType()).isEqualTo(ContentItemType.TASK);
         verify(conversationMapper).selectPrivateByOwnerAndPeer(OWNER_ID, 2L);
         verify(conversationMapper).selectPrivateByOwnerAndPeer(2L, OWNER_ID);
     }
@@ -235,8 +236,8 @@ class BE13ConversationReadServiceImplTest {
         peer.setEnabled(0);
         when(userMapper.selectById(2L)).thenReturn(peer);
         when(conversationMapper.selectOwnedById(CONVERSATION_ID, OWNER_ID)).thenReturn(conversation());
-        RequestDtos.SendMessageRequest request = new RequestDtos.SendMessageRequest();
-        request.setType(ApiEnums.MessageType.TEXT);
+        SendMessageRequest request = new SendMessageRequest();
+        request.setType(MessageType.TEXT);
         request.setContent("Hello");
         assertThatThrownBy(() -> conversationService.sendMessage(OWNER_ID, CONVERSATION_ID, request))
                 .isInstanceOf(BusinessException.class);
@@ -247,8 +248,8 @@ class BE13ConversationReadServiceImplTest {
         conversation.setId(CONVERSATION_ID);
         conversation.setOwnerId(OWNER_ID);
         conversation.setPeerUserId(2L);
-        conversation.setType("PRIVATE");
-        conversation.setRelatedType("TASK");
+        conversation.setType(ConversationType.PRIVATE);
+        conversation.setRelatedType(ContentItemType.TASK);
         conversation.setRelatedId(20L);
         conversation.setReplyable(1);
         return conversation;
@@ -259,8 +260,8 @@ class BE13ConversationReadServiceImplTest {
         view.setId(CONVERSATION_ID);
         view.setOwnerId(OWNER_ID);
         view.setPeerUserId(2L);
-        view.setType("PRIVATE");
-        view.setRelatedType("TASK");
+        view.setType(ConversationType.PRIVATE);
+        view.setRelatedType(ContentItemType.TASK);
         view.setRelatedId(20L);
         view.setReplyable(1);
         return view;
@@ -271,7 +272,7 @@ class BE13ConversationReadServiceImplTest {
         message.setId(100L);
         message.setConversationId(CONVERSATION_ID);
         message.setSenderId(2L);
-        message.setType("TEXT");
+        message.setType(MessageType.TEXT);
         message.setContent("我已到达取件点。");
         message.setCreatedAt(LocalDateTime.now());
         return message;

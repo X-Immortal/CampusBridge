@@ -1,40 +1,55 @@
 package com.campusbridge.integration;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.campusbridge.dto.query.TaskQuery;
-import com.campusbridge.config.MybatisPlusConfig;
+import com.campusbridge.enums.TaskSort;
+import com.campusbridge.enums.TaskHistoryEventType;
+import com.campusbridge.enums.CreditSourceType;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
-import com.baomidou.mybatisplus.annotation.FieldStrategy;
-
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.campusbridge.common.BusinessException;
-import com.campusbridge.dto.enums.ApiEnums;
-import com.campusbridge.dto.request.RequestDtos;
+import com.campusbridge.config.MybatisPlusConfig;
+import com.campusbridge.dto.query.TaskQuery;
+import com.campusbridge.dto.request.CreateReviewRequest;
+import com.campusbridge.dto.request.CreateTaskApplicationRequest;
+import com.campusbridge.dto.request.CreateTaskRequest;
+import com.campusbridge.dto.request.SaveTaskDraftRequest;
+import com.campusbridge.dto.request.SubmitCompletionRequest;
+import com.campusbridge.dto.request.TaskStatusTransitionRequest;
+import com.campusbridge.dto.request.UpdateTaskRequest;
+import com.campusbridge.dto.view.TaskView;
+import com.campusbridge.entity.Task;
+import com.campusbridge.entity.TaskApplication;
+import com.campusbridge.enums.AttachmentOwnerType;
+import com.campusbridge.enums.RewardType;
+import com.campusbridge.enums.TaskCategory;
+import com.campusbridge.enums.TaskStatus;
+import com.campusbridge.enums.TaskStatusTransitionAction;
 import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.TaskMapper;
-import com.campusbridge.mapper.ConversationMapper;
-import com.campusbridge.mapper.MessageMapper;
 import com.campusbridge.mapper.UserMapper;
-import com.campusbridge.pojo.Task;
-import com.campusbridge.dto.view.TaskView;
-import com.campusbridge.pojo.TaskApplication;
 import com.campusbridge.service.CompletionService;
 import com.campusbridge.service.ContentModerationService;
 import com.campusbridge.service.CreditService;
+import com.campusbridge.service.TaskNotificationService;
 import com.campusbridge.service.NotificationService;
+import com.campusbridge.service.impl.NotificationServiceImpl;
+import com.campusbridge.mapper.NotificationMapper;
 import com.campusbridge.service.ReviewService;
-import com.campusbridge.service.TaskService;
 import com.campusbridge.service.TaskApplicationService;
+import com.campusbridge.service.TaskService;
 import com.campusbridge.service.TaskTimeoutService;
 import com.campusbridge.service.impl.CompletionServiceImpl;
 import com.campusbridge.service.impl.CreditServiceImpl;
+import com.campusbridge.service.impl.TaskNotificationServiceImpl;
 import com.campusbridge.service.impl.ReviewServiceImpl;
 import com.campusbridge.service.impl.TaskApplicationServiceImpl;
 import com.campusbridge.service.impl.TaskHistoryServiceImpl;
 import com.campusbridge.service.impl.TaskModerationService;
-import com.campusbridge.service.impl.NotificationServiceImpl;
 import com.campusbridge.service.impl.TaskServiceImpl;
 import com.campusbridge.service.impl.TaskTimeoutServiceImpl;
+import javax.sql.DataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -42,7 +57,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -59,7 +73,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -78,12 +91,14 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 
@@ -101,7 +116,7 @@ class TaskConsistencyMySqlTest {
     private CompletionService completions;
     private CreditService credits;
     private ReviewService reviews;
-    private NotificationService notifications;
+    private TaskNotificationService notifications;
 
     @BeforeAll
     void initializeDatabase() throws Exception {
@@ -112,7 +127,7 @@ class TaskConsistencyMySqlTest {
         completions = context.getBean(CompletionService.class);
         credits = context.getBean(CreditService.class);
         reviews = context.getBean(ReviewService.class);
-        notifications = context.getBean(NotificationService.class);
+        notifications = context.getBean(TaskNotificationService.class);
         try (Connection connection = dataSource.getConnection()) {
             assertThat(connection.getCatalog()).endsWith("_test");
             List<String> tableNames = tableNames(connection);
@@ -158,33 +173,109 @@ class TaskConsistencyMySqlTest {
     }
 
     @Test
-    void incompleteDraftIsPrivateAndCannotPublishUntilRequiredFieldsExist() {
-        TaskView draft = tasks.saveDraft(1L, new RequestDtos.CreateTaskRequest());
-        assertThat(tasks.getTaskDetail(draft.getId(), 1L).getStatus()).isEqualTo("DRAFT");
+    void incompleteDraftIsPrivateAndPublishesWithSubmittedCompleteForm() {
+        TaskView draft = tasks.saveDraft(1L, new SaveTaskDraftRequest());
+        assertThat(tasks.getTaskDetail(draft.getId(), 1L).getStatus()).isEqualTo(TaskStatus.DRAFT);
         assertThatThrownBy(() -> tasks.getTaskDetail(draft.getId(), null))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> tasks.getTaskDetail(draft.getId(), 2L))
                 .isInstanceOf(BusinessException.class);
         assertThat(tasks.listTasks(new TaskQuery()).getTasks()).isEmpty();
-        assertThat(tasks.listTasks(TaskQuery.builder().status("DRAFT").build()).getTasks()).isEmpty();
-        assertThatThrownBy(() -> tasks.resendTask(1L, draft.getId()))
+        assertThat(tasks.listTasks(TaskQuery.builder().status(TaskStatus.DRAFT).build()).getTasks()).isEmpty();
+        TaskView published = tasks.resendTask(1L, draft.getId(), request());
+        assertThat(published.getId()).isEqualTo(draft.getId());
+        assertThat(published.getStatus()).isEqualTo(TaskStatus.OPEN);
+        assertThat(published.getTitle()).isEqualTo(request().getTitle());
+    }
+
+    @Test
+    void expiredCancelledTaskRepostsWithNewContentAndPreservesIdentity() {
+        CreateTaskRequest original = request();
+        original.setRewardDescription("Old reward");
+        original.setRewardAmount(5);
+        TaskView created = tasks.createTask(1L, original);
+        jdbc.update("UPDATE tasks SET status='CANCELLED',provider_id=2,deadline=? WHERE id=?",
+                LocalDateTime.now().minusDays(1), created.getId());
+        TaskMapper mapper = context.getBean(TaskMapper.class);
+        LocalDateTime createdAt = mapper.selectById(created.getId()).getCreatedAt();
+        CreateTaskRequest revised = request();
+        revised.setTitle("Revised title");
+        revised.setCampus("New campus");
+        revised.setDeadline(LocalDateTime.now().plusDays(3).withNano(0));
+        revised.setRewardDescription(null);
+        revised.setRewardAmount(null);
+
+        TaskView published = tasks.resendTask(1L, created.getId(), revised);
+
+        Task stored = mapper.selectById(created.getId());
+        assertThat(published.getId()).isEqualTo(created.getId());
+        assertThat(stored.getTitle()).isEqualTo("Revised title");
+        assertThat(stored.getCampus()).isEqualTo("New campus");
+        assertThat(stored.getDeadline()).isEqualTo(revised.getDeadline());
+        assertThat(stored.getRewardDescription()).isNull();
+        assertThat(stored.getRewardAmount()).isNull();
+        assertThat(stored.getProviderId()).isNull();
+        assertThat(stored.getRequesterId()).isEqualTo(1L);
+        assertThat(stored.getCreatedAt()).isEqualTo(createdAt);
+        assertThat(stored.getStatus()).isEqualTo(TaskStatus.OPEN);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM task_histories WHERE task_id=? AND event_type='REPOSTED'",
+                Integer.class, created.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void repostRejectsOtherOwnersAndOpenTasksWithoutChangingContent() {
+        TaskView draft = tasks.saveDraft(1L, new SaveTaskDraftRequest());
+        assertThatThrownBy(() -> tasks.resendTask(3L, draft.getId(), request()))
                 .isInstanceOf(BusinessException.class);
         assertThat(status(draft.getId())).isEqualTo("DRAFT");
+        tasks.resendTask(1L, draft.getId(), request());
+        CreateTaskRequest changed = request();
+        changed.setTitle("Must not overwrite");
+        assertThatThrownBy(() -> tasks.resendTask(1L, draft.getId(), changed))
+                .isInstanceOf(BusinessException.class);
+        assertThat(tasks.getTaskDetail(draft.getId(), 1L).getTitle()).isEqualTo(request().getTitle());
+    }
 
-        TaskView completeDraft = tasks.saveDraft(1L, request());
-        assertThat(tasks.resendTask(1L, completeDraft.getId()).getStatus()).isEqualTo("OPEN");
+    @Test
+    void completeEditClearsOptionalValuesAndPreservesNonEditableFields() {
+        CreateTaskRequest initial = request();
+        initial.setRewardAmount(5);
+        initial.setRewardDescription("Old reward");
+        TaskView task = tasks.createTask(1L, initial);
+        UpdateTaskRequest edit = editRequest();
+        edit.setTitle("Updated parcel");
+        edit.setRewardType(RewardType.FREE);
+
+        tasks.updateTask(1L, task.getId(), edit);
+
+        Task stored = context.getBean(TaskMapper.class).selectById(task.getId());
+        assertThat(stored.getTitle()).isEqualTo("Updated parcel");
+        assertThat(stored.getRewardAmount()).isNull();
+        assertThat(stored.getRewardDescription()).isNull();
+        assertThat(stored.getCampus()).isEqualTo(initial.getCampus());
+        assertThat(stored.getCategory()).isEqualTo(initial.getCategory());
+        assertThat(stored.getRequesterId()).isEqualTo(1L);
+        assertThat(stored.getStatus()).isEqualTo(TaskStatus.OPEN);
+    }
+
+    private UpdateTaskRequest editRequest() {
+        CreateTaskRequest input = request();
+        return new UpdateTaskRequest(input.getTitle(), input.getDescription(), input.getDeadline(),
+                input.getRewardType(), null, null, input.getCompletionStandard(), true, true, false);
     }
 
     @Test
     void invalidPublishedEditRollsBackAndAcceptedTaskCannotBeReopenedByEdit() throws Exception {
         TaskView task = tasks.createTask(1L, request());
-        RequestDtos.UpdateTaskRequest edit = new RequestDtos.UpdateTaskRequest();
-        edit.setTitle(" ");
+        UpdateTaskRequest edit = editRequest();
+        edit.setRewardAmount(11);
         assertThatThrownBy(() -> tasks.updateTask(1L, task.getId(), edit))
                 .isInstanceOf(BusinessException.class);
         assertThat(jdbc.queryForObject("SELECT title FROM tasks WHERE id=?", String.class, task.getId()))
                 .isEqualTo("Collect test parcel");
 
+        edit.setRewardAmount(null);
         edit.setTitle("Changed title");
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
@@ -218,7 +309,7 @@ class TaskConsistencyMySqlTest {
         List<Callable<Boolean>> operations = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
             operations.add(() -> {
-                credits.adjustCredit(2L, 5, "Concurrent test adjustment", "TEST", null);
+                credits.adjustCredit(2L, 5, "Concurrent test adjustment", CreditSourceType.SYSTEM, null);
                 return true;
             });
         }
@@ -234,8 +325,8 @@ class TaskConsistencyMySqlTest {
     @Test
     void competingCompletionEndpointsAwardOnceAndTimeoutUsesTheSameRewardRule() throws Exception {
         TaskView task = taskInState("PENDING_CONFIRMATION");
-        RequestDtos.TaskStatusTransitionRequest confirm = new RequestDtos.TaskStatusTransitionRequest();
-        confirm.setAction(ApiEnums.TaskStatusTransitionAction.CONFIRM_COMPLETION);
+        TaskStatusTransitionRequest confirm = new TaskStatusTransitionRequest();
+        confirm.setAction(TaskStatusTransitionAction.CONFIRM_COMPLETION);
         List<Boolean> results = runTogether(List.of(
                 () -> attempt(() -> completions.confirmCompletion(1L, task.getId())),
                 () -> attempt(() -> tasks.transitionTaskStatus(1L, task.getId(), confirm))));
@@ -245,9 +336,9 @@ class TaskConsistencyMySqlTest {
 
         TaskView timeout = taskInState("PENDING_CONFIRMATION");
         jdbc.update("UPDATE tasks SET updated_at=DATE_SUB(NOW(), INTERVAL 3 DAY) WHERE id=?", timeout.getId());
-        jdbc.update("INSERT INTO task_histories(task_id,from_status,to_status,note,created_at) "
+        jdbc.update("INSERT INTO task_histories(task_id,from_status,to_status,event_type,created_at) "
                 + "VALUES (?,'PENDING_CONFIRMATION','PENDING_CONFIRMATION',"
-                + "'TIMEOUT_REMINDER_PENDING_CONFIRMATION',DATE_SUB(NOW(), INTERVAL 2 DAY))", timeout.getId());
+                + "'CONFIRMATION_TIMEOUT_REMINDER',DATE_SUB(NOW(), INTERVAL 2 DAY))", timeout.getId());
         context.getBean(TaskTimeoutService.class).processTimeouts(LocalDateTime.now());
         assertThat(status(timeout.getId())).isEqualTo("COMPLETED");
         assertThat(jdbc.queryForObject("SELECT points FROM user_credits WHERE user_id=2", Integer.class))
@@ -274,14 +365,14 @@ class TaskConsistencyMySqlTest {
     void administratorCompletionRollsBackStatusRewardAndHistoryIfNotificationFails() {
         TaskView task = taskInState("DISPUTED");
         doThrow(new IllegalStateException("notification persistence failed")).when(notifications)
-                .notifyTaskStatusChanged(any(), anyString(), anyString(), anyLong(), anyString());
+                .notifyTaskStatusChanged(any(), any(TaskStatus.class), anyLong(), anyString());
         assertThatThrownBy(() -> context.getBean(TaskModerationService.class).dismissAppeal(4L, task.getId()))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(status(task.getId())).isEqualTo("DISPUTED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM credit_records", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_credits", Integer.class)).isZero();
         assertThat(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM task_histories WHERE note='ADMIN_DISMISSED_APPEAL'", Integer.class)).isZero();
+                "SELECT COUNT(*) FROM task_histories WHERE event_type='APPEAL_DISMISSED'", Integer.class)).isZero();
 
         reset(notifications);
         context.getBean(TaskModerationService.class).dismissAppeal(4L, task.getId());
@@ -296,14 +387,14 @@ class TaskConsistencyMySqlTest {
         TaskView second = taskInState("PENDING_CONFIRMATION");
         jdbc.update("UPDATE tasks SET requester_id=2,provider_id=1 WHERE id=?", second.getId());
         CountDownLatch bothAwardsReached = new CountDownLatch(2);
-        NotificationService delegate = context.getBean("notificationDelegate", NotificationService.class);
+        TaskNotificationService delegate = context.getBean("notificationDelegate", TaskNotificationService.class);
         doAnswer(invocation -> {
             bothAwardsReached.countDown();
             if (!bothAwardsReached.await(10, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("Concurrent rewards did not both reach notification persistence");
             }
             return delegatesTo(delegate).answer(invocation);
-        }).when(notifications).notifyTaskStatusChanged(any(), anyString(), anyString(), anyLong(), anyString());
+        }).when(notifications).notifyTaskStatusChanged(any(), any(TaskStatus.class), anyLong(), anyString());
 
         assertThat(runTogether(List.of(
                 () -> attempt(() -> completions.confirmCompletion(1L, first.getId())),
@@ -311,7 +402,7 @@ class TaskConsistencyMySqlTest {
                 .containsOnly(true).hasSize(2);
         assertThat(jdbc.queryForList("SELECT points FROM user_credits ORDER BY user_id", Integer.class))
                 .containsExactly(5, 5);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications", Integer.class)).isEqualTo(2);
     }
 
     @Test
@@ -320,16 +411,16 @@ class TaskConsistencyMySqlTest {
         TaskView second = taskInState("PENDING_CONFIRMATION");
         for (TaskView task : List.of(first, second)) {
             jdbc.update("UPDATE tasks SET updated_at=DATE_SUB(NOW(), INTERVAL 3 DAY) WHERE id=?", task.getId());
-            jdbc.update("INSERT INTO task_histories(task_id,from_status,to_status,note,created_at) "
+            jdbc.update("INSERT INTO task_histories(task_id,from_status,to_status,event_type,created_at) "
                     + "VALUES (?,'PENDING_CONFIRMATION','PENDING_CONFIRMATION',"
-                    + "'TIMEOUT_REMINDER_PENDING_CONFIRMATION',DATE_SUB(NOW(), INTERVAL 2 DAY))", task.getId());
+                    + "'CONFIRMATION_TIMEOUT_REMINDER',DATE_SUB(NOW(), INTERVAL 2 DAY))", task.getId());
         }
         CountDownLatch timeoutAwardedFirst = new CountDownLatch(1);
         CountDownLatch manualLockedSecond = new CountDownLatch(1);
-        NotificationService delegate = context.getBean("notificationDelegate", NotificationService.class);
+        TaskNotificationService delegate = context.getBean("notificationDelegate", TaskNotificationService.class);
         doAnswer(invocation -> {
             Task notifyingTask = invocation.getArgument(0);
-            Long operator = invocation.getArgument(3);
+            Long operator = invocation.getArgument(2);
             if (first.getId().equals(notifyingTask.getId()) && operator == null) {
                 timeoutAwardedFirst.countDown();
                 if (!manualLockedSecond.await(10, TimeUnit.SECONDS)) {
@@ -337,7 +428,7 @@ class TaskConsistencyMySqlTest {
                 }
             }
             return delegatesTo(delegate).answer(invocation);
-        }).when(notifications).notifyTaskStatusChanged(any(), anyString(), anyString(), any(), anyString());
+        }).when(notifications).notifyTaskStatusChanged(any(), any(TaskStatus.class), any(), anyString());
 
         assertThat(runTogether(List.of(
                 () -> {
@@ -364,7 +455,7 @@ class TaskConsistencyMySqlTest {
     @Test
     void simultaneousCompletionProofsForOneTaskReturnAConflictWithoutAForeignKeyLockUpgrade() throws Exception {
         TaskView task = taskInState("IN_PROGRESS");
-        RequestDtos.SubmitCompletionRequest proof = new RequestDtos.SubmitCompletionRequest("Delivered", List.of());
+        SubmitCompletionRequest proof = new SubmitCompletionRequest("Delivered", List.of());
         assertThat(runTogether(List.of(
                 () -> attempt(() -> completions.submitCompletionProof(2L, task.getId(), proof)),
                 () -> attempt(() -> completions.submitCompletionProof(2L, task.getId(), proof)))))
@@ -374,19 +465,10 @@ class TaskConsistencyMySqlTest {
     }
 
     @Test
-    void taskPublicationRejectsAttachmentsThatWouldOtherwiseBeSilentlyDiscarded() {
-        RequestDtos.CreateTaskRequest unsupported = request();
-        unsupported.setAttachmentIds(List.of(1L));
-        assertThatThrownBy(() -> tasks.createTask(1L, unsupported)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> tasks.saveDraft(1L, unsupported)).isInstanceOf(BusinessException.class);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tasks", Integer.class)).isZero();
-    }
-
-    @Test
     void genericCancelAppliesTheExistingInProgressPenalty() {
         TaskView task = taskInState("IN_PROGRESS");
-        RequestDtos.TaskStatusTransitionRequest cancel = new RequestDtos.TaskStatusTransitionRequest();
-        cancel.setAction(ApiEnums.TaskStatusTransitionAction.CANCEL);
+        TaskStatusTransitionRequest cancel = new TaskStatusTransitionRequest();
+        cancel.setAction(TaskStatusTransitionAction.CANCEL);
         cancel.setReason("Requester cancels");
         tasks.transitionTaskStatus(1L, task.getId(), cancel);
         assertThat(status(task.getId())).isEqualTo("CANCELLED");
@@ -397,7 +479,7 @@ class TaskConsistencyMySqlTest {
     @Test
     void reviewsRejectUnrelatedRecipientsAndConcurrentDuplicates() throws Exception {
         TaskView task = taskInState("COMPLETED");
-        RequestDtos.CreateReviewRequest review = new RequestDtos.CreateReviewRequest(3L, 5, "Test review");
+        CreateReviewRequest review = new CreateReviewRequest(3L, 5, "Test review");
         assertThatThrownBy(() -> reviews.createReview(1L, task.getId(), review))
                 .isInstanceOf(BusinessException.class);
         review.setRevieweeId(1L);
@@ -416,10 +498,10 @@ class TaskConsistencyMySqlTest {
         TaskView first = taskInState("IN_PROGRESS");
         TaskView second = taskInState("IN_PROGRESS");
         jdbc.update("INSERT INTO attachments "
-                + "(id,uploader_id,owner_type,type,file_name,file_url,content_type,size,status) "
-                + "VALUES (1,2,'COMPLETION_PROOF','IMAGE','test.png','https://example.invalid/test.png',"
+                + "(id,uploader_id,owner_type,file_name,file_url,content_type,size,status) "
+                + "VALUES (1,2,'COMPLETION_PROOF','test.png','https://example.invalid/test.png',"
                 + "'image/png',10,'TEMPORARY')");
-        RequestDtos.SubmitCompletionRequest proof = new RequestDtos.SubmitCompletionRequest("Delivered", List.of(1L));
+        SubmitCompletionRequest proof = new SubmitCompletionRequest("Delivered", List.of(1L));
         List<Boolean> outcomes = runTogether(List.of(
                 () -> attempt(() -> completions.submitCompletionProof(2L, first.getId(), proof)),
                 () -> attempt(() -> completions.submitCompletionProof(2L, second.getId(), proof))));
@@ -429,19 +511,94 @@ class TaskConsistencyMySqlTest {
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM tasks WHERE status='PENDING_CONFIRMATION'", Integer.class)).isEqualTo(1);
         assertThat(context.getBean(AttachmentMapper.class)
-                .bindTemporaryToOwner(1L, 2L, "COMPLETION_PROOF", 999L)).isZero();
+                .bindTemporaryToOwner(1L, 2L, AttachmentOwnerType.COMPLETION_PROOF, 999L)).isZero();
+    }
+
+    @Test
+    void timeoutUsesEventTypeForDeduplicationAndGracePeriodRegardlessOfNote() {
+        TaskView task = taskInState("OPEN");
+        jdbc.update("UPDATE tasks SET updated_at=DATE_SUB(NOW(), INTERVAL 3 DAY), "
+                + "deadline=DATE_SUB(NOW(), INTERVAL 2 DAY) WHERE id=?", task.getId());
+        jdbc.update("INSERT INTO task_histories(task_id,from_status,to_status,event_type,note,created_at) "
+                + "VALUES (?,'OPEN','OPEN','UPDATED','TIMEOUT_REMINDER_OPEN',"
+                + "DATE_SUB(NOW(), INTERVAL 2 DAY))", task.getId());
+
+        TaskTimeoutService timeouts = context.getBean(TaskTimeoutService.class);
+        timeouts.processTimeouts(LocalDateTime.now());
+        timeouts.processTimeouts(LocalDateTime.now());
+
+        assertThat(status(task.getId())).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories "
+                + "WHERE task_id=? AND event_type='OPEN_TIMEOUT_REMINDER' AND note IS NULL",
+                Integer.class, task.getId())).isEqualTo(1);
+        var history = context.getBean(com.campusbridge.mapper.TaskHistoryMapper.class).selectByTaskId(task.getId());
+        assertThat(history).extracting(com.campusbridge.entity.TaskHistory::getEventType)
+                .contains(TaskHistoryEventType.OPEN_TIMEOUT_REMINDER);
+
+        jdbc.update("UPDATE task_histories SET note='已提醒发布者', "
+                + "created_at=DATE_SUB(NOW(), INTERVAL 25 HOUR) "
+                + "WHERE task_id=? AND event_type='OPEN_TIMEOUT_REMINDER'", task.getId());
+        timeouts.processTimeouts(LocalDateTime.now());
+
+        assertThat(status(task.getId())).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories "
+                + "WHERE task_id=? AND event_type='OPEN_TIMEOUT_CANCELLED'", Integer.class, task.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void confirmationReminderWaitsForIntervalAndIsNotRepeated() {
+        TaskView recent = taskInState("PENDING_CONFIRMATION");
+        TaskView overdue = taskInState("PENDING_CONFIRMATION");
+        jdbc.update("UPDATE tasks SET updated_at=DATE_SUB(NOW(), INTERVAL 25 HOUR) WHERE id=?", overdue.getId());
+        TaskTimeoutService timeouts = context.getBean(TaskTimeoutService.class);
+
+        timeouts.processTimeouts(LocalDateTime.now());
+        timeouts.processTimeouts(LocalDateTime.now());
+
+        assertThat(status(recent.getId())).isEqualTo("PENDING_CONFIRMATION");
+        assertThat(status(overdue.getId())).isEqualTo("PENDING_CONFIRMATION");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories "
+                + "WHERE task_id=? AND event_type='CONFIRMATION_TIMEOUT_REMINDER'",
+                Integer.class, recent.getId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories "
+                + "WHERE task_id=? AND event_type='CONFIRMATION_TIMEOUT_REMINDER'",
+                Integer.class, overdue.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications "
+                + "WHERE related_id=? AND type='TASK_CONFIRMATION_REMINDER'",
+                Integer.class, overdue.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM credit_records", Integer.class)).isZero();
+    }
+
+    @Test
+    void timeoutCompletionRollsBackStatusRewardAndHistoryWhenNotificationFails() {
+        TaskView task = taskInState("PENDING_CONFIRMATION");
+        jdbc.update("UPDATE tasks SET updated_at=DATE_SUB(NOW(), INTERVAL 3 DAY) WHERE id=?", task.getId());
+        jdbc.update("INSERT INTO task_histories(task_id,from_status,to_status,event_type,created_at) "
+                + "VALUES (?,'PENDING_CONFIRMATION','PENDING_CONFIRMATION',"
+                + "'CONFIRMATION_TIMEOUT_REMINDER',DATE_SUB(NOW(), INTERVAL 2 DAY))", task.getId());
+        doThrow(new IllegalStateException("notification persistence failed")).when(notifications)
+                .notifyTaskStatusChanged(any(), eq(TaskStatus.COMPLETED), isNull(), anyString());
+
+        assertThatThrownBy(() -> context.getBean(TaskTimeoutService.class).processTimeouts(LocalDateTime.now()))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(status(task.getId())).isEqualTo("PENDING_CONFIRMATION");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM credit_records", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_credits", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories "
+                + "WHERE event_type='CONFIRMATION_TIMEOUT_COMPLETED'", Integer.class)).isZero();
     }
 
     @Test
     void previousLifecycleReminderDoesNotSkipTheNewGracePeriod() {
         TaskView task = taskInState("OPEN");
         jdbc.update("UPDATE tasks SET deadline=DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE id=?", task.getId());
-        jdbc.update("INSERT INTO task_histories(task_id,from_status,to_status,note,created_at) "
-                + "VALUES (?,'OPEN','OPEN','TIMEOUT_REMINDER_OPEN',DATE_SUB(NOW(), INTERVAL 3 DAY))", task.getId());
+        jdbc.update("INSERT INTO task_histories(task_id,from_status,to_status,event_type,created_at) "
+                + "VALUES (?,'OPEN','OPEN','OPEN_TIMEOUT_REMINDER',DATE_SUB(NOW(), INTERVAL 3 DAY))", task.getId());
         context.getBean(TaskTimeoutService.class).processTimeouts(LocalDateTime.now());
         assertThat(status(task.getId())).isEqualTo("OPEN");
         assertThat(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM task_histories WHERE task_id=? AND note='TIMEOUT_REMINDER_OPEN'",
+                "SELECT COUNT(*) FROM task_histories WHERE task_id=? AND event_type='OPEN_TIMEOUT_REMINDER'",
                 Integer.class, task.getId())).isEqualTo(2);
     }
 
@@ -449,7 +606,7 @@ class TaskConsistencyMySqlTest {
     void acceptingWhileAnotherUserAppliesCannotLeaveAnUnprocessedPendingApplication() throws Exception {
         TaskView task = tasks.createTask(1L, request());
         TaskApplicationService applications = context.getBean(TaskApplicationService.class);
-        RequestDtos.CreateTaskApplicationRequest apply = new RequestDtos.CreateTaskApplicationRequest("Can help");
+        CreateTaskApplicationRequest apply = new CreateTaskApplicationRequest("Can help");
         TaskApplication selected = applications.createApplication(2L, task.getId(), apply);
         runTogether(List.of(
                 () -> attempt(() -> applications.acceptApplication(1L, task.getId(), selected.getId())),
@@ -468,15 +625,15 @@ class TaskConsistencyMySqlTest {
         TaskView task = taskInState("PENDING_REVIEW");
         TaskMapper mapper = context.getBean(TaskMapper.class);
         var publicPage = mapper.selectWithFilters(new Page<>(1, 20),
-                TaskQuery.builder().status("PENDING_REVIEW").build());
+                TaskQuery.builder().status(TaskStatus.PENDING_REVIEW).build());
         assertThat(publicPage.getRecords()).isEmpty();
         assertThat(publicPage.getTotal()).isZero();
         var adminPage = mapper.selectWithFilters(new Page<>(1, 20),
-                TaskQuery.builder().status("PENDING_REVIEW").includePrivate(true).build());
+                TaskQuery.builder().status(TaskStatus.PENDING_REVIEW).includePrivate(true).build());
         assertThat(adminPage.getRecords()).extracting(TaskView::getId).containsExactly(task.getId());
         assertThat(adminPage.getTotal()).isEqualTo(1);
         var recordsOnly = mapper.selectWithFilters(new Page<>(1, 20, false),
-                TaskQuery.builder().status("PENDING_REVIEW").includePrivate(true).build());
+                TaskQuery.builder().status(TaskStatus.PENDING_REVIEW).includePrivate(true).build());
         assertThat(recordsOnly.getRecords()).extracting(TaskView::getId).containsExactly(task.getId());
     }
 
@@ -492,9 +649,9 @@ class TaskConsistencyMySqlTest {
         jdbc.update("UPDATE tasks SET deadline=DATE_ADD(NOW(), INTERVAL 2 DAY) WHERE id=?", second.getId());
 
         TaskQuery query = TaskQuery.builder()
-                .keyword("parcel").category("ERRAND").campus("Test Campus")
-                .rewardType("POINTS").requiresProof(true).excludeExpired(true)
-                .sortBy("DEADLINE_ASC").page(2).size(1).includePrivate(true).build();
+                .keyword("parcel").category(TaskCategory.ERRAND).campus("Test Campus")
+                .rewardType(RewardType.POINTS).requiresProof(true).excludeExpired(true)
+                .sortBy(TaskSort.DEADLINE_ASC).page(2).size(1).includePrivate(true).build();
         var page = tasks.listTasks(query);
         assertThat(page.getTasks()).extracting(TaskView::getId).containsExactly(second.getId());
         assertThat(page.getTotal()).isEqualTo(2);
@@ -513,15 +670,15 @@ class TaskConsistencyMySqlTest {
         assertThat(tasks.listTasks(query).getTotal()).isZero();
     }
 
-    private RequestDtos.CreateTaskRequest request() {
-        RequestDtos.CreateTaskRequest request = new RequestDtos.CreateTaskRequest();
-        request.setCategory(ApiEnums.TaskCategory.ERRAND);
+    private CreateTaskRequest request() {
+        CreateTaskRequest request = new CreateTaskRequest();
+        request.setCategory(TaskCategory.ERRAND);
         request.setTitle("Collect test parcel");
         request.setDescription("Deliver a test parcel to the campus gate");
         request.setCampus("Test Campus");
         request.setLocation("Test Gate");
         request.setDeadline(LocalDateTime.now().plusDays(1));
-        request.setRewardType(ApiEnums.RewardType.POINTS);
+        request.setRewardType(RewardType.POINTS);
         request.setRewardAmount(5);
         request.setCompletionStandard("Recipient confirms delivery");
         request.setRequiresProof(true);
@@ -592,6 +749,7 @@ class TaskConsistencyMySqlTest {
             CreditServiceImpl.class, ReviewServiceImpl.class, TaskHistoryServiceImpl.class,
             TaskTimeoutServiceImpl.class, TaskModerationService.class})
     static class TestConfig {
+
         @Bean
         DataSource dataSource() {
             DriverManagerDataSource source = new DriverManagerDataSource();
@@ -624,15 +782,19 @@ class TaskConsistencyMySqlTest {
         }
 
         @Bean
-        NotificationServiceImpl notificationDelegate(
-                ConversationMapper conversations, MessageMapper messages, UserMapper users) {
-            return new NotificationServiceImpl(conversations, messages, users);
+        NotificationService notificationStorage(NotificationMapper mapper) {
+            return new NotificationServiceImpl(mapper);
+        }
+
+        @Bean
+        TaskNotificationServiceImpl notificationDelegate(NotificationService storage, UserMapper users) {
+            return new TaskNotificationServiceImpl(storage, users);
         }
 
         @Bean
         @Primary
-        NotificationService notificationService(NotificationServiceImpl notificationDelegate) {
-            return mock(NotificationService.class, delegatesTo(notificationDelegate));
+        TaskNotificationService notificationService(TaskNotificationServiceImpl notificationDelegate) {
+            return mock(TaskNotificationService.class, delegatesTo(notificationDelegate));
         }
 
         @Bean

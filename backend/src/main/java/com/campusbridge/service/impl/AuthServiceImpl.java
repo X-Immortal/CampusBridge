@@ -2,13 +2,12 @@ package com.campusbridge.service.impl;
 
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.request.RequestDtos;
+import com.campusbridge.dto.request.RegisterRequest;
+import com.campusbridge.entity.User;
+import com.campusbridge.enums.UserRole;
 import com.campusbridge.mapper.UserMapper;
-import com.campusbridge.pojo.User;
 import com.campusbridge.service.AuthService;
-import com.campusbridge.service.impl.EmailVerificationCodeSender;
-import com.campusbridge.utils.JwtUtil;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,52 +16,34 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
+@RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
     private static final int EMAIL_CODE_TTL_MINUTES = 10;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private final ConcurrentHashMap<Long, AccountEmailRecord> accountEmailStore = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AccountEmailRecord> registrationCodeStore = new ConcurrentHashMap<>();
-
-    @Autowired
-    private UserMapper userMapper;
-
-    @Autowired
-    private JwtUtil jwtUtil;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    @Autowired
-    private EmailVerificationCodeSender emailCodeSender;
+    private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final EmailVerificationCodeSender emailCodeSender;
 
     @Value("${campusbridge.verification.email.code-secret:campusbridge-email-code}")
     private String emailCodeSecret;
 
     @Override
-    public Long register(RequestDtos.RegisterRequest request) {
-        if (request == null
-                || request.username == null || request.username.isBlank()
-                || request.password == null || request.password.isBlank()
-                || request.email == null || request.email.isBlank()
-                || request.phone == null || request.phone.isBlank()
-                || request.code == null || request.code.isBlank()) {
-            return null;
-        }
+    public Long register(RegisterRequest request) {
 
         if (userMapper.selectByUsername(request.username) != null) {
-            return -1L;
+            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "用户名已存在");
         }
 
         String phoneHash = sha256(request.phone);
         if (userMapper.selectByPhoneHash(phoneHash) != null) {
-            return -2L;
+            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "手机号已存在");
         }
 
         String email = normalizeEmail(request.email);
@@ -78,23 +59,20 @@ public class AuthServiceImpl implements AuthService {
         user.setPhoneCipher(request.phone);
         user.setPhoneHash(phoneHash);
         user.setEmail(email);
-        user.setRole("USER");
+        user.setRole(UserRole.USER);
         user.setEnabled(1);
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
 
         int affected = userMapper.insert(user);
         if (affected <= 0) {
-            return null;
+            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "注册保存失败");
         }
         return user.getId();
     }
 
     @Override
     public String sendRegistrationCode(String email) {
-        if (email == null || email.isBlank()) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "邮箱不能为空");
-        }
         String normalizedEmail = normalizeEmail(email);
         String code = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(EMAIL_CODE_TTL_MINUTES);
@@ -106,34 +84,6 @@ public class AuthServiceImpl implements AuthService {
                 normalizedEmail, expiresAt,
                 sha256(emailCodeSecret + ":" + normalizedEmail + ":" + code)));
         return code;
-    }
-
-    @Override
-    public Object login(RequestDtos.LoginRequest request) {
-        if (request == null || request.username == null || request.username.isBlank()
-                || request.password == null || request.password.isBlank()) {
-            return null;
-        }
-
-        User dbUser = userMapper.selectByUsername(request.username);
-        if (dbUser == null) {
-            return -1L;
-        }
-        if (dbUser.getEnabled() != null && dbUser.getEnabled() == 0) {
-            return -2L;
-        }
-        if (dbUser.getPasswordHash() == null
-                || !passwordEncoder.matches(request.password, dbUser.getPasswordHash())) {
-            return -3L;
-        }
-
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("userId", dbUser.getId());
-        payload.put("username", dbUser.getUsername());
-        payload.put("role", dbUser.getRole());
-        payload.put("token", jwtUtil.generateToken(dbUser.getId(), dbUser.getRole()));
-        payload.put("refreshToken", jwtUtil.generateRefreshToken(dbUser.getId()));
-        return payload;
     }
 
     @Override
@@ -149,9 +99,6 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public String sendAccountEmailCode(Long userId, String email) {
         requireUser(userId);
-        if (email == null || email.isBlank()) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "邮箱不能为空");
-        }
         email = normalizeEmail(email);
         String code = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(EMAIL_CODE_TTL_MINUTES);
@@ -192,9 +139,6 @@ public class AuthServiceImpl implements AuthService {
     private void requireValidCode(AccountEmailRecord record, String code) {
         if (record == null) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "请先发送邮箱验证码");
-        }
-        if (code == null || code.isBlank()) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "验证码不能为空");
         }
         if (!record.expiresAt.isAfter(LocalDateTime.now())) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "验证码已过期，请重新发送");

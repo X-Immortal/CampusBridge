@@ -2,21 +2,25 @@ package com.campusbridge.service.impl;
 
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.dto.view.ViewDtos;
+import com.campusbridge.dto.request.UpdateUserProfileRequest;
+import com.campusbridge.dto.view.UserHomepageView;
+import com.campusbridge.dto.view.UserProfileView;
+import com.campusbridge.dto.view.UserView;
+import com.campusbridge.entity.CampusVerification;
+import com.campusbridge.entity.User;
+import com.campusbridge.entity.UserCredit;
+import com.campusbridge.entity.UserProfile;
+import com.campusbridge.enums.VerificationStatus;
 import com.campusbridge.mapper.CampusVerificationMapper;
 import com.campusbridge.mapper.UserCreditMapper;
 import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.mapper.UserProfileMapper;
-import com.campusbridge.pojo.CampusVerification;
-import com.campusbridge.pojo.User;
-import com.campusbridge.pojo.UserCredit;
-import com.campusbridge.pojo.UserProfile;
 import com.campusbridge.service.UserProfileService;
 import com.campusbridge.utils.AliOSSUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -26,15 +30,8 @@ import java.util.List;
 import java.util.Set;
 
 @Service
+@RequiredArgsConstructor
 public class UserProfileServiceImpl implements UserProfileService {
-    private static final int MAX_NICKNAME_LENGTH = 50;
-    private static final int MAX_BIO_LENGTH = 500;
-    private static final int MAX_CAMPUS_LENGTH = 100;
-    private static final int MAX_COLLEGE_LENGTH = 100;
-    private static final int MAX_CONTACT_INFO_LENGTH = 255;
-    private static final int MAX_AVATAR_URL_LENGTH = 500;
-    private static final int MAX_TAG_COUNT = 20;
-    private static final int MAX_TAG_LENGTH = 30;
     private static final long MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5MB
     private static final Set<String> ALLOWED_AVATAR_TYPES =
             Set.of("image/png", "image/jpeg", "image/webp");
@@ -46,40 +43,24 @@ public class UserProfileServiceImpl implements UserProfileService {
     private final CampusVerificationMapper campusVerificationMapper;
     private final AliOSSUtils aliOSSUtils;
 
-    public UserProfileServiceImpl(
-            UserMapper userMapper,
-            UserProfileMapper userProfileMapper,
-            ObjectMapper objectMapper,
-            UserCreditMapper userCreditMapper,
-            CampusVerificationMapper campusVerificationMapper,
-            AliOSSUtils aliOSSUtils) {
-        this.userMapper = userMapper;
-        this.userProfileMapper = userProfileMapper;
-        this.objectMapper = objectMapper;
-        this.userCreditMapper = userCreditMapper;
-        this.campusVerificationMapper = campusVerificationMapper;
-        this.aliOSSUtils = aliOSSUtils;
-    }
-
     @Override
-    public ViewDtos.UserView getCurrentUser(Long currentUserId) {
+    public UserView getCurrentUser(Long currentUserId) {
         User user = requireUser(currentUserId);
         return toUserView(user);
     }
 
     @Override
-    public ViewDtos.UserProfileView getMyProfile(Long currentUserId) {
+    public UserProfileView getMyProfile(Long currentUserId) {
         requireUser(currentUserId);
         UserProfile profile = getOrCreateProfile(currentUserId);
         return toProfileView(profile, currentUserId);
     }
 
     @Override
-    public ViewDtos.UserProfileView updateMyProfile(
+    public UserProfileView updateMyProfile(
             Long currentUserId,
-            RequestDtos.UpdateUserProfileRequest request) {
+            UpdateUserProfileRequest request) {
         requireUser(currentUserId);
-        validateProfileRequest(request);
 
         UserProfile profile = getOrCreateProfile(currentUserId);
         profile.setNickname(request.getNickname());
@@ -103,7 +84,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     }
 
     @Override
-    public ViewDtos.UserHomepageView getUserHomepage(Long userId) {
+    public UserHomepageView getUserHomepage(Long userId) {
         User user = requireUser(userId);
         UserProfile profile = getProfileOrEmpty(user.getId());
         UserCredit credit = userCreditMapper.selectByUserId(user.getId());
@@ -117,9 +98,9 @@ public class UserProfileServiceImpl implements UserProfileService {
                 ? 1
                 : credit.getLevel();
         boolean verified = verification != null
-                && "VERIFIED".equals(verification.getStatus());
+                && verification.getStatus() == VerificationStatus.VERIFIED;
 
-        return new ViewDtos.UserHomepageView(
+        return new UserHomepageView(
                 profile.getUserId(),
                 profile.getNickname(),
                 profile.getAvatarUrl(),
@@ -229,8 +210,8 @@ public class UserProfileServiceImpl implements UserProfileService {
         return emptyProfile;
     }
 
-    private ViewDtos.UserView toUserView(User user) {
-        return new ViewDtos.UserView(
+    private UserView toUserView(User user) {
+        return new UserView(
                 user.getId(),
                 user.getUsername(),
                 user.getRole(),
@@ -238,7 +219,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                 user.getCreatedAt());
     }
 
-    private ViewDtos.UserProfileView toProfileView(UserProfile profile, Long userId) {
+    private UserProfileView toProfileView(UserProfile profile, Long userId) {
         UserCredit credit = userCreditMapper.selectByUserId(userId);
         CampusVerification verification =
                 campusVerificationMapper.selectLatestByUserId(userId);
@@ -250,9 +231,9 @@ public class UserProfileServiceImpl implements UserProfileService {
                 ? 1
                 : credit.getLevel();
         boolean verified = verification != null
-                && "VERIFIED".equals(verification.getStatus());
+                && verification.getStatus() == VerificationStatus.VERIFIED;
 
-        return new ViewDtos.UserProfileView(
+        return new UserProfileView(
                 profile.getUserId(),
                 profile.getNickname(),
                 profile.getBio(),
@@ -265,49 +246,6 @@ public class UserProfileServiceImpl implements UserProfileService {
                 verified,
                 creditLevel,
                 points);
-    }
-
-    private void validateProfileRequest(RequestDtos.UpdateUserProfileRequest request) {
-        if (request == null) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "Request body must not be null");
-        }
-
-        validateLength(request.getNickname(), MAX_NICKNAME_LENGTH, "nickname is too long");
-        validateLength(request.getBio(), MAX_BIO_LENGTH, "bio is too long");
-        validateLength(request.getCampus(), MAX_CAMPUS_LENGTH, "campus is too long");
-        validateLength(request.getCollege(), MAX_COLLEGE_LENGTH, "college is too long");
-        validateLength(request.getContactInfo(), MAX_CONTACT_INFO_LENGTH, "contactInfo is too long");
-        validateLength(request.getAvatarUrl(), MAX_AVATAR_URL_LENGTH, "avatarUrl is too long");
-        validateTags(request.getInterestTags(), "interestTags");
-        validateTags(request.getSkillTags(), "skillTags");
-    }
-
-    private void validateLength(String value, int maxLength, String message) {
-        if (value != null && value.length() > maxLength) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    message);
-        }
-    }
-
-    private void validateTags(List<String> tags, String fieldName) {
-        if (tags == null) {
-            return;
-        }
-        if (tags.size() > MAX_TAG_COUNT) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    fieldName + " count exceeds limit");
-        }
-        for (String tag : tags) {
-            if (tag != null && tag.length() > MAX_TAG_LENGTH) {
-                throw new BusinessException(
-                        ErrorCode.COMMON_001_VALIDATION_ERROR,
-                        fieldName + " length exceeds limit");
-            }
-        }
     }
 
     private String toJson(List<String> tags) {

@@ -1,13 +1,11 @@
 package com.campusbridge.service;
 
-import com.campusbridge.dto.request.RequestDtos;
+import com.campusbridge.dto.request.RegisterRequest;
 
 public interface AuthService {
-    Long register(RequestDtos.RegisterRequest request);
+    Long register(RegisterRequest request);
 
     String sendRegistrationCode(String email);
-
-    Object login(RequestDtos.LoginRequest request);
 
     void changePassword(Long userId, String oldPassword, String newPassword);
 

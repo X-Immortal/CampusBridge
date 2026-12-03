@@ -1,90 +1,59 @@
 package com.campusbridge.service.impl;
 
+import com.campusbridge.enums.CreditSourceType;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.campusbridge.dto.query.TaskQuery;
-import com.campusbridge.dto.view.TaskPageView;
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.enums.ApiEnums;
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.mapper.CampusVerificationMapper;
-import com.campusbridge.mapper.TaskMapper;
-import com.campusbridge.mapper.TaskApplicationMapper;
-import com.campusbridge.pojo.TaskApplication;
-import com.campusbridge.pojo.CampusVerification;
-import com.campusbridge.pojo.Task;
+import com.campusbridge.dto.query.TaskQuery;
+import com.campusbridge.dto.request.CreateTaskRequest;
+import com.campusbridge.dto.request.SaveTaskDraftRequest;
+import com.campusbridge.dto.request.TaskStatusTransitionRequest;
+import com.campusbridge.dto.request.UpdateTaskRequest;
+import com.campusbridge.dto.view.TaskPageView;
 import com.campusbridge.dto.view.TaskView;
+import com.campusbridge.entity.CampusVerification;
+import com.campusbridge.entity.Task;
+import com.campusbridge.entity.TaskApplication;
+import com.campusbridge.enums.ApplicationStatus;
+import com.campusbridge.enums.RewardType;
+import com.campusbridge.enums.TaskStatus;
+import com.campusbridge.enums.TaskHistoryEventType;
+import com.campusbridge.enums.TaskStatusTransitionAction;
+import com.campusbridge.enums.VerificationStatus;
+import com.campusbridge.mapper.CampusVerificationMapper;
+import com.campusbridge.mapper.TaskApplicationMapper;
+import com.campusbridge.mapper.TaskMapper;
 import com.campusbridge.service.ContentModerationService;
 import com.campusbridge.service.CreditService;
-import com.campusbridge.service.NotificationService;
+import com.campusbridge.service.TaskNotificationService;
 import com.campusbridge.service.TaskHistoryService;
 import com.campusbridge.service.TaskService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Transactional
 @Service
+@RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
-    private static final int MAX_TITLE_LENGTH = 100;
-    private static final int MAX_DESCRIPTION_LENGTH = 2000;
-    private static final int MAX_CAMPUS_LENGTH = 50;
-    private static final int MAX_LOCATION_LENGTH = 120;
-    private static final int MAX_REWARD_DESCRIPTION_LENGTH = 200;
-    private static final int MAX_COMPLETION_STANDARD_LENGTH = 500;
-    private static final int MAX_SENSITIVE_REASON_LENGTH = 300;
-    private static final int MAX_TRANSITION_REASON_LENGTH = 300;
-    private static final int MAX_POINTS_REWARD_AMOUNT = 10;
 
-    private static final String STATUS_OPEN = "OPEN";
-    private static final String STATUS_DRAFT = "DRAFT";
-    private static final String VERIFICATION_STATUS_VERIFIED = "VERIFIED";
-    private static final String HISTORY_NOTE_CREATED = "TASK_CREATED";
-    private static final String HISTORY_NOTE_UPDATED = "TASK_UPDATED";
-    private static final String HISTORY_NOTE_CANCELLED = "TASK_CANCELLED";
-    private static final String HISTORY_NOTE_DRAFT_SAVED = "DRAFT_SAVED";
-    private static final String HISTORY_NOTE_RESENT = "TASK_RESENT";
 
     private final TaskMapper taskMapper;
     private final CampusVerificationMapper campusVerificationMapper;
     private final TaskHistoryService taskHistoryService;
     private final ContentModerationService contentModerationService;
-    private final NotificationService notificationService;
+    private final TaskNotificationService notificationService;
     private final TaskApplicationMapper taskApplicationMapper;
     private final CreditService creditService;
 
-    private static final String STATUS_ACCEPTED = "ACCEPTED";
-    private static final String STATUS_IN_PROGRESS = "IN_PROGRESS";
-    private static final String STATUS_PENDING_CONFIRMATION = "PENDING_CONFIRMATION";
-    private static final String STATUS_COMPLETED = "COMPLETED";
-    private static final String STATUS_CANCELLED = "CANCELLED";
-    private static final String STATUS_DISPUTED = "DISPUTED";
-    private static final String STATUS_WITHDRAWN = "WITHDRAWN";
-
-    public TaskServiceImpl(
-            TaskMapper taskMapper,
-            CampusVerificationMapper campusVerificationMapper,
-            TaskHistoryService taskHistoryService,
-            ContentModerationService contentModerationService,
-            NotificationService notificationService,
-            TaskApplicationMapper taskApplicationMapper,
-            CreditService creditService) {
-        this.taskMapper = taskMapper;
-        this.campusVerificationMapper = campusVerificationMapper;
-        this.taskHistoryService = taskHistoryService;
-        this.contentModerationService = contentModerationService;
-        this.notificationService = notificationService;
-        this.taskApplicationMapper = taskApplicationMapper;
-        this.creditService = creditService;
-    }
-
     @Override
-    public TaskView createTask(Long requesterId, RequestDtos.CreateTaskRequest request) {
+    public TaskView createTask(Long requesterId, CreateTaskRequest request) {
         requireRequesterId(requesterId);
         requireVerifiedUser(requesterId);
-        validateCreateTaskRequest(request);
+        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
         contentModerationService.assertTaskPublishAllowed(requesterId, request);
 
         Task task = buildTask(requesterId, request);
@@ -100,7 +69,7 @@ public class TaskServiceImpl implements TaskService {
                 null,
                 task.getStatus(),
                 requesterId,
-                HISTORY_NOTE_CREATED);
+                TaskHistoryEventType.CREATED, null);
         return TaskView.from(task);
     }
 
@@ -138,8 +107,8 @@ public class TaskServiceImpl implements TaskService {
         if (task == null) {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
-        if ((STATUS_DRAFT.equals(task.getStatus())
-                || "PENDING_REVIEW".equals(task.getStatus()) || "REJECTED".equals(task.getStatus()))
+        if ((task.getStatus() == TaskStatus.DRAFT || task.getStatus() == TaskStatus.PENDING_REVIEW
+                || task.getStatus() == TaskStatus.REJECTED)
                 && !task.getRequesterId().equals(currentUserId)) {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
@@ -147,13 +116,10 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
-    public TaskView updateTask(Long operatorId, Long taskId, RequestDtos.UpdateTaskRequest request) {
+    public TaskView updateTask(Long operatorId, Long taskId, UpdateTaskRequest request) {
         requireOperatorId(operatorId);
         if (taskId == null) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "taskId must not be null");
-        }
-        if (request == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "Request body must not be null");
         }
 
         Task existingTask = taskMapper.selectByIdForUpdate(taskId);
@@ -165,18 +131,26 @@ public class TaskServiceImpl implements TaskService {
             throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
         }
 
-        if (!STATUS_DRAFT.equals(existingTask.getStatus()) && !STATUS_OPEN.equals(existingTask.getStatus())) {
+        if (existingTask.getStatus() != TaskStatus.DRAFT && existingTask.getStatus() != TaskStatus.OPEN) {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
         }
 
-        validateUpdateTaskRequest(request, existingTask);
-
-        applyUpdateToTask(existingTask, request);
-        if (STATUS_OPEN.equals(existingTask.getStatus())) {
-            RequestDtos.CreateTaskRequest updated = buildResendRequest(existingTask);
-            validateCreateTaskRequest(updated);
-            contentModerationService.assertTaskPublishAllowed(operatorId, updated);
+        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
+        if (existingTask.getStatus() == TaskStatus.OPEN) {
+            contentModerationService.assertTaskUpdateAllowed(
+                    operatorId, request, existingTask.getSensitiveReason());
         }
+
+        existingTask.setTitle(request.getTitle());
+        existingTask.setDescription(request.getDescription());
+        existingTask.setDeadline(request.getDeadline());
+        existingTask.setRewardType(request.getRewardType());
+        existingTask.setRewardDescription(request.getRewardDescription());
+        existingTask.setRewardAmount(request.getRewardAmount());
+        existingTask.setCompletionStandard(request.getCompletionStandard());
+        existingTask.setRequiresProof(toInt(request.getRequiresProof()));
+        existingTask.setOnlyInAppContact(toInt(request.getOnlyInAppContact()));
+        existingTask.setAllowOfflineContact(toInt(request.getAllowOfflineContact()));
         LocalDateTime now = LocalDateTime.now();
         existingTask.setUpdatedAt(now);
 
@@ -190,7 +164,7 @@ public class TaskServiceImpl implements TaskService {
                 existingTask.getStatus(),
                 existingTask.getStatus(),
                 operatorId,
-                HISTORY_NOTE_UPDATED);
+                TaskHistoryEventType.UPDATED, null);
 
         return taskMapper.selectDetailById(existingTask.getId());
     }
@@ -211,22 +185,18 @@ public class TaskServiceImpl implements TaskService {
             throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
         }
 
-        String fromStatus = task.getStatus();
-        if (!STATUS_OPEN.equals(fromStatus)
-                && !STATUS_ACCEPTED.equals(fromStatus)
-                && !STATUS_IN_PROGRESS.equals(fromStatus)) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
+        TaskStatus fromStatus = task.getStatus();
+        TaskStatusTransitionAction action = TaskStatusTransitionAction.CANCEL;
+        TaskStatus toStatus = resolveTargetStatus(fromStatus, action);
 
-        if (!STATUS_OPEN.equals(fromStatus) && (reason == null || reason.isBlank())) {
+        if (fromStatus != TaskStatus.OPEN && (reason == null || reason.isBlank())) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "reason is required for cancellation");
         }
-        validateLength(reason, MAX_TRANSITION_REASON_LENGTH, "reason is too long");
 
         String normalizedReason = isBlank(reason) ? "发布者取消了待接单任务" : reason.trim();
 
         LocalDateTime now = LocalDateTime.now();
-        int affectedRows = taskMapper.updateStatusById(taskId, fromStatus, STATUS_CANCELLED, now);
+        int affectedRows = taskMapper.updateStatusById(taskId, fromStatus, toStatus, now);
         if (affectedRows != 1) {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
         }
@@ -234,26 +204,25 @@ public class TaskServiceImpl implements TaskService {
         taskHistoryService.recordHistory(
                 taskId,
                 fromStatus,
-                STATUS_CANCELLED,
+                toStatus,
                 operatorId,
-                "ACTION=CANCEL; REASON=" + normalizedReason);
+                action.getHistoryEventType(), normalizedReason);
 
-        if (STATUS_IN_PROGRESS.equals(fromStatus)) {
+        if (fromStatus == TaskStatus.IN_PROGRESS) {
             creditService.adjustCredit(
                     operatorId,
                     -1,
                     "进行中的任务 #" + taskId + " 被发布者取消",
-                    "TASK",
+                    CreditSourceType.TASK,
                     taskId);
         }
         notificationService.notifyTaskStatusChanged(
                 task,
-                fromStatus,
-                STATUS_CANCELLED,
+                toStatus,
                 operatorId,
                 normalizedReason);
 
-        task.setStatus(STATUS_CANCELLED);
+        task.setStatus(toStatus);
         task.setUpdatedAt(now);
         return taskMapper.selectDetailById(task.getId());
     }
@@ -266,7 +235,6 @@ public class TaskServiceImpl implements TaskService {
                     ErrorCode.COMMON_001_VALIDATION_ERROR,
                     "taskId and reason are required");
         }
-        validateLength(reason, MAX_TRANSITION_REASON_LENGTH, "reason is too long");
 
         Task task = taskMapper.selectByIdForUpdate(taskId);
         if (task == null) {
@@ -276,8 +244,8 @@ public class TaskServiceImpl implements TaskService {
             throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
         }
 
-        String fromStatus = task.getStatus();
-        if (!STATUS_ACCEPTED.equals(fromStatus) && !STATUS_IN_PROGRESS.equals(fromStatus)) {
+        TaskStatus fromStatus = task.getStatus();
+        if (fromStatus != TaskStatus.ACCEPTED && fromStatus != TaskStatus.IN_PROGRESS) {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
         }
 
@@ -288,11 +256,11 @@ public class TaskServiceImpl implements TaskService {
 
         TaskApplication application =
                 taskApplicationMapper.selectByTaskIdAndApplicantId(taskId, providerId);
-        if (application != null && STATUS_ACCEPTED.equals(application.getStatus())) {
+        if (application != null && application.getStatus() == ApplicationStatus.ACCEPTED) {
             int applicationUpdated = taskApplicationMapper.updateStatusById(
                     application.getId(),
-                    STATUS_ACCEPTED,
-                    STATUS_WITHDRAWN,
+                    ApplicationStatus.ACCEPTED,
+                    ApplicationStatus.WITHDRAWN,
                     now);
             if (applicationUpdated != 1) {
                 throw new BusinessException(
@@ -305,26 +273,25 @@ public class TaskServiceImpl implements TaskService {
         taskHistoryService.recordHistory(
                 taskId,
                 fromStatus,
-                STATUS_OPEN,
+                TaskStatus.OPEN,
                 providerId,
-                "ACTION=PROVIDER_WITHDRAW; REASON=" + normalizedReason);
-        if (STATUS_IN_PROGRESS.equals(fromStatus)) {
+                TaskHistoryEventType.PROVIDER_WITHDRAWN, normalizedReason);
+        if (fromStatus == TaskStatus.IN_PROGRESS) {
             creditService.adjustCredit(
                     providerId,
                     -1,
                     "退出进行中的任务 #" + taskId,
-                    "TASK",
+                    CreditSourceType.TASK,
                     taskId);
         }
         notificationService.notifyTaskStatusChanged(
                 task,
-                fromStatus,
-                STATUS_OPEN,
+                TaskStatus.OPEN,
                 providerId,
                 "接单者退出任务：" + normalizedReason);
 
         task.setProviderId(null);
-        task.setStatus(STATUS_OPEN);
+        task.setStatus(TaskStatus.OPEN);
         task.setUpdatedAt(now);
         return taskMapper.selectDetailById(task.getId());
     }
@@ -343,7 +310,7 @@ public class TaskServiceImpl implements TaskService {
         if (!operatorId.equals(task.getRequesterId())) {
             throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
         }
-        if (!STATUS_DRAFT.equals(task.getStatus())) {
+        if (task.getStatus() != TaskStatus.DRAFT) {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
         }
 
@@ -354,15 +321,11 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
-    public TaskView saveDraft(Long requesterId, RequestDtos.CreateTaskRequest request) {
+    public TaskView saveDraft(Long requesterId, SaveTaskDraftRequest request) {
         requireRequesterId(requesterId);
         requireVerifiedUser(requesterId);
 
-        if (request == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "Request body must not be null");
-        }
-
-        validateDraftRequest(request);
+        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
 
         Task task = buildDraftTask(requesterId, request);
         int affectedRows = taskMapper.insert(task);
@@ -375,13 +338,13 @@ public class TaskServiceImpl implements TaskService {
                 null,
                 task.getStatus(),
                 requesterId,
-                HISTORY_NOTE_DRAFT_SAVED);
+                TaskHistoryEventType.DRAFT_SAVED, null);
 
         return TaskView.from(task);
     }
 
     @Override
-    public TaskView resendTask(Long operatorId, Long taskId) {
+    public TaskView resendTask(Long operatorId, Long taskId, CreateTaskRequest request) {
         requireOperatorId(operatorId);
         if (taskId == null) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "taskId must not be null");
@@ -396,45 +359,41 @@ public class TaskServiceImpl implements TaskService {
             throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
         }
 
-        if (!STATUS_CANCELLED.equals(task.getStatus()) && !STATUS_DRAFT.equals(task.getStatus())) {
+        if (task.getStatus() != TaskStatus.CANCELLED && task.getStatus() != TaskStatus.DRAFT) {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
         }
 
         requireVerifiedUser(operatorId);
-        RequestDtos.CreateTaskRequest resendRequest = buildResendRequest(task);
-        validateCreateTaskRequest(resendRequest);
-        contentModerationService.assertTaskPublishAllowed(operatorId, resendRequest);
+        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
+        contentModerationService.assertTaskPublishAllowed(operatorId, request);
 
-        String fromStatus = task.getStatus();
-        String toStatus = resolveInitialStatusForResend(task);
-        LocalDateTime now = LocalDateTime.now();
-
-        int affectedRows = taskMapper.reopenById(taskId, fromStatus, now);
+        Task republished = buildTask(operatorId, request);
+        republished.setId(taskId);
+        republished.setCreatedAt(task.getCreatedAt());
+        int affectedRows = taskMapper.update(republished, Wrappers.<Task>lambdaUpdate()
+                .eq(Task::getId, taskId)
+                .eq(Task::getStatus, task.getStatus()));
         if (affectedRows != 1) {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
         }
 
         taskHistoryService.recordHistory(
                 taskId,
-                fromStatus,
-                toStatus,
+                task.getStatus(),
+                republished.getStatus(),
                 operatorId,
-                HISTORY_NOTE_RESENT);
-
-        task.setProviderId(null);
-        task.setStatus(toStatus);
-        task.setUpdatedAt(now);
-        return taskMapper.selectDetailById(task.getId());
+                TaskHistoryEventType.REPOSTED, null);
+        return taskMapper.selectDetailById(taskId);
     }
 
     @Override
     public TaskView transitionTaskStatus(
             Long operatorId,
             Long taskId,
-            RequestDtos.TaskStatusTransitionRequest request) {
-        validateTransitionRequest(operatorId, taskId, request);
+            TaskStatusTransitionRequest request) {
+        validateTransitionIds(operatorId, taskId);
         validateTransitionReason(request);
-        if (request.getAction() == ApiEnums.TaskStatusTransitionAction.CANCEL) {
+        if (request.getAction() == TaskStatusTransitionAction.CANCEL) {
             return cancelTask(operatorId, taskId, request.getReason());
         }
 
@@ -443,8 +402,8 @@ public class TaskServiceImpl implements TaskService {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
 
-        String fromStatus = task.getStatus();
-        String toStatus = resolveTargetStatus(fromStatus, request.getAction());
+        TaskStatus fromStatus = task.getStatus();
+        TaskStatus toStatus = resolveTargetStatus(fromStatus, request.getAction());
         validateTransitionPermission(task, operatorId, request.getAction());
 
         LocalDateTime updatedAt = LocalDateTime.now();
@@ -453,7 +412,7 @@ public class TaskServiceImpl implements TaskService {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
         }
 
-        if (STATUS_COMPLETED.equals(toStatus)) {
+        if (toStatus == TaskStatus.COMPLETED) {
             creditService.awardTaskReward(task);
         }
 
@@ -462,10 +421,9 @@ public class TaskServiceImpl implements TaskService {
                 fromStatus,
                 toStatus,
                 operatorId,
-                buildTransitionHistoryNote(request));
+                request.getAction().getHistoryEventType(), request.getReason());
         notificationService.notifyTaskStatusChanged(
                 task,
-                fromStatus,
                 toStatus,
                 operatorId,
                 request.getReason());
@@ -479,74 +437,24 @@ public class TaskServiceImpl implements TaskService {
         CampusVerification verification =
                 campusVerificationMapper.selectLatestByUserId(requesterId);
         if (verification == null
-                || !VERIFICATION_STATUS_VERIFIED.equals(verification.getStatus())) {
+                || verification.getStatus() != VerificationStatus.VERIFIED) {
             throw new BusinessException(ErrorCode.USER_002_NOT_VERIFIED);
         }
     }
 
-    private void validateCreateTaskRequest(RequestDtos.CreateTaskRequest request) {
-        if (request == null) {
-            throwValidation("Request body must not be null");
-        }
-
-        requireNotNull(request.getCategory(), "category is required");
-        requireNotBlank(request.getTitle(), "title is required");
-        requireNotBlank(request.getDescription(), "description is required");
-        requireNotBlank(request.getCampus(), "campus is required");
-        requireNotBlank(request.getLocation(), "location is required");
-        requireNotNull(request.getDeadline(), "deadline is required");
-        requireNotNull(request.getRewardType(), "rewardType is required");
-        requireNotBlank(request.getCompletionStandard(), "completionStandard is required");
-        requireNotNull(request.getRequiresProof(), "requiresProof is required");
-
-        validateLength(request.getTitle(), MAX_TITLE_LENGTH, "title is too long");
-        validateLength(request.getDescription(), MAX_DESCRIPTION_LENGTH, "description is too long");
-        validateLength(request.getCampus(), MAX_CAMPUS_LENGTH, "campus is too long");
-        validateLength(request.getLocation(), MAX_LOCATION_LENGTH, "location is too long");
-        validateLength(request.getDeliveryLocation(), MAX_LOCATION_LENGTH, "deliveryLocation is too long");
-        validateLength(
-                request.getRewardDescription(),
-                MAX_REWARD_DESCRIPTION_LENGTH,
-                "rewardDescription is too long");
-        validateLength(
-                request.getCompletionStandard(),
-                MAX_COMPLETION_STANDARD_LENGTH,
-                "completionStandard is too long");
-        validateLength(
-                request.getSensitiveReason(),
-                MAX_SENSITIVE_REASON_LENGTH,
-                "sensitiveReason is too long");
-        validateLength(request.getRouteHint(), 300, "routeHint is too long");
-        validateAttachmentIds(request.getAttachmentIds());
-        validateDeadline(request.getDeadline());
-        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
-    }
-
-    private void validateDeadline(LocalDateTime deadline) {
-        if (!deadline.isAfter(LocalDateTime.now())) {
-            throwValidation("deadline must be in the future");
-        }
-    }
-
-    private void validateAttachmentIds(List<Long> attachmentIds) {
-        if (attachmentIds != null && !attachmentIds.isEmpty()) {
-            throwValidation("Task publication attachments are not supported");
-        }
-    }
-
-    private Task buildTask(Long requesterId, RequestDtos.CreateTaskRequest request) {
+    private Task buildTask(Long requesterId, CreateTaskRequest request) {
         LocalDateTime now = LocalDateTime.now();
         Task task = new Task();
         task.setRequesterId(requesterId);
         task.setProviderId(null);
-        task.setCategory(request.getCategory().name());
+        task.setCategory(request.getCategory());
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
         task.setCampus(request.getCampus());
         task.setLocation(request.getLocation());
         task.setDeliveryLocation(request.getDeliveryLocation());
         task.setDeadline(request.getDeadline());
-        task.setRewardType(request.getRewardType().name());
+        task.setRewardType(request.getRewardType());
         task.setRewardDescription(request.getRewardDescription());
         task.setRewardAmount(request.getRewardAmount());
         task.setCompletionStandard(request.getCompletionStandard());
@@ -558,14 +466,10 @@ public class TaskServiceImpl implements TaskService {
         task.setRiskDisclosureConfirmed(
                 toInt(defaultBoolean(request.getRiskDisclosureConfirmed(), false)));
         task.setSensitiveReason(request.getSensitiveReason());
-        task.setStatus(resolveInitialStatus(request));
+        task.setStatus(TaskStatus.OPEN);
         task.setCreatedAt(now);
         task.setUpdatedAt(now);
         return task;
-    }
-
-    private String resolveInitialStatus(RequestDtos.CreateTaskRequest request) {
-        return STATUS_OPEN;
     }
 
     private Boolean defaultBoolean(Boolean value, boolean defaultValue) {
@@ -576,26 +480,8 @@ public class TaskServiceImpl implements TaskService {
         return Boolean.TRUE.equals(value) ? 1 : 0;
     }
 
-    private void requireNotNull(Object value, String message) {
-        if (value == null) {
-            throwValidation(message);
-        }
-    }
-
-    private void requireNotBlank(String value, String message) {
-        if (isBlank(value)) {
-            throwValidation(message);
-        }
-    }
-
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
-    }
-
-    private void validateLength(String value, int maxLength, String message) {
-        if (value != null && value.length() > maxLength) {
-            throwValidation(message);
-        }
     }
 
     private void throwValidation(String message) {
@@ -604,146 +490,46 @@ public class TaskServiceImpl implements TaskService {
                 message);
     }
 
-    private void validateRewardAmount(ApiEnums.RewardType rewardType, Integer rewardAmount) {
-        if (rewardAmount == null) {
-            return;
-        }
-        if (rewardAmount <= 0) {
-            throwValidation("rewardAmount must be positive");
-        }
-        if (ApiEnums.RewardType.POINTS.equals(rewardType)
-                && rewardAmount > MAX_POINTS_REWARD_AMOUNT) {
-            throwValidation("points rewardAmount must be less than or equal to 10");
+    private void validateRewardAmount(RewardType rewardType, Integer rewardAmount) {
+        if (rewardType != null && !rewardType.isAmountWithinLimit(rewardAmount)) {
+            throwValidation("points rewardAmount must be less than or equal to " + rewardType.getMaxAmount());
         }
     }
 
-    private void validateTransitionRequest(
-            Long operatorId,
-            Long taskId,
-            RequestDtos.TaskStatusTransitionRequest request) {
+    private void validateTransitionIds(Long operatorId, Long taskId) {
         if (operatorId == null) {
             throwValidation("operatorId must not be null");
         }
         if (taskId == null) {
             throwValidation("taskId must not be null");
         }
-        if (request == null) {
-            throwValidation("Request body must not be null");
-        }
-        if (request.getAction() == null) {
-            throwValidation("action is required");
-        }
-        validateLength(
-                request.getReason(),
-                MAX_TRANSITION_REASON_LENGTH,
-                "reason is too long");
     }
 
-    private String resolveTargetStatus(
-            String fromStatus,
-            ApiEnums.TaskStatusTransitionAction action) {
-        switch (action) {
-            case START:
-                return requireTransition(fromStatus, STATUS_ACCEPTED, STATUS_IN_PROGRESS);
-            case CONFIRM_COMPLETION:
-                return requireTransition(
-                        fromStatus,
-                        STATUS_PENDING_CONFIRMATION,
-                        STATUS_COMPLETED);
-            case REJECT_COMPLETION:
-                return requireTransition(
-                        fromStatus,
-                        STATUS_PENDING_CONFIRMATION,
-                        STATUS_IN_PROGRESS);
-            case DISPUTE:
-                if (STATUS_ACCEPTED.equals(fromStatus)
-                        || STATUS_IN_PROGRESS.equals(fromStatus)
-                        || STATUS_PENDING_CONFIRMATION.equals(fromStatus)) {
-                    return STATUS_DISPUTED;
-                }
-                throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-            case CANCEL:
-                if (STATUS_OPEN.equals(fromStatus)
-                        || STATUS_ACCEPTED.equals(fromStatus)
-                        || STATUS_IN_PROGRESS.equals(fromStatus)) {
-                    return STATUS_CANCELLED;
-                }
-                throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-            default:
-                throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-    }
-
-    private String requireTransition(
-            String fromStatus,
-            String expectedFromStatus,
-            String toStatus) {
-        if (!expectedFromStatus.equals(fromStatus)) {
+    private TaskStatus resolveTargetStatus(TaskStatus fromStatus, TaskStatusTransitionAction action) {
+        if (!action.canTransitionFrom(fromStatus)) {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
         }
-        return toStatus;
+        return action.getTargetStatus();
     }
 
     private void validateTransitionPermission(
             Task task,
             Long operatorId,
-            ApiEnums.TaskStatusTransitionAction action) {
-        switch (action) {
-            case START:
-                requireProvider(task, operatorId);
-                break;
-            case CONFIRM_COMPLETION:
-            case REJECT_COMPLETION:
-            case CANCEL:
-                requireRequester(task, operatorId);
-                break;
-            case DISPUTE:
-                requireTaskParticipant(task, operatorId);
-                break;
-            default:
-                throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-    }
-
-    private void requireRequester(Task task, Long operatorId) {
-        if (!operatorId.equals(task.getRequesterId())) {
+            TaskStatusTransitionAction action) {
+        boolean permitted = switch (action) {
+            case START -> operatorId.equals(task.getProviderId());
+            case CONFIRM_COMPLETION, REJECT_COMPLETION, CANCEL -> operatorId.equals(task.getRequesterId());
+            case DISPUTE -> operatorId.equals(task.getRequesterId()) || operatorId.equals(task.getProviderId());
+        };
+        if (!permitted) {
             throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
         }
     }
 
-    private void requireProvider(Task task, Long operatorId) {
-        if (task.getProviderId() == null || !operatorId.equals(task.getProviderId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
+    private void validateTransitionReason(TaskStatusTransitionRequest request) {
+        if (request.getAction().isReasonRequired() && isBlank(request.getReason())) {
+            throwValidation("reason is required");
         }
-    }
-
-    private void requireTaskParticipant(Task task, Long operatorId) {
-        boolean isRequester = operatorId.equals(task.getRequesterId());
-        boolean isProvider = task.getProviderId() != null && operatorId.equals(task.getProviderId());
-        if (!isRequester && !isProvider) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-    }
-
-    private void validateTransitionReason(RequestDtos.TaskStatusTransitionRequest request) {
-        switch (request.getAction()) {
-            case REJECT_COMPLETION:
-            case DISPUTE:
-            case CANCEL:
-                if (isBlank(request.getReason())) {
-                    throwValidation("reason is required");
-                }
-                break;
-            default:
-                break;
-        }
-    }
-
-    private String buildTransitionHistoryNote(RequestDtos.TaskStatusTransitionRequest request) {
-        if (isBlank(request.getReason())) {
-            return "ACTION=" + request.getAction().name();
-        }
-        return "ACTION=" + request.getAction().name() + "; REASON=" + request.getReason();
     }
 
     private void requireOperatorId(Long operatorId) {
@@ -752,109 +538,19 @@ public class TaskServiceImpl implements TaskService {
         }
     }
 
-    private void validateUpdateTaskRequest(RequestDtos.UpdateTaskRequest request, Task currentTask) {
-        if (request.getTitle() != null) {
-            validateLength(request.getTitle(), MAX_TITLE_LENGTH, "title is too long");
-        }
-        if (request.getDescription() != null) {
-            validateLength(request.getDescription(), MAX_DESCRIPTION_LENGTH, "description is too long");
-        }
-        if (request.getRewardDescription() != null) {
-            validateLength(
-                    request.getRewardDescription(),
-                    MAX_REWARD_DESCRIPTION_LENGTH,
-                    "rewardDescription is too long");
-        }
-        if (request.getCompletionStandard() != null) {
-            validateLength(
-                    request.getCompletionStandard(),
-                    MAX_COMPLETION_STANDARD_LENGTH,
-                    "completionStandard is too long");
-        }
-        if (request.getDeadline() != null && !request.getDeadline().isAfter(LocalDateTime.now())) {
-            throwValidation("deadline must be in the future");
-        }
-        if (request.getRewardType() != null || request.getRewardAmount() != null) {
-            ApiEnums.RewardType rewardType = request.getRewardType();
-            if (rewardType == null && currentTask.getRewardType() != null) {
-                rewardType = ApiEnums.RewardType.valueOf(currentTask.getRewardType());
-            }
-            Integer rewardAmount = request.getRewardAmount() != null
-                    ? request.getRewardAmount()
-                    : currentTask.getRewardAmount();
-            validateRewardAmount(rewardType, rewardAmount);
-        }
-    }
-
-    private void applyUpdateToTask(Task task, RequestDtos.UpdateTaskRequest request) {
-        if (request.getTitle() != null) {
-            task.setTitle(request.getTitle());
-        }
-        if (request.getDescription() != null) {
-            task.setDescription(request.getDescription());
-        }
-        if (request.getDeadline() != null) {
-            task.setDeadline(request.getDeadline());
-        }
-        if (request.getRewardType() != null) {
-            task.setRewardType(request.getRewardType().name());
-        }
-        if (request.getRewardDescription() != null) {
-            task.setRewardDescription(request.getRewardDescription());
-        }
-        if (request.getRewardAmount() != null) {
-            task.setRewardAmount(request.getRewardAmount());
-        }
-        if (request.getCompletionStandard() != null) {
-            task.setCompletionStandard(request.getCompletionStandard());
-        }
-        if (request.getRequiresProof() != null) {
-            task.setRequiresProof(toInt(request.getRequiresProof()));
-        }
-        if (request.getOnlyInAppContact() != null) {
-            task.setOnlyInAppContact(toInt(request.getOnlyInAppContact()));
-        }
-        if (request.getAllowOfflineContact() != null) {
-            task.setAllowOfflineContact(toInt(request.getAllowOfflineContact()));
-        }
-    }
-
-    private void validateDraftRequest(RequestDtos.CreateTaskRequest request) {
-        if (request == null) {
-            throwValidation("Request body must not be null");
-        }
-        if (request.getTitle() != null) {
-            validateLength(request.getTitle(), MAX_TITLE_LENGTH, "title is too long");
-        }
-        if (request.getDescription() != null) {
-            validateLength(request.getDescription(), MAX_DESCRIPTION_LENGTH, "description is too long");
-        }
-        validateLength(request.getCampus(), MAX_CAMPUS_LENGTH, "campus is too long");
-        validateLength(request.getLocation(), MAX_LOCATION_LENGTH, "location is too long");
-        validateLength(request.getDeliveryLocation(), MAX_LOCATION_LENGTH, "deliveryLocation is too long");
-        validateLength(request.getRewardDescription(),
-                MAX_REWARD_DESCRIPTION_LENGTH, "rewardDescription is too long");
-        validateLength(request.getCompletionStandard(),
-                MAX_COMPLETION_STANDARD_LENGTH, "completionStandard is too long");
-        validateLength(request.getSensitiveReason(), MAX_SENSITIVE_REASON_LENGTH, "sensitiveReason is too long");
-        validateLength(request.getRouteHint(), 300, "routeHint is too long");
-        validateAttachmentIds(request.getAttachmentIds());
-        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
-    }
-
-    private Task buildDraftTask(Long requesterId, RequestDtos.CreateTaskRequest request) {
+    private Task buildDraftTask(Long requesterId, SaveTaskDraftRequest request) {
         LocalDateTime now = LocalDateTime.now();
         Task task = new Task();
         task.setRequesterId(requesterId);
         task.setProviderId(null);
-        task.setCategory(request.getCategory() != null ? request.getCategory().name() : null);
+        task.setCategory(request.getCategory());
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
         task.setCampus(request.getCampus());
         task.setLocation(request.getLocation());
         task.setDeliveryLocation(request.getDeliveryLocation());
         task.setDeadline(request.getDeadline());
-        task.setRewardType(request.getRewardType() != null ? request.getRewardType().name() : null);
+        task.setRewardType(request.getRewardType());
         task.setRewardDescription(request.getRewardDescription());
         task.setRewardAmount(request.getRewardAmount());
         task.setCompletionStandard(request.getCompletionStandard());
@@ -865,36 +561,9 @@ public class TaskServiceImpl implements TaskService {
         task.setRouteHint(request.getRouteHint());
         task.setRiskDisclosureConfirmed(toInt(defaultBoolean(request.getRiskDisclosureConfirmed(), false)));
         task.setSensitiveReason(request.getSensitiveReason());
-        task.setStatus(STATUS_DRAFT);
+        task.setStatus(TaskStatus.DRAFT);
         task.setCreatedAt(now);
         task.setUpdatedAt(now);
         return task;
-    }
-
-    private RequestDtos.CreateTaskRequest buildResendRequest(Task task) {
-        RequestDtos.CreateTaskRequest request = new RequestDtos.CreateTaskRequest();
-        request.setCategory(task.getCategory() == null ? null : ApiEnums.TaskCategory.valueOf(task.getCategory()));
-        request.setTitle(task.getTitle());
-        request.setDescription(task.getDescription());
-        request.setCampus(task.getCampus());
-        request.setLocation(task.getLocation());
-        request.setDeliveryLocation(task.getDeliveryLocation());
-        request.setDeadline(task.getDeadline());
-        request.setRewardType(task.getRewardType() == null ? null : ApiEnums.RewardType.valueOf(task.getRewardType()));
-        request.setRewardDescription(task.getRewardDescription());
-        request.setRewardAmount(task.getRewardAmount());
-        request.setCompletionStandard(task.getCompletionStandard());
-        request.setRequiresProof(Integer.valueOf(1).equals(task.getRequiresProof()));
-        request.setOnlyInAppContact(Integer.valueOf(1).equals(task.getOnlyInAppContact()));
-        request.setAllowOfflineContact(Integer.valueOf(1).equals(task.getAllowOfflineContact()));
-        request.setIsInstantTask(Integer.valueOf(1).equals(task.getIsInstantTask()));
-        request.setRouteHint(task.getRouteHint());
-        request.setRiskDisclosureConfirmed(Integer.valueOf(1).equals(task.getRiskDisclosureConfirmed()));
-        request.setSensitiveReason(task.getSensitiveReason());
-        return request;
-    }
-
-    private String resolveInitialStatusForResend(Task task) {
-        return STATUS_OPEN;
     }
 }

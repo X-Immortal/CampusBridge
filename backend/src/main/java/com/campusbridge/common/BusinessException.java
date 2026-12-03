@@ -1,19 +1,18 @@
 package com.campusbridge.common;
 
-import org.springframework.http.HttpStatus;
+import lombok.Getter;
 
 import java.util.List;
 
+@Getter
 public class BusinessException extends RuntimeException {
     private final ErrorCode errorCode;
     private final List<String> details;
-    private final HttpStatus httpStatus;
 
     public BusinessException(ErrorCode errorCode, String message, List<String> details) {
         super(message);
         this.errorCode = errorCode;
         this.details = details;
-        this.httpStatus = errorCode.getHttpStatus();
     }
 
     public BusinessException(ErrorCode errorCode, String message) {
@@ -26,17 +25,5 @@ public class BusinessException extends RuntimeException {
 
     public BusinessException(ErrorCode errorCode, String message, String detail) {
         this(errorCode, message, List.of(detail));
-    }
-
-    public ErrorCode getErrorCode() {
-        return errorCode;
-    }
-
-    public List<String> getDetails() {
-        return details;
-    }
-
-    public HttpStatus getHttpStatus() {
-        return httpStatus;
     }
 }

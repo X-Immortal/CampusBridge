@@ -8,8 +8,9 @@ import com.campusbridge.agent.SessionStore;
 import com.campusbridge.controller.StreamController;
 import com.campusbridge.events.StreamEventLog;
 import com.campusbridge.mapper.UserMapper;
-import com.campusbridge.pojo.User;
-import com.campusbridge.utils.JwtUtil;
+import com.campusbridge.entity.User;
+import com.campusbridge.security.JwtTokenIssuer;
+import com.campusbridge.enums.UserRole;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,7 +61,7 @@ class StreamControllerIntegrationTest {
     private SessionStore sessions;
 
     @Autowired
-    private JwtUtil jwtUtil;
+    private JwtTokenIssuer jwtUtil;
 
     @MockitoBean
     private UserMapper userMapper;
@@ -72,8 +73,8 @@ class StreamControllerIntegrationTest {
     void setUpUsers() {
         when(userMapper.selectById(1L)).thenReturn(activeUser(1L, "stream_owner"));
         when(userMapper.selectById(2L)).thenReturn(activeUser(2L, "stream_other"));
-        ownerAuth = "Bearer " + jwtUtil.generateToken(1L, "USER");
-        otherAuth = "Bearer " + jwtUtil.generateToken(2L, "USER");
+        ownerAuth = "Bearer " + jwtUtil.issueAccessToken(1L, UserRole.USER);
+        otherAuth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER);
     }
 
     @Test
@@ -207,7 +208,7 @@ class StreamControllerIntegrationTest {
         User user = new User();
         user.setId(id);
         user.setUsername(username);
-        user.setRole("USER");
+        user.setRole(UserRole.USER);
         user.setEnabled(1);
         return user;
     }

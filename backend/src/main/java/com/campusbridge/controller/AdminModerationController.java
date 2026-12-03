@@ -1,19 +1,28 @@
 package com.campusbridge.controller;
 
+import com.campusbridge.enums.ReportStatus;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.PagedResult;
 import com.campusbridge.dto.query.TaskQuery;
-import com.campusbridge.dto.response.ResponseDtos;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.CurrentUserResolver;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.mapper.TaskMapper;
-import com.campusbridge.pojo.Result;
+import com.campusbridge.dto.request.ReasonRequest;
+import com.campusbridge.dto.request.ResolveReportRequest;
+import com.campusbridge.dto.request.TaskReasonRequest;
 import com.campusbridge.dto.view.TaskView;
+import com.campusbridge.dto.view.VerificationReviewView;
+import com.campusbridge.entity.CampusVerification;
+import com.campusbridge.entity.ModerationRecord;
+import com.campusbridge.entity.Report;
+import com.campusbridge.entity.Task;
+import com.campusbridge.enums.TaskStatus;
+import com.campusbridge.mapper.TaskMapper;
 import com.campusbridge.service.ReportService;
 import com.campusbridge.service.VerificationService;
 import com.campusbridge.service.impl.TaskModerationService;
-import jakarta.servlet.http.HttpServletRequest;
+import com.campusbridge.security.UserPrincipal;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,172 +31,139 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/admin")
+@RequiredArgsConstructor
 public class AdminModerationController {
-    private static final String STATUS_PENDING_REVIEW = "PENDING_REVIEW";
-    private static final String STATUS_DISPUTED = "DISPUTED";
 
-
-    private final CurrentUserResolver currentUserResolver;
     private final ReportService reportService;
     private final VerificationService verificationService;
     private final TaskMapper taskMapper;
     private final TaskModerationService taskModerationService;
 
-    public AdminModerationController(
-            CurrentUserResolver currentUserResolver,
-            ReportService reportService,
-            VerificationService verificationService,
-            TaskMapper taskMapper,
-            TaskModerationService taskModerationService) {
-        this.currentUserResolver = currentUserResolver;
-        this.reportService = reportService;
-        this.verificationService = verificationService;
-        this.taskMapper = taskMapper;
-        this.taskModerationService = taskModerationService;
-    }
-
     @GetMapping("/moderation/tasks/pending")
-    public Result listPendingTasks(
+    public ApiResponse<List<TaskView>> listPendingTasks(
             @RequestParam(required = false, defaultValue = "1") Integer page,
             @RequestParam(required = false, defaultValue = "20") Integer size) {
         int safePage = page == null || page < 1 ? 1 : page;
         int safeSize = size == null || size < 1 ? 20 : Math.min(size, 100);
 
         TaskQuery query = TaskQuery.builder()
-                .status(STATUS_PENDING_REVIEW)
+                .status(TaskStatus.PENDING_REVIEW)
                 .page(safePage)
                 .size(safeSize)
                 .includePrivate(true)
                 .build();
 
         Page<TaskView> result = taskMapper.selectWithFilters(new Page<>(safePage, safeSize, false), query);
-        return Result.success(result.getRecords());
+        return ApiResponse.success(result.getRecords());
     }
 
     @PostMapping("/moderation/tasks/{taskId}/approve")
-    public Result approveTask(
-            HttpServletRequest servletRequest,
+    public ApiResponse<Task> approveTask(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId) {
 
-        Long adminUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(taskModerationService.approveTask(adminUserId, taskId));
+        Long adminUserId = principal.getUserId();
+        return ApiResponse.success(taskModerationService.approveTask(adminUserId, taskId));
     }
 
     @PostMapping("/moderation/tasks/{taskId}/reject")
-    public Result rejectTask(
-            HttpServletRequest servletRequest,
+    public ApiResponse<Task> rejectTask(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
-            @RequestBody(required = false) Map<String, String> request) {
+            @Valid @RequestBody(required = false) TaskReasonRequest request) {
 
-        Long adminUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        String reason = request == null ? null : request.get("reason");
-        return Result.success(taskModerationService.rejectTask(adminUserId, taskId, reason));
+        Long adminUserId = principal.getUserId();
+        String reason = request == null ? null : request.reason();
+        return ApiResponse.success(taskModerationService.rejectTask(adminUserId, taskId, reason));
     }
 
     @GetMapping("/reports")
-    public Result listReports(
-            @RequestParam(required = false) String status,
+    public ApiResponse<PagedResult<Report>> listReports(
+            @RequestParam(required = false) ReportStatus status,
             @RequestParam(required = false, defaultValue = "1") Integer page,
             @RequestParam(required = false, defaultValue = "20") Integer size) {
-        return Result.success(reportService.listReportsForAdmin(status, page, size));
+        return ApiResponse.success(reportService.listReportsForAdmin(status, page, size));
     }
 
     @PostMapping("/reports/{reportId}/resolve")
-    public Result resolveReport(
-            HttpServletRequest servletRequest,
+    public ApiResponse<ModerationRecord> resolveReport(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long reportId,
-            @RequestBody RequestDtos.ResolveReportRequest request) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(reportService.resolveReport(currentUserId, reportId, request));
+            @Valid @RequestBody ResolveReportRequest request) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(reportService.resolveReport(currentUserId, reportId, request));
     }
 
     // === 认证审核 ===
 
     @GetMapping("/verifications/pending")
-    public Result listPendingVerifications(
+    public ApiResponse<PagedResult<CampusVerification>> listPendingVerifications(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return Result.success(verificationService.listPending(page, size));
+        return ApiResponse.success(verificationService.listPending(page, size));
     }
 
     @PostMapping("/verifications/{id}/approve")
-    public Result approveVerification(
-            HttpServletRequest servletRequest,
+    public ApiResponse<VerificationReviewView> approveVerification(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long id) {
-        Long adminUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        Object result = verificationService.review(adminUserId, id, true, null);
-        assertVerificationReviewResult(result);
-        return Result.success(result);
+        Long adminUserId = principal.getUserId();
+        VerificationReviewView result = verificationService.review(adminUserId, id, true, null);
+        return ApiResponse.success(result);
     }
 
     @PostMapping("/verifications/{id}/reject")
-    public Result rejectVerification(
-            HttpServletRequest servletRequest,
+    public ApiResponse<VerificationReviewView> rejectVerification(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long id,
-            @RequestBody Map<String, String> body) {
-        Long adminUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        String reason = body != null ? body.getOrDefault("reason", "") : "";
-        Object result = verificationService.review(adminUserId, id, false, reason);
-        assertVerificationReviewResult(result);
-        return Result.success(result);
+            @RequestBody ReasonRequest body) {
+        Long adminUserId = principal.getUserId();
+        String reason = body != null ? body.reason() : "";
+        VerificationReviewView result = verificationService.review(adminUserId, id, false, reason);
+        return ApiResponse.success(result);
     }
 
     // === 申诉处理 ===
 
     @GetMapping("/appeals")
-    public Result listAppeals(
+    public ApiResponse<PagedResult<TaskView>> listAppeals(
             @RequestParam(required = false, defaultValue = "1") Integer page,
             @RequestParam(required = false, defaultValue = "20") Integer size) {
         int safePage = page == null || page < 1 ? 1 : page;
         int safeSize = size == null || size < 1 ? 20 : Math.min(size, 100);
 
         TaskQuery query = TaskQuery.builder()
-                .status(STATUS_DISPUTED)
+                .status(TaskStatus.DISPUTED)
                 .page(safePage)
                 .size(safeSize)
                 .build();
 
         Page<TaskView> result = taskMapper.selectWithFilters(new Page<>(safePage, safeSize), query);
-        return Result.success(new ResponseDtos.PagedResult<>(
+        return ApiResponse.success(new PagedResult<>(
                 result.getRecords(), safePage, safeSize, result.getTotal()));
     }
 
     @PostMapping("/appeals/{taskId}/dismiss")
-    public Result dismissAppeal(
-            HttpServletRequest servletRequest,
+    public ApiResponse<Void> dismissAppeal(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId) {
 
-        Long adminUserId = currentUserResolver.requireCurrentUserId(servletRequest);
+        Long adminUserId = principal.getUserId();
         taskModerationService.dismissAppeal(adminUserId, taskId);
-        return Result.success();
+        return ApiResponse.success();
     }
 
     @PostMapping("/appeals/{taskId}/punish")
-    public Result punishAppeal(
-            HttpServletRequest servletRequest,
+    public ApiResponse<Void> punishAppeal(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId) {
 
-        Long adminUserId = currentUserResolver.requireCurrentUserId(servletRequest);
+        Long adminUserId = principal.getUserId();
         taskModerationService.punishAppeal(adminUserId, taskId);
-        return Result.success();
-    }
-
-    private void assertVerificationReviewResult(Object result) {
-        if (result == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "审核操作失败");
-        }
-        if (result instanceof Long code) {
-            if (code == -1L) {
-                throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "认证记录不存在");
-            }
-            if (code == -2L) {
-                throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "该认证记录已审核");
-            }
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "审核操作失败");
-        }
+        return ApiResponse.success();
     }
 }

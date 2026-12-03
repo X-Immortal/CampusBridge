@@ -1,47 +1,48 @@
 package com.campusbridge.service.impl;
 
+import com.campusbridge.enums.ContentItemType;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.enums.ApiEnums;
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.dto.response.ResponseDtos;
+import com.campusbridge.common.PagedResult;
+import com.campusbridge.dto.request.CreateConversationRequest;
+import com.campusbridge.dto.request.SendMessageRequest;
+import com.campusbridge.dto.view.ConversationView;
+import com.campusbridge.dto.view.ReadAllConversationsView;
+import com.campusbridge.dto.view.UnreadCountView;
+import com.campusbridge.entity.Attachment;
+import com.campusbridge.entity.Conversation;
+import com.campusbridge.entity.Message;
+import com.campusbridge.entity.User;
+import com.campusbridge.enums.AttachmentOwnerType;
+import com.campusbridge.enums.AttachmentStatus;
+import com.campusbridge.enums.ConversationType;
+import com.campusbridge.enums.MessageType;
 import com.campusbridge.mapper.AttachmentMapper;
 import com.campusbridge.mapper.ConversationMapper;
 import com.campusbridge.mapper.MessageMapper;
 import com.campusbridge.mapper.UserBlockMapper;
 import com.campusbridge.mapper.UserMapper;
-import com.campusbridge.pojo.Attachment;
-import com.campusbridge.pojo.Conversation;
-import com.campusbridge.dto.view.ConversationView;
-import com.campusbridge.pojo.Message;
-import com.campusbridge.pojo.User;
 import com.campusbridge.service.ConversationService;
-import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.HashSet;
-import java.util.Locale;
-import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 @Transactional
 @Service
+@RequiredArgsConstructor
 public class ConversationServiceImpl implements ConversationService {
     private static final int DEFAULT_PAGE = 1;
     private static final int DEFAULT_SIZE = 20;
     private static final int MAX_SIZE = 100;
-    private static final int MAX_MESSAGE_LENGTH = 2000;
-    private static final int MAX_INITIAL_MESSAGE_LENGTH = 1000;
-    private static final int MAX_ATTACHMENT_COUNT = 9;
 
-    private static final String TYPE_PRIVATE = "PRIVATE";
-    private static final String RELATED_POST = "POST";
-    private static final String RELATED_TASK = "TASK";
 
     private final ConversationMapper conversationMapper;
     private final MessageMapper messageMapper;
@@ -49,40 +50,27 @@ public class ConversationServiceImpl implements ConversationService {
     private final UserBlockMapper userBlockMapper;
     private final AttachmentMapper attachmentMapper;
 
-    public ConversationServiceImpl(
-            ConversationMapper conversationMapper,
-            MessageMapper messageMapper,
-            UserMapper userMapper,
-            UserBlockMapper userBlockMapper,
-            AttachmentMapper attachmentMapper) {
-        this.conversationMapper = conversationMapper;
-        this.messageMapper = messageMapper;
-        this.userMapper = userMapper;
-        this.userBlockMapper = userBlockMapper;
-        this.attachmentMapper = attachmentMapper;
-    }
-
     @Override
-    public ResponseDtos.PagedResult<ConversationView> listConversations(
+    public PagedResult<ConversationView> listConversations(
             Long ownerId,
             Integer page,
             Integer size) {
         requireUserId(ownerId);
         Page<ConversationView> result = conversationMapper.selectByOwnerId(toPage(page, size), ownerId);
-        return new ResponseDtos.PagedResult<>(
+        return new PagedResult<>(
                 result.getRecords(), (int) result.getCurrent(), (int) result.getSize(), result.getTotal());
     }
 
     @Override
     public ConversationView createConversation(
             Long ownerId,
-            RequestDtos.CreateConversationRequest request) {
+            CreateConversationRequest request) {
         requireUserId(ownerId);
         validateCreateConversationRequest(ownerId, request);
         requireCommunicationAllowed(ownerId, request.getPeerUserId());
 
         LocalDateTime now = LocalDateTime.now();
-        String relatedType = normalizeRelatedType(request.getRelatedType());
+        ContentItemType relatedType = request.getRelatedType();
         // Create both owner views in a stable order when users open the same chat concurrently.
         Long firstId = Math.min(ownerId, request.getPeerUserId());
         Long secondId = Math.max(ownerId, request.getPeerUserId());
@@ -96,14 +84,14 @@ public class ConversationServiceImpl implements ConversationService {
             Message ownerMessage = buildMessage(
                     conversation.getId(),
                     ownerId,
-                    ApiEnums.MessageType.TEXT.name(),
+                    MessageType.TEXT,
                     request.getInitialMessage(),
                     now,
                     now);
             Message peerMessage = buildMessage(
                     peerConversation.getId(),
                     ownerId,
-                    ApiEnums.MessageType.TEXT.name(),
+                    MessageType.TEXT,
                     request.getInitialMessage(),
                     null,
                     now);
@@ -114,7 +102,7 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    public ResponseDtos.PagedResult<Message> listMessages(
+    public PagedResult<Message> listMessages(
             Long ownerId,
             Long conversationId,
             Integer page,
@@ -127,7 +115,7 @@ public class ConversationServiceImpl implements ConversationService {
         Page<Message> result = messageMapper.selectPage(toPage(page, size),
                 Wrappers.<Message>lambdaQuery().eq(Message::getConversationId, conversation.getId())
                         .orderByDesc(Message::getCreatedAt, Message::getId));
-        return new ResponseDtos.PagedResult<>(
+        return new PagedResult<>(
                 result.getRecords(), (int) result.getCurrent(), (int) result.getSize(), result.getTotal());
     }
 
@@ -135,9 +123,8 @@ public class ConversationServiceImpl implements ConversationService {
     public Message sendMessage(
             Long senderId,
             Long conversationId,
-            RequestDtos.SendMessageRequest request) {
+            SendMessageRequest request) {
         requireUserId(senderId);
-        validateSendMessageRequest(request);
         List<Attachment> attachments = validateMessageAttachments(senderId, request);
 
         Conversation conversation = requireOwnedConversation(senderId, conversationId);
@@ -158,7 +145,7 @@ public class ConversationServiceImpl implements ConversationService {
         Message message = buildMessage(
                 conversation.getId(),
                 senderId,
-                request.getType().name(),
+                request.getType(),
                 request.getContent(),
                 now,
                 now);
@@ -168,7 +155,7 @@ public class ConversationServiceImpl implements ConversationService {
         Message peerMessage = buildMessage(
                 peerConversation.getId(),
                 senderId,
-                request.getType().name(),
+                request.getType(),
                 request.getContent(),
                 null,
                 now);
@@ -188,85 +175,38 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    public Map<String, Object> markAllConversationsRead(Long ownerId) {
+    public ReadAllConversationsView markAllConversationsRead(Long ownerId) {
         requireUserId(ownerId);
         int updatedCount = messageMapper.markOwnerUnreadAsRead(ownerId, LocalDateTime.now());
-        return Map.of(
-                "updatedCount", updatedCount,
-                "unreadCount", messageMapper.countOwnerUnread(ownerId));
+        return new ReadAllConversationsView(updatedCount, messageMapper.countOwnerUnread(ownerId));
     }
 
     @Override
-    public Map<String, Object> getUnreadSummary(Long ownerId) {
+    public UnreadCountView getUnreadSummary(Long ownerId) {
         requireUserId(ownerId);
-        long systemUnread = messageMapper.countOwnerUnreadBySystemType(ownerId, true);
-        long privateUnread = messageMapper.countOwnerUnreadBySystemType(ownerId, false);
-        return Map.of(
-                "total", systemUnread + privateUnread,
-                "system", systemUnread,
-                "private", privateUnread);
+        return new UnreadCountView(messageMapper.countOwnerUnread(ownerId));
     }
 
     private void validateCreateConversationRequest(
             Long ownerId,
-            RequestDtos.CreateConversationRequest request) {
-        if (request == null) {
-            throwValidation("Request body must not be null");
-        }
-        if (request.getPeerUserId() == null) {
-            throwValidation("peerUserId is required");
-        }
+            CreateConversationRequest request) {
         requireExistingEnabledUser(request.getPeerUserId());
         if (ownerId.equals(request.getPeerUserId())) {
             throwValidation("peerUserId must not be current user");
-        }
-        if (isBlank(request.getRelatedType())) {
-            throwValidation("relatedType is required");
-        }
-        if (request.getRelatedId() == null) {
-            throwValidation("relatedId is required");
-        }
-        normalizeRelatedType(request.getRelatedType());
-        if (request.getInitialMessage() != null
-                && request.getInitialMessage().length() > MAX_INITIAL_MESSAGE_LENGTH) {
-            throwValidation("initialMessage is too long");
-        }
-    }
-
-    private void validateSendMessageRequest(RequestDtos.SendMessageRequest request) {
-        if (request == null) {
-            throwValidation("Request body must not be null");
-        }
-        if (request.getType() == null) {
-            throwValidation("type is required");
-        }
-        if (request.getType() == ApiEnums.MessageType.SYSTEM_NOTIFICATION) {
-            throwValidation("system notification cannot be sent manually");
-        }
-        if (isBlank(request.getContent())) {
-            throwValidation("content is required");
-        }
-        if (request.getContent().length() > MAX_MESSAGE_LENGTH) {
-            throwValidation("content is too long");
-        }
-        if (request.getAttachmentIds() != null
-                && request.getAttachmentIds().size() > MAX_ATTACHMENT_COUNT) {
-            throwValidation("attachmentIds exceeds limit");
         }
     }
 
     private List<Attachment> validateMessageAttachments(
             Long senderId,
-            RequestDtos.SendMessageRequest request) {
+            SendMessageRequest request) {
         List<Long> attachmentIds = request.getAttachmentIds();
-        if (request.getType() != ApiEnums.MessageType.IMAGE) {
-            if (attachmentIds != null && !attachmentIds.isEmpty()) {
-                throw new BusinessException(ErrorCode.FILE_004_INVALID_ATTACHMENT);
-            }
-            return List.of();
-        }
-        if (attachmentIds == null || attachmentIds.size() != 1) {
+        MessageType type = request.getType();
+        int attachmentCount = attachmentIds == null ? 0 : attachmentIds.size();
+        if (attachmentCount != type.getAttachmentCount()) {
             throw new BusinessException(ErrorCode.FILE_004_INVALID_ATTACHMENT);
+        }
+        if (attachmentCount == 0) {
+            return List.of();
         }
 
         Set<Long> uniqueIds = new HashSet<>();
@@ -277,9 +217,8 @@ public class ConversationServiceImpl implements ConversationService {
             Attachment attachment = attachmentMapper.selectById(id);
             if (attachment == null
                     || !senderId.equals(attachment.getUploaderId())
-                    || !ApiEnums.AttachmentStatus.TEMPORARY.name().equals(attachment.getStatus())
-                    || !ApiEnums.AttachmentOwnerType.MESSAGE.name().equals(attachment.getOwnerType())
-                    || !ApiEnums.AttachmentType.IMAGE.name().equals(attachment.getType())) {
+                    || attachment.getStatus() != AttachmentStatus.TEMPORARY
+                    || attachment.getOwnerType() != AttachmentOwnerType.MESSAGE) {
                 throw new BusinessException(ErrorCode.FILE_004_INVALID_ATTACHMENT);
             }
             return attachment;
@@ -295,7 +234,7 @@ public class ConversationServiceImpl implements ConversationService {
         for (Attachment attachment : attachments) {
             if (attachmentMapper.bindTemporaryToOwner(
                     attachment.getId(), attachment.getUploaderId(),
-                    ApiEnums.AttachmentOwnerType.MESSAGE.name(), messageId) != 1) {
+                    AttachmentOwnerType.MESSAGE, messageId) != 1) {
                 throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to bind message attachment");
             }
         }
@@ -321,7 +260,7 @@ public class ConversationServiceImpl implements ConversationService {
     private Message buildMessage(
             Long conversationId,
             Long senderId,
-            String type,
+            MessageType type,
             String content,
             LocalDateTime readAt,
             LocalDateTime createdAt) {
@@ -344,22 +283,14 @@ public class ConversationServiceImpl implements ConversationService {
         }
     }
 
-    private String normalizeRelatedType(String relatedType) {
-        String normalized = relatedType.trim().toUpperCase(Locale.ROOT);
-        if (!RELATED_POST.equals(normalized) && !RELATED_TASK.equals(normalized)) {
-            throwValidation("relatedType must be POST or TASK");
-        }
-        return normalized;
-    }
-
-    private String buildConversationTitle(String relatedType, Long relatedId) {
+    private String buildConversationTitle(ContentItemType relatedType, Long relatedId) {
         return relatedType + " conversation #" + relatedId;
     }
 
     private Conversation ensureConversation(
             Long ownerId,
             Long peerUserId,
-            String relatedType,
+            ContentItemType relatedType,
             Long relatedId,
             LocalDateTime now) {
         Conversation conversation = conversationMapper.selectPrivateByOwnerAndPeer(
@@ -370,7 +301,7 @@ public class ConversationServiceImpl implements ConversationService {
         }
 
         Conversation created = new Conversation();
-        created.setType(TYPE_PRIVATE);
+        created.setType(ConversationType.PRIVATE);
         created.setTitle(buildConversationTitle(relatedType, relatedId));
         created.setOwnerId(ownerId);
         created.setPeerUserId(peerUserId);
@@ -402,7 +333,7 @@ public class ConversationServiceImpl implements ConversationService {
         }
         return messageMapper.countByConversationTypeAndContent(
                 conversation.getId(),
-                ApiEnums.MessageType.TEXT.name(),
+                MessageType.TEXT,
                 initialMessage) == 0;
     }
 
@@ -456,5 +387,4 @@ public class ConversationServiceImpl implements ConversationService {
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
-
 }

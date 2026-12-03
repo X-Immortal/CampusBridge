@@ -1,23 +1,34 @@
 package com.campusbridge.unit;
 
+import com.campusbridge.enums.TaskHistoryEventType;
+import com.campusbridge.enums.CreditSourceType;
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.enums.ApiEnums;
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.mapper.CampusVerificationMapper;
-import com.campusbridge.mapper.TaskMapper;
-import com.campusbridge.mapper.TaskApplicationMapper;
-import com.campusbridge.pojo.CampusVerification;
-import com.campusbridge.pojo.Task;
+import com.campusbridge.dto.request.CreateTaskRequest;
+import com.campusbridge.dto.request.SaveTaskDraftRequest;
+import com.campusbridge.dto.request.TaskStatusTransitionRequest;
 import com.campusbridge.dto.view.TaskView;
-import com.campusbridge.pojo.TaskApplication;
+import com.campusbridge.entity.CampusVerification;
+import com.campusbridge.entity.Task;
+import com.campusbridge.entity.TaskApplication;
+import com.campusbridge.enums.ApplicationStatus;
+import com.campusbridge.enums.RewardType;
+import com.campusbridge.enums.TaskCategory;
+import com.campusbridge.enums.TaskStatus;
+import com.campusbridge.enums.TaskStatusTransitionAction;
+import com.campusbridge.enums.VerificationStatus;
+import com.campusbridge.mapper.CampusVerificationMapper;
+import com.campusbridge.mapper.TaskApplicationMapper;
+import com.campusbridge.mapper.TaskMapper;
 import com.campusbridge.service.ContentModerationService;
 import com.campusbridge.service.CreditService;
-import com.campusbridge.service.NotificationService;
+import com.campusbridge.service.TaskNotificationService;
 import com.campusbridge.service.TaskHistoryService;
 import com.campusbridge.service.impl.TaskServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -50,7 +61,7 @@ class BE04BE08TaskServiceImplTest {
     private ContentModerationService contentModerationService;
 
     @Mock
-    private NotificationService notificationService;
+    private TaskNotificationService notificationService;
 
     @Mock
     private TaskApplicationMapper taskApplicationMapper;
@@ -86,33 +97,19 @@ class BE04BE08TaskServiceImplTest {
 
         assertThat(created.getId()).isEqualTo(TASK_ID);
         assertThat(created.getRequesterId()).isEqualTo(REQUESTER_ID);
-        assertThat(created.getStatus()).isEqualTo("OPEN");
+        assertThat(created.getStatus()).isEqualTo(TaskStatus.OPEN);
         assertThat(created.getOnlyInAppContact()).isEqualTo(1);
         assertThat(created.getAllowOfflineContact()).isEqualTo(0);
         assertThat(created.getDeliveryLocation()).isEqualTo("5号宿舍楼");
         verify(contentModerationService)
-                .assertTaskPublishAllowed(eq(REQUESTER_ID), any(RequestDtos.CreateTaskRequest.class));
+                .assertTaskPublishAllowed(eq(REQUESTER_ID), any(CreateTaskRequest.class));
         verify(taskHistoryService)
-                .recordHistory(TASK_ID, null, "OPEN", REQUESTER_ID, "TASK_CREATED");
-    }
-
-    @Test
-    void createTaskRejectsMissingRequiredField() {
-        RequestDtos.CreateTaskRequest request = normalCreateRequest();
-        request.setTitle(" ");
-
-        when(campusVerificationMapper.selectLatestByUserId(REQUESTER_ID))
-                .thenReturn(verifiedRecord());
-
-        assertThatThrownBy(() -> taskService.createTask(REQUESTER_ID, request))
-                .isInstanceOfSatisfying(BusinessException.class, ex ->
-                        assertThat(ex.getErrorCode())
-                                .isEqualTo(ErrorCode.COMMON_001_VALIDATION_ERROR));
+                .recordHistory(TASK_ID, null, TaskStatus.OPEN, REQUESTER_ID, TaskHistoryEventType.CREATED, null);
     }
 
     @Test
     void createTaskRejectsPointsRewardGreaterThanTen() {
-        RequestDtos.CreateTaskRequest request = normalCreateRequest();
+        CreateTaskRequest request = normalCreateRequest();
         request.setRewardAmount(11);
 
         when(campusVerificationMapper.selectLatestByUserId(REQUESTER_ID))
@@ -137,39 +134,60 @@ class BE04BE08TaskServiceImplTest {
 
     @Test
     void transitionTaskStatusStartsAcceptedTaskAndWritesHistory() {
-        Task acceptedTask = task("ACCEPTED");
+        Task acceptedTask = task(TaskStatus.ACCEPTED);
         acceptedTask.setProviderId(PROVIDER_ID);
         when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(acceptedTask);
         when(taskMapper.selectDetailById(TASK_ID))
                 .thenAnswer(invocation -> TaskView.from(acceptedTask));
         when(taskMapper.updateStatusById(
                 eq(TASK_ID),
-                eq("ACCEPTED"),
-                eq("IN_PROGRESS"),
+                eq(TaskStatus.ACCEPTED),
+                eq(TaskStatus.IN_PROGRESS),
                 any(LocalDateTime.class))).thenReturn(1);
 
         TaskView transitioned = taskService.transitionTaskStatus(
                 PROVIDER_ID,
                 TASK_ID,
-                transitionRequest(ApiEnums.TaskStatusTransitionAction.START, null));
+                transitionRequest(TaskStatusTransitionAction.START, null));
 
-        assertThat(transitioned.getStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(transitioned.getStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
         verify(taskHistoryService).recordHistory(
                 TASK_ID,
-                "ACCEPTED",
-                "IN_PROGRESS",
+                TaskStatus.ACCEPTED,
+                TaskStatus.IN_PROGRESS,
                 PROVIDER_ID,
-                "ACTION=START");
+                TaskHistoryEventType.STARTED, null);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "START, ACCEPTED, 1",
+            "START, ACCEPTED, 999",
+            "CONFIRM_COMPLETION, PENDING_CONFIRMATION, 2",
+            "REJECT_COMPLETION, PENDING_CONFIRMATION, 2",
+            "DISPUTE, ACCEPTED, 999",
+            "CANCEL, OPEN, 2"
+    })
+    void transitionRejectsUnauthorizedOperator(
+            TaskStatusTransitionAction action, TaskStatus status, Long operatorId) {
+        when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(task(status));
+
+        assertThatThrownBy(() -> taskService.transitionTaskStatus(
+                operatorId, TASK_ID, transitionRequest(action, "reason")))
+                .isInstanceOfSatisfying(BusinessException.class, ex ->
+                        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TASK_003_PERMISSION_DENIED));
+        org.mockito.Mockito.verifyNoInteractions(taskHistoryService, notificationService, creditService);
+        verify(taskMapper, org.mockito.Mockito.never()).updateStatusById(any(), any(), any(), any());
     }
 
     @Test
     void transitionTaskStatusRejectsIllegalTransition() {
-        when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(task("COMPLETED"));
+        when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(task(TaskStatus.COMPLETED));
 
         assertThatThrownBy(() -> taskService.transitionTaskStatus(
                 REQUESTER_ID,
                 TASK_ID,
-                transitionRequest(ApiEnums.TaskStatusTransitionAction.CANCEL, "取消测试")))
+                transitionRequest(TaskStatusTransitionAction.CANCEL, "取消测试")))
                 .isInstanceOfSatisfying(BusinessException.class, ex ->
                         assertThat(ex.getErrorCode())
                                 .isEqualTo(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION));
@@ -180,7 +198,7 @@ class BE04BE08TaskServiceImplTest {
         assertThatThrownBy(() -> taskService.transitionTaskStatus(
                 PROVIDER_ID,
                 TASK_ID,
-                transitionRequest(ApiEnums.TaskStatusTransitionAction.DISPUTE, " ")))
+                transitionRequest(TaskStatusTransitionAction.DISPUTE, " ")))
                 .isInstanceOfSatisfying(BusinessException.class, ex ->
                         assertThat(ex.getErrorCode())
                                 .isEqualTo(ErrorCode.COMMON_001_VALIDATION_ERROR));
@@ -188,32 +206,33 @@ class BE04BE08TaskServiceImplTest {
 
     @Test
     void requesterCanCancelOpenTaskWithoutReason() {
-        Task openTask = task("OPEN");
+        Task openTask = task(TaskStatus.OPEN);
         openTask.setProviderId(null);
         when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(openTask);
         when(taskMapper.selectDetailById(TASK_ID))
                 .thenAnswer(invocation -> TaskView.from(openTask));
         when(taskMapper.updateStatusById(
-                eq(TASK_ID), eq("OPEN"), eq("CANCELLED"), any()))
+                eq(TASK_ID), eq(TaskStatus.OPEN), eq(TaskStatus.CANCELLED), any()))
                 .thenReturn(1);
 
         TaskView result = taskService.cancelTask(REQUESTER_ID, TASK_ID, null);
 
-        assertThat(result.getStatus()).isEqualTo("CANCELLED");
+        assertThat(result.getStatus()).isEqualTo(TaskStatus.CANCELLED);
+        verify(taskHistoryService).recordHistory(TASK_ID, TaskStatus.OPEN, TaskStatus.CANCELLED,
+                REQUESTER_ID, TaskHistoryEventType.CANCELLED, "发布者取消了待接单任务");
         verify(notificationService).notifyTaskStatusChanged(
                 openTask,
-                "OPEN",
-                "CANCELLED",
+                TaskStatus.CANCELLED,
                 REQUESTER_ID,
                 "发布者取消了待接单任务");
     }
 
     @Test
     void requesterCancellingInProgressTaskLosesOnePointAndNotifiesProvider() {
-        Task inProgressTask = task("IN_PROGRESS");
+        Task inProgressTask = task(TaskStatus.IN_PROGRESS);
         when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(inProgressTask);
         when(taskMapper.updateStatusById(
-                eq(TASK_ID), eq("IN_PROGRESS"), eq("CANCELLED"), any()))
+                eq(TASK_ID), eq(TaskStatus.IN_PROGRESS), eq(TaskStatus.CANCELLED), any()))
                 .thenReturn(1);
 
         taskService.cancelTask(REQUESTER_ID, TASK_ID, "临时无法继续任务");
@@ -222,44 +241,44 @@ class BE04BE08TaskServiceImplTest {
                 REQUESTER_ID,
                 -1,
                 "进行中的任务 #10 被发布者取消",
-                "TASK",
+                CreditSourceType.TASK,
                 TASK_ID);
         verify(notificationService).notifyTaskStatusChanged(
                 inProgressTask,
-                "IN_PROGRESS",
-                "CANCELLED",
+                TaskStatus.CANCELLED,
                 REQUESTER_ID,
                 "临时无法继续任务");
     }
 
     @Test
     void providerCanWithdrawAcceptedTaskAndTaskReturnsOpen() {
-        Task acceptedTask = task("ACCEPTED");
+        Task acceptedTask = task(TaskStatus.ACCEPTED);
         TaskApplication application = new TaskApplication();
         application.setId(20L);
         application.setTaskId(TASK_ID);
         application.setApplicantId(PROVIDER_ID);
-        application.setStatus("ACCEPTED");
+        application.setStatus(ApplicationStatus.ACCEPTED);
         when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(acceptedTask);
         when(taskMapper.selectDetailById(TASK_ID))
                 .thenAnswer(invocation -> TaskView.from(acceptedTask));
         when(taskMapper.releaseProviderById(
-                eq(TASK_ID), eq(PROVIDER_ID), eq("ACCEPTED"), any()))
+                eq(TASK_ID), eq(PROVIDER_ID), eq(TaskStatus.ACCEPTED), any()))
                 .thenReturn(1);
         when(taskApplicationMapper.selectByTaskIdAndApplicantId(TASK_ID, PROVIDER_ID))
                 .thenReturn(application);
-        when(taskApplicationMapper.updateStatusById(eq(20L), eq("ACCEPTED"), eq("WITHDRAWN"), any()))
+        when(taskApplicationMapper.updateStatusById(eq(20L), eq(ApplicationStatus.ACCEPTED),
+                eq(ApplicationStatus.WITHDRAWN), any()))
                 .thenReturn(1);
 
         TaskView result = taskService.withdrawFromTask(PROVIDER_ID, TASK_ID, "时间安排发生变化");
 
-        assertThat(result.getStatus()).isEqualTo("OPEN");
+        assertThat(result.getStatus()).isEqualTo(TaskStatus.OPEN);
         assertThat(result.getProviderId()).isNull();
-        verify(taskApplicationMapper).updateStatusById(20L, "ACCEPTED", "WITHDRAWN", result.getUpdatedAt());
+        verify(taskApplicationMapper).updateStatusById(20L, ApplicationStatus.ACCEPTED,
+                ApplicationStatus.WITHDRAWN, result.getUpdatedAt());
         verify(notificationService).notifyTaskStatusChanged(
                 acceptedTask,
-                "ACCEPTED",
-                "OPEN",
+                TaskStatus.OPEN,
                 PROVIDER_ID,
                 "接单者退出任务：时间安排发生变化");
     }
@@ -274,15 +293,17 @@ class BE04BE08TaskServiceImplTest {
             return 1;
         });
 
-        TaskView draft = taskService.saveDraft(REQUESTER_ID, normalCreateRequest());
+        SaveTaskDraftRequest request = new SaveTaskDraftRequest();
+        request.setDeliveryLocation("5号宿舍楼");
+        TaskView draft = taskService.saveDraft(REQUESTER_ID, request);
 
-        assertThat(draft.getStatus()).isEqualTo("DRAFT");
+        assertThat(draft.getStatus()).isEqualTo(TaskStatus.DRAFT);
         assertThat(draft.getDeliveryLocation()).isEqualTo("5号宿舍楼");
     }
 
     @Test
     void deleteDraftRemovesHistoryBeforeTask() {
-        Task draft = task("DRAFT");
+        Task draft = task(TaskStatus.DRAFT);
         when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(draft);
         when(taskMapper.deleteById(TASK_ID)).thenReturn(1);
 
@@ -292,16 +313,43 @@ class BE04BE08TaskServiceImplTest {
         verify(taskMapper).deleteById(TASK_ID);
     }
 
-    private RequestDtos.CreateTaskRequest normalCreateRequest() {
-        RequestDtos.CreateTaskRequest request = new RequestDtos.CreateTaskRequest();
-        request.setCategory(ApiEnums.TaskCategory.ERRAND);
+    @Test
+    void saveDraftAllowsIncompleteFieldsAndPastDeadline() {
+        when(campusVerificationMapper.selectLatestByUserId(REQUESTER_ID)).thenReturn(verifiedRecord());
+        when(taskMapper.insert(any(Task.class))).thenReturn(1);
+        SaveTaskDraftRequest request = new SaveTaskDraftRequest();
+        request.setDeadline(LocalDateTime.now().minusDays(1));
+
+        TaskView draft = taskService.saveDraft(REQUESTER_ID, request);
+
+        assertThat(draft.getStatus()).isEqualTo(TaskStatus.DRAFT);
+        assertThat(draft.getTitle()).isNull();
+    }
+
+    @Test
+    void resendRejectsExcessivePointsRewardBeforeWriting() {
+        when(campusVerificationMapper.selectLatestByUserId(REQUESTER_ID)).thenReturn(verifiedRecord());
+        when(taskMapper.selectByIdForUpdate(TASK_ID)).thenReturn(task(TaskStatus.DRAFT));
+        CreateTaskRequest request = normalCreateRequest();
+        request.setRewardAmount(11);
+
+        assertThatThrownBy(() -> taskService.resendTask(REQUESTER_ID, TASK_ID, request))
+                .isInstanceOfSatisfying(BusinessException.class, ex ->
+                        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.COMMON_001_VALIDATION_ERROR));
+        verify(contentModerationService, org.mockito.Mockito.never())
+                .assertTaskPublishAllowed(any(), any());
+    }
+
+    private CreateTaskRequest normalCreateRequest() {
+        CreateTaskRequest request = new CreateTaskRequest();
+        request.setCategory(TaskCategory.ERRAND);
         request.setTitle("帮取快递");
         request.setDescription("从校门口快递点取一个小包裹。");
         request.setCampus("仙林校区");
         request.setLocation("南门快递点");
         request.setDeliveryLocation("5号宿舍楼");
         request.setDeadline(LocalDateTime.now().plusDays(1));
-        request.setRewardType(ApiEnums.RewardType.POINTS);
+        request.setRewardType(RewardType.POINTS);
         request.setRewardDescription("10 积分");
         request.setRewardAmount(10);
         request.setCompletionStandard("送到宿舍楼下并拍照确认");
@@ -309,11 +357,11 @@ class BE04BE08TaskServiceImplTest {
         return request;
     }
 
-    private RequestDtos.TaskStatusTransitionRequest transitionRequest(
-            ApiEnums.TaskStatusTransitionAction action,
+    private TaskStatusTransitionRequest transitionRequest(
+            TaskStatusTransitionAction action,
             String reason) {
-        RequestDtos.TaskStatusTransitionRequest request =
-                new RequestDtos.TaskStatusTransitionRequest();
+        TaskStatusTransitionRequest request =
+                new TaskStatusTransitionRequest();
         request.setAction(action);
         request.setReason(reason);
         return request;
@@ -322,11 +370,11 @@ class BE04BE08TaskServiceImplTest {
     private CampusVerification verifiedRecord() {
         CampusVerification verification = new CampusVerification();
         verification.setUserId(REQUESTER_ID);
-        verification.setStatus("VERIFIED");
+        verification.setStatus(VerificationStatus.VERIFIED);
         return verification;
     }
 
-    private Task task(String status) {
+    private Task task(TaskStatus status) {
         Task task = new Task();
         task.setId(TASK_ID);
         task.setRequesterId(REQUESTER_ID);

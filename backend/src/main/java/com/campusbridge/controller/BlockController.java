@@ -1,47 +1,38 @@
 package com.campusbridge.controller;
 
+import com.campusbridge.common.ApiResponse;
 import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.CurrentUserResolver;
 import com.campusbridge.common.ErrorCode;
+import com.campusbridge.dto.view.BlockStatusView;
+import com.campusbridge.entity.UserBlock;
 import com.campusbridge.mapper.UserBlockMapper;
 import com.campusbridge.mapper.UserMapper;
-import com.campusbridge.pojo.Result;
-import com.campusbridge.pojo.UserBlock;
-import jakarta.servlet.http.HttpServletRequest;
+import com.campusbridge.security.UserPrincipal;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.dao.DuplicateKeyException;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/blocks")
+@RequiredArgsConstructor
 public class BlockController {
-    private final CurrentUserResolver currentUserResolver;
     private final UserBlockMapper userBlockMapper;
     private final UserMapper userMapper;
 
-    public BlockController(
-            CurrentUserResolver currentUserResolver,
-            UserBlockMapper userBlockMapper,
-            UserMapper userMapper) {
-        this.currentUserResolver = currentUserResolver;
-        this.userBlockMapper = userBlockMapper;
-        this.userMapper = userMapper;
-    }
-
     @PostMapping("/{blockedUserId}")
-    public Result blockUser(
-            HttpServletRequest servletRequest,
+    public ApiResponse<String> blockUser(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long blockedUserId) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
+        Long currentUserId = principal.getUserId();
         if (currentUserId.equals(blockedUserId)) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "不能拉黑自己");
         }
@@ -49,7 +40,7 @@ public class BlockController {
             throw new BusinessException(ErrorCode.USER_001_NOT_FOUND);
         }
         if (userBlockMapper.exists(currentUserId, blockedUserId)) {
-            return Result.success("已经拉黑该用户");
+            return ApiResponse.success("已经拉黑该用户");
         }
         UserBlock block = new UserBlock();
         block.setBlockerId(currentUserId);
@@ -58,35 +49,33 @@ public class BlockController {
         try {
             userBlockMapper.insert(block);
         } catch (DuplicateKeyException ignored) {
-            return Result.success("已经拉黑该用户");
+            return ApiResponse.success("已经拉黑该用户");
         }
-        return Result.success("已拉黑该用户");
+        return ApiResponse.success("已拉黑该用户");
     }
 
     @DeleteMapping("/{blockedUserId}")
-    public Result unblockUser(
-            HttpServletRequest servletRequest,
+    public ApiResponse<String> unblockUser(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long blockedUserId) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
+        Long currentUserId = principal.getUserId();
         userBlockMapper.delete(currentUserId, blockedUserId);
-        return Result.success("已取消拉黑");
+        return ApiResponse.success("已取消拉黑");
     }
 
     @GetMapping
-    public Result getBlockedUsers(HttpServletRequest servletRequest) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
+    public ApiResponse<List<UserBlock>> getBlockedUsers(@AuthenticationPrincipal UserPrincipal principal) {
+        Long currentUserId = principal.getUserId();
         List<UserBlock> blocks = userBlockMapper.selectBlockedIds(currentUserId);
-        return Result.success(blocks);
+        return ApiResponse.success(blocks);
     }
 
     @GetMapping("/check/{targetUserId}")
-    public Result checkBlock(
-            HttpServletRequest servletRequest,
+    public ApiResponse<BlockStatusView> checkBlock(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long targetUserId) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
+        Long currentUserId = principal.getUserId();
         boolean blocked = userBlockMapper.exists(currentUserId, targetUserId);
-        Map<String, Object> data = new HashMap<>();
-        data.put("blocked", blocked);
-        return Result.success(data);
+        return ApiResponse.success(new BlockStatusView(blocked));
     }
 }

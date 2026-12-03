@@ -1,40 +1,39 @@
 package com.campusbridge.controller;
 
-import com.campusbridge.common.CurrentUserResolver;
-import com.campusbridge.pojo.Result;
+import com.campusbridge.common.ApiResponse;
+import com.campusbridge.dto.view.MyTaskApplicationView;
+import com.campusbridge.entity.TaskApplication;
 import com.campusbridge.service.TaskApplicationService;
-import jakarta.servlet.http.HttpServletRequest;
+import com.campusbridge.security.UserPrincipal;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/task-applications")
+@RequiredArgsConstructor
 public class MyTaskApplicationController {
-    private final CurrentUserResolver currentUserResolver;
     private final TaskApplicationService taskApplicationService;
 
-    public MyTaskApplicationController(
-            CurrentUserResolver currentUserResolver,
-            TaskApplicationService taskApplicationService) {
-        this.currentUserResolver = currentUserResolver;
-        this.taskApplicationService = taskApplicationService;
-    }
-
     @GetMapping("/mine")
-    public Result listMyApplications(HttpServletRequest servletRequest) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(taskApplicationService.listMyApplications(currentUserId));
+    public ApiResponse<List<MyTaskApplicationView>> listMyApplications(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(taskApplicationService.listMyApplications(currentUserId));
     }
 
     @DeleteMapping("/{applicationId}")
-    public Result withdrawApplication(
-            HttpServletRequest servletRequest,
+    public ApiResponse<TaskApplication> withdrawApplication(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long applicationId) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(
                 taskApplicationService.withdrawApplication(currentUserId, applicationId));
     }
 }

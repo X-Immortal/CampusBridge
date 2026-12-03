@@ -1,18 +1,22 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.dto.query.TaskQuery;
+import com.campusbridge.dto.view.TaskDetailView;
 import com.campusbridge.dto.view.TaskPageView;
-import com.campusbridge.mapper.UserMapper;
-import com.campusbridge.pojo.User;
-
 import com.campusbridge.dto.view.TaskView;
-import com.campusbridge.dto.view.ViewDtos;
+import com.campusbridge.entity.User;
+import com.campusbridge.enums.RewardType;
+import com.campusbridge.enums.TaskStatus;
+import com.campusbridge.enums.UserRole;
+import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.service.PostService;
 import com.campusbridge.service.TaskDetailService;
 import com.campusbridge.service.TaskService;
-import com.campusbridge.utils.JwtUtil;
+import com.campusbridge.security.JwtTokenIssuer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -58,7 +62,7 @@ class GuestAccessIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private JwtUtil jwtUtil;
+    private JwtTokenIssuer tokens;
 
     @MockitoBean
     private UserMapper userMapper;
@@ -75,10 +79,10 @@ class GuestAccessIntegrationTest {
     private String userToken() {
         User user = new User();
         user.setId(USER_ID);
-        user.setRole("USER");
+        user.setRole(UserRole.USER);
         user.setEnabled(1);
         when(userMapper.selectById(USER_ID)).thenReturn(user);
-        return "Bearer " + jwtUtil.generateToken(USER_ID, "USER");
+        return "Bearer " + tokens.issueAccessToken(USER_ID, UserRole.USER);
     }
 
     private TaskView publicTask() {
@@ -89,12 +93,12 @@ class GuestAccessIntegrationTest {
         task.setProviderName("已选帮助者");
         task.setRouteHint("请走西门");
         task.setSensitiveReason("仅站内沟通");
-        task.setStatus("OPEN");
+        task.setStatus(TaskStatus.OPEN);
         task.setTitle("帮取快递");
         task.setDescription("从快递点取一个包裹");
         task.setCampus("仙林校区");
         task.setLocation("南门");
-        task.setRewardType("POINTS");
+        task.setRewardType(RewardType.POINTS);
         task.setRewardAmount(10);
         task.setOnlyInAppContact(1);
         task.setAllowOfflineContact(0);
@@ -103,8 +107,8 @@ class GuestAccessIntegrationTest {
         return task;
     }
 
-    private ViewDtos.TaskDetailView publicTaskDetail() {
-        return new ViewDtos.TaskDetailView(
+    private TaskDetailView publicTaskDetail() {
+        return new TaskDetailView(
                 publicTask(),
                 List.of(),
                 null,
@@ -173,4 +177,12 @@ class GuestAccessIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"));
     }
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/posts/replied", "/api/v1/posts/marked", "/api/v1/users/me/profile"})
+    void personalReadEndpointsRequireAuthentication(String path) throws Exception {
+        mockMvc.perform(get(path))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"));
+    }
+
 }

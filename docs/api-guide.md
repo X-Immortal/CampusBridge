@@ -1,22 +1,22 @@
 # CampusBridge 接口使用说明
 
-**版本：** 1.1 · **更新日期：** 2026-11-16
+**版本：** 1.2 · **更新日期：** 2026-11-16
 
-[OpenAPI](openapi.yaml) 提供从 Controller 导出的路由、方法和可识别类型；本文说明公共响应、动态载荷和关键操作顺序。业务字段约束与状态条件在 [SRS](srs.md) 中维护，不另行复制全量接口清单。
+[OpenAPI](openapi.yaml) 提供从 Controller 导出的路由、方法和可识别类型；本文说明公共响应、业务载荷和关键操作顺序。业务字段约束与状态条件在 [SRS](srs.md) 中维护，不另行复制全量接口清单。
 
 ## 1. 契约来源与使用方式
 
 当前导出覆盖 68 条路径、83 个操作。生成测试会比较实际 MVC 映射与 YAML 的路径、方法集合。该比较不证明业务字段完整，也不验证每条路径的认证、输入校验和响应语义。
 
-部分 Controller 返回 Result，其 data 为 Object；账号修改等请求使用 Map。因此 OpenAPI 中的开放对象不能解释成“任意字段均有效”。遇到动态结构，按下列入口核对：
+Controller 使用 `ApiResponse<T>` 声明具体响应类型。请求字段由请求 DTO 定义，成功载荷由响应 DTO、视图或实体定义，分页保留元素类型。接口调用入口如下：
 
 | 内容 | 代码入口 |
 | --- | --- |
-| 请求 DTO、枚举 | [RequestDtos](../backend/src/main/java/com/campusbridge/dto/request/RequestDtos.java)、[ApiEnums](../backend/src/main/java/com/campusbridge/dto/enums/ApiEnums.java) |
-| 成功外层 | [Result](../backend/src/main/java/com/campusbridge/pojo/Result.java) |
+| 请求 DTO、枚举 | [请求 DTO](../backend/src/main/java/com/campusbridge/dto/request/)、[枚举](../backend/src/main/java/com/campusbridge/enums/) |
+| 成功外层 | [ApiResponse](../backend/src/main/java/com/campusbridge/common/ApiResponse.java) |
 | 异常外层及状态码 | [ErrorResponse](../backend/src/main/java/com/campusbridge/common/ErrorResponse.java)、[ErrorCode](../backend/src/main/java/com/campusbridge/common/ErrorCode.java) |
-| 登录动态载荷 | [AuthServiceImpl.login](../backend/src/main/java/com/campusbridge/service/impl/AuthServiceImpl.java) |
-| 账号修改 Map 字段 | [AccountController](../backend/src/main/java/com/campusbridge/controller/AccountController.java) |
+| 登录响应字段 | [AuthServiceImpl.login](../backend/src/main/java/com/campusbridge/service/impl/AuthServiceImpl.java) |
+| 账号修改请求字段 | [AccountController](../backend/src/main/java/com/campusbridge/controller/AccountController.java) |
 | 任务分页及动作 | [TaskController](../backend/src/main/java/com/campusbridge/controller/TaskController.java)、[TaskServiceImpl](../backend/src/main/java/com/campusbridge/service/impl/TaskServiceImpl.java) |
 | 前端现有调用 | [api.js](../frontend/src/services/api.js) |
 
@@ -41,7 +41,7 @@ POST /api/v1/auth/login 接受 username、password。成功 data 的实际字段
 }
 ```
 
-访问令牌字段名是 token。刷新令牌不能调用普通业务接口，当前没有换取新访问令牌的 endpoint。禁用账号或无效令牌访问受限资源返回 401；ADMIN 权限由当前账号角色判断。X-User-Id 即使仍在旧客户端发送，也不能作为身份凭据。
+访问令牌字段名是 token。刷新令牌不能调用普通业务接口，当前没有换取新访问令牌的 endpoint。公开接口允许不携带令牌访问；请求携带无效、过期或刷新令牌时返回 401。禁用账号的访问令牌返回 401；ADMIN 权限由当前账号角色判断。登录、注册及注册验证码请求不附带已有令牌。X-User-Id 即使仍在旧客户端发送，也不能作为身份凭据。
 
 时间使用不带时区偏移的 LocalDateTime 文本，例如 2026-11-17T18:30:00；前后端及数据库运行环境需保持一致的业务时间配置。
 
@@ -69,13 +69,13 @@ data 由具体接口决定，可以是编号、对象、数组、分页对象或
 
 | 返回来源 | data 结构 |
 | --- | --- |
-| 使用 ResponseDtos.PagedResult 的帖子、会话、消息、举报等接口 | items、page、size、total |
+| 使用 PagedResult 的帖子、会话、消息、举报等接口 | items、page、size、total |
 | GET /api/v1/tasks | tasks、page、size、total |
 | 返回普通 List 的接口 | 数组；不能按 items 或 tasks 解包 |
 
 普通分页空页返回空数组和对应总数。前端需要保留筛选条件，不能通过当前页长度推断全量匹配数。具体排序规则见 SRS 对应业务节。
 
-### 3.3 异常响应与旧业务错误
+### 3.3 异常响应
 
 BusinessException 和已登记的 MVC 错误由 GlobalExceptionHandler 转换：
 
@@ -91,17 +91,18 @@ BusinessException 和已登记的 MVC 错误由 GlobalExceptionHandler 转换：
 }
 ```
 
-ErrorResponse 没有 data；details 是字符串列表或 null。旧 Controller 使用 Result.error 时仍为 code/message/data/meta，且可能保留注解指定的 2xx。例如认证提交的校验失败可为 HTTP 202 配合 VERIFY_* 业务错误；附件上传失败也可能保持 HTTP 201。调用方必须同时判断 HTTP 状态和 code 是否为 SUCCESS。
+ErrorResponse 没有 data；details 是字符串列表或 null。业务失败由 Service 抛出 BusinessException，统一异常处理器按 ErrorCode 返回非 2xx 状态。认证和附件上传的失败同样使用此结构；前端公共请求函数根据 HTTP 状态、code 和 message 展示错误。
 
 | HTTP | 具体含义或代表错误码 |
 | --- | --- |
-| 400 | COMMON_001_VALIDATION_ERROR；FILE_001_TOO_LARGE、FILE_004_INVALID_ATTACHMENT 也映射为 400 |
+| 400 | COMMON_001_VALIDATION_ERROR、ATTACH_001_INVALID_INPUT、ATTACH_002_INVALID_OWNER_TYPE、VERIFY_001_INVALID_INPUT、VERIFY_007_EMAIL_CODE_EXPIRED、VERIFY_008_EMAIL_CODE_MISMATCH；文件大小和附件校验失败也映射为 400 |
 | 401 | AUTH_001_UNAUTHORIZED、AUTH_002_INVALID_CREDENTIALS |
 | 403 | USER_002_NOT_VERIFIED、TASK_003_PERMISSION_DENIED、CONV_003_BLOCKED、MOD_001_PERMISSION_DENIED 等 |
-| 404 | TASK_001_NOT_FOUND、POST_001_NOT_FOUND、CONV_001_NOT_FOUND 等 |
-| 409 | TASK_002_INVALID_STATUS_TRANSITION、TASK_007_ALREADY_APPLIED、REVIEW_001_DUPLICATE_REVIEW、COMMON_003_CONFLICT |
+| 404 | TASK_001_NOT_FOUND、POST_001_NOT_FOUND、CONV_001_NOT_FOUND、VERIFY_004_NOT_FOUND 等 |
+| 409 | TASK_002_INVALID_STATUS_TRANSITION、TASK_007_ALREADY_APPLIED、REVIEW_001_DUPLICATE_REVIEW、COMMON_003_CONFLICT、VERIFY_002_ALREADY_PENDING_OR_VERIFIED、VERIFY_006_EMAIL_CODE_NOT_PENDING、VERIFY_009_CANNOT_CANCEL |
 | 422 | CONTENT_001_BLOCKED |
-| 500 | COMMON_999_INTERNAL_ERROR |
+| 500 | COMMON_999_INTERNAL_ERROR、ATTACH_005_SAVE_FAILED、VERIFY_003_SUBMIT_FAILED |
+| 502 | ATTACH_004_UPLOAD_FAILED、VERIFY_005_EMAIL_SEND_FAILED |
 
 应用对上传过大异常当前返回 400，不是 413；入口代理另行拒绝请求时可能使用自己的状态及响应体。错误码枚举中存在某个值不等于当前业务路径一定会触发它，例如验证码限流尚未实现。
 
@@ -118,6 +119,10 @@ ErrorResponse 没有 data；details 是字符串列表或 null。旧 Controller 
 表中路径均相对于 /api/v1。校园邮箱待审验证码可通过 POST /verifications/email/code 重发。认证结果须读 data.status，HTTP 202 只说明请求按入口语义返回，不能当成已通过认证。
 
 学生证或人工认证提交提供 evidenceUrl，进入待审；该 URL 不等同于通过 attachmentIds 完成业务绑定。当前提交路径不触发 OCR 自动审核。
+
+帖子编辑使用 PUT /api/v1/posts/{postId}，完整提交 title 和 content；两者均非空，title 最长 100 字符。status 可选，提供时按作者可执行的状态变更规则处理，省略时保留原状态。请求字段校验由入口完成，业务服务检查归属、状态权限和内容审核后保存。
+
+输入校验统一在 Controller 执行：请求 DTO 使用 Validation 约束，草稿保存与正式发布分别使用独立请求 DTO，取消原因的查询参数最多 300 字符。校园认证的字段及认证方式相关输入约束失败时返回 VERIFY_001_INVALID_INPUT，其余普通输入校验失败返回 COMMON_001_VALIDATION_ERROR；错误详情放在 details 中。
 
 ## 5. 任务主流程调用
 
@@ -163,34 +168,62 @@ ErrorResponse 没有 data；details 是字符串列表或 null。旧 Controller 
 
 重复确认返回冲突，客户端应重新读取当前状态。
 
-重发接口没有补充字段的请求体，直接验证原任务保存的数据。过期 CANCELLED 任务不能在重发请求里顺便改 deadline；现有编辑接口仅允许 DRAFT/OPEN。
+任务详情的 history 数组使用 eventType 标识历史事件，取值见 OpenAPI 的 TaskHistory 定义；fromStatus、toStatus 保留动作前后状态。note 是可选的补充说明或操作原因，可为 null，客户端按 eventType 映射展示名称，并单独显示 note。
 
-## 6. 文件上传与图片消息
+PUT /api/v1/tasks/{taskId} 完整替换任务的可编辑字段。请求必须提供 title、description、deadline、rewardType、completionStandard、requiresProof、onlyInAppContact、allowOfflineContact；rewardDescription 和 rewardAmount 为可选值，传 null 或省略均表示清除，不保留旧值。category、campus、location、发布者及任务状态等不属于此接口的可编辑字段。服务端检查任务归属及 DRAFT/OPEN 状态，OPEN 任务的更新内容须通过内容审核。草稿保存使用 POST /api/v1/tasks/drafts，允许字段未填完整。
 
-附件上传使用 multipart 字段 file，用途及类型使用请求头：
+POST /api/v1/tasks/{taskId}/resend 接受与正式创建任务相同的完整发布请求。DRAFT 或 CANCELLED 的发布者可提交修订后的内容和未来截止时间；服务端重新检查校园认证、请求约束、奖励及内容审核，在同一事务中保存新内容、清空接单者、将状态设为 OPEN 并记录历史。任务编号、发布者和原创建时间保留，可选字段省略或传 null 时按本次表单保存。草稿恢复发布也使用此接口。
+
+## 6. 图片上传与图片消息
+
+附件仅支持 PNG、JPEG、WebP 图片，使用 multipart 字段 file，用途使用请求头：
 
 ```bash
 curl --fail-with-body \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "X-Expected-Owner-Type: COMPLETION_PROOF" \
-  -H "X-Attachment-Type: IMAGE" \
   -F "file=@/absolute/path/proof.png" \
-  http://localhost:8081/api/v1/attachments
+  http://localhost:8080/api/v1/attachments
 ```
 
 ACCESS_TOKEN 由调用者在当前终端设置。curl 的 --fail-with-body 只检查 HTTP 错误，仍须检查返回 JSON 的 code。
 
-上传成功返回附件元数据，保存 id；完成提交使用 attachmentIds 引用。帖子上传使用 POST 用途，图片消息使用 MESSAGE 用途。类型可省略，由 Content-Type 推断；用途也可省略，但后续绑定要求与业务用途一致，调用者应明确提供。
+上传成功返回附件元数据，保存 id；完成提交使用 attachmentIds 引用。帖子上传使用 POST 用途，图片消息使用 MESSAGE 用途。附件元数据保留 contentType，不另设 type 分类。用途可省略，但后续绑定要求与业务用途一致，调用者应明确提供。
 
 图片消息需同时提交 type=IMAGE、content=上传结果中的 fileUrl、attachmentIds=[上传结果中的 id]。文本消息使用 TEXT 和正文，不带附件。当前没有通用附件列表或签名下载接口；业务详情返回可见附件的元数据和 URL。
 
-## 7. 会话与已读副作用
+## 7. 私聊、通知与已读
 
 POST /conversations 接受 relatedType、relatedId、peerUserId、可选 initialMessage。当前按用户对复用会话，relatedType 只允许 POST/TASK；关联对象存在性及双方可见性未校验，不能将传入 relatedId 当作后端已验证的资源授权。
 
-GET /conversations/{conversationId}/messages 在分页前标记整会话已读。需要显示全局未读数时调用 /conversations/unread-count，data 含 total、system、private；读消息后应刷新相应未读展示。系统会话不可回复，不能向它发送 TEXT、IMAGE 或 SYSTEM_NOTIFICATION。
+GET /conversations/{conversationId}/messages 在分页前标记整会话已读。GET /conversations/unread-count 返回 data.unreadCount，表示当前用户全部私聊未读消息数。消息类型为 TEXT 或 IMAGE。
 
-## 8. 导出和维护
+站内通知使用独立接口，下表路径均以 /api/v1 为前缀。
+
+| 方法与路径 | 请求与响应 |
+| --- | --- |
+| GET /notifications | page 默认 1，size 默认 20、上限 100；可传 types（NotificationType 编码逗号分隔）、unreadOnly 和 keyword。返回 items/page/size/total，按 createdAt、id 倒序 |
+| GET /notifications/unread-count | 返回 data.unreadCount，统计本人所有未读通知 |
+| POST /notifications/{notificationId}/read | 返回该通知的当前数据；重复操作保持首次 readAt；非本人或不存在的记录返回 NOTICE_001_NOT_FOUND |
+| POST /notifications/read-all | 标记本人全部未读通知，返回 data.updatedCount；不受列表分页或筛选限制 |
+
+NotificationView 返回 id、type、title、content、relatedType、relatedId、readAt、createdAt。readAt 为 null 表示未读。relatedType 为 TASK 或 POST，relatedId 对应业务对象编号。type 表示具体通知事件，枚举值以 OpenAPI 为准；客户端按类型决定分类和样式，直接显示 title/content，并根据关联对象跳转详情。列表查询不改变已读状态，已读操作不影响私聊。导航总未读数为两个 unread-count 接口结果之和。
+
+## 8. 内容查询、采纳回复与统计
+
+GET /api/v1/content 返回混合内容列表。itemType 区分 POST 和 TASK，sourceId 为对应业务编号；category 和 status 返回该业务类型的编码。任务奖励分别通过 rewardType、rewardAmount、rewardDescription 返回，帖子这三个字段为 null。客户端负责将编码映射为显示文案并组织奖励说明。
+
+POST /api/v1/posts/{postId}/replies/{replyId}/accept 成功后，data 返回 postId 和 acceptedReplyId，表示该帖子当前采纳的回复。
+
+后台任务状态、举报状态及举报对象分布接口返回 code/count 列表，仅包含查询所得的分组计数。前端分别使用任务状态、举报状态和举报对象选项生成标签、补齐零计数项及排序。
+
+举报裁决请求使用 ReportStatus 编码，只允许 APPROVED、REJECTED、RESOLVED、PUNISHED 四种终态；PENDING 和 PROCESSING 不能作为裁决结果。
+
+内容列表的 itemTypes 使用 POST、TASK，多个类型以逗号分隔；rewardType 使用奖励类型枚举；sortBy 使用 CREATED_AT、DEADLINE。非法枚举编码返回 HTTP 400。
+
+任务列表的 sortBy 使用 CREATED_AT_DESC、DEADLINE_ASC、DEADLINE_DESC。举报查询 status、会话 relatedType、附件 X-Expected-Owner-Type 均按 OpenAPI 中的大写枚举编码传入；非法编码返回 HTTP 400。附件用途可省略；上传服务检查图片 Content-Type，非支持格式返回 FILE_002_UNSUPPORTED_TYPE。
+
+## 9. 导出和维护
 
 从仓库根目录执行：
 

@@ -1,108 +1,67 @@
 package com.campusbridge.service.impl;
 
-import com.campusbridge.dto.enums.ApiEnums;
+import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.ErrorCode;
+import com.campusbridge.entity.Attachment;
+import com.campusbridge.enums.AttachmentOwnerType;
+import com.campusbridge.enums.AttachmentStatus;
 import com.campusbridge.mapper.AttachmentMapper;
-import com.campusbridge.pojo.Attachment;
 import com.campusbridge.service.AttachmentService;
 import com.campusbridge.utils.AliOSSUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
+@Slf4j
+@RequiredArgsConstructor
 public class AttachmentServiceImpl implements AttachmentService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(AttachmentServiceImpl.class);
+    private static final Set<String> ALLOWED_IMAGE_TYPES = Set.of("image/png", "image/jpeg", "image/webp");
 
-    @Autowired
-    private AttachmentMapper attachmentMapper;
-
-    @Autowired
-    private AliOSSUtils aliOSSUtils;
+    private final AttachmentMapper attachmentMapper;
+    private final AliOSSUtils aliOSSUtils;
 
     @Override
-    public Object uploadAttachment(Long uploaderId, MultipartFile file, String expectedOwnerType, String type) {
+    public Attachment uploadAttachment(Long uploaderId, MultipartFile file, AttachmentOwnerType expectedOwnerType) {
         if (uploaderId == null || file == null || file.isEmpty()) {
-            return null;
+            throw new BusinessException(ErrorCode.ATTACH_001_INVALID_INPUT);
         }
 
-        ApiEnums.AttachmentOwnerType ownerTypeEnum = parseOwnerType(expectedOwnerType);
-        if (StringUtils.hasText(expectedOwnerType) && ownerTypeEnum == null) {
-            return -2L;
+        String contentType = file.getContentType();
+        if (contentType == null || !ALLOWED_IMAGE_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
+            throw new BusinessException(ErrorCode.FILE_002_UNSUPPORTED_TYPE, "仅支持 PNG、JPEG 或 WebP 图片");
         }
 
-        ApiEnums.AttachmentType attachmentType = parseAttachmentType(type);
-        if (StringUtils.hasText(type) && attachmentType == null) {
-            return -3L;
-        }
-        if (attachmentType == null) {
-            attachmentType = inferAttachmentType(file.getContentType());
-        }
-        if (attachmentType == null) {
-            return -3L;
-        }
-
+        String fileUrl;
         try {
-            String fileUrl = aliOSSUtils.upload(file);
-
-            Attachment entity = new Attachment();
-            entity.setUploaderId(uploaderId);
-            entity.setOwnerType(ownerTypeEnum == null ? null : ownerTypeEnum.name());
-            entity.setOwnerId(null);
-            entity.setType(attachmentType.name());
-            entity.setFileName(file.getOriginalFilename());
-            entity.setFileUrl(fileUrl);
-            entity.setContentType(file.getContentType());
-            entity.setSize(file.getSize());
-            entity.setStatus(ApiEnums.AttachmentStatus.TEMPORARY.name());
-            entity.setCreatedAt(LocalDateTime.now());
-
-            int affected = attachmentMapper.insert(entity);
-            if (affected <= 0) {
-                return -5L;
-            }
-            return entity;
+            fileUrl = aliOSSUtils.upload(file);
         } catch (Exception e) {
-            LOGGER.error("Attachment upload failed: uploaderId={}, expectedOwnerType={}, type={}",
-                    uploaderId, expectedOwnerType, type, e);
-            return -4L;
+            log.error("Attachment upload failed: uploaderId={}", uploaderId, e);
+            throw new BusinessException(ErrorCode.ATTACH_004_UPLOAD_FAILED);
         }
+
+        Attachment entity = new Attachment();
+        entity.setUploaderId(uploaderId);
+        entity.setOwnerType(expectedOwnerType);
+        entity.setOwnerId(null);
+        entity.setFileName(file.getOriginalFilename());
+        entity.setFileUrl(fileUrl);
+        entity.setContentType(file.getContentType());
+        entity.setSize(file.getSize());
+        entity.setStatus(AttachmentStatus.TEMPORARY);
+        entity.setCreatedAt(LocalDateTime.now());
+
+        int affected = attachmentMapper.insert(entity);
+        if (affected <= 0) {
+            throw new BusinessException(ErrorCode.ATTACH_005_SAVE_FAILED);
+        }
+        return entity;
     }
 
-    private ApiEnums.AttachmentOwnerType parseOwnerType(String value) {
-        if (!StringUtils.hasText(value)) {
-            return null;
-        }
-        try {
-            return ApiEnums.AttachmentOwnerType.valueOf(value.trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    private ApiEnums.AttachmentType parseAttachmentType(String value) {
-        if (!StringUtils.hasText(value)) {
-            return null;
-        }
-        try {
-            return ApiEnums.AttachmentType.valueOf(value.trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    private ApiEnums.AttachmentType inferAttachmentType(String contentType) {
-        if (!StringUtils.hasText(contentType)) {
-            return null;
-        }
-        if (contentType.toLowerCase().startsWith("image/")) {
-            return ApiEnums.AttachmentType.IMAGE;
-        }
-        return ApiEnums.AttachmentType.FILE;
-    }
 }

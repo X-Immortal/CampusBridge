@@ -7,7 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.campusbridge.utils.JwtUtil;
+import com.campusbridge.security.JwtTokenIssuer;
+import com.campusbridge.enums.UserRole;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +33,7 @@ class MemoryControllerIntegrationTest {
     @Autowired
     private MockMvc mvc;
     @Autowired
-    private JwtUtil jwt;
+    private JwtTokenIssuer jwt;
     @Autowired
     private JdbcTemplate jdbc;
     @Autowired
@@ -47,8 +48,8 @@ class MemoryControllerIntegrationTest {
     @Test
     void restrictsMemoryToAuthenticatedOwner() throws Exception {
         jdbc.update("INSERT INTO users (id, username, password_hash) VALUES (2, 'memory_test_user', 'unused')");
-        String owner = "Bearer " + jwt.generateToken(1L, "USER");
-        String other = "Bearer " + jwt.generateToken(2L, "USER");
+        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER);
+        String other = "Bearer " + jwt.issueAccessToken(2L, UserRole.USER);
 
         String response = mvc.perform(post("/api/memory")
                         .header(HttpHeaders.AUTHORIZATION, owner)
@@ -89,7 +90,7 @@ class MemoryControllerIntegrationTest {
     @Test
     void rejectsTemporaryMemoryWithoutExpiry() throws Exception {
         mvc.perform(post("/api/memory")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt.generateToken(1L, "USER"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt.issueAccessToken(1L, UserRole.USER))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"TEMPORARY","value":"临时地点"}
@@ -99,7 +100,7 @@ class MemoryControllerIntegrationTest {
 
     @Test
     void ownerCanUpdateDeclaredMemory() throws Exception {
-        String owner = "Bearer " + jwt.generateToken(1L, "USER");
+        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER);
         String response = mvc.perform(post("/api/memory")
                         .header(HttpHeaders.AUTHORIZATION, owner)
                         .contentType(MediaType.APPLICATION_JSON)

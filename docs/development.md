@@ -90,7 +90,7 @@ node --version
 mysql --version
 ```
 
-后端依赖由 backend/pom.xml 管理，前端按 package-lock.json 安装。前端开发端口默认 5173，后端默认 8081。
+后端依赖由 backend/pom.xml 管理，前端按 package-lock.json 安装。前端开发端口默认 5173，后端默认 8080。
 
 ## 2. 新数据库初始化
 
@@ -127,7 +127,7 @@ cp -n backend/src/main/resources/application-local.example.yml backend/src/main/
 | JWT_SECRET | 签名密钥，无默认值；至少 32 字节随机内容 |
 | jwt.expiration | 86400000 毫秒，访问令牌期限 |
 | jwt.refresh-expiration | 2592000000 毫秒，刷新令牌期限；当前无刷新接口 |
-| SERVER_PORT | 默认 8081；变更后同步前端代理或 API 基地址 |
+| SERVER_PORT | 默认 8080；变更后同步前端代理或 API 基地址 |
 
 配置通过本地文件或启动环境提供，真实凭据不提交 Git。MySQL URL 中若包含 &，在 shell 中使用引号包裹。
 
@@ -186,7 +186,7 @@ OSS 凭据来自进程环境，不是 ALIYUN_OSS_ENDPOINT 等位置配置的一�
 (cd frontend && npm ci && npm run dev)
 ```
 
-访问 http://localhost:5173。Vite 将 /api 代理到 http://localhost:8081；frontend/src/services/api.js 也支持 VITE_API_BASE_URL。修改后端端口时同时检查这两处配置。
+访问 http://localhost:5173。Vite 将 /api 代理到 http://localhost:8080；frontend/src/services/api.js 也支持 VITE_API_BASE_URL。修改后端端口时同时检查这两处配置。
 
 构建：
 
@@ -251,7 +251,7 @@ export CAMPUSBRIDGE_MYSQL_TEST_PASSWORD='YOUR_TEST_PASSWORD'
 (cd backend && mvn -Dtest=OpenApiExportTest -DexportOpenApi=true test)
 ```
 
-导出文件为 docs/openapi.yaml；测试比较路径和方法集合。部分动态载荷尚不能被完整推导，边界见接口使用说明。生产依赖中不包含测试范围 Springdoc。
+导出文件为 docs/openapi.yaml；测试比较路径和方法集合，并验证任务分页与嵌套泛型分页的响应类型。公共响应和错误语义见接口使用说明。生产依赖中不包含测试范围 Springdoc。
 
 ## 7. 流程验收与问题定位
 
@@ -265,7 +265,7 @@ export CAMPUSBRIDGE_MYSQL_TEST_PASSWORD='YOUR_TEST_PASSWORD'
 | 重发失败 | 原任务保存的数据是否完整，截止是否过期；重发请求不接受更新字段 |
 | 文件上传失败 | OSS 凭据、endpoint/bucket/region、文件大小及用途头 |
 | MySQL 测试被跳过或拒绝 | 环境变量前缀、精确库名和测试账号权限 |
-| HTTP 为 2xx 但页面报业务错误 | 检查响应 code；旧接口仍可能用 Result.error 返回 |
+| 认证或上传失败 | 检查非 2xx 响应的 code/message；502 对应外部邮件或存储服务失败，500 对应服务端处理或保存失败 |
 | API 请求进入静态页面 | 检查 test 入口对 /api 与 SPA 回退的路由顺序 |
 
 单次执行的代码版本、环境、命令及结果记录在评审或交付记录中，不写入本操作说明作为永久通过结论。

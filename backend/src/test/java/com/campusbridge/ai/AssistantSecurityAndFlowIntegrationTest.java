@@ -1,6 +1,7 @@
 package com.campusbridge.ai;
 
-import com.campusbridge.utils.JwtUtil;
+import com.campusbridge.security.JwtTokenIssuer;
+import com.campusbridge.enums.UserRole;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,7 +48,7 @@ class AssistantSecurityAndFlowIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private JwtUtil jwtUtil;
+    private JwtTokenIssuer jwtUtil;
 
     private String user1Auth;
     private String user2Auth;
@@ -63,7 +64,7 @@ class AssistantSecurityAndFlowIntegrationTest {
         }
         user1Auth = loginBearer("demo_student", "password");
         unverifiedAuth = loginBearer("demo_unverified", "password");
-        user2Auth = "Bearer " + jwtUtil.generateToken(2L, "USER");
+        user2Auth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER);
     }
 
     @Test

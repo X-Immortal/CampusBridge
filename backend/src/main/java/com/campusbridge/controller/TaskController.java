@@ -1,15 +1,31 @@
 package com.campusbridge.controller;
 
-import com.campusbridge.dto.query.TaskQuery;
-import com.campusbridge.dto.view.TaskPageView;
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.pojo.Result;
-import com.campusbridge.common.CurrentUserResolver;
+import com.campusbridge.enums.TaskSort;
+import com.campusbridge.common.ApiResponse;
 import com.campusbridge.common.GuestTaskMasker;
-import com.campusbridge.service.TaskService;
-import com.campusbridge.service.TaskDetailService;
+import com.campusbridge.dto.query.TaskQuery;
+import com.campusbridge.dto.request.CompletionReasonRequest;
+import com.campusbridge.dto.request.CreateTaskRequest;
+import com.campusbridge.dto.request.SaveTaskDraftRequest;
+import com.campusbridge.dto.request.SubmitCompletionRequest;
+import com.campusbridge.dto.request.TaskReasonRequest;
+import com.campusbridge.dto.request.TaskStatusTransitionRequest;
+import com.campusbridge.dto.request.UpdateTaskRequest;
+import com.campusbridge.dto.view.TaskDetailView;
+import com.campusbridge.dto.view.TaskPageView;
+import com.campusbridge.dto.view.TaskView;
+import com.campusbridge.entity.CompletionProof;
+import com.campusbridge.enums.RewardType;
+import com.campusbridge.enums.TaskCategory;
+import com.campusbridge.enums.TaskStatus;
 import com.campusbridge.service.CompletionService;
-import jakarta.servlet.http.HttpServletRequest;
+import com.campusbridge.service.TaskDetailService;
+import com.campusbridge.service.TaskService;
+import com.campusbridge.security.UserPrincipal;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,58 +35,46 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ResponseStatus;
-
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/tasks")
+@RequiredArgsConstructor
 public class TaskController {
-    private final CurrentUserResolver currentUserResolver;
     private final TaskService taskService;
     private final TaskDetailService taskDetailService;
     private final CompletionService completionService;
 
-    public TaskController(
-            CurrentUserResolver currentUserResolver,
-            TaskService taskService,
-            TaskDetailService taskDetailService,
-            CompletionService completionService) {
-        this.currentUserResolver = currentUserResolver;
-        this.taskService = taskService;
-        this.taskDetailService = taskDetailService;
-        this.completionService = completionService;
-    }
-
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Result createTask(
-            HttpServletRequest servletRequest,
-            @RequestBody RequestDtos.CreateTaskRequest request) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(taskService.createTask(currentUserId, request));
+    public ApiResponse<TaskView> createTask(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody CreateTaskRequest request) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(taskService.createTask(currentUserId, request));
     }
 
     @PostMapping("/drafts")
     @ResponseStatus(HttpStatus.CREATED)
-    public Result saveDraft(
-            HttpServletRequest servletRequest,
-            @RequestBody RequestDtos.CreateTaskRequest request) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(taskService.saveDraft(currentUserId, request));
+    public ApiResponse<TaskView> saveDraft(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody SaveTaskDraftRequest request) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(taskService.saveDraft(currentUserId, request));
     }
 
     @GetMapping
-    public Result listTasks(
-            HttpServletRequest servletRequest,
+    public ApiResponse<TaskPageView> listTasks(
+            @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String category,
+            @RequestParam(required = false) TaskCategory category,
             @RequestParam(required = false) String campus,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String rewardType,
+            @RequestParam(required = false) TaskStatus status,
+            @RequestParam(required = false) RewardType rewardType,
             @RequestParam(required = false) Boolean requiresProof,
             @RequestParam(required = false, defaultValue = "false") Boolean excludeExpired,
-            @RequestParam(required = false, defaultValue = "CREATED_AT_DESC") String sortBy,
+            @RequestParam(required = false, defaultValue = "CREATED_AT_DESC") TaskSort sortBy,
             @RequestParam(required = false, defaultValue = "1") Integer page,
             @RequestParam(required = false, defaultValue = "20") Integer size) {
         TaskQuery query = TaskQuery.builder()
@@ -86,112 +90,115 @@ public class TaskController {
                 .size(size)
                 .build();
         TaskPageView result = taskService.listTasks(query);
-        Long currentUserId = currentUserResolver.resolveOptionalUserId(servletRequest);
+        Long currentUserId = principal == null ? null : principal.getUserId();
         result.getTasks().forEach(task -> GuestTaskMasker.maskForGuest(task, currentUserId));
-        return Result.success(result);
+        return ApiResponse.success(result);
     }
 
     @GetMapping("/{taskId}")
-    public Result getTaskDetail(HttpServletRequest servletRequest, @PathVariable Long taskId) {
-        Long currentUserId = currentUserResolver.resolveOptionalUserId(servletRequest);
+    public ApiResponse<TaskDetailView> getTaskDetail(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long taskId) {
+        Long currentUserId = principal == null ? null : principal.getUserId();
         var detail = taskDetailService.getTaskDetail(taskId, currentUserId);
         detail.setTask(GuestTaskMasker.maskForGuest(detail.getTask(), currentUserId));
-        return Result.success(detail);
+        return ApiResponse.success(detail);
     }
 
     @PutMapping("/{taskId}")
-    public Result updateTask(
-            HttpServletRequest servletRequest,
+    public ApiResponse<TaskView> updateTask(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
-            @RequestBody RequestDtos.UpdateTaskRequest request) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(taskService.updateTask(currentUserId, taskId, request));
+            @Valid @RequestBody UpdateTaskRequest request) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(taskService.updateTask(currentUserId, taskId, request));
     }
 
     @DeleteMapping("/{taskId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public Result cancelTask(
-            HttpServletRequest servletRequest,
+    public ApiResponse<TaskView> cancelTask(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
-            @RequestParam(required = false) String reason) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(taskService.cancelTask(currentUserId, taskId, reason));
+            @Size(max = 300, message = "reason is too long") @RequestParam(required = false) String reason) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(taskService.cancelTask(currentUserId, taskId, reason));
     }
 
     @PostMapping("/{taskId}/provider-withdrawal")
-    public Result withdrawProvider(
-            HttpServletRequest servletRequest,
+    public ApiResponse<TaskView> withdrawProvider(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
-            @RequestBody java.util.Map<String, String> request) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(
-                taskService.withdrawFromTask(currentUserId, taskId, request.get("reason")));
+            @Valid @RequestBody TaskReasonRequest request) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(
+                taskService.withdrawFromTask(currentUserId, taskId, request.reason()));
     }
 
     @DeleteMapping("/{taskId}/draft")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public Result deleteDraft(
-            HttpServletRequest servletRequest,
+    public ApiResponse<Void> deleteDraft(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
+        Long currentUserId = principal.getUserId();
         taskService.deleteDraft(currentUserId, taskId);
-        return Result.success();
+        return ApiResponse.success();
     }
 
     @PostMapping("/{taskId}/resend")
-    public Result resendTask(
-            HttpServletRequest servletRequest,
-            @PathVariable Long taskId) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(taskService.resendTask(currentUserId, taskId));
+    public ApiResponse<TaskView> resendTask(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long taskId,
+            @Valid @RequestBody CreateTaskRequest request) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(taskService.resendTask(currentUserId, taskId, request));
     }
 
     @PostMapping("/{taskId}/status-transitions")
-    public Result transitionTaskStatus(
-            HttpServletRequest servletRequest,
+    public ApiResponse<TaskView> transitionTaskStatus(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
-            @RequestBody RequestDtos.TaskStatusTransitionRequest request) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(taskService.transitionTaskStatus(currentUserId, taskId, request));
+            @Valid @RequestBody TaskStatusTransitionRequest request) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(taskService.transitionTaskStatus(currentUserId, taskId, request));
     }
 
     @PostMapping("/{taskId}/completion")
-    public Result submitCompletion(
-            HttpServletRequest servletRequest,
+    public ApiResponse<CompletionProof> submitCompletion(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
-            @RequestBody RequestDtos.SubmitCompletionRequest request) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        return Result.success(completionService.submitCompletionProof(currentUserId, taskId, request));
+            @Valid @RequestBody SubmitCompletionRequest request) {
+        Long currentUserId = principal.getUserId();
+        return ApiResponse.success(completionService.submitCompletionProof(currentUserId, taskId, request));
     }
 
     @PostMapping("/{taskId}/completion/confirm")
-    public Result confirmCompletion(
-            HttpServletRequest servletRequest,
+    public ApiResponse<Void> confirmCompletion(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
+        Long currentUserId = principal.getUserId();
         completionService.confirmCompletion(currentUserId, taskId);
-        return Result.success();
+        return ApiResponse.success();
     }
 
     @PostMapping("/{taskId}/completion/reject")
-    public Result rejectCompletion(
-            HttpServletRequest servletRequest,
+    public ApiResponse<Void> rejectCompletion(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
-            @RequestBody java.util.Map<String, String> request) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        String reason = request.get("reason");
+            @Valid @RequestBody CompletionReasonRequest request) {
+        Long currentUserId = principal.getUserId();
+        String reason = request.reason();
         completionService.rejectCompletion(currentUserId, taskId, reason);
-        return Result.success();
+        return ApiResponse.success();
     }
 
     @PostMapping("/{taskId}/completion/dispute")
-    public Result disputeCompletion(
-            HttpServletRequest servletRequest,
+    public ApiResponse<Void> disputeCompletion(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
-            @RequestBody java.util.Map<String, String> request) {
-        Long currentUserId = currentUserResolver.requireCurrentUserId(servletRequest);
-        String reason = request.get("reason");
+            @Valid @RequestBody CompletionReasonRequest request) {
+        Long currentUserId = principal.getUserId();
+        String reason = request.reason();
         completionService.disputeCompletion(currentUserId, taskId, reason);
-        return Result.success();
+        return ApiResponse.success();
     }
 }

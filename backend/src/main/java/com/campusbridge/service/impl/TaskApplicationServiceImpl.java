@@ -2,23 +2,29 @@ package com.campusbridge.service.impl;
 
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.dto.view.ViewDtos;
+import com.campusbridge.dto.request.CreateTaskApplicationRequest;
+import com.campusbridge.dto.view.MyTaskApplicationView;
+import com.campusbridge.dto.view.TaskApplicationCandidateView;
+import com.campusbridge.entity.CampusVerification;
+import com.campusbridge.entity.Task;
+import com.campusbridge.entity.TaskApplication;
+import com.campusbridge.entity.User;
+import com.campusbridge.entity.UserCredit;
+import com.campusbridge.entity.UserProfile;
+import com.campusbridge.enums.ApplicationStatus;
+import com.campusbridge.enums.TaskStatus;
+import com.campusbridge.enums.TaskHistoryEventType;
+import com.campusbridge.enums.VerificationStatus;
 import com.campusbridge.mapper.CampusVerificationMapper;
 import com.campusbridge.mapper.TaskApplicationMapper;
 import com.campusbridge.mapper.TaskMapper;
 import com.campusbridge.mapper.UserCreditMapper;
 import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.mapper.UserProfileMapper;
-import com.campusbridge.pojo.CampusVerification;
-import com.campusbridge.pojo.Task;
-import com.campusbridge.pojo.TaskApplication;
-import com.campusbridge.pojo.User;
-import com.campusbridge.pojo.UserCredit;
-import com.campusbridge.pojo.UserProfile;
-import com.campusbridge.service.NotificationService;
+import com.campusbridge.service.TaskNotificationService;
 import com.campusbridge.service.TaskApplicationService;
 import com.campusbridge.service.TaskHistoryService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,15 +34,9 @@ import java.util.List;
 
 @Transactional
 @Service
+@RequiredArgsConstructor
 public class TaskApplicationServiceImpl implements TaskApplicationService {
-    private static final int MAX_MESSAGE_LENGTH = 300;
 
-    private static final String STATUS_OPEN = "OPEN";
-    private static final String STATUS_ACCEPTED = "ACCEPTED";
-    private static final String STATUS_PENDING = "PENDING";
-    private static final String STATUS_WITHDRAWN = "WITHDRAWN";
-    private static final String VERIFICATION_STATUS_VERIFIED = "VERIFIED";
-    private static final String HISTORY_NOTE_ACCEPTED = "APPLICATION_ACCEPTED";
 
     private final TaskApplicationMapper taskApplicationMapper;
     private final TaskMapper taskMapper;
@@ -45,36 +45,17 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     private final UserCreditMapper userCreditMapper;
     private final CampusVerificationMapper campusVerificationMapper;
     private final TaskHistoryService taskHistoryService;
-    private final NotificationService notificationService;
-
-    public TaskApplicationServiceImpl(
-            TaskApplicationMapper taskApplicationMapper,
-            TaskMapper taskMapper,
-            UserMapper userMapper,
-            UserProfileMapper userProfileMapper,
-            UserCreditMapper userCreditMapper,
-            CampusVerificationMapper campusVerificationMapper,
-            TaskHistoryService taskHistoryService,
-            NotificationService notificationService) {
-        this.taskApplicationMapper = taskApplicationMapper;
-        this.taskMapper = taskMapper;
-        this.userMapper = userMapper;
-        this.userProfileMapper = userProfileMapper;
-        this.userCreditMapper = userCreditMapper;
-        this.campusVerificationMapper = campusVerificationMapper;
-        this.taskHistoryService = taskHistoryService;
-        this.notificationService = notificationService;
-    }
+    private final TaskNotificationService notificationService;
 
     @Override
     public TaskApplication createApplication(
             Long applicantId,
             Long taskId,
-            RequestDtos.CreateTaskApplicationRequest request) {
-        validateApplicationRequest(applicantId, taskId, request);
+            CreateTaskApplicationRequest request) {
+        validateApplicationIds(applicantId, taskId);
 
         Task task = requireTaskForUpdate(taskId);
-        if (!STATUS_OPEN.equals(task.getStatus())) {
+        if (task.getStatus() != TaskStatus.OPEN) {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
         }
         if (applicantId.equals(task.getRequesterId())) {
@@ -84,13 +65,13 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         }
         TaskApplication existingApplication =
                 taskApplicationMapper.selectByTaskIdAndApplicantId(taskId, applicantId);
-        if (existingApplication != null && !STATUS_WITHDRAWN.equals(existingApplication.getStatus())) {
+        if (existingApplication != null && existingApplication.getStatus() != ApplicationStatus.WITHDRAWN) {
             throw new BusinessException(ErrorCode.TASK_007_ALREADY_APPLIED);
         }
 
         if (existingApplication != null) {
             existingApplication.setMessage(request.getMessage());
-            existingApplication.setStatus(STATUS_PENDING);
+            existingApplication.setStatus(ApplicationStatus.PENDING);
             existingApplication.setCreatedAt(LocalDateTime.now());
             existingApplication.setHandledAt(null);
             if (taskApplicationMapper.updateById(existingApplication) != 1) {
@@ -109,7 +90,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         application.setTaskId(taskId);
         application.setApplicantId(applicantId);
         application.setMessage(request.getMessage());
-        application.setStatus(STATUS_PENDING);
+        application.setStatus(ApplicationStatus.PENDING);
         application.setCreatedAt(LocalDateTime.now());
         application.setHandledAt(null);
 
@@ -128,7 +109,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     }
 
     @Override
-    public List<ViewDtos.TaskApplicationCandidateView> listApplications(
+    public List<TaskApplicationCandidateView> listApplications(
             Long requesterId,
             Long taskId) {
         Task task = requireTask(taskId);
@@ -141,14 +122,14 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     }
 
     @Override
-    public List<ViewDtos.MyTaskApplicationView> listMyApplications(Long applicantId) {
+    public List<MyTaskApplicationView> listMyApplications(Long applicantId) {
         if (applicantId == null) {
             throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
         }
 
         return taskApplicationMapper.selectByApplicantId(applicantId)
                 .stream()
-                .map(application -> new ViewDtos.MyTaskApplicationView(
+                .map(application -> new MyTaskApplicationView(
                         application,
                         taskMapper.selectDetailById(application.getTaskId())))
                 .filter(view -> view.getTask() != null)
@@ -168,7 +149,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         if (!applicantId.equals(application.getApplicantId())) {
             throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
         }
-        if (!STATUS_PENDING.equals(application.getStatus())) {
+        if (application.getStatus() != ApplicationStatus.PENDING) {
             throw new BusinessException(
                     ErrorCode.COMMON_003_CONFLICT,
                     "Only pending application can be withdrawn");
@@ -179,8 +160,8 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         LocalDateTime handledAt = LocalDateTime.now();
         int affectedRows = taskApplicationMapper.updateStatusById(
                 applicationId,
-                STATUS_PENDING,
-                STATUS_WITHDRAWN,
+                ApplicationStatus.PENDING,
+                ApplicationStatus.WITHDRAWN,
                 handledAt);
         if (affectedRows != 1) {
             throw new BusinessException(
@@ -188,7 +169,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
                     "Application status changed before withdrawal");
         }
 
-        application.setStatus(STATUS_WITHDRAWN);
+        application.setStatus(ApplicationStatus.WITHDRAWN);
         application.setHandledAt(handledAt);
         notificationService.notifyTaskApplicationWithdrawn(task, application, applicantId);
         return application;
@@ -210,7 +191,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         if (application == null || !taskId.equals(application.getTaskId())) {
             throw new BusinessException(ErrorCode.TASK_004_APPLICATION_NOT_FOUND);
         }
-        if (!STATUS_PENDING.equals(application.getStatus())) {
+        if (application.getStatus() != ApplicationStatus.PENDING) {
             throw new BusinessException(
                     ErrorCode.COMMON_003_CONFLICT,
                     "Only pending application can be accepted");
@@ -228,8 +209,8 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
 
         int applicationUpdated = taskApplicationMapper.updateStatusById(
                 applicationId,
-                STATUS_PENDING,
-                STATUS_ACCEPTED,
+                ApplicationStatus.PENDING,
+                ApplicationStatus.ACCEPTED,
                 now);
         if (applicationUpdated != 1) {
             throw new BusinessException(
@@ -239,18 +220,18 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
 
         List<TaskApplication> rejectedApplications = taskApplicationMapper.selectByTaskId(taskId)
                 .stream()
-                .filter(item -> STATUS_PENDING.equals(item.getStatus()))
+                .filter(item -> item.getStatus() == ApplicationStatus.PENDING)
                 .filter(item -> !applicationId.equals(item.getId()))
                 .toList();
         taskApplicationMapper.rejectOtherPendingByTaskId(taskId, applicationId, now);
         taskHistoryService.recordHistory(
                 taskId,
-                STATUS_OPEN,
-                STATUS_ACCEPTED,
+                TaskStatus.OPEN,
+                TaskStatus.ACCEPTED,
                 requesterId,
-                HISTORY_NOTE_ACCEPTED);
+                TaskHistoryEventType.APPLICATION_ACCEPTED, null);
 
-        application.setStatus(STATUS_ACCEPTED);
+        application.setStatus(ApplicationStatus.ACCEPTED);
         application.setHandledAt(now);
         notificationService.notifyTaskApplicationAccepted(task, application, requesterId);
         rejectedApplications.forEach(rejected ->
@@ -258,21 +239,9 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         return application;
     }
 
-    private void validateApplicationRequest(
-            Long applicantId,
-            Long taskId,
-            RequestDtos.CreateTaskApplicationRequest request) {
+    private void validateApplicationIds(Long applicantId, Long taskId) {
         if (applicantId == null || taskId == null) {
             throwValidation("applicantId and taskId are required");
-        }
-        if (request == null) {
-            throwValidation("Request body must not be null");
-        }
-        if (isBlank(request.getMessage())) {
-            throwValidation("message is required");
-        }
-        if (request.getMessage().length() > MAX_MESSAGE_LENGTH) {
-            throwValidation("message is too long");
         }
     }
 
@@ -305,7 +274,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         }
     }
 
-    private ViewDtos.TaskApplicationCandidateView toCandidateView(TaskApplication application) {
+    private TaskApplicationCandidateView toCandidateView(TaskApplication application) {
         Long applicantId = application.getApplicantId();
         User user = userMapper.selectById(applicantId);
         UserProfile profile = userProfileMapper.selectByUserId(applicantId);
@@ -313,7 +282,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         CampusVerification verification =
                 campusVerificationMapper.selectLatestByUserId(applicantId);
 
-        return new ViewDtos.TaskApplicationCandidateView(
+        return new TaskApplicationCandidateView(
                 application.getId(),
                 applicantId,
                 user == null ? null : user.getUsername(),
@@ -323,7 +292,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
                 profile == null ? null : profile.getCampus(),
                 profile == null ? null : profile.getCollege(),
                 verification != null
-                        && VERIFICATION_STATUS_VERIFIED.equals(verification.getStatus()),
+                        && verification.getStatus() == VerificationStatus.VERIFIED,
                 credit == null || credit.getLevel() == null ? 1 : credit.getLevel(),
                 credit == null || credit.getPoints() == null ? 0 : credit.getPoints(),
                 application.getMessage(),

@@ -2,15 +2,17 @@ package com.campusbridge.service.impl;
 
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.request.RequestDtos;
+import com.campusbridge.dto.request.CreateReviewRequest;
+import com.campusbridge.entity.Review;
+import com.campusbridge.entity.Task;
+import com.campusbridge.enums.TaskStatus;
 import com.campusbridge.mapper.ReviewMapper;
 import com.campusbridge.mapper.TaskMapper;
-import com.campusbridge.pojo.Review;
-import com.campusbridge.pojo.Task;
+import com.campusbridge.service.TaskNotificationService;
 import com.campusbridge.service.ReviewService;
-import com.campusbridge.service.NotificationService;
-import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -18,36 +20,18 @@ import java.util.List;
 
 @Transactional
 @Service
+@RequiredArgsConstructor
 public class ReviewServiceImpl implements ReviewService {
-    private static final String STATUS_COMPLETED = "COMPLETED";
-    private static final String STATUS_REVIEWED = "REVIEWED";
 
     private final ReviewMapper reviewMapper;
     private final TaskMapper taskMapper;
-    private final NotificationService notificationService;
-
-    public ReviewServiceImpl(
-            ReviewMapper reviewMapper,
-            TaskMapper taskMapper,
-            NotificationService notificationService) {
-        this.reviewMapper = reviewMapper;
-        this.taskMapper = taskMapper;
-        this.notificationService = notificationService;
-    }
+    private final TaskNotificationService notificationService;
 
     @Override
-    public Review createReview(Long reviewerId, Long taskId, RequestDtos.CreateReviewRequest request) {
-        if (reviewerId == null || taskId == null || request == null) {
+    public Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request) {
+        if (reviewerId == null || taskId == null) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "reviewerId, taskId and request body are required");
-        }
-        if (request.getRevieweeId() == null || request.getRating() == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "revieweeId and rating are required");
-        }
-        if (request.getRating() < 1 || request.getRating() > 5) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "rating must be between 1 and 5");
+                    "reviewerId and taskId are required");
         }
 
         Task task = taskMapper.selectById(taskId);
@@ -55,8 +39,8 @@ public class ReviewServiceImpl implements ReviewService {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
 
-        String taskStatus = task.getStatus();
-        if (!STATUS_COMPLETED.equals(taskStatus) && !STATUS_REVIEWED.equals(taskStatus)) {
+        TaskStatus taskStatus = task.getStatus();
+        if (taskStatus != TaskStatus.COMPLETED && taskStatus != TaskStatus.REVIEWED) {
             throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION,
                     "Only completed tasks can be reviewed");
         }
@@ -72,9 +56,6 @@ public class ReviewServiceImpl implements ReviewService {
         if (!request.getRevieweeId().equals(otherParticipantId)) {
             throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED,
                     "Only the other task participant can be reviewed");
-        }
-        if (request.getComment() != null && request.getComment().length() > 500) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "comment is too long");
         }
 
         List<Review> existingReviews = reviewMapper.selectByTaskId(taskId);

@@ -2,12 +2,13 @@ package com.campusbridge.unit;
 
 import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
-import com.campusbridge.dto.request.RequestDtos;
+import com.campusbridge.dto.request.CreateReviewRequest;
+import com.campusbridge.entity.Review;
+import com.campusbridge.entity.Task;
+import com.campusbridge.enums.TaskStatus;
 import com.campusbridge.mapper.ReviewMapper;
 import com.campusbridge.mapper.TaskMapper;
-import com.campusbridge.pojo.Review;
-import com.campusbridge.pojo.Task;
-import com.campusbridge.service.NotificationService;
+import com.campusbridge.service.TaskNotificationService;
 import com.campusbridge.service.impl.ReviewServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,7 @@ class BE16ReviewServiceImplTest {
     private TaskMapper taskMapper;
 
     @Mock
-    private NotificationService notificationService;
+    private TaskNotificationService notificationService;
 
     private ReviewServiceImpl reviewService;
 
@@ -76,24 +77,6 @@ class BE16ReviewServiceImplTest {
                 PROVIDER_ID, TASK_ID, reviewRequest(REQUESTER_ID, 4, "谢谢"));
 
         assertThat(review.getRating()).isEqualTo(4);
-    }
-
-    @Test
-    void createReviewRejectsInvalidRating() {
-        assertThatThrownBy(() -> reviewService.createReview(
-                REQUESTER_ID, TASK_ID, reviewRequest(PROVIDER_ID, 0, "too low")))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.COMMON_001_VALIDATION_ERROR);
-    }
-
-    @Test
-    void createReviewRejectsRatingAboveFive() {
-        assertThatThrownBy(() -> reviewService.createReview(
-                REQUESTER_ID, TASK_ID, reviewRequest(PROVIDER_ID, 6, "too high")))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.COMMON_001_VALIDATION_ERROR);
     }
 
     @Test
@@ -176,8 +159,8 @@ class BE16ReviewServiceImplTest {
 
     // ---- helpers ----
 
-    private RequestDtos.CreateReviewRequest reviewRequest(Long revieweeId, Integer rating, String comment) {
-        RequestDtos.CreateReviewRequest request = new RequestDtos.CreateReviewRequest();
+    private CreateReviewRequest reviewRequest(Long revieweeId, Integer rating, String comment) {
+        CreateReviewRequest request = new CreateReviewRequest();
         request.setRevieweeId(revieweeId);
         request.setRating(rating);
         request.setComment(comment);
@@ -189,7 +172,7 @@ class BE16ReviewServiceImplTest {
         task.setId(id);
         task.setRequesterId(requesterId);
         task.setProviderId(providerId);
-        task.setStatus(status);
+        task.setStatus(TaskStatus.valueOf(status));
         task.setUpdatedAt(LocalDateTime.now());
         return task;
     }

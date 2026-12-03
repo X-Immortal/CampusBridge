@@ -1,26 +1,21 @@
 package com.campusbridge.agent;
 
-import com.campusbridge.common.CurrentUserResolver;
+import com.campusbridge.security.UserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
-/**
- * 通过 1.0 {@link CurrentUserResolver} 解析当前已认证用户 ID 并保留原始 Authorization 请求头的适配器。
- */
+/** 从 Spring Security 认证主体取得用户身份，并透传业务 API 所需的凭据。 */
 @Component
 public class CurrentUserAgentIdentityAdapter implements AgentIdentityPort {
-
-    private final CurrentUserResolver currentUserResolver;
-
-    public CurrentUserAgentIdentityAdapter(CurrentUserResolver currentUserResolver) {
-        this.currentUserResolver = currentUserResolver;
-    }
-
     @Override
     public AgentActor requireActor(HttpServletRequest request) {
-        Long userId = currentUserResolver.requireCurrentUserId(request);
-        String authorizationHeader = request == null ? null : request.getHeader(HttpHeaders.AUTHORIZATION);
-        return new AgentActor(userId, authorizationHeader);
+        if (!(request.getUserPrincipal() instanceof Authentication authentication)
+                || !(authentication.getPrincipal() instanceof UserPrincipal principal)) {
+            throw new AuthenticationCredentialsNotFoundException("Missing authenticated user");
+        }
+        return new AgentActor(principal.getUserId(), request.getHeader(HttpHeaders.AUTHORIZATION));
     }
 }

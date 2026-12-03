@@ -1,18 +1,25 @@
 package com.campusbridge.integration;
 
-import com.campusbridge.mapper.UserMapper;
-import com.campusbridge.pojo.User;
-
-import com.campusbridge.dto.request.RequestDtos;
-import com.campusbridge.pojo.CompletionProof;
-import com.campusbridge.pojo.Review;
+import com.campusbridge.dto.request.CreateReviewRequest;
+import com.campusbridge.dto.request.CreateTaskApplicationRequest;
+import com.campusbridge.dto.request.CreateTaskRequest;
+import com.campusbridge.dto.request.SubmitCompletionRequest;
+import com.campusbridge.dto.request.TaskStatusTransitionRequest;
 import com.campusbridge.dto.view.TaskView;
-import com.campusbridge.pojo.TaskApplication;
+import com.campusbridge.entity.CompletionProof;
+import com.campusbridge.entity.Review;
+import com.campusbridge.entity.TaskApplication;
+import com.campusbridge.entity.User;
+import com.campusbridge.enums.ApplicationStatus;
+import com.campusbridge.enums.RewardType;
+import com.campusbridge.enums.TaskStatus;
+import com.campusbridge.enums.UserRole;
+import com.campusbridge.mapper.UserMapper;
 import com.campusbridge.service.CompletionService;
 import com.campusbridge.service.ReviewService;
 import com.campusbridge.service.TaskApplicationService;
 import com.campusbridge.service.TaskService;
-import com.campusbridge.utils.JwtUtil;
+import com.campusbridge.security.JwtTokenIssuer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Controller-layer integration tests for core task workflow.
  * Services are mocked so no database schema is required.
- * Real JWT tokens are generated via JwtUtil to pass security filter validation.
+ * Real JWT tokens are generated via JwtTokenIssuer to pass security filter validation.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -62,7 +69,7 @@ class TaskWorkflowIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private JwtUtil jwtUtil;
+    private JwtTokenIssuer tokens;
 
     @MockitoBean
     private UserMapper userMapper;
@@ -87,12 +94,12 @@ class TaskWorkflowIntegrationTest {
         for (Long id : new Long[]{REQUESTER_ID, PROVIDER_ID}) {
             User user = new User();
             user.setId(id);
-            user.setRole("USER");
+            user.setRole(UserRole.USER);
             user.setEnabled(1);
             when(userMapper.selectById(id)).thenReturn(user);
         }
-        requesterToken = "Bearer " + jwtUtil.generateToken(REQUESTER_ID, "USER");
-        providerToken = "Bearer " + jwtUtil.generateToken(PROVIDER_ID, "USER");
+        requesterToken = "Bearer " + tokens.issueAccessToken(REQUESTER_ID, UserRole.USER);
+        providerToken = "Bearer " + tokens.issueAccessToken(PROVIDER_ID, UserRole.USER);
     }
 
     // ==================== Normal Flow ====================
@@ -100,12 +107,12 @@ class TaskWorkflowIntegrationTest {
     @Test
     void fullTaskWorkflowPublishApplyAcceptStartCompleteReview() throws Exception {
         // Mock task creation
-        when(taskService.createTask(eq(REQUESTER_ID), any(RequestDtos.CreateTaskRequest.class)))
+        when(taskService.createTask(eq(REQUESTER_ID), any(CreateTaskRequest.class)))
                 .thenReturn(openTask());
 
         // Mock application creation
         when(taskApplicationService.createApplication(eq(PROVIDER_ID), eq(TASK_ID),
-                any(RequestDtos.CreateTaskApplicationRequest.class)))
+                any(CreateTaskApplicationRequest.class)))
                 .thenReturn(pendingApplication());
 
         // Mock list applications
@@ -118,8 +125,8 @@ class TaskWorkflowIntegrationTest {
 
         // Mock status transition: START → IN_PROGRESS
         when(taskService.transitionTaskStatus(eq(PROVIDER_ID), eq(TASK_ID),
-                any(RequestDtos.TaskStatusTransitionRequest.class)))
-                .thenReturn(taskWithStatus("IN_PROGRESS"));
+                any(TaskStatusTransitionRequest.class)))
+                .thenReturn(taskWithStatus(TaskStatus.IN_PROGRESS));
 
         // Mock completion proof
         CompletionProof proof = new CompletionProof();
@@ -127,12 +134,12 @@ class TaskWorkflowIntegrationTest {
         proof.setTaskId(TASK_ID);
         proof.setSubmitterId(PROVIDER_ID);
         when(completionService.submitCompletionProof(eq(PROVIDER_ID), eq(TASK_ID),
-                any(RequestDtos.SubmitCompletionRequest.class)))
+                any(SubmitCompletionRequest.class)))
                 .thenReturn(proof);
 
         // Mock review
         when(reviewService.createReview(any(Long.class), any(Long.class),
-                any(RequestDtos.CreateReviewRequest.class)))
+                any(CreateReviewRequest.class)))
                 .thenReturn(new Review());
 
         // Step 1: Publish task
@@ -206,14 +213,14 @@ class TaskWorkflowIntegrationTest {
 
     @Test
     void invalidStateTransitionOnOpenTaskReturnsConflict() throws Exception {
-        when(taskService.createTask(eq(REQUESTER_ID), any(RequestDtos.CreateTaskRequest.class)))
+        when(taskService.createTask(eq(REQUESTER_ID), any(CreateTaskRequest.class)))
                 .thenReturn(openTask());
 
         publishTask("测试状态流转", "测试非法流转拒绝");
 
         // START on OPEN task → service throws
         when(taskService.transitionTaskStatus(eq(PROVIDER_ID), eq(TASK_ID),
-                any(RequestDtos.TaskStatusTransitionRequest.class)))
+                any(TaskStatusTransitionRequest.class)))
                 .thenThrow(new com.campusbridge.common.BusinessException(
                         com.campusbridge.common.ErrorCode.TASK_002_INVALID_STATUS_TRANSITION,
                         "非法状态流转"));
@@ -229,12 +236,12 @@ class TaskWorkflowIntegrationTest {
 
     @Test
     void duplicateApplicationIsRejected() throws Exception {
-        when(taskService.createTask(eq(REQUESTER_ID), any(RequestDtos.CreateTaskRequest.class)))
+        when(taskService.createTask(eq(REQUESTER_ID), any(CreateTaskRequest.class)))
                 .thenReturn(openTask());
 
         // First application succeeds
         when(taskApplicationService.createApplication(eq(PROVIDER_ID), eq(TASK_ID),
-                any(RequestDtos.CreateTaskApplicationRequest.class)))
+                any(CreateTaskApplicationRequest.class)))
                 .thenReturn(pendingApplication());
 
         publishTask("禁止重复接单测试", "测试重复接单被拒");
@@ -247,7 +254,7 @@ class TaskWorkflowIntegrationTest {
 
         // Second application → service throws
         when(taskApplicationService.createApplication(eq(PROVIDER_ID), eq(TASK_ID),
-                any(RequestDtos.CreateTaskApplicationRequest.class)))
+                any(CreateTaskApplicationRequest.class)))
                 .thenThrow(new com.campusbridge.common.BusinessException(
                         com.campusbridge.common.ErrorCode.TASK_007_ALREADY_APPLIED,
                         "你已经申请过这个任务"));
@@ -287,14 +294,14 @@ class TaskWorkflowIntegrationTest {
         TaskView task = new TaskView();
         task.setId(TASK_ID);
         task.setRequesterId(REQUESTER_ID);
-        task.setStatus("OPEN");
-        task.setRewardType("POINTS");
+        task.setStatus(TaskStatus.OPEN);
+        task.setRewardType(RewardType.POINTS);
         task.setRewardAmount(20);
         task.setUpdatedAt(LocalDateTime.now());
         return task;
     }
 
-    private TaskView taskWithStatus(String status) {
+    private TaskView taskWithStatus(TaskStatus status) {
         TaskView task = openTask();
         task.setStatus(status);
         return task;
@@ -305,13 +312,13 @@ class TaskWorkflowIntegrationTest {
         app.setId(APPLICATION_ID);
         app.setTaskId(TASK_ID);
         app.setApplicantId(PROVIDER_ID);
-        app.setStatus("PENDING");
+        app.setStatus(ApplicationStatus.PENDING);
         return app;
     }
 
     private TaskApplication acceptedApplication() {
         TaskApplication app = pendingApplication();
-        app.setStatus("ACCEPTED");
+        app.setStatus(ApplicationStatus.ACCEPTED);
         return app;
     }
 

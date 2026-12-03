@@ -1,6 +1,7 @@
 package com.campusbridge.service;
 
-import com.campusbridge.pojo.Task;
+import com.campusbridge.enums.CreditSourceType;
+import com.campusbridge.entity.Task;
 
 public interface CreditService {
     void awardTaskReward(Task task);
@@ -9,6 +10,6 @@ public interface CreditService {
             Long userId,
             int changeValue,
             String reason,
-            String sourceType,
+            CreditSourceType sourceType,
             Long sourceId);
 }

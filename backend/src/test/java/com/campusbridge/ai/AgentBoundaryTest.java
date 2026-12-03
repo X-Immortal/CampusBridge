@@ -34,7 +34,9 @@ class AgentBoundaryTest {
     private static final List<String> CORE_PACKAGE_PREFIXES = List.of(
             "com.campusbridge.service.",
             "com.campusbridge.mapper.",
-            "com.campusbridge.pojo.",
+            "com.campusbridge.entity.",
+            "com.campusbridge.enums.",
+            "com.campusbridge.security.",
             "com.campusbridge.dto.",
             "com.campusbridge.common.",
             "com.campusbridge.filter.",
