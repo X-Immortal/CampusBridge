@@ -2437,6 +2437,38 @@ paths:
       - bearerAuth: []
       tags:
       - task-controller
+    put:
+      operationId: updateDraft
+      parameters:
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveTaskDraftRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - task-controller
   /api/v1/tasks/{taskId}/provider-withdrawal:
     post:
       operationId: withdrawProvider
@@ -4433,8 +4465,8 @@ components:
           format: int64
         readAt:
           type:
-          - string
           - "null"
+          - string
           format: date-time
         relatedId:
           type: integer
@@ -5219,8 +5251,8 @@ components:
           format: int64
         note:
           type:
-          - string
           - "null"
+          - string
           maxLength: 300
         operatorId:
           type: integer
@@ -5431,16 +5463,16 @@ components:
           type: boolean
         rewardAmount:
           type:
-          - integer
           - "null"
+          - integer
           format: int32
           description: 正整数；传 null 或省略时清除原金额
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
           type:
-          - string
           - "null"
+          - string
           description: 传 null 或省略时清除原奖励说明
           maxLength: 200
           minLength: 0

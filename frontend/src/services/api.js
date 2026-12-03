@@ -148,6 +148,7 @@ export default {
   withdrawFromTask: (taskId, body) =>
     request(`/tasks/${taskId}/provider-withdrawal`, { method: 'POST', body }),
   deleteTaskDraft: (taskId) => request(`/tasks/${taskId}/draft`, { method: 'DELETE' }),
+  updateTaskDraft: (taskId, body) => request(`/tasks/${taskId}/draft`, { method: 'PUT', body }),
   resendTask: (taskId, body) => request(`/tasks/${taskId}/resend`, { method: 'POST', body }),
   transitionTaskStatus: (taskId, body) =>
     request(`/tasks/${taskId}/status-transitions`, { method: 'POST', body }),

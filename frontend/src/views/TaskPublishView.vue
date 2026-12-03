@@ -108,7 +108,7 @@ const isEditMode = computed(() => publishMode.value === 'edit')
 const isRepostMode = computed(() => publishMode.value === 'repost')
 const isRestoringServerDraft = computed(() => publishMode.value === 'create' && Boolean(route.query.draftId))
 const isEditingDraft = computed(() => sourceTask.value?.status === 'DRAFT')
-const canChangeFixedFields = computed(() => !isEditMode.value)
+const canChangeFixedFields = computed(() => !isEditMode.value || isEditingDraft.value)
 const shellActiveLabel = computed(() => {
   if (isRestoringServerDraft.value) return '任务草稿'
   return isEditMode.value || isRepostMode.value ? '我的任务' : '发布任务'
@@ -286,23 +286,6 @@ function hasDraftContent() {
   ].some((value) => value.trim())
 }
 
-function serverDraftMissingFields() {
-  const requiredFields = [
-    { label: '标题', ready: Boolean(taskForm.title.trim()) },
-    { label: '说明', ready: Boolean(taskForm.description.trim()) },
-    { label: '校区', ready: Boolean(taskForm.campus.trim()) },
-    { label: '地点', ready: Boolean(taskForm.location.trim()) },
-    { label: '截止时间', ready: Boolean(taskForm.deadline) },
-    { label: '奖励方式', ready: Boolean(taskForm.rewardType) },
-    { label: '完成标准', ready: Boolean(taskForm.completionStandard.trim()) }
-  ]
-  return requiredFields.filter((field) => !field.ready).map((field) => field.label)
-}
-
-function canSyncDraftToServer() {
-  return serverDraftMissingFields().length === 0
-}
-
 function restoreSavedDraft() {
   if (!savedDraft.value?.form) return
   Object.assign(taskForm, savedDraft.value.form)
@@ -330,39 +313,35 @@ function persistLocalDraft() {
 }
 
 async function handleSaveDraft() {
+  if (submitting.value || loadingSource.value) return
+  if (sourceTaskId.value && !sourceTask.value) {
+    showToast('原任务尚未加载成功，请重试后保存。', { type: 'warning' })
+    return
+  }
   if (!hasDraftContent()) {
     showToast('至少填写标题、说明、地点或完成标准中的一项后再保存草稿。', { type: 'warning' })
     return
   }
 
   persistLocalDraft()
-
-  const missingFields = serverDraftMissingFields()
-
   if (!canPublish.value) {
-    showToast('草稿已保存在本机；登录并完成认证后，补齐必填项可同步到服务器。', { type: 'success' })
-    return
-  }
-
-  if (isEditingDraft.value) {
-    showToast('草稿修改已保存在本机；当前后端没有单独的草稿更新接口，可补齐后直接发布。', { type: 'success' })
-    return
-  }
-
-  if (!canSyncDraftToServer()) {
-    showToast(`草稿已保存在本机。补齐${missingFields.join('、')}后，才能同步到服务器草稿。`, {
-      type: 'warning'
-    })
+    showToast('草稿已保存在本机；登录并完成认证后可同步到服务器。', { type: 'success' })
     return
   }
 
   submitting.value = true
   try {
-    const serverDraft = await api.saveTaskDraft(buildDraftPayload())
+    const payload = buildDraftPayload()
+    const serverDraft = isEditingDraft.value
+      ? await api.updateTaskDraft(sourceTaskId.value, payload)
+      : await api.saveTaskDraft(payload)
     lastCreatedTask.value = normalizeTaskResult(serverDraft)
-    showToast('草稿已保存到任务系统，本机也保留了一份便于继续编辑。', { type: 'success' })
+    sourceTask.value = lastCreatedTask.value
+    await router.replace({ name: 'task-publish', query: { draftId: String(lastCreatedTask.value.id) } })
+    persistLocalDraft()
+    showToast('草稿已保存，可继续补充后发布。', { type: 'success' })
   } catch {
-    showToast('草稿已保存在本机，但同步到服务器失败；稍后可恢复本机草稿继续编辑。', { type: 'warning' })
+    showToast('同步到服务器失败，输入已保存在本机，请稍后重试。', { type: 'warning' })
   } finally {
     submitting.value = false
   }
@@ -636,6 +615,7 @@ function buildDraftPayload() {
     deadline: taskForm.deadline ? normalizeDeadline(taskForm.deadline) : undefined,
     rewardType: taskForm.rewardType || undefined,
     rewardDescription: optionalText(taskForm.rewardDescription),
+    rewardAmount: optionalNumber(taskForm.rewardAmount),
     completionStandard: optionalText(taskForm.completionStandard),
     requiresProof: taskForm.requiresProof,
     onlyInAppContact: taskForm.onlyInAppContact,
@@ -698,6 +678,11 @@ async function handleSubmitTask() {
     return
   }
 
+  if (isEditMode.value && isEditingDraft.value) {
+    await handleSaveDraft()
+    return
+  }
+
   if (!validateForm()) {
     showToast('请先修正表单中的提示项。', { type: 'warning' })
     await focusFirstInvalidField()
@@ -707,12 +692,6 @@ async function handleSubmitTask() {
   submitting.value = true
   try {
     if (isEditMode.value) {
-      if (isEditingDraft.value) {
-        persistLocalDraft()
-        showToast('草稿修改已保存在本机。当前后端草稿更新会返回错误，前端已避免覆盖失败。', { type: 'warning' })
-        return
-      }
-
       const updatedTask = await api.updateTask(sourceTaskId.value, buildUpdatePayload())
       lastCreatedTask.value = normalizeTaskResult(updatedTask)
       clearSavedDraft()

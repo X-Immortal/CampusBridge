@@ -101,6 +101,18 @@ class RequestValidationIntegrationTest {
         verifyNoInteractions(auth, posts, applications, completions, reviews, tasks);
     }
 
+    @Test
+    void draftUpdateAllowsMissingPublicationFieldsButRejectsOverlongValues() throws Exception {
+        mvc.perform(put("/api/v1/tasks/11/draft").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk());
+        verify(tasks).updateDraft(eq(7L), eq(11L), any(SaveTaskDraftRequest.class));
+        org.mockito.Mockito.clearInvocations(tasks);
+        mvc.perform(put("/api/v1/tasks/11/draft").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("location", "x".repeat(121)))))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(tasks);
+    }
+
     static Stream<Arguments> invalidPostBodies() {
         return Stream.of(
                 Arguments.of("/api/v1/auth/register", ""),

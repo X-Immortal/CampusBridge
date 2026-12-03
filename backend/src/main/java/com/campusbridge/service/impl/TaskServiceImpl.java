@@ -344,6 +344,35 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    public TaskView updateDraft(Long operatorId, Long taskId, SaveTaskDraftRequest request) {
+        validateTransitionIds(operatorId, taskId);
+        Task existing = taskMapper.selectByIdForUpdate(taskId);
+        if (existing == null) {
+            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+        }
+        if (!operatorId.equals(existing.getRequesterId())) {
+            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
+        }
+        if (existing.getStatus() != TaskStatus.DRAFT) {
+            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
+        }
+        requireVerifiedUser(operatorId);
+        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
+
+        Task draft = buildDraftTask(operatorId, request);
+        draft.setId(taskId);
+        draft.setCreatedAt(existing.getCreatedAt());
+        int affected = taskMapper.update(draft, Wrappers.<Task>lambdaUpdate()
+                .eq(Task::getId, taskId).eq(Task::getStatus, TaskStatus.DRAFT));
+        if (affected != 1) {
+            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
+        }
+        taskHistoryService.recordHistory(taskId, TaskStatus.DRAFT, TaskStatus.DRAFT,
+                operatorId, TaskHistoryEventType.DRAFT_SAVED, null);
+        return TaskView.from(draft);
+    }
+
+    @Override
     public TaskView resendTask(Long operatorId, Long taskId, CreateTaskRequest request) {
         requireOperatorId(operatorId);
         if (taskId == null) {

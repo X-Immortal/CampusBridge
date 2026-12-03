@@ -64,6 +64,14 @@ public class TaskController {
         return ApiResponse.success(taskService.saveDraft(currentUserId, request));
     }
 
+    @PutMapping("/{taskId}/draft")
+    public ApiResponse<TaskView> updateDraft(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long taskId,
+            @Valid @RequestBody SaveTaskDraftRequest request) {
+        return ApiResponse.success(taskService.updateDraft(principal.getUserId(), taskId, request));
+    }
+
     @GetMapping
     public ApiResponse<TaskPageView> listTasks(
             @AuthenticationPrincipal UserPrincipal principal,

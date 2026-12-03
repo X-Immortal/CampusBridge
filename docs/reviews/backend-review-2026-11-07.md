@@ -36,17 +36,17 @@
 
 ## 3. 与开发规格的差距
 
-以下条目根据 2026-11-16 的源码静态复核登记。本次只修改文档，没有实施这些代码修复。优先级“高”表示影响权限、数据保护或核心流程，“中”表示契约、结构或操作一致性。
+以下条目以 2026-11-16 的源码静态复核为起点，已按 2026-12-03 的后端整合结果更新。优先级“高”表示影响权限、数据保护或核心流程，“中”表示契约、结构或操作一致性。
 
 | 问题 | 触发条件、实现与影响 | 依据及处理方向 |
 | --- | --- | --- |
 | 高：私聊上下文缺少资源校验 | createConversation 只检查 POST/TASK 类型、非空 relatedId、对方启用及拉黑；不查询关联对象是否存在或双方可见。不能把关联编号当作授权证据 | [ConversationServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/ConversationServiceImpl.java)；按 SRS FR-CHAT-01 通过所属业务查询能力检查上下文 |
 | 高：个人信息仍保存原值 | phone_cipher、real_name_cipher、student_number_cipher 的写入取原始输入；哈希列和 cipher 命名不能证明加密 | [AuthServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/AuthServiceImpl.java)、[VerificationServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/VerificationServiceImpl.java)；按待决事项第 3 节选定方案后实现 |
 | 高：附件 URL 缺少统一私有访问 | 业务详情可按归属限制元数据，但 AliOSSUtils 返回普通对象 URL；没有应用层签名下载路径，实际字节权限依赖桶策略 | [AliOSSUtils](../../backend/src/main/java/com/campusbridge/utils/AliOSSUtils.java)；按 SRS NFR-SEC-01 同时处理元数据与文件访问 |
-| 高：不完整草稿无法补全发布字段 | UpdateTaskRequest 没有 category、campus、location、deliveryLocation 等字段；保存时缺少类别/校区/地点的草稿不能通过原编号编辑再重发 | [UpdateTaskRequest](../../backend/src/main/java/com/campusbridge/dto/request/UpdateTaskRequest.java)、[TaskServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/TaskServiceImpl.java)；按 FR-TASK-02 完成草稿编辑链路 |
-| 中：前端草稿仍保留旧限制 | TaskPublishView 要求字段完整才同步，草稿编辑分支提示“后端更新错误”并只存本地；恢复后发布新任务再删除原草稿，与服务端沿原编号发布不同 | [TaskPublishView](../../frontend/src/views/TaskPublishView.vue)；对齐草稿保存、编辑、发布及失败反馈，不仅修改提示文字 |
+| 已修复：草稿补全与重复保存 | 创建和更新草稿均使用宽松字段约束；独立草稿更新入口覆盖全部发布字段，保留编号和创建时间；发布时执行正式校验 | TaskController、SaveTaskDraftRequest、TaskServiceImpl；2026-12-03 验证见第 4.3 节 |
+| 已修复：前端草稿同步限制 | 不完整草稿可保存到服务器，后续保存更新原草稿；保留奖励数量，失败时保留本地输入并提示重试 | TaskPublishView、draft-save.test.mjs；2026-12-03 验证见第 4.3 节 |
 | 中：任务重复入口规则不一致 | 通用状态入口与专用履约入口对取消原因、争议起始状态及原因长度定义不同，具体兼容差异见[接口使用说明](../api-guide.md#5-任务主流程调用) | [TaskServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/TaskServiceImpl.java)、[CompletionServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/CompletionServiceImpl.java)；按待决事项第 5 节确定后共用业务校验 |
-| 中：重发周期不完整 | CANCELLED 不能编辑，而 resend 不收更新字段，过期任务无法更新 deadline 后重发；旧 ACCEPTED/REJECTED 申请又受唯一键限制 | TaskServiceImpl、TaskApplicationServiceImpl；按待决事项第 4 节确定重发周期，不单独放宽数据库约束 |
+| 中：旧申请资格未明确 | 重发已接收完整表单，可修订内容和截止时间并沿用原编号；旧 ACCEPTED/REJECTED 申请仍受唯一键限制 | TaskServiceImpl、TaskApplicationServiceImpl；待决事项第 4 节保留旧申请周期规则 |
 | 中：截止与申请资格不一致 | 新申请只检查 OPEN，不检查 deadline；超时流程在提醒宽限结束才取消，期间可继续申请 | TaskApplicationServiceImpl、TaskTimeoutServiceImpl；按待决事项第 4 节明确时点含义后统一申请、选人和扫描 |
 | 高：注册及验证码缺少完整防滥用规则 | 注册只有基础非空和重复检查，没有完整声明式长度/格式校验；注册与改邮箱验证码为内存记录，缺少发送与错误次数限制 | AuthServiceImpl、AccountController；字段规则及限制数值见待决事项第 1 节 |
 | 已修复：响应契约类型和错误处理未统一 | 固定结构 Map 已替换为 DTO，Controller 使用具体 ApiResponse 泛型；登录、注册、认证和上传的失败通过 BusinessException 与统一异常处理器返回 | [ApiResponse](../../backend/src/main/java/com/campusbridge/common/ApiResponse.java)、[ErrorCode](../../backend/src/main/java/com/campusbridge/common/ErrorCode.java)、[OpenAPI](../openapi.yaml) |
@@ -56,7 +56,7 @@
 
 ### 已核实的功能边界
 
-- 帖子存在 PATCH 编辑接口，发帖后端只要求登录，未检查校园认证；不能写成“仅已认证用户可发帖”或“没有编辑接口”。
+- 帖子编辑使用 PUT 并完整提交标题与正文；发布帖子只要求登录，不要求校园认证。
 - 登录实际返回 token，不是 accessToken；任务列表返回 tasks，而 PagedResult 返回 items。接口使用说明按真实协议记录。
 - 文件过大在 ErrorCode 中映射 HTTP 400；原文写成 413 不准确。
 - 校园邮箱验证码挑战保存在 campus_verifications.evidence_url，注册及改邮箱验证码才在进程内。系统没有 challenge_hash 列。
@@ -90,3 +90,23 @@
 - 产品与部署取舍集中维护于待决事项；历史归档原件保持不变。
 
 本次文档核验包含正文与源码对照、引用及编号检查、归档哈希和文字差异检查。业务代码、数据库结构及生成 OpenAPI 未在本次修订中改动。
+
+### 4.3 2026-12-03 后端治理整合与草稿流程验证
+
+本次在 main 上合入 backend-refactor 的类型、认证、校验、通知与历史治理；同步主线身份适配器和测试，保留对象归属检查及 SSE 异步派发。后端与客户端默认端口统一为 8080，删除旧 GitLab CI 配置。
+
+草稿新增 PUT /api/v1/tasks/{taskId}/draft，复用 SaveTaskDraftRequest。更新在任务行锁内检查发布者、校园认证和 DRAFT 状态，以条件更新保存完整草稿快照并记录历史；前端首次保存后保留服务端编号，重复保存更新原草稿，失败保留输入。正式发布继续使用完整发布表单并沿用原编号。
+
+| 验证 | 本次结果 |
+| --- | --- |
+| Java 17 后端全量测试，连接隔离 MySQL 9.7.4 测试库 | 454 项：453 通过，0 失败、0 错误；1 项 OpenAPI 导出按系统属性条件跳过 |
+| 真实 MySQL 子集（计入全量测试） | 任务一致性 26 项、内容持久化 23 项、内容查询 6 项，共 55 项，全部通过且无跳过 |
+| OpenAPI 导出 | 单独启用 exportOpenApi 执行成功，更新 docs/openapi.yaml |
+| Checkstyle | 0 违规 |
+| Vue 前端 | 76 项测试通过；lint 0 错误、26 条既有警告；构建通过 |
+| 默认端口与草稿 HTTP 流程 | demo H2、8080：创建不完整草稿、未登录拒绝、他人更新拒绝、补全保存、缺字段发布拒绝、原编号发布、发布后草稿更新拒绝，共 7 项通过 |
+| 配置与脚本 | Compose 配置校验通过；修改的 Node 脚本语法检查通过 |
+
+MySQL 新增验证覆盖草稿字段补全与清空、编号与创建时间保留、越权拒绝，以及并发保存与发布时的终态保护。前端草稿测试调用页面实际保存函数和载荷构建函数，未执行浏览器或鸿蒙设备端到端测试。未连接真实 SMTP、OSS 或模型服务。
+
+后续 1.0 治理仍包括任务状态写入归属、附件绑定规则集中、拉黑逻辑下沉，以及待决事项中的旧申请周期规则。

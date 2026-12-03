@@ -170,6 +170,12 @@ ErrorResponse 没有 data；details 是字符串列表或 null。业务失败由
 
 任务详情的 history 数组使用 eventType 标识历史事件，取值见 OpenAPI 的 TaskHistory 定义；fromStatus、toStatus 保留动作前后状态。note 是可选的补充说明或操作原因，可为 null，客户端按 eventType 映射展示名称，并单独显示 note。
 
+### 草稿保存与继续编辑
+
+`POST /api/v1/tasks/drafts` 创建草稿；`PUT /api/v1/tasks/{taskId}/draft` 更新已有草稿，二者使用相同的草稿请求结构。更新仅允许已认证的发布者操作 DRAFT，每次提交完整草稿快照；允许字段不完整或清空可选值，编号与创建时间保持不变。发布后的任务拒绝草稿更新。
+
+客户端首次保存取得 `data.id`，后续保存复用该编号。补齐正式发布字段后调用 `POST /api/v1/tasks/{taskId}/resend`，提交完整发布表单并沿用原编号。保存失败保留用户输入并提示重试。
+
 PUT /api/v1/tasks/{taskId} 完整替换任务的可编辑字段。请求必须提供 title、description、deadline、rewardType、completionStandard、requiresProof、onlyInAppContact、allowOfflineContact；rewardDescription 和 rewardAmount 为可选值，传 null 或省略均表示清除，不保留旧值。category、campus、location、发布者及任务状态等不属于此接口的可编辑字段。服务端检查任务归属及 DRAFT/OPEN 状态，OPEN 任务的更新内容须通过内容审核。草稿保存使用 POST /api/v1/tasks/drafts，允许字段未填完整。
 
 POST /api/v1/tasks/{taskId}/resend 接受与正式创建任务相同的完整发布请求。DRAFT 或 CANCELLED 的发布者可提交修订后的内容和未来截止时间；服务端重新检查校园认证、请求约束、奖励及内容审核，在同一事务中保存新内容、清空接单者、将状态设为 OPEN 并记录历史。任务编号、发布者和原创建时间保留，可选字段省略或传 null 时按本次表单保存。草稿恢复发布也使用此接口。

@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.ErrorCode;
 import com.campusbridge.config.MybatisPlusConfig;
 import com.campusbridge.dto.query.TaskQuery;
 import com.campusbridge.dto.request.CreateReviewRequest;
@@ -263,6 +264,90 @@ class TaskConsistencyMySqlTest {
         CreateTaskRequest input = request();
         return new UpdateTaskRequest(input.getTitle(), input.getDescription(), input.getDeadline(),
                 input.getRewardType(), null, null, input.getCompletionStandard(), true, true, false);
+    }
+
+    @Test
+    void incompleteDraftCanBeUpdatedClearedAndPublishedWithoutChangingIdentity() {
+        TaskView initial = tasks.saveDraft(1L, new SaveTaskDraftRequest());
+        SaveTaskDraftRequest input = new SaveTaskDraftRequest();
+        input.setCategory(TaskCategory.ERRAND);
+        input.setCampus("North campus");
+        input.setLocation("Parcel desk");
+        input.setDeliveryLocation("Library");
+        input.setRewardType(RewardType.POINTS);
+        input.setRewardAmount(5);
+        TaskView updated = tasks.updateDraft(1L, initial.getId(), input);
+        assertThat(updated.getId()).isEqualTo(initial.getId());
+        assertThat(updated.getTitle()).isNull();
+        Task stored = context.getBean(TaskMapper.class).selectById(initial.getId());
+        assertThat(stored.getCategory()).isEqualTo(TaskCategory.ERRAND);
+        assertThat(stored.getCampus()).isEqualTo("North campus");
+        assertThat(stored.getDeliveryLocation()).isEqualTo("Library");
+        assertThat(stored.getRewardAmount()).isEqualTo(5);
+        LocalDateTime createdAt = stored.getCreatedAt();
+
+        tasks.updateDraft(1L, initial.getId(), new SaveTaskDraftRequest());
+        stored = context.getBean(TaskMapper.class).selectById(initial.getId());
+        assertThat(stored.getCategory()).isNull();
+        assertThat(stored.getRewardAmount()).isNull();
+        assertThat(stored.getCreatedAt()).isEqualTo(createdAt);
+        assertThat(stored.getStatus()).isEqualTo(TaskStatus.DRAFT);
+
+        TaskView published = tasks.resendTask(1L, initial.getId(), request());
+        assertThat(published.getId()).isEqualTo(initial.getId());
+        assertThat(published.getStatus()).isEqualTo(TaskStatus.OPEN);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tasks", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM task_histories WHERE event_type='DRAFT_SAVED'", Integer.class)).isEqualTo(3);
+    }
+
+    @Test
+    void draftUpdateRejectsOtherOwnersAndPublishedTasksWithoutWritingHistory() {
+        TaskView draft = tasks.saveDraft(1L, new SaveTaskDraftRequest());
+        SaveTaskDraftRequest edit = new SaveTaskDraftRequest();
+        edit.setTitle("Changed draft");
+        assertThatThrownBy(() -> tasks.updateDraft(2L, draft.getId(), edit))
+                .isInstanceOf(BusinessException.class);
+        assertThat(context.getBean(TaskMapper.class).selectById(draft.getId()).getTitle()).isNull();
+        tasks.resendTask(1L, draft.getId(), request());
+        Integer historyCount = jdbc.queryForObject("SELECT COUNT(*) FROM task_histories", Integer.class);
+        assertThatThrownBy(() -> tasks.updateDraft(1L, draft.getId(), edit))
+                .isInstanceOf(BusinessException.class);
+        assertThat(context.getBean(TaskMapper.class).selectById(draft.getId()).getStatus()).isEqualTo(TaskStatus.OPEN);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM task_histories", Integer.class)).isEqualTo(historyCount);
+    }
+
+    @Test
+    void concurrentDraftSaveCannotOverwritePublication() throws Exception {
+        TaskView draft = tasks.saveDraft(1L, new SaveTaskDraftRequest());
+        SaveTaskDraftRequest edit = new SaveTaskDraftRequest();
+        edit.setTitle("Unfinished edit");
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> saving = executor.submit(() -> {
+                start.await();
+                try {
+                    tasks.updateDraft(1L, draft.getId(), edit);
+                } catch (BusinessException ex) {
+                    assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
+                }
+                return null;
+            });
+            Future<?> publishing = executor.submit(() -> {
+                start.await();
+                return tasks.resendTask(1L, draft.getId(), request());
+            });
+            start.countDown();
+            saving.get();
+            publishing.get();
+        } finally {
+            executor.shutdownNow();
+        }
+        Task stored = context.getBean(TaskMapper.class).selectById(draft.getId());
+        assertThat(stored.getStatus()).isEqualTo(TaskStatus.OPEN);
+        assertThat(stored.getTitle()).isEqualTo(request().getTitle());
+        assertThat(stored.getCategory()).isEqualTo(request().getCategory());
     }
 
     @Test

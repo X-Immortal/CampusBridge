@@ -34,5 +34,7 @@ public interface TaskService {
 
     TaskView saveDraft(Long requesterId, SaveTaskDraftRequest request);
 
+    TaskView updateDraft(Long operatorId, Long taskId, SaveTaskDraftRequest request);
+
     TaskView resendTask(Long operatorId, Long taskId, CreateTaskRequest request);
 }
