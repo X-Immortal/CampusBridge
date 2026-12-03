@@ -1,0 +1,20 @@
+backend:
+  - 'backend/**'
+  - 'deploy/mysql/**'
+  - 'docs/openapi.yaml'
+  - '.github/workflows/ci.yml'
+  - '.github/filters.yml'
+  - '!**/*.md'
+
+frontend:
+  - 'frontend/**'
+  - 'docs/openapi.yaml'
+  - '.github/workflows/ci.yml'
+  - '.github/filters.yml'
+  - '!**/*.md'
+
+config:
+  - '.github/**'
+  - 'deploy/**'
+  - 'backend/test-mysql.sh'
+  - '!**/*.md'

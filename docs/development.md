@@ -261,6 +261,21 @@ export CAMPUSBRIDGE_MYSQL_TEST_PASSWORD='YOUR_TEST_PASSWORD'
 
 导出文件为 docs/openapi.yaml；测试比较路径和方法集合，并验证任务分页与嵌套泛型分页的响应类型。公共响应和错误语义见接口使用说明。生产依赖中不包含测试范围 Springdoc。
 
+### 6.4 GitHub Actions CI
+
+CI 在分支推送、面向 main 的 Pull Request 和手动运行时启动。路径规则集中在 .github/filters.yml；推送比较本次推送前后的差异，Pull Request 比较整个请求的改动，手动运行执行全部检查。
+
+| 改动范围 | 执行检查 |
+| --- | --- |
+| backend/**、deploy/mysql/** | 临时 MySQL 初始化、Checkstyle、全部后端测试和 JAR 打包 |
+| frontend/** | npm ci、Lint、前端测试和构建 |
+| docs/openapi.yaml | 前后端检查 |
+| .github/workflows/ci.yml、.github/filters.yml | 前后端与配置检查 |
+| 其他 .github/**、deploy/**、backend/test-mysql.sh | 工作流语法、测试脚本 ShellCheck、dev/test Compose 配置校验 |
+| 仅 Markdown 说明文档或上述范围外的文件 | 路径识别后跳过对应检查 |
+
+同一分支、同一事件的新运行会取消尚未完成的旧运行。测试使用临时数据库和示例配置，无需仓库 Secrets；MySQL 测试通过脚本注入连接信息，避免因环境变量缺失而被跳过。
+
 ## 7. 流程验收与问题定位
 
 演示使用两个普通账号和一个管理员账号。按 SRS 各节验收表先执行任务主流程，再执行越权、并发选人、重复确认、草稿、争议、附件绑定及消息已读场景。验证码调试回显只替代开发邮件接收，不证明 SMTP 可用；真实附件、浏览器交互和目标部署分别验收。
