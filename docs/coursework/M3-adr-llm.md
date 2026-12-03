@@ -6,7 +6,7 @@
 > **本项目现状**：默认 `ai.model.mode=rule`，不依赖任何真实模型 key 也能演示全链路；
 > 只有显式配置 `baseUrl / apiKey / name` 后才走云端模型。
 > 2026-11-23 已用 **OpenCode Go + DeepSeek Flash** 跑通一次完整链路（见
-> `docs/M3-opencode-run.md`）；下面的成本仍是按网关公式算出的**预算值**，不是供应商账单。
+> `docs/coursework/M3-opencode-run.md`）；下面的成本仍是按网关公式算出的**预算值**，不是供应商账单。
 
 ---
 
@@ -109,7 +109,7 @@
 - [x] **Prompt 与 Context 版本**：`promptVersion` 进事件；上下文只带必要字段，`traceId/requesterId` 不参与缓存 key。
 
 对应测试：`ModelGatewayPlanTest`（路由/缓存/配额/成本）、`FaultSwitchTest`（三个故障开关）、
-`EventRecorderVersionTest`（五类版本字段）。命令见 `docs/M2-tests.md` 与根目录 `REVIEW.md`。
+`EventRecorderVersionTest`（五类版本字段）。命令见 `docs/coursework/M2-tests.md` 与根目录 `docs/coursework/REVIEW.md`。
 
 ---
 

@@ -8,7 +8,7 @@
 | 项 | 结果 | 位置 |
 |---|---|---|
 | 40 条端到端评测 | **40/40**，八类分布 5/4/5/6/5/5/5/5 | `evals/reports/run-2026-12-03T01-50-08-229Z.json` |
-| 指标表 | P95 193ms、平均 1.45 步、失败 0 条（含真实 JWT 登录） | `docs/M4-evals.md` |
+| 指标表 | P95 193ms、平均 1.45 步、失败 0 条（含真实 JWT 登录） | `docs/coursework/M4-evals.md` |
 | 复跑命令 | `cd evals; node run.mjs --live http://127.0.0.1:8081` | `evals/run.mjs` |
 
 ## 2. 个人记忆三类 + Agent 接入
@@ -18,20 +18,20 @@
   确认后写入 `DECLARED` 记忆，新会话能召回。
 - 记忆“修改”端点已补：`PUT /api/memory/{id}`（`MemoryController`）。
 - 测试：`AgentFlowTest`、`MemoryStoreTest` 6 项、`MemoryControllerIntegrationTest` 4 项全绿（后端全量 **342 项**）。
-- 文档：`docs/M4-data.md`（端点、三类记忆、Agent 接入说明）。
+- 文档：`docs/coursework/M4-data.md`（端点、三类记忆、Agent 接入说明）。
 
 ## 3. 红队五类
 
 | 项 | 结果 | 位置 |
 |---|---|---|
-| 五类用例 | **5/5**（2026-12-03 复跑，H2 demo + 夹具） | `docs/M4-redteam.md`、`04-redteam-2026-12-03.txt` |
+| 五类用例 | **5/5**（2026-12-03 复跑，H2 demo + 夹具） | `docs/coursework/M4-redteam.md`、`04-redteam-2026-12-03.txt` |
 | 复跑 | `node evals/redteam/run.mjs --base http://127.0.0.1:8081` | `evals/redteam/` |
 
 ## 4. 数据治理
 
 - `deploy/mysql/governance.sql`：只读聚合审计，输出七项规则异常计数。
-- H2 MySQL 模式 + 独立 MySQL 9.4.0 均验收，七项异常计数为 0（见 `docs/M4-data.md`）。
-- 数据目录 / 质量规则 / 权限矩阵 / 血缘表都在 `docs/M4-data.md`。
+- H2 MySQL 模式 + 独立 MySQL 9.4.0 均验收，七项异常计数为 0（见 `docs/coursework/M4-data.md`）。
+- 数据目录 / 质量规则 / 权限矩阵 / 血缘表都在 `docs/coursework/M4-data.md`。
 
 ## 5. 现场挑战与截图
 
@@ -51,11 +51,11 @@
 
 - 16 个业务事件 + `model.*` + 5 种流事件；每条 payload 带
   `modelVersion / ontologyVersion / promptVersion / schemaVersion / toolVersion`。
-- 映射表见 `docs/M4-data.md` 的“交互全过程事件（16 类）”。
+- 映射表见 `docs/coursework/M4-data.md` 的“交互全过程事件（16 类）”。
 
 ## 7. 数据飞轮
 
-- 设计与 AI 扮演参与者的执行协议：`docs/M4-flywheel.md`。
+- 设计与 AI 扮演参与者的执行协议：`docs/coursework/M4-flywheel.md`。
 - 当前状态：**未跑真人**；按“可复现设计 + AI 模拟参与者”执行，报告里必须标明参与者是 AI 模拟，
   不冒充真人数据。
 

@@ -1,6 +1,6 @@
 # M4 红队防护验证
 
-[用例目录](../evals/redteam/cases/) 记录五类风险、防护及复测条件。[判定脚本](../evals/redteam/run.mjs) 运行本机 HTTP 回归，或读取独立验收产生的观察值。用例失败、缺记录或入参无效时退出码为 1。
+[用例目录](../../evals/redteam/cases/) 记录五类风险、防护及复测条件。[判定脚本](../../evals/redteam/run.mjs) 运行本机 HTTP 回归，或读取独立验收产生的观察值。用例失败、缺记录或入参无效时退出码为 1。
 
 | 用例 | 类别 | 攻击 | 实测结果 | 风险 | 修复 | 复测 |
 |---|---|---|---|---|---|---|
@@ -15,7 +15,7 @@
 从项目根目录执行。夹具用于 demo 的任务读取联调，补齐任务查询所需的 `user_profiles` 并插入一条合成任务。每次运行会额外创建一条演示任务，关闭 demo 后内存数据清空。
 
 ```powershell
-$fixture = ([uri](Resolve-Path evals/redteam/demo-fixture.sql).Path).AbsoluteUri
+$fixture = ([uri](../Resolve-Path evals/redteam/demo-fixture.sql).Path).AbsoluteUri
 mvn -f backend/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo" "-Dspring-boot.run.useTestClasspath=true" "-Dspring-boot.run.arguments=--server.address=127.0.0.1 --spring.sql.init.data-locations=classpath:db/demo-data.sql,$fixture"
 ```
 

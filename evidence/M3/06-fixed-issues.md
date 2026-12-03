@@ -24,7 +24,7 @@
 
 ## 3. 红队文档的复现命令缺 test classpath
 
-- 现象：照 `docs/M4-redteam.md` 的 `mvn spring-boot:run` 起 demo 会报
+- 现象：照 `docs/coursework/M4-redteam.md` 的 `mvn spring-boot:run` 起 demo 会报
   `Cannot load driver class: org.h2.Driver`。
 - 根因：`h2` 在 `pom.xml` 里是 `test` scope，`spring-boot:run` 默认不带测试类路径。
 - 修复：命令补 `-Dspring-boot.run.useTestClasspath=true`，并加一行说明。

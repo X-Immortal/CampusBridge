@@ -4,7 +4,7 @@
 
 ## 1. 范围与基线
 
-原代码基线为 main 提交 0f7e4fd。第 2 节记录此后工作区已有修复，覆盖认证、任务、内容、附件、会话、通知和数据库查询；第 3 节记录对照 [SRS](../srs.md) 与[架构](../architecture.md)复核发现的实现差距。
+原代码基线为 main 提交 0f7e4fd。第 2 节记录此后工作区已有修复，覆盖认证、任务、内容、附件、会话、通知和数据库查询；第 3 节记录对照 [SRS](../core/srs.md) 与[架构](../core/architecture.md)复核发现的实现差距。
 
 本次文档复核没有运行新一轮业务测试，也没有修改后端或前端。既有修复的测试记录与本次静态检查分别列于第 4 节；未提交的工作区不能由 HEAD 提交号独立代表。
 
@@ -45,7 +45,7 @@
 | 高：附件 URL 缺少统一私有访问 | 业务详情可按归属限制元数据，但 AliOSSUtils 返回普通对象 URL；没有应用层签名下载路径，实际字节权限依赖桶策略 | [AliOSSUtils](../../backend/src/main/java/com/campusbridge/utils/AliOSSUtils.java)；按 SRS NFR-SEC-01 同时处理元数据与文件访问 |
 | 已修复：草稿补全与重复保存 | 创建和更新草稿均使用宽松字段约束；独立草稿更新入口覆盖全部发布字段，保留编号和创建时间；发布时执行正式校验 | TaskController、SaveTaskDraftRequest、TaskServiceImpl；2026-12-03 验证见第 4.3 节 |
 | 已修复：前端草稿同步限制 | 不完整草稿可保存到服务器，后续保存更新原草稿；保留奖励数量，失败时保留本地输入并提示重试 | TaskPublishView、draft-save.test.mjs；2026-12-03 验证见第 4.3 节 |
-| 中：任务重复入口规则不一致 | 通用状态入口与专用履约入口对取消原因、争议起始状态及原因长度定义不同，具体兼容差异见[接口使用说明](../api-guide.md#5-任务主流程调用) | [TaskServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/TaskServiceImpl.java)、[CompletionServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/CompletionServiceImpl.java)；按待决事项第 5 节确定后共用业务校验 |
+| 中：任务重复入口规则不一致 | 通用状态入口与专用履约入口对取消原因、争议起始状态及原因长度定义不同，具体兼容差异见[接口使用说明](../core/api-guide.md#5-任务主流程调用) | [TaskServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/TaskServiceImpl.java)、[CompletionServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/CompletionServiceImpl.java)；按待决事项第 5 节确定后共用业务校验 |
 | 中：旧申请资格未明确 | 重发已接收完整表单，可修订内容和截止时间并沿用原编号；旧 ACCEPTED/REJECTED 申请仍受唯一键限制 | TaskServiceImpl、TaskApplicationServiceImpl；待决事项第 4 节保留旧申请周期规则 |
 | 中：截止与申请资格不一致 | 新申请只检查 OPEN，不检查 deadline；超时流程在提醒宽限结束才取消，期间可继续申请 | TaskApplicationServiceImpl、TaskTimeoutServiceImpl；按待决事项第 4 节明确时点含义后统一申请、选人和扫描 |
 | 高：注册及验证码缺少完整防滥用规则 | 注册只有基础非空和重复检查，没有完整声明式长度/格式校验；注册与改邮箱验证码为内存记录，缺少发送与错误次数限制 | AuthServiceImpl、AccountController；字段规则及限制数值见待决事项第 1 节 |

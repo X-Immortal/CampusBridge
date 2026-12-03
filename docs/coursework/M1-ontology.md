@@ -4,7 +4,7 @@
 > 课件出处：02 p70（五组资产）、02 p65（轻量本体结构）、02 p72（常见误区）。
 
 **本体不是文档，是代码。** 唯一的真身是
-[`backend/src/main/resources/ontology/campus-ontology.v1.json`](../backend/src/main/resources/ontology/campus-ontology.v1.json)，
+[`backend/src/main/resources/ontology/campus-ontology.v1.json`](../../backend/src/main/resources/ontology/campus-ontology.v1.json)，
 本页由 `node scripts/gen-ontology-doc.mjs` 从它生成 —— 生成时间之外，任何手改都会在下次生成时被覆盖，
 这本身就是「文档和代码不许长成两套」的保证。
 
@@ -169,7 +169,7 @@ CLARIFYING ──补全所有必填──► PROPOSING ──选定方案──�
 
 ## 六、现场怎么证明「本体真的在起作用」
 
-两步，三十秒（完整脚本见 `docs/M1-demo.md`）：
+两步，三十秒（完整脚本见 `docs/coursework/M1-demo.md`）：
 
 1. **改一条约束**：把 `K09` 的 `params.min` 从 5 改成 20；
 2. **刷新本体**：`POST /api/ontology/reload`（不重启）；

@@ -3,7 +3,7 @@
 > 审阅对象：`review/complete-2026-11-23` 分支上的 M1 资产。
 > 一句话结论：**M1 的五组资产和可运行 Harness 都在，18 条需求、20/23/15 本体、四类卡片、确认才落库、18 条评测都有证据；最大的缺口是访谈仍是上学期二手记录，P3/P4 没有直接证据，用户测试/跨组本体评审没做。**
 >
-> 注意：`docs/M1-README.md` 和 `evidence/M1/README.md` 里有些状态/数字是 11/05–11/16 的历史快照（190 项测试、18/18 评测），**以本文件的“当时 vs 现在”为准**。
+> 注意：`docs/coursework/M1-README.md` 和 `evidence/M1/README.md` 里有些状态/数字是 11/05–11/16 的历史快照（190 项测试、18/18 评测），**以本文件的“当时 vs 现在”为准**。
 
 ---
 
@@ -28,7 +28,7 @@
 
 ### 2.1 五类人物与 18 条微需求
 
-- 文件：`docs/M1-needs.md`
+- 文件：`docs/coursework/M1-needs.md`
 - 5 类人物：行动不便学生、上课学生、新生、留学生、社团负责人；每类都写了目标、情境、约束、未知、成功证据、生成什么交互、数据保留范围。
 - 18 条微需求：每条带用户原话（不润色）、来源、类型（稳定/偏好/一次性）、状态、责任人、验证证据。
 - 关键设计：**同一个“取快递”，五类人要五种卡片、五种第一句追问、五种成功证据**，不是换名字填同一张表。
@@ -36,7 +36,7 @@
 
 ### 2.2 访谈记录
 
-- 文件：`docs/M1-interviews.md`
+- 文件：`docs/coursework/M1-interviews.md`
 - 4 份 2026 春 P1 阶段二手记录、7 人次、51 问；A 是第三人称转述、B/D 保留第一人称、C 是问答摘要。
 - 2026-11-16 决定：选修课不要求新增真实访谈，原计划“本学期 ≥3 场”取消；二手记录继续用于需求溯源，**不冒充本学期 FDE**。
 - 最大缺口：没有一个人是 P4（留学生），也没有长期行动不便者；P3（新生）也没有直接访谈。
@@ -44,14 +44,14 @@
 ### 2.3 本体 V0.1
 
 - 真身：`backend/src/main/resources/ontology/campus-ontology.v1.json`
-- 文档：`docs/M1-ontology.md`（由 `scripts/gen-ontology-doc.mjs` 生成，手改会被覆盖）
+- 文档：`docs/coursework/M1-ontology.md`（由 `scripts/gen-ontology-doc.mjs` 生成，手改会被覆盖）
 - 规模：20 概念 / 23 关系 / 15 约束；每个概念有定义、正例、反例。
 - 运行时：`GET /api/ontology` 返回计数与指纹；`POST /api/ontology/reload` 不重启热更新。
 - 硬校验：数量不达标、概念缺定义/例子/反例、关系引用不存在的概念、约束引用未实现的求值器 → **启动失败**（`OntologyRegistryTest` 守着）。
 
 ### 2.4 1.0 接管审计
 
-- 文件：`docs/M1-baseline-audit.md`
+- 文件：`docs/coursework/M1-baseline-audit.md`
 - 对象：上学期 CampusBridge 1.0（192 次提交、143 个测试）。
 - 五个问题：需求是否硬编码、状态谁改/是否可追溯、“完成/取消/信用”含义、哪些规则只在页面/人脑、哪些行为没记录。
 - 结论：**1.0 业务内核不动**，外面套“能说话的皮”（Agent）和“能收口的闸”（Policy/Tool Gateway）。
@@ -89,14 +89,14 @@
 ### 2.7 评测、失败库、AI 台账
 
 - 评测：M1 时 18 条、八类覆盖，`node evals/run.mjs --live` → 18/18；当前分支扩到 40 条并接 M2 流断言 → 40/40。
-- 失败库 `docs/failures.md`：7 条，F-001/002/003/006/007 已修并回归；F-004（信用 ruleId）、F-005（筛选/匹配）仍开放。
-- AI 台账 `docs/ai-ledger.md`：5 条决策；⭐ 那条“令牌只绑 sessionId 就够”被 K13 实验推翻——改一个合法字段后旧卡仍能建单，证明版本绑定是承重的。
+- 失败库 `docs/coursework/failures.md`：7 条，F-001/002/003/006/007 已修并回归；F-004（信用 ruleId）、F-005（筛选/匹配）仍开放。
+- AI 台账 `docs/coursework/ai-ledger.md`：5 条决策；⭐ 那条“令牌只绑 sessionId 就够”被 K13 实验推翻——改一个合法字段后旧卡仍能建单，证明版本绑定是承重的。
 - 证据：`evidence/M1/screenshots/01–05`、`evidence/M1/logs/k13-*.log`、`evidence/M1/eval-report.json`。
 
 ### 2.8 现场演示与追溯
 
-- `docs/M1-demo.md`：8 分钟脚本——追问 60s、补全→比较→确认 90s、重复点击 30s、旧卡失效 60s、现场改 K09 90s、模型关掉 60s、评测 30s。
-- `docs/M1-traceability.md`：18 行“需求 → 本体概念/约束 → 代码 → 事件 → 卡片 → 测试”；现场从任意一行跳到测试。
+- `docs/coursework/M1-demo.md`：8 分钟脚本——追问 60s、补全→比较→确认 90s、重复点击 30s、旧卡失效 60s、现场改 K09 90s、模型关掉 60s、评测 30s。
+- `docs/coursework/M1-traceability.md`：18 行“需求 → 本体概念/约束 → 代码 → 事件 → 卡片 → 测试”；现场从任意一行跳到测试。
 
 ---
 
@@ -117,15 +117,15 @@
 
 | 想验证什么 | 看哪里 |
 |---|---|
-| 18 条需求与证据 | `docs/M1-needs.md` |
-| 五类人物差异 | `docs/M1-needs.md` §一、§二 |
-| 本体 20/23/15 | `docs/M1-ontology.md`；`backend/.../ontology/campus-ontology.v1.json` |
-| 1.0 接管审计 | `docs/M1-baseline-audit.md` |
-| 需求→代码→测试 | `docs/M1-traceability.md` |
-| 现场怎么演 | `docs/M1-demo.md` |
+| 18 条需求与证据 | `docs/coursework/M1-needs.md` |
+| 五类人物差异 | `docs/coursework/M1-needs.md` §一、§二 |
+| 本体 20/23/15 | `docs/coursework/M1-ontology.md`；`backend/.../ontology/campus-ontology.v1.json` |
+| 1.0 接管审计 | `docs/coursework/M1-baseline-audit.md` |
+| 需求→代码→测试 | `docs/coursework/M1-traceability.md` |
+| 现场怎么演 | `docs/coursework/M1-demo.md` |
 | 跑过的测试/评测 | `evidence/M1/logs/mvn-test.log`、`evidence/M1/eval-report.json` |
-| K13 被推翻的实验 | `evidence/M1/logs/k13-*.log`、`docs/ai-ledger.md` ⭐ |
-| 失败案例 | `docs/failures.md` |
+| K13 被推翻的实验 | `evidence/M1/logs/k13-*.log`、`docs/coursework/ai-ledger.md` ⭐ |
+| 失败案例 | `docs/coursework/failures.md` |
 | 截图 | `evidence/M1/screenshots/01–05` |
 
 复跑命令：
@@ -147,7 +147,7 @@ cd ..\evals; node run.mjs --live http://127.0.0.1:8081
 | Harness 前后对比未做 | 活动之三缺“改造前/后”同题数据；K13 实验只是约束实验 | 需要真实用户/真实模型两组数据；当前只能讲设计 |
 | 真实 LLM 与规则基线同题对照未做 | 只有“可切换 + 降级”，没有真实模型对照表 | 拿到 key 后补一条对照；当前演示走规则基线 |
 | 追溯矩阵 4 条 ☐（R-05/16/17 等） | 需求覆盖不完整 | 缺口已进 `failures.md`；答辩前决定补或明说 |
-| M1-README / evidence README 数字过期 | 误把 190/18 当当前值 | 本文件与 `REVIEW.md` 用当前值；旧文档保留历史 |
+| M1-README / evidence README 数字过期 | 误把 190/18 当当前值 | 本文件与 `docs/coursework/REVIEW.md` 用当前值；旧文档保留历史 |
 
 ---
 

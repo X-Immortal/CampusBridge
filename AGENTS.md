@@ -2,14 +2,17 @@
 
 ## 文档入口
 
-- `docs/srs.md`：指导开发与验收的业务范围、角色权限、状态规则和验收条件。
-- `docs/architecture.md`：系统技术选择、模块职责、数据归属与核心一致性设计。
-- `docs/api-guide.md`：当前接口公共结构、调用顺序及动态载荷的兼容说明。
-- `docs/development.md`：配置、启动、数据库和验证操作。
-- `docs/open-questions.md`：尚未由产品或部署者裁决的规则。
+日常 1.0 开发以 `docs/core/` 中的五份文档为入口。完整导航见 [docs/README.md](docs/README.md)。
+
+- `docs/core/srs.md`：指导开发与验收的业务范围、角色权限、状态规则和验收条件。
+- `docs/core/architecture.md`：系统技术选择、模块职责、数据归属与核心一致性设计。
+- `docs/core/api-guide.md`：当前接口公共结构、调用顺序及动态载荷的兼容说明。
+- `docs/core/development.md`：配置、启动、数据库和验证操作。
+- `docs/core/open-questions.md`：尚未由产品或部署者裁决的规则。
 - `deploy/mysql/schema.sql`：完整数据库结构。
 - Controller、DTO 与 `docs/openapi.yaml`：实际接口定义。通过 `OpenApiExportTest` 重新导出，勿手工改生成文件。
-- `docs/reviews/`：实现差距、问题、修复证据和验证结果；业务待决项引用 open-questions.md。
+- `docs/reviews/`：实现差距、问题、修复证据和验证结果；按当前任务读取对应评审，业务待决项引用 docs/core/open-questions.md。
+- `docs/coursework/`：2.0 设计、M1～M4 阶段交付、协作记录及答辩材料。仅在任务明确涉及这些内容时读取，不作为 1.0 开发规格。
 - `docs/archive/`：只供追溯的原课程材料，不作为当前实现依据。
 
 ## 实施约束
@@ -23,7 +26,7 @@
 7. 本项目为课程项目，开发与演示数据可重建。数据库结构变更直接更新 `deploy/mysql/schema.sql`，同步演示数据脚本和相关测试，通过重建数据库验证；不维护增量迁移脚本或旧数据兼容逻辑。
 8. 按改动风险执行验证，优先定向测试；权限、事务和并发变更要覆盖拒绝路径与数据库行为。MockMvc 加 mock 服务的测试不能替代真实数据库验收。
 
-运行和验证命令见 `docs/development.md`。报告实际修改、验证结果与未解决问题，不把历史测试结果当作当前结果。
+运行和验证命令见 `docs/core/development.md`。报告实际修改、验证结果与未解决问题，不把历史测试结果当作当前结果。
 
 ## Git 提交约定
 

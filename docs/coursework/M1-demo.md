@@ -86,7 +86,7 @@ curl.exe -s "http://127.0.0.1:8081/api/events?sessionId=<你的 sessionId>&limit
 $path = 'backend/src/main/resources/ontology/campus-ontology.v1.json'
 $json = [IO.File]::ReadAllText($path)
 $json = $json.Replace('"params": {"min": 5, "max": 100}', '"params": {"min": 20, "max": 100}')
-[IO.File]::WriteAllText($path, $json, (New-Object Text.UTF8Encoding($false)))
+[IO.File]:../:WriteAllText($path, $json, (New-Object Text.UTF8Encoding($false)))
 
 # 2. 不重启，直接刷新本体
 curl.exe -s -X POST http://127.0.0.1:8081/api/ontology/reload

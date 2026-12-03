@@ -16,12 +16,12 @@
 | 事件版本血缘 | 每条事件补 `modelVersion/ontologyVersion/promptVersion/schemaVersion/toolVersion` | `backend/.../events/{VersionInfo,EventRecorder}.java` |
 | M3 测试 | 路由/缓存/配额/成本、三个故障、版本字段 | `backend/src/test/java/com/campusbridge/ai/{ModelGatewayPlanTest,FaultSwitchTest,EventRecorderVersionTest}.java` |
 | 压测/故障脚本 | 三类压测（50 并发全链路、20 并发 SSE、同幂等键并发确认）；三个故障（超时/重复工具/流中断重连） | `evals/load/run-load.mjs`、`evals/faults/run-faults.mjs`、`evals/lib/api.mjs` |
-| 九条测试映射 | 9 行表，逐行指到真实测试文件/用例/命令；⑥⑦ 写清为什么还是 ◐ | `docs/M2-tests.md` |
+| 九条测试映射 | 9 行表，逐行指到真实测试文件/用例/命令；⑥⑦ 写清为什么还是 ◐ | `docs/coursework/M2-tests.md` |
 | App Shell | 底部导航（助手/任务）、后端探针、L2 降级横条、平板 master-detail（≥840vp） | `app/.../pages/Shell.ets` |
 | App 任务页 | 任务列表/详情接 1.0 公开接口；手机列表→详情页；宽屏左列表右详情 | `app/.../pages/{TaskList,TaskDetail}.ets`、`app/.../components/{TaskListPanel,TaskDetailPanel}.ets` |
 | App 白名单 | 坏卡整张拒绝、保留上一张；Index/Assistant 共用 | `app/.../ui/cardGuard.ts`、`pages/Assistant.ets` |
-| 文档/证据 | M3 ADR（四问 + 路由/配额/缓存/成本）、SLO/压测/故障实测、证据包 | `docs/M3-adr-llm.md`、`docs/M3-slo-loadtest.md`、`evidence/M3/**` |
-| demo 修复 | 补 `user_profiles`（任务列表 500）；补 H2 test classpath 复现命令 | `backend/.../db/demo-{schema,data}.sql`、`docs/M4-redteam.md` |
+| 文档/证据 | M3 ADR（四问 + 路由/配额/缓存/成本）、SLO/压测/故障实测、证据包 | `docs/coursework/M3-adr-llm.md`、`docs/coursework/M3-slo-loadtest.md`、`evidence/M3/**` |
+| demo 修复 | 补 `user_profiles`（任务列表 500）；补 H2 test classpath 复现命令 | `backend/.../db/demo-{schema,data}.sql`、`docs/coursework/M4-redteam.md` |
 
 ---
 
@@ -47,9 +47,9 @@
 ## 3. 审阅入口（按这个顺序看）
 
 1. `git diff main...review/complete-2026-11-23 --stat` 看范围。
-2. `docs/M3-adr-llm.md` 看 M3 的决策/四问/路由/成本/降级是否说得通。
-3. `docs/M3-slo-loadtest.md` 看数字和复现条件。
-4. `docs/M2-tests.md` 看九条测试映射，尤其 ⑥⑦ 的 ◐ 理由是否接受。
+2. `docs/coursework/M3-adr-llm.md` 看 M3 的决策/四问/路由/成本/降级是否说得通。
+3. `docs/coursework/M3-slo-loadtest.md` 看数字和复现条件。
+4. `docs/coursework/M2-tests.md` 看九条测试映射，尤其 ⑥⑦ 的 ◐ 理由是否接受。
 5. `app/.../pages/Shell.ets` 看底部导航/L2/平板断点；`Assistant.ets` 看坏卡拒绝。
 6. `backend/.../gateway/model/ModelGateway.java` 看缓存/配额/成本/故障的顺序和事件。
 7. `evidence/M3/README.md` 看证据包索引。
@@ -63,7 +63,7 @@
 | 平板 master-detail 只在代码里，没有平板模拟器实拍 | 演示时可能布局不如预期 | 用 DevEco 平板 API 22 起一次，确认 ≥840vp 左列表右详情，补截图 |
 | 九条测试的 ⑥ `lastStableVersion`、⑦ 投影裁剪仍是 ◐ | M2 这两条只能拿部分分 | ⑥ 加 `DraftStore.restore(snapshot)` + 冷启动拉 session；⑦ 加 `project(card, viewer)` 只删动作再校验 |
 | 未配置真实模型 key | M3 的模型延迟/成本是估算值，不是供应商实测 | 配 `ai.model.base-url/api-key` 后跑同一压测，回填 `M3-slo-loadtest.md` |
-| M4 飞轮五人实验未做（可选） | M4 少一块加分 | 按 `docs/M4-evals.md` 的设计约 5 人，补两张表 |
+| M4 飞轮五人实验未做（可选） | M4 少一块加分 | 按 `docs/coursework/M4-evals.md` 的设计约 5 人，补两张表 |
 | App 截图接口不可用 | 证据是布局树不是图片 | 换一台能截图的模拟器/真机补 `evidence/M3/screenshots/` |
 | 陆俊达仍无仓库写权限 | 后续只能 fork+PR | 让谢（admin）把 `ljd-sudo` 加进 collaborators |
 

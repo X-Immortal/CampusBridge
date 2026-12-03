@@ -32,7 +32,7 @@
 | 环节 | 本项目的载体 |
 |---|---|
 | 交互留痕 | `ai_event` 16 类业务事件 + `model.*` + 5 种流事件，每条带五个版本号 |
-| 找问题 | `docs/failures.md`（F-001…F-009）→ 转成 `evals/cases/*.json` |
+| 找问题 | `docs/coursework/failures.md`（F-001…F-009）→ 转成 `evals/cases/*.json` |
 | 改系统 | 本体 JSON（K01–K15）、`ClarificationPolicy`、`CardFactory`、`CardProjector`、Prompt |
 | 复测 | `node evals/run.mjs --live` 40 条，报告落 `evals/reports/` |
 | 版本归因 | `VersionInfo`：model/ontology/prompt/schema/tool 五个版本 |
@@ -151,7 +151,7 @@ mvn -o -f backend/pom.xml spring-boot:run `
 }
 ```
 
-原始报告放 `evals/reports/flywheel-<时间戳>.json`；汇总表放 `docs/M4-evals.md`。
+原始报告放 `evals/reports/flywheel-<时间戳>.json`；汇总表放 `docs/coursework/M4-evals.md`。
 
 ### 5.4 分析
 
@@ -208,4 +208,4 @@ mvn -o -f backend/pom.xml spring-boot:run `
 - [ ] 四项指标都有原始值和配对差值
 - [ ] 报告明确写“AI 模拟参与者”，没有冒充真人
 - [ ] 至少一条“机制解释”：为什么卡片让某项指标变好/变差
-- [ ] 原始报告进 `evals/reports/`，汇总进 `docs/M4-evals.md`
+- [ ] 原始报告进 `evals/reports/`，汇总进 `docs/coursework/M4-evals.md`

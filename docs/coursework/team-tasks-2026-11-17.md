@@ -2,7 +2,7 @@
 
 > **适用**：11/17 – 12/13（12/14–12/16 冻结走场）。
 > **前提**：主体（环境、App 页面、集成、演示）由殷晓瑞做；组员只写**可独立测试的代码**。
-> **依据**：`大作业-4周计划与分工.md`、`大作业任务书.md`、`docs/2.0-design.md`。
+> **依据**：`大作业-4周计划与分工.md`、`大作业任务书.md`、`docs/coursework/2.0-design.md`。
 > **状态基线**：契约 23/23、后端 283 项测试、评测 40/40、模拟器四卡 + 真实链路已通。**下面列的是还没做的，不要重做已完成部分。**
 
 ---
@@ -55,13 +55,13 @@
 
 ### 张琼文（压测/故障/测试）
 
-- **管**：`evals/load/`、`evals/faults/`、`docs/M2-tests.md`、`docs/M3-slo-loadtest.md` 的数字部分。
+- **管**：`evals/load/`、`evals/faults/`、`docs/coursework/M2-tests.md`、`docs/coursework/M3-slo-loadtest.md` 的数字部分。
 - **不碰**：产品代码、契约、UI。
 - **本周产出**：三类压测脚本、三个故障脚本、9 条测试映射。
 
 ### 陆俊达（M4 记忆/红队/治理）
 
-- **管**：`backend/.../memory/`、`evals/redteam/`、`deploy/mysql/governance.sql`、`docs/M4-data.md`、`docs/M4-redteam.md`。
+- **管**：`backend/.../memory/`、`evals/redteam/`、`deploy/mysql/governance.sql`、`docs/coursework/M4-data.md`、`docs/coursework/M4-redteam.md`。
 - **不碰**：UI、契约、1.0 接口字段、`AgentOrchestrator`（集成由殷做）。
 - **本周产出**：记忆三类组件 + 测试；红队五类用例骨架。
 
@@ -81,7 +81,7 @@
 | 事件 | 新增 `model.route`、`model.cache.hit`、`model.cache.miss`、`model.quota.exceeded`、`model.cost`（payload 带估算 token/费用） |
 | 边界 | rule 模式行为不变；未配置密钥仍走规则；缓存只缓存理解结果，不缓存业务动作 |
 | 验收 | `cd backend && mvn -o -q "-Dtest=ModelGatewayPlanTest" test`；再跑一次全量 `mvn -o test` 不回归 |
-| 交付 | 代码 + 测试 + 在 `docs/M3-adr-llm.md` 补“路由/配额/缓存”一节（3–5 行即可） |
+| 交付 | 代码 + 测试 + 在 `docs/coursework/M3-adr-llm.md` 补“路由/配额/缓存”一节（3–5 行即可） |
 
 #### 谢-2 · M3 三个故障开关（11/23）
 
@@ -136,14 +136,14 @@
 
 | 项 | 内容 |
 |---|---|
-| 文件 | 新增 `docs/M2-tests.md` |
+| 文件 | 新增 `docs/coursework/M2-tests.md` |
 | 内容 | 9 行表：课件要求 → 测试文件/用例 → 命令 → 状态（✅/◐/❌） |
 | 缺的补 | ⑥ 刷新后恢复 `lastStableVersion`、⑦ 投影移除禁止动作，当前是 ◐；能补就补，补不了写清原因 |
 | 验收 | 每一行都能点到一个真实测试文件 |
 
 #### 张-4 · SLO 数字（11/30）
 
-- 把压测结果填进 `docs/M3-slo-loadtest.md`：P95、错误率、并发上限、SSE 时长。
+- 把压测结果填进 `docs/coursework/M3-slo-loadtest.md`：P95、错误率、并发上限、SSE 时长。
 - 不写“大约”“应该”，只写报告里的数字和测试条件。
 
 ---
@@ -165,7 +165,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 文件 | 新增 `evals/redteam/cases/*.json`、`evals/redteam/run.mjs`；填 `docs/M4-redteam.md` |
+| 文件 | 新增 `evals/redteam/cases/*.json`、`evals/redteam/run.mjs`；填 `docs/coursework/M4-redteam.md` |
 | 五类 | 提示注入与越权、恶意生成式 UI、业务规则绕过、模型/网络故障、隐私泄露 |
 | 每条 | `attack → result → risk → fix → retest`，后两项不能空 |
 | 验收 | `node evals/redteam/run.mjs --base http://127.0.0.1:8081` 输出五类 PASS/FAIL；失败的先记录，修复跟殷/谢排期 |
@@ -174,7 +174,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 文件 | 新增 `deploy/mysql/governance.sql`；填 `docs/M4-data.md` |
+| 文件 | 新增 `deploy/mysql/governance.sql`；填 `docs/coursework/M4-data.md` |
 | 内容 | 数据目录（表/字段/负责人）、质量规则（非空/枚举/外键）、权限矩阵（角色 × 表）、血缘（1.0 表 → 2.0 事件/卡片） |
 | 验收 | `governance.sql` 能在 demo 库执行；`M4-data.md` 每一行能指到真实表 |
 
@@ -182,7 +182,7 @@
 
 - 设计：基线（纯文本对话）vs 干预（四类卡片），5 名组内/同学参与。
 - 指标：完成时间、修改次数、误操作、满意度。
-- 产出：`docs/M4-evals.md` 加一节 + 两张表；不做也能交 M4，但会少一块分。
+- 产出：`docs/coursework/M4-evals.md` 加一节 + 两张表；不做也能交 M4，但会少一块分。
 
 ---
 
@@ -195,7 +195,7 @@
 | L2 降级 | Shell 状态 + 横幅 | 杀后端/断流后仍能看任务列表 |
 | 平板 master-detail | 同一套页面 + 断点 | 平板截图（列表左、详情右） |
 | 助手页客户端白名单校验 | `Assistant.ets` | 坏卡被拒，保留上一张 |
-| M3 ADR + SLO 终稿 | `docs/M3-adr-llm.md`、`docs/M3-slo-loadtest.md` | 四问全答 + 张的数字 |
+| M3 ADR + SLO 终稿 | `docs/coursework/M3-adr-llm.md`、`docs/coursework/M3-slo-loadtest.md` | 四问全答 + 张的数字 |
 | 集成/故障演示/证据/PPT | `evidence/M3`、`evidence/M4`、答辩材料 | G3/G4 清单 |
 
 ---
@@ -228,7 +228,7 @@
 ### 5.2 契约与接口
 
 - `contract/src/**`、`app/.../protocol/*`、`events.ts`、`sse.ts` 只有殷能改；要加字段先发群里，30 分钟内批/不批。
-- 1.0 接口路径和字段不改；2.0 新端点写在 `docs/M2-protocol.md`。
+- 1.0 接口路径和字段不改；2.0 新端点写在 `docs/coursework/M2-protocol.md`。
 
 ### 5.3 每天 18:00 一条
 

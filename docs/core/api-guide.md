@@ -2,7 +2,7 @@
 
 **版本：** 1.3 · **更新日期：** 2026-12-03
 
-[OpenAPI](openapi.yaml) 提供从 Controller 导出的路由、方法和可识别类型；本文说明公共响应、业务载荷和关键操作顺序。业务字段约束与状态条件在 [SRS](srs.md) 中维护，不另行复制全量接口清单。文件相关章节定义本地存储方案的调用约定；当前代码与导出契约的差距见[文件存储实现差距](reviews/local-file-storage-gap.md)。
+[OpenAPI](../openapi.yaml) 提供从 Controller 导出的路由、方法和可识别类型；本文说明公共响应、业务载荷和关键操作顺序。业务字段约束与状态条件在 [SRS](srs.md) 中维护，不另行复制全量接口清单。文件相关章节定义本地存储方案的调用约定；当前代码与导出契约的差距见[文件存储实现差距](../reviews/local-file-storage-gap.md)。
 
 ## 1. 契约来源与使用方式
 
@@ -12,13 +12,13 @@ Controller 使用 `ApiResponse<T>` 声明具体响应类型。请求字段由请
 
 | 内容 | 代码入口 |
 | --- | --- |
-| 请求 DTO、枚举 | [请求 DTO](../backend/src/main/java/com/campusbridge/dto/request/)、[枚举](../backend/src/main/java/com/campusbridge/enums/) |
-| 成功外层 | [ApiResponse](../backend/src/main/java/com/campusbridge/common/ApiResponse.java) |
-| 异常外层及状态码 | [ErrorResponse](../backend/src/main/java/com/campusbridge/common/ErrorResponse.java)、[ErrorCode](../backend/src/main/java/com/campusbridge/common/ErrorCode.java) |
-| 登录响应字段 | [AuthServiceImpl.login](../backend/src/main/java/com/campusbridge/service/impl/AuthServiceImpl.java) |
-| 账号修改请求字段 | [AccountController](../backend/src/main/java/com/campusbridge/controller/AccountController.java) |
-| 任务分页及动作 | [TaskController](../backend/src/main/java/com/campusbridge/controller/TaskController.java)、[TaskServiceImpl](../backend/src/main/java/com/campusbridge/service/impl/TaskServiceImpl.java) |
-| 前端现有调用 | [api.js](../frontend/src/services/api.js) |
+| 请求 DTO、枚举 | [请求 DTO](../../backend/src/main/java/com/campusbridge/dto/request/)、[枚举](../../backend/src/main/java/com/campusbridge/enums/) |
+| 成功外层 | [ApiResponse](../../backend/src/main/java/com/campusbridge/common/ApiResponse.java) |
+| 异常外层及状态码 | [ErrorResponse](../../backend/src/main/java/com/campusbridge/common/ErrorResponse.java)、[ErrorCode](../../backend/src/main/java/com/campusbridge/common/ErrorCode.java) |
+| 登录响应字段 | [AuthServiceImpl.login](../../backend/src/main/java/com/campusbridge/service/impl/AuthServiceImpl.java) |
+| 账号修改请求字段 | [AccountController](../../backend/src/main/java/com/campusbridge/controller/AccountController.java) |
+| 任务分页及动作 | [TaskController](../../backend/src/main/java/com/campusbridge/controller/TaskController.java)、[TaskServiceImpl](../../backend/src/main/java/com/campusbridge/service/impl/TaskServiceImpl.java) |
+| 前端现有调用 | [api.js](../../frontend/src/services/api.js) |
 
 ## 2. 认证与请求格式
 

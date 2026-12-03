@@ -2,7 +2,7 @@
 
 **版本：** 1.2 · **更新日期：** 2026-12-03
 
-本文提供 1.0 的配置、启动、数据库重建和验证操作。本地文件配置与上传卷为本版运行方案，实际实现状态见[文件存储实现差距](reviews/local-file-storage-gap.md)。业务目标见 [SRS](srs.md)，模块与事务设计见[架构](architecture.md)，既有实现差距见[评审记录](reviews/backend-review-2026-11-07.md)。
+本文提供 1.0 的配置、启动、数据库重建和验证操作。本地文件配置与上传卷为本版运行方案，实际实现状态见[文件存储实现差距](../reviews/local-file-storage-gap.md)。业务目标见 [SRS](srs.md)，模块与事务设计见[架构](architecture.md)，既有实现差距见[评审记录](../reviews/backend-review-2026-11-07.md)。
 
 ## Docker 开发与测试环境
 

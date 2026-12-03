@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  description: 由当前 Controller 与 DTO 导出。请求与响应使用具体 DTO；业务必填与跨字段规则见 docs/srs.md，字段结构见各接口
+  description: 由当前 Controller 与 DTO 导出。请求与响应使用具体 DTO；业务必填与跨字段规则见 docs/core/srs.md，字段结构见各接口
     Schema。
   title: CampusBridge HTTP API
   version: "1.0"
@@ -4465,8 +4465,8 @@ components:
           format: int64
         readAt:
           type:
-          - "null"
           - string
+          - "null"
           format: date-time
         relatedId:
           type: integer
@@ -5251,8 +5251,8 @@ components:
           format: int64
         note:
           type:
-          - "null"
           - string
+          - "null"
           maxLength: 300
         operatorId:
           type: integer
@@ -5463,16 +5463,16 @@ components:
           type: boolean
         rewardAmount:
           type:
-          - "null"
           - integer
+          - "null"
           format: int32
           description: 正整数；传 null 或省略时清除原金额
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
           type:
-          - "null"
           - string
+          - "null"
           description: 传 null 或省略时清除原奖励说明
           maxLength: 200
           minLength: 0

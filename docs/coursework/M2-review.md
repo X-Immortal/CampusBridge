@@ -83,7 +83,7 @@
 - `evals/run.mjs` 支持 `stream: true`，断言 `streamKindsInclude` / `streamMinEvents` / `streamEndReason`。
 - 挂上的样本：`M1-006`、`M1-019`（`done`）、`M1-016`（`cancelled`）。
 - 2026-11-23 实测：**40/40**，含 3 条流检查。
-- 九条最小测试映射：`docs/M2-tests.md`，9 条都是 ✅（⑥ 冷启动恢复、⑦ 投影裁剪已于 11/29 补），每行都能点到真实测试文件。
+- 九条最小测试映射：`docs/coursework/M2-tests.md`，9 条都是 ✅（⑥ 冷启动恢复、⑦ 投影裁剪已于 11/29 补），每行都能点到真实测试文件。
 
 ---
 
@@ -114,7 +114,7 @@
 | 四卡/坏卡截图 | `evidence/M2/screenshots/01–05` |
 | 真实链路截图 | `evidence/M2/screenshots/06-real-link-e2e.png` |
 | Shell/L2/任务页 | `evidence/M3/00–04-*.json`、`evidence/M3/README.md` |
-| 九条测试映射 | `docs/M2-tests.md` |
+| 九条测试映射 | `docs/coursework/M2-tests.md` |
 | HAP 构建 | `powershell -File scripts/build-app.ps1` |
 
 复跑命令：
@@ -131,8 +131,8 @@ powershell -ExecutionPolicy Bypass -File ..\scripts\build-app.ps1
 
 | 项 | 说明 | 处理 |
 |---|---|---|
-| `docs/M2-schema.md` 是早期规范稿 | 写了 `Button` block、`Field.source`、`actionId: publish`，这些**不在当前契约**；§三“≥2 类任务视图”表是空的 | **已重写**（2026-11-29）：按 5 block / 7 action / 4 视图对齐 `contract/src/**` |
-| `docs/M2-protocol.md` §7 写“Assistant 尚未在模拟器跑过” | 11/16 已跑通并留截图 06；11/23 Shell 也实测 | **已删过时句**（2026-11-29） |
+| `docs/coursework/M2-schema.md` 是早期规范稿 | 写了 `Button` block、`Field.source`、`actionId: publish`，这些**不在当前契约**；§三“≥2 类任务视图”表是空的 | **已重写**（2026-11-29）：按 5 block / 7 action / 4 视图对齐 `contract/src/**` |
+| `docs/coursework/M2-protocol.md` §7 写“Assistant 尚未在模拟器跑过” | 11/16 已跑通并留截图 06；11/23 Shell 也实测 | **已删过时句**（2026-11-29） |
 | ⑥ 刷新后恢复 `lastStableVersion` | 服务端有 `GET session` 快照，客户端没有冷启动 hydrate | **已补**（2026-11-29）：`DraftStore.restore` + `Assistant.restoreSession`；模拟器实拍待补 |
 | ⑦ 投影自动移除禁止动作 | 当前是整卡拒绝，不是裁剪 | **已补**（2026-11-29）：`CardProjector.project` + `CardProjectorTest`；`cardGuard` 仍保留整卡拒绝作第二道闸 |
 | 平板 master-detail | 代码已编过，没有平板模拟器实拍 | 用 DevEco 平板 API22 起一次，补截图 |
@@ -157,8 +157,8 @@ powershell -ExecutionPolicy Bypass -File ..\scripts\build-app.ps1
 
 1. `contract/PROTOCOL.md`：两条通道、五种 kind、`after`、去重/缺口。
 2. `contract/src/protocol/whitelist.ts` + `types.ts`：白名单到底限制了什么。
-3. `docs/M2-tests.md`：九条测试 7✅/2◐，先接受边界。
+3. `docs/coursework/M2-tests.md`：九条测试 7✅/2◐，先接受边界。
 4. `app/entry/src/main/ets/pages/Shell.ets`：底部导航、L2、平板断点。
 5. `app/entry/src/main/ets/pages/Assistant.ets`：真实链路 + 坏卡拒绝。
-6. `docs/M2-protocol.md`：本仓库实际实现了什么（§7 的过时句忽略）。
+6. `docs/coursework/M2-protocol.md`：本仓库实际实现了什么（§7 的过时句忽略）。
 7. `evidence/M2/README.md` + `evidence/M3/README.md`：截图与布局树能不能对上。

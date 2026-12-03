@@ -122,7 +122,7 @@ class OpenApiExportTest {
             return new OpenAPI()
                     .info(new Info().title("CampusBridge HTTP API").version("1.0")
                             .description("由当前 Controller 与 DTO 导出。请求与响应使用具体 DTO；"
-                                    + "业务必填与跨字段规则见 docs/srs.md，字段结构见各接口 Schema。"))
+                                    + "业务必填与跨字段规则见 docs/core/srs.md，字段结构见各接口 Schema。"))
                     .servers(List.of(new Server().url("/")))
                     .components(new Components().addSecuritySchemes("bearerAuth", new SecurityScheme()
                             .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")));

@@ -4,7 +4,7 @@
 >
 > **本轮实测口径**：本机 Windows + Java 23 运行（Maven `--release 17`）+ demo H2 +
 > 规则基线（`ai.model.mode=rule`，未配置真实模型 key）。数字是**本机 demo** 的，
-> 不代表公网模型延迟；模型相关的成本是网关估算值，见 `docs/M3-adr-llm.md`。
+> 不代表公网模型延迟；模型相关的成本是网关估算值，见 `docs/coursework/M3-adr-llm.md`。
 
 ---
 

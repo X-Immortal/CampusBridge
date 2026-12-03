@@ -1,6 +1,6 @@
 # M2 · 协议与客户端接入（实现说明）
 
-> 契约文字版是 [`contract/PROTOCOL.md`](../../contract/PROTOCOL.md)，类型以 `contract/src/**` 为准。
+> 契约文字版是 [`contract/PROTOCOL.md`](../../../contract/PROTOCOL.md)，类型以 `contract/src/**` 为准。
 > 本文只记录**本仓库已经实现的东西**：端点、状态、事件从哪来、怎么验。
 
 ---

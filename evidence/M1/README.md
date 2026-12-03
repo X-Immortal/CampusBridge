@@ -15,7 +15,7 @@
 | 追问 Policy | `screenshots/02` | 只问缺的三项，每项都带"为什么问"；没有编时间和地点 |
 | 降级 | `eval-report.json`（M1-004/017） | 强制走 llm 而模型不可用 → `degraded=true`，卡片照出 |
 | 工具失败不写假成功 | `eval-report.json`（M1-015） | 未认证用户建单 → `DENIED`、`taskId=null` |
-| 本体能改变行为 | `logs/…`、`docs/M1-demo.md` §5 | 把 K09 的 `min` 从 5 改成 20 → reload → 同一张卡确认被 409 拒绝 |
+| 本体能改变行为 | `logs/…`、`docs/coursework/M1-demo.md` §5 | 把 K09 的 `min` 从 5 改成 20 → reload → 同一张卡确认被 409 拒绝 |
 | 旧确认卡失效 | `logs/k13-overturned.log` | K13 放宽成 WARN 时测试直接红：`expected: "DENIED" but was: "OK"` —— 证明这条约束是承重的 |
 | 自动化测试 | `logs/mvn-test.log` | `Tests run: 190, Failures: 0, Errors: 0, Skipped: 0` |
 | 评测集 | `eval-report.json` | 18 条，八类全覆盖，`--live` 18/18 |
@@ -33,7 +33,7 @@
 | `05-进度卡-已落库.png` | 任务 #2 落库；事件链完整可查 |
 
 > 截图是在 `demo` profile（H2 内存库 + 规则基线）下拍的，所以任务编号从 #1 起。
-> 复现命令见 [../../docs/M1-demo.md](../../docs/M1-demo.md)。
+> 复现命令见 [../../docs/coursework/M1-demo.md](../../docs/coursework/M1-demo.md)。
 
 ## 三、日志（`logs/`）
 

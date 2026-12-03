@@ -4,9 +4,9 @@
 用法：
     python scripts/build-defense-ppt.py
 输出：
-    docs/答辩-CampusBridge2.0.pptx
+    docs/coursework/答辩-CampusBridge2.0.pptx
 
-设计规范见 docs/答辩-PPT大纲.md；文字与数字来自 evidence/README.md。
+设计规范见 docs/coursework/答辩-PPT大纲.md；文字与数字来自 evidence/README.md。
 """
 
 from pathlib import Path
@@ -18,7 +18,7 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "docs" / "答辩-CampusBridge2.0.pptx"
+OUT = ROOT / "docs" / "coursework" / "答辩-CampusBridge2.0.pptx"
 
 BLUE = RGBColor(0x2F, 0x6F, 0xDE)
 DARK = RGBColor(0x1F, 0x2D, 0x3D)
@@ -334,7 +334,7 @@ def main():
     ], 13, gap=9)
     rect(s, 8.5, 4.0, 4.1, 2.3, RGBColor(0xFF, 0xF7, 0xE6), GOLD)
     textbox(s, 8.75, 4.15, 3.6, 0.4, "本轮状态", 16, True, GOLD)
-    textbox(s, 8.75, 4.6, 3.6, 1.6, "设计 + AI 参与者协议已定\n真人实测未做\n不填假数字\n详见 docs/M4-flywheel.md", 12, False, DARK)
+    textbox(s, 8.75, 4.6, 3.6, 1.6, "设计 + AI 参与者协议已定\n真人实测未做\n不填假数字\n详见 docs/coursework/M4-flywheel.md", 12, False, DARK)
     textbox(s, 0.7, 6.7, 12, 0.4, "最多人丢分的地方：把飞轮讲成“我们会收集数据”，但说不出基线、干预和指标。", 12, True, RED)
     notes(s, "明确区分：飞轮是闭环，实验是这一圈的证据；AI 参与者只能验证装置，不能替代真人。")
 
@@ -343,7 +343,7 @@ def main():
     header(s, "09 / 诚实与边界", "主动说没做的，比被问出来强", 10)
     gaps = [
         ("真人用户测试 / 跨组评审", "未做（选修课 + 约不到另一组）", "AI 参与者协议 + 内部评审替代，如实标注"),
-        ("数据飞轮实测", "只有设计 + 协议", "按 docs/M4-flywheel.md 执行，不填假数字"),
+        ("数据飞轮实测", "只有设计 + 协议", "按 docs/coursework/M4-flywheel.md 执行，不填假数字"),
         ("平板实拍 / 冷启动实拍", "代码与测试在，图未补", "手机 + 代码讲职责不同；现场可演冷启动"),
         ("真模型同题 A/B", "只有单条 trace", "讲通道与降级，不吹 40 条全走模型"),
     ]
