@@ -118,7 +118,7 @@ ErrorResponse 没有 data；details 是字符串列表或 null。业务失败由
 
 表中路径均相对于 /api/v1。校园邮箱待审验证码可通过 POST /verifications/email/code 重发。认证结果须读 data.status，HTTP 202 只说明请求按入口语义返回，不能当成已通过认证。
 
-学生证或人工认证提交提供 evidenceUrl，进入待审；该 URL 不等同于通过 attachmentIds 完成业务绑定。当前提交路径不触发 OCR 自动审核。
+学生证或人工认证提交提供 evidenceUrl，进入待审，由管理员审核；该 URL 不等同于通过 attachmentIds 完成业务绑定。
 
 帖子编辑使用 PUT /api/v1/posts/{postId}，完整提交 title 和 content；两者均非空，title 最长 100 字符。status 可选，提供时按作者可执行的状态变更规则处理，省略时保留原状态。请求字段校验由入口完成，业务服务检查归属、状态权限和内容审核后保存。
 

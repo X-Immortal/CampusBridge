@@ -4,15 +4,12 @@ import com.campusbridge.common.BusinessException;
 import com.campusbridge.common.ErrorCode;
 import com.campusbridge.dto.request.ConfirmEmailVerificationRequest;
 import com.campusbridge.dto.request.CreateVerificationRequest;
-import com.campusbridge.dto.response.OcrExtractResult;
 import com.campusbridge.dto.view.VerificationSubmissionView;
 import com.campusbridge.entity.CampusVerification;
 import com.campusbridge.enums.VerificationMethod;
 import com.campusbridge.enums.VerificationStatus;
 import com.campusbridge.mapper.CampusVerificationMapper;
-import com.campusbridge.service.VerificationOcrClient;
 import com.campusbridge.service.impl.EmailVerificationCodeSender;
-import com.campusbridge.service.impl.VerificationAutoReviewService;
 import com.campusbridge.service.impl.VerificationServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,53 +25,15 @@ import static org.mockito.Mockito.when;
 
 class VerificationSafetyTest {
     private CampusVerificationMapper mapper;
-    private VerificationOcrClient ocr;
-    private VerificationAutoReviewService autoReview;
     private VerificationServiceImpl verification;
     private EmailVerificationCodeSender sender;
 
     @BeforeEach
     void setUp() {
         mapper = mock(CampusVerificationMapper.class);
-        ocr = mock(VerificationOcrClient.class);
         sender = mock(EmailVerificationCodeSender.class);
-        autoReview = new VerificationAutoReviewService(mapper, ocr);
         verification = new VerificationServiceImpl(mapper, sender);
         ReflectionTestUtils.setField(verification, "emailCodeSecret", "test-only-secret");
-    }
-
-    @Test
-    void unavailableOcrLeavesVerificationPending() {
-        CampusVerification pending = pending();
-        when(mapper.selectById(1L)).thenReturn(pending);
-        when(ocr.extractStudentCard(pending.getEvidenceUrl()))
-                .thenReturn(OcrExtractResult.unavailable());
-
-        ReflectionTestUtils.invokeMethod(autoReview, "reviewStudentCard", 1L);
-
-        assertThat(pending.getStatus()).isEqualTo(VerificationStatus.PENDING);
-        verify(mapper, never()).updatePending(any());
-    }
-
-    @Test
-    void failedOcrDoesNotApproveVerification() {
-        when(mapper.selectById(1L)).thenReturn(pending());
-        when(ocr.extractStudentCard(any())).thenThrow(new IllegalStateException("OCR unavailable"));
-
-        ReflectionTestUtils.invokeMethod(autoReview, "reviewStudentCard", 1L);
-
-        verify(mapper, never()).updatePending(any());
-    }
-
-    @Test
-    void matchingOcrUsesConditionalReviewUpdate() {
-        CampusVerification pending = pending();
-        when(mapper.selectById(1L)).thenReturn(pending);
-        when(ocr.extractStudentCard(any())).thenReturn(
-                OcrExtractResult.of("Student", "12345678", "Campus"));
-        ReflectionTestUtils.invokeMethod(autoReview, "reviewStudentCard", 1L);
-        assertThat(pending.getStatus()).isEqualTo(VerificationStatus.VERIFIED);
-        verify(mapper).updatePending(pending);
     }
 
     @Test
