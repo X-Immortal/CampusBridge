@@ -4,7 +4,11 @@ set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 test_container_id=
+redis_container_id=
 cleanup() {
+    if [[ -n "$redis_container_id" ]]; then
+        docker rm -f "$redis_container_id" >/dev/null
+    fi
     if [[ -n "$test_container_id" ]]; then
         docker rm -f "$test_container_id" >/dev/null
     fi
@@ -20,17 +24,25 @@ test_container_id="$(docker run --rm -d --label campusbridge.test=mysql \
     -v "$project_root/deploy/mysql/my.cnf:/etc/mysql/conf.d/campusbridge.cnf:ro" \
     mysql:9.7.4)"
 
+redis_container_id="$(docker run --rm -d --label campusbridge.test=redis --tmpfs /data \
+    -p 127.0.0.1::6379 redis:8.2-alpine)"
+redis_binding="$(docker port "$redis_container_id" 6379/tcp)"
+export SPRING_DATA_REDIS_HOST=127.0.0.1
+export SPRING_DATA_REDIS_PORT="${redis_binding##*:}"
+export CAMPUSBRIDGE_TEST_REDIS_PORT="$SPRING_DATA_REDIS_PORT"
+
 mysql_test() {
     docker exec -i "$test_container_id" sh -c \
         'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP --host=127.0.0.1 --user=root --default-character-set=utf8mb4 "$@"' sh "$@"
 }
 
 for attempt in $(seq 1 90); do
-    if mysql_test --execute='SELECT 1' >/dev/null 2>&1; then
+    if mysql_test --execute='SELECT 1' >/dev/null 2>&1 &&
+        [[ $(docker exec "$redis_container_id" redis-cli ping) == PONG ]]; then
         break
     fi
     if [[ "$attempt" == 90 ]]; then
-        printf 'Temporary MySQL did not become ready within 90 attempts\n' >&2
+        printf 'Temporary MySQL or Redis did not become ready within 90 attempts\n' >&2
         docker logs "$test_container_id" >&2
         exit 1
     fi

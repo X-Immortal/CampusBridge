@@ -1,6 +1,20 @@
 name: campusbridge-test
 
 services:
+  redis:
+    image: redis:8.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   mysql:
     image: mysql:9.7.4
     restart: unless-stopped
@@ -37,6 +51,7 @@ services:
       MYSQL_URL: jdbc:mysql://mysql:3306/campusbridge?connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true
       MYSQL_USERNAME: campusbridge
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 中填写 MYSQL_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
       FILE_STORAGE_ROOT: /app/uploads
       FORWARD_HEADERS_STRATEGY: framework
       JWT_SECRET: ${JWT_SECRET:?请在 .env 中填写至少 32 字节的 JWT_SECRET}
@@ -50,6 +65,8 @@ services:
     volumes:
       - uploads:/app/uploads
     depends_on:
+      redis:
+        condition: service_healthy
       mysql:
         condition: service_healthy
 
@@ -82,5 +99,6 @@ services:
       start_period: 40s
 
 volumes:
+  redis-data:
   uploads:
   mysql-data:
