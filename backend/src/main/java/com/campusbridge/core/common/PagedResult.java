@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
+import java.util.function.Function;
 
 @Data
 @NoArgsConstructor
@@ -14,4 +15,8 @@ public class PagedResult<T> {
     private Integer page;
     private Integer size;
     private Long total;
+
+    public <R> PagedResult<R> map(Function<? super T, R> mapper) {
+        return new PagedResult<>(items.stream().map(mapper).toList(), page, size, total);
+    }
 }

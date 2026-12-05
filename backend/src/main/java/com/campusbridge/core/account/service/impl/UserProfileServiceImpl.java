@@ -6,10 +6,9 @@ import com.campusbridge.core.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.core.account.dto.view.UserHomepageView;
 import com.campusbridge.core.account.dto.view.UserProfileView;
 import com.campusbridge.core.account.dto.view.UserView;
-import com.campusbridge.core.account.dto.view.PublicTaskSummary;
-import com.campusbridge.core.account.mapper.PublicTaskSummaryMapper;
+import com.campusbridge.core.task.dto.view.PublicTaskSummary;
+import com.campusbridge.core.task.service.PublicTaskSummaryService;
 import com.campusbridge.core.common.PagedResult;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.security.IdentityCipher;
@@ -44,7 +43,7 @@ import com.campusbridge.core.review.service.ReviewService;
 @RequiredArgsConstructor
 public class UserProfileServiceImpl implements UserProfileService {
     private final UserMapper userMapper;
-    private final PublicTaskSummaryMapper publicTasks;
+    private final PublicTaskSummaryService publicTasks;
     private final UserProfileMapper userProfileMapper;
     private final ObjectMapper objectMapper;
     private final CreditLedger creditLedger;
@@ -139,10 +138,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     @Override
     public PagedResult<PublicTaskSummary> publicTasks(long userId, int page, int size) {
         requireUser(userId);
-        int safePage = Math.max(1, page);
-        int safeSize = Math.max(1, Math.min(100, size));
-        var rows = publicTasks.list(new Page<>(safePage, safeSize), userId);
-        return new PagedResult<>(rows.getRecords(), safePage, safeSize, rows.getTotal());
+        return publicTasks.list(userId, page, size);
     }
 
     @Override

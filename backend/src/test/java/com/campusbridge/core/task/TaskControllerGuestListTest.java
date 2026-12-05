@@ -11,7 +11,7 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import com.campusbridge.core.task.enums.TaskSort;
 import com.campusbridge.core.task.controller.TaskController;
 import com.campusbridge.core.task.dto.query.TaskQuery;
-import com.campusbridge.core.task.dto.view.TaskPageView;
+import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
@@ -51,7 +51,7 @@ class TaskControllerGuestListTest {
         task.setProviderName("Provider");
         task.setRouteHint("Internal route");
         when(tasks.listTasks(any(TaskQuery.class)))
-                .thenReturn(new TaskPageView(List.of(task), 1, 1, 20));
+                .thenReturn(new PagedResult<>(List.of(task), 1, 20, 1L));
         mvc = MockMvcBuilders.standaloneSetup(new TaskController(
                 tasks, mock(TaskDetailService.class), mock(CompletionService.class),
                 mock(com.campusbridge.core.task.service.TaskApplicationService.class)))
@@ -65,11 +65,11 @@ class TaskControllerGuestListTest {
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.page").value(1))
                 .andExpect(jsonPath("$.data.size").value(20))
-                .andExpect(jsonPath("$.data.tasks[0].location").value("Public campus gate"))
-                .andExpect(jsonPath("$.data.tasks[0].providerId").doesNotExist())
-                .andExpect(jsonPath("$.data.tasks[0].providerName").doesNotExist())
-                .andExpect(jsonPath("$.data.tasks[0].routeHint").doesNotExist())
-                .andExpect(jsonPath("$.data.tasks[0].sensitiveReason").doesNotExist());
+                .andExpect(jsonPath("$.data.items[0].location").value("Public campus gate"))
+                .andExpect(jsonPath("$.data.items[0].providerId").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].providerName").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].sensitiveReason").doesNotExist());
     }
 
     @Test
@@ -77,9 +77,9 @@ class TaskControllerGuestListTest {
         authenticate(1L);
         mvc.perform(get("/api/v1/tasks"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.tasks[0].providerId").value(2L))
-                .andExpect(jsonPath("$.data.tasks[0].providerName").value("Provider"))
-                .andExpect(jsonPath("$.data.tasks[0].routeHint").value("Internal route"));
+                .andExpect(jsonPath("$.data.items[0].providerId").value(2L))
+                .andExpect(jsonPath("$.data.items[0].providerName").value("Provider"))
+                .andExpect(jsonPath("$.data.items[0].routeHint").value("Internal route"));
     }
     @Test
     void publicQueryBindsFiltersWithoutAcceptingPrivateVisibility() throws Exception {

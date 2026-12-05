@@ -19,26 +19,22 @@ public interface TaskWorkflowMapper {
             """)
     List<Long> due(long after, LocalDateTime now, LocalDateTime pendingBefore);
 
-    @Select("SELECT EXISTS(SELECT 1 FROM campus_verifications WHERE user_id=#{userId} AND status='VERIFIED')")
-    boolean verified(long userId);
-
     @Select("SELECT * FROM task_fulfillments WHERE task_id=#{taskId} AND id=#{id} FOR UPDATE")
     TaskFulfillment lockFulfillment(long taskId, long id);
 
     @Insert("""
-            INSERT INTO task_histories(task_id,fulfillment_id,from_status,to_status,operator_id,event_type,note)
-            VALUES(#{taskId},#{fid},#{previous},#{next},#{actor},#{event},#{note})
+            INSERT INTO task_histories(task_id,fulfillment_id,from_status,to_status,operator_id,event_type,
+                note,created_at)
+            VALUES(#{taskId},#{fid},#{previous},#{next},#{actor},#{event},#{note},#{now})
             """)
     int record(long taskId, Long fid, String previous, String next, Long actor,
-               TaskHistoryEventType event, String note);
+               TaskHistoryEventType event, String note, LocalDateTime now);
 
     @Select("""
             SELECT a.id AS application_id,a.applicant_id,p.nickname,p.bio,p.campus,p.college,
                 CASE WHEN p.avatar_file_id IS NOT NULL
                      THEN CONCAT('/api/v1/users/',a.applicant_id,'/avatar') END
                     AS avatar_url,
-                EXISTS(SELECT 1 FROM campus_verifications v
-                    WHERE v.user_id=a.applicant_id AND v.status='VERIFIED') AS verified,
                 c.level AS credit_level,c.score AS credit_score,a.message,a.status,a.created_at
             FROM task_applications a LEFT JOIN user_profiles p ON p.user_id=a.applicant_id
             LEFT JOIN user_credits c ON c.user_id=a.applicant_id
@@ -52,7 +48,7 @@ public interface TaskWorkflowMapper {
               AND id > COALESCE((SELECT MAX(id) FROM task_histories WHERE task_id=#{taskId}
                   AND (fulfillment_id=#{fid} OR (#{fid} IS NULL AND fulfillment_id IS NULL))
                   AND event_type IN ('UPDATED','PROOF_SUBMITTED','CREATED',
-                      'MODERATION_APPROVED','PROVIDER_WITHDRAWN')),0)
+                      'MODERATION_APPROVED')),0)
             """)
     LocalDateTime reminder(long taskId, Long fid, TaskHistoryEventType event);
 }

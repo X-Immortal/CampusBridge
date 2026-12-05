@@ -176,13 +176,29 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void minorUserReportDeductsCreditAndLeavesAccountEnabled() {
+    void minorUserReportLeavesAccountEnabledAndRestrictsDecisionFields() throws Exception {
         long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "违规资料", "请核对")).id();
         var result = reports.resolve(id, admin, new ResolveReports(DecisionAction.PUNISHED,
                 Severity.MINOR, false, "核实资料违规"));
         assertThat(result.getAccountDisabled()).isFalse();
         assertThat(result.getCreditDeducted()).isEqualTo(10);
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+        String decisionPath = "/api/v1/reports/" + id + "/decision";
+        for (long viewer : List.of(reporter, owner)) {
+            mvc.perform(get(decisionPath).header("Authorization", bearer(viewer, UserRole.USER)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.id").value(result.getId()))
+                    .andExpect(jsonPath("$.data.action").value("PUNISHED"))
+                    .andExpect(jsonPath("$.data.creditDeducted").value(10))
+                    .andExpect(jsonPath("$.data.handlerId").doesNotHaveJsonPath());
+        }
+        long stranger = user("Stranger", UserRole.USER);
+        mvc.perform(get(decisionPath).header("Authorization", bearer(stranger, UserRole.USER)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/admin/moderation-decisions/" + result.getId())
+                        .header("Authorization", bearer(admin, UserRole.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.handlerId").value(admin));
     }
 
     @Test

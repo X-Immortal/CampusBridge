@@ -179,6 +179,30 @@ class ChatSocketIntegrationTest {
         }
     }
 
+    @Test
+    void blockReturnsStructuredStatusAndDeleteHasNoBody() throws Exception {
+        long sender = user();
+        long blocked = user();
+        var device = sessions.open(sender);
+        String bearer = "Bearer " + tokens.issueAccessToken(sender, UserRole.USER, device.sid());
+        try {
+            var created = http.send(request("/api/v1/blocks/" + blocked).header("Authorization", bearer)
+                    .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(created.statusCode()).isEqualTo(200);
+            assertThat(json.readTree(created.body()).path("data").path("blocked").asBoolean()).isTrue();
+            var listed = http.send(request("/api/v1/blocks").header("Authorization", bearer).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(json.readTree(listed.body()).path("data").path(0).path("blockedId").asLong())
+                    .isEqualTo(blocked);
+            var deleted = http.send(request("/api/v1/blocks/" + blocked).header("Authorization", bearer)
+                    .DELETE().build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(deleted.statusCode()).isEqualTo(204);
+            assertThat(deleted.body()).isEmpty();
+        } finally {
+            sessions.logout(device.cookie());
+        }
+    }
+
     private HttpResponse<String> postJson(String path, String token, String body) throws Exception {
         return http.send(request(path).header("Authorization", "Bearer " + token)
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
@@ -216,7 +240,7 @@ class ChatSocketIntegrationTest {
 
     private long send(long user, long id, String content) {
         return chats.sendMessage(user, id, new SendMessageRequest(MessageType.TEXT, content, null, null),
-                List.of()).getId();
+                List.of()).id();
     }
 
     private long user() {

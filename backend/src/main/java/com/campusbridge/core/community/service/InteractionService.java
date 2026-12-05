@@ -5,11 +5,11 @@ import java.util.List;
 
 import com.campusbridge.core.community.dto.request.CreatePostInteractionRequest;
 import com.campusbridge.core.community.dto.view.AcceptedReplyView;
-import com.campusbridge.core.community.entity.PostInteraction;
+import com.campusbridge.core.community.dto.view.PostInteractionView;
 import com.campusbridge.core.community.enums.PostInteractionType;
 
 public interface InteractionService {
-    PostInteraction createInteraction(Long userId, Long postId, CreatePostInteractionRequest request);
+    PostInteractionView createInteraction(Long userId, Long postId, CreatePostInteractionRequest request);
 
     void cancelInteraction(Long userId, Long postId, PostInteractionType type);
 

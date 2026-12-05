@@ -1,10 +1,7 @@
 package com.campusbridge.core.task.dto.view;
 
 import com.campusbridge.core.file.dto.FileView;
-import com.campusbridge.core.task.entity.CompletionProof;
-import com.campusbridge.core.review.entity.Review;
-import com.campusbridge.core.task.entity.TaskApplication;
-import com.campusbridge.core.task.entity.TaskHistory;
+import com.campusbridge.core.review.dto.view.ReviewView;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,11 +13,10 @@ import java.util.List;
 @AllArgsConstructor
 public class TaskDetailView {
     private TaskView task;
-    private List<TaskApplication> applications;
-    private CompletionProof completionProof;
+    private CompletionProofView completionProof;
     private List<FileView> attachments;
-    private List<TaskHistory> history;
-    private List<Review> reviews;
+    private List<TaskHistoryView> history;
+    private List<ReviewView> reviews;
     private List<FulfillmentView> fulfillments;
     private Long selectedFulfillmentId;
     private List<CompletionSubmissionView> submissions;

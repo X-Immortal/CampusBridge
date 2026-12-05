@@ -8,7 +8,7 @@ import com.campusbridge.core.chat.dto.view.ConversationView;
 import com.campusbridge.core.chat.dto.view.MessagePage;
 import com.campusbridge.core.chat.dto.view.ReadAllConversationsView;
 import com.campusbridge.core.common.dto.view.UnreadCountView;
-import com.campusbridge.core.chat.entity.Message;
+import com.campusbridge.core.chat.dto.view.MessageView;
 import com.campusbridge.core.chat.service.ConversationService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -67,7 +67,7 @@ public class ConversationController {
 
     @PostMapping(value = "/{conversationId}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<Message> sendMessage(
+    public ApiResponse<MessageView> sendMessage(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long conversationId,
             @Valid @RequestBody SendMessageRequest request) {
@@ -78,7 +78,7 @@ public class ConversationController {
 
     @PostMapping(value = "/{conversationId}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<Message> sendImageMessage(
+    public ApiResponse<MessageView> sendImageMessage(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long conversationId,
             @Valid @RequestPart("data") SendMessageRequest request,

@@ -1,6 +1,7 @@
 package com.campusbridge.core.community;
 
 import com.campusbridge.core.community.enums.ReplyStatus;
+import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.community.dto.request.CreatePostRequest;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
@@ -15,7 +16,6 @@ import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
 import org.springframework.context.ApplicationEventPublisher;
-import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.community.service.impl.InteractionServiceImpl;
 import com.campusbridge.core.community.service.impl.PostServiceImpl;
@@ -57,9 +57,9 @@ class PostIntegrityTest {
         postFiles = mock(PostFileMapper.class);
         service = new PostServiceImpl(
                 posts, replies, interactions, files, postFiles, new ContentChecker(),
-                mock(ApplicationEventPublisher.class));
+                mock(ApplicationEventPublisher.class), mock(AccountReadService.class));
         replyService = new ReplyServiceImpl(replies, posts,
-                new ReplyNotificationServiceImpl(mock(ApplicationEventPublisher.class)), new ContentChecker());
+                mock(ApplicationEventPublisher.class), new ContentChecker());
         interactionService = new InteractionServiceImpl(interactions, posts, replies,
                 mock(ApplicationEventPublisher.class));
     }

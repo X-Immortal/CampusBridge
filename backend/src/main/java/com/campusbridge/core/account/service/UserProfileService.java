@@ -5,7 +5,7 @@ import com.campusbridge.core.file.dto.FileContent;
 import com.campusbridge.core.account.dto.view.UserHomepageView;
 import com.campusbridge.core.account.dto.view.UserProfileView;
 import com.campusbridge.core.account.dto.view.UserView;
-import com.campusbridge.core.account.dto.view.PublicTaskSummary;
+import com.campusbridge.core.task.dto.view.PublicTaskSummary;
 import com.campusbridge.core.common.PagedResult;
 import org.springframework.web.multipart.MultipartFile;
 

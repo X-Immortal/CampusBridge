@@ -47,15 +47,6 @@ public interface TaskApplicationMapper extends BaseMapper<TaskApplication> {
                 .eq(TaskApplication::getStatus, fromStatus));
     }
 
-    default int rejectOtherPendingByTaskId(Long taskId, Long acceptedApplicationId, LocalDateTime handledAt) {
-        return update(null, Wrappers.<TaskApplication>lambdaUpdate()
-                .set(TaskApplication::getStatus, ApplicationStatus.REJECTED)
-                .set(TaskApplication::getHandledAt, handledAt)
-                .eq(TaskApplication::getTaskId, taskId)
-                .ne(TaskApplication::getId, acceptedApplicationId)
-                .eq(TaskApplication::getStatus, ApplicationStatus.PENDING));
-    }
-
     List<TaskCategory> selectPreferredCategories(
             @Param("userId") Long userId,
             @Param("limit") int limit);

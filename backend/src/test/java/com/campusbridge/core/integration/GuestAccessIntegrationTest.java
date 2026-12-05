@@ -2,7 +2,7 @@ package com.campusbridge.core.integration;
 
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.view.TaskDetailView;
-import com.campusbridge.core.task.dto.view.TaskPageView;
+import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.task.enums.RewardType;
@@ -107,7 +107,6 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     private TaskDetailView publicTaskDetail() {
         return new TaskDetailView(
                 publicTask(),
-                List.of(),
                 null,
                 List.of(),
                 List.of(),
@@ -123,7 +122,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     @Test
     void guestCanListTasksWithoutToken() throws Exception {
         when(taskService.listTasks(any(TaskQuery.class)))
-                .thenReturn(new TaskPageView(List.of(), 0, 1, 20));
+                .thenReturn(new PagedResult<>(List.of(), 1, 20, 0L));
 
         mockMvc.perform(get("/api/v1/tasks"))
                 .andExpect(status().isOk())

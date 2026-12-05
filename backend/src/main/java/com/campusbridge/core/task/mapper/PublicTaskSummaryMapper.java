@@ -1,7 +1,7 @@
-package com.campusbridge.core.account.mapper;
+package com.campusbridge.core.task.mapper;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.campusbridge.core.account.dto.view.PublicTaskSummary;
+import com.campusbridge.core.task.dto.view.PublicTaskSummary;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 

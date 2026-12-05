@@ -1,5 +1,6 @@
 package com.campusbridge.core.chat.service;
 
+import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.chat.entity.Conversation;
 import com.campusbridge.core.chat.mapper.ConversationMapper;
 import com.campusbridge.core.chat.mapper.UserBlockMapper;
@@ -13,21 +14,41 @@ import org.springframework.stereotype.Service;
 public class ChatAccess {
     private final ConversationMapper conversations;
     private final UserBlockMapper blocks;
+    private final AccountReadService accounts;
 
     public Conversation owned(long id, long userId) {
-        Conversation row = conversations.owned(id, userId);
+        return requireConversation(conversations.owned(id, userId));
+    }
+
+    public Conversation lockOwned(long id, long userId) {
+        return requireConversation(conversations.ownedForUpdate(id, userId));
+    }
+
+    private Conversation requireConversation(Conversation row) {
         if (row == null) {
             throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
         }
         return row;
     }
 
-    public void lockPair(long a, long b) {
+    public Conversation lockPair(long a, long b) {
         if (a == b) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "请选择其他用户");
         }
-        if (!Boolean.TRUE.equals(conversations.lockUser(Math.min(a, b)))
-                || !Boolean.TRUE.equals(conversations.lockUser(Math.max(a, b)))) {
+        requireEnabled(a, b);
+        long first = Math.min(a, b);
+        long second = Math.max(a, b);
+        // 拉黑可以先登记用户对。首次正式创建私聊时才加入会话参与者。
+        conversations.ensurePair(first, second);
+        return requireConversation(conversations.lockPair(first, second));
+    }
+
+    public void lockExistingPair(long a, long b) {
+        conversations.lockPair(Math.min(a, b), Math.max(a, b));
+    }
+
+    public void requireEnabled(long a, long b) {
+        if (!accounts.enabled(a) || !accounts.enabled(b)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
     }

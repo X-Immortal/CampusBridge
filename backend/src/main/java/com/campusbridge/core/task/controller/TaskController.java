@@ -14,10 +14,10 @@ import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
 import com.campusbridge.core.task.dto.request.TaskReasonRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.task.dto.view.TaskDetailView;
-import com.campusbridge.core.task.dto.view.TaskPageView;
+import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
-import com.campusbridge.core.task.entity.CompletionProof;
-import com.campusbridge.core.task.entity.TaskFulfillment;
+import com.campusbridge.core.task.dto.view.CompletionProofView;
+import com.campusbridge.core.task.dto.view.TaskFulfillmentView;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.task.enums.TaskStatus;
@@ -58,9 +58,10 @@ public class TaskController {
     private final TaskApplicationService matching;
 
     @PostMapping("/{taskId}/accept")
-    public ApiResponse<TaskFulfillment> acceptDirect(
+    public ApiResponse<TaskFulfillmentView> acceptDirect(
             @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long taskId) {
-        return ApiResponse.success(matching.acceptDirect(principal.getUserId(), taskId));
+        return ApiResponse.success(TaskFulfillmentView.from(
+                matching.acceptDirect(principal.getUserId(), taskId)));
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -97,7 +98,7 @@ public class TaskController {
     }
 
     @GetMapping
-    public ApiResponse<TaskPageView> listTasks(
+    public ApiResponse<PagedResult<TaskView>> listTasks(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) TaskCategory category,
@@ -126,9 +127,9 @@ public class TaskController {
                 .page(page)
                 .size(size)
                 .build();
-        TaskPageView result = taskService.listTasks(query);
+        PagedResult<TaskView> result = taskService.listTasks(query);
         Long currentUserId = principal == null ? null : principal.getUserId();
-        result.getTasks().forEach(task -> GuestTaskMasker.maskForGuest(task, currentUserId));
+        result.getItems().forEach(task -> GuestTaskMasker.maskForGuest(task, currentUserId));
         return ApiResponse.success(result);
     }
 
@@ -191,22 +192,23 @@ public class TaskController {
     }
 
     @PostMapping(value = "/{taskId}/completion", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ApiResponse<CompletionProof> submitCompletion(
+    public ApiResponse<CompletionProofView> submitCompletion(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
             @Valid @RequestBody SubmitCompletionRequest request) {
         Long currentUserId = principal.getUserId();
-        return ApiResponse.success(completionService.submitCompletionProof(currentUserId, taskId, request));
+        return ApiResponse.success(CompletionProofView.from(
+                completionService.submitCompletionProof(currentUserId, taskId, request)));
     }
 
     @PostMapping(value = "/{taskId}/completion", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<CompletionProof> submitCompletionWithImages(
+    public ApiResponse<CompletionProofView> submitCompletionWithImages(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
             @Valid @RequestPart("data") SubmitCompletionRequest request,
             @RequestPart(value = "files", required = false) List<MultipartFile> files) {
-        return ApiResponse.success(completionService.submitCompletionProof(
-                principal.getUserId(), taskId, request, files == null ? List.of() : files));
+        return ApiResponse.success(CompletionProofView.from(completionService.submitCompletionProof(
+                principal.getUserId(), taskId, request, files == null ? List.of() : files)));
     }
 
     @GetMapping("/{taskId}/completion/{proofId}/images/{fileId}")

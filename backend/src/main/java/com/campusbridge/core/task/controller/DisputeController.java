@@ -4,7 +4,7 @@ import com.campusbridge.core.account.security.UserPrincipal;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.DisputeView;
-import com.campusbridge.core.task.entity.TaskDispute;
+import com.campusbridge.core.task.dto.view.TaskDisputeView;
 import com.campusbridge.core.task.enums.DisputeRuling;
 import com.campusbridge.core.task.enums.DisputeStatus;
 import com.campusbridge.core.task.service.DisputeService;
@@ -39,17 +39,19 @@ public class DisputeController {
     public record Decision(@NotNull DisputeRuling ruling, @NotBlank @Size(max = 500) String note) {
     }
 
-    @PostMapping(value = "/api/v1/tasks/{id}/disputes", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ApiResponse<TaskDispute> open(@AuthenticationPrincipal UserPrincipal user, @PathVariable long id,
+    @PostMapping(value = "/api/v1/tasks/{taskId}/disputes", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ApiResponse<TaskDisputeView> open(@AuthenticationPrincipal UserPrincipal user, @PathVariable long taskId,
                                          @Valid @RequestBody Open data) {
-        return ApiResponse.success(service.open(user.getUserId(), id, data.reason(), List.of()));
+        return ApiResponse.success(TaskDisputeView.from(
+                service.open(user.getUserId(), taskId, data.reason(), List.of())));
     }
 
-    @PostMapping(value = "/api/v1/tasks/{id}/disputes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<TaskDispute> openWithImages(@AuthenticationPrincipal UserPrincipal user, @PathVariable long id,
+    @PostMapping(value = "/api/v1/tasks/{taskId}/disputes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<TaskDisputeView> openWithImages(@AuthenticationPrincipal UserPrincipal user,
+            @PathVariable long taskId,
             @Valid @RequestPart Open data, @RequestPart(required = false) List<MultipartFile> files) {
-        return ApiResponse.success(service.open(user.getUserId(), id, data.reason(),
-                files == null ? List.of() : files));
+        return ApiResponse.success(TaskDisputeView.from(service.open(user.getUserId(), taskId, data.reason(),
+                files == null ? List.of() : files)));
     }
 
     @GetMapping("/api/v1/disputes/{id}")
@@ -78,19 +80,20 @@ public class DisputeController {
     }
 
     @GetMapping("/api/v1/admin/disputes")
-    public ApiResponse<PagedResult<TaskDispute>> list(@RequestParam(defaultValue = "OPEN") DisputeStatus status,
+    public ApiResponse<PagedResult<TaskDisputeView>> list(@RequestParam(defaultValue = "OPEN") DisputeStatus status,
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(service.list(status, page, size));
+        return ApiResponse.success(service.list(status, page, size).map(TaskDisputeView::from));
     }
 
     @PostMapping("/api/v1/admin/disputes/{id}/claim")
-    public ApiResponse<TaskDispute> claim(@AuthenticationPrincipal UserPrincipal user, @PathVariable long id) {
-        return ApiResponse.success(service.claim(user.getUserId(), id));
+    public ApiResponse<TaskDisputeView> claim(@AuthenticationPrincipal UserPrincipal user, @PathVariable long id) {
+        return ApiResponse.success(TaskDisputeView.from(service.claim(user.getUserId(), id)));
     }
 
     @PostMapping("/api/v1/admin/disputes/{id}/ruling")
-    public ApiResponse<TaskDispute> resolve(@AuthenticationPrincipal UserPrincipal user,
+    public ApiResponse<TaskDisputeView> resolve(@AuthenticationPrincipal UserPrincipal user,
                                            @PathVariable long id, @Valid @RequestBody Decision decision) {
-        return ApiResponse.success(service.resolve(user.getUserId(), id, decision.ruling(), decision.note()));
+        return ApiResponse.success(TaskDisputeView.from(
+                service.resolve(user.getUserId(), id, decision.ruling(), decision.note())));
     }
 }

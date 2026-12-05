@@ -2,7 +2,7 @@ package com.campusbridge.core.task.controller;
 
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
-import com.campusbridge.core.task.entity.TaskApplication;
+import com.campusbridge.core.task.dto.view.TaskApplicationView;
 import com.campusbridge.core.task.service.TaskApplicationService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
@@ -29,11 +29,11 @@ public class MyTaskApplicationController {
     }
 
     @DeleteMapping("/{applicationId}")
-    public ApiResponse<TaskApplication> withdrawApplication(
+    public ApiResponse<TaskApplicationView> withdrawApplication(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long applicationId) {
         Long currentUserId = principal.getUserId();
-        return ApiResponse.success(
-                taskApplicationService.withdrawApplication(currentUserId, applicationId));
+        return ApiResponse.success(TaskApplicationView.from(
+                taskApplicationService.withdrawApplication(currentUserId, applicationId)));
     }
 }

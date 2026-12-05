@@ -26,7 +26,6 @@ import com.campusbridge.core.community.mapper.ReplyMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
-import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl;
 import com.campusbridge.core.account.security.IdentityCipher;
 import com.campusbridge.core.account.dto.view.VerificationDetail;
 import org.springframework.context.ApplicationEventPublisher;
@@ -252,7 +251,7 @@ class ContentPersistenceIntegrationTest {
         SqlSessionTemplate template = new SqlSessionTemplate(sessions);
         ReplyServiceImpl service = new ReplyServiceImpl(
                 template.getMapper(ReplyMapper.class), template.getMapper(PostMapper.class),
-                new ReplyNotificationServiceImpl(mock(ApplicationEventPublisher.class)), new ContentChecker());
+                mock(ApplicationEventPublisher.class), new ContentChecker());
         TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);

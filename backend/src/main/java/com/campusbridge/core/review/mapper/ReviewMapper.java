@@ -3,11 +3,9 @@ package com.campusbridge.core.review.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.review.dto.view.PublicReviewView;
-import com.campusbridge.core.review.dto.view.ReviewFulfillment;
 import com.campusbridge.core.review.dto.view.PublicReputation;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.campusbridge.core.review.entity.Review;
-import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
 import org.apache.ibatis.annotations.MapKey;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -20,24 +18,13 @@ import java.util.Set;
 @Mapper
 public interface ReviewMapper extends BaseMapper<Review> {
 
-    @Select("""
-            SELECT r.* FROM reviews r JOIN task_fulfillments f ON f.id = r.fulfillment_id
-            WHERE f.task_id = #{taskId} AND
-            """ + TaskFulfillmentMapper.READABLE_BY_VIEWER + " ORDER BY r.created_at, r.id")
-    List<Review> selectReadableForTask(Long taskId, Long viewer);
-
-    default List<Review> selectByFulfillmentId(Long fulfillmentId) {
-        return selectList(Wrappers.<Review>lambdaQuery().eq(Review::getFulfillmentId, fulfillmentId)
+    default List<Review> selectByFulfillmentIds(List<Long> fulfillmentIds) {
+        if (fulfillmentIds.isEmpty()) {
+            return List.of();
+        }
+        return selectList(Wrappers.<Review>lambdaQuery().in(Review::getFulfillmentId, fulfillmentIds)
                 .orderByAsc(Review::getCreatedAt, Review::getId));
     }
-
-    @Select("""
-            SELECT f.id,f.requester_id,f.provider_id,f.status
-            FROM tasks t JOIN task_fulfillments f ON f.task_id=t.id AND f.id=COALESCE(#{fulfillmentId},
-                    t.current_fulfillment_id)
-            WHERE t.id=#{taskId}
-            """)
-    ReviewFulfillment forReview(long taskId, Long fulfillmentId);
 
     @Select("""
             SELECT r.id,r.task_id,t.title AS task_title,r.reviewer_id,COALESCE(p.nickname,'校园用户') AS reviewer_nickname,

@@ -73,7 +73,7 @@ public class VerificationServiceImpl implements VerificationService {
         if (campusVerificationMapper.insert(entity) != 1) {
             throw new BusinessException(ErrorCode.VERIFICATION_SAVE_FAILED);
         }
-        return new VerificationSubmissionView(entity.getId(), entity.getStatus(), userId, entity.getCreatedAt(), null);
+        return new VerificationSubmissionView(entity.getId(), entity.getStatus(), userId, entity.getCreatedAt());
     }
 
     @Override

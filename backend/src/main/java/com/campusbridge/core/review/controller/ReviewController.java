@@ -2,7 +2,7 @@ package com.campusbridge.core.review.controller;
 
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.review.dto.request.CreateReviewRequest;
-import com.campusbridge.core.review.entity.Review;
+import com.campusbridge.core.review.dto.view.ReviewView;
 import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -28,16 +28,16 @@ public class ReviewController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<Review> createReview(
+    public ApiResponse<ReviewView> createReview(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
             @Valid @RequestBody CreateReviewRequest request) {
         Long currentUserId = principal.getUserId();
-        return ApiResponse.success(reviewService.createReview(currentUserId, taskId, request));
+        return ApiResponse.success(ReviewView.from(reviewService.createReview(currentUserId, taskId, request)));
     }
 
     @GetMapping
-    public ApiResponse<List<Review>> listReviews(
+    public ApiResponse<List<ReviewView>> listReviews(
             @PathVariable Long taskId, @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(reviewService.listReviews(taskId, principal.getUserId()));
     }

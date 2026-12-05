@@ -7,11 +7,13 @@ import com.campusbridge.core.chat.service.BlockService;
 import com.campusbridge.core.chat.service.ConversationService;
 import com.campusbridge.core.chat.service.MessageReportHandler;
 import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,6 +38,7 @@ class ChatMySqlTest {
     @Autowired private BlockService blocks;
     @Autowired private MessageReportHandler reports;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private TransactionTemplate transactions;
     private long a;
     private long b;
     private long outsider;
@@ -85,12 +89,12 @@ class ChatMySqlTest {
         assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
         var oldest = chat.listMessages(a, id, null, 0L, 1);
         assertThat(oldest.hasMore()).isTrue();
-        var newest = chat.listMessages(a, id, null, oldest.items().get(0).getId(), 2);
+        var newest = chat.listMessages(a, id, null, oldest.items().get(0).id(), 2);
         assertThat(newest.hasMore()).isFalse();
         assertThat(chat.getUnreadSummary(a).unreadCount()).isZero();
         assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
         assertThat(chat.listConversations(b, 1, 2).getItems().get(0).getPeerUserId()).isEqualTo(a);
-        assertThat(chat.markConversationRead(b, id).getLastReadMessageId()).isEqualTo(newest.items().get(0).getId());
+        assertThat(chat.markConversationRead(b, id).getLastReadMessageId()).isEqualTo(newest.items().get(0).id());
         assertThat(chat.getUnreadSummary(b).unreadCount()).isZero();
         assertThatThrownBy(() -> chat.listMessages(outsider, id, null, null, 1))
                 .isInstanceOf(BusinessException.class);
@@ -120,6 +124,56 @@ class ChatMySqlTest {
     }
 
     @Test
+    void blockBeforeFirstChatDoesNotExposeAConversationUntilBothParticipantsAreRegistered() {
+        assertThat(blocks.blockUser(a, b).blocked()).isTrue();
+        long reserved = jdbc.queryForObject("SELECT id FROM conversations WHERE user_a_id=? AND user_b_id=?",
+                Long.class, Math.min(a, b), Math.max(a, b));
+        assertThat(chat.listConversations(a, 1, 20).getItems()).isEmpty();
+        assertThat(chat.listConversations(b, 1, 20).getItems()).isEmpty();
+        assertThatThrownBy(() -> chat.listMessages(a, reserved, null, null, 10))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> open(b, a))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONVERSATION_BLOCKED));
+
+        blocks.unblockUser(a, b);
+        assertThat(open(b, a)).isEqualTo(reserved);
+        assertThat(chat.listConversations(a, 1, 20).getItems()).hasSize(1);
+        assertThat(chat.listConversations(b, 1, 20).getItems()).hasSize(1);
+    }
+
+    @Test
+    void pendingBlockAndConcurrentSendSerializeOnTheConversationRow() {
+        long id = open(a, b);
+        var sending = new CountDownLatch(1);
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> sent = transactions.execute(status -> {
+                blocks.blockUser(b, a);
+                Future<?> write = pool.submit(() -> {
+                    sending.countDown();
+                    send(a, id, "不能穿过尚未提交的拉黑");
+                });
+                try {
+                    assertThat(sending.await(5, TimeUnit.SECONDS)).isTrue();
+                    assertThat(write.isDone()).isFalse();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(ex);
+                }
+                return write;
+            });
+            assertThatThrownBy(() -> sent.get(5, TimeUnit.SECONDS)).getCause()
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONVERSATION_BLOCKED));
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
+                    .isZero();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void privateImageAndReportSnapshotAreScopedToTheConversation() throws Exception {
         long id = open(a, b);
         byte[] png = Base64.getDecoder().decode(
@@ -132,13 +186,13 @@ class ChatMySqlTest {
         for (int i = 0; i < 6; i++) {
             send(a, id, "following " + i);
         }
-        assertThat(chat.readImage(b, id, image.getId()).toResponse().getBody().getContentAsByteArray()).isEqualTo(png);
-        assertThatThrownBy(() -> chat.readImage(outsider, id, image.getId())).isInstanceOf(BusinessException.class);
-        var evidence = reports.snapshot(image.getId(), b);
+        assertThat(chat.readImage(b, id, image.id()).toResponse().getBody().getContentAsByteArray()).isEqualTo(png);
+        assertThatThrownBy(() -> chat.readImage(outsider, id, image.id())).isInstanceOf(BusinessException.class);
+        var evidence = reports.snapshot(image.id(), b);
         assertThat(evidence.ownerId()).isEqualTo(a);
-        assertThat(evidence.fileIds()).containsExactly(image.getFileId());
+        assertThat(evidence.fileIds()).containsExactly(image.fileId());
         assertThat((List<?>) evidence.content().get("messages")).hasSize(9);
-        assertThatThrownBy(() -> reports.snapshot(image.getId(), outsider)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> reports.snapshot(image.id(), outsider)).isInstanceOf(BusinessException.class);
     }
 
     private long open(long user, long peer) {

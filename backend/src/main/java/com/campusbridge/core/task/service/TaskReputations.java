@@ -36,6 +36,7 @@ public class TaskReputations {
         var profiles = reviews.publicReputations(users);
         for (var candidate : candidates) {
             var profile = profiles.get(candidate.getApplicantId());
+            candidate.setVerified(profile != null && profile.verified());
             if (profile != null) {
                 candidate.setReviewSummary(profile.reviewSummary());
             }

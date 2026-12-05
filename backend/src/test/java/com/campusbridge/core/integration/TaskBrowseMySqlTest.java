@@ -77,12 +77,44 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
+    void reviewsDistinguishMissingResourcesFromForbiddenFulfillments() throws Exception {
+        long taskId = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND status='IN_PROGRESS'",
+                Long.class, owner);
+        mvc.perform(get("/api/v1/tasks/{id}/reviews", taskId).header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get("/api/v1/tasks/{id}/reviews", taskId).header("Authorization", bearer(user("unrelated"))))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        mvc.perform(get("/api/v1/tasks/{id}/reviews", Long.MAX_VALUE).header("Authorization", bearer(owner)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TASK_NOT_FOUND"));
+        mvc.perform(get("/api/v1/users/{id}/reviews", Long.MAX_VALUE))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+        mvc.perform(get("/api/v1/users/{id}/review-summary", Long.MAX_VALUE))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+        mvc.perform(get("/api/v1/users/{id}/reviews", owner).param("page", "0"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("page"));
+    }
+
+    @Test
+    void pointTransactionsArePaginatedForTheCurrentUserAndIncludeRemarks() throws Exception {
+        String insert = "INSERT INTO point_transactions(user_id,type,balance_delta,balance_after,frozen_after,remark)"
+                + " VALUES (?,'DAILY_CHECK_IN',5,5,0,?)";
+        jdbc.update(insert, owner, "第一笔");
+        jdbc.update(insert, owner, "第二笔");
+        jdbc.update(insert, provider, "他人积分");
+        mvc.perform(get("/api/v1/points/transactions").param("page", "2").param("size", "1")
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.page").value(2)).andExpect(jsonPath("$.data.size").value(1))
+                .andExpect(jsonPath("$.data.items[0].remark").value("第一笔"));
+    }
+
+    @Test
     void plazaAndFeedExcludeExpiredAndNonRecruitingTasksEvenWithExplicitFilters() throws Exception {
         mvc.perform(get("/api/v1/tasks").param("keyword", prefix).param("excludeExpired", "false"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.tasks[0].category").value("TUTORING"))
-                .andExpect(jsonPath("$.data.tasks[0].matchingMode").value("APPLICATION"))
-                .andExpect(jsonPath("$.data.tasks[0].routeHint").doesNotExist());
+                .andExpect(jsonPath("$.data.items[0].category").value("TUTORING"))
+                .andExpect(jsonPath("$.data.items[0].matchingMode").value("APPLICATION"))
+                .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
         mvc.perform(get("/api/v1/tasks").param("keyword", prefix).param("status", "IN_PROGRESS"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
         mvc.perform(get("/api/v1/content").param("keyword", prefix))
@@ -98,7 +130,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get("/api/v1/tasks").param("mine", "true").param("keyword", prefix)
                         .header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.tasks[0].status").value("IN_PROGRESS"));
+                .andExpect(jsonPath("$.data.items[0].status").value("IN_PROGRESS"));
         mvc.perform(get("/api/v1/tasks").param("mine", "true").param("keyword", prefix)
                         .param("workspaceUserId", Long.toString(owner)).header("Authorization", bearer(user("other"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
@@ -123,7 +155,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get("/api/v1/tasks").param("mine", "true").param("keyword", prefix + "replacement")
                         .header("Authorization", bearer(former)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.tasks[0].id").value(taskId));
+                .andExpect(jsonPath("$.data.items[0].id").value(taskId));
         mvc.perform(get(path).header("Authorization", bearer(former)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.selectedFulfillmentId").value(first))
                 .andExpect(jsonPath("$.data.task.routeHint").doesNotExist())
@@ -192,7 +224,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get(disputeImage).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + image).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + "/reviews").header("Authorization", bearer(otherAdmin)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         mvc.perform(get("/api/v1/tasks/" + task(owner, "other-task", "OPEN", 24) + image)
                 .header("Authorization", bearer(owner))).andExpect(status().isNotFound());
     }

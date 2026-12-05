@@ -4,7 +4,7 @@ import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.community.dto.request.CreatePostInteractionRequest;
 import com.campusbridge.core.community.dto.view.AcceptedReplyView;
 import com.campusbridge.core.community.dto.view.PostView;
-import com.campusbridge.core.community.entity.PostInteraction;
+import com.campusbridge.core.community.dto.view.PostInteractionView;
 import com.campusbridge.core.community.enums.PostInteractionType;
 import com.campusbridge.core.community.service.InteractionService;
 import com.campusbridge.core.account.security.UserPrincipal;
@@ -32,7 +32,7 @@ public class InteractionController {
 
     @PostMapping("/{postId}/interactions")
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<PostInteraction> createInteraction(
+    public ApiResponse<PostInteractionView> createInteraction(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long postId,
             @Valid @RequestBody CreatePostInteractionRequest request) {

@@ -1,6 +1,7 @@
 package com.campusbridge.core.review.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -13,11 +14,13 @@ import com.campusbridge.core.review.dto.request.CreateReviewRequest;
 import com.campusbridge.core.review.dto.view.PublicReputation;
 import com.campusbridge.core.review.dto.view.PublicReviewView;
 import com.campusbridge.core.review.dto.view.ReviewSummary;
+import com.campusbridge.core.review.dto.view.ReviewView;
 import com.campusbridge.core.review.entity.Review;
 import com.campusbridge.core.review.enums.RevieweeRole;
 import com.campusbridge.core.review.mapper.ReviewMapper;
 import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
+import com.campusbridge.core.task.service.TaskFulfillmentReadService;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ReviewServiceImpl implements ReviewService {
     private final ReviewMapper reviews;
+    private final TaskFulfillmentReadService fulfillments;
+    private final AccountReadService accounts;
     private final ContentChecker checker;
     private final CreditLedger credit;
     private final ApplicationEventPublisher events;
@@ -42,7 +47,7 @@ public class ReviewServiceImpl implements ReviewService {
         if (reviewerId == null || taskId == null || request == null || request.getRating() == null) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
-        var fulfillment = reviews.forReview(taskId, request.getFulfillmentId());
+        var fulfillment = fulfillments.participants(taskId, request.getFulfillmentId());
         if (fulfillment == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
@@ -100,16 +105,21 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Review> listReviews(Long taskId, Long viewer) {
-        if (taskId == null) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST);
-        }
-        return reviews.selectReadableForTask(taskId, viewer);
+    public List<ReviewView> listReviews(long taskId, long viewer) {
+        return reviews.selectByFulfillmentIds(fulfillments.forReviews(taskId, viewer)).stream()
+                .map(ReviewView::from).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReviewView> forFulfillment(long fulfillmentId) {
+        return reviews.selectByFulfillmentIds(List.of(fulfillmentId)).stream().map(ReviewView::from).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public PagedResult<PublicReviewView> publicReviews(long userId, int page, int size) {
+        requireUser(userId);
         var result = reviews.publicReviews(new Page<>(page, size), userId);
         return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
     }
@@ -117,8 +127,15 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional(readOnly = true)
     public ReviewSummary publicSummary(long userId) {
+        requireUser(userId);
         PublicReputation reputation = publicReputations(Set.of(userId)).get(userId);
         return reputation == null ? new ReviewSummary(0, 0, 0, 0, 0) : reputation.reviewSummary();
+    }
+
+    private void requireUser(long userId) {
+        if (!accounts.exists(userId)) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
     }
 
     @Override

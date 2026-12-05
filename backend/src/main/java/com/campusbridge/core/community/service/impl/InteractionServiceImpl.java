@@ -12,6 +12,7 @@ import com.campusbridge.core.common.spi.RelatedType;
 import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.community.dto.request.CreatePostInteractionRequest;
 import com.campusbridge.core.community.dto.view.AcceptedReplyView;
+import com.campusbridge.core.community.dto.view.PostInteractionView;
 import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.community.entity.PostInteraction;
@@ -39,7 +40,7 @@ public class InteractionServiceImpl implements InteractionService {
     private final ApplicationEventPublisher events;
 
     @Override
-    public PostInteraction createInteraction(
+    public PostInteractionView createInteraction(
             Long userId, Long postId, CreatePostInteractionRequest request) {
         PostInteractionType type = request.getType();
 
@@ -68,7 +69,7 @@ public class InteractionServiceImpl implements InteractionService {
         }
 
         updatePostCount(post, type, 1);
-        return interaction;
+        return PostInteractionView.from(interaction);
     }
 
     @Override

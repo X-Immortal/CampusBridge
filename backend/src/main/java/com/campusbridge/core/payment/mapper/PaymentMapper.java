@@ -1,10 +1,10 @@
 package com.campusbridge.core.payment.mapper;
 
 import com.campusbridge.core.payment.entity.PaymentOrder;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.payment.entity.PointAccount;
 import com.campusbridge.core.payment.entity.PointTransaction;
 import java.time.LocalDate;
-import java.util.List;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
@@ -43,10 +43,11 @@ public interface PaymentMapper {
 
     @Select("""
             SELECT id,payment_order_id,type,balance_delta,frozen_delta,balance_after,frozen_after,biz_type,biz_id,
-                created_at FROM point_transactions WHERE user_id=#{userId} AND (#{before} IS NULL OR id < #{before})
-            ORDER BY id DESC LIMIT #{size}
+                remark,created_at FROM point_transactions
+            WHERE user_id=#{userId} AND (#{before} IS NULL OR id < #{before})
+            ORDER BY id DESC
             """)
-    List<PointTransaction> transactions(long userId, Long before, int size);
+    Page<PointTransaction> transactions(Page<PointTransaction> page, long userId, Long before);
 
     @Insert("""
             INSERT INTO payment_orders(order_no,biz_type,biz_id,payer_id,amount,channel)

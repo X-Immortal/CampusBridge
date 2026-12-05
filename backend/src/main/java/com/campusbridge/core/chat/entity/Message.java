@@ -21,8 +21,4 @@ public class Message {
     private ContentItemType contextType;
     private Long contextId;
     private LocalDateTime createdAt;
-
-    public String getImageUrl() {
-        return fileId == null ? null : "/api/v1/conversations/" + conversationId + "/messages/" + id + "/image";
-    }
 }

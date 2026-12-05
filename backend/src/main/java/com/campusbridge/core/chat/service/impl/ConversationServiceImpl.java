@@ -5,6 +5,7 @@ import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.core.chat.dto.request.SendMessageRequest;
 import com.campusbridge.core.chat.dto.view.ConversationView;
 import com.campusbridge.core.chat.dto.view.MessagePage;
+import com.campusbridge.core.chat.dto.view.MessageView;
 import com.campusbridge.core.chat.dto.view.ReadAllConversationsView;
 import com.campusbridge.core.chat.entity.Conversation;
 import com.campusbridge.core.chat.entity.Message;
@@ -55,39 +56,39 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     public ConversationView createConversation(Long userId, CreateConversationRequest request) {
         long peer = request.peerUserId();
-        access.lockPair(userId, peer);
-        access.checkBlocks(userId, peer);
         checkContext(request.contextType(), request.contextId());
-        long a = Math.min(userId, peer);
-        long b = Math.max(userId, peer);
-        var conversation = conversations.findPair(a, b);
-        if (conversation == null) {
-            conversations.create(a, b);
-            conversation = conversations.findPair(a, b);
-            conversations.addParticipants(conversation.getId(), a, b);
+        var conversation = access.lockPair(userId, peer);
+        access.checkBlocks(userId, peer);
+        long id = conversation.getId();
+        if (!conversations.hasParticipant(id, userId)) {
+            if (conversations.addParticipants(id, conversation.getUserAId(), conversation.getUserBId()) != 2) {
+                throw new IllegalStateException("私聊会话参与者创建失败");
+            }
+            conversations.activate(id);
         }
         if (request.initialMessage() != null || request.contextId() != null) {
             String content = request.initialMessage();
             if (content == null) {
                 content = request.contextType() == ContentItemType.POST ? "来自帖子" : "来自任务";
             }
-            append(conversation.getId(), userId, peer,
+            append(id, userId, peer,
                     new SendMessageRequest(MessageType.TEXT, content, request.contextType(), request.contextId()),
                     List.of());
         }
-        return conversations.view(conversation.getId(), userId);
+        return conversations.view(id, userId);
     }
 
     @Override
-    public Message sendMessage(Long sender, Long id, SendMessageRequest request, List<MultipartFile> uploads) {
-        Conversation row = access.owned(id, sender);
+    public MessageView sendMessage(Long sender, Long id, SendMessageRequest request, List<MultipartFile> uploads) {
+        Conversation row = access.lockOwned(id, sender);
         long peer = row.peer(sender);
-        access.lockPair(sender, peer);
+        access.requireEnabled(sender, peer);
         access.checkBlocks(sender, peer);
         return append(id, sender, peer, request, uploads);
     }
 
-    private Message append(long id, long sender, long peer, SendMessageRequest request, List<MultipartFile> uploads) {
+    private MessageView append(long id, long sender, long peer, SendMessageRequest request,
+                               List<MultipartFile> uploads) {
         checkContext(request.contextType(), request.contextId());
         if (request.type() == null || uploads.size() != request.type().getAttachmentCount()) {
             throw invalid("消息类型与附件数量不匹配");
@@ -114,8 +115,9 @@ public class ConversationServiceImpl implements ConversationService {
         if (messages.insert(message) != 1 || conversations.setLatest(id, message.getId()) != 1) {
             throw new IllegalStateException("消息与会话预览保存失败");
         }
-        events.publishEvent(ChatDelivery.sent(peer, message));
-        return message;
+        MessageView view = MessageView.from(message);
+        events.publishEvent(ChatDelivery.sent(peer, view));
+        return view;
     }
 
     @Override
@@ -135,7 +137,7 @@ public class ConversationServiceImpl implements ConversationService {
             Collections.reverse(page);
         }
         acknowledge(userId, conversation);
-        return new MessagePage(page, rows.size() > size);
+        return new MessagePage(page.stream().map(MessageView::from).toList(), rows.size() > size);
     }
 
     @Override

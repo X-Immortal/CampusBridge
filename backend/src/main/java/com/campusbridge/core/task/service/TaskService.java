@@ -5,13 +5,13 @@ import com.campusbridge.core.task.dto.request.CreateTaskRequest;
 import com.campusbridge.core.task.dto.request.ResendTaskRequest;
 import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
-import com.campusbridge.core.task.dto.view.TaskPageView;
+import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
 
 public interface TaskService {
     TaskView createTask(Long requesterId, CreateTaskRequest request);
 
-    TaskPageView listTasks(TaskQuery query);
+    PagedResult<TaskView> listTasks(TaskQuery query);
 
     default TaskView getTaskDetail(Long taskId) {
         return getTaskDetail(taskId, null);

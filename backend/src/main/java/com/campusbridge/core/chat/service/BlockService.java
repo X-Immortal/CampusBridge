@@ -1,8 +1,10 @@
 package com.campusbridge.core.chat.service;
 
 import com.campusbridge.core.chat.dto.view.BlockStatusView;
+import com.campusbridge.core.chat.dto.view.UserBlockView;
 import com.campusbridge.core.chat.entity.UserBlock;
 import com.campusbridge.core.chat.mapper.UserBlockMapper;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,32 +18,30 @@ public class BlockService {
     private final UserBlockMapper userBlockMapper;
     private final ChatAccess access;
 
-    @Transactional
-    public String blockUser(
-            Long currentUserId,
-            Long blockedUserId) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BlockStatusView blockUser(Long currentUserId, Long blockedUserId) {
         access.lockPair(currentUserId, blockedUserId);
         if (userBlockMapper.exists(currentUserId, blockedUserId)) {
-            return "已经拉黑该用户";
+            return new BlockStatusView(true);
         }
         UserBlock block = new UserBlock();
         block.setBlockerId(currentUserId);
         block.setBlockedId(blockedUserId);
         block.setCreatedAt(LocalDateTime.now());
-        userBlockMapper.insert(block);
-        return "已拉黑该用户";
+        if (userBlockMapper.insert(block) != 1) {
+            throw new IllegalStateException("拉黑记录写入失败");
+        }
+        return new BlockStatusView(true);
     }
 
-    public String unblockUser(
-            Long currentUserId,
-            Long blockedUserId) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void unblockUser(Long currentUserId, Long blockedUserId) {
+        access.lockExistingPair(currentUserId, blockedUserId);
         userBlockMapper.delete(currentUserId, blockedUserId);
-        return "已取消拉黑";
     }
 
-    public List<UserBlock> getBlockedUsers(Long currentUserId) {
-        List<UserBlock> blocks = userBlockMapper.selectBlockedIds(currentUserId);
-        return blocks;
+    public List<UserBlockView> getBlockedUsers(Long currentUserId) {
+        return userBlockMapper.selectBlockedIds(currentUserId).stream().map(UserBlockView::from).toList();
     }
 
     public BlockStatusView checkBlock(

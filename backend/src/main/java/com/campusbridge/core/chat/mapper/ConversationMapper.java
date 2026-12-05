@@ -11,14 +11,26 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface ConversationMapper {
-    @Select("SELECT enabled FROM users WHERE id=#{userId} FOR UPDATE")
-    Boolean lockUser(long userId);
+    String OWNED = """
+            SELECT c.* FROM conversations c WHERE c.id=#{id} AND EXISTS (
+                SELECT 1 FROM conversation_participants p WHERE p.conversation_id=c.id AND p.user_id=#{userId}
+            )
+            """;
 
-    @Select("SELECT * FROM conversations WHERE user_a_id=#{a} AND user_b_id=#{b}")
-    Conversation findPair(long a, long b);
+    @Select("SELECT * FROM conversations WHERE user_a_id=#{a} AND user_b_id=#{b} FOR UPDATE")
+    Conversation lockPair(long a, long b);
 
-    @Insert("INSERT INTO conversations(user_a_id,user_b_id) VALUES(#{a},#{b})")
-    int create(long a, long b);
+    @Insert("""
+            INSERT INTO conversations(user_a_id,user_b_id) VALUES(#{a},#{b})
+            ON DUPLICATE KEY UPDATE id=id
+            """)
+    void ensurePair(long a, long b);
+
+    @Select("""
+            SELECT EXISTS(SELECT 1 FROM conversation_participants
+                WHERE conversation_id=#{id} AND user_id=#{userId})
+            """)
+    boolean hasParticipant(long id, long userId);
 
     @Insert("""
             INSERT INTO conversation_participants(conversation_id,user_id)
@@ -26,11 +38,17 @@ public interface ConversationMapper {
             """)
     int addParticipants(long conversationId, long a, long b);
 
-    @Select("SELECT * FROM conversations WHERE id=#{id} AND #{userId} IN (user_a_id,user_b_id)")
+    @Update("UPDATE conversations SET created_at=CURRENT_TIMESTAMP WHERE id=#{id}")
+    void activate(long id);
+
+    @Select(OWNED)
     Conversation owned(long id, long userId);
 
-    @Select("SELECT * FROM conversations WHERE id=#{id} AND #{userId} IN (user_a_id,user_b_id) FOR SHARE")
+    @Select(OWNED + " FOR SHARE")
     Conversation ownedForRead(long id, long userId);
+
+    @Select(OWNED + " FOR UPDATE")
+    Conversation ownedForUpdate(long id, long userId);
 
     @Update("""
             UPDATE conversations SET last_message_id=#{messageId}, last_message_at=CURRENT_TIMESTAMP

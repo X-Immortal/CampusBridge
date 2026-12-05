@@ -2,6 +2,7 @@ package com.campusbridge.core.task.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -12,6 +13,7 @@ import com.campusbridge.core.file.dto.FileContent;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.task.dto.view.DisputeView;
+import com.campusbridge.core.task.dto.view.TaskDisputeView;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskDispute;
 import com.campusbridge.core.task.entity.TaskFulfillment;
@@ -33,6 +35,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional(isolation = Isolation.READ_COMMITTED)
 @RequiredArgsConstructor
 public class DisputeService {
+    private final AccountReadService accounts;
     private final TaskWorkflow workflow;
     private final TaskDisputeMapper disputes;
     private final TaskDetailService details;
@@ -93,11 +96,11 @@ public class DisputeService {
         var detail = details.getTaskDetail(row.getTaskId(), user, row.getFulfillmentId());
         var images = disputes.files(id).stream().map(f -> new DisputeView.Evidence(f.uploaderId(), f.note(),
                 f.createdAt(), files.view(f.fileId(), "/api/v1/disputes/" + id + "/images/" + f.fileId()))).toList();
-        return new DisputeView(row, images, detail.getHistory(), detail.getSubmissions());
+        return new DisputeView(TaskDisputeView.from(row), images, detail.getHistory(), detail.getSubmissions());
     }
 
     public FileContent image(long user, long id, long fileId) {
-        if (!disputes.readableFile(id, fileId, user)) {
+        if (!disputes.readableFile(id, fileId, user, accounts.isAdmin(user))) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         return files.read(fileId);

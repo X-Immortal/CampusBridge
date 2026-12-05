@@ -80,9 +80,11 @@ class OpenApiExportTest {
                 .getResponses().get("200").getContent().get("*/*").getSchema().get$ref();
         Schema<?> taskResponse = api.getComponents().getSchemas()
                 .get(taskResponseRef.substring(taskResponseRef.lastIndexOf('/') + 1));
-        assertEquals("#/components/schemas/TaskPageView",
-                taskResponse.getProperties().get("data").get$ref(),
-                "Task pagination must retain its concrete data schema");
+        String taskPageRef = taskResponse.getProperties().get("data").get$ref();
+        Schema<?> taskPage = api.getComponents().getSchemas()
+                .get(taskPageRef.substring(taskPageRef.lastIndexOf('/') + 1));
+        assertEquals("#/components/schemas/TaskView", taskPage.getProperties().get("items").getItems().get$ref(),
+                "Task pagination must retain its item schema");
 
         String postResponseRef = api.getPaths().get("/api/v1/posts").getGet()
                 .getResponses().get("200").getContent().get("*/*").getSchema().get$ref();
@@ -238,12 +240,12 @@ class OpenApiExportTest {
                 Schema<?> readAt = view.getProperties().get("readAt");
                 readAt.setType(null);
                 readAt.setTypes(new LinkedHashSet<>(List.of("string", "null")));
-                Schema<?> history = schemas.get("TaskHistory");
+                Schema<?> history = schemas.get("TaskHistoryView");
                 history.addRequiredItem("eventType");
                 Schema<?> note = history.getProperties().get("note");
                 note.setType(null);
                 note.setTypes(new LinkedHashSet<>(List.of("string", "null")));
-                note.setMaxLength(300);
+                note.setMaxLength(500);
             };
         }
 

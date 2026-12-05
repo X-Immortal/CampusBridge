@@ -1,7 +1,6 @@
 package com.campusbridge.core.account.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -27,8 +26,6 @@ public class CampusVerification {
     private String department;
     @JsonIgnore
     private Long evidenceFileId;
-    @TableField(exist = false)
-    private String evidenceUrl;
     private VerificationStatus status;
     private Long reviewerId;
     private String rejectReason;

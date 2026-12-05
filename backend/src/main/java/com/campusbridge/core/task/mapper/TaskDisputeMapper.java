@@ -32,7 +32,7 @@ public interface TaskDisputeMapper extends BaseMapper<TaskDispute> {
               JOIN task_fulfillments f ON f.id=d.fulfillment_id
               WHERE d.id=#{id} AND df.file_id=#{file} AND
             """ + TaskFulfillmentMapper.READABLE_BY_VIEWER + ")")
-    boolean readableFile(long id, long file, long viewer);
+    boolean readableFile(long id, long file, long viewer, boolean admin);
 
     @Update("UPDATE task_disputes SET handler_id=#{user} WHERE id=#{id} AND status='OPEN' AND handler_id IS NULL")
     int claim(long id, long user);

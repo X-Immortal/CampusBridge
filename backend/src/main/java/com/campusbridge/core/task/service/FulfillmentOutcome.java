@@ -22,9 +22,13 @@ public class FulfillmentOutcome {
 
     public void finish(Task task, TaskFulfillment attempt, FulfillmentStatus next, boolean rewardRequester,
                        Long actor, TaskHistoryEventType event) {
+        finish(task, attempt, next, rewardRequester, actor, event, LocalDateTime.now());
+    }
+
+    public void finish(Task task, TaskFulfillment attempt, FulfillmentStatus next, boolean rewardRequester,
+                       Long actor, TaskHistoryEventType event, LocalDateTime now) {
         FulfillmentStatus previous = attempt.getStatus();
         boolean completed = next == FulfillmentStatus.COMPLETED || next == FulfillmentStatus.DISPUTE_COMPLETED;
-        LocalDateTime now = LocalDateTime.now();
         attempt.setClosedAt(now);
         if (completed) {
             attempt.setCompletedAt(now);
@@ -43,7 +47,7 @@ public class FulfillmentOutcome {
         if (completed) {
             credit.complete(task.getRequesterId(), attempt.getProviderId(), attempt.getId(), rewardRequester);
         }
-        workflow.record(task, attempt.getId(), previous, next, actor, event, null);
+        workflow.record(task, attempt.getId(), previous, next, actor, event, null, now);
         for (long user : new long[]{attempt.getRequesterId(), attempt.getProviderId()}) {
             workflow.notify(actor, user, event, completed ? "履约已完成" : "履约已终止",
                     RelatedType.FULFILLMENT, attempt.getId());

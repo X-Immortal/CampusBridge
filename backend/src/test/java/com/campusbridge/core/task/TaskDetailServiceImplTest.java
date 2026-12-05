@@ -1,13 +1,14 @@
 package com.campusbridge.core.task;
 
+import com.campusbridge.core.task.dto.view.CompletionProofView;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.entity.CompletionProof;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.dto.view.FulfillmentView;
-import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
+import com.campusbridge.core.task.service.TaskFulfillmentReadService;
 import com.campusbridge.core.task.mapper.CompletionProofMapper;
-import com.campusbridge.core.review.mapper.ReviewMapper;
+import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.mapper.TaskHistoryMapper;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.task.service.impl.TaskDetailServiceImpl;
@@ -47,9 +48,9 @@ class TaskDetailServiceImplTest {
     private TaskHistoryMapper taskHistoryMapper;
 
     @Mock
-    private ReviewMapper reviewMapper;
+    private ReviewService reviews;
 
-    @Mock private TaskFulfillmentMapper fulfillments;
+    @Mock private TaskFulfillmentReadService fulfillments;
     private TaskDetailServiceImpl taskDetailService;
 
     @BeforeEach
@@ -60,7 +61,7 @@ class TaskDetailServiceImplTest {
                 fileService,
                 proofFiles,
                 taskHistoryMapper,
-                reviewMapper, fulfillments);
+                reviews, fulfillments);
     }
 
     @Test
@@ -70,7 +71,7 @@ class TaskDetailServiceImplTest {
         FileView attachment = new FileView(
                 30L, "proof.png", "/api/v1/tasks/10/completion/20/images/30", "image/png", 1L);
         when(taskService.getTaskDetail(TASK_ID, REQUESTER_ID)).thenReturn(task);
-        when(fulfillments.listReadable(TASK_ID, REQUESTER_ID)).thenReturn(
+        when(fulfillments.readable(TASK_ID, REQUESTER_ID)).thenReturn(
                 List.of(new FulfillmentView(8L, PROVIDER_ID, FulfillmentStatus.IN_PROGRESS, null)));
         when(completionProofMapper.selectForFulfillment(8L)).thenReturn(List.of(proof));
         when(proofFiles.selectFileIds(proof.getId()))
@@ -79,7 +80,7 @@ class TaskDetailServiceImplTest {
 
         var detail = taskDetailService.getTaskDetail(TASK_ID, REQUESTER_ID, null);
 
-        assertThat(detail.getCompletionProof()).isSameAs(proof);
+        assertThat(detail.getCompletionProof()).isEqualTo(CompletionProofView.from(proof));
         assertThat(detail.getAttachments()).containsExactly(attachment);
     }
 
@@ -88,7 +89,7 @@ class TaskDetailServiceImplTest {
         TaskView task = task();
         CompletionProof proof = proof();
         when(taskService.getTaskDetail(TASK_ID, PROVIDER_ID)).thenReturn(task);
-        when(fulfillments.listReadable(TASK_ID, PROVIDER_ID)).thenReturn(
+        when(fulfillments.readable(TASK_ID, PROVIDER_ID)).thenReturn(
                 List.of(new FulfillmentView(8L, PROVIDER_ID, FulfillmentStatus.IN_PROGRESS, null)));
         when(completionProofMapper.selectForFulfillment(8L)).thenReturn(List.of(proof));
         when(proofFiles.selectFileIds(proof.getId()))
@@ -96,7 +97,7 @@ class TaskDetailServiceImplTest {
 
         var detail = taskDetailService.getTaskDetail(TASK_ID, PROVIDER_ID, null);
 
-        assertThat(detail.getCompletionProof()).isSameAs(proof);
+        assertThat(detail.getCompletionProof()).isEqualTo(CompletionProofView.from(proof));
     }
 
     @Test

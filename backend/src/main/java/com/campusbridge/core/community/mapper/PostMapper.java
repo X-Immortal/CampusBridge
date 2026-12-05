@@ -23,9 +23,6 @@ public interface PostMapper extends BaseMapper<Post> {
     @Select("SELECT * FROM posts WHERE id=#{id} FOR UPDATE")
     Post lock(long id);
 
-    @Select("SELECT EXISTS(SELECT 1 FROM users WHERE id=#{id} AND enabled=1 AND role='ADMIN')")
-    boolean isAdmin(long id);
-
     @Update("UPDATE posts SET status=#{next} WHERE id=#{id} AND status=#{expected}")
     int transition(long id, PostStatus expected, PostStatus next);
 

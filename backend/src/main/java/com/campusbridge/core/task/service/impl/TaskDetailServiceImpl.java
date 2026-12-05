@@ -3,14 +3,16 @@ package com.campusbridge.core.task.service.impl;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.file.service.FileService;
-import com.campusbridge.core.review.mapper.ReviewMapper;
+import com.campusbridge.core.review.service.ReviewService;
+import com.campusbridge.core.task.dto.view.CompletionProofView;
 import com.campusbridge.core.task.dto.view.CompletionSubmissionView;
+import com.campusbridge.core.task.dto.view.TaskHistoryView;
 import com.campusbridge.core.task.dto.view.FulfillmentView;
 import com.campusbridge.core.task.dto.view.TaskDetailView;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.mapper.CompletionProofFileMapper;
 import com.campusbridge.core.task.mapper.CompletionProofMapper;
-import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
+import com.campusbridge.core.task.service.TaskFulfillmentReadService;
 import com.campusbridge.core.task.mapper.TaskHistoryMapper;
 import com.campusbridge.core.task.service.TaskDetailService;
 import com.campusbridge.core.task.service.TaskService;
@@ -28,8 +30,8 @@ public class TaskDetailServiceImpl implements TaskDetailService {
     private final FileService fileService;
     private final CompletionProofFileMapper completionProofFileMapper;
     private final TaskHistoryMapper taskHistoryMapper;
-    private final ReviewMapper reviewMapper;
-    private final TaskFulfillmentMapper fulfillments;
+    private final ReviewService reviewService;
+    private final TaskFulfillmentReadService fulfillments;
 
     @Override
     @Transactional(readOnly = true)
@@ -43,7 +45,7 @@ public class TaskDetailServiceImpl implements TaskDetailService {
         TaskView task = taskService.getTaskDetail(taskId, currentUserId);
 
         List<FulfillmentView> visible = currentUserId == null
-                ? List.of() : fulfillments.listReadable(taskId, currentUserId);
+                ? List.of() : fulfillments.readable(taskId, currentUserId);
         if (fulfillmentId != null && visible.stream().noneMatch(row -> fulfillmentId.equals(row.id()))) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
@@ -57,14 +59,15 @@ public class TaskDetailServiceImpl implements TaskDetailService {
                     var images = completionProofFileMapper.selectFileIds(proof.getId()).stream()
                             .map(id -> fileService.view(id, "/api/v1/tasks/" + taskId + "/completion/"
                                     + proof.getId() + "/images/" + id)).toList();
-                    return new CompletionSubmissionView(proof, images);
+                    return new CompletionSubmissionView(CompletionProofView.from(proof), images);
                 }).toList();
         var latest = submissions.isEmpty() ? null : submissions.get(0);
-        return new TaskDetailView(task, List.of(), latest == null ? null : latest.proof(),
+        return new TaskDetailView(task, latest == null ? null : latest.proof(),
                 latest == null ? List.of() : latest.attachments(),
                 requester || selected != null ? taskHistoryMapper.selectForDetail(taskId, selected, requester)
+                        .stream().map(TaskHistoryView::from).toList()
                         : List.of(),
-                selected == null ? List.of() : reviewMapper.selectByFulfillmentId(selected),
+                selected == null ? List.of() : reviewService.forFulfillment(selected),
                 visible, selected, submissions);
     }
 }

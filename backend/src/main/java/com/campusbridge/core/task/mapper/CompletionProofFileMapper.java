@@ -15,7 +15,7 @@ public interface CompletionProofFileMapper {
             WHERE pf.file_id = #{fileId} AND p.id = #{proofId} AND f.task_id = #{taskId}
               AND
             """ + TaskFulfillmentMapper.READABLE_BY_VIEWER)
-    boolean canRead(Long taskId, Long proofId, Long fileId, Long viewer);
+    boolean canRead(Long taskId, Long proofId, Long fileId, Long viewer, boolean admin);
 
     @Insert("INSERT INTO completion_proof_files (proof_id, file_id, sort_order) "
             + "VALUES (#{proofId}, #{fileId}, #{sortOrder})")

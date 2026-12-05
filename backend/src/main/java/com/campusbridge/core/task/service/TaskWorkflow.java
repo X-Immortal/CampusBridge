@@ -1,6 +1,7 @@
 package com.campusbridge.core.task.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.event.NotificationRequested;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class TaskWorkflow {
     private final TaskMapper tasks;
+    private final AccountReadService accounts;
     private final TaskFulfillmentMapper fulfillments;
     private final TaskWorkflowMapper workflow;
     private final ApplicationEventPublisher events;
@@ -43,7 +45,7 @@ public class TaskWorkflow {
     }
 
     public void verified(long id) {
-        if (!workflow.verified(id)) {
+        if (!accounts.verified(id)) {
             throw new BusinessException(ErrorCode.VERIFICATION_REQUIRED);
         }
     }
@@ -62,8 +64,13 @@ public class TaskWorkflow {
 
     public void record(Task task, Long fid, Enum<?> before, Enum<?> after, Long actor, TaskHistoryEventType event,
                        String note) {
+        record(task, fid, before, after, actor, event, note, LocalDateTime.now());
+    }
+
+    public void record(Task task, Long fid, Enum<?> before, Enum<?> after, Long actor, TaskHistoryEventType event,
+                       String note, LocalDateTime now) {
         require(workflow.record(task.getId(), fid, before == null ? null : before.name(), after.name(),
-                actor, event, note) == 1);
+                actor, event, note, now) == 1);
     }
 
     public void notify(Long actor, long recipient, TaskHistoryEventType event, String title,

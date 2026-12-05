@@ -15,12 +15,6 @@
     LEFT JOIN user_profiles prov ON prov.user_id = f.provider_id
   </sql>
 
-  <select id="selectDetailById" resultType="com.campusbridge.core.task.dto.view.TaskView">
-    SELECT <include refid="listColumns"/>, req.nickname AS requester_name,
-      f.provider_id, prov.nickname AS provider_name
-    <include refid="detailFrom"/> WHERE t.id = #{id}
-  </select>
-
   <sql id="viewerHandlesDispute">
     EXISTS (SELECT 1 FROM task_disputes d JOIN users u ON u.id = d.handler_id
       WHERE d.task_id = t.id AND d.handler_id = #{viewer} AND u.role = 'ADMIN' AND u.enabled = 1
@@ -65,9 +59,9 @@
               (SELECT 1 FROM task_fulfillments past
                WHERE past.task_id = t.id AND past.provider_id = #{query.workspaceUserId})))
         </when>
-        <when test="!query.includePrivate">
+        <otherwise>
           AND <include refid="recruiting"/>
-        </when>
+        </otherwise>
       </choose>
       <if test="query.keyword != null and query.keyword != ''">
         AND (t.title LIKE CONCAT('%', #{query.keyword}, '%') OR t.description LIKE CONCAT('%', #{query.keyword}, '%'))

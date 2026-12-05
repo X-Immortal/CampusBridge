@@ -5,6 +5,7 @@ import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
+import com.campusbridge.core.task.dto.view.TaskApplicationView;
 import com.campusbridge.core.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskApplication;
@@ -109,7 +110,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     @Override
     public List<MyTaskApplicationView> listMyApplications(Long user) {
         var list = applications.selectByApplicantId(user).stream()
-                .map(application -> new MyTaskApplicationView(application,
+                .map(application -> new MyTaskApplicationView(TaskApplicationView.from(application),
                         tasks.selectVisibleDetail(application.getTaskId(), user)))
                 .filter(view -> view.getTask() != null)
                 .toList();

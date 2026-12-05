@@ -5,7 +5,7 @@ import com.campusbridge.core.chat.dto.request.SendMessageRequest;
 import com.campusbridge.core.chat.dto.view.ConversationView;
 import com.campusbridge.core.chat.dto.view.MessagePage;
 import com.campusbridge.core.chat.dto.view.ReadAllConversationsView;
-import com.campusbridge.core.chat.entity.Message;
+import com.campusbridge.core.chat.dto.view.MessageView;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.common.dto.view.UnreadCountView;
 import com.campusbridge.core.file.dto.FileContent;
@@ -16,7 +16,7 @@ public interface ConversationService {
     PagedResult<ConversationView> listConversations(Long userId, Integer page, Integer size);
     ConversationView createConversation(Long userId, CreateConversationRequest request);
     MessagePage listMessages(Long userId, long id, Long beforeId, Long afterId, int size);
-    Message sendMessage(Long userId, Long id, SendMessageRequest request, List<MultipartFile> files);
+    MessageView sendMessage(Long userId, Long id, SendMessageRequest request, List<MultipartFile> files);
     FileContent readImage(Long userId, Long id, Long messageId);
     ConversationView markConversationRead(Long userId, Long id);
     ReadAllConversationsView markAllConversationsRead(Long userId);

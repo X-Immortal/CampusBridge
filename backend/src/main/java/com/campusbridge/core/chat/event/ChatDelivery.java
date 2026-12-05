@@ -1,12 +1,12 @@
 package com.campusbridge.core.chat.event;
 
-import com.campusbridge.core.chat.entity.Message;
+import com.campusbridge.core.chat.dto.view.MessageView;
 
 public record ChatDelivery(long recipient, String type, long conversationId, long actorId, long messageId,
-                           Message message) {
-    public static ChatDelivery sent(long recipient, Message message) {
-        return new ChatDelivery(recipient, "MESSAGE", message.getConversationId(), message.getSenderId(),
-                message.getId(), message);
+                           MessageView message) {
+    public static ChatDelivery sent(long recipient, MessageView message) {
+        return new ChatDelivery(recipient, "MESSAGE", message.conversationId(), message.senderId(),
+                message.id(), message);
     }
 
     public static ChatDelivery read(long recipient, long conversationId, long actor, long latest) {

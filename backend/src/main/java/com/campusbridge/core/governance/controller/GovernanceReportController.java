@@ -5,7 +5,7 @@ import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.governance.dto.CreateReport;
 import com.campusbridge.core.governance.dto.MyReport;
-import com.campusbridge.core.governance.entity.ModerationDecision;
+import com.campusbridge.core.governance.dto.ReportDecisionView;
 import com.campusbridge.core.governance.enums.ReportState;
 import com.campusbridge.core.governance.service.ReportDecisionService;
 import jakarta.validation.Valid;
@@ -42,8 +42,8 @@ public class GovernanceReportController {
     }
 
     @GetMapping("/{id}/decision")
-    public ApiResponse<ModerationDecision> result(@AuthenticationPrincipal UserPrincipal viewer,
-                                                  @PathVariable long id) {
-        return ApiResponse.success(reports.visibleDecision(id, viewer.getUserId()));
+    public ApiResponse<ReportDecisionView> result(@AuthenticationPrincipal UserPrincipal viewer,
+            @PathVariable long id) {
+        return ApiResponse.success(ReportDecisionView.from(reports.visibleDecision(id, viewer.getUserId())));
     }
 }

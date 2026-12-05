@@ -13,7 +13,7 @@ import com.campusbridge.core.task.dto.request.CreateTaskRequest;
 import com.campusbridge.core.task.dto.request.ResendTaskRequest;
 import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
-import com.campusbridge.core.task.dto.view.TaskPageView;
+import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.enums.MatchingMode;
@@ -49,14 +49,13 @@ public class TaskServiceImpl implements TaskService {
     private final ApplicationEventPublisher events;
 
     @Override
-    public TaskPageView listTasks(TaskQuery query) {
+    public PagedResult<TaskView> listTasks(TaskQuery query) {
         int page = query.getPage() == null ? 1 : query.getPage();
         int size = query.getSize() == null ? 20 : query.getSize();
         TaskWorkflow.validate(page > 0 && size > 0 && size <= 100, "分页参数无效");
-        query.setIncludePrivate(false);
         var rows = tasks.selectWithFilters(new Page<>(page, size), query);
         reputations.attach(rows.getRecords());
-        return new TaskPageView(rows.getRecords(), rows.getTotal(), page, size);
+        return new PagedResult<>(rows.getRecords(), page, size, rows.getTotal());
     }
 
     @Override

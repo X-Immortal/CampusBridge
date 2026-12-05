@@ -58,7 +58,7 @@ class PaymentMySqlTest {
         escrow.refund(task);
         assertThat(points.account(payer).balance()).isEqualTo(100);
         assertThat(points.account(payer).frozenBalance()).isZero();
-        assertThat(points.transactions(payer, null, 20)).hasSize(3);
+        assertThat(points.transactions(payer, null, 1, 20).getItems()).hasSize(3);
     }
 
     @Test
@@ -79,7 +79,7 @@ class PaymentMySqlTest {
         long account = user();
         assertThat(compete(() -> points.checkIn(account), () -> points.checkIn(account))).isEqualTo(1);
         assertThat(points.account(account).balance()).isEqualTo(105);
-        assertThat(points.transactions(account, null, 20)).hasSize(2);
+        assertThat(points.transactions(account, null, 1, 20).getItems()).hasSize(2);
     }
 
     @Test

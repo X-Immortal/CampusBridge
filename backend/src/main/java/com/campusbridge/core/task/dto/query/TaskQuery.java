@@ -26,6 +26,5 @@ public class TaskQuery {
     private Integer page = 1;
     @Builder.Default
     private Integer size = 20;
-    private boolean includePrivate;
     private Long workspaceUserId;
 }

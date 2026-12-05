@@ -1,7 +1,10 @@
 package com.campusbridge.core.payment.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.PagedResult;
+import com.campusbridge.core.payment.dto.view.PointTransactionView;
 import com.campusbridge.core.common.event.AccountRegistered;
 import com.campusbridge.core.common.event.FirstVerificationApproved;
 import com.campusbridge.core.payment.channel.PointChannel;
@@ -10,7 +13,6 @@ import com.campusbridge.core.payment.entity.PointTransaction;
 import com.campusbridge.core.payment.mapper.PaymentMapper;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
@@ -65,7 +67,9 @@ public class PointService {
         return account;
     }
 
-    public List<PointTransaction> transactions(long userId, Long before, int size) {
-        return mapper.transactions(userId, before, size);
+    public PagedResult<PointTransactionView> transactions(long userId, Long before, int page, int size) {
+        var rows = mapper.transactions(new Page<>(page, size), userId, before);
+        return new PagedResult<>(rows.getRecords().stream().map(PointTransactionView::from).toList(),
+                page, size, rows.getTotal());
     }
 }

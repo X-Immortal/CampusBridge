@@ -8,7 +8,7 @@ import com.campusbridge.core.account.dto.view.AvatarView;
 import com.campusbridge.core.account.dto.view.UserHomepageView;
 import com.campusbridge.core.account.dto.view.UserProfileView;
 import com.campusbridge.core.account.dto.view.UserView;
-import com.campusbridge.core.account.dto.view.PublicTaskSummary;
+import com.campusbridge.core.task.dto.view.PublicTaskSummary;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.account.security.UserPrincipal;

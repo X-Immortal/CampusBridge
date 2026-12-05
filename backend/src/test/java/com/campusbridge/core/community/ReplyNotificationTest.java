@@ -11,23 +11,21 @@ import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
 import org.springframework.context.ApplicationEventPublisher;
-import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl;
 import com.campusbridge.core.community.service.impl.ReplyServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-class PostReplyNotificationServiceImplTest {
+class ReplyNotificationTest {
     private final PostMapper posts = mock(PostMapper.class);
     private final ReplyMapper replies = mock(ReplyMapper.class);
     private final ApplicationEventPublisher notifications = mock(ApplicationEventPublisher.class);
     private final ReplyServiceImpl service = new ReplyServiceImpl(replies, posts,
-            new ReplyNotificationServiceImpl(notifications), new ContentChecker());
+            notifications, new ContentChecker());
 
     @BeforeEach
     void setUp() {

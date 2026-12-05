@@ -71,7 +71,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
             var event = TaskHistoryEventType.OPEN_TIMEOUT_REMINDER;
             var last = queries.reminder(id, null, event);
             if (last == null) {
-                workflow.record(task, null, TaskStatus.OPEN, TaskStatus.OPEN, null, event, null);
+                workflow.record(task, null, TaskStatus.OPEN, TaskStatus.OPEN, null, event, null, now);
                 workflow.notify(null, task.getRequesterId(), event, "任务已到招募截止时间", RelatedType.TASK, id);
             } else if (!last.plusHours(24).isAfter(now)) {
                 task.setStatus(TaskStatus.CANCELLED);
@@ -80,7 +80,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
                     escrow.refund(id);
                 }
                 workflow.record(task, null, TaskStatus.OPEN, task.getStatus(), null,
-                        TaskHistoryEventType.OPEN_TIMEOUT_CANCELLED, null);
+                        TaskHistoryEventType.OPEN_TIMEOUT_CANCELLED, null, now);
                 workflow.notify(null, task.getRequesterId(), TaskHistoryEventType.OPEN_TIMEOUT_CANCELLED,
                         "任务招募超时已取消", RelatedType.TASK, id);
             } else {
@@ -99,12 +99,12 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
         var event = TaskHistoryEventType.CONFIRMATION_TIMEOUT_REMINDER;
         var last = queries.reminder(id, row.getId(), event);
         if (last == null) {
-            workflow.record(task, row.getId(), row.getStatus(), row.getStatus(), null, event, null);
+            workflow.record(task, row.getId(), row.getStatus(), row.getStatus(), null, event, null, now);
             workflow.notify(null, task.getRequesterId(), event, "完成凭证已等待确认 24 小时",
                     RelatedType.FULFILLMENT, row.getId());
         } else if (!last.plusHours(24).isAfter(now)) {
             outcome.finish(task, row, FulfillmentStatus.COMPLETED, true, null,
-                    TaskHistoryEventType.CONFIRMATION_TIMEOUT_COMPLETED);
+                    TaskHistoryEventType.CONFIRMATION_TIMEOUT_COMPLETED, now);
         } else {
             return false;
         }

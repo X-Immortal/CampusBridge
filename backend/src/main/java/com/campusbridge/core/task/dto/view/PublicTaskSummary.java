@@ -1,4 +1,4 @@
-package com.campusbridge.core.account.dto.view;
+package com.campusbridge.core.task.dto.view;
 
 import java.time.LocalDateTime;
 

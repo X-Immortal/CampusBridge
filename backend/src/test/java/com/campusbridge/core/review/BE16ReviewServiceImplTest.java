@@ -8,7 +8,9 @@ import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.credit.enums.CreditEvent;
 import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.review.dto.request.CreateReviewRequest;
-import com.campusbridge.core.review.dto.view.ReviewFulfillment;
+import com.campusbridge.core.account.service.AccountReadService;
+import com.campusbridge.core.task.dto.view.FulfillmentParticipants;
+import com.campusbridge.core.task.service.TaskFulfillmentReadService;
 import com.campusbridge.core.review.entity.Review;
 import com.campusbridge.core.review.enums.RevieweeRole;
 import com.campusbridge.core.review.mapper.ReviewMapper;
@@ -28,14 +30,16 @@ import static org.mockito.Mockito.when;
 
 class BE16ReviewServiceImplTest {
     private final ReviewMapper mapper = mock(ReviewMapper.class);
+    private final TaskFulfillmentReadService fulfillments = mock(TaskFulfillmentReadService.class);
     private final CreditLedger ledger = mock(CreditLedger.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final ReviewServiceImpl service = new ReviewServiceImpl(mapper, new ContentChecker(), ledger, events);
+    private final ReviewServiceImpl service = new ReviewServiceImpl(mapper, fulfillments,
+            mock(AccountReadService.class), new ContentChecker(), ledger, events);
 
     @Test
     void ruledCompletionAllowsEitherParticipantToReviewTheirCounterparty() {
-        when(mapper.forReview(10, null)).thenReturn(
-                new ReviewFulfillment(7, 1, 2, FulfillmentStatus.DISPUTE_COMPLETED));
+        when(fulfillments.participants(10, null)).thenReturn(
+                new FulfillmentParticipants(7, 1, 2, FulfillmentStatus.DISPUTE_COMPLETED));
         when(mapper.insert(any(Review.class))).thenAnswer(call -> {
             ((Review) call.getArgument(0)).setId(30L);
             return 1;
@@ -51,7 +55,8 @@ class BE16ReviewServiceImplTest {
     @Test
     void onlyCompletedFulfillmentParticipantsCanReview() {
         var request = new CreateReviewRequest(2L, 5, "公开文字");
-        when(mapper.forReview(10, null)).thenReturn(new ReviewFulfillment(7, 1, 2, FulfillmentStatus.WITHDRAWN));
+        when(fulfillments.participants(10, null)).thenReturn(
+                new FulfillmentParticipants(7, 1, 2, FulfillmentStatus.WITHDRAWN));
         assertThatThrownBy(() -> service.createReview(1L, 10L, request))
                 .isInstanceOf(BusinessException.class).extracting("errorCode")
                 .isEqualTo(ErrorCode.TASK_STATE_CONFLICT);
@@ -63,7 +68,8 @@ class BE16ReviewServiceImplTest {
 
     @Test
     void rejectedTextWrongRecipientAndRepeatedReviewHaveNoCreditOrNotificationEffects() {
-        when(mapper.forReview(10, null)).thenReturn(new ReviewFulfillment(7, 1, 2, FulfillmentStatus.COMPLETED));
+        when(fulfillments.participants(10, null)).thenReturn(
+                new FulfillmentParticipants(7, 1, 2, FulfillmentStatus.COMPLETED));
         assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 2, " ")))
                 .isInstanceOf(BusinessException.class).extracting("errorCode")
                 .isEqualTo(ErrorCode.INVALID_REQUEST);
