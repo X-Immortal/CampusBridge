@@ -2,273 +2,152 @@ package com.campusbridge.core.task.service.impl;
 
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
-import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
-import com.campusbridge.core.task.entity.CompletionProof;
-import com.campusbridge.core.task.entity.Task;
-import com.campusbridge.core.task.enums.TaskStatus;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
-import com.campusbridge.core.task.mapper.CompletionProofMapper;
-import com.campusbridge.core.task.mapper.TaskMapper;
-import com.campusbridge.core.task.service.CompletionService;
-import com.campusbridge.core.credit.service.CreditService;
-import com.campusbridge.core.task.service.TaskNotificationService;
-import com.campusbridge.core.task.service.TaskHistoryService;
+import com.campusbridge.core.common.spi.RelatedType;
+import com.campusbridge.core.credit.enums.CreditEvent;
+import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.file.dto.FileContent;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
+import com.campusbridge.core.payment.service.EscrowService;
+import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
+import com.campusbridge.core.task.dto.view.TaskView;
+import com.campusbridge.core.task.entity.CompletionProof;
+import com.campusbridge.core.task.entity.Task;
+import com.campusbridge.core.task.entity.TaskFulfillment;
+import com.campusbridge.core.task.enums.ApplicationStatus;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
+import com.campusbridge.core.task.enums.RewardType;
+import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.mapper.CompletionProofFileMapper;
-import org.springframework.web.multipart.MultipartFile;
+import com.campusbridge.core.task.mapper.CompletionProofMapper;
+import com.campusbridge.core.task.mapper.TaskApplicationMapper;
+import com.campusbridge.core.task.service.CompletionService;
+import com.campusbridge.core.task.service.FulfillmentOutcome;
+import com.campusbridge.core.task.service.TaskWorkflow;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
-@Transactional
 @Service
+@Transactional
 @RequiredArgsConstructor
 public class CompletionServiceImpl implements CompletionService {
-
-    private final CompletionProofMapper completionProofMapper;
-    private final FileService fileService;
-    private final CompletionProofFileMapper completionProofFileMapper;
-    private final TaskMapper taskMapper;
-    private final TaskHistoryService taskHistoryService;
-    private final CreditService creditService;
-    private final TaskNotificationService notificationService;
+    private final TaskWorkflow workflow;
+    private final CompletionProofMapper proofs;
+    private final CompletionProofFileMapper images;
+    private final TaskApplicationMapper applications;
+    private final FileService files;
+    private final FulfillmentOutcome outcome;
+    private final EscrowService escrow;
+    private final CreditLedger credit;
 
     @Override
-    public CompletionProof submitCompletionProof(Long submitterId, Long taskId, SubmitCompletionRequest request) {
-        return submitCompletionProof(submitterId, taskId, request, List.of());
+    public CompletionProof submitCompletionProof(Long user, Long id, SubmitCompletionRequest form) {
+        return submitCompletionProof(user, id, form, List.of());
     }
 
     @Override
-    public CompletionProof submitCompletionProof(
-            Long submitterId,
-            Long taskId,
-            SubmitCompletionRequest request, List<MultipartFile> files) {
-        if (files.size() > 9) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "最多提交 9 张图片");
-        }
-        validateSubmitterId(submitterId);
-        validateTaskId(taskId);
-
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-
-        // 验证提交者必须是任务的provider
-        if (!submitterId.equals(task.getProviderId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-
-        // 验证任务状态必须是 IN_PROGRESS
-        if (task.getStatus() != TaskStatus.IN_PROGRESS) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        // 创建完成凭证
-        CompletionProof proof = new CompletionProof();
-        proof.setTaskId(taskId);
-        proof.setSubmitterId(submitterId);
-        proof.setDescription(request.getDescription());
+    public CompletionProof submitCompletionProof(Long user, Long id, SubmitCompletionRequest form,
+                                                List<MultipartFile> attachments) {
+        Task task = workflow.lock(id);
+        TaskFulfillment row = workflow.current(task);
+        TaskWorkflow.owner(user, row.getProviderId());
+        TaskWorkflow.require(row.getStatus() == FulfillmentStatus.IN_PROGRESS);
+        TaskWorkflow.validate(form.description != null && !form.description.isBlank()
+                && form.description.length() <= 1000
+                && attachments.size() <= 9, "完成说明需为 1 至 1000 字，图片最多 9 张");
+        var proof = new CompletionProof();
+        proof.setTaskId(id);
+        proof.setFulfillmentId(row.getId());
+        proof.setSubmitterId(user);
         proof.setSubmittedAt(LocalDateTime.now());
-
-        int affectedRows = completionProofMapper.insert(proof);
-        if (affectedRows != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to submit completion proof");
+        proof.setDescription(form.description);
+        TaskWorkflow.require(proofs.insert(proof) == 1);
+        for (int i = 0; i < attachments.size(); i++) {
+            var file = files.save(user, FilePurpose.COMPLETION_PROOF, attachments.get(i));
+            TaskWorkflow.require(images.insert(proof.getId(), file.getId(), i) == 1);
         }
-
-        for (int i = 0; i < files.size(); i++) {
-            Long fileId = fileService.save(submitterId, FilePurpose.COMPLETION_PROOF, files.get(i)).getId();
-            if (completionProofFileMapper.insert(proof.getId(), fileId, i) != 1) {
-                throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR,
-                        "Failed to save proof image reference");
-            }
-        }
-
-        // 更新任务状态为 PENDING_CONFIRMATION
-        LocalDateTime now = LocalDateTime.now();
-        int statusAffected = taskMapper.updateStatusById(taskId, TaskStatus.IN_PROGRESS,
-                TaskStatus.PENDING_CONFIRMATION, now);
-        if (statusAffected != 1) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        // 记录历史
-        taskHistoryService.recordHistory(
-                taskId,
-                TaskStatus.IN_PROGRESS,
-                TaskStatus.PENDING_CONFIRMATION,
-                submitterId,
-                TaskHistoryEventType.COMPLETION_PROOF_SUBMITTED, null);
-        notificationService.notifyTaskStatusChanged(
-                task,
-                TaskStatus.PENDING_CONFIRMATION,
-                submitterId,
-                "接单者已提交完成凭证，请及时查看并确认。");
-
-        proof.setSubmittedAt(now);
+        row.setStatus(FulfillmentStatus.PENDING_CONFIRMATION);
+        row.setSubmittedAt(proof.getSubmittedAt());
+        workflow.save(row, FulfillmentStatus.IN_PROGRESS);
+        workflow.record(task, row.getId(), FulfillmentStatus.IN_PROGRESS, row.getStatus(), user,
+                TaskHistoryEventType.PROOF_SUBMITTED, null);
+        workflow.notify(user, task.getRequesterId(), TaskHistoryEventType.PROOF_SUBMITTED, "完成凭证待确认",
+                RelatedType.FULFILLMENT, row.getId());
         return proof;
     }
 
     @Override
-    public FileContent readImage(Long userId, Long taskId, Long proofId, Long fileId) {
-        if (!completionProofFileMapper.canRead(taskId, proofId, fileId, userId)) {
+    public FileContent readImage(Long user, Long id, Long proofId, Long fileId) {
+        if (!images.canRead(id, proofId, fileId, user)) {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
-        return fileService.read(fileId);
+        return files.read(fileId);
     }
 
     @Override
-    public void confirmCompletion(Long requesterId, Long taskId) {
-        validateOperatorId(requesterId);
-        validateTaskId(taskId);
-
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-
-        // 验证操作者必须是requester
-        if (!requesterId.equals(task.getRequesterId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-
-        // 验证任务状态必须是 PENDING_CONFIRMATION
-        if (task.getStatus() != TaskStatus.PENDING_CONFIRMATION) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        // 更新任务状态为 COMPLETED
-        LocalDateTime now = LocalDateTime.now();
-        int affectedRows = taskMapper.updateStatusById(taskId, TaskStatus.PENDING_CONFIRMATION,
-                TaskStatus.COMPLETED, now);
-        if (affectedRows != 1) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        // 积分报酬结算
-        creditService.awardTaskReward(task);
-
-        // 记录历史
-        taskHistoryService.recordHistory(
-                taskId,
-                TaskStatus.PENDING_CONFIRMATION,
-                TaskStatus.COMPLETED,
-                requesterId,
-                TaskHistoryEventType.COMPLETION_CONFIRMED, null);
-        notificationService.notifyTaskStatusChanged(
-                task,
-                TaskStatus.COMPLETED,
-                requesterId,
-                "发布者已确认收到任务成果。");
+    public void confirmCompletion(Long user, Long id) {
+        Task task = workflow.lock(id);
+        TaskWorkflow.owner(user, task.getRequesterId());
+        var row = workflow.current(task);
+        TaskWorkflow.require(row.getStatus() == FulfillmentStatus.PENDING_CONFIRMATION);
+        outcome.finish(task, row, FulfillmentStatus.COMPLETED, true, user, TaskHistoryEventType.COMPLETION_CONFIRMED);
     }
 
     @Override
-    public void rejectCompletion(Long requesterId, Long taskId, String reason) {
-        validateOperatorId(requesterId);
-        validateTaskId(taskId);
-
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-
-        // 验证操作者必须是requester
-        if (!requesterId.equals(task.getRequesterId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-
-        // 验证任务状态必须是 PENDING_CONFIRMATION
-        if (task.getStatus() != TaskStatus.PENDING_CONFIRMATION) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        // 更新任务状态回到 IN_PROGRESS（可以重新提交）
-        LocalDateTime now = LocalDateTime.now();
-        int affectedRows = taskMapper.updateStatusById(taskId, TaskStatus.PENDING_CONFIRMATION,
-                TaskStatus.IN_PROGRESS, now);
-        if (affectedRows != 1) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        // 记录历史（包含驳回原因）
-        taskHistoryService.recordHistory(
-                taskId,
-                TaskStatus.PENDING_CONFIRMATION,
-                TaskStatus.IN_PROGRESS,
-                requesterId,
+    public void rejectCompletion(Long user, Long id, String reason) {
+        TaskWorkflow.validate(reason != null && !reason.isBlank() && reason.length() <= 300, "请填写 1 至 300 字驳回原因");
+        Task task = workflow.lock(id);
+        TaskWorkflow.owner(user, task.getRequesterId());
+        var row = workflow.current(task);
+        TaskWorkflow.require(row.getStatus() == FulfillmentStatus.PENDING_CONFIRMATION);
+        TaskWorkflow.require(proofs.rejectLatest(row.getId(), reason) == 1);
+        row.setStatus(FulfillmentStatus.IN_PROGRESS);
+        workflow.save(row, FulfillmentStatus.PENDING_CONFIRMATION);
+        workflow.record(task, row.getId(), FulfillmentStatus.PENDING_CONFIRMATION, row.getStatus(), user,
                 TaskHistoryEventType.COMPLETION_REJECTED, reason);
-        notificationService.notifyTaskStatusChanged(
-                task,
-                TaskStatus.IN_PROGRESS,
-                requesterId,
-                "完成凭证被驳回：" + reason);
+        workflow.notify(user, row.getProviderId(), TaskHistoryEventType.COMPLETION_REJECTED, "完成凭证被驳回",
+                RelatedType.FULFILLMENT, row.getId());
     }
 
     @Override
-    public void disputeCompletion(Long participantId, Long taskId, String reason) {
-        validateOperatorId(participantId);
-        validateTaskId(taskId);
-
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+    public TaskView withdrawFromTask(Long user, Long id, String reason) {
+        TaskWorkflow.validate(reason != null && !reason.isBlank() && reason.length() <= 300, "请填写 1 至 300 字退出原因");
+        Task task = workflow.lock(id);
+        var row = workflow.current(task);
+        TaskWorkflow.owner(user, row.getProviderId());
+        TaskWorkflow.require(row.getStatus() == FulfillmentStatus.IN_PROGRESS);
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        row.setStatus(FulfillmentStatus.WITHDRAWN);
+        row.setWithdrawReason(reason);
+        row.setClosedAt(now);
+        workflow.save(row, FulfillmentStatus.IN_PROGRESS);
+        boolean reopen = now.isBefore(task.getDeadline());
+        task.setStatus(reopen ? TaskStatus.OPEN : TaskStatus.CANCELLED);
+        task.setCurrentFulfillmentId(null);
+        workflow.save(task, TaskStatus.IN_PROGRESS);
+        if (!reopen && task.getRewardType() == RewardType.POINTS) {
+            escrow.refund(id);
         }
-
-        // 验证操作者必须是任务参与者（requester或provider）
-        boolean isRequester = participantId.equals(task.getRequesterId());
-        boolean isProvider = task.getProviderId() != null && participantId.equals(task.getProviderId());
-
-        if (!isRequester && !isProvider) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
+        if (now.isAfter(row.getAcceptedAt().plusMinutes(5))) {
+            credit.apply(user, task.getRequesterId(), CreditEvent.PROVIDER_LATE_WITHDRAW, row.getId());
         }
-
-        // 验证任务状态：只能在 IN_PROGRESS 或 PENDING_CONFIRMATION 时发起争议
-        TaskStatus fromStatus = task.getStatus();
-        if (fromStatus != TaskStatus.IN_PROGRESS && fromStatus != TaskStatus.PENDING_CONFIRMATION) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
+        var application = applications.selectByTaskIdAndApplicantId(id, user);
+        if (application != null && application.getStatus() == ApplicationStatus.ACCEPTED) {
+            TaskWorkflow.require(applications.updateStatusById(application.getId(), ApplicationStatus.ACCEPTED,
+                    ApplicationStatus.WITHDRAWN, now) == 1);
         }
-
-        // 更新任务状态为 DISPUTED
-        LocalDateTime now = LocalDateTime.now();
-        int affectedRows = taskMapper.updateStatusById(taskId, fromStatus, TaskStatus.DISPUTED, now);
-        if (affectedRows != 1) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        // 记录历史（包含争议原因）
-        taskHistoryService.recordHistory(
-                taskId,
-                fromStatus,
-                TaskStatus.DISPUTED,
-                participantId,
-                TaskHistoryEventType.DISPUTED, reason);
-        notificationService.notifyTaskStatusChanged(
-                task,
-                TaskStatus.DISPUTED,
-                participantId,
-                "任务参与者发起争议：" + reason);
-    }
-
-    private void validateSubmitterId(Long submitterId) {
-        if (submitterId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "submitterId must not be null");
-        }
-    }
-
-    private void validateTaskId(Long taskId) {
-        if (taskId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "taskId must not be null");
-        }
-    }
-
-    private void validateOperatorId(Long operatorId) {
-        if (operatorId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "operatorId must not be null");
-        }
+        workflow.record(task, row.getId(), FulfillmentStatus.IN_PROGRESS, row.getStatus(), user,
+                TaskHistoryEventType.PROVIDER_WITHDRAWN, reason);
+        workflow.notify(user, task.getRequesterId(), TaskHistoryEventType.PROVIDER_WITHDRAWN, "接单者已退出履约",
+                RelatedType.FULFILLMENT, row.getId());
+        var view = TaskView.from(task);
+        view.setRouteHint(null);
+        return view;
     }
 }

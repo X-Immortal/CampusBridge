@@ -2,6 +2,7 @@ package com.campusbridge.core.task.service;
 
 import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
 import com.campusbridge.core.task.entity.CompletionProof;
+import com.campusbridge.core.task.dto.view.TaskView;
 
 import com.campusbridge.core.file.dto.FileContent;
 import org.springframework.web.multipart.MultipartFile;
@@ -37,11 +38,5 @@ public interface CompletionService {
      */
     void rejectCompletion(Long requesterId, Long taskId, String reason);
 
-    /**
-     * 发起争议（任何一方）
-     * @param participantId 参与者ID（requester或provider）
-     * @param taskId 任务ID
-     * @param reason 争议原因（必填）
-     */
-    void disputeCompletion(Long participantId, Long taskId, String reason);
+    TaskView withdrawFromTask(Long providerId, Long taskId, String reason);
 }

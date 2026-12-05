@@ -45,7 +45,6 @@ class HomeControllerTest {
         task.setRequesterId(4L);
         task.setTitle("代取快递");
         task.setDeliveryLocation("5号宿舍楼");
-        task.setSensitiveReason("不应公开的审核信息");
         task.setRouteHint("不应公开的内部路线信息");
 
         when(postMapper.selectHotPosts(8)).thenReturn(List.of(post));

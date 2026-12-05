@@ -8,20 +8,22 @@ import com.campusbridge.core.task.service.GuestTaskMasker;
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.request.CompletionReasonRequest;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
+import com.campusbridge.core.task.dto.request.ResendTaskRequest;
 import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
 import com.campusbridge.core.task.dto.request.TaskReasonRequest;
-import com.campusbridge.core.task.dto.request.TaskStatusTransitionRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.task.dto.view.TaskDetailView;
 import com.campusbridge.core.task.dto.view.TaskPageView;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.entity.CompletionProof;
+import com.campusbridge.core.task.entity.TaskFulfillment;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.service.CompletionService;
 import com.campusbridge.core.task.service.TaskDetailService;
+import com.campusbridge.core.task.service.TaskApplicationService;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -53,6 +55,13 @@ public class TaskController {
     private final TaskService taskService;
     private final TaskDetailService taskDetailService;
     private final CompletionService completionService;
+    private final TaskApplicationService matching;
+
+    @PostMapping("/{taskId}/accept")
+    public ApiResponse<TaskFulfillment> acceptDirect(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long taskId) {
+        return ApiResponse.success(matching.acceptDirect(principal.getUserId(), taskId));
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -70,6 +79,13 @@ public class TaskController {
             @Valid @RequestBody SaveTaskDraftRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(taskService.saveDraft(currentUserId, request));
+    }
+
+    @PostMapping("/{taskId}/publish")
+    public ApiResponse<TaskView> publishDraft(@AuthenticationPrincipal UserPrincipal principal,
+                                              @PathVariable Long taskId,
+                                              @Valid @RequestBody CreateTaskRequest request) {
+        return ApiResponse.success(taskService.publishDraft(principal.getUserId(), taskId, request));
     }
 
     @PutMapping("/{taskId}/draft")
@@ -138,12 +154,12 @@ public class TaskController {
 
     @DeleteMapping("/{taskId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ApiResponse<TaskView> cancelTask(
+    public void cancelTask(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
             @Size(max = 300, message = "reason is too long") @RequestParam(required = false) String reason) {
         Long currentUserId = principal.getUserId();
-        return ApiResponse.success(taskService.cancelTask(currentUserId, taskId, reason));
+        taskService.cancelTask(currentUserId, taskId, reason);
     }
 
     @PostMapping("/{taskId}/provider-withdrawal")
@@ -153,35 +169,25 @@ public class TaskController {
             @Valid @RequestBody TaskReasonRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(
-                taskService.withdrawFromTask(currentUserId, taskId, request.reason()));
+                completionService.withdrawFromTask(currentUserId, taskId, request.reason()));
     }
 
     @DeleteMapping("/{taskId}/draft")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ApiResponse<Void> deleteDraft(
+    public void deleteDraft(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId) {
         Long currentUserId = principal.getUserId();
         taskService.deleteDraft(currentUserId, taskId);
-        return ApiResponse.success();
     }
 
     @PostMapping("/{taskId}/resend")
     public ApiResponse<TaskView> resendTask(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
-            @Valid @RequestBody CreateTaskRequest request) {
+            @Valid @RequestBody(required = false) ResendTaskRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(taskService.resendTask(currentUserId, taskId, request));
-    }
-
-    @PostMapping("/{taskId}/status-transitions")
-    public ApiResponse<TaskView> transitionTaskStatus(
-            @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
-            @Valid @RequestBody TaskStatusTransitionRequest request) {
-        Long currentUserId = principal.getUserId();
-        return ApiResponse.success(taskService.transitionTaskStatus(currentUserId, taskId, request));
     }
 
     @PostMapping(value = "/{taskId}/completion", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -232,14 +238,4 @@ public class TaskController {
         return ApiResponse.success();
     }
 
-    @PostMapping("/{taskId}/completion/dispute")
-    public ApiResponse<Void> disputeCompletion(
-            @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
-            @Valid @RequestBody CompletionReasonRequest request) {
-        Long currentUserId = principal.getUserId();
-        String reason = request.reason();
-        completionService.disputeCompletion(currentUserId, taskId, reason);
-        return ApiResponse.success();
-    }
 }

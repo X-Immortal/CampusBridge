@@ -2,19 +2,14 @@ package com.campusbridge.core.task.service;
 
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
+import com.campusbridge.core.task.dto.request.ResendTaskRequest;
 import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
-import com.campusbridge.core.task.dto.request.TaskStatusTransitionRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.task.dto.view.TaskPageView;
 import com.campusbridge.core.task.dto.view.TaskView;
 
 public interface TaskService {
     TaskView createTask(Long requesterId, CreateTaskRequest request);
-
-    TaskView transitionTaskStatus(
-            Long operatorId,
-            Long taskId,
-            TaskStatusTransitionRequest request);
 
     TaskPageView listTasks(TaskQuery query);
 
@@ -28,7 +23,7 @@ public interface TaskService {
 
     TaskView cancelTask(Long operatorId, Long taskId, String reason);
 
-    TaskView withdrawFromTask(Long providerId, Long taskId, String reason);
+    TaskView publishDraft(Long userId, Long taskId, CreateTaskRequest request);
 
     void deleteDraft(Long operatorId, Long taskId);
 
@@ -36,5 +31,5 @@ public interface TaskService {
 
     TaskView updateDraft(Long operatorId, Long taskId, SaveTaskDraftRequest request);
 
-    TaskView resendTask(Long operatorId, Long taskId, CreateTaskRequest request);
+    TaskView resendTask(Long operatorId, Long taskId, ResendTaskRequest request);
 }

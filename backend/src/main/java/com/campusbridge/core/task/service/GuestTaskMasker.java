@@ -23,7 +23,6 @@ public final class GuestTaskMasker {
         task.setProviderId(null);
         task.setProviderName(null);
         task.setRouteHint(null);
-        task.setSensitiveReason(null);
         return task;
     }
 }

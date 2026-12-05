@@ -13,15 +13,14 @@ import java.time.LocalDateTime;
 public class TaskApplicationCandidateView {
     private Long applicationId;
     private Long applicantId;
-    private String username;
     private String nickname;
     private String avatarUrl;
     private String bio;
     private String campus;
     private String college;
     private Boolean verified;
-    private Integer creditLevel;
-    private Integer points;
+    private String creditLevel;
+    private Integer creditScore;
     private String message;
     private ApplicationStatus status;
     private LocalDateTime createdAt;

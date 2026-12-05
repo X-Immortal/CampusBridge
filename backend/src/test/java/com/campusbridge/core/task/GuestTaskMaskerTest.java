@@ -21,7 +21,6 @@ class GuestTaskMaskerTest {
         assertThat(masked.getProviderId()).isNull();
         assertThat(masked.getProviderName()).isNull();
         assertThat(masked.getRouteHint()).isNull();
-        assertThat(masked.getSensitiveReason()).isNull();
     }
 
     @Test
@@ -34,7 +33,6 @@ class GuestTaskMaskerTest {
         assertThat(result.getProviderId()).isEqualTo(999L);
         assertThat(result.getProviderName()).isEqualTo("已选帮助者");
         assertThat(result.getRouteHint()).isEqualTo("走西门");
-        assertThat(result.getSensitiveReason()).isEqualTo("仅站内沟通");
     }
 
     @Test
@@ -57,7 +55,6 @@ class GuestTaskMaskerTest {
         task.setProviderId(999L);
         task.setProviderName("已选帮助者");
         task.setRouteHint("走西门");
-        task.setSensitiveReason("仅站内沟通");
         task.setTitle("帮取快递");
         task.setStatus(TaskStatus.OPEN);
         return task;

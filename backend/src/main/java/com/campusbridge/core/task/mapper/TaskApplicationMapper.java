@@ -15,6 +15,12 @@ import java.util.List;
 @Mapper
 public interface TaskApplicationMapper extends BaseMapper<TaskApplication> {
 
+    @org.apache.ibatis.annotations.Update("""
+            UPDATE task_applications SET status='PENDING',message=#{message},created_at=#{now},handled_at=NULL
+            WHERE id=#{id} AND status=#{previous}
+            """)
+    int resubmit(long id, ApplicationStatus previous, String message, LocalDateTime now);
+
     default TaskApplication selectByTaskIdAndApplicantId(
             Long taskId,
             Long applicantId) {

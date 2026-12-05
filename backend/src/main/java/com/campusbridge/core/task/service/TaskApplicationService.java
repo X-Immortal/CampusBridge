@@ -4,10 +4,13 @@ import com.campusbridge.core.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
 import com.campusbridge.core.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.core.task.entity.TaskApplication;
+import com.campusbridge.core.task.entity.TaskFulfillment;
 
 import java.util.List;
 
 public interface TaskApplicationService {
+    TaskFulfillment acceptDirect(long user, long id);
+
     TaskApplication createApplication(
             Long applicantId,
             Long taskId,

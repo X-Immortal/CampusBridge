@@ -159,7 +159,15 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("INSERT INTO completion_proof_files(proof_id,file_id,sort_order) VALUES(?,?,0)", proof, file);
         String path = "/api/v1/tasks/" + taskId;
         String image = "/completion/" + proof + "/images/" + file;
+        long dispute = jdbc.queryForObject("SELECT id FROM task_disputes WHERE fulfillment_id=?", Long.class, attempt);
+        long evidence = files.save(provider, FilePurpose.DISPUTE_EVIDENCE,
+                new MockMultipartFile("files", "evidence.png", "image/png", png)).getId();
+        jdbc.update("INSERT INTO task_dispute_files(dispute_id,uploader_id,file_id,note) VALUES(?,?,?,'delivery')",
+                dispute, provider, evidence);
+        String disputeImage = "/api/v1/disputes/" + dispute + "/images/" + evidence;
         for (long reader : new long[]{owner, provider, handler}) {
+            mvc.perform(get(disputeImage).header("Authorization", bearer(reader)))
+                    .andExpect(status().isOk()).andExpect(content().bytes(png));
             mvc.perform(get(path + image).header("Authorization", bearer(reader)))
                     .andExpect(status().isOk()).andExpect(content().bytes(png));
             mvc.perform(get(path + "/reviews").header("Authorization", bearer(reader)))
@@ -168,6 +176,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get(path).header("Authorization", bearer(handler)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.task.routeHint").value("private"))
                 .andExpect(jsonPath("$.data.attachments[0].fileUrl").value(path + image));
+        mvc.perform(get(disputeImage).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + image).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + "/reviews").header("Authorization", bearer(otherAdmin)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());

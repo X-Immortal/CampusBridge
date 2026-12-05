@@ -50,11 +50,11 @@ class TaskControllerGuestListTest {
         task.setProviderId(2L);
         task.setProviderName("Provider");
         task.setRouteHint("Internal route");
-        task.setSensitiveReason("Private reason");
         when(tasks.listTasks(any(TaskQuery.class)))
                 .thenReturn(new TaskPageView(List.of(task), 1, 1, 20));
         mvc = MockMvcBuilders.standaloneSetup(new TaskController(
-                tasks, mock(TaskDetailService.class), mock(CompletionService.class)))
+                tasks, mock(TaskDetailService.class), mock(CompletionService.class),
+                mock(com.campusbridge.core.task.service.TaskApplicationService.class)))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }
 

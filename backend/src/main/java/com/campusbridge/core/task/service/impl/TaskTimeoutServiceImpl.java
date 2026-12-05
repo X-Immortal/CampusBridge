@@ -1,178 +1,113 @@
 package com.campusbridge.core.task.service.impl;
 
-import com.campusbridge.core.task.entity.Task;
-import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.common.spi.RelatedType;
+import com.campusbridge.core.payment.service.EscrowService;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
+import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskHistoryEventType;
-import com.campusbridge.core.task.mapper.TaskMapper;
-import com.campusbridge.core.credit.service.CreditService;
-import com.campusbridge.core.task.service.TaskNotificationService;
-import com.campusbridge.core.task.service.TaskHistoryService;
+import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.task.mapper.TaskWorkflowMapper;
+import com.campusbridge.core.task.service.FulfillmentOutcome;
 import com.campusbridge.core.task.service.TaskTimeoutService;
-import org.springframework.beans.factory.annotation.Value;
+import com.campusbridge.core.task.service.TaskWorkflow;
+import java.time.LocalDateTime;
+import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
 @Service
+@Slf4j
 public class TaskTimeoutServiceImpl implements TaskTimeoutService {
-    private final TaskMapper taskMapper;
-    private final TaskHistoryService taskHistoryService;
-    private final TaskNotificationService notificationService;
-    private final CreditService creditService;
-    private final TransactionTemplate transactions;
-    private final int scanLimit;
-    private final int confirmationReminderHours;
-    private final int transitionGraceHours;
+    private final TaskWorkflow workflow;
+    private final TaskWorkflowMapper queries;
+    private final EscrowService escrow;
+    private final FulfillmentOutcome outcome;
+    private final TransactionTemplate single;
 
-    public TaskTimeoutServiceImpl(
-            TaskMapper taskMapper,
-            TaskHistoryService taskHistoryService,
-            TaskNotificationService notificationService,
-            CreditService creditService,
-            PlatformTransactionManager transactionManager,
-            @Value("${task.timeout.scan-limit:100}") int scanLimit,
-            @Value("${task.timeout.confirmation-reminder-hours:24}") int confirmationReminderHours,
-            @Value("${task.timeout.transition-grace-hours:24}") int transitionGraceHours) {
-        this.taskMapper = taskMapper;
-        this.taskHistoryService = taskHistoryService;
-        this.notificationService = notificationService;
-        this.creditService = creditService;
-        this.transactions = new TransactionTemplate(transactionManager);
-        this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        this.scanLimit = scanLimit;
-        this.confirmationReminderHours = confirmationReminderHours;
-        this.transitionGraceHours = transitionGraceHours;
+    public TaskTimeoutServiceImpl(TaskWorkflow workflow, TaskWorkflowMapper queries, EscrowService escrow,
+                                  FulfillmentOutcome outcome, PlatformTransactionManager manager) {
+        this.workflow = workflow;
+        this.queries = queries;
+        this.escrow = escrow;
+        this.outcome = outcome;
+        single = new TransactionTemplate(manager);
+        single.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    @Scheduled(
-            fixedDelayString = "${task.timeout.scan-fixed-delay-ms:600000}",
+    @Scheduled(fixedDelayString = "${task.timeout.scan-delay-ms:60000}",
             initialDelayString = "${task.timeout.scan-initial-delay-ms:60000}")
-    public void scheduledProcessTimeouts() {
+    public void scan() {
         processTimeouts(LocalDateTime.now());
     }
 
     @Override
     public int processTimeouts(LocalDateTime now) {
-        return processUnacceptedTimeouts(now) + processConfirmationTimeouts(now);
+        long cursor = 0;
+        int count = 0;
+        List<Long> ids;
+        do {
+            ids = queries.due(cursor, now, now.minusHours(24));
+            for (long id : ids) {
+                cursor = id;
+                try {
+                    if (Boolean.TRUE.equals(single.execute(tx -> process(id, now)))) {
+                        count++;
+                    }
+                } catch (RuntimeException ex) {
+                    log.error("任务超时处理失败 taskId={}", id, ex);
+                }
+            }
+        } while (ids.size() == 100);
+        return count;
     }
 
-    private int processUnacceptedTimeouts(LocalDateTime now) {
-        int processed = 0;
-        List<Task> overdueTasks = taskMapper.selectOpenTasksNeedingTimeoutReminder(
-                now, TaskHistoryEventType.OPEN_TIMEOUT_REMINDER, scanLimit);
-        for (Task candidate : overdueTasks) {
-            processed += transactions.execute(transaction -> remindUnacceptedTask(candidate.getId(), now));
+    private boolean process(long id, LocalDateTime now) {
+        var task = workflow.lock(id);
+        if (task.getStatus() == TaskStatus.OPEN && !task.getDeadline().isAfter(now)) {
+            var event = TaskHistoryEventType.OPEN_TIMEOUT_REMINDER;
+            var last = queries.reminder(id, null, event);
+            if (last == null) {
+                workflow.record(task, null, TaskStatus.OPEN, TaskStatus.OPEN, null, event, null);
+                workflow.notify(null, task.getRequesterId(), event, "任务已到招募截止时间", RelatedType.TASK, id);
+            } else if (!last.plusHours(24).isAfter(now)) {
+                task.setStatus(TaskStatus.CANCELLED);
+                workflow.save(task, TaskStatus.OPEN);
+                if (task.getRewardType() == RewardType.POINTS) {
+                    escrow.refund(id);
+                }
+                workflow.record(task, null, TaskStatus.OPEN, task.getStatus(), null,
+                        TaskHistoryEventType.OPEN_TIMEOUT_CANCELLED, null);
+                workflow.notify(null, task.getRequesterId(), TaskHistoryEventType.OPEN_TIMEOUT_CANCELLED,
+                        "任务招募超时已取消", RelatedType.TASK, id);
+            } else {
+                return false;
+            }
+            return true;
         }
-
-        LocalDateTime reminderCreatedBefore = now.minusHours(transitionGraceHours);
-        List<Task> tasksToCancel = taskMapper.selectTasksReadyForTimeoutTransition(
-                TaskStatus.OPEN, TaskHistoryEventType.OPEN_TIMEOUT_REMINDER, reminderCreatedBefore, scanLimit);
-        for (Task candidate : tasksToCancel) {
-            processed += transactions.execute(transaction -> cancelUnacceptedTask(candidate.getId(),
-                    reminderCreatedBefore));
+        if (task.getStatus() != TaskStatus.IN_PROGRESS) {
+            return false;
         }
-        return processed;
-    }
-
-    private int processConfirmationTimeouts(LocalDateTime now) {
-        int processed = 0;
-        LocalDateTime confirmationBefore = now.minusHours(confirmationReminderHours);
-        List<Task> unconfirmedTasks = taskMapper.selectUnconfirmedTasksNeedingTimeoutReminder(
-                confirmationBefore, TaskHistoryEventType.CONFIRMATION_TIMEOUT_REMINDER, scanLimit);
-        for (Task candidate : unconfirmedTasks) {
-            processed += transactions.execute(transaction -> remindUnconfirmedTask(candidate.getId(),
-                    confirmationBefore));
+        var row = workflow.current(task);
+        if (row.getStatus() != FulfillmentStatus.PENDING_CONFIRMATION
+                || row.getSubmittedAt().plusHours(24).isAfter(now)) {
+            return false;
         }
-
-        LocalDateTime reminderCreatedBefore = now.minusHours(transitionGraceHours);
-        List<Task> tasksToComplete = taskMapper.selectTasksReadyForTimeoutTransition(
-                TaskStatus.PENDING_CONFIRMATION, TaskHistoryEventType.CONFIRMATION_TIMEOUT_REMINDER,
-                reminderCreatedBefore, scanLimit);
-        for (Task candidate : tasksToComplete) {
-            processed += transactions.execute(transaction -> completeUnconfirmedTask(candidate.getId(),
-                    reminderCreatedBefore));
+        var event = TaskHistoryEventType.CONFIRMATION_TIMEOUT_REMINDER;
+        var last = queries.reminder(id, row.getId(), event);
+        if (last == null) {
+            workflow.record(task, row.getId(), row.getStatus(), row.getStatus(), null, event, null);
+            workflow.notify(null, task.getRequesterId(), event, "完成凭证已等待确认 24 小时",
+                    RelatedType.FULFILLMENT, row.getId());
+        } else if (!last.plusHours(24).isAfter(now)) {
+            outcome.finish(task, row, FulfillmentStatus.COMPLETED, true, null,
+                    TaskHistoryEventType.CONFIRMATION_TIMEOUT_COMPLETED);
+        } else {
+            return false;
         }
-        return processed;
-    }
-
-    private int remindUnacceptedTask(Long taskId, LocalDateTime now) {
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null || task.getStatus() != TaskStatus.OPEN
-                || task.getDeadline() == null || task.getDeadline().isAfter(now)
-                || taskHistoryService.hasReminder(
-                        taskId, TaskHistoryEventType.OPEN_TIMEOUT_REMINDER, task.getUpdatedAt(), null)) {
-            return 0;
-        }
-
-        taskHistoryService.recordHistory(taskId, TaskStatus.OPEN, TaskStatus.OPEN, null,
-                TaskHistoryEventType.OPEN_TIMEOUT_REMINDER, null);
-        notificationService.notifyOpenTaskTimeoutReminder(task);
-        return 1;
-    }
-
-    private int cancelUnacceptedTask(Long taskId, LocalDateTime reminderCreatedBefore) {
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null || task.getStatus() != TaskStatus.OPEN
-                || !taskHistoryService.hasReminder(
-                        taskId, TaskHistoryEventType.OPEN_TIMEOUT_REMINDER, task.getUpdatedAt(),
-                                reminderCreatedBefore)) {
-            return 0;
-        }
-
-        LocalDateTime updatedAt = LocalDateTime.now();
-        if (taskMapper.updateStatusById(taskId, TaskStatus.OPEN, TaskStatus.CANCELLED, updatedAt) != 1) {
-            return 0;
-        }
-        String reason = "Task timed out before a helper was accepted.";
-        taskHistoryService.recordHistory(taskId, TaskStatus.OPEN, TaskStatus.CANCELLED, null,
-                TaskHistoryEventType.OPEN_TIMEOUT_CANCELLED, reason);
-        task.setStatus(TaskStatus.CANCELLED);
-        task.setUpdatedAt(updatedAt);
-        notificationService.notifyTaskStatusChanged(task, TaskStatus.CANCELLED, null, reason);
-        return 1;
-    }
-
-    private int remindUnconfirmedTask(Long taskId, LocalDateTime confirmationBefore) {
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null || task.getStatus() != TaskStatus.PENDING_CONFIRMATION
-                || task.getUpdatedAt() == null || task.getUpdatedAt().isAfter(confirmationBefore)
-                || taskHistoryService.hasReminder(
-                        taskId, TaskHistoryEventType.CONFIRMATION_TIMEOUT_REMINDER, task.getUpdatedAt(), null)) {
-            return 0;
-        }
-
-        taskHistoryService.recordHistory(taskId, TaskStatus.PENDING_CONFIRMATION, TaskStatus.PENDING_CONFIRMATION, null,
-                TaskHistoryEventType.CONFIRMATION_TIMEOUT_REMINDER, null);
-        notificationService.notifyTaskConfirmationReminder(task);
-        return 1;
-    }
-
-    private int completeUnconfirmedTask(Long taskId, LocalDateTime reminderCreatedBefore) {
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null || task.getStatus() != TaskStatus.PENDING_CONFIRMATION
-                || !taskHistoryService.hasReminder(
-                        taskId, TaskHistoryEventType.CONFIRMATION_TIMEOUT_REMINDER,
-                        task.getUpdatedAt(), reminderCreatedBefore)) {
-            return 0;
-        }
-
-        LocalDateTime updatedAt = LocalDateTime.now();
-        if (taskMapper.updateStatusById(
-                taskId, TaskStatus.PENDING_CONFIRMATION, TaskStatus.COMPLETED, updatedAt) != 1) {
-            return 0;
-        }
-        creditService.awardTaskReward(task);
-        String reason = "Requester did not confirm before timeout.";
-        taskHistoryService.recordHistory(taskId, TaskStatus.PENDING_CONFIRMATION, TaskStatus.COMPLETED, null,
-                TaskHistoryEventType.CONFIRMATION_TIMEOUT_COMPLETED, reason);
-        task.setStatus(TaskStatus.COMPLETED);
-        task.setUpdatedAt(updatedAt);
-        notificationService.notifyTaskStatusChanged(task, TaskStatus.COMPLETED, null, reason);
-        return 1;
+        return true;
     }
 }

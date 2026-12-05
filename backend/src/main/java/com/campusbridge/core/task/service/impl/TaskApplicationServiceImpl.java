@@ -2,309 +2,161 @@ package com.campusbridge.core.task.service.impl;
 
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
 import com.campusbridge.core.task.dto.view.TaskApplicationCandidateView;
-import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskApplication;
-import com.campusbridge.core.account.entity.User;
-import com.campusbridge.core.credit.entity.UserCredit;
-import com.campusbridge.core.account.entity.UserProfile;
+import com.campusbridge.core.task.entity.TaskFulfillment;
 import com.campusbridge.core.task.enums.ApplicationStatus;
-import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
+import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.TaskHistoryEventType;
-import com.campusbridge.core.account.enums.VerificationStatus;
-import com.campusbridge.core.account.mapper.CampusVerificationMapper;
+import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.mapper.TaskApplicationMapper;
+import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
-import com.campusbridge.core.credit.mapper.UserCreditMapper;
-import com.campusbridge.core.account.mapper.UserMapper;
-import com.campusbridge.core.account.mapper.UserProfileMapper;
-import com.campusbridge.core.task.service.TaskNotificationService;
+import com.campusbridge.core.task.mapper.TaskWorkflowMapper;
 import com.campusbridge.core.task.service.TaskApplicationService;
-import com.campusbridge.core.task.service.TaskHistoryService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
+import com.campusbridge.core.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
-@Transactional
 @Service
 @RequiredArgsConstructor
+@Transactional(isolation = Isolation.READ_COMMITTED)
 public class TaskApplicationServiceImpl implements TaskApplicationService {
-
-
-    private final TaskApplicationMapper taskApplicationMapper;
-    private final TaskMapper taskMapper;
-    private final UserMapper userMapper;
-    private final UserProfileMapper userProfileMapper;
-    private final UserCreditMapper userCreditMapper;
-    private final CampusVerificationMapper campusVerificationMapper;
-    private final TaskHistoryService taskHistoryService;
-    private final TaskNotificationService notificationService;
+    private final TaskWorkflow workflow;
+    private final TaskWorkflowMapper queries;
+    private final TaskApplicationMapper applications;
+    private final TaskFulfillmentMapper fulfillments;
+    private final TaskMapper tasks;
 
     @Override
-    public TaskApplication createApplication(
-            Long applicantId,
-            Long taskId,
-            CreateTaskApplicationRequest request) {
-        validateApplicationIds(applicantId, taskId);
+    public TaskFulfillment acceptDirect(long user, long id) {
+        Task task = recruiting(id, MatchingMode.DIRECT_ACCEPT);
+        return accept(task, user, user, TaskHistoryEventType.DIRECT_ACCEPTED);
+    }
 
-        Task task = requireTaskForUpdate(taskId);
-        if (task.getStatus() != TaskStatus.OPEN) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
+    @Override
+    public TaskApplication createApplication(Long user, Long id, CreateTaskApplicationRequest form) {
+        Task task = recruiting(id, MatchingMode.APPLICATION);
+        eligible(task, user);
+        TaskApplication row = applications.selectByTaskIdAndApplicantId(id, user);
+        boolean fresh = row == null;
+        ApplicationStatus previous = fresh ? null : row.getStatus();
+        if (fresh) {
+            row = new TaskApplication();
+            row.setTaskId(id);
+            row.setApplicantId(user);
+        } else {
+            TaskWorkflow.require(previous == ApplicationStatus.WITHDRAWN || previous == ApplicationStatus.REJECTED);
         }
-        if (applicantId.equals(task.getRequesterId())) {
-            throw new BusinessException(
-                    ErrorCode.TASK_003_PERMISSION_DENIED,
-                    "Task requester cannot apply to own task");
+        row.setMessage(form.message);
+        row.setStatus(ApplicationStatus.PENDING);
+        row.setCreatedAt(LocalDateTime.now());
+        row.setHandledAt(null);
+        if (fresh) {
+            TaskWorkflow.require(applications.insert(row) == 1);
+        } else {
+            TaskWorkflow.require(applications.resubmit(row.getId(), previous, row.getMessage(),
+                    row.getCreatedAt()) == 1);
         }
-        TaskApplication existingApplication =
-                taskApplicationMapper.selectByTaskIdAndApplicantId(taskId, applicantId);
-        if (existingApplication != null && existingApplication.getStatus() != ApplicationStatus.WITHDRAWN) {
-            throw new BusinessException(ErrorCode.TASK_007_ALREADY_APPLIED);
-        }
+        workflow.notify(user, task.getRequesterId(), "APPLICATION_CREATED", "收到新的任务申请", RelatedType.TASK, id);
+        return row;
+    }
 
-        if (existingApplication != null) {
-            existingApplication.setMessage(request.getMessage());
-            existingApplication.setStatus(ApplicationStatus.PENDING);
-            existingApplication.setCreatedAt(LocalDateTime.now());
-            existingApplication.setHandledAt(null);
-            if (taskApplicationMapper.updateById(existingApplication) != 1) {
-                throw new BusinessException(
-                        ErrorCode.COMMON_999_INTERNAL_ERROR,
-                        "Failed to reactivate task application");
+    @Override
+    public TaskApplication acceptApplication(Long owner, Long id, Long applicationId) {
+        Task task = recruiting(id, MatchingMode.APPLICATION);
+        TaskWorkflow.owner(owner, task.getRequesterId());
+        TaskApplication row = application(applicationId);
+        TaskWorkflow.require(id.equals(row.getTaskId()) && row.getStatus() == ApplicationStatus.PENDING);
+        accept(task, row.getApplicantId(), owner, TaskHistoryEventType.APPLICATION_ACCEPTED);
+        for (var contender : applications.selectByTaskId(id)) {
+            if (contender.getStatus() != ApplicationStatus.PENDING) {
+                continue;
             }
-            notificationService.notifyTaskApplicationCreated(
-                    task,
-                    existingApplication,
-                    applicantId);
-            return existingApplication;
-        }
-
-        TaskApplication application = new TaskApplication();
-        application.setTaskId(taskId);
-        application.setApplicantId(applicantId);
-        application.setMessage(request.getMessage());
-        application.setStatus(ApplicationStatus.PENDING);
-        application.setCreatedAt(LocalDateTime.now());
-        application.setHandledAt(null);
-
-        try {
-            int affectedRows = taskApplicationMapper.insert(application);
-            if (affectedRows != 1) {
-                throw new BusinessException(
-                        ErrorCode.COMMON_999_INTERNAL_ERROR,
-                        "Failed to create task application");
+            boolean selected = contender.getId().equals(applicationId);
+            ApplicationStatus next = selected ? ApplicationStatus.ACCEPTED : ApplicationStatus.REJECTED;
+            TaskWorkflow.require(applications.updateStatusById(contender.getId(), ApplicationStatus.PENDING,
+                    next, LocalDateTime.now()) == 1);
+            if (!selected) {
+                workflow.notify(owner, contender.getApplicantId(), "APPLICATION_REJECTED", "本次申请未被选中",
+                        RelatedType.TASK, id);
             }
-        } catch (DuplicateKeyException ex) {
-            throw new BusinessException(ErrorCode.TASK_007_ALREADY_APPLIED);
         }
-        notificationService.notifyTaskApplicationCreated(task, application, applicantId);
-        return application;
+        return applications.selectById(applicationId);
     }
 
     @Override
-    public List<TaskApplicationCandidateView> listApplications(
-            Long requesterId,
-            Long taskId) {
-        Task task = requireTask(taskId);
-        requireRequester(task, requesterId);
+    public TaskApplication withdrawApplication(Long user, Long applicationId) {
+        TaskApplication row = application(applicationId);
+        workflow.lock(row.getTaskId());
+        TaskWorkflow.owner(user, row.getApplicantId());
+        TaskWorkflow.require(applications.updateStatusById(applicationId, ApplicationStatus.PENDING,
+                ApplicationStatus.WITHDRAWN, LocalDateTime.now()) == 1);
+        return applications.selectById(applicationId);
+    }
 
-        return taskApplicationMapper.selectByTaskId(taskId)
-                .stream()
-                .map(this::toCandidateView)
+    @Override
+    public List<MyTaskApplicationView> listMyApplications(Long user) {
+        return applications.selectByApplicantId(user).stream().map(application -> new MyTaskApplicationView(application,
+                tasks.selectVisibleDetail(application.getTaskId(), user))).filter(view -> view.getTask() != null)
                 .toList();
     }
 
     @Override
-    public List<MyTaskApplicationView> listMyApplications(Long applicantId) {
-        if (applicantId == null) {
-            throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
-        }
-
-        return taskApplicationMapper.selectByApplicantId(applicantId)
-                .stream()
-                .map(application -> new MyTaskApplicationView(
-                        application,
-                        taskMapper.selectVisibleDetail(application.getTaskId(), applicantId)))
-                .filter(view -> view.getTask() != null)
-                .toList();
-    }
-
-    @Override
-    public TaskApplication withdrawApplication(Long applicantId, Long applicationId) {
-        if (applicantId == null || applicationId == null) {
-            throwValidation("applicantId and applicationId are required");
-        }
-
-        TaskApplication application = taskApplicationMapper.selectById(applicationId);
-        if (application == null) {
-            throw new BusinessException(ErrorCode.TASK_004_APPLICATION_NOT_FOUND);
-        }
-        if (!applicantId.equals(application.getApplicantId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-        if (application.getStatus() != ApplicationStatus.PENDING) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_003_CONFLICT,
-                    "Only pending application can be withdrawn");
-        }
-
-        Task task = requireTask(application.getTaskId());
-
-        LocalDateTime handledAt = LocalDateTime.now();
-        int affectedRows = taskApplicationMapper.updateStatusById(
-                applicationId,
-                ApplicationStatus.PENDING,
-                ApplicationStatus.WITHDRAWN,
-                handledAt);
-        if (affectedRows != 1) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_003_CONFLICT,
-                    "Application status changed before withdrawal");
-        }
-
-        application.setStatus(ApplicationStatus.WITHDRAWN);
-        application.setHandledAt(handledAt);
-        notificationService.notifyTaskApplicationWithdrawn(task, application, applicantId);
-        return application;
-    }
-
-    @Override
-    public TaskApplication acceptApplication(
-            Long requesterId,
-            Long taskId,
-            Long applicationId) {
-        if (requesterId == null || taskId == null || applicationId == null) {
-            throwValidation("requesterId, taskId and applicationId are required");
-        }
-
-        Task task = requireTaskForUpdate(taskId);
-        requireRequester(task, requesterId);
-
-        TaskApplication application = taskApplicationMapper.selectById(applicationId);
-        if (application == null || !taskId.equals(application.getTaskId())) {
-            throw new BusinessException(ErrorCode.TASK_004_APPLICATION_NOT_FOUND);
-        }
-        if (application.getStatus() != ApplicationStatus.PENDING) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_003_CONFLICT,
-                    "Only pending application can be accepted");
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-        int taskUpdated = taskMapper.acceptProviderById(
-                taskId,
-                requesterId,
-                application.getApplicantId(),
-                now);
-        if (taskUpdated != 1) {
-            throw new BusinessException(ErrorCode.TASK_008_ALREADY_ACCEPTED);
-        }
-
-        int applicationUpdated = taskApplicationMapper.updateStatusById(
-                applicationId,
-                ApplicationStatus.PENDING,
-                ApplicationStatus.ACCEPTED,
-                now);
-        if (applicationUpdated != 1) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_003_CONFLICT,
-                    "Failed to accept pending application");
-        }
-
-        List<TaskApplication> rejectedApplications = taskApplicationMapper.selectByTaskId(taskId)
-                .stream()
-                .filter(item -> item.getStatus() == ApplicationStatus.PENDING)
-                .filter(item -> !applicationId.equals(item.getId()))
-                .toList();
-        taskApplicationMapper.rejectOtherPendingByTaskId(taskId, applicationId, now);
-        taskHistoryService.recordHistory(
-                taskId,
-                TaskStatus.OPEN,
-                TaskStatus.ACCEPTED,
-                requesterId,
-                TaskHistoryEventType.APPLICATION_ACCEPTED, null);
-
-        application.setStatus(ApplicationStatus.ACCEPTED);
-        application.setHandledAt(now);
-        notificationService.notifyTaskApplicationAccepted(task, application, requesterId);
-        rejectedApplications.forEach(rejected ->
-                notificationService.notifyTaskApplicationRejected(task, rejected, requesterId));
-        return application;
-    }
-
-    private void validateApplicationIds(Long applicantId, Long taskId) {
-        if (applicantId == null || taskId == null) {
-            throwValidation("applicantId and taskId are required");
-        }
-    }
-
-    private Task requireTaskForUpdate(Long taskId) {
-        Task task = taskMapper.selectByIdForUpdate(taskId);
+    public List<TaskApplicationCandidateView> listApplications(Long owner, Long taskId) {
+        var task = tasks.selectById(taskId);
         if (task == null) {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
+        TaskWorkflow.owner(owner, task.getRequesterId());
+        return queries.candidates(taskId);
+    }
+
+    private TaskApplication application(long id) {
+        TaskApplication row = applications.selectById(id);
+        if (row == null) {
+            throw new BusinessException(ErrorCode.TASK_004_APPLICATION_NOT_FOUND);
+        }
+        return row;
+    }
+
+    private Task recruiting(long id, MatchingMode mode) {
+        Task task = workflow.lock(id);
+        TaskWorkflow.require(task.getStatus() == TaskStatus.OPEN && task.getMatchingMode() == mode
+                && task.getDeadline().isAfter(LocalDateTime.now()));
         return task;
     }
 
-    private Task requireTask(Long taskId) {
-        if (taskId == null) {
-            throwValidation("taskId is required");
-        }
-
-        Task task = taskMapper.selectById(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-        return task;
+    private void eligible(Task task, long user) {
+        TaskWorkflow.validate(task.getRequesterId() != user, "不能承接自己发布的任务");
+        workflow.verified(user);
     }
 
-    private void requireRequester(Task task, Long requesterId) {
-        if (requesterId == null) {
-            throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
-        }
-        if (!requesterId.equals(task.getRequesterId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-    }
-
-    private TaskApplicationCandidateView toCandidateView(TaskApplication application) {
-        Long applicantId = application.getApplicantId();
-        User user = userMapper.selectById(applicantId);
-        UserProfile profile = userProfileMapper.selectByUserId(applicantId);
-        UserCredit credit = userCreditMapper.selectByUserId(applicantId);
-        CampusVerification verification =
-                campusVerificationMapper.selectLatestByUserId(applicantId);
-
-        return new TaskApplicationCandidateView(
-                application.getId(),
-                applicantId,
-                profile == null ? null : profile.getNickname(),
-                profile == null ? null : profile.getNickname(),
-                profile == null ? null : profile.getAvatarUrl(),
-                profile == null ? null : profile.getBio(),
-                profile == null ? null : profile.getCampus(),
-                profile == null ? null : profile.getCollege(),
-                verification != null
-                        && verification.getStatus() == VerificationStatus.VERIFIED,
-                credit == null || credit.getLevel() == null ? 1 : credit.getLevel(),
-                credit == null || credit.getPoints() == null ? 0 : credit.getPoints(),
-                application.getMessage(),
-                application.getStatus(),
-                application.getCreatedAt());
-    }
-
-    private void throwValidation(String message) {
-        throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, message);
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
+    private TaskFulfillment accept(Task task, long provider, long actor, TaskHistoryEventType event) {
+        eligible(task, provider);
+        TaskFulfillment row = new TaskFulfillment();
+        row.setTaskId(task.getId());
+        row.setProviderId(provider);
+        row.setRequesterId(task.getRequesterId());
+        row.setAcceptedAt(LocalDateTime.now());
+        row.setUpdatedAt(row.getAcceptedAt());
+        row.setStatus(FulfillmentStatus.IN_PROGRESS);
+        TaskWorkflow.require(fulfillments.insert(row) == 1);
+        task.setCurrentFulfillmentId(row.getId());
+        task.setStatus(TaskStatus.IN_PROGRESS);
+        workflow.save(task, TaskStatus.OPEN);
+        workflow.record(task, row.getId(), TaskStatus.OPEN, row.getStatus(), actor, event, null);
+        workflow.notify(actor, actor == provider ? task.getRequesterId() : provider, event, "任务已确定接单者",
+                RelatedType.FULFILLMENT, row.getId());
+        return row;
     }
 }

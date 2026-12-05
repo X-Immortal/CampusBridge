@@ -1,593 +1,252 @@
 package com.campusbridge.core.task.service.impl;
 
-import com.campusbridge.core.credit.enums.CreditSourceType;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.contentcheck.ContentChecker;
+import com.campusbridge.core.common.event.ContentReviewRequested;
+import com.campusbridge.core.common.event.ContentReviewWithdrawn;
+import com.campusbridge.core.common.spi.ContentTarget;
+import com.campusbridge.core.payment.service.EscrowService;
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
+import com.campusbridge.core.task.dto.request.ResendTaskRequest;
 import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
-import com.campusbridge.core.task.dto.request.TaskStatusTransitionRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.task.dto.view.TaskPageView;
 import com.campusbridge.core.task.dto.view.TaskView;
-import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.task.entity.Task;
-import com.campusbridge.core.task.entity.TaskApplication;
-import com.campusbridge.core.task.enums.ApplicationStatus;
+import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.RewardType;
-import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.task.enums.TaskHistoryEventType;
-import com.campusbridge.core.task.enums.TaskStatusTransitionAction;
-import com.campusbridge.core.account.enums.VerificationStatus;
-import com.campusbridge.core.account.mapper.CampusVerificationMapper;
-import com.campusbridge.core.task.mapper.TaskApplicationMapper;
+import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.task.mapper.TaskHistoryMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
-import com.campusbridge.core.moderation.service.ContentModerationService;
-import com.campusbridge.core.credit.service.CreditService;
-import com.campusbridge.core.task.service.TaskNotificationService;
-import com.campusbridge.core.task.service.TaskHistoryService;
 import com.campusbridge.core.task.service.TaskService;
+import com.campusbridge.core.task.service.TaskWorkflow;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-
-@Transactional
 @Service
+@Transactional
 @RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
-
-
-    private final TaskMapper taskMapper;
-    private final CampusVerificationMapper campusVerificationMapper;
-    private final TaskHistoryService taskHistoryService;
-    private final ContentModerationService contentModerationService;
-    private final TaskNotificationService notificationService;
-    private final TaskApplicationMapper taskApplicationMapper;
-    private final CreditService creditService;
-
-    @Override
-    public TaskView createTask(Long requesterId, CreateTaskRequest request) {
-        requireRequesterId(requesterId);
-        requireVerifiedUser(requesterId);
-        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
-        contentModerationService.assertTaskPublishAllowed(requesterId, request);
-
-        Task task = buildTask(requesterId, request);
-        int affectedRows = taskMapper.insert(task);
-        if (affectedRows != 1) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_999_INTERNAL_ERROR,
-                    "Failed to create task");
-        }
-
-        taskHistoryService.recordHistory(
-                task.getId(),
-                null,
-                task.getStatus(),
-                requesterId,
-                TaskHistoryEventType.CREATED, null);
-        return TaskView.from(task);
-    }
-
-    private void requireRequesterId(Long requesterId) {
-        if (requesterId == null) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "requesterId must not be null");
-        }
-    }
+    private final TaskMapper tasks;
+    private final TaskHistoryMapper histories;
+    private final TaskWorkflow workflow;
+    private final ContentChecker checker;
+    private final EscrowService escrow;
+    private final ApplicationEventPublisher events;
 
     @Override
     public TaskPageView listTasks(TaskQuery query) {
-        Integer page = query.getPage();
-        Integer size = query.getSize();
-        query.setPage(page != null && page > 0 ? page : 1);
-        query.setSize(size != null && size > 0 && size <= 100 ? size : 20);
+        int page = query.getPage() == null ? 1 : query.getPage();
+        int size = query.getSize() == null ? 20 : query.getSize();
+        TaskWorkflow.validate(page > 0 && size > 0 && size <= 100, "分页参数无效");
         query.setIncludePrivate(false);
-
-        Page<TaskView> result = taskMapper.selectWithFilters(new Page<>(query.getPage(), query.getSize()), query);
-        return new TaskPageView(result.getRecords(), result.getTotal(), query.getPage(), query.getSize());
+        var rows = tasks.selectWithFilters(new Page<>(page, size), query);
+        return new TaskPageView(rows.getRecords(), rows.getTotal(), page, size);
     }
 
     @Override
-    public TaskView getTaskDetail(Long taskId) {
-        return getTaskDetail(taskId, null);
-    }
-
-    @Override
-    public TaskView getTaskDetail(Long taskId, Long currentUserId) {
-        if (taskId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "taskId must not be null");
-        }
-        TaskView task = taskMapper.selectVisibleDetail(taskId, currentUserId);
-        if (task == null) {
+    public TaskView getTaskDetail(Long id, Long user) {
+        var view = tasks.selectVisibleDetail(id, user);
+        if (view == null) {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
-        return task;
+        return view;
     }
 
     @Override
-    public TaskView updateTask(Long operatorId, Long taskId, UpdateTaskRequest request) {
-        requireOperatorId(operatorId);
-        if (taskId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "taskId must not be null");
-        }
-
-        Task existingTask = taskMapper.selectByIdForUpdate(taskId);
-        if (existingTask == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-
-        if (!operatorId.equals(existingTask.getRequesterId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-
-        if (existingTask.getStatus() != TaskStatus.DRAFT && existingTask.getStatus() != TaskStatus.OPEN) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
-        if (existingTask.getStatus() == TaskStatus.OPEN) {
-            contentModerationService.assertTaskUpdateAllowed(
-                    operatorId, request, existingTask.getSensitiveReason());
-        }
-
-        existingTask.setTitle(request.getTitle());
-        existingTask.setDescription(request.getDescription());
-        existingTask.setDeadline(request.getDeadline());
-        existingTask.setRewardType(request.getRewardType());
-        existingTask.setRewardDescription(request.getRewardDescription());
-        existingTask.setRewardAmount(request.getRewardAmount());
-        existingTask.setCompletionStandard(request.getCompletionStandard());
-        existingTask.setRequiresProof(toInt(request.getRequiresProof()));
-        existingTask.setOnlyInAppContact(toInt(request.getOnlyInAppContact()));
-        existingTask.setAllowOfflineContact(toInt(request.getAllowOfflineContact()));
-        LocalDateTime now = LocalDateTime.now();
-        existingTask.setUpdatedAt(now);
-
-        int affectedRows = taskMapper.updateById(existingTask);
-        if (affectedRows != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to update task");
-        }
-
-        taskHistoryService.recordHistory(
-                taskId,
-                existingTask.getStatus(),
-                existingTask.getStatus(),
-                operatorId,
-                TaskHistoryEventType.UPDATED, null);
-
-        return taskMapper.selectDetailById(existingTask.getId());
+    public TaskView createTask(Long user, CreateTaskRequest form) {
+        return submit(newTask(user), form, null);
     }
 
     @Override
-    public TaskView cancelTask(Long operatorId, Long taskId, String reason) {
-        requireOperatorId(operatorId);
-        if (taskId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "taskId must not be null");
-        }
-
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-
-        if (!operatorId.equals(task.getRequesterId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-
-        TaskStatus fromStatus = task.getStatus();
-        TaskStatusTransitionAction action = TaskStatusTransitionAction.CANCEL;
-        TaskStatus toStatus = resolveTargetStatus(fromStatus, action);
-
-        if (fromStatus != TaskStatus.OPEN && (reason == null || reason.isBlank())) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "reason is required for cancellation");
-        }
-
-        String normalizedReason = isBlank(reason) ? "发布者取消了待接单任务" : reason.trim();
-
-        LocalDateTime now = LocalDateTime.now();
-        int affectedRows = taskMapper.updateStatusById(taskId, fromStatus, toStatus, now);
-        if (affectedRows != 1) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        taskHistoryService.recordHistory(
-                taskId,
-                fromStatus,
-                toStatus,
-                operatorId,
-                action.getHistoryEventType(), normalizedReason);
-
-        if (fromStatus == TaskStatus.IN_PROGRESS) {
-            creditService.adjustCredit(
-                    operatorId,
-                    -1,
-                    "进行中的任务 #" + taskId + " 被发布者取消",
-                    CreditSourceType.TASK,
-                    taskId);
-        }
-        notificationService.notifyTaskStatusChanged(
-                task,
-                toStatus,
-                operatorId,
-                normalizedReason);
-
-        task.setStatus(toStatus);
-        task.setUpdatedAt(now);
-        return taskMapper.selectDetailById(task.getId());
+    public TaskView publishDraft(Long user, Long id, CreateTaskRequest form) {
+        return submit(owned(id, user, TaskStatus.DRAFT), form, TaskStatus.DRAFT);
     }
 
     @Override
-    public TaskView withdrawFromTask(Long providerId, Long taskId, String reason) {
-        requireOperatorId(providerId);
-        if (taskId == null || isBlank(reason)) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "taskId and reason are required");
-        }
-
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-        if (task.getProviderId() == null || !providerId.equals(task.getProviderId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-
-        TaskStatus fromStatus = task.getStatus();
-        if (fromStatus != TaskStatus.ACCEPTED && fromStatus != TaskStatus.IN_PROGRESS) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-        if (taskMapper.releaseProviderById(taskId, providerId, fromStatus, now) != 1) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        TaskApplication application =
-                taskApplicationMapper.selectByTaskIdAndApplicantId(taskId, providerId);
-        if (application != null && application.getStatus() == ApplicationStatus.ACCEPTED) {
-            int applicationUpdated = taskApplicationMapper.updateStatusById(
-                    application.getId(),
-                    ApplicationStatus.ACCEPTED,
-                    ApplicationStatus.WITHDRAWN,
-                    now);
-            if (applicationUpdated != 1) {
-                throw new BusinessException(
-                        ErrorCode.COMMON_003_CONFLICT,
-                        "Accepted application changed before provider withdrawal");
-            }
-        }
-
-        String normalizedReason = reason.trim();
-        taskHistoryService.recordHistory(
-                taskId,
-                fromStatus,
-                TaskStatus.OPEN,
-                providerId,
-                TaskHistoryEventType.PROVIDER_WITHDRAWN, normalizedReason);
-        if (fromStatus == TaskStatus.IN_PROGRESS) {
-            creditService.adjustCredit(
-                    providerId,
-                    -1,
-                    "退出进行中的任务 #" + taskId,
-                    CreditSourceType.TASK,
-                    taskId);
-        }
-        notificationService.notifyTaskStatusChanged(
-                task,
-                TaskStatus.OPEN,
-                providerId,
-                "接单者退出任务：" + normalizedReason);
-
-        task.setProviderId(null);
-        task.setStatus(TaskStatus.OPEN);
-        task.setUpdatedAt(now);
-        return taskMapper.selectDetailById(task.getId());
+    public TaskView updateTask(Long user, Long id, UpdateTaskRequest form) {
+        Task task = owned(id, user, TaskStatus.OPEN);
+        TaskWorkflow.validate(task.getRewardType() == form.rewardType
+                && Objects.equals(task.getRewardAmount(), form.rewardAmount), "已发布任务的报酬类型和积分不可修改");
+        TaskWorkflow.validate(task.getCategory() == form.category
+                && (form.matchingMode == null || form.matchingMode == task.getMatchingMode()), "已发布任务的品类和接单模式不可修改");
+        form.matchingMode = task.getMatchingMode();
+        return submit(task, form, TaskStatus.OPEN);
     }
 
     @Override
-    public void deleteDraft(Long operatorId, Long taskId) {
-        requireOperatorId(operatorId);
-        if (taskId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "taskId must not be null");
+    public TaskView resendTask(Long user, Long id, ResendTaskRequest options) {
+        Task source = workflow.lock(id);
+        TaskWorkflow.owner(user, source.getRequesterId());
+        TaskWorkflow.require(List.of(TaskStatus.CANCELLED, TaskStatus.COMPLETED, TaskStatus.TERMINATED)
+                .contains(source.getStatus()));
+        Task copy = newTask(user);
+        copy.setSourceTaskId(id);
+        var form = new CreateTaskRequest();
+        org.springframework.beans.BeanUtils.copyProperties(source, form);
+        form.requiresProof = Integer.valueOf(1).equals(source.getRequiresProof());
+        if (options != null && options.deadline() != null) {
+            form.deadline = options.deadline();
         }
-
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-        if (!operatorId.equals(task.getRequesterId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-        if (task.getStatus() != TaskStatus.DRAFT) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        taskHistoryService.deleteByTaskId(taskId);
-        if (taskMapper.deleteById(taskId) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to delete draft");
-        }
+        return submit(copy, form, null);
     }
 
     @Override
-    public TaskView saveDraft(Long requesterId, SaveTaskDraftRequest request) {
-        requireRequesterId(requesterId);
-        requireVerifiedUser(requesterId);
+    public TaskView saveDraft(Long user, SaveTaskDraftRequest form) {
+        return draft(newTask(user), form, null);
+    }
 
-        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
+    @Override
+    public TaskView updateDraft(Long user, Long id, SaveTaskDraftRequest form) {
+        return draft(owned(id, user, TaskStatus.DRAFT), form, TaskStatus.DRAFT);
+    }
 
-        Task task = buildDraftTask(requesterId, request);
-        int affectedRows = taskMapper.insert(task);
-        if (affectedRows != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to save draft");
+    @Override
+    public void deleteDraft(Long user, Long id) {
+        owned(id, user, TaskStatus.DRAFT);
+        histories.deleteByTaskId(id);
+        TaskWorkflow.require(tasks.deleteById(id) == 1);
+    }
+
+    @Override
+    public TaskView cancelTask(Long user, Long id, String reason) {
+        Task task = workflow.lock(id);
+        TaskWorkflow.owner(user, task.getRequesterId());
+        TaskStatus previous = task.getStatus();
+        TaskWorkflow.require(previous == TaskStatus.OPEN || previous == TaskStatus.PENDING_REVIEW);
+        cancel(task, user, previous == TaskStatus.OPEN ? TaskHistoryEventType.TASK_CANCELLED
+                : TaskHistoryEventType.WITHDRAWN_FROM_REVIEW, reason);
+        if (previous == TaskStatus.PENDING_REVIEW) {
+            events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, id, user));
         }
-
-        taskHistoryService.recordHistory(
-                task.getId(),
-                null,
-                task.getStatus(),
-                requesterId,
-                TaskHistoryEventType.DRAFT_SAVED, null);
-
         return TaskView.from(task);
     }
 
-    @Override
-    public TaskView updateDraft(Long operatorId, Long taskId, SaveTaskDraftRequest request) {
-        validateTransitionIds(operatorId, taskId);
-        Task existing = taskMapper.selectByIdForUpdate(taskId);
-        if (existing == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+    private void cancel(Task task, Long user, TaskHistoryEventType cause, String reason) {
+        var previous = task.getStatus();
+        task.setStatus(TaskStatus.CANCELLED);
+        workflow.save(task, previous);
+        if (task.getRewardType() == RewardType.POINTS) {
+            escrow.refund(task.getId());
         }
-        if (!operatorId.equals(existing.getRequesterId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-        if (existing.getStatus() != TaskStatus.DRAFT) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-        requireVerifiedUser(operatorId);
-        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
-
-        Task draft = buildDraftTask(operatorId, request);
-        draft.setId(taskId);
-        draft.setCreatedAt(existing.getCreatedAt());
-        int affected = taskMapper.update(draft, Wrappers.<Task>lambdaUpdate()
-                .eq(Task::getId, taskId).eq(Task::getStatus, TaskStatus.DRAFT));
-        if (affected != 1) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-        taskHistoryService.recordHistory(taskId, TaskStatus.DRAFT, TaskStatus.DRAFT,
-                operatorId, TaskHistoryEventType.DRAFT_SAVED, null);
-        return TaskView.from(draft);
+        workflow.record(task, null, previous, task.getStatus(), user, cause, reason);
     }
 
-    @Override
-    public TaskView resendTask(Long operatorId, Long taskId, CreateTaskRequest request) {
-        requireOperatorId(operatorId);
-        if (taskId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "taskId must not be null");
-        }
-
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-
-        if (!operatorId.equals(task.getRequesterId())) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-
-        if (task.getStatus() != TaskStatus.CANCELLED && task.getStatus() != TaskStatus.DRAFT) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        requireVerifiedUser(operatorId);
-        validateRewardAmount(request.getRewardType(), request.getRewardAmount());
-        contentModerationService.assertTaskPublishAllowed(operatorId, request);
-
-        Task republished = buildTask(operatorId, request);
-        republished.setId(taskId);
-        republished.setCreatedAt(task.getCreatedAt());
-        int affectedRows = taskMapper.update(republished, Wrappers.<Task>lambdaUpdate()
-                .eq(Task::getId, taskId)
-                .eq(Task::getStatus, task.getStatus()));
-        if (affectedRows != 1) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        taskHistoryService.recordHistory(
-                taskId,
-                task.getStatus(),
-                republished.getStatus(),
-                operatorId,
-                TaskHistoryEventType.REPOSTED, null);
-        return taskMapper.selectDetailById(taskId);
-    }
-
-    @Override
-    public TaskView transitionTaskStatus(
-            Long operatorId,
-            Long taskId,
-            TaskStatusTransitionRequest request) {
-        validateTransitionIds(operatorId, taskId);
-        validateTransitionReason(request);
-        if (request.getAction() == TaskStatusTransitionAction.CANCEL) {
-            return cancelTask(operatorId, taskId, request.getReason());
-        }
-
-        Task task = taskMapper.selectByIdForUpdate(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-
-        TaskStatus fromStatus = task.getStatus();
-        TaskStatus toStatus = resolveTargetStatus(fromStatus, request.getAction());
-        validateTransitionPermission(task, operatorId, request.getAction());
-
-        LocalDateTime updatedAt = LocalDateTime.now();
-        int affectedRows = taskMapper.updateStatusById(taskId, fromStatus, toStatus, updatedAt);
-        if (affectedRows != 1) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-
-        if (toStatus == TaskStatus.COMPLETED) {
-            creditService.awardTaskReward(task);
-        }
-
-        taskHistoryService.recordHistory(
-                taskId,
-                fromStatus,
-                toStatus,
-                operatorId,
-                request.getAction().getHistoryEventType(), request.getReason());
-        notificationService.notifyTaskStatusChanged(
-                task,
-                toStatus,
-                operatorId,
-                request.getReason());
-
-        task.setStatus(toStatus);
-        task.setUpdatedAt(updatedAt);
-        return taskMapper.selectDetailById(task.getId());
-    }
-
-    private void requireVerifiedUser(Long requesterId) {
-        CampusVerification verification =
-                campusVerificationMapper.selectLatestByUserId(requesterId);
-        if (verification == null
-                || verification.getStatus() != VerificationStatus.VERIFIED) {
-            throw new BusinessException(ErrorCode.USER_002_NOT_VERIFIED);
-        }
-    }
-
-    private Task buildTask(Long requesterId, CreateTaskRequest request) {
-        LocalDateTime now = LocalDateTime.now();
-        Task task = new Task();
-        task.setRequesterId(requesterId);
-        task.setProviderId(null);
-        task.setCategory(request.getCategory());
-        task.setTitle(request.getTitle());
-        task.setDescription(request.getDescription());
-        task.setCampus(request.getCampus());
-        task.setLocation(request.getLocation());
-        task.setDeliveryLocation(request.getDeliveryLocation());
-        task.setDeadline(request.getDeadline());
-        task.setRewardType(request.getRewardType());
-        task.setRewardDescription(request.getRewardDescription());
-        task.setRewardAmount(request.getRewardAmount());
-        task.setCompletionStandard(request.getCompletionStandard());
-        task.setRequiresProof(toInt(request.getRequiresProof()));
-        task.setOnlyInAppContact(toInt(defaultBoolean(request.getOnlyInAppContact(), true)));
-        task.setAllowOfflineContact(toInt(defaultBoolean(request.getAllowOfflineContact(), false)));
-        task.setIsInstantTask(toInt(defaultBoolean(request.getIsInstantTask(), false)));
-        task.setRouteHint(request.getRouteHint());
-        task.setRiskDisclosureConfirmed(
-                toInt(defaultBoolean(request.getRiskDisclosureConfirmed(), false)));
-        task.setSensitiveReason(request.getSensitiveReason());
-        task.setStatus(TaskStatus.OPEN);
-        task.setCreatedAt(now);
-        task.setUpdatedAt(now);
-        return task;
-    }
-
-    private Boolean defaultBoolean(Boolean value, boolean defaultValue) {
-        return value == null ? defaultValue : value;
-    }
-
-    private int toInt(Boolean value) {
-        return Boolean.TRUE.equals(value) ? 1 : 0;
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
-    }
-
-    private void throwValidation(String message) {
-        throw new BusinessException(
-                ErrorCode.COMMON_001_VALIDATION_ERROR,
-                message);
-    }
-
-    private void validateRewardAmount(RewardType rewardType, Integer rewardAmount) {
-        if (rewardType != null && !rewardType.isAmountWithinLimit(rewardAmount)) {
-            throwValidation("points rewardAmount must be less than or equal to " + rewardType.getMaxAmount());
-        }
-    }
-
-    private void validateTransitionIds(Long operatorId, Long taskId) {
-        if (operatorId == null) {
-            throwValidation("operatorId must not be null");
-        }
-        if (taskId == null) {
-            throwValidation("taskId must not be null");
-        }
-    }
-
-    private TaskStatus resolveTargetStatus(TaskStatus fromStatus, TaskStatusTransitionAction action) {
-        if (!action.canTransitionFrom(fromStatus)) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
-        }
-        return action.getTargetStatus();
-    }
-
-    private void validateTransitionPermission(
-            Task task,
-            Long operatorId,
-            TaskStatusTransitionAction action) {
-        boolean permitted = switch (action) {
-            case START -> operatorId.equals(task.getProviderId());
-            case CONFIRM_COMPLETION, REJECT_COMPLETION, CANCEL -> operatorId.equals(task.getRequesterId());
-            case DISPUTE -> operatorId.equals(task.getRequesterId()) || operatorId.equals(task.getProviderId());
-        };
-        if (!permitted) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-    }
-
-    private void validateTransitionReason(TaskStatusTransitionRequest request) {
-        if (request.getAction().isReasonRequired() && isBlank(request.getReason())) {
-            throwValidation("reason is required");
-        }
-    }
-
-    private void requireOperatorId(Long operatorId) {
-        if (operatorId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "operatorId must not be null");
-        }
-    }
-
-    private Task buildDraftTask(Long requesterId, SaveTaskDraftRequest request) {
-        LocalDateTime now = LocalDateTime.now();
-        Task task = new Task();
-        task.setRequesterId(requesterId);
-        task.setProviderId(null);
-        task.setCategory(request.getCategory());
-        task.setTitle(request.getTitle());
-        task.setDescription(request.getDescription());
-        task.setCampus(request.getCampus());
-        task.setLocation(request.getLocation());
-        task.setDeliveryLocation(request.getDeliveryLocation());
-        task.setDeadline(request.getDeadline());
-        task.setRewardType(request.getRewardType());
-        task.setRewardDescription(request.getRewardDescription());
-        task.setRewardAmount(request.getRewardAmount());
-        task.setCompletionStandard(request.getCompletionStandard());
-        task.setRequiresProof(request.getRequiresProof() != null ? toInt(request.getRequiresProof()) : 0);
-        task.setOnlyInAppContact(toInt(defaultBoolean(request.getOnlyInAppContact(), true)));
-        task.setAllowOfflineContact(toInt(defaultBoolean(request.getAllowOfflineContact(), false)));
-        task.setIsInstantTask(toInt(defaultBoolean(request.getIsInstantTask(), false)));
-        task.setRouteHint(request.getRouteHint());
-        task.setRiskDisclosureConfirmed(toInt(defaultBoolean(request.getRiskDisclosureConfirmed(), false)));
-        task.setSensitiveReason(request.getSensitiveReason());
+    private TaskView draft(Task task, SaveTaskDraftRequest form, TaskStatus previous) {
+        workflow.verified(task.getRequesterId());
+        apply(task, form);
         task.setStatus(TaskStatus.DRAFT);
-        task.setCreatedAt(now);
-        task.setUpdatedAt(now);
+        save(task, previous);
+        workflow.record(task, null, previous, task.getStatus(), task.getRequesterId(), TaskHistoryEventType.DRAFT_SAVED,
+                null);
+        return TaskView.from(task);
+    }
+
+    private TaskView submit(Task task, CreateTaskRequest form, TaskStatus previous) {
+        workflow.verified(task.getRequesterId());
+        TaskWorkflow.validate(form.category != null && form.rewardType != null && form.requiresProof != null
+                && form.deadline != null && form.deadline.isAfter(LocalDateTime.now())
+                && nonblank(form.title) && nonblank(form.description) && nonblank(form.campus)
+                && nonblank(form.location) && nonblank(form.completionStandard), "正式提交需要完整任务信息和未来招募截止时间");
+        apply(task, form);
+        Map<String, String> text = publicText(task);
+        var fields = new java.util.ArrayList<>(text.values());
+        fields.add(task.getRouteHint());
+        var checked = checker.check(ContentChecker.Mode.MODERATED, fields.toArray(String[]::new));
+        if (checked.verdict() == ContentChecker.Verdict.REJECT) {
+            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED, checked.reason());
+        }
+        boolean review = checked.verdict() == ContentChecker.Verdict.REVIEW;
+        task.setStatus(review ? TaskStatus.PENDING_REVIEW : TaskStatus.OPEN);
+        save(task, previous);
+        if (previous != TaskStatus.OPEN && task.getRewardType() == RewardType.POINTS) {
+            escrow.freeze(task.getId(), task.getRequesterId(), task.getRewardAmount());
+        }
+        var cause = previous == TaskStatus.OPEN ? TaskHistoryEventType.UPDATED : TaskHistoryEventType.CREATED;
+        if (task.getSourceTaskId() != null && previous == null) {
+            cause = TaskHistoryEventType.REPOSTED_FROM;
+        }
+        workflow.record(task, null, previous, task.getStatus(), task.getRequesterId(), cause, null);
+        if (review) {
+            events.publishEvent(new ContentReviewRequested(ContentTarget.TASK, task.getId(), task.getRequesterId(),
+                    text, List.of(), checked.reason()));
+            workflow.record(task, null, previous, task.getStatus(), task.getRequesterId(),
+                    TaskHistoryEventType.SUBMITTED_FOR_REVIEW, checked.reason());
+        }
+        return TaskView.from(task);
+    }
+
+    private static Map<String, String> publicText(Task task) {
+        Map<String, String> text = new LinkedHashMap<>();
+        text.put("title", task.getTitle());
+        text.put("description", task.getDescription());
+        text.put("campus", task.getCampus());
+        text.put("location", task.getLocation());
+        text.put("deliveryLocation", task.getDeliveryLocation());
+        text.put("rewardDescription", task.getRewardDescription());
+        text.put("completionStandard", task.getCompletionStandard());
+        text.values().removeIf(Objects::isNull);
+        return text;
+    }
+
+    private void apply(Task t, SaveTaskDraftRequest f) {
+        TaskWorkflow.validate(f.rewardAmount == null || f.rewardType == RewardType.POINTS && f.rewardAmount > 0,
+                "仅积分任务可填写正整数报酬");
+        TaskWorkflow.validate(f.rewardType != RewardType.POINTS || f.rewardAmount != null, "积分任务须填写托管积分");
+        TaskWorkflow.validate(f.rewardType != RewardType.OFFLINE || nonblank(f.rewardDescription), "线下报酬须填写说明");
+        t.setCategory(f.category);
+        t.setMatchingMode(f.matchingMode != null || f.category == null ? f.matchingMode
+                : f.category == TaskCategory.ERRAND ? MatchingMode.DIRECT_ACCEPT : MatchingMode.APPLICATION);
+        t.setTitle(f.title);
+        t.setDescription(f.description);
+        t.setCampus(f.campus);
+        t.setLocation(f.location);
+        t.setDeliveryLocation(f.deliveryLocation);
+        t.setDeadline(f.deadline);
+        t.setRewardType(f.rewardType);
+        t.setRewardAmount(f.rewardAmount);
+        t.setRewardDescription(f.rewardDescription);
+        t.setCompletionStandard(f.completionStandard);
+        t.setRequiresProof(Boolean.TRUE.equals(f.requiresProof) ? 1 : 0);
+        t.setRouteHint(f.routeHint);
+    }
+
+    private Task owned(long id, long user, TaskStatus expected) {
+        Task task = workflow.lock(id);
+        TaskWorkflow.owner(user, task.getRequesterId());
+        TaskWorkflow.require(task.getStatus() == expected);
         return task;
+    }
+
+    private Task newTask(long user) {
+        Task task = new Task();
+        task.setRequesterId(user);
+        task.setCreatedAt(LocalDateTime.now());
+        task.setUpdatedAt(task.getCreatedAt());
+        return task;
+    }
+
+    private void save(Task task, TaskStatus previous) {
+        if (previous == null) {
+            TaskWorkflow.require(tasks.insert(task) == 1);
+        } else {
+            workflow.save(task, previous);
+        }
+    }
+
+    private boolean nonblank(String value) {
+        return value != null && !value.isBlank();
     }
 }

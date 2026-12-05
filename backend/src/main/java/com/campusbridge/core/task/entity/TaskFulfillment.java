@@ -1,0 +1,25 @@
+package com.campusbridge.core.task.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
+import java.time.LocalDateTime;
+import lombok.Data;
+
+@Data
+@TableName("task_fulfillments")
+public class TaskFulfillment {
+    @TableId(type = IdType.AUTO)
+    private Long id;
+    private Long taskId;
+    private Long requesterId;
+    private Long providerId;
+    private FulfillmentStatus status;
+    private String withdrawReason;
+    private LocalDateTime acceptedAt;
+    private LocalDateTime submittedAt;
+    private LocalDateTime completedAt;
+    private LocalDateTime closedAt;
+    private LocalDateTime updatedAt;
+}

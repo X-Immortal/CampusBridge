@@ -3,7 +3,7 @@
 <mapper namespace="com.campusbridge.core.task.mapper.TaskMapper">
 
   <sql id="listColumns">
-    t.id, t.requester_id, t.title, t.description, t.category, t.campus, t.location,
+    t.id, t.requester_id, t.source_task_id, t.current_fulfillment_id, t.title, t.description, t.category, t.campus, t.location,
     t.delivery_location, t.deadline, t.reward_type, t.reward_amount, t.reward_description,
     t.completion_standard, t.requires_proof, t.matching_mode, t.status, t.created_at, t.updated_at
   </sql>
@@ -105,46 +105,6 @@
         ORDER BY t.created_at DESC, t.id DESC
       </otherwise>
     </choose>
-  </select>
-
-  <select id="selectOpenTasksNeedingTimeoutReminder" resultType="com.campusbridge.core.task.entity.Task">
-    SELECT * FROM tasks t
-    WHERE t.status = 'OPEN' AND t.deadline &lt;= #{referenceTime}
-      AND NOT EXISTS (
-        SELECT 1 FROM task_histories h
-        WHERE h.task_id = t.id
-          AND h.event_type = #{reminderEventType}
-          AND h.created_at &gt;= t.updated_at
-      )
-    ORDER BY t.updated_at ASC, t.id ASC
-    LIMIT #{limit}
-  </select>
-
-  <select id="selectUnconfirmedTasksNeedingTimeoutReminder" resultType="com.campusbridge.core.task.entity.Task">
-    SELECT * FROM tasks t
-    WHERE t.status = 'PENDING_CONFIRMATION' AND t.updated_at &lt;= #{referenceTime}
-      AND NOT EXISTS (
-        SELECT 1 FROM task_histories h
-        WHERE h.task_id = t.id
-          AND h.event_type = #{reminderEventType}
-          AND h.created_at &gt;= t.updated_at
-      )
-    ORDER BY t.updated_at ASC, t.id ASC
-    LIMIT #{limit}
-  </select>
-
-  <select id="selectTasksReadyForTimeoutTransition" resultType="com.campusbridge.core.task.entity.Task">
-    SELECT * FROM tasks t
-    WHERE t.status = #{status}
-      AND EXISTS (
-        SELECT 1 FROM task_histories h
-        WHERE h.task_id = t.id
-          AND h.event_type = #{reminderEventType}
-          AND h.created_at &gt;= t.updated_at
-          AND h.created_at &lt;= #{reminderCreatedBefore}
-      )
-    ORDER BY t.updated_at ASC, t.id ASC
-    LIMIT #{limit}
   </select>
 
   <select id="selectRecommendedTasks" resultType="com.campusbridge.core.task.dto.view.TaskView">

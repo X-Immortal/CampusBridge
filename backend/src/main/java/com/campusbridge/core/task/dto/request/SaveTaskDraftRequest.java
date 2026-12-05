@@ -1,6 +1,7 @@
 package com.campusbridge.core.task.dto.request;
 
 import com.campusbridge.core.task.enums.RewardType;
+import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.TaskCategory;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -15,6 +16,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class SaveTaskDraftRequest {
     public TaskCategory category;
+
+    public MatchingMode matchingMode;
 
     @Size(max = 100, message = "title is too long")
     public String title;
@@ -43,19 +46,8 @@ public class SaveTaskDraftRequest {
 
     public Boolean requiresProof;
 
-    public Boolean onlyInAppContact;
-
-    public Boolean allowOfflineContact;
-
-    public Boolean isInstantTask;
-
     @Size(max = 300, message = "routeHint is too long")
     public String routeHint;
-
-    public Boolean riskDisclosureConfirmed;
-
-    @Size(max = 300, message = "sensitiveReason is too long")
-    public String sensitiveReason;
 
     @Positive(message = "rewardAmount must be positive")
     public Integer rewardAmount;

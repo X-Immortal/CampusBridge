@@ -92,7 +92,6 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
         task.setProviderId(999L);
         task.setProviderName("已选帮助者");
         task.setRouteHint("请走西门");
-        task.setSensitiveReason("仅站内沟通");
         task.setStatus(TaskStatus.OPEN);
         task.setTitle("帮取快递");
         task.setDescription("从快递点取一个包裹");
@@ -100,9 +99,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
         task.setLocation("南门");
         task.setRewardType(RewardType.POINTS);
         task.setRewardAmount(10);
-        task.setOnlyInAppContact(1);
-        task.setAllowOfflineContact(0);
-        task.setRequiresProof(1);
+        task.setRequiresProof(true);
         task.setUpdatedAt(LocalDateTime.now());
         return task;
     }
