@@ -11,8 +11,9 @@ import com.campusbridge.core.community.service.InteractionService;
 import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.community.service.ReplyService;
 import com.campusbridge.core.community.spi.PostReportHandler;
-import com.campusbridge.core.community.spi.PostReviewHandler;
 import com.campusbridge.core.community.spi.ReplyReportHandler;
+import com.campusbridge.core.governance.enums.TicketStatus;
+import com.campusbridge.core.governance.service.ReviewTicketService;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class CommunityVisibilityMySqlTest {
     @Autowired private PostService posts;
     @Autowired private ReplyService replies;
     @Autowired private InteractionService interactions;
-    @Autowired private PostReviewHandler review;
+    @Autowired private ReviewTicketService tickets;
     @Autowired private PostReportHandler postReport;
     @Autowired private ReplyReportHandler replyReport;
     @Autowired private ApplicationEvents events;
@@ -81,15 +82,25 @@ class CommunityVisibilityMySqlTest {
         assertThatThrownBy(() -> posts.getPostDetail(pending.getId(), peer)).isInstanceOf(BusinessException.class);
         assertThat(posts.getPostDetail(pending.getId(), admin).getPost().getStatus())
                 .isEqualTo(PostStatus.PENDING_REVIEW);
-        review.reject(pending.getId(), admin, "需要修改");
+        long firstTicket = pendingTicket(pending.getId());
+        assertThat(tickets.decide(firstTicket, admin, false, "需要修改").getStatus()).isEqualTo(TicketStatus.REJECTED);
         var updated = posts.updatePost(owner, pending.getId(), new UpdatePostRequest("标题", "已按规则修改", null));
         assertThat(updated.getStatus()).isEqualTo(PostStatus.PUBLISHED);
         updated = posts.updatePost(owner, pending.getId(), new UpdatePostRequest("标题", "代取证相关讨论", null));
         assertThat(updated.getStatus()).isEqualTo(PostStatus.PENDING_REVIEW);
-        review.approve(pending.getId(), admin);
+        long nextTicket = pendingTicket(pending.getId());
+        assertThat(nextTicket).isNotEqualTo(firstTicket);
+        assertThat(tickets.decide(nextTicket, admin, true, null).getStatus()).isEqualTo(TicketStatus.APPROVED);
         posts.deletePost(owner, pending.getId());
         assertThatThrownBy(() -> posts.getPostDetail(pending.getId(), owner)).isInstanceOf(BusinessException.class);
         assertThat(posts.getAdminDetail(pending.getId(), admin).getPost().getStatus()).isEqualTo(PostStatus.DELETED);
+    }
+
+    private long pendingTicket(long postId) {
+        return jdbc.queryForObject("""
+                SELECT id FROM content_review_tickets
+                 WHERE target_type='POST' AND target_id=? AND status='PENDING'
+                """, Long.class, postId);
     }
 
     @Test
