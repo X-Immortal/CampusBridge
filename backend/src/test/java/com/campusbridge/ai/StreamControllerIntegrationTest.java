@@ -1,5 +1,6 @@
 package com.campusbridge.ai;
 
+import com.campusbridge.core.integration.AuthenticatedSessionFixture;
 import com.campusbridge.ai.agent.AgentActor;
 import com.campusbridge.ai.agent.AgentIdentityPort;
 import com.campusbridge.ai.agent.AgentSession;
@@ -49,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class StreamControllerIntegrationTest {
+class StreamControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Autowired
     private MockMvc mockMvc;
@@ -73,8 +74,8 @@ class StreamControllerIntegrationTest {
     void setUpUsers() {
         when(userMapper.selectSessionIdentity(1L)).thenReturn(activeUser(1L, "stream_owner"));
         when(userMapper.selectSessionIdentity(2L)).thenReturn(activeUser(2L, "stream_other"));
-        ownerAuth = "Bearer " + jwtUtil.issueAccessToken(1L, UserRole.USER);
-        otherAuth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER);
+        ownerAuth = "Bearer " + jwtUtil.issueAccessToken(1L, UserRole.USER, SESSION);
+        otherAuth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER, SESSION);
     }
 
     @Test
@@ -207,7 +208,7 @@ class StreamControllerIntegrationTest {
     private static User activeUser(Long id, String username) {
         User user = new User();
         user.setId(id);
-        user.setUsername(username);
+        user.setEmail(username + "@example.test");
         user.setRole(UserRole.USER);
         user.setEnabled(1);
         return user;

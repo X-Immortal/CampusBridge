@@ -7,7 +7,10 @@ import com.campusbridge.core.account.enums.VerificationStatus;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.file.service.FileService;
-import com.campusbridge.core.account.service.EmailVerificationCodeSender;
+import com.campusbridge.core.account.security.IdentityCipher;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.mock.web.MockMultipartFile;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import com.campusbridge.core.account.service.impl.VerificationServiceImpl;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
@@ -18,32 +21,28 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class TypedResponseErrorIntegrationTest {
     private static final String EMAIL_REQUEST = """
-            {"method":"CAMPUS_EMAIL","realName":"Student","studentNumber":"12345678",
-             "school":"Campus","campusEmail":"student@campus.edu.cn"}
+            {"realName":"Student","studentNumber":"12345678",
+             "school":"Campus"}
             """;
     private CampusVerificationMapper verifications;
-    private EmailVerificationCodeSender sender;
+    private UserMapper users;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         verifications = mock(CampusVerificationMapper.class);
-        sender = mock(EmailVerificationCodeSender.class);
+        users = mock(UserMapper.class);
         User user = new User();
         user.setId(7L);
         user.setRole(UserRole.USER);
@@ -53,8 +52,8 @@ class TypedResponseErrorIntegrationTest {
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
 
         VerificationServiceImpl verificationService = new VerificationServiceImpl(
-                verifications, sender, mock(UserMapper.class), mock(FileService.class));
-        ReflectionTestUtils.setField(verificationService, "emailCodeSecret", "test-only-secret");
+                verifications, users, mock(FileService.class), new IdentityCipher("test-only"),
+                mock(ApplicationEventPublisher.class));
         VerificationController verificationController = new VerificationController(verificationService);
 
         mvc = MockMvcBuilders.standaloneSetup(verificationController)
@@ -64,7 +63,8 @@ class TypedResponseErrorIntegrationTest {
 
     @Test
     void invalidVerificationReturns400InsteadOfAccepted() throws Exception {
-        mvc.perform(post("/api/v1/verifications").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(multipart("/api/v1/verifications").file(new MockMultipartFile(
+                        "data", "", "application/json", "{}".getBytes())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VERIFY_001_INVALID_INPUT"))
                 .andExpect(jsonPath("$.data").doesNotExist())
@@ -76,7 +76,10 @@ class TypedResponseErrorIntegrationTest {
         CampusVerification existing = new CampusVerification();
         existing.setStatus(VerificationStatus.VERIFIED);
         when(verifications.selectLatestByUserId(7L)).thenReturn(existing);
-        mvc.perform(post("/api/v1/verifications").contentType(MediaType.APPLICATION_JSON).content(EMAIL_REQUEST))
+        when(users.selectByIdForUpdate(7L)).thenReturn(new User());
+        mvc.perform(multipart("/api/v1/verifications").file(new MockMultipartFile(
+                        "data", "", "application/json", EMAIL_REQUEST.getBytes()))
+                        .file(new MockMultipartFile("files", new byte[]{1})))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("VERIFY_002_ALREADY_PENDING_OR_VERIFIED"));
     }
@@ -86,32 +89,6 @@ class TypedResponseErrorIntegrationTest {
         mvc.perform(get("/api/v1/verifications"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("VERIFY_004_NOT_FOUND"));
-    }
-
-    @Test
-    void emailFailureReturns502InsteadOfAccepted() throws Exception {
-        when(sender.isDeliveryRequired()).thenReturn(true);
-        mvc.perform(post("/api/v1/verifications").contentType(MediaType.APPLICATION_JSON).content(EMAIL_REQUEST))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.code").value("VERIFY_005_EMAIL_SEND_FAILED"));
-    }
-
-    @Test
-    void verificationSuccessPreservesOptionalFieldVisibility() throws Exception {
-        when(sender.sendCode(any(), any(), any())).thenReturn(true);
-        when(verifications.insert(any(CampusVerification.class))).thenAnswer(call -> {
-            CampusVerification entity = call.getArgument(0);
-            entity.setId(10L);
-            return 1;
-        });
-        mvc.perform(post("/api/v1/verifications").contentType(MediaType.APPLICATION_JSON).content(EMAIL_REQUEST))
-                .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.data.id").value(10))
-                .andExpect(jsonPath("$.data.status").value("PENDING"))
-                .andExpect(jsonPath("$.data.campusEmail").value("student@campus.edu.cn"))
-                .andExpect(jsonPath("$.data.emailDelivery").value("SENT"))
-                .andExpect(jsonPath("$.data.debugCode").doesNotExist())
-                .andExpect(jsonPath("$.data.evidenceUrl").doesNotExist());
     }
 
     @AfterEach

@@ -4,7 +4,7 @@ import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.account.dto.request.ReasonRequest;
 import com.campusbridge.core.account.dto.view.VerificationReviewView;
-import com.campusbridge.core.account.entity.CampusVerification;
+import com.campusbridge.core.account.dto.view.VerificationDetail;
 import com.campusbridge.core.account.service.VerificationService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,7 @@ public class AdminVerificationController {
     private final VerificationService verificationService;
 
     @GetMapping("/verifications/pending")
-    public ApiResponse<PagedResult<CampusVerification>> listPendingVerifications(
+    public ApiResponse<PagedResult<VerificationDetail>> listPendingVerifications(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success(verificationService.listPending(page, size));

@@ -15,7 +15,7 @@ public class AccountUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) {
-        User user = users.selectByUsername(username);
+        User user = users.byEmail(username);
         if (user == null) {
             throw new UsernameNotFoundException("Account not found");
         }

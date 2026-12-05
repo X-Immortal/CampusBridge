@@ -29,7 +29,9 @@ import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
 import com.campusbridge.core.notification.service.NotificationService;
 import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl;
-import com.campusbridge.core.account.service.EmailVerificationCodeSender;
+import com.campusbridge.core.account.security.IdentityCipher;
+import com.campusbridge.core.account.dto.view.VerificationDetail;
+import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.community.service.impl.InteractionServiceImpl;
 import com.campusbridge.core.community.service.impl.ReplyServiceImpl;
 import com.campusbridge.core.report.service.impl.ReportServiceImpl;
@@ -124,7 +126,8 @@ class ContentPersistenceIntegrationTest {
             }
             connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=1");
         }
-        jdbc.update("INSERT INTO users(id,username,password_hash) VALUES(1,'author','unused'),(2,'reader','unused')");
+        jdbc.update("INSERT INTO users(id,email,password_hash) VALUES "
+                + "(1,'a@example.test','unused'),(2,'b@example.test','unused')");
         jdbc.update("INSERT INTO posts(id,author_id,category,title,content,status) "
                 + "VALUES(10,1,'INQUIRY_HELP','Original','Body','PUBLISHED')");
     }
@@ -324,22 +327,21 @@ class ContentPersistenceIntegrationTest {
 
     @Test
     void pendingVerificationUpdatesClearOptionalFieldsAndDeleteOnlyPendingRows() {
-        jdbc.update("INSERT INTO campus_verifications(id,user_id,method,real_name_cipher,"
-                + "student_number_cipher,school,department,email_evidence,reject_reason,status) "
-                + "VALUES(1,1,'MANUAL_REVIEW','Name','12345678','Campus','Old department',"
-                + "'old.png','Old reason','PENDING')");
+        verificationFile();
+        jdbc.update("INSERT INTO campus_verifications(id,user_id,student_number_hash,evidence_file_id,real_name_cipher,"
+                + "student_number_cipher,school,department,reject_reason,status) "
+                + "VALUES(1,1,'123',99,'Name','12345678','Campus','Old department',"
+                + "'Old reason','PENDING')");
         try (SqlSession session = sessions.openSession(true)) {
             CampusVerificationMapper mapper = session.getMapper(CampusVerificationMapper.class);
             CampusVerification entity = mapper.selectById(1L);
             entity.setSchool("Updated campus");
             entity.setDepartment(null);
-            entity.setEmailEvidence(null);
             entity.setRejectReason(null);
             assertThat(mapper.updatePending(entity)).isEqualTo(1);
             var updated = mapper.selectById(1L);
             assertThat(updated.getSchool()).isEqualTo("Updated campus");
             assertThat(updated.getDepartment()).isNull();
-            assertThat(updated.getEmailEvidence()).isNull();
             assertThat(updated.getRejectReason()).isNull();
             assertThat(mapper.deletePendingById(1L)).isEqualTo(1);
             assertThat(mapper.selectById(1L)).isNull();
@@ -348,9 +350,10 @@ class ContentPersistenceIntegrationTest {
 
     @Test
     void lateVerificationReviewCannotOverwriteFinalDecision() {
-        jdbc.update("INSERT INTO campus_verifications(id,user_id,method,real_name_cipher,"
+        verificationFile();
+        jdbc.update("INSERT INTO campus_verifications(id,user_id,student_number_hash,evidence_file_id,real_name_cipher,"
                 + "student_number_cipher,school,status) "
-                + "VALUES(1,1,'MANUAL_REVIEW','Name','12345678','Campus','PENDING')");
+                + "VALUES(1,1,'123',99,'Name','12345678','Campus','PENDING')");
         try (SqlSession session = sessions.openSession(true)) {
             CampusVerificationMapper mapper = session.getMapper(CampusVerificationMapper.class);
             CampusVerification earlier = mapper.selectById(1L);
@@ -404,7 +407,6 @@ class ContentPersistenceIntegrationTest {
             profile.setUserId(1L);
             profile.setNickname("Student");
             profile.setBio("Old bio");
-            profile.setContactInfo("Old contact");
             profile.setInterestTags("[\"reading\"]");
             profile.setCreatedAt(LocalDateTime.now());
             profile.setUpdatedAt(LocalDateTime.now());
@@ -413,13 +415,11 @@ class ContentPersistenceIntegrationTest {
 
             UserProfile current = profiles.selectByUserId(1L);
             current.setBio(null);
-            current.setContactInfo(null);
             current.setInterestTags(null);
             assertThat(profiles.updateById(current)).isEqualTo(1);
             UserProfile updated = profiles.selectById(profile.getId());
             assertThat(updated.getNickname()).isEqualTo("Student");
             assertThat(updated.getBio()).isNull();
-            assertThat(updated.getContactInfo()).isNull();
             assertThat(updated.getInterestTags()).isNull();
             assertThat(profiles.deleteById(profile.getId())).isEqualTo(1);
             assertThat(profiles.selectByUserId(1L)).isNull();
@@ -447,20 +447,28 @@ class ContentPersistenceIntegrationTest {
         }
     }
 
+    private void verificationFile() {
+        jdbc.update("INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size)"
+                + " VALUES(99,1,'VERIFICATION','fixture/card.png','card.png','image/png',1)");
+    }
+
     @Test
     void verificationPaginationCountsOnlyPendingRowsAndKeepsEmptyPageTotal() {
-        jdbc.update("INSERT INTO campus_verifications "
-                + "(user_id,method,real_name_cipher,student_number_cipher,school,status,created_at) VALUES "
-                + "(1,'MANUAL_REVIEW','A','1','Campus','PENDING','2026-01-01'),"
-                + "(1,'MANUAL_REVIEW','B','2','Campus','PENDING','2026-01-02'),"
-                + "(2,'MANUAL_REVIEW','C','3','Campus','VERIFIED','2026-01-03')");
+        verificationFile();
+        var cipher = new IdentityCipher("test-only");
+        for (int index = 1; index <= 3; index++) {
+            jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
+                    + "student_number_hash,evidence_file_id,school,status,created_at) VALUES(1,?,?,?,99,'Campus',?,?)",
+                    cipher.encrypt("row" + index), cipher.encrypt("123456"), cipher.index("123456"),
+                    index == 3 ? "VERIFIED" : "PENDING", "2026-01-0" + index);
+        }
         try (SqlSession session = sessions.openSession(true)) {
             VerificationServiceImpl service = new VerificationServiceImpl(
-                    session.getMapper(CampusVerificationMapper.class), mock(EmailVerificationCodeSender.class),
-                    session.getMapper(UserMapper.class), mock(FileService.class));
+                    session.getMapper(CampusVerificationMapper.class), session.getMapper(UserMapper.class),
+                    mock(FileService.class), cipher, mock(ApplicationEventPublisher.class));
             var page = service.listPending(2, 1);
             assertThat(page.getTotal()).isEqualTo(2);
-            assertThat(page.getItems()).extracting(CampusVerification::getRealNameCipher).containsExactly("A");
+            assertThat(page.getItems()).extracting(VerificationDetail::realName).containsExactly("row1");
             var beyondEnd = service.listPending(3, 1);
             assertThat(beyondEnd.getItems()).isEmpty();
             assertThat(beyondEnd.getTotal()).isEqualTo(2);

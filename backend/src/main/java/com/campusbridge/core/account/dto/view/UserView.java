@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class UserView {
     private Long id;
-    private String username;
+    private String email;
     private UserRole role;
     private Boolean enabled;
     private LocalDateTime createdAt;

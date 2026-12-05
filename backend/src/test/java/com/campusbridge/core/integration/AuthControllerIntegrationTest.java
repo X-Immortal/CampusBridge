@@ -32,7 +32,6 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -46,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class AuthControllerIntegrationTest {
+class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Autowired
     private MockMvc mockMvc;
@@ -74,9 +73,8 @@ class AuthControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "username": "alice",
+                                  "nickname": "Alice",
                                   "password": "Campus@12345",
-                                  "phone": "13800000001",
                                   "email": "alice@example.edu.cn",
                                   "code": "123456"
                                 }
@@ -98,7 +96,7 @@ class AuthControllerIntegrationTest {
     @Test
     void refreshTokenCannotAuthenticateProtectedRequest() throws Exception {
         mockMvc.perform(put("/api/v1/account/password")
-                        .header("Authorization", "Bearer " + tokens.issueRefreshToken(100L))
+                        .header("Authorization", "Bearer " + "100." + SESSION + ".opaque-refresh-secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"oldPassword\":\"before123\",\"newPassword\":\"after123\"}"))
                 .andExpect(status().isUnauthorized())
@@ -113,28 +111,23 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
-    void legacyAccessTokenUsesAuthenticatedIdentity() throws Exception {
-        stubUser("USER", 1);
-        mockMvc.perform(put("/api/v1/account/password")
-                        .header("Authorization", "Bearer " + legacyToken("USER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"oldPassword\":\"before123\",\"newPassword\":\"after123\"}"))
-                .andExpect(status().isOk());
-        verify(authService).changePassword(100L, "before123", "after123");
+    void accessTokenWithoutSessionCannotAuthenticate() throws Exception {
+        mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + legacyToken("USER")))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     void disabledAccountCannotUsePreviouslyIssuedAccessToken() throws Exception {
         stubUser("USER", 0);
         mockMvc.perform(get("/api/v1/users/me")
-                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER)))
+                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void missingAccountCannotUseAccessToken() throws Exception {
         mockMvc.perform(get("/api/v1/users/me")
-                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER)))
+                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -142,7 +135,7 @@ class AuthControllerIntegrationTest {
     void previousAdminTokenCannotBypassCurrentRole() throws Exception {
         stubUser("USER", 1);
         mockMvc.perform(get("/api/v1/admin/dashboard/summary")
-                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.ADMIN)))
+                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.ADMIN, SESSION)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("MOD_001_PERMISSION_DENIED"))
                 .andExpect(jsonPath("$.meta.requestId").exists());
@@ -151,7 +144,7 @@ class AuthControllerIntegrationTest {
     @Test
     void refreshTokenOnPublicEndpointIsRejected() throws Exception {
         mockMvc.perform(get("/api/v1/posts/10")
-                        .header("Authorization", "Bearer " + tokens.issueRefreshToken(100L)))
+                        .header("Authorization", "Bearer " + "100." + SESSION + ".opaque-refresh-secret"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"));
         verifyNoInteractions(postService);
@@ -168,7 +161,7 @@ class AuthControllerIntegrationTest {
     void missingUploadPartReturnsValidationError() throws Exception {
         stubUser("USER", 1);
         mockMvc.perform(multipart("/api/v1/users/me/avatar")
-                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER)))
+                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"));
     }
@@ -178,7 +171,7 @@ class AuthControllerIntegrationTest {
         when(authService.register(any())).thenThrow(new DuplicateKeyException("private database detail"));
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"username":"alice","password":"pass123","phone":"13800000001",
+                                {"nickname":"Alice","password":"pass12345",
                                  "email":"alice@example.edu.cn","code":"123456"}
                                 """))
                 .andExpect(status().isConflict())
@@ -209,7 +202,7 @@ class AuthControllerIntegrationTest {
     void invalidTokensAreRejectedByResourceServer(String scenario) throws Exception {
         Instant now = Instant.now();
         var claims = JwtClaimsSet.builder().subject("100").claim("accountId", 100L)
-                .claim("tokenType", "ACCESS").issuedAt(now.minusSeconds(600))
+                .claim("tokenType", "ACCESS").claim("sid", SESSION).issuedAt(now.minusSeconds(600))
                 .expiresAt(now.plusSeconds(300));
         JwtEncoder signingEncoder = encoder;
         switch (scenario) {

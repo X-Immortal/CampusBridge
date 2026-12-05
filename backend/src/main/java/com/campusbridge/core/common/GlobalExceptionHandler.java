@@ -1,6 +1,5 @@
 package com.campusbridge.core.common;
 
-import com.campusbridge.core.account.dto.request.ConfirmEmailVerificationRequest;
 import com.campusbridge.core.account.dto.request.CreateVerificationRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -60,7 +59,7 @@ public class GlobalExceptionHandler {
         ErrorCode code = ErrorCode.COMMON_001_VALIDATION_ERROR;
         if (ex instanceof MethodArgumentNotValidException validationException) {
             Object request = validationException.getBindingResult().getTarget();
-            if (request instanceof CreateVerificationRequest || request instanceof ConfirmEmailVerificationRequest) {
+            if (request instanceof CreateVerificationRequest) {
                 code = ErrorCode.VERIFY_001_INVALID_INPUT;
             }
         }

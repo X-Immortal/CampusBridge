@@ -1,5 +1,6 @@
 package com.campusbridge.core.account.dto.view;
 
+import com.campusbridge.core.credit.enums.CreditLevel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,10 +17,10 @@ public class UserProfileView {
     private String campus;
     private String college;
     private String avatarUrl;
-    private String contactInfo;
+    private String maskedStudentNumber;
     private List<String> interestTags;
     private List<String> skillTags;
     private Boolean verified;
-    private Integer creditLevel;
-    private Integer points;
+    private CreditLevel creditLevel;
+    private int creditScore;
 }

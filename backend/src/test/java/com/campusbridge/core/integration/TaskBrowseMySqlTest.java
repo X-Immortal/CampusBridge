@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Transactional
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class TaskBrowseMySqlTest {
+class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtTokenIssuer tokens;
@@ -198,6 +198,6 @@ class TaskBrowseMySqlTest {
     }
 
     private String bearer(long userId) {
-        return "Bearer " + tokens.issueAccessToken(userId, UserRole.USER);
+        return "Bearer " + tokens.issueAccessToken(userId, UserRole.USER, SESSION);
     }
 }

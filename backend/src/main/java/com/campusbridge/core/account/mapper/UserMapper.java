@@ -1,51 +1,32 @@
 package com.campusbridge.core.account.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.campusbridge.core.account.entity.User;
+import java.time.LocalDateTime;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
-
-import java.time.LocalDateTime;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface UserMapper extends BaseMapper<User> {
-
     @Select("SELECT id, role, enabled FROM users WHERE id = #{id}")
     User selectSessionIdentity(Long id);
 
-    default User selectByIdForUpdate(Long userId) {
-        return selectOne(Wrappers.<User>lambdaQuery().eq(User::getId, userId).last("FOR UPDATE"));
-    }
+    @Select("SELECT * FROM users WHERE id = #{userId} FOR UPDATE")
+    User selectByIdForUpdate(Long userId);
 
-    default User selectByUsername(String username) {
-        return selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
-    }
+    @Select("SELECT * FROM users WHERE email = #{email}")
+    User byEmail(String email);
 
-    default User selectByPhoneHash(String phoneHash) {
-        return selectOne(Wrappers.<User>lambdaQuery().eq(User::getPhoneHash, phoneHash));
-    }
+    @Select("SELECT * FROM users WHERE email = #{email} FOR UPDATE")
+    User byEmailLocked(String email);
 
-    default int updatePassword(Long id, String passwordHash,
-                       LocalDateTime updatedAt) {
-        return update(null, Wrappers.<User>lambdaUpdate().eq(User::getId, id)
-                .set(User::getPasswordHash, passwordHash)
-                .set(User::getUpdatedAt, updatedAt));
-    }
+    @Update("UPDATE users SET password_hash=#{passwordHash}, updated_at=#{updatedAt} WHERE id=#{id}")
+    int updatePassword(long id, String passwordHash, LocalDateTime updatedAt);
 
-    default int updateEmail(Long id, String email,
-                    LocalDateTime updatedAt) {
-        return update(null, Wrappers.<User>lambdaUpdate().eq(User::getId, id)
-                .set(User::getEmail, email)
-                .set(User::getUpdatedAt, updatedAt));
-    }
+    @Update("UPDATE users SET email=#{email}, updated_at=#{updatedAt} WHERE id=#{id}")
+    int updateEmail(long id, String email, LocalDateTime updatedAt);
 
-    default int updatePhone(Long id, String phoneCipher,
-                    String phoneHash, LocalDateTime updatedAt) {
-        return update(null, Wrappers.<User>lambdaUpdate().eq(User::getId, id)
-                .set(User::getPhoneCipher, phoneCipher)
-                .set(User::getPhoneHash, phoneHash)
-                .set(User::getUpdatedAt, updatedAt));
-    }
-
+    @Update("UPDATE users SET enabled=0 WHERE id=#{id} AND enabled=1")
+    int disable(long id);
 }

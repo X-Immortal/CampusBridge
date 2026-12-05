@@ -17,10 +17,7 @@ import java.time.LocalDateTime;
 public class User {
     @TableId(type = IdType.AUTO)
     private Long id;
-    private String username;
     private String passwordHash;
-    private String phoneCipher;
-    private String phoneHash;
     private String email;
     private UserRole role;
     private Integer enabled;

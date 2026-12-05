@@ -1,32 +1,16 @@
 package com.campusbridge.core.account.dto.request;
 
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.util.Locale;
 import jakarta.validation.constraints.Pattern;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class RegisterRequest {
-    @NotNull(message = "username is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "username is required")
-    public String username;
-
-    @NotNull(message = "password is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "password is required")
-    public String password;
-
-    @NotNull(message = "phone is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "phone is required")
-    public String phone;
-
-    @NotNull(message = "email is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "email is required")
-    public String email;
-
-    @NotNull(message = "code is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "code is required")
-    public String code;
+public record RegisterRequest(@NotBlank @Email @Size(max = 120) String email,
+                              @NotBlank @Pattern(regexp = PasswordPolicy.PATTERN) String password,
+                              @NotBlank @Pattern(regexp = "[0-9]{6}") String code,
+                              @Size(min = 1, max = 20) @Pattern(regexp = Nicknames.FORMAT) String nickname) {
+    public RegisterRequest {
+        email = email == null ? null : email.strip().toLowerCase(Locale.ROOT);
+    }
 }

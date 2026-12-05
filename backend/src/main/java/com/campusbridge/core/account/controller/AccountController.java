@@ -1,14 +1,13 @@
 package com.campusbridge.core.account.controller;
 
-import com.campusbridge.core.common.ApiResponse;
+import com.campusbridge.core.account.channel.CodePurpose;
 import com.campusbridge.core.account.dto.request.ChangePasswordRequest;
 import com.campusbridge.core.account.dto.request.EmailCodeRequest;
 import com.campusbridge.core.account.dto.request.EmailRequest;
-import com.campusbridge.core.account.dto.request.UpdatePhoneRequest;
-import com.campusbridge.core.account.dto.view.EmailChangeCodeSentView;
-import com.campusbridge.core.account.service.AuthService;
-import com.campusbridge.core.account.service.EmailVerificationCodeSender;
 import com.campusbridge.core.account.security.UserPrincipal;
+import com.campusbridge.core.account.service.AuthService;
+import com.campusbridge.core.common.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,49 +20,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/account")
 @RequiredArgsConstructor
 public class AccountController {
-
-    private final AuthService authService;
-    private final EmailVerificationCodeSender emailCodeSender;
+    private final AuthService auth;
 
     @PutMapping("/password")
-    public ApiResponse<Void> changePassword(
-            @AuthenticationPrincipal UserPrincipal principal,
-            @Valid @RequestBody ChangePasswordRequest body) {
-        Long userId = principal.getUserId();
-        String oldPassword = body.oldPassword();
-        String newPassword = body.newPassword();
-        authService.changePassword(userId, oldPassword, newPassword);
+    public ApiResponse<Void> changePassword(@AuthenticationPrincipal UserPrincipal principal,
+                                           @Valid @RequestBody ChangePasswordRequest body) {
+        auth.changePassword(principal.getUserId(), principal.getSid(), body.oldPassword(), body.newPassword());
         return ApiResponse.success();
     }
 
     @PutMapping("/email")
-    public ApiResponse<EmailChangeCodeSentView> sendEmailChangeCode(
-            @AuthenticationPrincipal UserPrincipal principal,
-            @Valid @RequestBody EmailRequest body) {
-        Long userId = principal.getUserId();
-        String newEmail = body.email();
-        String code = authService.sendAccountEmailCode(userId, newEmail);
-        return ApiResponse.success(new EmailChangeCodeSentView(newEmail,
-                emailCodeSender.isDeliveryRequired(), emailCodeSender.isDebugCodeEnabled() ? code : null));
-    }
-
-    @PutMapping("/email/confirm")
-    public ApiResponse<Void> confirmEmailChange(
-            @AuthenticationPrincipal UserPrincipal principal,
-            @Valid @RequestBody EmailCodeRequest body) {
-        Long userId = principal.getUserId();
-        String code = body.code();
-        authService.confirmAccountEmailChange(userId, code);
+    public ApiResponse<Void> sendEmailChangeCode(@AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody EmailRequest body, HttpServletRequest request) {
+        auth.sendCode(CodePurpose.CHANGE_EMAIL, principal.getUserId(), body.email(), request.getRemoteAddr());
         return ApiResponse.success();
     }
 
-    @PutMapping("/phone")
-    public ApiResponse<Void> updatePhone(
-            @AuthenticationPrincipal UserPrincipal principal,
-            @Valid @RequestBody UpdatePhoneRequest body) {
-        Long userId = principal.getUserId();
-        String phone = body.phone();
-        authService.updatePhone(userId, phone);
+    @PutMapping("/email/confirm")
+    public ApiResponse<Void> confirmEmailChange(@AuthenticationPrincipal UserPrincipal principal,
+                                               @Valid @RequestBody EmailCodeRequest body) {
+        auth.changeEmail(principal.getUserId(), body.email(), body.code());
         return ApiResponse.success();
     }
 }

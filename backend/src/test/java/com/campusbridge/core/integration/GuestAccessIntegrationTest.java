@@ -48,7 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class GuestAccessIntegrationTest {
+class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     private static final Long REQUESTER_ID = 100L;
     private static final Long TASK_ID = 10L;
@@ -82,7 +82,7 @@ class GuestAccessIntegrationTest {
         user.setRole(UserRole.USER);
         user.setEnabled(1);
         when(userMapper.selectSessionIdentity(USER_ID)).thenReturn(user);
-        return "Bearer " + tokens.issueAccessToken(USER_ID, UserRole.USER);
+        return "Bearer " + tokens.issueAccessToken(USER_ID, UserRole.USER, SESSION);
     }
 
     private TaskView publicTask() {

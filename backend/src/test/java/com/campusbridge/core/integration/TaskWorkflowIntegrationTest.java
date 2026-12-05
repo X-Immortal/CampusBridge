@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class TaskWorkflowIntegrationTest {
+class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
 
     private static final Long REQUESTER_ID = 100L;
     private static final Long PROVIDER_ID = 200L;
@@ -98,8 +98,8 @@ class TaskWorkflowIntegrationTest {
             user.setEnabled(1);
             when(userMapper.selectSessionIdentity(id)).thenReturn(user);
         }
-        requesterToken = "Bearer " + tokens.issueAccessToken(REQUESTER_ID, UserRole.USER);
-        providerToken = "Bearer " + tokens.issueAccessToken(PROVIDER_ID, UserRole.USER);
+        requesterToken = "Bearer " + tokens.issueAccessToken(REQUESTER_ID, UserRole.USER, SESSION);
+        providerToken = "Bearer " + tokens.issueAccessToken(PROVIDER_ID, UserRole.USER, SESSION);
     }
 
     // ==================== Normal Flow ====================

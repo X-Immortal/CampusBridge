@@ -6,13 +6,20 @@ import com.campusbridge.core.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.core.account.dto.view.UserHomepageView;
 import com.campusbridge.core.account.dto.view.UserProfileView;
 import com.campusbridge.core.account.dto.view.UserView;
+import com.campusbridge.core.account.dto.view.PublicTaskSummary;
+import com.campusbridge.core.account.mapper.PublicTaskSummaryMapper;
+import com.campusbridge.core.common.PagedResult;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.account.entity.User;
-import com.campusbridge.core.credit.entity.UserCredit;
+import com.campusbridge.core.account.security.IdentityCipher;
+import com.campusbridge.core.common.contentcheck.ContentChecker;
+import com.campusbridge.core.file.event.AvatarReplaced;
+import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.account.entity.UserProfile;
 import com.campusbridge.core.account.enums.VerificationStatus;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
-import com.campusbridge.core.credit.mapper.UserCreditMapper;
+import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
 import com.campusbridge.core.account.service.UserProfileService;
@@ -35,9 +42,13 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UserProfileServiceImpl implements UserProfileService {
     private final UserMapper userMapper;
+    private final PublicTaskSummaryMapper publicTasks;
     private final UserProfileMapper userProfileMapper;
     private final ObjectMapper objectMapper;
-    private final UserCreditMapper userCreditMapper;
+    private final CreditLedger creditLedger;
+    private final ContentChecker checker;
+    private final IdentityCipher cipher;
+    private final ApplicationEventPublisher events;
     private final CampusVerificationMapper campusVerificationMapper;
     private final FileService fileService;
 
@@ -48,10 +59,9 @@ public class UserProfileServiceImpl implements UserProfileService {
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public UserProfileView getMyProfile(Long currentUserId) {
-        requireUserForUpdate(currentUserId);
-        UserProfile profile = getOrCreateProfile(currentUserId);
+        UserProfile profile = requireProfile(currentUserId);
         return toProfileView(profile, currentUserId);
     }
 
@@ -62,12 +72,15 @@ public class UserProfileServiceImpl implements UserProfileService {
             UpdateUserProfileRequest request) {
         requireUserForUpdate(currentUserId);
 
-        UserProfile profile = getOrCreateProfile(currentUserId);
+        UserProfile profile = requireProfile(currentUserId);
+        if (checker.check(ContentChecker.Mode.IMMEDIATE, request.getNickname(), request.getBio())
+                .verdict() == ContentChecker.Verdict.REJECT) {
+            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED);
+        }
         profile.setNickname(request.getNickname());
         profile.setBio(request.getBio());
         profile.setCampus(request.getCampus());
         profile.setCollege(request.getCollege());
-        profile.setContactInfo(request.getContactInfo());
         profile.setInterestTags(toJson(request.getInterestTags()));
         profile.setSkillTags(toJson(request.getSkillTags()));
         profile.setUpdatedAt(LocalDateTime.now());
@@ -85,17 +98,11 @@ public class UserProfileServiceImpl implements UserProfileService {
     @Override
     public UserHomepageView getUserHomepage(Long userId) {
         User user = requireUser(userId);
-        UserProfile profile = getProfileOrEmpty(user.getId());
-        UserCredit credit = userCreditMapper.selectByUserId(user.getId());
+        UserProfile profile = requireProfile(user.getId());
+        var credit = creditLedger.profile(user.getId());
         CampusVerification verification =
                 campusVerificationMapper.selectLatestByUserId(user.getId());
 
-        int points = credit == null || credit.getPoints() == null
-                ? 0
-                : credit.getPoints();
-        int creditLevel = credit == null || credit.getLevel() == null
-                ? 1
-                : credit.getLevel();
         boolean verified = verification != null
                 && verification.getStatus() == VerificationStatus.VERIFIED;
 
@@ -107,8 +114,8 @@ public class UserProfileServiceImpl implements UserProfileService {
                 profile.getCampus(),
                 profile.getCollege(),
                 verified,
-                creditLevel,
-                points,
+                credit.level(),
+                credit.score(),
                 parseTags(profile.getInterestTags()),
                 parseTags(profile.getSkillTags()));
     }
@@ -117,14 +124,27 @@ public class UserProfileServiceImpl implements UserProfileService {
     @Transactional
     public String updateAvatar(Long currentUserId, MultipartFile file) {
         requireUserForUpdate(currentUserId);
-        UserProfile profile = getOrCreateProfile(currentUserId);
+        UserProfile profile = requireProfile(currentUserId);
+        Long previous = profile.getAvatarFileId();
         var saved = fileService.save(currentUserId, FilePurpose.AVATAR, file);
         profile.setAvatarFileId(saved.getId());
         profile.setUpdatedAt(LocalDateTime.now());
         if (userProfileMapper.updateById(profile) != 1) {
             throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to update avatar");
         }
+        if (previous != null && !previous.equals(saved.getId())) {
+            events.publishEvent(new AvatarReplaced(previous));
+        }
         return profile.getAvatarUrl();
+    }
+
+    @Override
+    public PagedResult<PublicTaskSummary> publicTasks(long userId, int page, int size) {
+        requireUser(userId);
+        int safePage = Math.max(1, page);
+        int safeSize = Math.max(1, Math.min(100, size));
+        var rows = publicTasks.list(new Page<>(safePage, safeSize), userId);
+        return new PagedResult<>(rows.getRecords(), safePage, safeSize, rows.getTotal());
     }
 
     @Override
@@ -157,62 +177,28 @@ public class UserProfileServiceImpl implements UserProfileService {
         return user;
     }
 
-    private UserProfile getOrCreateProfile(Long userId) {
+    private UserProfile requireProfile(Long userId) {
         UserProfile profile = userProfileMapper.selectByUserId(userId);
-        if (profile != null) {
-            return profile;
+        if (profile == null) {
+            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND, "未找到资料档案");
         }
-
-        LocalDateTime now = LocalDateTime.now();
-        UserProfile newProfile = new UserProfile();
-        newProfile.setUserId(userId);
-        newProfile.setInterestTags("[]");
-        newProfile.setSkillTags("[]");
-        newProfile.setCreatedAt(now);
-        newProfile.setUpdatedAt(now);
-
-        int affectedRows = userProfileMapper.insert(newProfile);
-        if (affectedRows != 1) {
-            throw new BusinessException(
-                    ErrorCode.COMMON_999_INTERNAL_ERROR,
-                    "Failed to create user profile");
-        }
-        return newProfile;
-    }
-
-    private UserProfile getProfileOrEmpty(Long userId) {
-        UserProfile profile = userProfileMapper.selectByUserId(userId);
-        if (profile != null) {
-            return profile;
-        }
-
-        UserProfile emptyProfile = new UserProfile();
-        emptyProfile.setUserId(userId);
-        emptyProfile.setInterestTags("[]");
-        emptyProfile.setSkillTags("[]");
-        return emptyProfile;
+        return profile;
     }
 
     private UserView toUserView(User user) {
         return new UserView(
                 user.getId(),
-                user.getUsername(),
+                user.getEmail(),
                 user.getRole(),
                 user.getEnabled() != null && user.getEnabled() == 1,
                 user.getCreatedAt());
     }
 
     private UserProfileView toProfileView(UserProfile profile, Long userId) {
-        UserCredit credit = userCreditMapper.selectByUserId(userId);
+        var credit = creditLedger.profile(userId);
         CampusVerification verification =
                 campusVerificationMapper.selectLatestByUserId(userId);
 
-        int points = credit == null || credit.getPoints() == null
-                ? 0
-                : credit.getPoints();
-        int creditLevel = credit == null || credit.getLevel() == null
-                ? 1
-                : credit.getLevel();
         boolean verified = verification != null
                 && verification.getStatus() == VerificationStatus.VERIFIED;
 
@@ -223,12 +209,20 @@ public class UserProfileServiceImpl implements UserProfileService {
                 profile.getCampus(),
                 profile.getCollege(),
                 profile.getAvatarUrl(),
-                profile.getContactInfo(),
+                maskedNumber(verification),
                 parseTags(profile.getInterestTags()),
                 parseTags(profile.getSkillTags()),
                 verified,
-                creditLevel,
-                points);
+                credit.level(),
+                credit.score());
+    }
+
+    private String maskedNumber(CampusVerification verification) {
+        if (verification == null) {
+            return null;
+        }
+        String number = cipher.decrypt(verification.getStudentNumberCipher());
+        return "*".repeat(number.length() - 4) + number.substring(number.length() - 4);
     }
 
     private String toJson(List<String> tags) {

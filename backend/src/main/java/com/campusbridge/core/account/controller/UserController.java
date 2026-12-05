@@ -8,8 +8,8 @@ import com.campusbridge.core.account.dto.view.AvatarView;
 import com.campusbridge.core.account.dto.view.UserHomepageView;
 import com.campusbridge.core.account.dto.view.UserProfileView;
 import com.campusbridge.core.account.dto.view.UserView;
-import com.campusbridge.core.review.entity.Review;
-import com.campusbridge.core.review.service.ReviewService;
+import com.campusbridge.core.account.dto.view.PublicTaskSummary;
+import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -35,7 +35,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UserController {
     private final UserProfileService userProfileService;
-    private final ReviewService reviewService;
 
     @GetMapping("/me")
     public ApiResponse<UserView> getCurrentUser(@AuthenticationPrincipal UserPrincipal principal) {
@@ -79,8 +78,10 @@ public class UserController {
         return userProfileService.readAvatar(userId).toResponse();
     }
 
-    @GetMapping("/{userId}/reviews")
-    public ApiResponse<List<Review>> getUserReviews(@PathVariable Long userId) {
-        return ApiResponse.success(reviewService.listReviewsByUser(userId));
+    @GetMapping("/{userId}/tasks")
+    public ApiResponse<PagedResult<PublicTaskSummary>> publicTasks(@PathVariable long userId,
+            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(userProfileService.publicTasks(userId, page, size));
     }
+
 }

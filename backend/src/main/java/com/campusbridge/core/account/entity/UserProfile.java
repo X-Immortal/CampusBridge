@@ -22,7 +22,6 @@ public class UserProfile {
     private String bio;
     private String campus;
     private String college;
-    private String contactInfo;
     @JsonIgnore
     private Long avatarFileId;
     private String interestTags;

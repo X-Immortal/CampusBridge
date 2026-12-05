@@ -10,12 +10,14 @@ import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.account.dto.request.CreateVerificationRequest;
 import com.campusbridge.core.account.enums.UserRole;
-import com.campusbridge.core.account.enums.VerificationMethod;
+import com.campusbridge.core.account.security.IdentityCipher;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
 import com.campusbridge.core.credit.mapper.UserCreditMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
-import com.campusbridge.core.account.service.EmailVerificationCodeSender;
+import org.springframework.context.ApplicationEventPublisher;
+import com.campusbridge.core.credit.service.CreditLedger;
+import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.account.service.impl.UserProfileServiceImpl;
 import com.campusbridge.core.account.service.impl.VerificationServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -103,16 +105,19 @@ class AccountFilePersistenceIntegrationTest {
             }
             connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=1");
         }
-        jdbc.update("INSERT INTO users(id,username,password_hash) VALUES(1,'file-owner','unused'),"
-                + "(2,'file-other','unused')");
+        jdbc.update("INSERT INTO users(id,email,password_hash) VALUES(1,'file-owner@example.test','unused'),"
+                + "(2,'file-other@example.test','unused')");
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(1,'Owner'),(2,'Reader')");
         SqlSessionTemplate session = new SqlSessionTemplate(sessions);
         files = new FileService(session.getMapper(FileMapper.class), root.toString());
         files.initialize();
         profiles = new UserProfileServiceImpl(session.getMapper(UserMapper.class),
-                session.getMapper(UserProfileMapper.class), new ObjectMapper(),
-                session.getMapper(UserCreditMapper.class), session.getMapper(CampusVerificationMapper.class), files);
+                null, session.getMapper(UserProfileMapper.class), new ObjectMapper(),
+                mock(CreditLedger.class), new ContentChecker(), new IdentityCipher("test-only"),
+                mock(ApplicationEventPublisher.class), session.getMapper(CampusVerificationMapper.class), files);
         verification = new VerificationServiceImpl(session.getMapper(CampusVerificationMapper.class),
-                mock(EmailVerificationCodeSender.class), session.getMapper(UserMapper.class), files);
+                session.getMapper(UserMapper.class), files, new IdentityCipher("test-only"),
+                mock(ApplicationEventPublisher.class));
         transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
     }
 
@@ -166,7 +171,6 @@ class AccountFilePersistenceIntegrationTest {
 
     private CreateVerificationRequest request() {
         CreateVerificationRequest request = new CreateVerificationRequest();
-        request.setMethod(VerificationMethod.STUDENT_CARD_IMAGE);
         request.setRealName("Test Student");
         request.setStudentNumber("test-123");
         request.setSchool("Test Campus");

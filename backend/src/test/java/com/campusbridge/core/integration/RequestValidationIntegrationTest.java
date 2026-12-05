@@ -3,8 +3,6 @@ package com.campusbridge.core.integration;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.UserPrincipal;
-import com.campusbridge.core.account.security.JwtTokenIssuer;
-import org.springframework.security.authentication.AuthenticationManager;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -33,7 +31,6 @@ import com.campusbridge.core.task.service.TaskDetailService;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.account.service.VerificationService;
-import com.campusbridge.core.account.service.EmailVerificationCodeSender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +54,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -76,17 +74,16 @@ class RequestValidationIntegrationTest {
     @BeforeEach
     void setUp() {
         authenticate(7L);
-        EmailVerificationCodeSender sender = mock(EmailVerificationCodeSender.class);
         mvc = MockMvcBuilders.standaloneSetup(
                         new PostController(posts, mock(ReplyService.class)),
                         new ReviewController(reviews),
                         new TaskApplicationController(applications),
                         new VerificationController(verifications),
-                        new AuthController(auth, sender, mock(AuthenticationManager.class), mock(JwtTokenIssuer.class)),
-                        new AccountController(auth, sender),
+                        new AuthController(auth),
+                        new AccountController(auth),
                         new TaskController(tasks,
                                 mock(TaskDetailService.class), completions),
-                        new UserController(profiles, mock(ReviewService.class)))
+                        new UserController(profiles))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -166,16 +163,8 @@ class RequestValidationIntegrationTest {
                     + "\"school\":\"Campus\",\"campusEmail\":\"student@example.com\"}"
     })
     void verificationValidationPreservesItsErrorCode(String body) throws Exception {
-        mvc.perform(post("/api/v1/verifications").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VERIFY_001_INVALID_INPUT"));
-        verifyNoInteractions(verifications);
-    }
-
-    @Test
-    void emptyVerificationCodePreservesItsErrorCode() throws Exception {
-        mvc.perform(post("/api/v1/verifications/email/confirm")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\" \"}"))
+        mvc.perform(multipart("/api/v1/verifications").file(new org.springframework.mock.web.MockMultipartFile(
+                        "data", "", "application/json", body.getBytes(java.nio.charset.StandardCharsets.UTF_8))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VERIFY_001_INVALID_INPUT"));
         verifyNoInteractions(verifications);
@@ -332,36 +321,18 @@ class RequestValidationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"oldPassword\":\"before123\",\"newPassword\":\"12345\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem("newPassword: 新密码至少6位")));
+                .andExpect(jsonPath("$.details", hasItem(startsWith("newPassword:"))));
         verifyNoInteractions(auth);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", " ", "　", "13800000001"})
-    void optionalPhoneRetainsExistingBlankAndValidNumberBehavior(String phone) throws Exception {
-        mvc.perform(put("/api/v1/account/phone")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("phone", phone))))
-                .andExpect(status().isOk());
-        verify(auth).updatePhone(7L, phone);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {" ", "　", "\t\n"})
-    void whitespaceOnlyCredentialsAreRejected(String username) throws Exception {
+    void whitespaceOnlyCredentialsAreRejected(String email) throws Exception {
         mvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("username", username, "password", "pass123"))))
+                        .content(json.writeValueAsString(Map.of("email", email, "password", "pass123"))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(startsWith("username:"))));
-        verifyNoInteractions(auth);
-    }
-
-    @Test
-    void invalidPhoneIsRejected() throws Exception {
-        mvc.perform(put("/api/v1/account/phone")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"123\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(jsonPath("$.details", hasItem(startsWith("email:"))));
         verifyNoInteractions(auth);
     }
     private void authenticate(Long userId) {

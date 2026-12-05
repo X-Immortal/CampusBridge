@@ -285,7 +285,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         return new TaskApplicationCandidateView(
                 application.getId(),
                 applicantId,
-                user == null ? null : user.getUsername(),
+                profile == null ? null : profile.getNickname(),
                 profile == null ? null : profile.getNickname(),
                 profile == null ? null : profile.getAvatarUrl(),
                 profile == null ? null : profile.getBio(),

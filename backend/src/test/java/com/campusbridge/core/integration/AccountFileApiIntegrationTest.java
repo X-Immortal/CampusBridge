@@ -5,7 +5,7 @@ import com.campusbridge.core.account.controller.VerificationController;
 import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
-import com.campusbridge.core.account.enums.VerificationMethod;
+import com.campusbridge.core.account.security.IdentityCipher;
 import com.campusbridge.core.account.enums.VerificationStatus;
 import com.campusbridge.core.file.dto.FileContent;
 import com.campusbridge.core.file.service.FileService;
@@ -13,13 +13,12 @@ import com.campusbridge.core.file.entity.StoredFile;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.security.UserPrincipal;
-import com.campusbridge.core.account.service.EmailVerificationCodeSender;
+import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.account.service.impl.VerificationServiceImpl;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -34,7 +33,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -42,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AccountFileApiIntegrationTest {
     private static final String DATA = """
-            {"method":"STUDENT_CARD_IMAGE","realName":"Test Student","studentNumber":"test-123",
+            {"realName":"Test Student","studentNumber":"12345678",
              "school":"Test Campus"}
             """;
     private CampusVerificationMapper verifications;
@@ -56,7 +54,7 @@ class AccountFileApiIntegrationTest {
         users = mock(UserMapper.class);
         files = mock(FileService.class);
         VerificationServiceImpl service = new VerificationServiceImpl(
-                verifications, mock(EmailVerificationCodeSender.class), users, files);
+                verifications, users, files, new IdentityCipher("test-only"), mock(ApplicationEventPublisher.class));
         mvc = MockMvcBuilders.standaloneSetup(new VerificationController(service))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
@@ -84,8 +82,8 @@ class AccountFileApiIntegrationTest {
 
     @Test
     void imageJsonAndMissingMultipartFileAreRejected() throws Exception {
-        mvc.perform(post("/api/v1/verifications").contentType(MediaType.APPLICATION_JSON).content(DATA))
-                .andExpect(status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/verifications")
+                        .contentType("application/json").content(DATA)).andExpect(status().isBadRequest());
         mvc.perform(multipart("/api/v1/verifications")
                         .file(new MockMultipartFile("data", "", "application/json", DATA.getBytes())))
                 .andExpect(status().isBadRequest());
@@ -97,7 +95,6 @@ class AccountFileApiIntegrationTest {
         CampusVerification entity = new CampusVerification();
         entity.setId(10L);
         entity.setUserId(8L);
-        entity.setMethod(VerificationMethod.STUDENT_CARD_IMAGE);
         entity.setStatus(VerificationStatus.PENDING);
         entity.setEvidenceFileId(30L);
         when(verifications.selectById(10L)).thenReturn(entity);

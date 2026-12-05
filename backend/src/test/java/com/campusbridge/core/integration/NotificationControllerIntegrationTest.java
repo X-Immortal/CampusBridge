@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class NotificationControllerIntegrationTest {
+class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture {
     @Autowired MockMvc mvc;
     @Autowired JwtTokenIssuer jwt;
     @MockitoBean NotificationService notifications;
@@ -84,6 +84,6 @@ class NotificationControllerIntegrationTest {
         user.setRole(UserRole.USER);
         user.setEnabled(1);
         when(users.selectSessionIdentity(1L)).thenReturn(user);
-        return "Bearer " + jwt.issueAccessToken(1L, UserRole.USER);
+        return "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, SESSION);
     }
 }

@@ -7,6 +7,9 @@ import com.campusbridge.core.common.ErrorResponse;
 import com.campusbridge.core.account.security.JwtUserAuthenticationConverter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.DispatcherType;
+import java.util.Set;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,8 +40,15 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        var csrfCookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfCookies.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Strict").path("/"));
+        Set<String> cookieWrites = Set.of("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout");
         http
-                .csrf(csrf -> csrf.disable())
+                .csrf(csrf -> csrf.csrfTokenRepository(csrfCookies)
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        .requireCsrfProtectionMatcher(request -> "POST".equals(request.getMethod())
+                                && cookieWrites.contains(request.getRequestURI().substring(
+                                        request.getContextPath().length()))))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(resource -> resource
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
@@ -49,8 +59,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
                     auth.requestMatchers(
-                            "/ws/chat",
                             "/api/v1/auth/**",
+                            "/ws/chat",
                             "/api/v1/home/**",
                             "/api/v1/content/**",
                             // CampusBridge 2.0：仅开放只读本体查询与 Schema 校验；助手、事件流与重载均要求 JWT。
@@ -82,6 +92,7 @@ public class SecurityConfig {
                             "/api/v1/posts/*",
                             "/api/v1/users/*/profile",
                             "/api/v1/users/*/avatar",
+                            "/api/v1/users/*/tasks",
                             "/api/v1/posts/*/images/*",
                             "/api/v1/users/*/reviews"
                     ).permitAll();

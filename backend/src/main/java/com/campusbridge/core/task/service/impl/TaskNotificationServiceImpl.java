@@ -118,10 +118,7 @@ public class TaskNotificationServiceImpl implements TaskNotificationService {
             return label;
         }
         User user = userMapper.selectById(userId);
-        if (user == null || isBlank(user.getUsername())) {
-            return label;
-        }
-        return label + "“" + abbreviate(user.getUsername().trim()) + "”";
+        return label + (user == null ? "" : " #" + user.getId());
     }
 
     private String abbreviate(String value) {

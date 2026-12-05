@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class AdminDashboardControllerIntegrationTest {
+class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     private static final Long ADMIN_ID = 99L;
 
@@ -57,7 +57,7 @@ class AdminDashboardControllerIntegrationTest {
         admin.setRole(UserRole.ADMIN);
         admin.setEnabled(1);
         when(userMapper.selectSessionIdentity(ADMIN_ID)).thenReturn(admin);
-        adminAuthHeader = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.ADMIN);
+        adminAuthHeader = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.ADMIN, SESSION);
     }
 
     @Test
@@ -187,7 +187,7 @@ class AdminDashboardControllerIntegrationTest {
         user.setRole(UserRole.USER);
         user.setEnabled(1);
         when(userMapper.selectSessionIdentity(ADMIN_ID)).thenReturn(user);
-        String userToken = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.USER);
+        String userToken = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.USER, SESSION);
 
         mockMvc.perform(get("/api/v1/admin/dashboard/summary")
                         .header("Authorization", userToken))

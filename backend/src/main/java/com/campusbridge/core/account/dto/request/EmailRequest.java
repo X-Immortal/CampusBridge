@@ -1,10 +1,12 @@
 package com.campusbridge.core.account.dto.request;
 
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.util.Locale;
 
-public record EmailRequest(
-        @NotNull(message = "邮箱不能为空")
-        @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "邮箱不能为空")
-        String email) {
+public record EmailRequest(@NotBlank @Email @Size(max = 120) String email) {
+    public EmailRequest {
+        email = email == null ? null : email.strip().toLowerCase(Locale.ROOT);
+    }
 }

@@ -1,128 +1,190 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.account.entity.User;
-import com.campusbridge.core.account.enums.UserRole;
-import com.campusbridge.core.account.mapper.UserMapper;
-import com.campusbridge.core.notification.service.NotificationService;
-import com.campusbridge.core.account.security.UserPrincipal;
+import com.campusbridge.core.account.channel.CodePurpose;
+import com.campusbridge.core.account.dto.request.CreateVerificationRequest;
+import com.campusbridge.core.account.dto.request.RegisterRequest;
+import com.campusbridge.core.account.service.AuthService;
+import com.campusbridge.core.account.service.VerificationService;
+import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.account.channel.EmailCodes;
+import com.campusbridge.core.account.service.AccountAdminService;
+import com.campusbridge.core.account.session.RefreshSessions;
+import com.campusbridge.core.common.spi.EmailSender;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
+import java.nio.file.Path;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockMultipartFile;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
-@AutoConfigureMockMvc
 @ActiveProfiles("test")
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
+@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = "[0-9]+")
 class AuthenticationFlowIntegrationTest {
-    @Autowired
-    private MockMvc mvc;
-    @Autowired
-    private ObjectMapper json;
-    @Autowired
-    private PasswordEncoder passwords;
-    @Autowired
-    private AuthenticationManager authenticationManager;
-    @MockitoBean
-    private UserMapper users;
-    @MockitoBean
-    private NotificationService notifications;
+    @TempDir static Path uploads;
+    @Autowired private AuthService auth;
+    @Autowired private VerificationService verification;
+    @Autowired private MockMvc mvc;
+    @Autowired private ObjectMapper json;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private EmailCodes codes;
+    @Autowired private RefreshSessions sessions;
+    @Autowired private AccountAdminService accounts;
+    @MockitoBean private EmailSender sender;
 
-    @Test
-    void loginIssuesJwtAndProtectedEndpointUsesItsIdentity() throws Exception {
-        User user = stubUser(1);
-        when(users.selectSessionIdentity(7L)).thenReturn(user);
-        when(notifications.countUnread(7L)).thenReturn(3L);
-        var result = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"alice\",\"password\":\"pass123\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.userId").value(7))
-                .andExpect(jsonPath("$.data.username").value("alice"))
-                .andExpect(jsonPath("$.data.role").value("USER"))
-                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
-                .andReturn();
-        String token = json.readTree(result.getResponse().getContentAsString()).at("/data/token").asText();
-        mvc.perform(get("/api/v1/notifications/unread-count")
-                        .header("Authorization", "Bearer " + token)
-                        .header("X-User-Id", "999"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.unreadCount").value(3));
-        verify(notifications).countUnread(7L);
+    @DynamicPropertySource
+    static void stores(DynamicPropertyRegistry config) {
+        config.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        config.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
+        config.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
+        config.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
+        config.add("campusbridge.files.root", () -> uploads.toString());
+        config.add("spring.data.redis.port", () -> System.getenv("CAMPUSBRIDGE_TEST_REDIS_PORT"));
     }
 
     @Test
-    void authenticationErasesPasswordFromPrincipal() {
-        stubUser(1);
-        var authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated("alice", "pass123"));
-        UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
-        assertThat(principal.getUserId()).isEqualTo(7L);
-        assertThat(principal.getPassword()).isNull();
-        assertThat(authentication.getCredentials()).isNull();
+    void registrationLoginRefreshReplayAndAccountDisableUseRealStores() throws Exception {
+        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
+        String email = UUID.randomUUID() + "@example.test";
+        AtomicReference<String> code = new AtomicReference<>();
+        doAnswer(call -> {
+            code.set(((String) call.getArgument(2)).substring(4, 10));
+            return null;
+        }).when(sender).send(anyString(), anyString(), anyString());
+        codes.issue(CodePurpose.REGISTER, 0, email, email);
+        String body = json.writeValueAsString(Map.of("email", email, "code", code.get(), "password", "passwordTest1"));
+        var registered = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isCreated()).andReturn().getResponse();
+        long owner = json.readTree(registered.getContentAsByteArray()).path("data").asLong();
+        assertThat(owner).isPositive();
+        var csrf = mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk()).andReturn().getResponse();
+        Cookie csrfCookie = csrf.getCookie("XSRF-TOKEN");
+        String csrfToken = json.readTree(csrf.getContentAsByteArray()).path("data").asText();
+        String login = json.writeValueAsString(Map.of("email", email, "password", "passwordTest1"));
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isForbidden());
+        var response = mvc.perform(post("/api/v1/auth/login").cookie(csrfCookie).header("X-XSRF-TOKEN", csrfToken)
+                .contentType(MediaType.APPLICATION_JSON).content(login)).andExpect(status().isOk())
+                .andReturn().getResponse();
+        String access = json.readTree(response.getContentAsByteArray()).path("data").path("accessToken").asText();
+        Cookie refresh = response.getCookie("CB-REFRESH");
+        assertThat(refresh.isHttpOnly()).isTrue();
+        assertThat(refresh.getSecure()).isTrue();
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, csrfCookie).header("X-XSRF-TOKEN", csrfToken))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, csrfCookie).header("X-XSRF-TOKEN", csrfToken))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access))
+                .andExpect(status().isUnauthorized());
+        var device = sessions.open(owner);
+        accounts.disable(owner);
+        assertThat(sessions.active(owner, device.sid())).isFalse();
     }
 
     @Test
-    void wrongPasswordKeepsExistingErrorContract() throws Exception {
-        stubUser(1);
-        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"alice\",\"password\":\"wrong\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_002_INVALID_CREDENTIALS"))
-                .andExpect(jsonPath("$.message").value("用户名或密码错误"));
+    void bindingAndPasswordChangesRevokeExactlyTheSpecifiedDevices() {
+        String email = UUID.randomUUID() + "@example.test";
+        String replacement = UUID.randomUUID() + "@example.test";
+        long owner = register(email);
+        var first = auth.login(email, "passwordTest1", email);
+        var second = auth.login(email, "passwordTest1", email);
+        String code = captureCode(CodePurpose.CHANGE_EMAIL, owner, replacement);
+        auth.changeEmail(owner, replacement, code);
+        assertThatThrownBy(() -> auth.login(email, "passwordTest1", email)).isInstanceOf(BusinessException.class);
+        auth.changePassword(owner, first.credential().sid(), "passwordTest1", "nextPassword2");
+        assertThat(sessions.active(owner, first.credential().sid())).isTrue();
+        assertThat(sessions.active(owner, second.credential().sid())).isFalse();
+        code = captureCode(CodePurpose.RESET_PASSWORD, 0, replacement);
+        auth.resetPassword(replacement, code, "finalPassword3");
+        assertThat(sessions.active(owner, first.credential().sid())).isFalse();
+        assertThatThrownBy(() -> auth.login(replacement, "nextPassword2", email)).isInstanceOf(BusinessException.class);
     }
 
     @Test
-    void unknownUserKeepsExistingErrorContract() throws Exception {
-        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"nobody\",\"password\":\"pass123\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_002_INVALID_CREDENTIALS"))
-                .andExpect(jsonPath("$.message").value("用户名或密码错误"));
+    void concurrentApprovalOfTheSameStudentNumberAwardsOnlyOneAccount() throws Exception {
+        String number = String.valueOf(System.currentTimeMillis());
+        long first = register(UUID.randomUUID() + "@example.test");
+        long second = register(UUID.randomUUID() + "@example.test");
+        long admin = register(UUID.randomUUID() + "@example.test");
+        jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", admin);
+        var req = new CreateVerificationRequest();
+        req.setRealName("测试同学");
+        req.setStudentNumber(number);
+        req.setSchool("演示学校");
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
+        var image = new MockMultipartFile("files", "card.png", "image/png", png);
+        long firstRow = verification.submitImage(first, req, List.of(image)).id();
+        long secondRow = verification.submitImage(second, req, List.of(image)).id();
+        assertThat(jdbc.queryForObject("SELECT student_number_cipher FROM campus_verifications WHERE id=?",
+                String.class, firstRow)).doesNotContain(number);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            List<Callable<Boolean>> approvals = List.of(
+                    () -> approve(admin, firstRow), () -> approve(admin, secondRow));
+            var both = pool.invokeAll(approvals);
+            assertThat(List.of(both.get(0).get(), both.get(1).get())).containsExactlyInAnyOrder(true, false);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM campus_verifications WHERE id IN (?,?) "
+                + "AND status='VERIFIED'", Integer.class, firstRow, secondRow)).isOne();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM credit_records WHERE user_id IN (?,?) "
+                + "AND event_type='FIRST_VERIFIED'", Integer.class, first, second)).isOne();
+        assertThat(verification.getMyLatest(first).studentNumber()).isEqualTo(number);
     }
 
-    @Test
-    void disabledUserKeepsExistingErrorContract() throws Exception {
-        stubUser(0);
-        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"alice\",\"password\":\"pass123\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"))
-                .andExpect(jsonPath("$.message").value("账号已被禁用"));
+    private boolean approve(long admin, long row) {
+        try {
+            verification.review(admin, row, true, null);
+            return true;
+        } catch (BusinessException conflict) {
+            assertThat(conflict.getErrorCode().getHttpStatus().value()).isEqualTo(409);
+            return false;
+        }
     }
 
-    @Test
-    void missingPasswordHashRejectsLogin() throws Exception {
-        User user = stubUser(1);
-        user.setPasswordHash(null);
-        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"alice\",\"password\":\"pass123\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_002_INVALID_CREDENTIALS"));
+    private long register(String email) {
+        return auth.register(new RegisterRequest(email, "passwordTest1", captureCode(CodePurpose.REGISTER, 0, email),
+                "测试同学"));
     }
 
-    private User stubUser(int enabled) {
-        User user = new User();
-        user.setId(7L);
-        user.setUsername("alice");
-        user.setPasswordHash(passwords.encode("pass123"));
-        user.setRole(UserRole.USER);
-        user.setEnabled(enabled);
-        when(users.selectByUsername("alice")).thenReturn(user);
-        return user;
+    private String captureCode(CodePurpose purpose, long actor, String email) {
+        AtomicReference<String> code = new AtomicReference<>();
+        doAnswer(call -> {
+            code.set(((String) call.getArgument(2)).substring(4, 10));
+            return null;
+        }).when(sender).send(anyString(), anyString(), anyString());
+        codes.issue(purpose, actor, email, email);
+        return code.get();
     }
 }

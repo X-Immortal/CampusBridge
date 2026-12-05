@@ -11,7 +11,9 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class UpdateUserProfileRequest {
-    @Size(max = 50, message = "nickname is too long")
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Pattern(regexp = Nicknames.FORMAT)
+    @Size(max = 20)
     public String nickname;
 
     @Size(max = 500, message = "bio is too long")
@@ -22,9 +24,6 @@ public class UpdateUserProfileRequest {
 
     @Size(max = 100, message = "college is too long")
     public String college;
-
-    @Size(max = 255, message = "contactInfo is too long")
-    public String contactInfo;
 
     @Size(max = 20, message = "interestTags count exceeds limit")
     public List<@Size(max = 30, message = "tag length exceeds limit") String> interestTags;

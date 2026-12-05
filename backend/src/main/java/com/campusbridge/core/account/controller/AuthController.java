@@ -1,20 +1,23 @@
 package com.campusbridge.core.account.controller;
 
-import com.campusbridge.core.common.ApiResponse;
+import com.campusbridge.core.account.channel.CodePurpose;
 import com.campusbridge.core.account.dto.request.EmailRequest;
 import com.campusbridge.core.account.dto.request.LoginRequest;
 import com.campusbridge.core.account.dto.request.RegisterRequest;
-import com.campusbridge.core.account.dto.view.EmailCodeSentView;
+import com.campusbridge.core.account.dto.request.ResetPasswordRequest;
 import com.campusbridge.core.account.dto.view.LoginView;
-import com.campusbridge.core.account.security.UserPrincipal;
-import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.account.service.AuthService;
-import com.campusbridge.core.account.service.EmailVerificationCodeSender;
+import com.campusbridge.core.common.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,33 +28,66 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 public class AuthController {
+    private static final String COOKIE = "CB-REFRESH";
+    private final AuthService auth;
 
-    private final AuthService authService;
-    private final EmailVerificationCodeSender emailCodeSender;
-    private final AuthenticationManager authenticationManager;
-    private final JwtTokenIssuer tokens;
+    @GetMapping("/csrf")
+    public ApiResponse<String> csrf(CsrfToken token) {
+        return ApiResponse.success(token.getToken());
+    }
 
     @PostMapping("/register/send-code")
-    public ApiResponse<EmailCodeSentView> sendRegistrationCode(@Valid @RequestBody EmailRequest body) {
-        String code = authService.sendRegistrationCode(body.email());
-        return ApiResponse.success(new EmailCodeSentView(emailCodeSender.isDeliveryRequired(),
-                emailCodeSender.isDebugCodeEnabled() ? code : null));
+    public ApiResponse<Void> registrationCode(@Valid @RequestBody EmailRequest body, HttpServletRequest request) {
+        auth.sendCode(CodePurpose.REGISTER, 0, body.email(), request.getRemoteAddr());
+        return ApiResponse.success();
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<Long> register(@Valid @RequestBody RegisterRequest request) {
-        return ApiResponse.success(authService.register(request));
+    public ApiResponse<Long> register(@Valid @RequestBody RegisterRequest body) {
+        return ApiResponse.success(auth.register(body));
     }
 
     @PostMapping("/login")
-    public ApiResponse<LoginView> login(@Valid @RequestBody LoginRequest request) {
-        var authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(request.username, request.password));
-        UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
-        return ApiResponse.success(new LoginView(
-                principal.getUserId(), principal.getUsername(), principal.getRole(),
-                tokens.issueAccessToken(principal.getUserId(), principal.getRole()),
-                tokens.issueRefreshToken(principal.getUserId())));
+    public ApiResponse<LoginView> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
+                                        HttpServletResponse response) {
+        return issued(auth.login(body.email(), body.password(), request.getRemoteAddr()), response);
+    }
+
+    @PostMapping("/refresh")
+    public ApiResponse<LoginView> refresh(@CookieValue(name = COOKIE, required = false) String raw,
+                                          HttpServletResponse response) {
+        return issued(auth.refresh(raw), response);
+    }
+
+    private ApiResponse<LoginView> issued(AuthService.Session session, HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie(session.credential().cookie(),
+                session.credential().remainingSeconds()));
+        return ApiResponse.success(session.view());
+    }
+
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(@CookieValue(name = COOKIE, required = false) String raw,
+                                    HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie("", 0));
+        auth.logout(raw);
+        return ApiResponse.success();
+    }
+
+    private String cookie(String value, long ttl) {
+        return ResponseCookie.from(COOKIE, value).path("/api/v1/auth").secure(true).httpOnly(true)
+                .sameSite("Strict").maxAge(ttl).build().toString();
+    }
+
+    @PostMapping("/password/send-code")
+    public ApiResponse<Void> resetCode(@Valid @RequestBody EmailRequest body, HttpServletRequest request) {
+        auth.sendCode(CodePurpose.RESET_PASSWORD, 0, body.email(), request.getRemoteAddr());
+        return ApiResponse.success();
+    }
+
+    @PostMapping("/password/reset")
+    public ApiResponse<Void> reset(@Valid @RequestBody ResetPasswordRequest body) {
+        auth.resetPassword(body.email(), body.code(), body.newPassword());
+        return ApiResponse.success();
     }
 }

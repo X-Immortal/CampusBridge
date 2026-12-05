@@ -1,5 +1,6 @@
 package com.campusbridge.ai.memory;
 
+import com.campusbridge.core.integration.AuthenticatedSessionFixture;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @AutoConfigureMockMvc
 @ActiveProfiles("demo")
 @Transactional
-class MemoryControllerIntegrationTest {
+class MemoryControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Autowired
     private MockMvc mvc;
@@ -48,8 +49,8 @@ class MemoryControllerIntegrationTest {
     @Test
     void restrictsMemoryToAuthenticatedOwner() throws Exception {
         jdbc.update("INSERT INTO users (id, username, password_hash) VALUES (2, 'memory_test_user', 'unused')");
-        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER);
-        String other = "Bearer " + jwt.issueAccessToken(2L, UserRole.USER);
+        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, SESSION);
+        String other = "Bearer " + jwt.issueAccessToken(2L, UserRole.USER, SESSION);
 
         String response = mvc.perform(post("/api/memory")
                         .header(HttpHeaders.AUTHORIZATION, owner)
@@ -90,7 +91,7 @@ class MemoryControllerIntegrationTest {
     @Test
     void rejectsTemporaryMemoryWithoutExpiry() throws Exception {
         mvc.perform(post("/api/memory")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt.issueAccessToken(1L, UserRole.USER))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, SESSION))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"TEMPORARY","value":"临时地点"}
@@ -100,7 +101,7 @@ class MemoryControllerIntegrationTest {
 
     @Test
     void ownerCanUpdateDeclaredMemory() throws Exception {
-        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER);
+        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, SESSION);
         String response = mvc.perform(post("/api/memory")
                         .header(HttpHeaders.AUTHORIZATION, owner)
                         .contentType(MediaType.APPLICATION_JSON)

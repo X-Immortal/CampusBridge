@@ -1,20 +1,13 @@
 package com.campusbridge.core.account.dto.request;
 
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.util.Locale;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class LoginRequest {
-    @NotNull(message = "username is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "username is required")
-    public String username;
-
-    @NotNull(message = "password is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "password is required")
-    public String password;
+public record LoginRequest(@NotBlank @Email @Size(max = 120) String email,
+                           @NotBlank @Size(max = 72) String password) {
+    public LoginRequest {
+        email = email == null ? null : email.strip().toLowerCase(Locale.ROOT);
+    }
 }

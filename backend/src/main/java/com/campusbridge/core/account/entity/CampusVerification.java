@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.campusbridge.core.account.enums.VerificationMethod;
 import com.campusbridge.core.account.enums.VerificationStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -21,7 +20,6 @@ public class CampusVerification {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long userId;
-    private VerificationMethod method;
     private String realNameCipher;
     private String studentNumberCipher;
     private String studentNumberHash;
@@ -29,8 +27,6 @@ public class CampusVerification {
     private String department;
     @JsonIgnore
     private Long evidenceFileId;
-    @JsonIgnore
-    private String emailEvidence;
     @TableField(exist = false)
     private String evidenceUrl;
     private VerificationStatus status;

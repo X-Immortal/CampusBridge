@@ -1,5 +1,6 @@
 package com.campusbridge.ai;
 
+import com.campusbridge.core.integration.AuthenticatedSessionFixture;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.account.enums.UserRole;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -36,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                         + "DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
         })
 @ActiveProfiles("demo")
-class AssistantSecurityAndFlowIntegrationTest {
+class AssistantSecurityAndFlowIntegrationTest extends AuthenticatedSessionFixture {
 
     @Autowired
     private TestRestTemplate restTemplate;
@@ -64,7 +65,7 @@ class AssistantSecurityAndFlowIntegrationTest {
         }
         user1Auth = loginBearer("demo_student", "password");
         unverifiedAuth = loginBearer("demo_unverified", "password");
-        user2Auth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER);
+        user2Auth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER, SESSION);
     }
 
     @Test
