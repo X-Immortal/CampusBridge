@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CorePackageBoundaryTest {
     private static final Set<String> MODULES = Set.of(
             "account", "community", "task", "credit", "review", "chat", "notification",
-            "payment", "governance", "report", "moderation", "discovery", "dashboard", "file", "common");
+            "payment", "governance", "discovery", "dashboard", "file", "common");
     private static final Set<String> LAYERS = Set.of(
             "controller", "service", "mapper", "entity", "dto", "enums", "security", "event", "spi",
             "store", "session", "stream", "ws", "channel", "task");

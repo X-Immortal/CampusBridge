@@ -17,14 +17,12 @@ import com.campusbridge.core.account.entity.UserProfile;
 import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostInteractionType;
 import com.campusbridge.core.community.enums.PostStatus;
-import com.campusbridge.core.report.enums.ReportStatus;
 import com.campusbridge.core.account.enums.VerificationStatus;
 import com.campusbridge.core.dashboard.mapper.AdminDashboardMapper;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
-import com.campusbridge.core.report.mapper.ReportMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
 import org.springframework.context.ApplicationEventPublisher;
@@ -35,7 +33,6 @@ import com.campusbridge.core.account.dto.view.VerificationDetail;
 import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.community.service.impl.InteractionServiceImpl;
 import com.campusbridge.core.community.service.impl.ReplyServiceImpl;
-import com.campusbridge.core.report.service.impl.ReportServiceImpl;
 import com.campusbridge.core.account.service.impl.VerificationServiceImpl;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -110,7 +107,7 @@ class ContentPersistenceIntegrationTest {
         factory.setPlugins(new MybatisPlusConfig().mybatisPlusInterceptor());
         sessions = factory.getObject();
         for (String module : List.of("account", "chat", "community", "credit", "dashboard", "discovery",
-                    "file", "notification", "report", "review", "task")) {
+                    "file", "governance", "notification", "review", "task")) {
                 sessions.getConfiguration().addMappers("com.campusbridge.core." + module + ".mapper");
             }
     }
@@ -137,8 +134,8 @@ class ContentPersistenceIntegrationTest {
     void dashboardProjectsDatesAndCountsIntoTypedRows() {
         jdbc.update("UPDATE users SET created_at='2026-01-01 12:00:00'");
         jdbc.update("UPDATE posts SET created_at='2026-01-01 12:00:00'");
-        jdbc.update("INSERT INTO reports(reporter_id,target_type,target_id,reason,status) "
-                + "VALUES(1,'POST',10,'Test report','PENDING')");
+        jdbc.update("INSERT INTO reports(reporter_id,target_type,target_id,reason,evidence_snapshot,status) "
+                + "VALUES(1,'POST',10,'Test report',JSON_OBJECT(),'PENDING')");
         try (SqlSession session = sessions.openSession(true)) {
             AdminDashboardMapper mapper = session.getMapper(AdminDashboardMapper.class);
             var users = mapper.countNewUsersByDay(LocalDateTime.of(2026, 1, 1, 0, 0));
@@ -292,41 +289,6 @@ class ContentPersistenceIntegrationTest {
     }
 
     @Test
-    void resolvingReportCanOnlyWinOnce() {
-        jdbc.update("INSERT INTO reports(id,reporter_id,target_type,target_id,reason,status) "
-                + "VALUES(1,1,'USER',2,'Spam','PENDING')");
-        try (SqlSession session = sessions.openSession(true)) {
-            ReportMapper mapper = session.getMapper(ReportMapper.class);
-            assertThat(mapper.updateStatusById(1L, ReportStatus.PUNISHED)).isEqualTo(1);
-            assertThat(mapper.updateStatusById(1L, ReportStatus.PUNISHED)).isZero();
-        }
-    }
-
-    @Test
-    void concurrentReportDecisionsOnlyUpdateOneRow() throws Exception {
-        jdbc.update("INSERT INTO reports(id,reporter_id,target_type,target_id,reason,status) "
-                + "VALUES(1,1,'USER',2,'Spam','PROCESSING')");
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try {
-            java.util.concurrent.Callable<Integer> resolve = () -> {
-                try (SqlSession session = sessions.openSession(true)) {
-                    start.await();
-                    return session.getMapper(ReportMapper.class).updateStatusById(1L, ReportStatus.PUNISHED);
-                }
-            };
-            Future<Integer> first = executor.submit(resolve);
-            Future<Integer> second = executor.submit(resolve);
-            start.countDown();
-            assertThat(first.get() + second.get()).isEqualTo(1);
-            assertThat(jdbc.queryForObject("SELECT status FROM reports WHERE id=1", String.class))
-                    .isEqualTo("PUNISHED");
-        } finally {
-            executor.shutdownNow();
-        }
-    }
-
-    @Test
     void pendingVerificationUpdatesClearOptionalFieldsAndDeleteOnlyPendingRows() {
         verificationFile();
         jdbc.update("INSERT INTO campus_verifications(id,user_id,student_number_hash,evidence_file_id,real_name_cipher,"
@@ -474,29 +436,6 @@ class ContentPersistenceIntegrationTest {
             var beyondEnd = service.listPending(3, 1);
             assertThat(beyondEnd.getItems()).isEmpty();
             assertThat(beyondEnd.getTotal()).isEqualTo(2);
-        }
-    }
-
-    @Test
-    void reportPaginationPreservesReporterScopeAndOptionalStatus() {
-        jdbc.update("INSERT INTO reports(reporter_id,target_type,target_id,reason,status) VALUES "
-                + "(1,'POST',10,'First','PENDING'),(1,'POST',10,'Second','RESOLVED'),"
-                + "(2,'POST',10,'Other user','PENDING')");
-        try (SqlSession session = sessions.openSession(true)) {
-            ReportServiceImpl service = new ReportServiceImpl(session.getMapper(ReportMapper.class),
-                    null, null, null, null, null, null, null, null);
-            var own = service.listReports(1L, null, 1, 1);
-            assertThat(own.getTotal()).isEqualTo(2);
-            assertThat(own.getItems()).extracting(com.campusbridge.core.report.entity.Report::getReason)
-                    .containsExactly("Second");
-            var filtered = service.listReports(1L, ReportStatus.PENDING, 1, 20);
-            assertThat(filtered.getTotal()).isEqualTo(1);
-            assertThat(filtered.getItems()).extracting(com.campusbridge.core.report.entity.Report::getReason)
-                    .containsExactly("First");
-            var admin = service.listReportsForAdmin(ReportStatus.PENDING, 1, 20);
-            assertThat(admin.getTotal()).isEqualTo(2);
-            assertThat(admin.getItems()).extracting(com.campusbridge.core.report.entity.Report::getReporterId)
-                    .containsExactly(2L, 1L);
         }
     }
 
