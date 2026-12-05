@@ -18,8 +18,8 @@
   </sql>
 
   <sql id="viewerHandlesDispute">
-    EXISTS (SELECT 1 FROM task_disputes d JOIN users u ON u.id = d.handler_id
-      WHERE d.task_id = t.id AND d.handler_id = #{viewer} AND u.role = 'ADMIN' AND u.enabled = 1
+    EXISTS (SELECT 1 FROM task_disputes d
+      WHERE #{admin} AND d.task_id = t.id AND d.handler_id = #{viewer}
       AND d.fulfillment_id = ${fulfillment}.id)
   </sql>
 
@@ -33,8 +33,7 @@
     <include refid="detailFrom"/>
     WHERE t.id = #{id} AND (
       t.status IN ('OPEN','IN_PROGRESS','COMPLETED') OR t.requester_id = #{viewer}
-      OR (t.status IN ('PENDING_REVIEW','REJECTED') AND EXISTS
-          (SELECT 1 FROM users u WHERE u.id = #{viewer} AND u.enabled = 1 AND u.role = 'ADMIN'))
+      OR (t.status IN ('PENDING_REVIEW','REJECTED') AND #{admin})
       OR (t.status IN ('CANCELLED','TERMINATED') AND EXISTS
           (SELECT 1 FROM task_fulfillments past WHERE past.task_id = t.id AND (past.provider_id = #{viewer}
             OR <include refid="viewerHandlesDispute"><property name="fulfillment" value="past"/></include>)))

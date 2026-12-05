@@ -2,7 +2,7 @@ package com.campusbridge.core.task.service.impl;
 
 import com.campusbridge.core.task.service.DisputeService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.campusbridge.core.account.service.AccountReadService;
+import com.campusbridge.core.account.security.CurrentCaller;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -38,7 +38,6 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional(isolation = Isolation.READ_COMMITTED)
 @RequiredArgsConstructor
 public class DisputeServiceImpl implements DisputeService {
-    private final AccountReadService accounts;
     private final TaskWorkflow workflow;
     private final TaskDisputeMapper disputes;
     private final TaskDetailService details;
@@ -102,7 +101,7 @@ public class DisputeServiceImpl implements DisputeService {
 
     @Override
     public FileContent image(long user, long id, long fileId) {
-        if (!disputes.readableFile(id, fileId, user, accounts.isAdmin(user))) {
+        if (!disputes.readableFile(id, fileId, user, CurrentCaller.isAdmin(user))) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         return files.read(fileId);

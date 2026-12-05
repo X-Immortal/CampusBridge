@@ -1,10 +1,11 @@
 package com.campusbridge.config;
 
-import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.JwtUserAuthenticationConverter;
 import com.campusbridge.core.account.security.SecurityErrorHandler;
 import jakarta.servlet.DispatcherType;
-import java.util.Set;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import lombok.RequiredArgsConstructor;
@@ -21,11 +22,22 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
+@EnableMethodSecurity
 @EnableConfigurationProperties(SessionProperties.class)
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private static final String AUTH_PATH = "/api/v1/auth/**";
+    private static final PathPatternRequestMatcher.Builder PATH = PathPatternRequestMatcher.withDefaults();
+    private static final RequestMatcher COOKIE_WRITES = new OrRequestMatcher(
+            PATH.matcher(HttpMethod.POST, "/api/v1/auth/login"),
+            PATH.matcher(HttpMethod.POST, "/api/v1/auth/refresh"),
+            PATH.matcher(HttpMethod.POST, "/api/v1/auth/logout"));
+    private static final RequestMatcher PUBLIC_AUTH = new OrRequestMatcher(
+            COOKIE_WRITES, PATH.matcher(HttpMethod.GET, "/api/v1/auth/csrf"),
+            PATH.matcher(HttpMethod.POST, "/api/v1/auth/register"),
+            PATH.matcher(HttpMethod.POST, "/api/v1/auth/register/send-code"),
+            PATH.matcher(HttpMethod.POST, "/api/v1/auth/password/send-code"),
+            PATH.matcher(HttpMethod.POST, "/api/v1/auth/password/reset"));
 
     private final JwtUserAuthenticationConverter jwtAuthenticationConverter;
     private final SecurityErrorHandler errors;
@@ -45,68 +57,32 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, CookieCsrfTokenRepository csrfCookies)
             throws Exception {
-        var authEndpoints = PathPatternRequestMatcher.withDefaults().matcher(AUTH_PATH);
         var bearer = new DefaultBearerTokenResolver();
-        Set<String> cookieWrites = Set.of("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout");
         http
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfCookies)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                        .requireCsrfProtectionMatcher(request -> "POST".equals(request.getMethod())
-                                && cookieWrites.contains(request.getRequestURI().substring(
-                                        request.getContextPath().length()))))
+                        .requireCsrfProtectionMatcher(COOKIE_WRITES))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(resource -> resource
-                        .bearerTokenResolver(request -> authEndpoints.matches(request) ? null : bearer.resolve(request))
+                        .bearerTokenResolver(request -> PUBLIC_AUTH.matches(request) ? null : bearer.resolve(request))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                         .authenticationEntryPoint(errors)
                         .accessDeniedHandler(errors))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(errors)
                         .accessDeniedHandler(errors))
-                .authorizeHttpRequests(auth -> {
-                    auth.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
-                    auth.requestMatchers(
-                            AUTH_PATH,
-                            "/ws/chat",
-                            "/api/v1/home/**",
-                            "/api/v1/content/**",
-                            // CampusBridge 2.0：仅开放只读本体查询与 Schema 校验；助手、事件流与重载均要求 JWT。
-                            "/api/ontology",
-                            "/api/schema/**",
-                            "/ai-demo",
-                            "/ai-demo/**",
-                            "/error",
-                            "/",
-                            "/index.html",
-                            "/favicon.ico",
-                            "/assets/**",
-                            "/src/**",
-                            "/*.js",
-                            "/*.css",
-                            "/*.png",
-                            "/*.svg",
-                            "/*.jpg"
-                    ).permitAll();
-                    auth.requestMatchers(HttpMethod.GET,
-                            "/api/v1/posts/replied",
-                            "/api/v1/posts/marked",
-                            "/api/v1/users/me/profile",
-                            "/api/v1/users/me/tasks"
-                    ).authenticated();
-                    auth.requestMatchers(HttpMethod.GET,
-                            "/api/v1/tasks",
-                            "/api/v1/tasks/*",
-                            "/api/v1/posts",
-                            "/api/v1/posts/*",
-                            "/api/v1/users/*/profile",
-                            "/api/v1/users/*/avatar",
-                            "/api/v1/users/*/tasks",
-                            "/api/v1/posts/*/images/*",
-                            "/api/v1/users/*/review-summary",
-                            "/api/v1/users/*/reviews"
-                    ).permitAll();
-                    auth.requestMatchers("/api/v1/admin/**").hasRole(UserRole.ADMIN.name());
-                    auth.anyRequest().authenticated();
-                })
+                .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                        .requestMatchers(PUBLIC_AUTH).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/schema/validate").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/ai-demo", "/ai-demo/**", "/api/ontology", "/ws/chat",
+                                "/api/v1/home/recommendations", "/api/v1/content",
+                                "/api/v1/tasks", "/api/v1/tasks/{id:[0-9]+}",
+                                "/api/v1/posts", "/api/v1/posts/{id:[0-9]+}",
+                                "/api/v1/posts/{id:[0-9]+}/images/{fileId:[0-9]+}",
+                                "/api/v1/users/{id:[0-9]+}/profile", "/api/v1/users/{id:[0-9]+}/avatar",
+                                "/api/v1/users/{id:[0-9]+}/tasks", "/api/v1/users/{id:[0-9]+}/review-summary",
+                                "/api/v1/users/{id:[0-9]+}/reviews").permitAll()
+                        .anyRequest().authenticated())
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());
         return http.build();

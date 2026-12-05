@@ -1,5 +1,6 @@
 package com.campusbridge.core.dashboard.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
@@ -18,6 +19,7 @@ import java.util.List;
 
 @Tag(name = "运营看板")
 @RestController
+@PreAuthorize("hasRole('ADMIN')")
 @RequestMapping("/api/v1/admin/dashboard")
 @RequiredArgsConstructor
 public class AdminDashboardController {

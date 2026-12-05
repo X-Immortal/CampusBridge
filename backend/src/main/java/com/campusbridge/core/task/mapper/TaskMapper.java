@@ -18,7 +18,7 @@ import java.util.List;
 @Mapper
 public interface TaskMapper extends BaseMapper<Task> {
 
-    TaskView selectVisibleDetail(@Param("id") Long id, @Param("viewer") Long viewer);
+    TaskView selectVisibleDetail(@Param("id") Long id, @Param("viewer") Long viewer, @Param("admin") boolean admin);
 
     default Task selectByIdForUpdate(Long id) {
         return selectOne(Wrappers.<Task>lambdaQuery().eq(Task::getId, id).last("FOR UPDATE"));

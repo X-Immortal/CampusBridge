@@ -1,5 +1,7 @@
 package com.campusbridge.core.community;
 
+import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.integration.TestCaller;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.event.ContentReviewRequested;
 import com.campusbridge.core.community.dto.request.CreatePostRequest;
@@ -36,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @RecordApplicationEvents
 @Transactional
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class CommunityVisibilityMySqlTest {
+class CommunityVisibilityMySqlTest implements TestCaller {
     @Autowired private PostService posts;
     @Autowired private ReplyService replies;
     @Autowired private InteractionService interactions;
@@ -96,7 +98,7 @@ class CommunityVisibilityMySqlTest {
             assertThat(event.textSnapshot()).containsEntry("content", "签到怎么办");
         });
         assertThatThrownBy(() -> posts.getPostDetail(pending.id(), peer)).isInstanceOf(BusinessException.class);
-        assertThat(posts.getPostDetail(pending.id(), admin).post().status())
+        assertThat(posts.getPostDetail(pending.id(), asCaller(admin, UserRole.ADMIN, false)).post().status())
                 .isEqualTo(PostStatus.PENDING_REVIEW);
         long firstTicket = pendingTicket(pending.id());
         assertThat(tickets.decide(firstTicket, admin, false, "需要修改").getStatus()).isEqualTo(TicketStatus.REJECTED);

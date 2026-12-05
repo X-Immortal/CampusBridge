@@ -1,6 +1,5 @@
 package com.campusbridge.core.account.service.impl;
 
-import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.service.AccountReadService;
@@ -22,12 +21,6 @@ public class AccountReadServiceImpl implements AccountReadService {
     public boolean enabled(long userId) {
         var user = users.selectSessionIdentity(userId);
         return user != null && Integer.valueOf(1).equals(user.getEnabled());
-    }
-
-    @Override
-    public boolean isAdmin(long userId) {
-        var user = users.selectSessionIdentity(userId);
-        return user != null && Integer.valueOf(1).equals(user.getEnabled()) && user.getRole() == UserRole.ADMIN;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.campusbridge.core.task.spi;
 
+import com.campusbridge.core.account.security.CurrentCaller;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.event.ContentReviewWithdrawn;
@@ -35,7 +36,7 @@ public class TaskReportHandler implements ReportTargetHandler {
 
     @Override
     public Evidence snapshot(long targetId, long reporterId) {
-        var task = tasks.selectVisibleDetail(targetId, reporterId);
+        var task = tasks.selectVisibleDetail(targetId, reporterId, CurrentCaller.isAdmin(reporterId));
         if (task == null || !task.status().isReportable()) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }

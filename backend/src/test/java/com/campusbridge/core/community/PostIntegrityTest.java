@@ -2,7 +2,6 @@ package com.campusbridge.core.community;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.community.enums.ReplyStatus;
-import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.community.dto.request.CreatePostRequest;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
@@ -59,7 +58,7 @@ class PostIntegrityTest {
         postFiles = mock(PostFileMapper.class);
         service = new PostServiceImpl(
                 posts, replies, interactions, files, postFiles, new ContentChecker(),
-                mock(ApplicationEventPublisher.class), mock(AccountReadService.class));
+                mock(ApplicationEventPublisher.class));
         replyService = new ReplyServiceImpl(replies, posts,
                 mock(ApplicationEventPublisher.class), new ContentChecker());
         interactionService = new InteractionServiceImpl(interactions, posts, replies,

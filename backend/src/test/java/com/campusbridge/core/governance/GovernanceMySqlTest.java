@@ -20,6 +20,7 @@ import com.campusbridge.core.governance.service.ReportDecisionService;
 import com.campusbridge.core.governance.service.ReviewTicketService;
 import com.campusbridge.core.governance.service.impl.ReviewTicketServiceImpl;
 import com.campusbridge.core.integration.AuthenticatedSessionFixture;
+import com.campusbridge.core.integration.TestCaller;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.task.enums.RewardType;
@@ -67,7 +68,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class GovernanceMySqlTest extends AuthenticatedSessionFixture {
+class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCaller {
     @TempDir static Path uploads;
     @Autowired private ReportDecisionService reports;
     @Autowired private TaskService tasks;
@@ -248,13 +249,13 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
         var deadline = LocalDateTime.now().plusDays(2);
         var creation = new CreateTaskRequest(TaskCategory.ERRAND, null, "取物", "领取寄存物",
                 "测试校区", "一号楼", null, deadline, RewardType.POINTS, null, "送达", false, null, 20);
-        long task = tasks.createTask(owner, creation).id();
+        long task = tasks.createTask(asVerified(owner), creation).id();
         long report = reports.submit(reporter, new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对")).id();
 
         String privateText = "取物要签到后走侧门";
         var edit = new UpdateTaskRequest("取物", "领取寄存物", "测试校区", "一号楼", null, privateText,
                 deadline, null, "送达", false);
-        assertThat(tasks.updateTask(owner, task, edit).status()).isEqualTo(TaskStatus.PENDING_REVIEW);
+        assertThat(tasks.updateTask(asVerified(owner), task, edit).status()).isEqualTo(TaskStatus.PENDING_REVIEW);
         long ticket = db.queryForObject(
                 "SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?", Long.class, task);
         mvc.perform(get("/api/v1/admin/content-reviews/" + ticket)

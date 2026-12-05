@@ -1,5 +1,7 @@
 package com.campusbridge.core.task.service.impl;
 
+import com.campusbridge.core.account.security.CurrentCaller;
+import com.campusbridge.core.account.security.VerifiedAccount;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -43,15 +45,17 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     private final TaskReputations reputations;
 
     @Override
+    @VerifiedAccount
     public TaskFulfillment acceptDirect(long user, long id) {
         Task task = recruiting(id, MatchingMode.DIRECT_ACCEPT);
         return accept(task, user, user, TaskHistoryEventType.DIRECT_ACCEPTED);
     }
 
     @Override
+    @VerifiedAccount
     public TaskApplication createApplication(Long user, Long id, CreateTaskApplicationRequest form) {
         Task task = recruiting(id, MatchingMode.APPLICATION);
-        eligible(task, user);
+        requireOtherParticipant(task, user);
         TaskApplication row = applications.selectByTaskIdAndApplicantId(id, user);
         boolean fresh = row == null;
         ApplicationStatus previous = fresh ? null : row.getStatus();
@@ -83,6 +87,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         TaskWorkflow.owner(owner, task.getRequesterId());
         TaskApplication row = application(applicationId);
         TaskWorkflow.require(id.equals(row.getTaskId()) && row.getStatus() == ApplicationStatus.PENDING);
+        workflow.verified(row.getApplicantId());
         accept(task, row.getApplicantId(), owner, TaskHistoryEventType.APPLICATION_ACCEPTED);
         for (var contender : applications.selectByTaskId(id)) {
             if (contender.getStatus() != ApplicationStatus.PENDING) {
@@ -112,9 +117,10 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
 
     @Override
     public List<MyTaskApplicationView> listMyApplications(Long user) {
+        boolean admin = CurrentCaller.isAdmin(user);
         var list = applications.selectByApplicantId(user).stream()
                 .map(application -> new MyTaskApplicationView(TaskApplicationView.from(application),
-                        tasks.selectVisibleDetail(application.getTaskId(), user)))
+                        tasks.selectVisibleDetail(application.getTaskId(), user, admin)))
                 .filter(view -> view.task() != null)
                 .toList();
         var enriched = reputations.attach(list.stream().map(MyTaskApplicationView::task).toList());
@@ -150,13 +156,12 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         return task;
     }
 
-    private void eligible(Task task, long user) {
+    private void requireOtherParticipant(Task task, long user) {
         TaskWorkflow.validate(task.getRequesterId() != user, "不能承接自己发布的任务");
-        workflow.verified(user);
     }
 
     private TaskFulfillment accept(Task task, long provider, long actor, TaskHistoryEventType event) {
-        eligible(task, provider);
+        requireOtherParticipant(task, provider);
         TaskFulfillment row = new TaskFulfillment();
         row.setTaskId(task.getId());
         row.setProviderId(provider);

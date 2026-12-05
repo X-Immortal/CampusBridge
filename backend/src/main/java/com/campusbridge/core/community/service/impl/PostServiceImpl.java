@@ -2,7 +2,7 @@ package com.campusbridge.core.community.service.impl;
 
 import com.campusbridge.core.community.enums.InteractionTargetType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.campusbridge.core.account.service.AccountReadService;
+import com.campusbridge.core.account.security.CurrentCaller;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -54,7 +54,6 @@ public class PostServiceImpl implements PostService {
     private final PostFileMapper postFileMapper;
     private final ContentChecker checker;
     private final ApplicationEventPublisher events;
-    private final AccountReadService accounts;
 
     @Override
     @Transactional(readOnly = true)
@@ -162,9 +161,6 @@ public class PostServiceImpl implements PostService {
 
     @Override
     public PostDetailView getAdminDetail(Long postId, Long adminId) {
-        if (adminId == null || !accounts.isAdmin(adminId)) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED);
-        }
         return detail(postId, adminId, true);
     }
 
@@ -267,7 +263,7 @@ public class PostServiceImpl implements PostService {
         if (viewer == null || (status == PostStatus.DELETED && !archive)) {
             return false;
         }
-        return (viewer == author && status != PostStatus.DELETED) || accounts.isAdmin(viewer);
+        return (viewer == author && status != PostStatus.DELETED) || CurrentCaller.isAdmin(viewer);
     }
 
     private Post ownPost(long userId, long postId) {

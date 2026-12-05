@@ -1,6 +1,6 @@
 package com.campusbridge.core.task.service.impl;
 
-import com.campusbridge.core.account.service.AccountReadService;
+import com.campusbridge.core.account.security.CurrentCaller;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.spi.RelatedType;
@@ -38,7 +38,6 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional
 @RequiredArgsConstructor
 public class CompletionServiceImpl implements CompletionService {
-    private final AccountReadService accounts;
     private final TaskWorkflow workflow;
     private final CompletionProofMapper proofs;
     private final CompletionProofFileMapper images;
@@ -84,7 +83,7 @@ public class CompletionServiceImpl implements CompletionService {
 
     @Override
     public FileContent readImage(Long user, Long id, Long proofId, Long fileId) {
-        if (!images.canRead(id, proofId, fileId, user, user != null && accounts.isAdmin(user))) {
+        if (!images.canRead(id, proofId, fileId, user, CurrentCaller.isAdmin(user))) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         return files.read(fileId);

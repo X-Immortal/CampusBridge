@@ -1,7 +1,7 @@
 package com.campusbridge.core.task.service.impl;
 
 import com.campusbridge.core.task.service.TaskFulfillmentReadService;
-import com.campusbridge.core.account.service.AccountReadService;
+import com.campusbridge.core.account.security.CurrentCaller;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.task.dto.view.FulfillmentParticipants;
@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 public class TaskFulfillmentReadServiceImpl implements TaskFulfillmentReadService {
     private final TaskMapper tasks;
     private final TaskFulfillmentMapper fulfillments;
-    private final AccountReadService accounts;
 
     @Override
     public FulfillmentParticipants participants(long taskId, Long fulfillmentId) {
@@ -26,7 +25,7 @@ public class TaskFulfillmentReadServiceImpl implements TaskFulfillmentReadServic
 
     @Override
     public List<FulfillmentView> readable(long taskId, long viewer) {
-        return fulfillments.listReadable(taskId, viewer, accounts.isAdmin(viewer));
+        return fulfillments.listReadable(taskId, viewer, CurrentCaller.isAdmin(viewer));
     }
 
     @Override

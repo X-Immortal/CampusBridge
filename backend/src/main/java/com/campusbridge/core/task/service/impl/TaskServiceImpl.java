@@ -1,5 +1,7 @@
 package com.campusbridge.core.task.service.impl;
 
+import com.campusbridge.core.account.security.CurrentCaller;
+import com.campusbridge.core.account.security.VerifiedAccount;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -94,7 +96,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public TaskView getTaskDetail(Long id, Long user) {
-        var view = tasks.selectVisibleDetail(id, user);
+        var view = tasks.selectVisibleDetail(id, user, CurrentCaller.isAdmin(user));
         if (view == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
@@ -102,6 +104,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    @VerifiedAccount
     public TaskView createTask(Long user, CreateTaskRequest form) {
         Task task = newTask(user);
         apply(task, draftFields(form));
@@ -109,6 +112,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    @VerifiedAccount
     public TaskView publishDraft(Long user, Long id, CreateTaskRequest form) {
         Task task = owned(id, user, TaskStatus.DRAFT);
         apply(task, draftFields(form));
@@ -116,6 +120,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    @VerifiedAccount
     public TaskView updateTask(Long user, Long id, UpdateTaskRequest form) {
         Task task = owned(id, user, TaskStatus.OPEN);
         task.setTitle(form.title());
@@ -132,6 +137,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    @VerifiedAccount
     public TaskView resendTask(Long user, Long id, ResendTaskRequest options) {
         Task source = workflow.lock(id);
         TaskWorkflow.owner(user, source.getRequesterId());
@@ -147,11 +153,13 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    @VerifiedAccount
     public TaskView saveDraft(Long user, SaveTaskDraftRequest form) {
         return draft(newTask(user), form, null);
     }
 
     @Override
+    @VerifiedAccount
     public TaskView updateDraft(Long user, Long id, SaveTaskDraftRequest form) {
         return draft(owned(id, user, TaskStatus.DRAFT), form, TaskStatus.DRAFT);
     }
@@ -188,7 +196,6 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private TaskView draft(Task task, SaveTaskDraftRequest form, TaskStatus previous) {
-        workflow.verified(task.getRequesterId());
         apply(task, form);
         task.setStatus(TaskStatus.DRAFT);
         save(task, previous);
@@ -198,7 +205,6 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private TaskView submit(Task task, TaskStatus previous) {
-        workflow.verified(task.getRequesterId());
         if (task.getDeadline() == null || !task.getDeadline().isAfter(LocalDateTime.now())) {
             throw new FieldValidationException("deadline", "招募截止时间须晚于提交时间");
         }

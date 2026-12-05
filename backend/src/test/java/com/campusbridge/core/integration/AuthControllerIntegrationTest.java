@@ -171,7 +171,9 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void malformedPathParameterReturnsValidationError() throws Exception {
-        mockMvc.perform(get("/api/v1/users/not-a-number/profile"))
+        mockMvc.perform(get("/api/v1/users/not-a-number/profile")
+                        .header("Authorization",
+                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }

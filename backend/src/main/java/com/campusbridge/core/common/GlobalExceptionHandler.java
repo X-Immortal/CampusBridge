@@ -1,5 +1,6 @@
 package com.campusbridge.core.common;
 
+import org.springframework.security.access.AccessDeniedException;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +45,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             log.warn("Request failed with {}", ex.getErrorCode(), ex);
         }
         return error(ex.getErrorCode(), ex.getMessage());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied() {
+        return error(ErrorCode.ACCESS_DENIED, ErrorCode.ACCESS_DENIED.getDefaultMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -251,6 +251,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     }
 
     private String bearer(long userId) {
-        return "Bearer " + tokens.issueAccessToken(userId, UserRole.USER, true, SESSION);
+        var role = jdbc.queryForObject("SELECT role FROM users WHERE id=?", String.class, userId);
+        return "Bearer " + tokens.issueAccessToken(userId, UserRole.valueOf(role), true, SESSION);
     }
 }

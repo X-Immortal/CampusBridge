@@ -1,5 +1,6 @@
 package com.campusbridge.core.task.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -89,6 +90,7 @@ public class DisputeController {
         return service.image(user.getUserId(), id, fileId).toResponse();
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/api/v1/admin/disputes")
     @Operation(summary = "分页查询履约争议")
     public ApiResponse<PagedResult<TaskDisputeView>> list(@Valid @ModelAttribute DisputeQuery query) {
@@ -96,6 +98,7 @@ public class DisputeController {
                 .map(TaskDisputeView::from));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/api/v1/admin/disputes/{id}/claim")
     @Operation(summary = "认领待裁决争议")
     public ApiResponse<TaskDisputeView> claim(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
@@ -103,6 +106,7 @@ public class DisputeController {
         return ApiResponse.success(TaskDisputeView.from(service.claim(user.getUserId(), id)));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/api/v1/admin/disputes/{id}/ruling")
     @Operation(summary = "裁决履约争议")
     public ApiResponse<TaskDisputeView> resolve(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,

@@ -1,6 +1,8 @@
 package com.campusbridge.core.integration;
 
+import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.governance.service.ReviewTicketService;
 import com.campusbridge.core.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
@@ -43,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class TaskConsistencyMySqlTest {
+class TaskConsistencyMySqlTest implements TestCaller {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TaskService tasks;
     @Autowired private TaskApplicationService matching;
@@ -69,46 +71,50 @@ class TaskConsistencyMySqlTest {
 
     @Test
     void draftIsPrivateUntilPublishAndCopyRetainsTheSource() {
-        var draft = tasks.saveDraft(owner, draftForm());
+        var draft = tasks.saveDraft(asVerified(owner), draftForm());
         assertThat(draft.status()).isEqualTo(TaskStatus.DRAFT);
         assertThatThrownBy(() -> tasks.getTaskDetail(draft.id(), provider)).isInstanceOf(BusinessException.class);
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", draft.id())).isZero();
-        var published = tasks.publishDraft(owner, draft.id(), form());
+        var published = tasks.publishDraft(asVerified(owner), draft.id(), form());
         assertThat(order(published.id())).isEqualTo("FROZEN");
         tasks.cancelTask(owner, draft.id(), "无需取件");
         assertThat(order(draft.id())).isEqualTo("REFUNDED");
-        var copy = tasks.resendTask(owner, draft.id(), new ResendTaskRequest(LocalDateTime.now().plusDays(2)));
+        var copy = tasks.resendTask(asVerified(owner), draft.id(),
+                new ResendTaskRequest(LocalDateTime.now().plusDays(2)));
         assertThat(copy.id()).isNotEqualTo(draft.id());
         assertThat(copy.sourceTaskId()).isEqualTo(draft.id());
         assertThat(copy.title()).isEqualTo(published.title());
         assertThat(order(copy.id())).isEqualTo("FROZEN");
         assertThat(state(draft.id())).isEqualTo("CANCELLED");
         expire(draft.id());
-        assertThatThrownBy(() -> tasks.resendTask(owner, draft.id(),
+        assertThatThrownBy(() -> tasks.resendTask(asVerified(owner), draft.id(),
                 new ResendTaskRequest(LocalDateTime.now().minusDays(1))))
                 .isInstanceOf(BusinessException.class);
-        var next = tasks.resendTask(owner, draft.id(), new ResendTaskRequest(LocalDateTime.now().plusDays(3)));
+        var next = tasks.resendTask(asVerified(owner), draft.id(),
+                new ResendTaskRequest(LocalDateTime.now().plusDays(3)));
         assertThat(next.sourceTaskId()).isEqualTo(draft.id());
     }
 
     @Test
     void fundsAndVerificationFailuresLeaveNoPublishedTask() {
         long unverified = user(false, false);
-        assertThatThrownBy(() -> tasks.saveDraft(unverified, draftForm()))
-                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> tasks.saveDraft(asCaller(unverified, UserRole.USER, false), draftForm()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VERIFICATION_REQUIRED));
         jdbc.update("UPDATE point_accounts SET balance=0 WHERE user_id=?", owner);
-        assertThatThrownBy(() -> tasks.createTask(owner, form())).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> tasks.createTask(asVerified(owner), form())).isInstanceOf(BusinessException.class);
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isZero();
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isZero();
     }
 
     @Test
     void editingRunsContentCheckAndWithdrawalClosesTicketAndRefundsExactlyOnce() {
-        long id = tasks.createTask(owner, form()).id();
-        assertThatThrownBy(() -> tasks.updateTask(owner, id, editForm("帮忙取书", "13900001111")))
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        assertThatThrownBy(() -> tasks.updateTask(asVerified(owner), id, editForm("帮忙取书", "13900001111")))
                 .isInstanceOf(BusinessException.class);
         assertThat(state(id)).isEqualTo("OPEN");
-        assertThat(tasks.updateTask(owner, id, editForm("签到", null)).status()).isEqualTo(TaskStatus.PENDING_REVIEW);
+        assertThat(tasks.updateTask(asVerified(owner), id, editForm("签到", null)).status())
+                .isEqualTo(TaskStatus.PENDING_REVIEW);
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", id)).isOne();
         assertThat(count("SELECT frozen_balance FROM point_accounts WHERE user_id=?", owner)).isEqualTo(12);
         assertThat(ticketState(id)).isEqualTo("PENDING");
@@ -119,11 +125,11 @@ class TaskConsistencyMySqlTest {
 
     @Test
     void approvalReusesTheEscrowAndRejectionOfAnEditRefundsIt() {
-        long id = tasks.createTask(owner, form("签到", MatchingMode.DIRECT_ACCEPT)).id();
+        long id = tasks.createTask(asVerified(owner), form("签到", MatchingMode.DIRECT_ACCEPT)).id();
         long admin = user(false, true);
         tickets.decide(pendingTicket(id), admin, true, null);
         assertThat(state(id)).isEqualTo("OPEN");
-        tasks.updateTask(owner, id, editForm("签到", null));
+        tasks.updateTask(asVerified(owner), id, editForm("签到", null));
         tickets.decide(pendingTicket(id), admin, false, "超出服务范围");
         assertThat(state(id)).isEqualTo("REJECTED");
         assertThat(order(id)).isEqualTo("REFUNDED");
@@ -133,8 +139,8 @@ class TaskConsistencyMySqlTest {
 
     @Test
     void creditFailureRollsBackCompletionPaymentAndHistoryTogether() {
-        long id = tasks.createTask(owner, form()).id();
-        long fid = matching.acceptDirect(provider, id).getId();
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
         completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已完成"));
         jdbc.update("DELETE FROM user_credits WHERE user_id=?", provider);
         assertThatThrownBy(() -> completion.confirmCompletion(owner, id)).isInstanceOf(BusinessException.class);
@@ -156,10 +162,11 @@ class TaskConsistencyMySqlTest {
     @Test
     void simultaneousDirectAcceptAndConfirmationHaveExactlyOneWinner() throws Exception {
         long rival = user(true, false);
-        long id = tasks.createTask(owner, form()).id();
-        assertThatThrownBy(() -> matching.acceptDirect(owner, id)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> matching.acceptDirect(user(false, false), id)).isInstanceOf(BusinessException.class);
-        race(() -> matching.acceptDirect(provider, id), () -> matching.acceptDirect(rival, id));
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        assertThatThrownBy(() -> matching.acceptDirect(asVerified(owner), id)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> matching.acceptDirect(asCaller(user(false, false), UserRole.USER, false), id))
+                .isInstanceOf(BusinessException.class);
+        race(() -> matching.acceptDirect(asVerified(provider), id), () -> matching.acceptDirect(asVerified(rival), id));
         assertThat(count("SELECT COUNT(*) FROM task_fulfillments WHERE task_id=?", id)).isOne();
         long winner = count("SELECT provider_id FROM task_fulfillments WHERE task_id=?", id);
         assertThatThrownBy(() -> tasks.cancelTask(owner, id, "取消")).isInstanceOf(BusinessException.class);
@@ -180,21 +187,22 @@ class TaskConsistencyMySqlTest {
 
     @Test
     void simultaneousCandidateSelectionRejectsOthersAndAllowsReapplicationAfterExit() throws Exception {
-        long id = tasks.createTask(owner, form("帮忙取书", MatchingMode.APPLICATION)).id();
+        long id = tasks.createTask(asVerified(owner), form("帮忙取书", MatchingMode.APPLICATION)).id();
         long other = user(true, false);
         var msg = new CreateTaskApplicationRequest("可以帮忙");
-        var a = matching.createApplication(provider, id, msg);
-        var b = matching.createApplication(other, id, msg);
+        var a = matching.createApplication(asVerified(provider), id, msg);
+        var b = matching.createApplication(asVerified(other), id, msg);
         assertThat(matching.listApplications(owner, id)).hasSize(2);
-        assertThatThrownBy(() -> matching.createApplication(provider, id, msg)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> matching.createApplication(asVerified(provider), id, msg))
+                .isInstanceOf(BusinessException.class);
         race(() -> matching.acceptApplication(owner, id, a.getId()), () -> matching.acceptApplication(owner, id,
                 b.getId()));
         assertThat(count("SELECT COUNT(*) FROM task_applications WHERE task_id=? AND status='REJECTED'", id)).isOne();
         long winner = count("SELECT provider_id FROM task_fulfillments WHERE task_id=?", id);
         assertThat(completion.withdrawFromTask(winner, id, "退出").routeHint()).isNull();
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE id=? AND current_fulfillment_id IS NULL", id)).isOne();
-        assertThat(matching.createApplication(provider, id, msg).getId()).isEqualTo(a.getId());
-        assertThat(matching.createApplication(other, id, msg).getId()).isEqualTo(b.getId());
+        assertThat(matching.createApplication(asVerified(provider), id, msg).getId()).isEqualTo(a.getId());
+        assertThat(matching.createApplication(asVerified(other), id, msg).getId()).isEqualTo(b.getId());
         assertThat(count("SELECT COUNT(*) FROM task_applications WHERE task_id=? AND status='PENDING'", id))
                 .isEqualTo(2);
         matching.withdrawApplication(other, b.getId());
@@ -205,8 +213,8 @@ class TaskConsistencyMySqlTest {
     @CsvSource({"3,false,OPEN,FROZEN,0", "10,false,OPEN,FROZEN,-6", "10,true,CANCELLED,REFUNDED,-6"})
     void withdrawalAppliesTimeWindowAndRefundsOnlyAfterDeadline(int minutes, boolean expired, String taskState,
                                                                String paymentState, int delta) {
-        long id = tasks.createTask(owner, form()).id();
-        var row = matching.acceptDirect(provider, id);
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        var row = matching.acceptDirect(asVerified(provider), id);
         jdbc.update("UPDATE task_fulfillments SET accepted_at=DATE_SUB(NOW(),INTERVAL ? MINUTE) WHERE id=?",
                 minutes, row.getId());
         if (expired) {
@@ -228,18 +236,19 @@ class TaskConsistencyMySqlTest {
                                                  String paymentState, int requesterCredit, int providerCredit)
             throws Exception {
         long admin = user(false, true);
-        long id = tasks.createTask(owner, form()).id();
-        long fid = matching.acceptDirect(provider, id).getId();
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
         completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已交付"));
         ageSubmission(fid);
         long d = disputes.open(owner, id, "交付不符", List.of()).getId();
         assertThatThrownBy(() -> disputes.open(provider, id, "重复", List.of())).isInstanceOf(BusinessException.class);
         disputes.supplement(provider, d, "接收记录", List.of());
         disputes.supplement(owner, d, "交付记录", List.of());
-        assertThatThrownBy(() -> disputes.read(admin, d)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> disputes.read(asCaller(admin, UserRole.ADMIN, false), d))
+                .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> disputes.supplement(admin, d, "无关", List.of())).isInstanceOf(BusinessException.class);
         disputes.claim(admin, d);
-        assertThat(disputes.read(admin, d).submissions()).hasSize(1);
+        assertThat(disputes.read(asCaller(admin, UserRole.ADMIN, false), d).submissions()).hasSize(1);
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(order(id)).isEqualTo("FROZEN");
         race(() -> disputes.resolve(admin, d, ruling, "已核对"), () -> disputes.resolve(admin, d, ruling, "重复裁决"));
@@ -252,15 +261,17 @@ class TaskConsistencyMySqlTest {
 
     @Test
     void deadlineRejectsEveryRecruitmentCommandAndReminderPrecedesCancellation() {
-        long direct = tasks.createTask(owner, form()).id();
-        long id = tasks.createTask(owner, form("帮忙取书", MatchingMode.APPLICATION)).id();
-        var application = matching.createApplication(provider, id, new CreateTaskApplicationRequest("可以协助"));
+        long direct = tasks.createTask(asVerified(owner), form()).id();
+        long id = tasks.createTask(asVerified(owner), form("帮忙取书", MatchingMode.APPLICATION)).id();
+        var application = matching.createApplication(asVerified(provider), id,
+                new CreateTaskApplicationRequest("可以协助"));
         expire(direct);
         expire(id);
-        assertThatThrownBy(() -> matching.acceptDirect(provider, direct)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> matching.acceptDirect(asVerified(provider), direct))
+                .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> matching.acceptApplication(owner, id, application.getId()))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> matching.createApplication(user(true, false), id,
+        assertThatThrownBy(() -> matching.createApplication(asVerified(user(true, false)), id,
                 new CreateTaskApplicationRequest("我来"))).isInstanceOf(BusinessException.class);
         timeouts.processTimeouts(LocalDateTime.now());
         timeouts.processTimeouts(LocalDateTime.now());
@@ -275,8 +286,8 @@ class TaskConsistencyMySqlTest {
 
     @Test
     void resubmittedProofStartsNewConfirmationWindow() {
-        long id = tasks.createTask(owner, form()).id();
-        long fid = matching.acceptDirect(provider, id).getId();
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
         var proof = new SubmitCompletionRequest("已提交");
         completion.submitCompletionProof(provider, id, proof);
         ageSubmission(fid);
