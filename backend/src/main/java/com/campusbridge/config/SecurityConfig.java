@@ -49,6 +49,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
                     auth.requestMatchers(
+                            "/ws/chat",
                             "/api/v1/auth/**",
                             "/api/v1/home/**",
                             "/api/v1/content/**",
