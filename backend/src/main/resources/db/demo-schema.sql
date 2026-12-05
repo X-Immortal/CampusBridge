@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   requester_id BIGINT NOT NULL,
   provider_id BIGINT,
+  current_fulfillment_id BIGINT,
+  matching_mode VARCHAR(20) NOT NULL DEFAULT 'APPLICATION',
   category VARCHAR(20),
   title VARCHAR(100),
   description TEXT,
@@ -74,11 +76,28 @@ CREATE TABLE IF NOT EXISTS tasks (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS task_fulfillments (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  task_id BIGINT NOT NULL,
+  requester_id BIGINT NOT NULL,
+  provider_id BIGINT NOT NULL,
+  status VARCHAR(40) NOT NULL,
+  accepted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS task_disputes (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  fulfillment_id BIGINT NOT NULL UNIQUE,
+  task_id BIGINT NOT NULL,
+  handler_id BIGINT
+);
+
 CREATE TABLE IF NOT EXISTS task_histories (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   task_id BIGINT NOT NULL,
-  from_status VARCHAR(30),
-  to_status VARCHAR(30) NOT NULL,
+  fulfillment_id BIGINT,
+  from_status VARCHAR(40),
+  to_status VARCHAR(40) NOT NULL,
   operator_id BIGINT,
   event_type VARCHAR(40) NOT NULL,
   note VARCHAR(300),

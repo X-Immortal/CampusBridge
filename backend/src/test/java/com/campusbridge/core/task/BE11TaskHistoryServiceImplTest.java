@@ -47,8 +47,8 @@ class BE11TaskHistoryServiceImplTest {
         verify(taskHistoryMapper).insert(captor.capture());
         TaskHistory saved = captor.getValue();
         assertThat(saved.getTaskId()).isEqualTo(10L);
-        assertThat(saved.getFromStatus()).isEqualTo(TaskStatus.OPEN);
-        assertThat(saved.getToStatus()).isEqualTo(TaskStatus.ACCEPTED);
+        assertThat(saved.getFromStatus()).isEqualTo(TaskStatus.OPEN.name());
+        assertThat(saved.getToStatus()).isEqualTo(TaskStatus.ACCEPTED.name());
         assertThat(saved.getOperatorId()).isEqualTo(1L);
         assertThat(saved.getEventType()).isEqualTo(TaskHistoryEventType.APPLICATION_ACCEPTED);
         assertThat(saved.getNote()).isNull();

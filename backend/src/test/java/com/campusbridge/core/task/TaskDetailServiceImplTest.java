@@ -3,6 +3,9 @@ package com.campusbridge.core.task;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.entity.CompletionProof;
 import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
+import com.campusbridge.core.task.dto.view.FulfillmentView;
+import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
 import com.campusbridge.core.task.mapper.CompletionProofMapper;
 import com.campusbridge.core.review.mapper.ReviewMapper;
 import com.campusbridge.core.task.mapper.TaskHistoryMapper;
@@ -20,8 +23,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,6 +49,7 @@ class TaskDetailServiceImplTest {
     @Mock
     private ReviewMapper reviewMapper;
 
+    @Mock private TaskFulfillmentMapper fulfillments;
     private TaskDetailServiceImpl taskDetailService;
 
     @BeforeEach
@@ -58,7 +60,7 @@ class TaskDetailServiceImplTest {
                 fileService,
                 proofFiles,
                 taskHistoryMapper,
-                reviewMapper);
+                reviewMapper, fulfillments);
     }
 
     @Test
@@ -68,14 +70,14 @@ class TaskDetailServiceImplTest {
         FileView attachment = new FileView(
                 30L, "proof.png", "/api/v1/tasks/10/completion/20/images/30", "image/png", 1L);
         when(taskService.getTaskDetail(TASK_ID, REQUESTER_ID)).thenReturn(task);
-        when(completionProofMapper.selectByTaskId(TASK_ID)).thenReturn(proof);
+        when(fulfillments.listReadable(TASK_ID, REQUESTER_ID)).thenReturn(
+                List.of(new FulfillmentView(8L, PROVIDER_ID, FulfillmentStatus.IN_PROGRESS, null)));
+        when(completionProofMapper.selectForFulfillment(8L)).thenReturn(List.of(proof));
         when(proofFiles.selectFileIds(proof.getId()))
                 .thenReturn(List.of(30L));
         when(fileService.view(30L, "/api/v1/tasks/10/completion/20/images/30")).thenReturn(attachment);
-        when(taskHistoryMapper.selectByTaskId(TASK_ID)).thenReturn(List.of());
-        when(reviewMapper.selectByTaskId(TASK_ID)).thenReturn(List.of());
 
-        var detail = taskDetailService.getTaskDetail(TASK_ID, REQUESTER_ID);
+        var detail = taskDetailService.getTaskDetail(TASK_ID, REQUESTER_ID, null);
 
         assertThat(detail.getCompletionProof()).isSameAs(proof);
         assertThat(detail.getAttachments()).containsExactly(attachment);
@@ -86,13 +88,13 @@ class TaskDetailServiceImplTest {
         TaskView task = task();
         CompletionProof proof = proof();
         when(taskService.getTaskDetail(TASK_ID, PROVIDER_ID)).thenReturn(task);
-        when(completionProofMapper.selectByTaskId(TASK_ID)).thenReturn(proof);
+        when(fulfillments.listReadable(TASK_ID, PROVIDER_ID)).thenReturn(
+                List.of(new FulfillmentView(8L, PROVIDER_ID, FulfillmentStatus.IN_PROGRESS, null)));
+        when(completionProofMapper.selectForFulfillment(8L)).thenReturn(List.of(proof));
         when(proofFiles.selectFileIds(proof.getId()))
                 .thenReturn(List.of());
-        when(taskHistoryMapper.selectByTaskId(TASK_ID)).thenReturn(List.of());
-        when(reviewMapper.selectByTaskId(TASK_ID)).thenReturn(List.of());
 
-        var detail = taskDetailService.getTaskDetail(TASK_ID, PROVIDER_ID);
+        var detail = taskDetailService.getTaskDetail(TASK_ID, PROVIDER_ID, null);
 
         assertThat(detail.getCompletionProof()).isSameAs(proof);
     }
@@ -101,11 +103,11 @@ class TaskDetailServiceImplTest {
     void unrelatedUserCannotSeeCompletionProof() {
         when(taskService.getTaskDetail(TASK_ID, 99L)).thenReturn(task());
 
-        var detail = taskDetailService.getTaskDetail(TASK_ID, 99L);
+        var detail = taskDetailService.getTaskDetail(TASK_ID, 99L, null);
 
         assertThat(detail.getCompletionProof()).isNull();
         assertThat(detail.getAttachments()).isEmpty();
-        verify(completionProofMapper, never()).selectByTaskId(TASK_ID);
+        org.mockito.Mockito.verifyNoInteractions(completionProofMapper);
     }
 
     private TaskView task() {
@@ -113,7 +115,7 @@ class TaskDetailServiceImplTest {
         task.setId(TASK_ID);
         task.setRequesterId(REQUESTER_ID);
         task.setProviderId(PROVIDER_ID);
-        task.setStatus(TaskStatus.PENDING_CONFIRMATION);
+        task.setStatus(TaskStatus.IN_PROGRESS);
         return task;
     }
 

@@ -641,7 +641,8 @@ class TaskConsistencyMySqlTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM completion_proofs", Integer.class)).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM completion_proof_files", Integer.class)).isEqualTo(2);
         assertThat(storedFileCount()).isEqualTo(before + 2);
-        assertThat(context.getBean(CompletionProofMapper.class).selectByTaskId(task.getId()).getId())
+        assertThat(context.getBean(CompletionProofMapper.class)
+                .selectForFulfillment(second.getFulfillmentId()).get(0).getId())
                 .isEqualTo(second.getId());
     }
 

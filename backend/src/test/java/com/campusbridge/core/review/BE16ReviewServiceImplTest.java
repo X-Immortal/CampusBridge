@@ -134,16 +134,14 @@ class BE16ReviewServiceImplTest {
 
     @Test
     void listReviewsReturnsReviewsForTask() {
-        Task task = task(TASK_ID, REQUESTER_ID, PROVIDER_ID, "COMPLETED");
         Review review = new Review();
         review.setTaskId(TASK_ID);
         review.setReviewerId(REQUESTER_ID);
         review.setRating(5);
 
-        when(taskMapper.selectById(TASK_ID)).thenReturn(task);
-        when(reviewMapper.selectByTaskId(TASK_ID)).thenReturn(List.of(review));
+        when(reviewMapper.selectReadableForTask(TASK_ID, PROVIDER_ID)).thenReturn(List.of(review));
 
-        List<Review> results = reviewService.listReviews(TASK_ID);
+        List<Review> results = reviewService.listReviews(TASK_ID, PROVIDER_ID);
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getReviewerId()).isEqualTo(REQUESTER_ID);
@@ -151,7 +149,7 @@ class BE16ReviewServiceImplTest {
 
     @Test
     void listReviewsRejectsNullTaskId() {
-        assertThatThrownBy(() -> reviewService.listReviews(null))
+        assertThatThrownBy(() -> reviewService.listReviews(null, PROVIDER_ID))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.COMMON_001_VALIDATION_ERROR);

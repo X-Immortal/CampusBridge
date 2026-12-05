@@ -2190,6 +2190,12 @@ paths:
         schema:
           type: integer
           format: int64
+      - in: query
+        name: fulfillmentId
+        required: false
+        schema:
+          type: integer
+          format: int64
       responses:
         "200":
           content:
@@ -3845,9 +3851,17 @@ components:
       properties:
         description:
           type: string
+        fulfillmentId:
+          type: integer
+          format: int64
         id:
           type: integer
           format: int64
+        rejectReason:
+          type: string
+        rejectedAt:
+          type: string
+          format: date-time
         submittedAt:
           type: string
           format: date-time
@@ -3867,6 +3881,15 @@ components:
           pattern: "(?s).*\\P{javaWhitespace}.*"
       required:
       - reason
+    CompletionSubmissionView:
+      type: object
+      properties:
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileView"
+        proof:
+          $ref: "#/components/schemas/CompletionProof"
     ConfirmEmailVerificationRequest:
       type: object
       properties:
@@ -4332,6 +4355,29 @@ components:
         size:
           type: integer
           format: int64
+    FulfillmentView:
+      type: object
+      properties:
+        acceptedAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        providerId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - DISPUTE_COMPLETED
+          - WITHDRAWN
+          - TERMINATED_PROVIDER_BREACH
+          - TERMINATED_REQUESTER_BREACH
     HomePostView:
       type: object
       properties:
@@ -5010,6 +5056,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        fulfillmentId:
+          type: integer
+          format: int64
         id:
           type: integer
           format: int64
@@ -5286,6 +5335,10 @@ components:
             $ref: "#/components/schemas/FileView"
         completionProof:
           $ref: "#/components/schemas/CompletionProof"
+        fulfillments:
+          type: array
+          items:
+            $ref: "#/components/schemas/FulfillmentView"
         history:
           type: array
           items:
@@ -5294,6 +5347,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Review"
+        selectedFulfillmentId:
+          type: integer
+          format: int64
+        submissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompletionSubmissionView"
         task:
           $ref: "#/components/schemas/TaskView"
     TaskHistory:
@@ -5309,6 +5369,15 @@ components:
           - UPDATED
           - DRAFT_SAVED
           - REPOSTED
+          - REPOSTED_FROM
+          - SUBMITTED_FOR_REVIEW
+          - WITHDRAWN_FROM_REVIEW
+          - DIRECT_ACCEPTED
+          - PROOF_SUBMITTED
+          - TASK_CANCELLED
+          - DISPUTE_OPENED
+          - DISPUTE_RESOLVED
+          - REPORT_TAKEDOWN
           - APPLICATION_ACCEPTED
           - STARTED
           - COMPLETION_PROOF_SUBMITTED
@@ -5330,19 +5399,9 @@ components:
           - REVIEWED
         fromStatus:
           type: string
-          enum:
-          - DRAFT
-          - OPEN
-          - PENDING_REVIEW
-          - ACCEPTED
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - COMPLETED
-          - REVIEWED
-          - CANCELLED
-          - DISPUTED
-          - REJECTED
-          - TERMINATED
+        fulfillmentId:
+          type: integer
+          format: int64
         id:
           type: integer
           format: int64
@@ -5359,19 +5418,6 @@ components:
           format: int64
         toStatus:
           type: string
-          enum:
-          - DRAFT
-          - OPEN
-          - PENDING_REVIEW
-          - ACCEPTED
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - COMPLETED
-          - REVIEWED
-          - CANCELLED
-          - DISPUTED
-          - REJECTED
-          - TERMINATED
       required:
       - eventType
     TaskPageView:

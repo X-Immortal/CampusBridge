@@ -88,18 +88,13 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    public List<Review> listReviews(Long taskId) {
+    public List<Review> listReviews(Long taskId, Long viewer) {
         if (taskId == null) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR,
                     "taskId is required");
         }
 
-        Task task = taskMapper.selectById(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-
-        return reviewMapper.selectByTaskId(taskId);
+        return reviewMapper.selectReadableForTask(taskId, viewer);
     }
 
     @Override

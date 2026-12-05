@@ -116,16 +116,7 @@ public class CompletionServiceImpl implements CompletionService {
 
     @Override
     public FileContent readImage(Long userId, Long taskId, Long proofId, Long fileId) {
-        Task task = taskMapper.selectById(taskId);
-        if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-        if (userId == null || (!userId.equals(task.getRequesterId()) && !userId.equals(task.getProviderId()))) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
-        }
-        CompletionProof proof = completionProofMapper.selectById(proofId);
-        if (proof == null || !taskId.equals(proof.getTaskId())
-                || !completionProofFileMapper.selectFileIds(proofId).contains(fileId)) {
+        if (!completionProofFileMapper.canRead(taskId, proofId, fileId, userId)) {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
         return fileService.read(fileId);

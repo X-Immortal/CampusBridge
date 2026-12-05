@@ -76,8 +76,9 @@ class ViewSerializationTest {
                 Arguments.of(new AcceptedReplyView(1L, 2L), List.of(
                         "postId", "acceptedReplyId")),
                 Arguments.of(new TaskView(), List.of(
-                        "id", "requesterId", "providerId", "requesterName", "providerName", "category", "title",
-                        "description", "campus", "location", "deliveryLocation", "deadline", "rewardType",
+                        "id", "requesterId", "providerId", "requesterName", "providerName", "category",
+                        "matchingMode", "title", "description", "campus", "location", "deliveryLocation",
+                        "deadline", "rewardType",
                         "rewardDescription", "rewardAmount", "completionStandard", "requiresProof", "onlyInAppContact",
                         "allowOfflineContact", "isInstantTask", "routeHint", "riskDisclosureConfirmed",
                         "sensitiveReason", "status", "createdAt", "updatedAt")),

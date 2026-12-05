@@ -8,6 +8,15 @@ import java.util.List;
 
 @Mapper
 public interface CompletionProofFileMapper {
+    @Select("""
+            SELECT COUNT(*) FROM completion_proof_files pf
+            JOIN completion_proofs p ON p.id = pf.proof_id
+            JOIN task_fulfillments f ON f.id = p.fulfillment_id
+            WHERE pf.file_id = #{fileId} AND p.id = #{proofId} AND f.task_id = #{taskId}
+              AND
+            """ + TaskFulfillmentMapper.READABLE_BY_VIEWER)
+    boolean canRead(Long taskId, Long proofId, Long fileId, Long viewer);
+
     @Insert("INSERT INTO completion_proof_files (proof_id, file_id, sort_order) "
             + "VALUES (#{proofId}, #{fileId}, #{sortOrder})")
     int insert(Long proofId, Long fileId, int sortOrder);

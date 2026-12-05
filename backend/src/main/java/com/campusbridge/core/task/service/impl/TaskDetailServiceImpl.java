@@ -2,22 +2,22 @@ package com.campusbridge.core.task.service.impl;
 
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.file.service.FileService;
+import com.campusbridge.core.review.mapper.ReviewMapper;
+import com.campusbridge.core.task.dto.view.CompletionSubmissionView;
+import com.campusbridge.core.task.dto.view.FulfillmentView;
 import com.campusbridge.core.task.dto.view.TaskDetailView;
 import com.campusbridge.core.task.dto.view.TaskView;
-import com.campusbridge.core.task.entity.CompletionProof;
+import com.campusbridge.core.task.mapper.CompletionProofFileMapper;
 import com.campusbridge.core.task.mapper.CompletionProofMapper;
-import com.campusbridge.core.review.mapper.ReviewMapper;
+import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
 import com.campusbridge.core.task.mapper.TaskHistoryMapper;
 import com.campusbridge.core.task.service.TaskDetailService;
 import com.campusbridge.core.task.service.TaskService;
-import com.campusbridge.core.file.dto.FileView;
-import com.campusbridge.core.file.service.FileService;
-import com.campusbridge.core.task.mapper.CompletionProofFileMapper;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
-import java.util.Collections;
-import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -29,9 +29,11 @@ public class TaskDetailServiceImpl implements TaskDetailService {
     private final CompletionProofFileMapper completionProofFileMapper;
     private final TaskHistoryMapper taskHistoryMapper;
     private final ReviewMapper reviewMapper;
+    private final TaskFulfillmentMapper fulfillments;
 
     @Override
-    public TaskDetailView getTaskDetail(Long taskId, Long currentUserId) {
+    @Transactional(readOnly = true)
+    public TaskDetailView getTaskDetail(Long taskId, Long currentUserId, Long fulfillmentId) {
         if (taskId == null) {
             throw new BusinessException(
                     ErrorCode.COMMON_001_VALIDATION_ERROR,
@@ -40,37 +42,29 @@ public class TaskDetailServiceImpl implements TaskDetailService {
 
         TaskView task = taskService.getTaskDetail(taskId, currentUserId);
 
-        if (!isParticipant(task, currentUserId)) {
-            return new TaskDetailView(
-                    task,
-                    Collections.emptyList(),
-                    null,
-                    Collections.emptyList(),
-                    Collections.emptyList(),
-                    Collections.emptyList());
+        List<FulfillmentView> visible = currentUserId == null
+                ? List.of() : fulfillments.listReadable(taskId, currentUserId);
+        if (fulfillmentId != null && visible.stream().noneMatch(row -> fulfillmentId.equals(row.id()))) {
+            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
-
-        CompletionProof proof = completionProofMapper.selectByTaskId(taskId);
-        List<FileView> attachments = proof == null
-                ? Collections.emptyList()
-                : completionProofFileMapper.selectFileIds(proof.getId()).stream()
-                        .map(id -> fileService.view(id, "/api/v1/tasks/" + taskId + "/completion/"
-                                + proof.getId() + "/images/" + id)).toList();
-
-        return new TaskDetailView(
-                task,
-                Collections.emptyList(),
-                proof,
-                attachments,
-                taskHistoryMapper.selectByTaskId(taskId),
-                reviewMapper.selectByTaskId(taskId));
-    }
-
-    private boolean isParticipant(TaskView task, Long currentUserId) {
-        if (currentUserId == null) {
-            return false;
+        Long selected = fulfillmentId;
+        if (selected == null && !visible.isEmpty()) {
+            selected = visible.get(0).id();
         }
-        return currentUserId.equals(task.getRequesterId())
-                || currentUserId.equals(task.getProviderId());
+        boolean requester = task.getRequesterId().equals(currentUserId);
+        List<CompletionSubmissionView> submissions = selected == null ? List.of()
+                : completionProofMapper.selectForFulfillment(selected).stream().map(proof -> {
+                    var images = completionProofFileMapper.selectFileIds(proof.getId()).stream()
+                            .map(id -> fileService.view(id, "/api/v1/tasks/" + taskId + "/completion/"
+                                    + proof.getId() + "/images/" + id)).toList();
+                    return new CompletionSubmissionView(proof, images);
+                }).toList();
+        var latest = submissions.isEmpty() ? null : submissions.get(0);
+        return new TaskDetailView(task, List.of(), latest == null ? null : latest.proof(),
+                latest == null ? List.of() : latest.attachments(),
+                requester || selected != null ? taskHistoryMapper.selectForDetail(taskId, selected, requester)
+                        : List.of(),
+                selected == null ? List.of() : reviewMapper.selectByFulfillmentId(selected),
+                visible, selected, submissions);
     }
 }

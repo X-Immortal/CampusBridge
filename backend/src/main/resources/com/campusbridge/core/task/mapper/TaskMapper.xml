@@ -2,19 +2,49 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.task.mapper.TaskMapper">
 
-  <select id="selectDetailById" resultType="com.campusbridge.core.task.dto.view.TaskView">
-    SELECT t.*, req.nickname AS requester_name, prov.nickname AS provider_name
-    FROM tasks t
-    LEFT JOIN user_profiles req ON req.user_id = t.requester_id
-    LEFT JOIN user_profiles prov ON prov.user_id = t.provider_id
-    WHERE t.id = #{id}
-  </select>
-
   <sql id="listColumns">
     t.id, t.requester_id, t.title, t.description, t.category, t.campus, t.location,
     t.delivery_location, t.deadline, t.reward_type, t.reward_amount, t.reward_description,
     t.completion_standard, t.requires_proof, t.matching_mode, t.status, t.created_at, t.updated_at
   </sql>
+
+  <sql id="detailFrom">
+    FROM tasks t
+    LEFT JOIN user_profiles req ON req.user_id = t.requester_id
+    LEFT JOIN task_fulfillments f ON f.id = t.current_fulfillment_id AND f.task_id = t.id
+    LEFT JOIN user_profiles prov ON prov.user_id = f.provider_id
+  </sql>
+
+  <select id="selectDetailById" resultType="com.campusbridge.core.task.dto.view.TaskView">
+    SELECT <include refid="listColumns"/>, req.nickname AS requester_name,
+      f.provider_id, prov.nickname AS provider_name
+    <include refid="detailFrom"/> WHERE t.id = #{id}
+  </select>
+
+  <sql id="viewerHandlesDispute">
+    EXISTS (SELECT 1 FROM task_disputes d JOIN users u ON u.id = d.handler_id
+      WHERE d.task_id = t.id AND d.handler_id = #{viewer} AND u.role = 'ADMIN' AND u.enabled = 1
+      AND d.fulfillment_id = ${fulfillment}.id)
+  </sql>
+
+  <select id="selectVisibleDetail" resultType="com.campusbridge.core.task.dto.view.TaskView">
+    SELECT <include refid="listColumns"/>, req.nickname AS requester_name,
+      f.provider_id, prov.nickname AS provider_name,
+      CASE WHEN t.requester_id = #{viewer}
+        OR (f.provider_id = #{viewer} AND f.status IN
+            ('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED'))
+        OR <include refid="viewerHandlesDispute"><property name="fulfillment" value="f"/></include>
+        THEN t.route_hint END AS route_hint
+    <include refid="detailFrom"/>
+    WHERE t.id = #{id} AND (
+      t.status IN ('OPEN','IN_PROGRESS','COMPLETED') OR t.requester_id = #{viewer}
+      OR (t.status IN ('PENDING_REVIEW','REJECTED') AND EXISTS
+          (SELECT 1 FROM users u WHERE u.id = #{viewer} AND u.enabled = 1 AND u.role = 'ADMIN'))
+      OR (t.status IN ('CANCELLED','TERMINATED') AND EXISTS
+          (SELECT 1 FROM task_fulfillments past WHERE past.task_id = t.id AND (past.provider_id = #{viewer}
+            OR <include refid="viewerHandlesDispute"><property name="fulfillment" value="past"/></include>)))
+    )
+  </select>
 
   <sql id="recruiting">
     t.status = 'OPEN' AND t.deadline &gt; CURRENT_TIMESTAMP
@@ -30,7 +60,10 @@
     <where>
       <choose>
         <when test="query.workspaceUserId != null">
-          AND (t.requester_id = #{query.workspaceUserId} OR f.provider_id = #{query.workspaceUserId})
+          AND (t.requester_id = #{query.workspaceUserId}
+            OR (t.status IN ('OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED') AND EXISTS
+              (SELECT 1 FROM task_fulfillments past
+               WHERE past.task_id = t.id AND past.provider_id = #{query.workspaceUserId})))
         </when>
         <when test="!query.includePrivate">
           AND <include refid="recruiting"/>

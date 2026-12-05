@@ -119,9 +119,10 @@ public class TaskController {
     @GetMapping("/{taskId}")
     public ApiResponse<TaskDetailView> getTaskDetail(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId) {
+            @PathVariable Long taskId,
+            @RequestParam(required = false) Long fulfillmentId) {
         Long currentUserId = principal == null ? null : principal.getUserId();
-        var detail = taskDetailService.getTaskDetail(taskId, currentUserId);
+        var detail = taskDetailService.getTaskDetail(taskId, currentUserId, fulfillmentId);
         detail.setTask(GuestTaskMasker.maskForGuest(detail.getTask(), currentUserId));
         return ApiResponse.success(detail);
     }

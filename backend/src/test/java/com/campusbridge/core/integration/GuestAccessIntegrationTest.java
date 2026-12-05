@@ -114,7 +114,7 @@ class GuestAccessIntegrationTest {
                 null,
                 List.of(),
                 List.of(),
-                List.of());
+                List.of(), List.of(), null, List.of());
     }
 
     @Test
@@ -135,7 +135,7 @@ class GuestAccessIntegrationTest {
 
     @Test
     void guestCanReadTaskDetailButSensitiveFieldsAreMasked() throws Exception {
-        when(taskDetailService.getTaskDetail(eq(TASK_ID), isNull())).thenReturn(publicTaskDetail());
+        when(taskDetailService.getTaskDetail(eq(TASK_ID), isNull(), isNull())).thenReturn(publicTaskDetail());
 
         mockMvc.perform(get("/api/v1/tasks/" + TASK_ID))
                 .andExpect(status().isOk())
@@ -150,7 +150,7 @@ class GuestAccessIntegrationTest {
 
     @Test
     void authenticatedUserSeesSensitiveFields() throws Exception {
-        when(taskDetailService.getTaskDetail(eq(TASK_ID), eq(USER_ID))).thenReturn(publicTaskDetail());
+        when(taskDetailService.getTaskDetail(eq(TASK_ID), eq(USER_ID), isNull())).thenReturn(publicTaskDetail());
 
         mockMvc.perform(get("/api/v1/tasks/" + TASK_ID)
                         .header("Authorization", userToken()))

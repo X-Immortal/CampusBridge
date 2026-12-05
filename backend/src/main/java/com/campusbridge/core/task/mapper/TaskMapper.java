@@ -19,6 +19,8 @@ public interface TaskMapper extends BaseMapper<Task> {
 
     TaskView selectDetailById(Long id);
 
+    TaskView selectVisibleDetail(@Param("id") Long id, @Param("viewer") Long viewer);
+
     default Task selectByIdForUpdate(Long id) {
         return selectOne(Wrappers.<Task>lambdaQuery().eq(Task::getId, id).last("FOR UPDATE"));
     }

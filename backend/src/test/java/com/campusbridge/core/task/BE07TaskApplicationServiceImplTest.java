@@ -231,7 +231,7 @@ class BE07TaskApplicationServiceImplTest {
                 .thenReturn(List.of(application));
         TaskView taskView = TaskView.from(task);
         taskView.setRequesterName("Requester");
-        when(taskMapper.selectDetailById(TASK_ID)).thenReturn(taskView);
+        when(taskMapper.selectVisibleDetail(TASK_ID, APPLICANT_ID)).thenReturn(taskView);
 
         var result = applicationService.listMyApplications(APPLICANT_ID);
 

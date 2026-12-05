@@ -62,7 +62,7 @@ test('发布者取消和接单者退出遵循任务状态规则', async () => {
   const source = await readFile(new URL('../src/views/TaskListView.vue', import.meta.url), 'utf8')
 
   assert.match(source, /canWithdrawDetailTask/)
-  assert.match(source, /\['ACCEPTED', 'IN_PROGRESS'\]\.includes\(detailTask\.value\?\.status\)/)
+  assert.match(source, /isDetailProvider\.value && fulfillmentStatus\.value === 'IN_PROGRESS'/)
   assert.match(source, /await api\.withdrawFromTask\(detailTask\.value\.id, \{ reason \}\)/)
   assert.match(source, /将扣除 1 积分/)
   assert.match(source, /v-if="canCancelDetailTask \|\| canWithdrawDetailTask"/)

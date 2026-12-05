@@ -131,7 +131,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
                 .stream()
                 .map(application -> new MyTaskApplicationView(
                         application,
-                        taskMapper.selectDetailById(application.getTaskId())))
+                        taskMapper.selectVisibleDetail(application.getTaskId(), applicantId)))
                 .filter(view -> view.getTask() != null)
                 .toList();
     }

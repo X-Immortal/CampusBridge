@@ -1,5 +1,6 @@
 <script setup>
 import { imagePreview } from '../services/imageFiles'
+import EarlierCompletionProofs from '../components/EarlierCompletionProofs.vue'
 import BusinessImage from '../components/BusinessImage.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -265,7 +266,7 @@ const completedTaskCount = computed(() =>
 )
 const requesterTaskCards = computed(() => tasks.value.filter(isRequesterTask))
 const acceptedTaskCards = computed(() =>
-  tasks.value.filter((task) => isProviderTask(task) || task.myApplicationStatus === 'PENDING')
+  tasks.value.filter((task) => task.myFulfillment || task.myApplicationStatus === 'PENDING')
 )
 const visibleTaskGroups = computed(() => {
   if (!isMineView.value) {
@@ -364,6 +365,10 @@ const submittedApplicationForTask = computed(() => {
     ? submittedApplication.value
     : null
 })
+const selectedFulfillment = computed(() =>
+  taskDetail.value?.fulfillments?.find((row) => row.id === taskDetail.value.selectedFulfillmentId)
+)
+const fulfillmentStatus = computed(() => selectedFulfillment.value?.status || detailTask.value?.status)
 const completionProof = computed(() => taskDetail.value?.completionProof || detailTask.value?.completionProof || null)
 const proofAttachmentItems = computed(() =>
   normalizeProofAttachments(
@@ -387,7 +392,7 @@ const taskListTitle = computed(() => {
   return `${pagination.total} 条任务 · 第 ${pagination.page} 页`
 })
 const editableStatuses = new Set(['DRAFT', 'OPEN'])
-const cancelableStatuses = new Set(['DRAFT', 'OPEN', 'ACCEPTED', 'IN_PROGRESS'])
+const cancelableStatuses = new Set(['DRAFT', 'PENDING_REVIEW', 'OPEN'])
 const repostableStatuses = new Set(['CANCELLED', 'DRAFT'])
 const isDetailOwner = computed(() => {
   const requesterId = detailTask.value?.requesterId
@@ -422,7 +427,7 @@ const canCancelDetailTask = computed(
   () => isDetailOwner.value && cancelableStatuses.has(detailTask.value?.status)
 )
 const canWithdrawDetailTask = computed(
-  () => isDetailProvider.value && ['ACCEPTED', 'IN_PROGRESS'].includes(detailTask.value?.status)
+  () => isDetailProvider.value && fulfillmentStatus.value === 'IN_PROGRESS'
 )
 const canRepostDetailTask = computed(() => {
   if (!isDetailOwner.value || !detailTask.value) return false
@@ -445,13 +450,13 @@ const canStartDetailTask = computed(
   () => isDetailProvider.value && detailTask.value?.status === 'ACCEPTED'
 )
 const canSubmitCompletion = computed(
-  () => isDetailProvider.value && detailTask.value?.status === 'IN_PROGRESS'
+  () => isDetailProvider.value && fulfillmentStatus.value === 'IN_PROGRESS'
 )
 const canReviewCompletion = computed(
-  () => isDetailOwner.value && detailTask.value?.status === 'PENDING_CONFIRMATION'
+  () => isDetailOwner.value && fulfillmentStatus.value === 'PENDING_CONFIRMATION'
 )
 const canDisputeCompletion = computed(() => {
-  const status = detailTask.value?.status
+  const status = fulfillmentStatus.value
   return Boolean(
     (isDetailOwner.value || isDetailProvider.value) &&
       ['IN_PROGRESS', 'PENDING_CONFIRMATION'].includes(status)
@@ -461,7 +466,7 @@ const shouldShowCompletionPanel = computed(() => {
   const status = detailTask.value?.status
   return Boolean(
     status &&
-      (['ACCEPTED', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'COMPLETED', 'REVIEWED', 'DISPUTED'].includes(status) ||
+      (selectedFulfillment.value || ['ACCEPTED', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'COMPLETED', 'REVIEWED', 'DISPUTED'].includes(status) ||
         completionProof.value ||
         isDetailProvider.value)
   )
@@ -495,9 +500,9 @@ const detailConversationPeerUserId = computed(() => {
 
   return ''
 })
-const completionStageItems = computed(() => buildCompletionStageItems(detailTask.value?.status))
+const completionStageItems = computed(() => buildCompletionStageItems(fulfillmentStatus.value))
 const completionPanelCopy = computed(() => {
-  const status = detailTask.value?.status
+  const status = fulfillmentStatus.value
   if (canStartDetailTask.value) return '你已被选为帮助者，可以开始执行并在完成后提交说明或图片凭证。'
   if (canSubmitCompletion.value) return '完成后请提交清楚的结果说明，必要时附上图片、截图或材料链接。'
   if (canReviewCompletion.value) return '帮助者已提交完成凭证，请对照完成标准核验后处理。'
@@ -834,12 +839,6 @@ function isRequesterTask(task = {}) {
   return requesterId !== undefined && requesterId !== null && String(requesterId) === String(currentUserId.value)
 }
 
-function isProviderTask(task = {}) {
-  if (currentUserId.value === null || currentUserId.value === undefined) return false
-  const providerId = task.providerId ?? task.helperId ?? task.acceptedApplicantId
-  return providerId !== undefined && providerId !== null && String(providerId) === String(currentUserId.value)
-}
-
 function matchesCurrentTaskFilters(task) {
   const keyword = filters.keyword.trim().toLowerCase()
   const searchable = [task.title, task.description, task.campus, task.location]
@@ -873,6 +872,7 @@ function applyTaskResult(result, myApplications = []) {
   let items = normalizePagedTasks(result).map(normalizeTask)
 
   if (isMineView.value) {
+    items = items.map((task) => ({ ...task, myFulfillment: !isRequesterTask(task) }))
     const pendingApplicationTasks = normalizePendingApplicationTasks(myApplications)
     const pendingApplicationByTaskId = new Map(
       pendingApplicationTasks.map((task) => [String(task.id), task])
@@ -894,7 +894,7 @@ function applyTaskResult(result, myApplications = []) {
       ...pendingApplicationTasks.filter((task) => !knownTaskIds.has(String(task.id)))
     ]
     const mineItems = mergedItems.filter(
-      (task) => isRequesterTask(task) || isProviderTask(task) || task.myApplicationStatus === 'PENDING'
+      (task) => isRequesterTask(task) || task.myFulfillment || task.myApplicationStatus === 'PENDING'
     )
 
     if (isDraftView.value) {
@@ -912,7 +912,7 @@ function applyTaskResult(result, myApplications = []) {
     const nonDraftMineItems = mineItems.filter((task) => task.status !== 'DRAFT')
     const publishedItems = nonDraftMineItems.filter((task) => isRequesterTask(task))
     const acceptedItems = nonDraftMineItems.filter(
-      (task) => isProviderTask(task) || task.myApplicationStatus === 'PENDING'
+      (task) => task.myFulfillment || task.myApplicationStatus === 'PENDING'
     )
 
     const activePage = mineSubTab.value === 'published' ? minePublishedPage : mineAcceptedPage
@@ -1200,7 +1200,7 @@ async function loadTasks() {
   }
 }
 
-async function loadTaskDetail(taskId) {
+async function loadTaskDetail(taskId, fulfillmentId) {
   if (!taskId) {
     taskDetail.value = null
     detailError.value = ''
@@ -1222,7 +1222,7 @@ async function loadTaskDetail(taskId) {
   const requestId = ++detailRequestId
 
   try {
-    const result = await api.getTaskDetail(taskId)
+    const result = await api.getTaskDetail(taskId, fulfillmentId)
     if (requestId !== detailRequestId) return
     const normalizedDetail = normalizeTaskDetail(result)
     const listTask = tasks.value.find((task) => String(task.id) === String(taskId))
@@ -2992,6 +2992,22 @@ onMounted(async () => {
                 </span>
               </div>
 
+              <label v-if="taskDetail?.fulfillments?.length > 1">
+                履约记录
+                <select
+                  :value="taskDetail.selectedFulfillmentId"
+                  @change="loadTaskDetail(detailTask.id, $event.target.value)"
+                >
+                  <option
+                    v-for="attempt in taskDetail.fulfillments"
+                    :key="attempt.id"
+                    :value="attempt.id"
+                  >
+                    {{ formatDateTime(attempt.acceptedAt) }} 接单 · 记录 {{ attempt.id }}
+                  </option>
+                </select>
+              </label>
+
               <section
                 v-if="completionProof"
                 class="proof-card"
@@ -3026,6 +3042,14 @@ onMounted(async () => {
                 >
                   暂无附件，仅提交了文字说明。
                 </span>
+                <p v-if="completionProof.rejectReason">
+                  驳回原因 · {{ completionProof.rejectReason }}
+                </p>
+                <EarlierCompletionProofs
+                  v-if="taskDetail?.submissions?.length > 1"
+                  :submissions="taskDetail.submissions.slice(1)"
+                  :format-time="formatDateTime"
+                />
               </section>
 
               <section

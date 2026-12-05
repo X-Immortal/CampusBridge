@@ -37,8 +37,8 @@ public class TaskHistoryServiceImpl implements TaskHistoryService {
 
         TaskHistory history = new TaskHistory();
         history.setTaskId(taskId);
-        history.setFromStatus(fromStatus);
-        history.setToStatus(toStatus);
+        history.setFromStatus(fromStatus == null ? null : fromStatus.name());
+        history.setToStatus(toStatus.name());
         history.setOperatorId(operatorId);
         history.setEventType(eventType);
         history.setNote(note);

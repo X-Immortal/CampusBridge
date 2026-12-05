@@ -2,7 +2,11 @@ package com.campusbridge.core.integration;
 
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
+import com.campusbridge.core.file.enums.FilePurpose;
+import com.campusbridge.core.file.service.FileService;
+import java.util.Base64;
 import java.util.UUID;
+import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -18,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,6 +35,7 @@ class TaskBrowseMySqlTest {
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtTokenIssuer tokens;
+    @Autowired private FileService files;
     private final String prefix = UUID.randomUUID().toString();
     private long owner;
     private long provider;
@@ -83,6 +89,97 @@ class TaskBrowseMySqlTest {
         mvc.perform(get("/api/v1/tasks").param("mine", "true").param("keyword", prefix)
                         .param("workspaceUserId", Long.toString(owner)).header("Authorization", bearer(user("other"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
+    void eachProviderRetainsOnlyTheirOwnProofsAfterReassignment() throws Exception {
+        long former = user("former");
+        long taskId = task(owner, "replacement", "IN_PROGRESS", 24);
+        long first = fulfillment(taskId, former, "WITHDRAWN");
+        long second = fulfillment(taskId, provider, "PENDING_CONFIRMATION");
+        jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", second, taskId);
+        jdbc.update("INSERT INTO completion_proofs(fulfillment_id,submitter_id,description) VALUES(?,?,?),(?,?,?)",
+                first, former, "first proof", second, provider, "second proof");
+        jdbc.update("INSERT INTO task_histories(task_id,fulfillment_id,event_type,to_status) VALUES "
+                + "(?,NULL,'CREATED','OPEN'),(?,?,'PROVIDER_WITHDRAWN','WITHDRAWN'),(?,?,'PROOF_SUBMITTED',"
+                + "'PENDING_CONFIRMATION')", taskId, taskId, first, taskId, second);
+        jdbc.update("INSERT INTO completion_proofs(fulfillment_id,submitter_id,description,reject_reason,"
+                + "submitted_at,rejected_at) VALUES(?,?,?, ?,NOW() - INTERVAL 2 HOUR,NOW() - INTERVAL 1 HOUR)",
+                first, former, "earlier proof", "please add a photo");
+        String path = "/api/v1/tasks/" + taskId;
+        mvc.perform(get("/api/v1/tasks").param("mine", "true").param("keyword", prefix + "replacement")
+                        .header("Authorization", bearer(former)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.tasks[0].id").value(taskId));
+        mvc.perform(get(path).header("Authorization", bearer(former)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.selectedFulfillmentId").value(first))
+                .andExpect(jsonPath("$.data.task.routeHint").doesNotExist())
+                .andExpect(jsonPath("$.data.history.length()").value(1))
+                .andExpect(jsonPath("$.data.history[0].toStatus").value("WITHDRAWN"))
+                .andExpect(jsonPath("$.data.submissions.length()").value(2))
+                .andExpect(jsonPath("$.data.submissions[1].proof.rejectReason").value("please add a photo"))
+                .andExpect(jsonPath("$.data.completionProof.description").value("first proof"));
+        mvc.perform(get(path).header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.selectedFulfillmentId").value(second))
+                .andExpect(jsonPath("$.data.task.routeHint").value("private"))
+                .andExpect(jsonPath("$.data.completionProof.description").value("second proof"));
+        mvc.perform(get(path).param("fulfillmentId", Long.toString(first)).header("Authorization", bearer(provider)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(path).param("fulfillmentId", Long.toString(first)).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.fulfillments.length()").value(2))
+                .andExpect(jsonPath("$.data.history.length()").value(2))
+                .andExpect(jsonPath("$.data.completionProof.description").value("first proof"));
+        mvc.perform(get(path).header("Authorization", bearer(user("reader"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.task.routeHint").doesNotExist())
+                .andExpect(jsonPath("$.data.fulfillments").isEmpty());
+    }
+
+    @Test
+    void onlyParticipantsAndTheHandlingAdminCanReadDisputedProofFilesAndReviews() throws Exception {
+        long handler = user("handler");
+        long otherAdmin = user("other-admin");
+        jdbc.update("UPDATE users SET role='ADMIN' WHERE id IN (?,?)", handler, otherAdmin);
+        long taskId = task(owner, "disputed", "COMPLETED", 24);
+        long attempt = fulfillment(taskId, provider, "DISPUTE_COMPLETED");
+        jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", attempt, taskId);
+        jdbc.update("INSERT INTO task_disputes(fulfillment_id,task_id,initiator_id,initiator_role,reason,"
+                + "status,ruling,ruling_note,handler_id,handled_at) "
+                + "VALUES(?,?,?,'PROVIDER','delivery','RESOLVED','FAVOR_PROVIDER','accepted',?,NOW())",
+                attempt, taskId, provider, handler);
+        jdbc.update("INSERT INTO reviews(fulfillment_id,task_id,reviewer_id,reviewee_id,reviewee_role,rating) "
+                + "VALUES(?,?,?,?,'PROVIDER',5)", attempt, taskId, owner, provider);
+        jdbc.update("INSERT INTO completion_proofs(fulfillment_id,submitter_id,description) VALUES(?,?,'sent')",
+                attempt, provider);
+        long proof = jdbc.queryForObject("SELECT id FROM completion_proofs WHERE fulfillment_id=?",
+                Long.class, attempt);
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
+        long file = files.save(provider, FilePurpose.COMPLETION_PROOF,
+                new MockMultipartFile("files", "proof.png", "image/png", png)).getId();
+        jdbc.update("INSERT INTO completion_proof_files(proof_id,file_id,sort_order) VALUES(?,?,0)", proof, file);
+        String path = "/api/v1/tasks/" + taskId;
+        String image = "/completion/" + proof + "/images/" + file;
+        for (long reader : new long[]{owner, provider, handler}) {
+            mvc.perform(get(path + image).header("Authorization", bearer(reader)))
+                    .andExpect(status().isOk()).andExpect(content().bytes(png));
+            mvc.perform(get(path + "/reviews").header("Authorization", bearer(reader)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].rating").value(5));
+        }
+        mvc.perform(get(path).header("Authorization", bearer(handler)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.task.routeHint").value("private"))
+                .andExpect(jsonPath("$.data.attachments[0].fileUrl").value(path + image));
+        mvc.perform(get(path + image).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/reviews").header("Authorization", bearer(otherAdmin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get("/api/v1/tasks/" + task(owner, "other-task", "OPEN", 24) + image)
+                .header("Authorization", bearer(owner))).andExpect(status().isNotFound());
+    }
+
+    private long fulfillment(long taskId, long worker, String state) {
+        jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status) VALUES(?,?,?,?)",
+                taskId, owner, worker, state);
+        return jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=? AND provider_id=?",
+                Long.class, taskId, worker);
     }
 
     private long user(String label) {

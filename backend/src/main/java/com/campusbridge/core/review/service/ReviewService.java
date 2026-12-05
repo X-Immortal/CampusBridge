@@ -8,7 +8,7 @@ import java.util.List;
 public interface ReviewService {
     Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request);
 
-    List<Review> listReviews(Long taskId);
+    List<Review> listReviews(Long taskId, Long viewer);
 
     List<Review> listReviewsByUser(Long userId);
 }

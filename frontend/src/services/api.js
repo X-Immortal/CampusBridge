@@ -185,7 +185,7 @@ export default {
   rejectModerationTask: (taskId, body = {}) =>
     request(`/admin/moderation/tasks/${taskId}/reject`, { method: 'POST', body }),
   getTasks: (params) => request(`/tasks${buildQuery(params)}`),
-  getTaskDetail: (taskId) => request(`/tasks/${taskId}`),
+  getTaskDetail: (taskId, fulfillmentId) => request(`/tasks/${taskId}${buildQuery({ fulfillmentId })}`),
   getAdminDashboardSummary: () => request('/admin/dashboard/summary'),
   getAdminDashboardTrends: (params) => request(`/admin/dashboard/trends${buildQuery(params)}`),
   getAdminTaskStatusStats: () => request('/admin/dashboard/task-status'),

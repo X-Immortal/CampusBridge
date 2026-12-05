@@ -171,6 +171,8 @@ ErrorResponse 没有 data；details 是字符串列表或 null。业务失败由
 
 任务详情的 history 数组使用 eventType 标识历史事件，取值见 OpenAPI 的 TaskHistory 定义；fromStatus、toStatus 保留动作前后状态。note 是可选的补充说明或操作原因，可为 null，客户端按 eventType 映射展示名称，并单独显示 note。
 
+任务详情 `GET /api/v1/tasks/{taskId}` 在 `fulfillments` 返回本人可读取的历次履约，按履约编号倒序排列。默认展示最近一次，传入 `fulfillmentId` 可切换；`selectedFulfillmentId` 标明当前记录。选中记录的 `submissions` 按提交时间倒序返回各次凭证及附件；原有凭证和附件字段展示最近一次提交。履约历史与互评也限定在选中记录。发布者还可查看招募阶段历史。退出后，接单者保留其原履约记录的读取权。争议单已记录裁决管理员时，该管理员可读取对应履约与凭证附件。
+
 ### 草稿保存与继续编辑
 
 `POST /api/v1/tasks/drafts` 创建草稿；`PUT /api/v1/tasks/{taskId}/draft` 更新已有草稿，二者使用相同的草稿请求结构。更新仅允许已认证的发布者操作 DRAFT，每次提交完整草稿快照；允许字段不完整或清空可选值，编号与创建时间保持不变。发布后的任务拒绝草稿更新。
@@ -220,7 +222,7 @@ NotificationView 返回 id、type、title、content、relatedType、relatedId、
 
 ## 8. 内容查询、采纳回复与统计
 
-任务大厅 `GET /api/v1/tasks`、统一内容流及首页推荐仅展示仍在招募期的 `OPEN` 任务，分页总数遵循同一条件。显式筛选其他任务状态也受大厅条件约束。登录用户用 `GET /api/v1/tasks?mine=true` 查询本人发布或当前关联履约由本人承接的任务，工作台支持状态筛选。列表省略交付提示；可接任务的 `matchingMode` 区分直接接单和申请选人。
+任务大厅 `GET /api/v1/tasks`、统一内容流及首页推荐仅展示仍在招募期的 `OPEN` 任务，分页总数遵循同一条件。显式筛选其他任务状态也受大厅条件约束。登录用户用 `GET /api/v1/tasks?mine=true` 查询本人发布的任务及本人历次承接且当前可见的任务，工作台支持状态筛选。列表省略交付提示；可接任务的 `matchingMode` 区分直接接单和申请选人。
 
 GET /api/v1/content 返回混合内容列表。itemType 区分 POST 和 TASK，sourceId 为对应业务编号；category 和 status 返回该业务类型的编码。任务奖励分别通过 rewardType、rewardAmount、rewardDescription 返回，帖子这三个字段为 null。客户端负责将编码映射为显示文案并组织奖励说明。
 

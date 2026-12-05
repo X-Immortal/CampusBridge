@@ -17,6 +17,7 @@ public class Review {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long taskId;
+    private Long fulfillmentId;
     private Long reviewerId;
     private Long revieweeId;
     private Integer rating;

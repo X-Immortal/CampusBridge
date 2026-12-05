@@ -1,5 +1,6 @@
 <script setup>
 import { imagePreview } from '../services/imageFiles'
+import EarlierCompletionProofs from './EarlierCompletionProofs.vue'
 import BusinessImage from './BusinessImage.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -68,16 +69,20 @@ const reportsError = ref('')
 const myReports = ref([])
 
 const editableStatuses = new Set(['DRAFT', 'OPEN'])
-const cancelableStatuses = new Set(['DRAFT', 'OPEN', 'ACCEPTED', 'IN_PROGRESS'])
+const cancelableStatuses = new Set(['PENDING_REVIEW', 'OPEN'])
 const repostableStatuses = new Set(['CANCELLED', 'DRAFT'])
 
 // --- computed ---
 const detailTask = computed(() => taskDetail.value?.task || null)
 const detailApplications = computed(() => taskDetail.value?.applications || [])
+const selectedFulfillment = computed(() =>
+  taskDetail.value?.fulfillments?.find((row) => row.id === taskDetail.value.selectedFulfillmentId)
+)
+const fulfillmentStatus = computed(() => selectedFulfillment.value?.status || detailTask.value?.status)
 const completionProof = computed(() => taskDetail.value?.completionProof || detailTask.value?.completionProof || null)
 const proofAttachmentItems = computed(() => {
   if (!completionProof.value) return []
-  const attrs = completionProof.value.attachmentUrls || completionProof.value.attachments || []
+  const attrs = taskDetail.value?.attachments || completionProof.value.attachmentUrls || completionProof.value.attachments || []
   return attrs.map((item, i) => typeof item === 'string' ? { url: item, name: `凭证 ${i + 1}` } : normalizeAttachmentItem(item, i))
 })
 const isDetailOwner = computed(() => {
@@ -91,16 +96,17 @@ const isDetailProvider = computed(() => {
 })
 const canEditDetailTask = computed(() => isDetailOwner.value && editableStatuses.has(detailTask.value?.status))
 const canCancelDetailTask = computed(() => isDetailOwner.value && cancelableStatuses.has(detailTask.value?.status))
-const canWithdrawDetailTask = computed(() => isDetailProvider.value && ['ACCEPTED', 'IN_PROGRESS'].includes(detailTask.value?.status))
+const canWithdrawDetailTask = computed(() => isDetailProvider.value && fulfillmentStatus.value === 'IN_PROGRESS')
 const canRepostDetailTask = computed(() => isDetailOwner.value && repostableStatuses.has(detailTask.value?.status))
 const hasDetailActions = computed(() => canEditDetailTask.value || canCancelDetailTask.value || canWithdrawDetailTask.value || canRepostDetailTask.value)
 const isProviderWithdrawal = computed(() => canWithdrawDetailTask.value && !isDetailOwner.value)
 const cancelActionTitle = computed(() => isProviderWithdrawal.value ? '退出任务' : '取消任务')
 const cancelActionWillDeductPoint = computed(() => detailTask.value?.status === 'IN_PROGRESS')
 const canStartDetailTask = computed(() => isDetailProvider.value && detailTask.value?.status === 'ACCEPTED')
-const canSubmitCompletion = computed(() => isDetailProvider.value && detailTask.value?.status === 'IN_PROGRESS')
-const canReviewCompletion = computed(() => isDetailOwner.value && detailTask.value?.status === 'PENDING_CONFIRMATION')
-const shouldShowCompletionPanel = computed(() => ['ACCEPTED', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'COMPLETED', 'REVIEWED', 'DISPUTED'].includes(detailTask.value?.status))
+const canSubmitCompletion = computed(() => isDetailProvider.value && fulfillmentStatus.value === 'IN_PROGRESS')
+const canReviewCompletion = computed(() => isDetailOwner.value && fulfillmentStatus.value === 'PENDING_CONFIRMATION')
+const canDisputeCompletion = computed(() => (isDetailOwner.value || isDetailProvider.value) && ['IN_PROGRESS', 'PENDING_CONFIRMATION'].includes(fulfillmentStatus.value))
+const shouldShowCompletionPanel = computed(() => selectedFulfillment.value || ['ACCEPTED', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'COMPLETED', 'REVIEWED', 'DISPUTED'].includes(detailTask.value?.status))
 const canOpenConversation = computed(() => (isDetailOwner.value || isDetailProvider.value) && ['ACCEPTED', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'COMPLETED', 'REVIEWED', 'DISPUTED'].includes(detailTask.value?.status))
 const detailConversationPeerUserId = computed(() => {
   const t = detailTask.value
@@ -109,9 +115,9 @@ const detailConversationPeerUserId = computed(() => {
   const pid = t.providerId ?? t.helperId ?? t.acceptedApplicantId
   return String(currentUserId.value) === String(rid) ? pid : rid
 })
-const completionStageItems = computed(() => buildCompletionStageItems(detailTask.value?.status))
+const completionStageItems = computed(() => buildCompletionStageItems(fulfillmentStatus.value))
 const completionPanelCopy = computed(() => {
-  const s = detailTask.value?.status
+  const s = fulfillmentStatus.value
   if (s === 'ACCEPTED') return '任务已被接取，等待执行方开始。'
   if (s === 'IN_PROGRESS') return isDetailProvider.value ? '任务进行中，完成后请提交凭证。' : '任务进行中，等待执行方提交完成。'
   if (s === 'PENDING_CONFIRMATION') return isDetailOwner.value ? '执行方已提交完成，请确认或驳回。' : '已提交完成，等待发布者确认。'
@@ -242,10 +248,10 @@ watch(() => props.taskId, (id) => {
 }, { immediate: true })
 
 // --- actions ---
-async function loadTaskDetail(id) {
+async function loadTaskDetail(id, fulfillmentId) {
   if (!id) return
   detailLoading.value = true; detailError.value = ''
-  try { taskDetail.value = normalizeTaskDetail(await api.getTaskDetail(id)) }
+  try { taskDetail.value = normalizeTaskDetail(await api.getTaskDetail(id, fulfillmentId)) }
   catch (e) { detailError.value = e.message || '加载失败' }
   finally { detailLoading.value = false }
 }
@@ -674,6 +680,22 @@ function normalizeCandidate(app = {}) {
                 </span>
               </div>
 
+              <label v-if="taskDetail?.fulfillments?.length > 1">
+                履约记录
+                <select
+                  :value="taskDetail.selectedFulfillmentId"
+                  @change="loadTaskDetail(detailTask.id, $event.target.value)"
+                >
+                  <option
+                    v-for="attempt in taskDetail.fulfillments"
+                    :key="attempt.id"
+                    :value="attempt.id"
+                  >
+                    {{ formatDateTime(attempt.acceptedAt) }} 接单 · 记录 {{ attempt.id }}
+                  </option>
+                </select>
+              </label>
+
               <section
                 v-if="completionProof"
                 class="proof-card"
@@ -708,6 +730,14 @@ function normalizeCandidate(app = {}) {
                 >
                   暂无附件，仅提交了文字说明。
                 </span>
+                <p v-if="completionProof.rejectReason">
+                  驳回原因 · {{ completionProof.rejectReason }}
+                </p>
+                <EarlierCompletionProofs
+                  v-if="taskDetail?.submissions?.length > 1"
+                  :submissions="taskDetail.submissions.slice(1)"
+                  :format-time="formatDateTime"
+                />
               </section>
 
               <section

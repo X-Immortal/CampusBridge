@@ -21,4 +21,7 @@ public class TaskDetailView {
     private List<FileView> attachments;
     private List<TaskHistory> history;
     private List<Review> reviews;
+    private List<FulfillmentView> fulfillments;
+    private Long selectedFulfillmentId;
+    private List<CompletionSubmissionView> submissions;
 }

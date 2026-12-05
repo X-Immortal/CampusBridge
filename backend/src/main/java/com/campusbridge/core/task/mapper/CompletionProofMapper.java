@@ -1,16 +1,19 @@
 package com.campusbridge.core.task.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import org.apache.ibatis.annotations.Select;
 import com.campusbridge.core.task.entity.CompletionProof;
 import org.apache.ibatis.annotations.Mapper;
+
+import java.util.List;
 
 @Mapper
 public interface CompletionProofMapper extends BaseMapper<CompletionProof> {
 
-    default CompletionProof selectByTaskId(Long taskId) {
-        return selectOne(Wrappers.<CompletionProof>lambdaQuery().eq(CompletionProof::getTaskId, taskId)
-                .orderByDesc(CompletionProof::getSubmittedAt, CompletionProof::getId).last("LIMIT 1"));
-    }
-
+    @Select("""
+            SELECT p.*, f.task_id FROM completion_proofs p
+            JOIN task_fulfillments f ON f.id = p.fulfillment_id
+            WHERE f.id = #{fulfillmentId} ORDER BY p.submitted_at DESC, p.id DESC
+            """)
+    List<CompletionProof> selectForFulfillment(Long fulfillmentId);
 }

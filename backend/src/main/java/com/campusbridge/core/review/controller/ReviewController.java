@@ -37,7 +37,8 @@ public class ReviewController {
     }
 
     @GetMapping
-    public ApiResponse<List<Review>> listReviews(@PathVariable Long taskId) {
-        return ApiResponse.success(reviewService.listReviews(taskId));
+    public ApiResponse<List<Review>> listReviews(
+            @PathVariable Long taskId, @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.success(reviewService.listReviews(taskId, principal.getUserId()));
     }
 }

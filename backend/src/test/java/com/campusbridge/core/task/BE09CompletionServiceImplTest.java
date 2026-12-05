@@ -148,13 +148,8 @@ class BE09CompletionServiceImplTest {
 
     @Test
     void proofImageRejectsThirdPartyAndAnotherTasksProof() {
-        when(taskMapper.selectById(TASK_ID))
-                .thenReturn(task(TASK_ID, REQUESTER_ID, PROVIDER_ID, "IN_PROGRESS", "POINTS", 20));
         assertThatThrownBy(() -> completionService.readImage(999L, TASK_ID, 40L, 30L))
                 .isInstanceOf(BusinessException.class);
-        CompletionProof proof = new CompletionProof();
-        proof.setTaskId(999L);
-        when(completionProofMapper.selectById(40L)).thenReturn(proof);
         assertThatThrownBy(() -> completionService.readImage(REQUESTER_ID, TASK_ID, 40L, 30L))
                 .isInstanceOf(BusinessException.class);
         org.mockito.Mockito.verifyNoInteractions(fileService);

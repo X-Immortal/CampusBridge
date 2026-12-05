@@ -103,13 +103,8 @@ public class TaskServiceImpl implements TaskService {
         if (taskId == null) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "taskId must not be null");
         }
-        TaskView task = taskMapper.selectDetailById(taskId);
+        TaskView task = taskMapper.selectVisibleDetail(taskId, currentUserId);
         if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
-        }
-        if ((task.getStatus() == TaskStatus.DRAFT || task.getStatus() == TaskStatus.PENDING_REVIEW
-                || task.getStatus() == TaskStatus.REJECTED)
-                && !task.getRequesterId().equals(currentUserId)) {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
         return task;
