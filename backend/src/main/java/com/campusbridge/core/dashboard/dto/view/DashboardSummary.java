@@ -18,6 +18,7 @@ public class DashboardSummary {
     private Long postTotal;
     private Long pendingVerificationTotal;
     private Long pendingReportTotal;
+    private Long pendingContentReviewTotal;
     private Long disputedTaskTotal;
     private LocalDateTime updatedAt;
 }

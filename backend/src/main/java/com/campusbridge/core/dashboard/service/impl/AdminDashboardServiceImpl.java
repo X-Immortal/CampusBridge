@@ -44,6 +44,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         summary.setPostTotal(safeCount(adminDashboardMapper.countAllPosts()));
         summary.setPendingVerificationTotal(safeCount(adminDashboardMapper.countPendingVerifications()));
         summary.setPendingReportTotal(safeCount(adminDashboardMapper.countPendingReports()));
+        summary.setPendingContentReviewTotal(safeCount(adminDashboardMapper.countPendingContentReviews()));
         summary.setDisputedTaskTotal(safeCount(adminDashboardMapper.countDisputedTasks()));
         summary.setUpdatedAt(LocalDateTime.now());
         return summary;
@@ -112,7 +113,9 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                 DashboardTodoType.DISPUTED_TASK,
                 "争议任务",
                 disputedTasks,
-                "/admin?section=dashboard"));
+                "/admin?section=disputes"));
+        todos.add(new DashboardTodo(DashboardTodoType.CONTENT_REVIEW, "待审核内容",
+                safeCount(adminDashboardMapper.countPendingContentReviews()), "/admin?section=content-reviews"));
         return todos;
     }
 

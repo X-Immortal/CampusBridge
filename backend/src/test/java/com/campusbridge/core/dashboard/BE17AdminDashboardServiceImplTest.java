@@ -155,7 +155,7 @@ class BE17AdminDashboardServiceImplTest {
 
         List<DashboardTodo> todos = service.getTodos();
 
-        assertThat(todos).hasSize(3);
+        assertThat(todos).hasSize(4);
         assertThat(todos.get(0).getType()).isEqualTo(DashboardTodoType.VERIFICATION);
         assertThat(todos.get(0).getCount()).isEqualTo(6L);
         assertThat(todos.get(0).getRoute()).isEqualTo("/admin?section=verifications");
@@ -163,6 +163,7 @@ class BE17AdminDashboardServiceImplTest {
         assertThat(todos.get(1).getCount()).isEqualTo(4L);
         assertThat(todos.get(2).getType()).isEqualTo(DashboardTodoType.DISPUTED_TASK);
         assertThat(todos.get(2).getCount()).isEqualTo(2L);
+        assertThat(todos.get(3).getType()).isEqualTo(DashboardTodoType.CONTENT_REVIEW);
     }
 
     @Test
@@ -173,7 +174,7 @@ class BE17AdminDashboardServiceImplTest {
 
         List<DashboardTodo> todos = service.getTodos();
 
-        assertThat(todos).hasSize(3);
+        assertThat(todos).hasSize(4);
         assertThat(todos).allMatch((item) -> item.getCount() == 0L);
     }
 

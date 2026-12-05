@@ -25,6 +25,8 @@ public interface AdminDashboardMapper {
 
     long countPendingVerifications();
 
+    long countPendingContentReviews();
+
     long countPendingReports();
 
     long countDisputedTasks();

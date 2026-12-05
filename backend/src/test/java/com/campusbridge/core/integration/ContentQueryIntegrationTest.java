@@ -53,6 +53,8 @@ class ContentQueryIntegrationTest {
         }
         SingleConnectionDataSource dataSource = new SingleConnectionDataSource(connection, true);
         jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("CREATE TEMPORARY TABLE user_profiles(user_id BIGINT PRIMARY KEY,nickname VARCHAR(50))");
+        jdbc.update("INSERT INTO user_profiles VALUES(1,'同学一')");
         baseTime = jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", LocalDateTime.class).withNano(0);
         jdbc.execute("""
                 CREATE TEMPORARY TABLE posts (
@@ -127,6 +129,7 @@ class ContentQueryIntegrationTest {
         jdbc.update("UPDATE tasks SET reward_type='POINTS', reward_amount=5, reward_description='Thank you'"
                 + " WHERE id=1");
         var task = query(Set.of(ContentItemType.TASK), null, 1, 20).getItems().get(0);
+        assertThat(task.getAuthorName()).isEqualTo("同学一");
         assertThat(task.getCategory()).isEqualTo("ERRAND");
         assertThat(task.getStatus()).isEqualTo("OPEN");
         assertThat(task.getRewardType()).isEqualTo(com.campusbridge.core.task.enums.RewardType.POINTS);

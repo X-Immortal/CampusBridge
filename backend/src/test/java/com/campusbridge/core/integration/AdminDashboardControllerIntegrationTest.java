@@ -70,6 +70,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
         summary.setCompletedTaskTotal(210L);
         summary.setPostTotal(180L);
         summary.setPendingVerificationTotal(6L);
+        summary.setPendingContentReviewTotal(7L);
         summary.setPendingReportTotal(4L);
         summary.setDisputedTaskTotal(2L);
         summary.setUpdatedAt(LocalDateTime.of(2026, 7, 1, 0, 30));
@@ -83,6 +84,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
                 .andExpect(jsonPath("$.data.verifiedUserTotal").value(95))
                 .andExpect(jsonPath("$.data.taskTotal").value(340))
                 .andExpect(jsonPath("$.data.pendingVerificationTotal").value(6))
+                .andExpect(jsonPath("$.data.pendingContentReviewTotal").value(7))
                 .andExpect(jsonPath("$.data.updatedAt").exists());
     }
 
@@ -160,14 +162,15 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
         List<DashboardTodo> todos = List.of(
                 new DashboardTodo(DashboardTodoType.VERIFICATION, "待认证申请", 6L, "/admin?section=verifications"),
                 new DashboardTodo(DashboardTodoType.REPORT, "待处理举报", 4L, "/admin?section=reports"),
-                new DashboardTodo(DashboardTodoType.DISPUTED_TASK, "争议任务", 2L, "/admin?section=dashboard"));
+                new DashboardTodo(DashboardTodoType.DISPUTED_TASK, "争议任务", 2L, "/admin?section=disputes"),
+                new DashboardTodo(DashboardTodoType.CONTENT_REVIEW, "待审核内容", 7L, "/admin?section=content-reviews"));
         when(adminDashboardService.getTodos()).thenReturn(todos);
 
         mockMvc.perform(get("/api/v1/admin/dashboard/todos")
                         .header("Authorization", adminAuthHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.data.length()").value(3))
+                .andExpect(jsonPath("$.data.length()").value(4))
                 .andExpect(jsonPath("$.data[0].type").value("VERIFICATION"))
                 .andExpect(jsonPath("$.data[0].count").value(6))
                 .andExpect(jsonPath("$.data[1].route").value("/admin?section=reports"));

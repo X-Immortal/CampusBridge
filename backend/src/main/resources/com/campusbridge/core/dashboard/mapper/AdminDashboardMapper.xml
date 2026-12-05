@@ -18,12 +18,12 @@
 
   <select id="countActiveTasks" resultType="long">
     SELECT COUNT(*) FROM tasks
-    WHERE status IN ('OPEN', 'ACCEPTED', 'IN_PROGRESS', 'PENDING_CONFIRMATION')
+    WHERE status IN ('OPEN', 'IN_PROGRESS')
   </select>
 
   <select id="countCompletedTasks" resultType="long">
     SELECT COUNT(*) FROM tasks
-    WHERE status IN ('COMPLETED', 'REVIEWED')
+    WHERE status = 'COMPLETED'
   </select>
 
   <select id="countAllPosts" resultType="long">
@@ -36,14 +36,18 @@
     WHERE status = 'PENDING'
   </select>
 
+  <select id="countPendingContentReviews" resultType="long">
+    SELECT COUNT(*) FROM content_review_tickets WHERE status = 'PENDING'
+  </select>
+
   <select id="countPendingReports" resultType="long">
     SELECT COUNT(*) FROM reports
-    WHERE status IN ('PENDING', 'PROCESSING')
+    WHERE status = 'PENDING'
   </select>
 
   <select id="countDisputedTasks" resultType="long">
-    SELECT COUNT(*) FROM tasks
-    WHERE status = 'DISPUTED'
+    SELECT COUNT(*) FROM task_disputes
+    WHERE status = 'OPEN'
   </select>
 
   <select id="countNewUsersByDay" resultType="com.campusbridge.core.dashboard.dto.view.DailyCount">
