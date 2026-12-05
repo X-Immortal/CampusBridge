@@ -37,6 +37,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import com.campusbridge.core.review.service.ReviewService;
 
 @Service
 @RequiredArgsConstructor
@@ -51,6 +53,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     private final ApplicationEventPublisher events;
     private final CampusVerificationMapper campusVerificationMapper;
     private final FileService fileService;
+    private final ReviewService reviews;
 
     @Override
     public UserView getCurrentUser(Long currentUserId) {
@@ -99,13 +102,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     public UserHomepageView getUserHomepage(Long userId) {
         User user = requireUser(userId);
         UserProfile profile = requireProfile(user.getId());
-        var credit = creditLedger.profile(user.getId());
-        CampusVerification verification =
-                campusVerificationMapper.selectLatestByUserId(user.getId());
-
-        boolean verified = verification != null
-                && verification.getStatus() == VerificationStatus.VERIFIED;
-
+        var reputation = reviews.publicReputations(Set.of(userId)).get(userId);
         return new UserHomepageView(
                 profile.getUserId(),
                 profile.getNickname(),
@@ -113,11 +110,12 @@ public class UserProfileServiceImpl implements UserProfileService {
                 profile.getBio(),
                 profile.getCampus(),
                 profile.getCollege(),
-                verified,
-                credit.level(),
-                credit.score(),
+                reputation.verified(),
+                reputation.creditLevel(),
+                reputation.creditScore(),
                 parseTags(profile.getInterestTags()),
-                parseTags(profile.getSkillTags()));
+                parseTags(profile.getSkillTags()),
+                reputation.reviewSummary());
     }
 
     @Override

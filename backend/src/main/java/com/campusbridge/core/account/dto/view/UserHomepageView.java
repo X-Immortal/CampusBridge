@@ -1,6 +1,7 @@
 package com.campusbridge.core.account.dto.view;
 
 import com.campusbridge.core.credit.enums.CreditLevel;
+import com.campusbridge.core.review.dto.view.ReviewSummary;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -22,4 +23,5 @@ public class UserHomepageView {
     private int creditScore;
     private List<String> interestTags;
     private List<String> skillTags;
+    private ReviewSummary reviewSummary;
 }
