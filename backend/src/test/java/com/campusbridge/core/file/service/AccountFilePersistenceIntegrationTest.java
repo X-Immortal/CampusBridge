@@ -12,7 +12,6 @@ import com.campusbridge.core.account.dto.request.CreateVerificationRequest;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.IdentityCipher;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
-import com.campusbridge.core.credit.mapper.UserCreditMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
 import org.springframework.context.ApplicationEventPublisher;
@@ -88,7 +87,6 @@ class AccountFilePersistenceIntegrationTest {
         configuration.addMapper(FileMapper.class);
         configuration.addMapper(UserMapper.class);
         configuration.addMapper(UserProfileMapper.class);
-        configuration.addMapper(UserCreditMapper.class);
         configuration.addMapper(CampusVerificationMapper.class);
         factory.setConfiguration(configuration);
         factory.setGlobalConfig(new GlobalConfig().setDbConfig(new GlobalConfig.DbConfig()
