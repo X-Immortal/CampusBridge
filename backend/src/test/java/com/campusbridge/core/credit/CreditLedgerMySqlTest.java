@@ -88,13 +88,15 @@ class CreditLedgerMySqlTest {
             start.countDown();
             left.get(8, TimeUnit.SECONDS);
             right.get(8, TimeUnit.SECONDS);
-            ledger.apply(second, first, CreditEvent.REVIEW_POSITIVE_5, 11);
-            ledger.apply(first, second, CreditEvent.REVIEW_POSITIVE_4, 12);
+            assertThat(ledger.apply(second, first, CreditEvent.REVIEW_POSITIVE_5, 11)).isEqualTo(3);
+            assertThat(ledger.apply(first, second, CreditEvent.REVIEW_POSITIVE_4, 11)).isOne();
+            assertThat(ledger.apply(second, first, CreditEvent.REVIEW_POSITIVE_4, 12)).isZero();
+            assertThat(ledger.apply(first, second, CreditEvent.REVIEW_POSITIVE_5, 12)).isZero();
             ledger.complete(second, first, 102, true);
             assertThat(ledger.profile(second).score()).isEqualTo(77);
-            assertThat(ledger.profile(first).score()).isEqualTo(72);
+            assertThat(ledger.profile(first).score()).isEqualTo(73);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM credit_records WHERE user_id IN (?,?)",
-                    Long.class, first, second)).isEqualTo(3);
+                    Long.class, first, second)).isEqualTo(4);
         } finally {
             executor.shutdownNow();
         }
@@ -128,7 +130,7 @@ class CreditLedgerMySqlTest {
             var day = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).atStartOfDay();
             mapper.lock(requester);
             mapper.lock(provider);
-            mapper.dailyRecord(requester, provider, List.of(CreditEvent.FULFILLMENT_COMPLETED_PROVIDER),
+            mapper.dailyCompletion(requester, provider, List.of(CreditEvent.FULFILLMENT_COMPLETED_PROVIDER),
                     day, day.plusDays(1));
             try {
                 barrier.await(5, TimeUnit.SECONDS);

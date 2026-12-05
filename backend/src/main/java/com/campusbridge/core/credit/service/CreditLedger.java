@@ -50,7 +50,8 @@ public class CreditLedger {
     public void complete(long requesterId, long providerId, long fulfillmentId, boolean rewardRequester) {
         Scores scores = lockPair(requesterId, providerId);
         LocalDateTime now = LocalDateTime.now(BEIJING);
-        if (alreadyCredited(requesterId, providerId, COMPLETION, now)) {
+        LocalDateTime day = now.toLocalDate().atStartOfDay();
+        if (mapper.dailyCompletion(requesterId, providerId, COMPLETION, day, day.plusDays(1)) != null) {
             return;
         }
         append(providerId, requesterId, CreditEvent.FULFILLMENT_COMPLETED_PROVIDER,
@@ -74,16 +75,12 @@ public class CreditLedger {
             if (counterpartyId == null) {
                 throw new IllegalArgumentException("好评记账需要评价者编号");
             }
-            if (alreadyCredited(userId, counterpartyId, POSITIVE, now)) {
+            LocalDateTime day = now.toLocalDate().atStartOfDay();
+            if (mapper.dailyRecord(userId, counterpartyId, POSITIVE, day, day.plusDays(1)) != null) {
                 return 0;
             }
         }
         return append(userId, counterpartyId, event, current, sourceId, now);
-    }
-
-    private boolean alreadyCredited(long left, long right, List<CreditEvent> events, LocalDateTime now) {
-        LocalDateTime start = now.toLocalDate().atStartOfDay();
-        return mapper.dailyRecord(left, right, events, start, start.plusDays(1)) != null;
     }
 
     private Scores lockPair(long first, long second) {

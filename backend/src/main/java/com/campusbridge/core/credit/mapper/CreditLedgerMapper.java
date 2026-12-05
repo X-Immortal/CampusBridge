@@ -31,7 +31,20 @@ public interface CreditLedgerMapper {
             LIMIT 1 FOR UPDATE
             </script>
             """)
-    Long dailyRecord(long left, long right, List<CreditEvent> events, LocalDateTime start, LocalDateTime end);
+    Long dailyCompletion(long left, long right, List<CreditEvent> events, LocalDateTime start, LocalDateTime end);
+
+    @Select("""
+            <script>
+            SELECT id FROM credit_records
+            WHERE user_id=#{userId} AND counterparty_id=#{counterpartyId}
+              AND event_type IN
+              <foreach collection="events" item="event" open="(" separator="," close=")">#{event}</foreach>
+              AND created_at &gt;= #{start} AND created_at &lt; #{end}
+            LIMIT 1 FOR UPDATE
+            </script>
+            """)
+    Long dailyRecord(long userId, long counterpartyId, List<CreditEvent> events,
+                     LocalDateTime start, LocalDateTime end);
 
     @Select("""
             SELECT id FROM credit_records
