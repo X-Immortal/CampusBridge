@@ -14,6 +14,7 @@ class ContentCheckerTest {
     void directRejectionTakesPrecedenceAcrossFields() {
         assertThat(checker.check(Mode.MODERATED, "代打卡", "Ｖ－ｘ").verdict()).isEqualTo(Verdict.REJECT);
         assertThat(checker.check(Mode.IMMEDIATE, "联系 １３８-００１３-８０００").verdict()).isEqualTo(Verdict.REJECT);
+        assertThat(checker.check(Mode.IMMEDIATE, "联系 student＠example．test").verdict()).isEqualTo(Verdict.REJECT);
         assertThat(checker.check(Mode.IMMEDIATE, "代 考").verdict()).isEqualTo(Verdict.REJECT);
     }
 

@@ -21,6 +21,7 @@ public final class ContentChecker {
 
     private static final Pattern SEPARATORS = Pattern.compile("[\\p{P}\\p{Z}\\p{S}\\p{Cf}\\s]+");
     private static final Pattern MOBILE = Pattern.compile("(?<![0-9])1[3-9][0-9]{9}(?![0-9])");
+    private static final Pattern EMAIL = Pattern.compile("[a-z0-9._%+-]+@[a-z0-9-]+(?:\\.[a-z0-9-]+)+");
     private final SensitiveWordBs redLines = dictionary("red-lines");
     private final SensitiveWordBs contacts = dictionary("contact");
     private final SensitiveWordBs review = dictionary("review");
@@ -31,13 +32,13 @@ public final class ContentChecker {
             if (field == null) {
                 continue;
             }
-            String text = SEPARATORS.matcher(Normalizer.normalize(field, Normalizer.Form.NFKC)
-                    .toLowerCase(Locale.ROOT)).replaceAll("");
+            String normalized = Normalizer.normalize(field, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+            String text = SEPARATORS.matcher(normalized).replaceAll("");
             String hit = redLines.findFirst(text);
             if (hit != null && !hit.isEmpty()) {
                 return new Result(Verdict.REJECT, hit);
             }
-            if (contacts.contains(text) || MOBILE.matcher(text).find()) {
+            if (contacts.contains(text) || MOBILE.matcher(text).find() || EMAIL.matcher(normalized).find()) {
                 return new Result(Verdict.REJECT, "联系方式");
             }
             if (mode == Mode.MODERATED && result.verdict() == Verdict.PASS) {
