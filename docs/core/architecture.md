@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.1 · **更新日期：** 2026-12-05
+**版本：** 2.2 · **更新日期：** 2026-12-05
 
 本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、四层模块结构、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
 
@@ -169,9 +169,10 @@ flowchart TD
     Dashboard -.->|"只读统计"| Governance
 ```
 
-全站严格遵守**两类协作边界**：
+全站严格遵守**两类核心协作边界**（另设会话撤销同步断连）：
 1. **强一致核心写动作**（状态迁移、托管资金冻结/结算/退款、信用加减分、事前待审工单生成、事后处分执行）：通过同事务同步 Service 调用、同事务 Spring 事件（`ContentReviewRequested`）或 SPI 同步接口回调（`ContentReviewHandler`、`ReportTargetHandler`）在同一个本地事务内完成。
-2. **主事务提交后旁路衍生动作**（站内通知写入与 SSE 推送、私聊 WebSocket 新消息与已读回执推送、会话撤销关闭实时连接、旧文件异步删除）：通过 `@TransactionalEventListener(phase = AFTER_COMMIT)` 搭配有界 `@Async` 执行器执行。主事务回滚时事件自动作废，旁路异常不破坏已提交的业务结果。
+2. **主事务提交后旁路衍生动作**（站内通知写入与 SSE 推送、私聊 WebSocket 新消息与已读回执推送、旧文件异步删除）：通过 `@TransactionalEventListener(phase = AFTER_COMMIT)` 搭配有界 `@Async` 执行器执行。主事务回滚时事件自动作废，旁路异常不破坏已提交的业务结果。
+3. **会话撤销与同步断连**：Redis 会话撤销完成后（或账号禁用、改密踢出、忘密重置对应的数据库事务提交后），`SessionRevoked` 监听器在当前请求流程内**同步关闭**本机内存连接表中关联该会话的 SSE 与 WebSocket 连接（不持有数据库行锁；单连接关闭异常捕获记日志、不阻断主流程返回），保证登出与撤销接口返回时旧实时连接已经关闭。
 
 ## 4. 核心业务与模块解耦设计
 
@@ -199,19 +200,19 @@ flowchart TD
 
 ### 4.4 信用与评价解耦（`credit` + `review`）
 
-- `credit` 为纯单向记账底座，不反向读取任务、帖子或评价表。对外暴露按事件类型或显式分值的记账方法，接收操作者、关联对方与来源对象，按 `[0, 100]` 夹逼分数并计算五档位（`EXCELLENT` / `GREAT` / `GOOD` / `FAIR` / `POOR`）。对正向履约与好评加分执行“同一对用户每日至多计入一次”的防刷校验。
+- `credit` 为纯单向记账底座，不反向读取任务、帖子或评价表。对外暴露按事件类型或显式分值的记账方法，接收操作者、关联对方与来源对象，按 `[0, 100]` 夹逼分数并计算五档位（`EXCELLENT` / `GREAT` / `GOOD` / `FAIR` / `POOR`）。对同一对用户的正向加分按“每日履约完成加分至多 1 次 + 每日好评加分至多 1 次”分别执行防刷频控。
 - `review` 在提交互评前仅通过 `task` 的只读查询接口校验当前用户为已完成履约（`COMPLETED` 或 `DISPUTE_COMPLETED`）的参与方及对方身份，对评语执行即时文本检查，写入 `reviews` 后同步调用 `credit` 执行评分奖惩，并通过提交后事件通知对方。公开主页评价列表（含评价者昵称与头像、被评价角色、评分、评语、时间与任务标题概要）与分角色好评率由 `review` 聚合查询提供，不写回用户主表。
-
-### 4.6 列表与公开主页查询边界（`task` + `discovery` + `review`）
-
-- 任务大厅与统一内容流在数据库查询层限定任务条件为 `status = 'OPEN' AND deadline > NOW()`，已接单、已结束或过期任务不进入可接大厅。
-- 用户公开主页查询返回该用户公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，严格排除登录邮箱 `email` 及非履约参与者的 `routeHint` 与履约凭证。
 
 ### 4.5 共享私聊与双实时通道（`chat` + `notification`）
 
 - **私聊三表模型**：`conversations` 按 `user_a_id < user_b_id` 唯一标识一对用户的共享会话；`messages` 保存唯一真实消息，按 `(conversation_id, id)` 严格定序，支持游标分页与前后上下文截取；`conversation_participants` 固定维护双方各自的 `last_read_message_id` 已读水位线，标已读与未读统计均只查该水位线。
 - **HTTP 写库 + WebSocket 实时推送**：所有消息发送（含图片上传）、标记已读与历史分页统一走 HTTP REST 接口，直接复用 Spring Security 鉴权、拉黑拦截、本地文件事务清理与公共错误契约。登录用户先调用认证 HTTP 接口换取短效一次性 Redis WS Ticket 建连；主事务提交后，异步向接收方在线 `WebSocketSession` 集合推送新消息与已读回执，同时支持不落库的在线状态判断与正在输入（typing）瞬态信令转发。断线重连后通过 HTTP 游标增量补拉对齐。
-- **站内通知与 SSE**：业务提交后发布 `NotificationRequested`，由 `notification` 异步独立事务写入 `notifications`，入库及已读变更随后推送至该用户关联登录会话的 `SseEmitter`（配单连接有界队列与 20 秒心跳）。登录会话退出、改密踢出、忘密重置或账号禁用时发布 `SessionRevoked`，`notification` 与 `chat` 同步关闭对应会话的 SSE 与 WebSocket 连接。
+- **站内通知与 SSE**：业务提交后发布 `NotificationRequested`，由 `notification` 异步独立事务写入 `notifications`，入库及已读变更随后推送至该用户关联登录会话的 `SseEmitter`（配单连接有界队列与 20 秒心跳）。登录会话退出、改密踢出、忘密重置或账号禁用时发布 `SessionRevoked`，`notification` 与 `chat` 在当前请求流程内同步关闭对应会话的 SSE 与 WebSocket 连接。
+
+### 4.6 列表与公开主页查询边界（`task` + `discovery` + `review`）
+
+- 任务大厅与统一内容流在数据库查询层限定任务条件为 `status = 'OPEN' AND deadline > NOW()`，已接单、已结束或过期任务不进入可接大厅。
+- 用户公开主页查询返回该用户公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，严格排除登录邮箱 `email` 及非当前/已完成履约参与者的 `routeHint` 与履约凭证。
 
 ## 5. 关键数据关系
 
@@ -271,7 +272,8 @@ erDiagram
 | 实名审核通过 | 条件更新认证记录为 `VERIFIED`（学号唯一约束）、赠送 100 初始积分与流水、信用 `+5` | 审核结果通知 |
 | 每日签到 | 插入当日签到主键、积分可用余额 `+5` 与流水 | 无 |
 | 发布/提交任务 | 文本检查通过；写任务与创建历史；命中 `REVIEW` 同步建待审工单；`POINTS` 冻结可用积分建支付单 | 若直接进入 `OPEN` 发通知 |
-| 事前审核通过/拒绝 | 锁定工单并条件更新；回调任务/帖子公开，或置 `REJECTED` 并在任务场景退款 | 审核结论通知 |
+| `OPEN` 任务编辑与二次送审 | 文本检查通过并更新内容与历史；若命中 `REVIEW` 置 `PENDING_REVIEW` 并建待审工单，沿用原 `FROZEN` 支付单不重复冻结 | 无 |
+| 事前审核通过/拒绝 | 锁定工单并条件更新；回调任务/帖子公开（恢复 `OPEN`），或置 `REJECTED` 并在任务场景对原支付单退款 | 审核结论通知 |
 | 抢单或申请选人 | 锁定任务校验未到期 `OPEN`、更新申请状态、新建 `IN_PROGRESS` 履约、更新任务当前履约指向、写历史 | 接单/选人通知 |
 | 提交完成凭证 | 锁定任务与履约校验接单者与状态、写入凭证与文件元数据、履约迁移 `PENDING_CONFIRMATION`、写历史 | 待确认通知（失败清理新文件） |
 | 确认或超时完成 | 锁定任务与履约、更新双终态 `COMPLETED`、托管积分结算给接单者、信用加分（含每日防刷检查）、写历史 | 完成与到账通知 |
@@ -333,6 +335,6 @@ Spring `@Scheduled` 仅作为触发器调用 `task` 超时服务，不直接操�
 
 ### 8.2 WebSocket、SSE 与本地文件生命周期
 
-- **WebSocket（私聊实时通道）**：客户端凭有效访问令牌向 `POST /api/v1/chat/ws-ticket` 申请短效一次性票据（存 Redis，单次消费即删），携带票据建立 `/ws/chat` 连接。单实例内存维护 `userId -> Set<SessionWrapper>`（记录 `sid` 与会话连接），支持多标签页与 `SessionRevoked` 按 `sid` 精准断连。主事务提交后仅推送新消息与已读回执；在线状态查询内存表，typing 瞬态信令经服务端鉴权转发不落库。
-- **SSE（站内通知实时通道）**：客户端建立 `/api/v1/notifications/stream` 连接，登记 `userId` 与 `sid`，使用 `SseEmitter` 配合单连接有界异步发送队列与 20 秒定时心跳。`NotificationRequested` 提交后异步入库并同步推向在线接收人；收到 `SessionRevoked` 时立即关闭对应连接。
+- **WebSocket（私聊实时通道）**：客户端凭有效访问令牌向 `POST /api/v1/chat/ws-ticket` 申请短效一次性票据（存 Redis，单次消费即删），携带票据建立 `/ws/chat` 连接。单实例内存维护 `userId -> Set<SessionWrapper>`（记录 `sid` 与会话连接），支持多标签页与 `SessionRevoked` 按 `sid` 同步精准断连。主事务提交后仅推送新消息与已读回执；在线状态查询内存表，typing 瞬态信令经服务端鉴权转发不落库。
+- **SSE（站内通知实时通道）**：客户端建立 `/api/v1/notifications/stream` 连接，登记 `userId` 与 `sid`，使用 `SseEmitter` 配合单连接有界异步发送队列与 20 秒定时心跳。`NotificationRequested` 提交后异步入库并同步推向在线接收人；收到 `SessionRevoked` 时在当前请求流程内同步关闭对应连接。
 - **本地文件事务协调**：文件服务按业务用途与日期生成服务端相对路径并校验真实图像内容。单张失败或外层数据库事务回滚时，通过 Spring 事务同步回调立即删除本次新增的磁盘文件。头像替换等旧文件引用解除后，在事务提交后由有界异步执行器删除旧元数据与磁盘内容；每日定时任务扫描清理超过 24 小时无业务引用的孤立元数据及磁盘残留文件。
