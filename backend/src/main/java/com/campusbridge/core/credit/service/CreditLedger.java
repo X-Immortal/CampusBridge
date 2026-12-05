@@ -61,24 +61,24 @@ public class CreditLedger {
         }
     }
 
-    public void apply(long userId, Long counterpartyId, CreditEvent event, long sourceId) {
+    public int apply(long userId, Long counterpartyId, CreditEvent event, long sourceId) {
         if (COMPLETION.contains(event)) {
             throw new IllegalArgumentException("履约完成应由双方统一记账");
         }
         int current = counterpartyId == null ? lock(userId) : lockPair(userId, counterpartyId).first();
         LocalDateTime now = LocalDateTime.now(BEIJING);
         if (event == CreditEvent.FIRST_VERIFIED && mapper.firstVerified(userId) != null) {
-            return;
+            return 0;
         }
         if (POSITIVE.contains(event)) {
             if (counterpartyId == null) {
                 throw new IllegalArgumentException("好评记账需要评价者编号");
             }
             if (alreadyCredited(userId, counterpartyId, POSITIVE, now)) {
-                return;
+                return 0;
             }
         }
-        append(userId, counterpartyId, event, current, sourceId, now);
+        return append(userId, counterpartyId, event, current, sourceId, now);
     }
 
     private boolean alreadyCredited(long left, long right, List<CreditEvent> events, LocalDateTime now) {
@@ -103,13 +103,14 @@ public class CreditLedger {
         return score;
     }
 
-    private void append(long userId, Long counterpartyId, CreditEvent event, int current,
+    private int append(long userId, Long counterpartyId, CreditEvent event, int current,
                         long sourceId, LocalDateTime now) {
         int score = Math.max(0, Math.min(100, current + event.getDelta()));
         if (score != current) {
             requireWrite(mapper.update(userId, score, CreditLevel.of(score)));
         }
         requireWrite(mapper.append(userId, counterpartyId, event, score - current, score, sourceId, now));
+        return score - current;
     }
 
     private void requireWrite(int count) {
