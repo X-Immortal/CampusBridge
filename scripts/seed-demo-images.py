@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # 向可重建的本地演示环境上传测试头像并发布带图帖子。
 import argparse
+import http.cookiejar
 import json
 import os
 import struct
+import urllib.parse
 import urllib.request
 import uuid
 import zlib
@@ -22,27 +24,37 @@ def image_bytes():
 def main():
     parser = argparse.ArgumentParser(description="上传测试头像并发布演示帖子")
     parser.add_argument("--base-url", default="http://localhost:8080")
-    parser.add_argument("--username", default="chenyue")
+    parser.add_argument("--email", default="chenyue@campusbridge.test")
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
+    origin = urllib.parse.urlsplit(base)
+    if origin.scheme != "https" and origin.hostname not in {"127.0.0.1", "localhost", "::1"}:
+        parser.error("远程演示服务需要 HTTPS")
+    jar = http.cookiejar.CookieJar()
+    client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     token = None
 
-    def request(path, body, content_type):
+    def request(path, body=None, content_type="application/json", csrf=None):
         headers = {"Content-Type": content_type}
+        if csrf:
+            headers["X-XSRF-TOKEN"] = csrf
+            # urllib 对本机 HTTP 也执行 Secure 限制，显式回传刚取得的同源 CSRF Cookie。
+            headers["Cookie"] = "XSRF-TOKEN=" + csrf
         if token:
             headers["Authorization"] = "Bearer " + token
-        req = urllib.request.Request(base + "/api/v1" + path, body, headers, method="POST")
-        with urllib.request.urlopen(req, timeout=30) as response:
+        req = urllib.request.Request(base + "/api/v1" + path, body, headers, method="POST" if body is not None else "GET")
+        with client.open(req, timeout=30) as response:
             result = json.load(response)
         if result.get("code") != "SUCCESS":
             raise RuntimeError(result.get("message", "业务提交失败"))
         return result.get("data")
 
+    csrf = request("/auth/csrf")
     login = request("/auth/login", json.dumps({
-        "username": args.username,
+        "email": args.email,
         "password": os.environ.get("CAMPUSBRIDGE_DEMO_PASSWORD", "password")
-    }).encode(), "application/json")
-    token = login["token"]
+    }).encode(), csrf=csrf)
+    token = login["accessToken"]
 
     def upload(path, data=None):
         boundary = uuid.uuid4().hex
