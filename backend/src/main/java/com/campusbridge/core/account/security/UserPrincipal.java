@@ -23,7 +23,7 @@ public class UserPrincipal implements UserDetails, CredentialsContainer {
 
     public UserPrincipal(User user) {
         userId = user.getId();
-        username = user.getUsername();
+        username = user.getUsername() == null ? String.valueOf(userId) : user.getUsername();
         role = user.getRole();
         enabled = Integer.valueOf(1).equals(user.getEnabled());
         password = user.getPasswordHash();

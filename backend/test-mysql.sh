@@ -42,6 +42,9 @@ mysql_test < "$project_root/deploy/mysql/schema.sql"
 mysql_test < "$project_root/deploy/mysql/reseed_demo_data.sql"
 mysql_test --execute='CREATE DATABASE campusbridge_task_test; CREATE DATABASE campusbridge_content_test;'
 
+sed '/^CREATE SCHEMA IF NOT EXISTS campusbridge;$/d; /^USE campusbridge;$/d' \
+    "$project_root/deploy/mysql/schema.sql" | mysql_test campusbridge_task_test
+
 test_binding="$(docker port "$test_container_id" 3306/tcp)"
 test_url="jdbc:mysql://127.0.0.1:${test_binding##*:}"
 test_options='connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true'

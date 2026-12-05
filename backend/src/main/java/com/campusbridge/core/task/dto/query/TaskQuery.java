@@ -27,4 +27,5 @@ public class TaskQuery {
     @Builder.Default
     private Integer size = 20;
     private boolean includePrivate;
+    private Long workspaceUserId;
 }

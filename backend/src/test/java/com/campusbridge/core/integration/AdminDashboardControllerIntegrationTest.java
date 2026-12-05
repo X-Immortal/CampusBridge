@@ -56,7 +56,7 @@ class AdminDashboardControllerIntegrationTest {
         admin.setId(ADMIN_ID);
         admin.setRole(UserRole.ADMIN);
         admin.setEnabled(1);
-        when(userMapper.selectById(ADMIN_ID)).thenReturn(admin);
+        when(userMapper.selectSessionIdentity(ADMIN_ID)).thenReturn(admin);
         adminAuthHeader = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.ADMIN);
     }
 
@@ -186,7 +186,7 @@ class AdminDashboardControllerIntegrationTest {
         user.setId(ADMIN_ID);
         user.setRole(UserRole.USER);
         user.setEnabled(1);
-        when(userMapper.selectById(ADMIN_ID)).thenReturn(user);
+        when(userMapper.selectSessionIdentity(ADMIN_ID)).thenReturn(user);
         String userToken = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.USER);
 
         mockMvc.perform(get("/api/v1/admin/dashboard/summary")

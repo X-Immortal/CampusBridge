@@ -96,7 +96,7 @@ class TaskWorkflowIntegrationTest {
             user.setId(id);
             user.setRole(UserRole.USER);
             user.setEnabled(1);
-            when(userMapper.selectById(id)).thenReturn(user);
+            when(userMapper.selectSessionIdentity(id)).thenReturn(user);
         }
         requesterToken = "Bearer " + tokens.issueAccessToken(REQUESTER_ID, UserRole.USER);
         providerToken = "Bearer " + tokens.issueAccessToken(PROVIDER_ID, UserRole.USER);

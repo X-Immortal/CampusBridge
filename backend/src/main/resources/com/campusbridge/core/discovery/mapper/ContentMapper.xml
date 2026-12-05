@@ -15,11 +15,8 @@
   </sql>
 
   <sql id="taskFilters">
-    t.status NOT IN ('DRAFT', 'PENDING_REVIEW', 'REJECTED')
-    <choose>
-      <when test="status != null">AND t.status = #{status}</when>
-      <otherwise>AND t.status NOT IN ('DISPUTED', 'CANCELLED')</otherwise>
-    </choose>
+    t.status = 'OPEN' AND t.deadline &gt; CURRENT_TIMESTAMP
+    <if test="status != null">AND t.status = #{status}</if>
     <if test="categoryCode != null">AND t.category = #{categoryCode}</if>
     <if test="campus != null">AND t.campus = #{campus}</if>
     <if test="rewardType != null">AND t.reward_type = #{rewardType}</if>

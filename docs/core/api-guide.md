@@ -220,6 +220,8 @@ NotificationView 返回 id、type、title、content、relatedType、relatedId、
 
 ## 8. 内容查询、采纳回复与统计
 
+任务大厅 `GET /api/v1/tasks`、统一内容流及首页推荐仅展示仍在招募期的 `OPEN` 任务，分页总数遵循同一条件。显式筛选其他任务状态也受大厅条件约束。登录用户用 `GET /api/v1/tasks?mine=true` 查询本人发布或当前关联履约由本人承接的任务，工作台支持状态筛选。列表省略交付提示；可接任务的 `matchingMode` 区分直接接单和申请选人。
+
 GET /api/v1/content 返回混合内容列表。itemType 区分 POST 和 TASK，sourceId 为对应业务编号；category 和 status 返回该业务类型的编码。任务奖励分别通过 rewardType、rewardAmount、rewardDescription 返回，帖子这三个字段为 null。客户端负责将编码映射为显示文案并组织奖励说明。
 
 POST /api/v1/posts/{postId}/replies/{replyId}/accept 成功后，data 返回 postId 和 acceptedReplyId，表示该帖子当前采纳的回复。

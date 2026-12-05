@@ -2,6 +2,8 @@ package com.campusbridge.core.task.controller;
 
 import com.campusbridge.core.task.enums.TaskSort;
 import com.campusbridge.core.common.ApiResponse;
+import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.task.service.GuestTaskMasker;
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.request.CompletionReasonRequest;
@@ -88,10 +90,15 @@ public class TaskController {
             @RequestParam(required = false) RewardType rewardType,
             @RequestParam(required = false) Boolean requiresProof,
             @RequestParam(required = false, defaultValue = "false") Boolean excludeExpired,
+            @RequestParam(defaultValue = "false") boolean mine,
             @RequestParam(required = false, defaultValue = "CREATED_AT_DESC") TaskSort sortBy,
             @RequestParam(required = false, defaultValue = "1") Integer page,
             @RequestParam(required = false, defaultValue = "20") Integer size) {
+        if (mine && principal == null) {
+            throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
+        }
         TaskQuery query = TaskQuery.builder()
+                .workspaceUserId(mine ? principal.getUserId() : null)
                 .keyword(keyword)
                 .category(category)
                 .campus(campus)

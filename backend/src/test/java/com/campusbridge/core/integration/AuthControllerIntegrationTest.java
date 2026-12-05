@@ -191,7 +191,7 @@ class AuthControllerIntegrationTest {
         user.setId(100L);
         user.setRole(UserRole.valueOf(role));
         user.setEnabled(enabled);
-        when(userMapper.selectById(100L)).thenReturn(user);
+        when(userMapper.selectSessionIdentity(100L)).thenReturn(user);
     }
 
     private String legacyToken(String role) {

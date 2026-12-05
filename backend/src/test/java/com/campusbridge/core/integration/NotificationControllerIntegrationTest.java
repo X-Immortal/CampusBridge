@@ -84,7 +84,7 @@ class NotificationControllerIntegrationTest {
         user.setUsername("notification-test");
         user.setRole(UserRole.USER);
         user.setEnabled(1);
-        when(users.selectById(1L)).thenReturn(user);
+        when(users.selectSessionIdentity(1L)).thenReturn(user);
         return "Bearer " + jwt.issueAccessToken(1L, UserRole.USER);
     }
 }

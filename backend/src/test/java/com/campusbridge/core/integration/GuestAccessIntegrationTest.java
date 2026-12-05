@@ -81,7 +81,7 @@ class GuestAccessIntegrationTest {
         user.setId(USER_ID);
         user.setRole(UserRole.USER);
         user.setEnabled(1);
-        when(userMapper.selectById(USER_ID)).thenReturn(user);
+        when(userMapper.selectSessionIdentity(USER_ID)).thenReturn(user);
         return "Bearer " + tokens.issueAccessToken(USER_ID, UserRole.USER);
     }
 
@@ -115,6 +115,12 @@ class GuestAccessIntegrationTest {
                 List.of(),
                 List.of(),
                 List.of());
+    }
+
+    @Test
+    void workspaceRequiresAnAuthenticatedUser() throws Exception {
+        mockMvc.perform(get("/api/v1/tasks").param("mine", "true"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

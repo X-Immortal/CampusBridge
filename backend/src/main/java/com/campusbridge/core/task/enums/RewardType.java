@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum RewardType {
-    FREE(null), POINTS(10), CASH(null), NEGOTIABLE(null);
+    FREE(null), POINTS(10), CASH(null), NEGOTIABLE(null), OFFLINE(null);
 
     private final Integer maxAmount;
 

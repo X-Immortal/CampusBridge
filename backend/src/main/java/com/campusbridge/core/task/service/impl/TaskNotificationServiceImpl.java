@@ -67,7 +67,8 @@ public class TaskNotificationServiceImpl implements TaskNotificationService {
             case CANCELLED -> NotificationType.TASK_CANCELLED;
             case DISPUTED -> NotificationType.TASK_DISPUTED;
             case REJECTED -> NotificationType.TASK_REJECTED;
-            case DRAFT -> throw new IllegalArgumentException("Task state does not generate status notifications");
+            case DRAFT, TERMINATED ->
+                    throw new IllegalArgumentException("Task state does not generate status notifications");
         };
         String title = toStatus == TaskStatus.REVIEWED ? "任务已评价" : type.getDefaultTitle();
         String content = taskLabel(task) + "：" + title + "。";

@@ -4,11 +4,15 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.campusbridge.core.account.entity.User;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 
 @Mapper
 public interface UserMapper extends BaseMapper<User> {
+
+    @Select("SELECT id, role, enabled FROM users WHERE id = #{id}")
+    User selectSessionIdentity(Long id);
 
     default User selectByIdForUpdate(Long userId) {
         return selectOne(Wrappers.<User>lambdaQuery().eq(User::getId, userId).last("FOR UPDATE"));

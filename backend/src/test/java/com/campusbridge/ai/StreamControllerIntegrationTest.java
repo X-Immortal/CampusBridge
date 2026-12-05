@@ -71,8 +71,8 @@ class StreamControllerIntegrationTest {
 
     @BeforeEach
     void setUpUsers() {
-        when(userMapper.selectById(1L)).thenReturn(activeUser(1L, "stream_owner"));
-        when(userMapper.selectById(2L)).thenReturn(activeUser(2L, "stream_other"));
+        when(userMapper.selectSessionIdentity(1L)).thenReturn(activeUser(1L, "stream_owner"));
+        when(userMapper.selectSessionIdentity(2L)).thenReturn(activeUser(2L, "stream_other"));
         ownerAuth = "Bearer " + jwtUtil.issueAccessToken(1L, UserRole.USER);
         otherAuth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER);
     }

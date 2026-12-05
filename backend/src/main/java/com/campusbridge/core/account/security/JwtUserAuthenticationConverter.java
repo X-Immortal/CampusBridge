@@ -18,7 +18,7 @@ public class JwtUserAuthenticationConverter implements Converter<Jwt, AbstractAu
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
-        User user = users.selectById(Long.valueOf(jwt.getSubject()));
+        User user = users.selectSessionIdentity(Long.valueOf(jwt.getSubject()));
         if (user == null || !Integer.valueOf(1).equals(user.getEnabled())
                 || (user.getRole() != UserRole.USER && user.getRole() != UserRole.ADMIN)) {
             throw new InvalidBearerTokenException("Account is unavailable");

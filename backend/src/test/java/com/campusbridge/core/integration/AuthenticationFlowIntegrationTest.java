@@ -46,7 +46,7 @@ class AuthenticationFlowIntegrationTest {
     @Test
     void loginIssuesJwtAndProtectedEndpointUsesItsIdentity() throws Exception {
         User user = stubUser(1);
-        when(users.selectById(7L)).thenReturn(user);
+        when(users.selectSessionIdentity(7L)).thenReturn(user);
         when(notifications.countUnread(7L)).thenReturn(3L);
         var result = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"alice\",\"password\":\"pass123\"}"))

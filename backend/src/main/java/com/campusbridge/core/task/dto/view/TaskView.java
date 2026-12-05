@@ -2,6 +2,7 @@ package com.campusbridge.core.task.dto.view;
 
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.enums.RewardType;
+import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.task.enums.TaskStatus;
 import lombok.Data;
@@ -18,6 +19,7 @@ public class TaskView {
     private String requesterName;
     private String providerName;
     private TaskCategory category;
+    private MatchingMode matchingMode;
     private String title;
     private String description;
     private String campus;

@@ -45,7 +45,7 @@ public class TaskModerationService {
         int safePage = page == null || page < 1 ? 1 : page;
         int safeSize = size == null || size < 1 ? 20 : Math.min(size, 100);
         TaskQuery query = TaskQuery.builder()
-                .status(TaskStatus.DISPUTED).page(safePage).size(safeSize).build();
+                .status(TaskStatus.DISPUTED).includePrivate(true).page(safePage).size(safeSize).build();
         Page<TaskView> result = taskMapper.selectWithFilters(new Page<>(safePage, safeSize), query);
         return new PagedResult<>(result.getRecords(), safePage, safeSize, result.getTotal());
     }

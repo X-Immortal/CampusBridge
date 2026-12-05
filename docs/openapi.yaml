@@ -1016,6 +1016,7 @@ paths:
           - POINTS
           - CASH
           - NEGOTIABLE
+          - OFFLINE
       - in: query
         name: sortBy
         required: false
@@ -2014,6 +2015,7 @@ paths:
           enum:
           - ERRAND
           - AGENCY
+          - TUTORING
       - in: query
         name: campus
         required: false
@@ -2036,6 +2038,7 @@ paths:
           - CANCELLED
           - DISPUTED
           - REJECTED
+          - TERMINATED
       - in: query
         name: rewardType
         required: false
@@ -2046,6 +2049,7 @@ paths:
           - POINTS
           - CASH
           - NEGOTIABLE
+          - OFFLINE
       - in: query
         name: requiresProof
         required: false
@@ -2053,6 +2057,12 @@ paths:
           type: boolean
       - in: query
         name: excludeExpired
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: mine
         required: false
         schema:
           type: boolean
@@ -3895,6 +3905,7 @@ components:
           - POINTS
           - CASH
           - NEGOTIABLE
+          - OFFLINE
         sortTime:
           type: string
           format: date-time
@@ -4086,6 +4097,7 @@ components:
           enum:
           - ERRAND
           - AGENCY
+          - TUTORING
         completionStandard:
           type: string
           maxLength: 500
@@ -4129,6 +4141,7 @@ components:
           - POINTS
           - CASH
           - NEGOTIABLE
+          - OFFLINE
         riskDisclosureConfirmed:
           type: boolean
         routeHint:
@@ -4371,6 +4384,7 @@ components:
           enum:
           - ERRAND
           - AGENCY
+          - TUTORING
         deadline:
           type: string
           format: date-time
@@ -4395,6 +4409,7 @@ components:
           - POINTS
           - CASH
           - NEGOTIABLE
+          - OFFLINE
         title:
           type: string
     LoginRequest:
@@ -5024,6 +5039,7 @@ components:
           enum:
           - ERRAND
           - AGENCY
+          - TUTORING
         completionStandard:
           type: string
           maxLength: 500
@@ -5064,6 +5080,7 @@ components:
           - POINTS
           - CASH
           - NEGOTIABLE
+          - OFFLINE
         riskDisclosureConfirmed:
           type: boolean
         routeHint:
@@ -5115,6 +5132,7 @@ components:
           enum:
           - ERRAND
           - AGENCY
+          - TUTORING
         completionStandard:
           type: string
         createdAt:
@@ -5159,6 +5177,7 @@ components:
           - POINTS
           - CASH
           - NEGOTIABLE
+          - OFFLINE
         riskDisclosureConfirmed:
           type: integer
           format: int32
@@ -5180,6 +5199,7 @@ components:
           - CANCELLED
           - DISPUTED
           - REJECTED
+          - TERMINATED
         title:
           type: string
         updatedAt:
@@ -5322,6 +5342,7 @@ components:
           - CANCELLED
           - DISPUTED
           - REJECTED
+          - TERMINATED
         id:
           type: integer
           format: int64
@@ -5350,6 +5371,7 @@ components:
           - CANCELLED
           - DISPUTED
           - REJECTED
+          - TERMINATED
       required:
       - eventType
     TaskPageView:
@@ -5405,6 +5427,7 @@ components:
           enum:
           - ERRAND
           - AGENCY
+          - TUTORING
         completionStandard:
           type: string
         createdAt:
@@ -5425,6 +5448,11 @@ components:
           format: int32
         location:
           type: string
+        matchingMode:
+          type: string
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
         onlyInAppContact:
           type: integer
           format: int32
@@ -5453,6 +5481,7 @@ components:
           - POINTS
           - CASH
           - NEGOTIABLE
+          - OFFLINE
         riskDisclosureConfirmed:
           type: integer
           format: int32
@@ -5474,6 +5503,7 @@ components:
           - CANCELLED
           - DISPUTED
           - REJECTED
+          - TERMINATED
         title:
           type: string
         updatedAt:
@@ -5559,6 +5589,7 @@ components:
           - POINTS
           - CASH
           - NEGOTIABLE
+          - OFFLINE
         title:
           type: string
           maxLength: 100

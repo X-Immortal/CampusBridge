@@ -102,7 +102,7 @@ function readFiltersFromRoute(routeName = route.name) {
     keyword: readQuery('keyword', defaults.keyword),
     category: readQuery('category', defaults.category),
     campus: readQuery('campus', defaults.campus),
-    status: readQuery('status', defaults.status),
+    status: isMineRoute(routeName) ? readQuery('status', defaults.status) : 'OPEN',
     rewardType: readQuery('rewardType', defaults.rewardType),
     requiresProof: readQuery('requiresProof', defaults.requiresProof),
     sortBy: readQuery('sortBy', defaults.sortBy),
@@ -110,6 +110,12 @@ function readFiltersFromRoute(routeName = route.name) {
     size: readNumberQuery('size', defaults.size)
   }
 }
+
+const listCategoryOptions = [...TASK_CATEGORY_OPTIONS, { value: 'TUTORING', label: '学习辅导' }]
+const listRewardOptions = [
+  ...REWARD_TYPE_OPTIONS.filter(({ value }) => ['FREE', 'POINTS'].includes(value)),
+  { value: 'OFFLINE', label: '线下协商' }
+]
 
 const proofOptions = [
   { value: '', label: '不限凭证' },
@@ -131,6 +137,7 @@ const TASK_TYPE_META = {
     icon: Utensils,
     tone: 'orange'
   },
+  TUTORING: { label: '学习辅导', icon: BookOpen, tone: 'blue' },
   STUDY: {
     label: '学习互助',
     icon: BookOpen,
@@ -767,6 +774,7 @@ function taskCategoryLabel(task = {}) {
 
 function taskRewardValue(task = {}) {
   if (task.rewardType === 'FREE') return '无偿互助'
+  if (task.rewardType === 'OFFLINE') return task.rewardDescription || '线下协商'
   if (task.rewardType === 'NEGOTIABLE') return '双方协商'
 
   if (task.rewardAmount !== undefined && task.rewardAmount !== null && task.rewardAmount !== '') {
@@ -783,7 +791,7 @@ function taskRewardUnit(task = {}) {
   if (task.rewardType === 'CASH') return '现金'
   if (task.rewardType === 'POINTS') return '积分'
   if (task.rewardType === 'FREE') return '互助'
-  if (task.rewardType === 'NEGOTIABLE') return '协商'
+  if (['OFFLINE', 'NEGOTIABLE'].includes(task.rewardType)) return '协商'
   return optionLabel(REWARD_TYPE_OPTIONS, task.rewardType)
 }
 
@@ -792,6 +800,7 @@ function taskRewardTone(task = {}) {
     CASH: 'cash',
     POINTS: 'points',
     FREE: 'free',
+    OFFLINE: 'negotiable',
     NEGOTIABLE: 'negotiable'
   }[task.rewardType] || 'neutral'
 }
@@ -1112,6 +1121,7 @@ function buildTaskQuery() {
     status: filters.status,
     rewardType: filters.rewardType,
     requiresProof: filters.requiresProof === '' ? undefined : filters.requiresProof === 'true',
+    mine: isMineView.value || undefined,
     excludeExpired: !isMineView.value,
     sortBy: filters.sortBy,
     page: filters.page,
@@ -2168,7 +2178,7 @@ onMounted(async () => {
                         全部分类
                       </option>
                       <option
-                        v-for="category in TASK_CATEGORY_OPTIONS"
+                        v-for="category in listCategoryOptions"
                         :key="category.value"
                         :value="category.value"
                       >
@@ -2179,6 +2189,7 @@ onMounted(async () => {
                 </label>
 
                 <label
+                  v-if="isMineView"
                   class="filter-field"
                   for="task-status"
                 >
@@ -2234,7 +2245,7 @@ onMounted(async () => {
                         全部奖励
                       </option>
                       <option
-                        v-for="reward in REWARD_TYPE_OPTIONS"
+                        v-for="reward in listRewardOptions"
                         :key="reward.value"
                         :value="reward.value"
                       >
