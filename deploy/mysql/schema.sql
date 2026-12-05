@@ -1,32 +1,32 @@
--- 校园互助服务平台 database schema.
+-- CampusBridge 1.0 数据库结构定义
 -- MySQL 9.7 LTS / InnoDB / utf8mb4
 CREATE SCHEMA IF NOT EXISTS campusbridge;
 USE campusbridge;
+
+-- 1. 账户、认证与文件基础表
+
 CREATE TABLE `users` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '用户ID',
-  `username` VARCHAR(50) NOT NULL COMMENT '用户名/学号',
-  `password_hash` VARCHAR(255) NOT NULL COMMENT '密码哈希',
-  `phone_cipher` VARCHAR(255) NULL COMMENT '手机号密文',
-  `phone_hash` CHAR(64) NULL COMMENT '手机号哈希，用于查重',
-  `email` VARCHAR(120) NULL COMMENT '邮箱',
+  `email` VARCHAR(120) NOT NULL COMMENT '全局唯一登录邮箱（小写归一化）',
+  `password_hash` VARCHAR(255) NOT NULL COMMENT 'BCrypt 密码哈希',
+  `phone_cipher` VARCHAR(255) NULL COMMENT '选填手机号密文（仅作联系资料）',
   `role` ENUM('USER','ADMIN') NOT NULL DEFAULT 'USER' COMMENT '角色',
-  `enabled` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '账号是否启用',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '账号启用状态',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_users_username` (`username`),
-  UNIQUE KEY `uk_users_phone_hash` (`phone_hash`),
-  KEY `idx_users_role_enabled` (`role`,`enabled`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户主表';
+  UNIQUE KEY `uk_users_email` (`email`),
+  KEY `idx_users_role_enabled` (`role`, `enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户账号主表';
 
 CREATE TABLE `files` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `uploader_id` BIGINT UNSIGNED NOT NULL,
-  `purpose` ENUM('AVATAR','VERIFICATION','POST','COMPLETION_PROOF','MESSAGE') NOT NULL,
-  `relative_path` VARCHAR(500) NOT NULL,
-  `file_name` VARCHAR(255) NOT NULL,
-  `content_type` VARCHAR(100) NOT NULL,
-  `size` BIGINT UNSIGNED NOT NULL,
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '文件ID',
+  `uploader_id` BIGINT UNSIGNED NOT NULL COMMENT '上传者用户ID',
+  `purpose` ENUM('AVATAR','VERIFICATION','POST','COMPLETION_PROOF','DISPUTE_EVIDENCE','MESSAGE') NOT NULL COMMENT '文件业务用途',
+  `relative_path` VARCHAR(500) NOT NULL COMMENT '持久化相对路径',
+  `file_name` VARCHAR(255) NOT NULL COMMENT '原始文件名',
+  `content_type` VARCHAR(100) NOT NULL COMMENT '媒体类型',
+  `size` BIGINT UNSIGNED NOT NULL COMMENT '文件字节大小',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_files_relative_path` (`relative_path`),
@@ -37,94 +37,182 @@ CREATE TABLE `files` (
 CREATE TABLE `user_profiles` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` BIGINT UNSIGNED NOT NULL,
-  `nickname` VARCHAR(50) NULL,
-  `bio` VARCHAR(500) NULL,
-  `campus` VARCHAR(100) NULL,
-  `college` VARCHAR(100) NULL,
+  `nickname` VARCHAR(50) NOT NULL COMMENT '对外展示昵称',
+  `bio` VARCHAR(500) NULL COMMENT '个人简介',
+  `campus` VARCHAR(100) NULL COMMENT '日常活动校区',
+  `college` VARCHAR(100) NULL COMMENT '院系',
   `contact_info` VARCHAR(255) NULL COMMENT '用户主动公开的联系方式',
-  `avatar_file_id` BIGINT UNSIGNED NULL,
-  `interest_tags` JSON NULL,
-  `skill_tags` JSON NULL,
+  `avatar_file_id` BIGINT UNSIGNED NULL COMMENT '头像文件ID',
+  `interest_tags` JSON NULL COMMENT '兴趣标签',
+  `skill_tags` JSON NULL COMMENT '技能标签',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_profiles_user_id` (`user_id`),
   KEY `idx_user_profiles_campus` (`campus`),
-  CONSTRAINT `fk_user_profiles_avatar` FOREIGN KEY (`avatar_file_id`) REFERENCES `files` (`id`),
-  CONSTRAINT `fk_user_profiles_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+  CONSTRAINT `fk_user_profiles_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_user_profiles_avatar` FOREIGN KEY (`avatar_file_id`) REFERENCES `files` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户公开资料';
 
 CREATE TABLE `campus_verifications` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` BIGINT UNSIGNED NOT NULL,
-  `method` ENUM('STUDENT_CARD_IMAGE','CAMPUS_EMAIL','MANUAL_REVIEW') NOT NULL,
   `real_name_cipher` VARCHAR(255) NOT NULL COMMENT '真实姓名密文',
   `student_number_cipher` VARCHAR(255) NOT NULL COMMENT '学号密文',
-  `student_number_hash` CHAR(64) NULL COMMENT '学号哈希，用于查重',
-  `school` VARCHAR(100) NOT NULL,
-  `department` VARCHAR(100) NULL,
-  `evidence_file_id` BIGINT UNSIGNED NULL,
-  `email_evidence` TEXT NULL,
-  `status` ENUM('UNVERIFIED','PENDING','VERIFIED','REJECTED') NOT NULL DEFAULT 'PENDING',
-  `reviewer_id` BIGINT UNSIGNED NULL,
-  `reject_reason` VARCHAR(300) NULL,
+  `student_number_hash` CHAR(64) NOT NULL COMMENT '学号查重哈希',
+  `school` VARCHAR(100) NOT NULL COMMENT '学校名称',
+  `department` VARCHAR(100) NULL COMMENT '院系',
+  `evidence_file_id` BIGINT UNSIGNED NOT NULL COMMENT '实名证明图片ID',
+  `status` ENUM('PENDING','VERIFIED','REJECTED') NOT NULL DEFAULT 'PENDING' COMMENT '审核状态',
+  `reviewer_id` BIGINT UNSIGNED NULL COMMENT '审核管理员ID',
+  `reject_reason` VARCHAR(200) NULL COMMENT '驳回原因',
+  `verified_student_number_hash` CHAR(64) GENERATED ALWAYS AS (
+    CASE WHEN `status` = 'VERIFIED' THEN `student_number_hash` ELSE NULL END
+  ) STORED COMMENT '已通过认证的学号唯一占位列',
+  `verified_user_id` BIGINT UNSIGNED GENERATED ALWAYS AS (
+    CASE WHEN `status` = 'VERIFIED' THEN `user_id` ELSE NULL END
+  ) STORED COMMENT '已通过认证的用户唯一占位列',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `reviewed_at` DATETIME NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_campus_verifications_user_status` (`user_id`,`status`),
-  KEY `idx_campus_verifications_status` (`status`),
+  UNIQUE KEY `uk_campus_verifications_verified_student` (`verified_student_number_hash`),
+  UNIQUE KEY `uk_campus_verifications_verified_user` (`verified_user_id`),
+  KEY `idx_campus_verifications_user_status` (`user_id`, `status`),
+  KEY `idx_campus_verifications_status` (`status`, `created_at`),
   KEY `idx_campus_verifications_reviewer` (`reviewer_id`),
-  CONSTRAINT `fk_verifications_file` FOREIGN KEY (`evidence_file_id`) REFERENCES `files` (`id`),
   CONSTRAINT `fk_campus_verifications_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_campus_verifications_file` FOREIGN KEY (`evidence_file_id`) REFERENCES `files` (`id`),
   CONSTRAINT `fk_campus_verifications_reviewer` FOREIGN KEY (`reviewer_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='校园身份认证';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='校园实名认证记录';
+
+-- 2. 托管支付与站内积分账户
+
+CREATE TABLE `point_accounts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `balance` INT NOT NULL DEFAULT 0 COMMENT '可用积分余额',
+  `frozen_balance` INT NOT NULL DEFAULT 0 COMMENT '托管冻结积分余额',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_point_accounts_user_id` (`user_id`),
+  CONSTRAINT `fk_point_accounts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_point_accounts_balance_non_negative` CHECK (`balance` >= 0),
+  CONSTRAINT `ck_point_accounts_frozen_non_negative` CHECK (`frozen_balance` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内积分账户';
+
+CREATE TABLE `point_check_ins` (
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `check_in_date` DATE NOT NULL COMMENT '服务端北京时间自然日',
+  `reward_amount` INT NOT NULL COMMENT '签到获得积分',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`, `check_in_date`),
+  CONSTRAINT `fk_point_check_ins_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_point_check_ins_reward_positive` CHECK (`reward_amount` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='每日积分签到记录';
+
+CREATE TABLE `payment_orders` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_no` VARCHAR(64) NOT NULL COMMENT '业务支付单号',
+  `biz_type` ENUM('TASK_ESCROW') NOT NULL COMMENT '业务场景类型',
+  `biz_id` BIGINT UNSIGNED NOT NULL COMMENT '关联业务单ID（如任务ID）',
+  `payer_id` BIGINT UNSIGNED NOT NULL COMMENT '出资方（发布者）用户ID',
+  `payee_id` BIGINT UNSIGNED NULL COMMENT '收款方（接单者）用户ID，结算时确定',
+  `channel` ENUM('POINT') NOT NULL DEFAULT 'POINT' COMMENT '支付渠道策略标识',
+  `amount` INT NOT NULL COMMENT '托管数额',
+  `status` ENUM('FROZEN','SETTLED','REFUNDED') NOT NULL DEFAULT 'FROZEN' COMMENT '托管状态',
+  `settled_at` DATETIME NULL,
+  `refunded_at` DATETIME NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_payment_orders_order_no` (`order_no`),
+  UNIQUE KEY `uk_payment_orders_biz` (`biz_type`, `biz_id`),
+  KEY `idx_payment_orders_payer` (`payer_id`, `created_at`),
+  KEY `idx_payment_orders_payee` (`payee_id`, `created_at`),
+  CONSTRAINT `fk_payment_orders_payer` FOREIGN KEY (`payer_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_payment_orders_payee` FOREIGN KEY (`payee_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_payment_orders_amount_positive` CHECK (`amount` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='统一托管支付单';
+
+CREATE TABLE `point_transactions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `payment_order_id` BIGINT UNSIGNED NULL COMMENT '关联托管支付单ID',
+  `type` ENUM('INITIAL_VERIFICATION','DAILY_CHECK_IN','ESCROW_FREEZE','ESCROW_SETTLE','ESCROW_REFUND') NOT NULL COMMENT '账务流水类型',
+  `balance_delta` INT NOT NULL COMMENT '可用余额变动值',
+  `frozen_delta` INT NOT NULL DEFAULT 0 COMMENT '冻结余额变动值',
+  `balance_after` INT NOT NULL COMMENT '变动后可用余额',
+  `frozen_after` INT NOT NULL COMMENT '变动后冻结余额',
+  `biz_type` VARCHAR(50) NULL COMMENT '来源业务类型',
+  `biz_id` BIGINT UNSIGNED NULL COMMENT '来源业务ID',
+  `remark` VARCHAR(255) NOT NULL COMMENT '流水摘要说明',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_point_transactions_user_created` (`user_id`, `created_at`, `id`),
+  KEY `idx_point_transactions_order` (`payment_order_id`),
+  KEY `idx_point_transactions_biz` (`biz_type`, `biz_id`),
+  CONSTRAINT `fk_point_transactions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_point_transactions_order` FOREIGN KEY (`payment_order_id`) REFERENCES `payment_orders` (`id`),
+  CONSTRAINT `ck_point_transactions_after_non_negative` CHECK (`balance_after` >= 0 AND `frozen_after` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内积分账务流水';
+
+-- 3. 平台信用档案与流水
 
 CREATE TABLE `user_credits` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` BIGINT UNSIGNED NOT NULL,
-  `points` INT NOT NULL DEFAULT 0 COMMENT '当前积分',
-  `level` INT NOT NULL DEFAULT 1 COMMENT '积分等级',
+  `score` INT NOT NULL DEFAULT 70 COMMENT '当前信用分（0-100）',
+  `level` ENUM('EXCELLENT','GREAT','GOOD','FAIR','POOR') NOT NULL DEFAULT 'GOOD' COMMENT '信用档位',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_credits_user_id` (`user_id`),
   KEY `idx_user_credits_level` (`level`),
-  CONSTRAINT `fk_user_credits_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户积分等级';
+  CONSTRAINT `fk_user_credits_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_user_credits_score_range` CHECK (`score` BETWEEN 0 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户平台信用档案';
 
 CREATE TABLE `credit_records` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` BIGINT UNSIGNED NOT NULL,
-  `change_value` INT NOT NULL COMMENT '积分变化值',
-  `reason` VARCHAR(255) NOT NULL,
-  `source_type` VARCHAR(50) NULL COMMENT '来源对象类型',
-  `source_id` BIGINT UNSIGNED NULL COMMENT '来源对象ID',
+  `counterparty_id` BIGINT UNSIGNED NULL COMMENT '关联对手方用户ID（用于同对用户每日加分频控）',
+  `event_type` ENUM('FIRST_VERIFIED','FULFILLMENT_COMPLETED_PROVIDER','FULFILLMENT_COMPLETED_REQUESTER','REVIEW_POSITIVE_5','REVIEW_POSITIVE_4','REVIEW_NEGATIVE_2','REVIEW_NEGATIVE_1','PROVIDER_LATE_WITHDRAW','DISPUTE_BREACH','REPORT_MINOR','REPORT_MODERATE','REPORT_SEVERE') NOT NULL COMMENT '信用变更事件类型',
+  `change_value` INT NOT NULL COMMENT '信用分实际变动值',
+  `score_after` INT NOT NULL COMMENT '变动后信用分',
+  `reason` VARCHAR(255) NOT NULL COMMENT '变更说明',
+  `source_type` VARCHAR(50) NOT NULL COMMENT '来源对象类型',
+  `source_id` BIGINT UNSIGNED NOT NULL COMMENT '来源对象ID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_credit_records_user_created` (`user_id`,`created_at`),
-  KEY `idx_credit_records_source` (`source_type`,`source_id`),
-  CONSTRAINT `fk_credit_records_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='积分变化记录';
+  KEY `idx_credit_records_user_created` (`user_id`, `created_at`, `id`),
+  KEY `idx_credit_records_pair_daily` (`user_id`, `counterparty_id`, `event_type`, `created_at`),
+  KEY `idx_credit_records_source` (`source_type`, `source_id`),
+  CONSTRAINT `fk_credit_records_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_credit_records_counterparty` FOREIGN KEY (`counterparty_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_credit_records_score_range` CHECK (`score_after` BETWEEN 0 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='平台信用变更流水';
+
+-- 4. 校园社区帖子与互动
 
 CREATE TABLE `posts` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `author_id` BIGINT UNSIGNED NOT NULL,
-  `category` ENUM('INQUIRY_HELP','SECOND_HAND','TEAM_FRIEND','CAMPUS_SOCIAL') NOT NULL,
+  `category` ENUM('INQUIRY_HELP','CAMPUS_SOCIAL','TEAM_FRIEND','SECOND_HAND') NOT NULL COMMENT '帖子分类',
   `title` VARCHAR(100) NOT NULL,
   `content` TEXT NOT NULL,
-  `status` ENUM('DRAFT','PUBLISHED','PENDING_REVIEW','HIDDEN','CLOSED','DELETED','REJECTED') NOT NULL DEFAULT 'PUBLISHED',
+  `status` ENUM('PUBLISHED','PENDING_REVIEW','HIDDEN','CLOSED','DELETED','REJECTED') NOT NULL DEFAULT 'PUBLISHED',
   `reply_count` INT NOT NULL DEFAULT 0,
   `like_count` INT NOT NULL DEFAULT 0,
   `mark_count` INT NOT NULL DEFAULT 0,
-  `accepted_reply_id` BIGINT UNSIGNED NULL COMMENT '被采纳回复',
+  `accepted_reply_id` BIGINT UNSIGNED NULL COMMENT '被采纳回复ID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_posts_author` (`author_id`),
-  KEY `idx_posts_category_status_created` (`category`,`status`,`created_at`),
-  KEY `idx_posts_status_created` (`status`,`created_at`),
+  KEY `idx_posts_author` (`author_id`, `created_at`),
+  KEY `idx_posts_category_status_created` (`category`, `status`, `created_at`),
+  KEY `idx_posts_status_created` (`status`, `created_at`),
   KEY `idx_posts_accepted_reply` (`accepted_reply_id`),
   CONSTRAINT `fk_posts_author` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='社区型需求帖子';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='社区求助问答与信息交流帖子';
 
 CREATE TABLE `post_files` (
   `post_id` BIGINT UNSIGNED NOT NULL,
@@ -132,9 +220,9 @@ CREATE TABLE `post_files` (
   `sort_order` INT NOT NULL,
   PRIMARY KEY (`post_id`, `file_id`),
   UNIQUE KEY `uk_post_files_order` (`post_id`, `sort_order`),
-  CONSTRAINT `fk_post_files_owner` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`),
+  CONSTRAINT `fk_post_files_post` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`),
   CONSTRAINT `fk_post_files_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子关联图片';
 
 CREATE TABLE `replies` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -142,11 +230,11 @@ CREATE TABLE `replies` (
   `author_id` BIGINT UNSIGNED NOT NULL,
   `parent_reply_id` BIGINT UNSIGNED NULL,
   `content` TEXT NOT NULL,
-  `status` ENUM('DRAFT','PUBLISHED','PENDING_REVIEW','HIDDEN','CLOSED','DELETED','REJECTED') NOT NULL DEFAULT 'PUBLISHED',
+  `status` ENUM('PUBLISHED','HIDDEN','DELETED') NOT NULL DEFAULT 'PUBLISHED',
   `like_count` INT NOT NULL DEFAULT 0,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_replies_post_created` (`post_id`,`created_at`),
+  KEY `idx_replies_post_created` (`post_id`, `created_at`, `id`),
   KEY `idx_replies_author` (`author_id`),
   KEY `idx_replies_parent` (`parent_reply_id`),
   CONSTRAINT `fk_replies_post` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`),
@@ -162,45 +250,45 @@ CREATE TABLE `post_interactions` (
   `type` ENUM('LIKE','MARK') NOT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_post_interactions_user_target_type` (`user_id`,`target_type`,`target_id`,`type`),
-  KEY `idx_post_interactions_target` (`target_type`,`target_id`,`type`),
+  UNIQUE KEY `uk_post_interactions_user_target_type` (`user_id`, `target_type`, `target_id`, `type`),
+  KEY `idx_post_interactions_target` (`target_type`, `target_id`, `type`),
   CONSTRAINT `fk_post_interactions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子点赞与标记';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子点赞与收藏';
+
+-- 5. 1 对 1 协作任务、单次履约、内嵌争议与互评
 
 CREATE TABLE `tasks` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `requester_id` BIGINT UNSIGNED NOT NULL,
-  `provider_id` BIGINT UNSIGNED NULL,
-  `category` ENUM('ERRAND','AGENCY') NULL,
+  `requester_id` BIGINT UNSIGNED NOT NULL COMMENT '发布者用户ID',
+  `source_task_id` BIGINT UNSIGNED NULL COMMENT '复制重发时的源任务ID',
+  `category` ENUM('ERRAND','AGENCY','TUTORING') NULL COMMENT '任务品类（跑腿/代办/辅导）',
+  `matching_mode` ENUM('DIRECT_ACCEPT','APPLICATION') NULL COMMENT '接单模式（先到先得/申请挑人）',
   `title` VARCHAR(100) NULL,
   `description` TEXT NULL,
   `campus` VARCHAR(50) NULL,
   `location` VARCHAR(120) NULL,
-  `delivery_location` VARCHAR(120) NULL COMMENT '送达地点，仅跑腿代取使用',
-  `deadline` DATETIME NULL,
-  `reward_type` ENUM('FREE','POINTS','CASH','NEGOTIABLE') NULL,
-  `reward_description` VARCHAR(200) NULL,
-  `reward_amount` INT NULL COMMENT '积分/金额奖励数值',
-  `completion_standard` VARCHAR(500) NULL,
-  `requires_proof` TINYINT(1) NOT NULL DEFAULT 0,
-  `only_in_app_contact` TINYINT(1) NOT NULL DEFAULT 1,
-  `allow_offline_contact` TINYINT(1) NOT NULL DEFAULT 0,
-  `is_instant_task` TINYINT(1) NOT NULL DEFAULT 0,
-  `route_hint` VARCHAR(300) NULL,
-  `risk_disclosure_confirmed` TINYINT(1) NOT NULL DEFAULT 0,
-  `sensitive_reason` VARCHAR(300) NULL,
-  `status` ENUM('DRAFT','OPEN','PENDING_REVIEW','ACCEPTED','IN_PROGRESS','PENDING_CONFIRMATION','COMPLETED','REVIEWED','CANCELLED','DISPUTED','REJECTED') NOT NULL DEFAULT 'OPEN',
+  `delivery_location` VARCHAR(120) NULL COMMENT '送达地点（跑腿常用）',
+  `deadline` DATETIME NULL COMMENT '招募截止时间',
+  `reward_type` ENUM('FREE','POINTS','OFFLINE') NULL COMMENT '报酬类型',
+  `reward_amount` INT NULL COMMENT 'POINTS 托管积分数量',
+  `reward_description` VARCHAR(200) NULL COMMENT '报酬说明（OFFLINE 时必填）',
+  `completion_standard` VARCHAR(500) NULL COMMENT '完成标准',
+  `requires_proof` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否提示提交凭证图片',
+  `only_in_app_contact` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否开启禁留联系方式检查',
+  `route_hint` VARCHAR(300) NULL COMMENT '路线与交付提示（游客不可见）',
+  `status` ENUM('DRAFT','PENDING_REVIEW','OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED','REJECTED') NOT NULL DEFAULT 'DRAFT' COMMENT '任务宏观招募与终态',
+  `current_fulfillment_id` BIGINT UNSIGNED NULL COMMENT '当前活跃或最终关联的履约记录ID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_tasks_requester` (`requester_id`),
-  KEY `idx_tasks_provider` (`provider_id`),
-  KEY `idx_tasks_category_status_created` (`category`,`status`,`created_at`),
-  KEY `idx_tasks_status_deadline` (`status`,`deadline`),
-  KEY `idx_tasks_campus_status_created` (`campus`,`status`,`created_at`),
+  KEY `idx_tasks_requester` (`requester_id`, `created_at`),
+  KEY `idx_tasks_source` (`source_task_id`),
+  KEY `idx_tasks_category_status_created` (`category`, `status`, `created_at`),
+  KEY `idx_tasks_status_deadline` (`status`, `deadline`),
+  KEY `idx_tasks_campus_status_created` (`campus`, `status`, `created_at`),
   CONSTRAINT `fk_tasks_requester` FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`),
-  CONSTRAINT `fk_tasks_provider` FOREIGN KEY (`provider_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务/订单型需求';
+  CONSTRAINT `fk_tasks_source` FOREIGN KEY (`source_task_id`) REFERENCES `tasks` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='1 对 1 协作任务需求主表';
 
 CREATE TABLE `task_applications` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -211,25 +299,55 @@ CREATE TABLE `task_applications` (
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `handled_at` DATETIME NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_task_applications_task_applicant` (`task_id`,`applicant_id`),
-  KEY `idx_task_applications_task_status` (`task_id`,`status`),
-  KEY `idx_task_applications_applicant` (`applicant_id`),
+  UNIQUE KEY `uk_task_applications_task_applicant` (`task_id`, `applicant_id`),
+  KEY `idx_task_applications_task_status` (`task_id`, `status`),
+  KEY `idx_task_applications_applicant` (`applicant_id`, `created_at`),
   CONSTRAINT `fk_task_applications_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
   CONSTRAINT `fk_task_applications_applicant` FOREIGN KEY (`applicant_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务接单申请';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务接单申请（申请挑人模式）';
+
+CREATE TABLE `task_fulfillments` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `task_id` BIGINT UNSIGNED NOT NULL,
+  `requester_id` BIGINT UNSIGNED NOT NULL COMMENT '发布者ID（冗余固化）',
+  `provider_id` BIGINT UNSIGNED NOT NULL COMMENT '本次履约接单者ID',
+  `status` ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED','WITHDRAWN','TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH') NOT NULL DEFAULT 'IN_PROGRESS' COMMENT '单次履约状态',
+  `active_task_id` BIGINT UNSIGNED GENERATED ALWAYS AS (
+    CASE
+      WHEN `status` IN ('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED') THEN `task_id`
+      ELSE NULL
+    END
+  ) STORED COMMENT '同一任务仅允许一条活跃履约的唯一约束列',
+  `withdraw_reason` VARCHAR(300) NULL COMMENT '接单者退出原因',
+  `accepted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '接单时间（用于5分钟冷静期计算）',
+  `submitted_at` DATETIME NULL COMMENT '最近一次提交完成凭证时间',
+  `completed_at` DATETIME NULL COMMENT '履约完成或裁决完成时间',
+  `closed_at` DATETIME NULL COMMENT '履约退出或违约终止时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_task_fulfillments_active_task` (`active_task_id`),
+  KEY `idx_task_fulfillments_task_id` (`task_id`, `id`),
+  KEY `idx_task_fulfillments_provider_status` (`provider_id`, `status`, `accepted_at`),
+  KEY `idx_task_fulfillments_status_submitted` (`status`, `submitted_at`),
+  CONSTRAINT `fk_task_fulfillments_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
+  CONSTRAINT `fk_task_fulfillments_requester` FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_task_fulfillments_provider` FOREIGN KEY (`provider_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='单次接单履约记录';
 
 CREATE TABLE `completion_proofs` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `task_id` BIGINT UNSIGNED NOT NULL,
-  `submitter_id` BIGINT UNSIGNED NOT NULL,
-  `description` VARCHAR(1000) NOT NULL,
+  `fulfillment_id` BIGINT UNSIGNED NOT NULL COMMENT '所属单次履约ID',
+  `submitter_id` BIGINT UNSIGNED NOT NULL COMMENT '提交接单者ID',
+  `description` VARCHAR(1000) NOT NULL COMMENT '完成说明',
+  `reject_reason` VARCHAR(300) NULL COMMENT '发布者驳回该凭证时的原因',
   `submitted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `rejected_at` DATETIME NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_completion_proofs_task_time` (`task_id`, `submitted_at`, `id`),
+  KEY `idx_completion_proofs_fulfillment_time` (`fulfillment_id`, `submitted_at`, `id`),
   KEY `idx_completion_proofs_submitter` (`submitter_id`),
-  CONSTRAINT `fk_completion_proofs_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
+  CONSTRAINT `fk_completion_proofs_fulfillment` FOREIGN KEY (`fulfillment_id`) REFERENCES `task_fulfillments` (`id`),
   CONSTRAINT `fk_completion_proofs_submitter` FOREIGN KEY (`submitter_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务完成凭证';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='单次履约完成凭证';
 
 CREATE TABLE `completion_proof_files` (
   `proof_id` BIGINT UNSIGNED NOT NULL,
@@ -237,86 +355,172 @@ CREATE TABLE `completion_proof_files` (
   `sort_order` INT NOT NULL,
   PRIMARY KEY (`proof_id`, `file_id`),
   UNIQUE KEY `uk_completion_proof_files_order` (`proof_id`, `sort_order`),
-  CONSTRAINT `fk_completion_proof_files_owner` FOREIGN KEY (`proof_id`) REFERENCES `completion_proofs` (`id`),
+  CONSTRAINT `fk_completion_proof_files_proof` FOREIGN KEY (`proof_id`) REFERENCES `completion_proofs` (`id`),
   CONSTRAINT `fk_completion_proof_files_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='履约完成凭证图片';
+
+CREATE TABLE `task_disputes` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `fulfillment_id` BIGINT UNSIGNED NOT NULL COMMENT '关联单次履约ID（每条履约至多一条）',
+  `task_id` BIGINT UNSIGNED NOT NULL COMMENT '关联任务ID',
+  `initiator_id` BIGINT UNSIGNED NOT NULL COMMENT '发起争议方用户ID',
+  `initiator_role` ENUM('REQUESTER','PROVIDER') NOT NULL COMMENT '发起方角色',
+  `reason` VARCHAR(500) NOT NULL COMMENT '争议原因描述',
+  `status` ENUM('OPEN','RESOLVED') NOT NULL DEFAULT 'OPEN' COMMENT '争议单状态',
+  `ruling` ENUM('FAVOR_PROVIDER','PROVIDER_BREACH','REQUESTER_BREACH_SETTLED','REQUESTER_BREACH_REFUNDED') NULL COMMENT '管理员终局裁决结论',
+  `ruling_note` VARCHAR(500) NULL COMMENT '裁决说明',
+  `handler_id` BIGINT UNSIGNED NULL COMMENT '裁决管理员ID',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `handled_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_task_disputes_fulfillment` (`fulfillment_id`),
+  KEY `idx_task_disputes_task` (`task_id`),
+  KEY `idx_task_disputes_status_created` (`status`, `created_at`),
+  CONSTRAINT `fk_task_disputes_fulfillment` FOREIGN KEY (`fulfillment_id`) REFERENCES `task_fulfillments` (`id`),
+  CONSTRAINT `fk_task_disputes_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
+  CONSTRAINT `fk_task_disputes_initiator` FOREIGN KEY (`initiator_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_task_disputes_handler` FOREIGN KEY (`handler_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务内嵌履约争议单';
+
+CREATE TABLE `task_dispute_files` (
+  `dispute_id` BIGINT UNSIGNED NOT NULL,
+  `uploader_id` BIGINT UNSIGNED NOT NULL,
+  `file_id` BIGINT UNSIGNED NOT NULL,
+  `note` VARCHAR(300) NULL COMMENT '举证图片补充说明',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`dispute_id`, `file_id`),
+  KEY `idx_task_dispute_files_uploader` (`uploader_id`),
+  CONSTRAINT `fk_task_dispute_files_dispute` FOREIGN KEY (`dispute_id`) REFERENCES `task_disputes` (`id`),
+  CONSTRAINT `fk_task_dispute_files_uploader` FOREIGN KEY (`uploader_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_task_dispute_files_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='争议双方补充举证截图';
 
 CREATE TABLE `task_histories` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `task_id` BIGINT UNSIGNED NOT NULL,
-  `from_status` ENUM('DRAFT','OPEN','PENDING_REVIEW','ACCEPTED','IN_PROGRESS','PENDING_CONFIRMATION','COMPLETED','REVIEWED','CANCELLED','DISPUTED','REJECTED') NULL,
-  `to_status` ENUM('DRAFT','OPEN','PENDING_REVIEW','ACCEPTED','IN_PROGRESS','PENDING_CONFIRMATION','COMPLETED','REVIEWED','CANCELLED','DISPUTED','REJECTED') NOT NULL,
+  `fulfillment_id` BIGINT UNSIGNED NULL COMMENT '履约阶段事件所属单次履约ID',
   `operator_id` BIGINT UNSIGNED NULL,
-  `event_type` ENUM('CREATED','UPDATED','DRAFT_SAVED','REPOSTED','APPLICATION_ACCEPTED','STARTED','COMPLETION_PROOF_SUBMITTED','COMPLETION_CONFIRMED','COMPLETION_REJECTED','DISPUTED','CANCELLED','PROVIDER_WITHDRAWN','MODERATION_APPROVED','MODERATION_REJECTED','APPEAL_DISMISSED','APPEAL_PUNISHED','REPORT_CREATED','REPORT_RESOLVED','OPEN_TIMEOUT_REMINDER','OPEN_TIMEOUT_CANCELLED','CONFIRMATION_TIMEOUT_REMINDER','CONFIRMATION_TIMEOUT_COMPLETED','REVIEWED') NOT NULL,
+  `event_type` ENUM('DRAFT_SAVED','CREATED','UPDATED','REPOSTED_FROM','SUBMITTED_FOR_REVIEW','MODERATION_APPROVED','MODERATION_REJECTED','WITHDRAWN_FROM_REVIEW','DIRECT_ACCEPTED','APPLICATION_ACCEPTED','PROOF_SUBMITTED','COMPLETION_REJECTED','COMPLETION_CONFIRMED','PROVIDER_WITHDRAWN','TASK_CANCELLED','DISPUTE_OPENED','DISPUTE_RESOLVED','REPORT_TAKEDOWN','OPEN_TIMEOUT_REMINDER','OPEN_TIMEOUT_CANCELLED','CONFIRMATION_TIMEOUT_REMINDER','CONFIRMATION_TIMEOUT_COMPLETED') NOT NULL COMMENT '任务与履约流转事件类型',
+  `from_status` VARCHAR(40) NULL,
+  `to_status` VARCHAR(40) NOT NULL,
   `note` VARCHAR(300) NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_task_histories_task_created` (`task_id`,`created_at`),
-  KEY `idx_task_histories_task_event_created` (`task_id`,`event_type`,`created_at`),
-  KEY `idx_task_histories_operator` (`operator_id`),
+  KEY `idx_task_histories_task_created` (`task_id`, `created_at`, `id`),
+  KEY `idx_task_histories_fulfillment` (`fulfillment_id`, `created_at`, `id`),
+  KEY `idx_task_histories_event` (`task_id`, `event_type`, `created_at`),
   CONSTRAINT `fk_task_histories_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
+  CONSTRAINT `fk_task_histories_fulfillment` FOREIGN KEY (`fulfillment_id`) REFERENCES `task_fulfillments` (`id`),
   CONSTRAINT `fk_task_histories_operator` FOREIGN KEY (`operator_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务状态流转历史';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务与履约流转历史';
 
 CREATE TABLE `reviews` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `task_id` BIGINT UNSIGNED NOT NULL,
-  `reviewer_id` BIGINT UNSIGNED NOT NULL,
-  `reviewee_id` BIGINT UNSIGNED NOT NULL,
-  `rating` TINYINT NOT NULL COMMENT '评分1-5',
-  `comment` VARCHAR(500) NULL,
+  `fulfillment_id` BIGINT UNSIGNED NOT NULL COMMENT '被评价的单次履约ID',
+  `task_id` BIGINT UNSIGNED NOT NULL COMMENT '关联任务ID（冗余便于查询）',
+  `reviewer_id` BIGINT UNSIGNED NOT NULL COMMENT '评价者用户ID',
+  `reviewee_id` BIGINT UNSIGNED NOT NULL COMMENT '被评价者用户ID',
+  `reviewee_role` ENUM('REQUESTER','PROVIDER') NOT NULL COMMENT '被评价者在该次履约中承担的角色',
+  `rating` TINYINT NOT NULL COMMENT '评分1-5星',
+  `comment` VARCHAR(500) NULL COMMENT '评语（1-2星差评时必填）',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_reviews_task_reviewer_reviewee` (`task_id`,`reviewer_id`,`reviewee_id`),
+  UNIQUE KEY `uk_reviews_fulfillment_reviewer` (`fulfillment_id`, `reviewer_id`),
   KEY `idx_reviews_task` (`task_id`),
-  KEY `idx_reviews_reviewee_created` (`reviewee_id`,`created_at`),
+  KEY `idx_reviews_reviewee_role` (`reviewee_id`, `reviewee_role`, `created_at`),
+  CONSTRAINT `fk_reviews_fulfillment` FOREIGN KEY (`fulfillment_id`) REFERENCES `task_fulfillments` (`id`),
   CONSTRAINT `fk_reviews_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
   CONSTRAINT `fk_reviews_reviewer` FOREIGN KEY (`reviewer_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_reviews_reviewee` FOREIGN KEY (`reviewee_id`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_reviews_rating` CHECK (`rating` BETWEEN 1 AND 5)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务双向评价';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='单次履约双向评价';
 
-CREATE TABLE `notifications` (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  receiver_id BIGINT UNSIGNED NOT NULL,
-  type ENUM('POST_REPLY','TASK_APPLICATION_CREATED','TASK_APPLICATION_ACCEPTED','TASK_APPLICATION_REJECTED','TASK_APPLICATION_WITHDRAWN','TASK_PUBLISHED','TASK_PENDING_REVIEW','TASK_ACCEPTED','TASK_STARTED','TASK_PENDING_CONFIRMATION','TASK_COMPLETED','TASK_REVIEWED','TASK_CANCELLED','TASK_DISPUTED','TASK_REJECTED','TASK_OPEN_TIMEOUT','TASK_CONFIRMATION_REMINDER') NOT NULL,
-  title VARCHAR(100) NOT NULL,
-  content TEXT NOT NULL,
-  related_type ENUM('TASK','POST') NOT NULL,
-  related_id BIGINT UNSIGNED NOT NULL,
-  read_at DATETIME NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_notifications_receiver_created (receiver_id,created_at,id),
-  KEY idx_notifications_receiver_read (receiver_id,read_at),
-  CONSTRAINT fk_notifications_receiver FOREIGN KEY (receiver_id) REFERENCES users (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='逐条站内通知';
+-- 6. 横切内容治理（事前审核工单 + 事后全站举报）
+
+CREATE TABLE `content_review_tickets` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `target_type` ENUM('POST','TASK') NOT NULL COMMENT '待审对象类型',
+  `target_id` BIGINT UNSIGNED NOT NULL COMMENT '待审对象ID',
+  `author_id` BIGINT UNSIGNED NOT NULL COMMENT '内容作者ID',
+  `text_snapshot` JSON NOT NULL COMMENT '提交送审时的不可变文字快照',
+  `file_ids` JSON NULL COMMENT '提交送审时关联图片文件ID列表',
+  `hit_reason` VARCHAR(500) NOT NULL COMMENT '命中的疑似敏感词及原因',
+  `status` ENUM('PENDING','APPROVED','REJECTED','CANCELLED') NOT NULL DEFAULT 'PENDING' COMMENT '工单状态',
+  `pending_target_key` VARCHAR(80) GENERATED ALWAYS AS (
+    CASE WHEN `status` = 'PENDING' THEN CONCAT(`target_type`, ':', `target_id`) ELSE NULL END
+  ) STORED COMMENT '同一对象至多一条待审工单约束列',
+  `handler_id` BIGINT UNSIGNED NULL COMMENT '审核管理员ID',
+  `decision_note` VARCHAR(300) NULL COMMENT '审核结论或拒绝原因',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `handled_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_content_review_tickets_pending` (`pending_target_key`),
+  KEY `idx_content_review_tickets_status_created` (`status`, `created_at`),
+  KEY `idx_content_review_tickets_target` (`target_type`, `target_id`),
+  CONSTRAINT `fk_content_review_tickets_author` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_content_review_tickets_handler` FOREIGN KEY (`handler_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事前敏感内容人工审核工单';
+
+CREATE TABLE `moderation_decisions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `target_type` ENUM('POST','REPLY','TASK','USER','MESSAGE') NOT NULL,
+  `target_id` BIGINT UNSIGNED NOT NULL,
+  `handler_id` BIGINT UNSIGNED NOT NULL,
+  `action` ENUM('DISMISSED','PUNISHED') NOT NULL COMMENT '裁决动作',
+  `severity` ENUM('MINOR','MODERATE','SEVERE') NULL COMMENT '处罚力度档位',
+  `credit_deducted` INT NOT NULL DEFAULT 0 COMMENT '本次统一扣除的信用分绝对值',
+  `target_user_id` BIGINT UNSIGNED NULL COMMENT '被处罚责任用户ID',
+  `account_disabled` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否同步禁用账号',
+  `decision_note` VARCHAR(500) NOT NULL COMMENT '处理结论说明',
+  `handled_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_moderation_decisions_target` (`target_type`, `target_id`, `handled_at`),
+  KEY `idx_moderation_decisions_handler` (`handler_id`),
+  CONSTRAINT `fk_moderation_decisions_handler` FOREIGN KEY (`handler_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_moderation_decisions_target_user` FOREIGN KEY (`target_user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事后举报治理裁决记录';
+
+CREATE TABLE `reports` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `reporter_id` BIGINT UNSIGNED NOT NULL,
+  `target_type` ENUM('POST','REPLY','TASK','USER','MESSAGE') NOT NULL,
+  `target_id` BIGINT UNSIGNED NOT NULL,
+  `target_owner_id` BIGINT UNSIGNED NULL COMMENT '建单时记录的目标内容作者/责任用户ID',
+  `reason` VARCHAR(100) NOT NULL,
+  `description` VARCHAR(1000) NULL,
+  `evidence_snapshot` JSON NOT NULL COMMENT '建单时固化的不可变文字或私聊上下文快照',
+  `evidence_file_ids` JSON NULL COMMENT '建单时固化的关联图片file_id列表',
+  `status` ENUM('PENDING','DISMISSED','PUNISHED') NOT NULL DEFAULT 'PENDING',
+  `moderation_decision_id` BIGINT UNSIGNED NULL COMMENT '合并结案关联的裁决记录ID',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `handled_at` DATETIME NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_reports_reporter_created` (`reporter_id`, `created_at`),
+  KEY `idx_reports_target_status` (`target_type`, `target_id`, `status`),
+  KEY `idx_reports_status_created` (`status`, `created_at`),
+  KEY `idx_reports_decision` (`moderation_decision_id`),
+  CONSTRAINT `fk_reports_reporter` FOREIGN KEY (`reporter_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_reports_target_owner` FOREIGN KEY (`target_owner_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_reports_decision` FOREIGN KEY (`moderation_decision_id`) REFERENCES `moderation_decisions` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='全站用户举报记录';
+
+-- 7. 全平台私聊、拉黑与站内通知
 
 CREATE TABLE `conversations` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `type` ENUM('PRIVATE','TASK') NOT NULL,
-  `title` VARCHAR(100) NULL,
-  `owner_id` BIGINT UNSIGNED NOT NULL COMMENT '当前用户视角下的会话拥有者',
-  `peer_user_id` BIGINT UNSIGNED NULL,
-  `private_peer_id` BIGINT UNSIGNED GENERATED ALWAYS AS (
-    CASE
-      WHEN `type` = 'PRIVATE' AND `replyable` = 1 THEN `peer_user_id`
-      ELSE NULL
-    END
-  ) STORED,
-  `related_type` ENUM('POST','TASK') NULL,
-  `related_id` BIGINT UNSIGNED NULL,
-  `replyable` TINYINT(1) NOT NULL DEFAULT 1,
+  `user_a_id` BIGINT UNSIGNED NOT NULL COMMENT '较小用户ID',
+  `user_b_id` BIGINT UNSIGNED NOT NULL COMMENT '较大用户ID',
+  `last_message_id` BIGINT UNSIGNED NULL COMMENT '最新消息ID（仅用于列表预览）',
   `last_message_at` DATETIME NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_conversations_owner_last` (`owner_id`,`last_message_at`),
-  KEY `idx_conversations_peer` (`peer_user_id`),
-  KEY `idx_conversations_related` (`related_type`,`related_id`),
-  UNIQUE KEY `uk_conversations_private_peer` (`owner_id`,`private_peer_id`),
-  CONSTRAINT `fk_conversations_owner` FOREIGN KEY (`owner_id`) REFERENCES `users` (`id`),
-  CONSTRAINT `fk_conversations_peer` FOREIGN KEY (`peer_user_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内会话';
+  UNIQUE KEY `uk_conversations_pair` (`user_a_id`, `user_b_id`),
+  KEY `idx_conversations_user_a_last` (`user_a_id`, `last_message_at`),
+  KEY `idx_conversations_user_b_last` (`user_b_id`, `last_message_at`),
+  CONSTRAINT `fk_conversations_user_a` FOREIGN KEY (`user_a_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_conversations_user_b` FOREIGN KEY (`user_b_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_conversations_user_order` CHECK (`user_a_id` < `user_b_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='全平台用户共享私聊会话';
 
 CREATE TABLE `messages` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -325,60 +529,53 @@ CREATE TABLE `messages` (
   `type` ENUM('TEXT','IMAGE') NOT NULL DEFAULT 'TEXT',
   `content` TEXT NOT NULL,
   `file_id` BIGINT UNSIGNED NULL,
-  `read_at` DATETIME NULL,
+  `context_type` ENUM('POST','TASK') NULL COMMENT '可选来源上下文类型',
+  `context_id` BIGINT UNSIGNED NULL COMMENT '可选来源上下文ID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_messages_conversation_created` (`conversation_id`,`created_at`),
+  KEY `idx_messages_conversation_id` (`conversation_id`, `id`),
   KEY `idx_messages_sender` (`sender_id`),
-  KEY `idx_messages_read` (`conversation_id`,`read_at`),
-  CONSTRAINT `fk_messages_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`),
   CONSTRAINT `fk_messages_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`),
-  CONSTRAINT `fk_messages_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话消息';
+  CONSTRAINT `fk_messages_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_messages_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊唯一消息记录';
 
-CREATE TABLE `reports` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `reporter_id` BIGINT UNSIGNED NOT NULL,
-  `target_type` ENUM('POST','REPLY','TASK','USER','MESSAGE') NOT NULL,
-  `target_id` BIGINT UNSIGNED NOT NULL,
-  `reason` VARCHAR(100) NOT NULL,
-  `description` VARCHAR(1000) NULL,
-  `status` ENUM('PENDING','PROCESSING','APPROVED','REJECTED','RESOLVED','PUNISHED') NOT NULL DEFAULT 'PENDING',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_reports_reporter_created` (`reporter_id`,`created_at`),
-  KEY `idx_reports_target` (`target_type`,`target_id`),
-  KEY `idx_reports_status_created` (`status`,`created_at`),
-  CONSTRAINT `fk_reports_reporter` FOREIGN KEY (`reporter_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='举报与申诉';
-
-CREATE TABLE `moderation_records` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `report_id` BIGINT UNSIGNED NULL,
-  `target_type` ENUM('POST','REPLY','TASK','USER','MESSAGE') NOT NULL,
-  `target_id` BIGINT UNSIGNED NOT NULL,
-  `handler_id` BIGINT UNSIGNED NOT NULL,
-  `status` ENUM('APPROVED','REJECTED','RESOLVED','PUNISHED') NOT NULL,
-  `decision` VARCHAR(500) NULL,
-  `handled_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_moderation_records_report` (`report_id`),
-  KEY `idx_moderation_records_target` (`target_type`,`target_id`),
-  KEY `idx_moderation_records_handler` (`handler_id`),
-  CONSTRAINT `fk_moderation_records_report` FOREIGN KEY (`report_id`) REFERENCES `reports` (`id`),
-  CONSTRAINT `fk_moderation_records_handler` FOREIGN KEY (`handler_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='治理处理记录';
+CREATE TABLE `conversation_participants` (
+  `conversation_id` BIGINT UNSIGNED NOT NULL,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `last_read_message_id` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '当前用户已读水位线消息ID',
+  `last_read_at` DATETIME NULL,
+  PRIMARY KEY (`conversation_id`, `user_id`),
+  KEY `idx_conversation_participants_user` (`user_id`, `conversation_id`),
+  CONSTRAINT `fk_conversation_participants_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`),
+  CONSTRAINT `fk_conversation_participants_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊参与者已读水位线';
 
 CREATE TABLE `user_blocks` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `blocker_id` BIGINT UNSIGNED NOT NULL COMMENT '拉人者用户ID',
-  `blocked_id` BIGINT UNSIGNED NOT NULL COMMENT '被拉者用户ID',
+  `blocker_id` BIGINT UNSIGNED NOT NULL COMMENT '拉黑发起方用户ID',
+  `blocked_id` BIGINT UNSIGNED NOT NULL COMMENT '被拉黑方用户ID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_blocks_pair` (`blocker_id`, `blocked_id`),
   KEY `idx_user_blocks_blocked` (`blocked_id`),
   CONSTRAINT `fk_user_blocks_blocker` FOREIGN KEY (`blocker_id`) REFERENCES `users` (`id`),
-  CONSTRAINT `fk_user_blocks_blocked` FOREIGN KEY (`blocked_id`) REFERENCES `users` (`id`)
+  CONSTRAINT `fk_user_blocks_blocked` FOREIGN KEY (`blocked_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_user_blocks_not_self` CHECK (`blocker_id` <> `blocked_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户拉黑关系';
 
-
+CREATE TABLE `notifications` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `receiver_id` BIGINT UNSIGNED NOT NULL,
+  `type` VARCHAR(64) NOT NULL COMMENT '通知类型枚举值',
+  `title` VARCHAR(100) NOT NULL,
+  `content` TEXT NOT NULL,
+  `related_type` ENUM('USER','VERIFICATION','POST','TASK','FULFILLMENT','DISPUTE','REVIEW','PAYMENT','REPORT','CONTENT_REVIEW') NOT NULL COMMENT '关联业务对象类型',
+  `related_id` BIGINT UNSIGNED NULL COMMENT '关联业务对象ID',
+  `read_at` DATETIME NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_notifications_receiver_created` (`receiver_id`, `created_at`, `id`),
+  KEY `idx_notifications_receiver_read` (`receiver_id`, `read_at`),
+  CONSTRAINT `fk_notifications_receiver` FOREIGN KEY (`receiver_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内通知记录';

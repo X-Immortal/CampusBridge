@@ -1,273 +1,331 @@
 # CampusBridge 系统架构设计
 
-**版本：** 1.4 · **更新日期：** 2026-12-04
+**版本：** 2.0 · **更新日期：** 2026-12-05
 
-本文依据 [SRS](srs.md)，规定系统技术选型、模块职责、数据归属、核心协作和一致性机制，作为实现与重构的设计依据。接口字段由代码及 [OpenAPI](../openapi.yaml) 维护，完整数据库结构由 [Schema](../../deploy/mysql/schema.sql) 维护；实现差距记录在评审中。
-
+本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、四层模块结构、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
 
 ## 1. 架构目标与技术选择
 
-CampusBridge 采用前后端分离的模块化单体。任务、申请、履约、积分和站内通知具有紧密的一致性关系，由同一后端和同一关系数据库承载，通过本地事务协调。浏览器负责交互与状态呈现，服务端负责权限、业务规则和最终数据结果。
+CampusBridge 采用前后端分离的模块化单体架构。任务招募、单次履约、托管支付、平台信用、内容治理与私聊等写操作具有强事务一致性要求，集中在单一 Spring Boot 应用与单一 MySQL 数据源内通过本地事务协调；刷新会话、登录限流、邮箱验证码与 WebSocket 握手票据由 Redis 承载。
 
-| 层次 | 选择 | 职责与理由 |
+| 层次 | 技术选择 | 职责与理由 |
 | --- | --- | --- |
-| Web | Vue 3、Vue Router、Vite，原生 fetch 请求封装 | 页面路由、表单交互、公共内容与个人工作区；共享认证及错误处理 |
-| 应用 | Java 17、Spring Boot 3、Spring MVC | 单个后端进程提供 HTTP API，便于统一业务事务与交付 |
-| 安全 | Spring Security、JWT、BCrypt | 认证入口统一，角色与账号启用状态实时校验，密码不可逆存储 |
-| 持久化 | MyBatis-Plus、MySQL 9.7 LTS / InnoDB | 基础 CRUD、单表过滤与分页使用 BaseMapper 和 Lambda Wrapper；聚合查询、行锁与原子条件更新使用显式 SQL，数据库约束维护唯一关系 |
-| 文件 | 本地文件系统持久卷，MySQL 保存元数据 | 文件模块管理内容与元数据，业务模块管理关联关系和访问资格 |
-| 邮件 | Spring Mail / SMTP | 发送账号及校园邮箱验证码 |
-| 调度与通知 | Spring 定时任务、数据库站内消息、HTTP 查询 | 超时处理以持久化状态为依据；消息通过普通 HTTP 获取 |
-| 接口描述 | 从 Controller/DTO 导出 OpenAPI | 接口结构随代码维护，消除独立手写清单的漂移 |
+| Web 客户端 | Vue 3、TypeScript、Vue Router、Pinia、Element Plus、Axios | 公共浏览、任务工作台、私聊窗口与管理端页面；内存保存访问令牌 |
+| 应用服务端 | Java 17、Spring Boot 3、Spring MVC | 单体进程提供 REST API、SSE 推送与原生 WebSocket 通道 |
+| 安全认证 | Spring Security、JWT、BCrypt、Cookie CSRF | 短期访问令牌（15 分钟）与刷新会话（7 天），实时账户状态拦截 |
+| 会话与限流存储 | Spring Data Redis | 刷新会话原子轮换与重放撤销、IP/账号双限流、三类邮箱验证码、一次性 WS 票据 |
+| 持久化 | MyBatis-Plus、MySQL 9.7 LTS / InnoDB | 单表 CRUD 与分页使用 BaseMapper 与 Lambda Wrapper；行锁、原子条件更新与多表聚合使用显式 SQL |
+| 文本检查 | `sensitive-word`（自定义词库封装） | 关闭默认内置大词库，按红线直拦、联系方式、疑似待审拆分自定义词库与白名单 |
+| 文件存储 | 本地文件系统持久卷 + MySQL 元数据 | 文件模块统一校验图片、生成存储路径并处理事务回滚清理 |
+| 邮件投递 | `EmailSender` 通道抽象（HTTP 邮件 API / SMTP / 本地日志） | 注册、忘密、换绑邮箱验证码投递，通过配置切换具体渠道 |
+| 调度与实时通道 | Spring `@Scheduled`、SSE（通知）、WebSocket（私聊） | 定时扫描招募与确认超时；提交后异步写入通知并 SSE 推送；私聊 HTTP 写库 + WS 实时送达 |
+| 接口描述 | Springdoc OpenAPI 从 Controller/DTO 导出 | 契约随代码维护，消除手写接口文档漂移 |
 
-依赖具体版本由构建文件管理，升级时核对兼容性。部署规模按单实例应用与单 MySQL 数据源组织；扩容涉及验证码共享和调度协调时单独设计。
+部署规模按单应用实例、单 MySQL、单 Redis 及本地上传持久卷组织。
 
-## 2. 系统边界
+## 2. 系统运行边界与拓扑
 
 ```mermaid
 flowchart LR
-    Browser["Web 客户端"]
-    Entry["HTTP 入口"]
-    Static["前端静态服务"]
-    App["Spring Boot 应用"]
-    DB[("MySQL")]
-    Files["本地上传持久卷"]
-    SMTP["SMTP 邮件服务"]
-    Browser --> Entry
-    Entry --> Static
-    Entry --> App
-    App --> DB
-    App --> Files
-    App --> SMTP
+    Browser["Web 客户端 (Vue 3)"]
+    Nginx["Nginx 网关 (HTTPS / SSE / WSS)"]
+    Frontend["前端静态服务"]
+
+    subgraph App["Spring Boot 单体应用"]
+        Core["1.0 核心业务底座 (core)"]
+        AI["2.0 助手模块 (ai)"]
+        AI -->|"HTTP 调用 1.0 业务接口"| Core
+    end
+
+    MySQL[("MySQL (业务数据与文件元数据)")]
+    Redis[("Redis (刷新会话 / 限流 / 验证码 / WS 票据)")]
+    Files[("本地上传持久卷")]
+    Mail["外部邮件服务 (HTTP API / SMTP)"]
+
+    Browser -->|"HTTPS / SSE / WSS"| Nginx
+    Nginx -->|"静态页面与资源"| Frontend
+    Nginx -->|"/api/** 业务读写与 SSE"| Core
+    Nginx -->|"/ws/** 私聊实时通道 (Upgrade)"| Core
+
+    Core --> MySQL
+    Core --> Redis
+    Core --> Files
+    Core -.->|"事务外异步或非锁调用"| Mail
 ```
 
-HTTP 入口由独立 Nginx 承担，将页面请求转发给前端静态服务，将 /api/ 请求转发给 Spring Boot 应用。前端静态服务负责构建产物和路由回退，数据库使用独立容器及命名数据卷。业务 API 的身份、权限和资源归属由后端执行。上传卷仅挂载给后端，图片读取经业务授权入口返回；Nginx 和前端静态服务不直接暴露上传目录。
+HTTP 与 WebSocket 入口均由独立 Nginx 承担。Nginx 将静态页面路由转发给前端静态服务，将 `/api/`（含通知 SSE 流，关闭代理缓冲并延长读超时）与 `/ws/`（开启协议升级头）转发给后端。本地上传持久卷仅挂载给后端进程，不直接对外暴露静态目录，所有图片访问经过业务权限校验后由后端输出流返回。
 
-MySQL 保存业务数据与文件元数据，本地上传卷保存图片内容。业务通过文件编号关联，磁盘路径只由文件模块使用。邮件发送是外部 I/O，投递结果不能由数据库提交成功推断。目标部署的 TLS 和网络暴露要求在[待决事项](open-questions.md)中确定，具体操作见运行说明。
+### 2.1 后端顶层包结构
 
-### 2.1 后端包结构
-
-后端在同一 Spring Boot 应用中按职责隔离 1.0 业务底座与 2.0 助手。源码根包为 `com.campusbridge`：
+源码根包为 `com.campusbridge`，隔离 1.0 业务底座（`core`）与 2.0 助手入口（`ai`）：
 
 | 包或入口 | 职责 |
 | --- | --- |
-| `core` | 1.0 业务模块；模块内部按 controller、service、mapper、entity、dto、enums 分层，账号模块另含 security |
-| `ai` | 2.0 助手入口、编排、模型网关、本体、策略、卡片协议、工具、记忆与事件；专用配置位于 ai.config |
-| `config` | 应用级 Security、JWT、MVC 与 MyBatis-Plus 配置，负责组合两部分能力 |
-| `filter` | 共用的请求追踪过滤器 |
-| `CampusBridgeApplication` | 应用启动与根包组件扫描 |
+| `core` | 1.0 业务与基础模块；模块内部统一按 `controller`、`service`、`service.impl`、`mapper`、`entity`、`dto`、`enums` 分层，接口类型与实现分离 |
+| `ai` | 2.0 助手编排、模型网关与工具适配；通过 HTTP 客户端调用 1.0 业务接口，经身份适配器读取当前认证主体 |
+| `config` | 应用级 Security、JWT、Redis、WebSocket、MVC、异步执行器与 MyBatis-Plus 配置 |
+| `filter` | 全链路请求追踪过滤器（生成 `X-Request-Id`） |
 
-`core` 不依赖 `ai`。助手通过 `ai.tool.HttpTaskCommandAdapter` 调用 1.0 HTTP 接口；`ai.agent.CurrentUserAgentIdentityAdapter` 从 `core.account.security.UserPrincipal` 取得当前用户身份，是助手直接引用业务底座类型的唯一入口。两部分沿用各自的接口路径与响应结构。
+`core` 不依赖 `ai`，且模块架构约束测试（`CorePackageBoundaryTest`、`AgentBoundaryTest`）保证包边界与单向依赖不被破坏。
 
-测试分别放在 `com.campusbridge.core` 和 `com.campusbridge.ai` 下，1.0 单模块测试随业务模块组织，跨模块集成测试位于 `core.integration`，应用启动测试保留在根包。业务 Mapper XML 与命名空间对应，位于 `backend/src/main/resources/com/campusbridge/core/<模块>/mapper/`。版本边界由 `AgentBoundaryTest` 检查；业务包归属与层间引用由 `CorePackageBoundaryTest` 检查。
+## 3. 1.0 模块四层结构与依赖流向
 
-## 3. 模块职责与数据所有权
+1.0 后端划分为**四层**：公共基础层、通用能力底座、横切治理域、上层业务域（另设无写入所有权的只读聚合查询层）。
 
-业务模块保持 Controller → Service → Mapper 的单向调用。Controller 负责身份取得、请求转换和结果输出；Service 负责业务条件、跨模块协作及事务；Mapper 负责查询和持久化。状态、角色、类型、排序及错误码采用强类型枚举。
-
-每组数据由所属模块维护写入规则。跨模块写入通过公开业务能力完成，调用方不能直接修改对方表或绕过其校验。
-
-| 模块（core 下的包） | 公开业务能力 | 管理的数据 | 主要业务依赖 |
+| 层级 | 模块（`core` 下包名） | 公开业务能力 | 写入归属的数据表 |
 | --- | --- | --- | --- |
-| 账户与校园认证（account） | 注册登录、资料与账号维护、校园认证提交/确认/审核；当前账号与认证资格 | users、user_profiles、campus_verifications | 文件、验证码投递 |
-| 社区（community） | 帖子发布与编辑、回复、点赞收藏、采纳 | posts、replies、post_interactions、post_files | 内容检查、文件、站内通知 |
-| 任务协作（task） | 发布/草稿、申请与选人、履约、取消退出、重发、争议裁决、超时处理 | tasks、task_applications、completion_proofs、completion_proof_files、task_histories | 账户资格、内容检查、文件、积分、站内通知 |
-| 积分（credit） | 积分增减及流水、等级计算 | user_credits、credit_records | 业务模块提供积分来源 |
-| 评价（review） | 参与者互评与评价查询 | reviews | 任务参与关系、任务评价通知 |
-| 私聊与拉黑（chat） | 建立私聊、发送与读取消息、会话已读、拉黑 | conversations、messages、user_blocks | 账号状态、业务对象访问资格、文件 |
-| 站内通知（notification） | 保存业务通知、分页筛选、已读与未读统计 | notifications | 业务模块提供接收人、类型、正文及关联对象 |
-| 举报治理（report） | 举报提交、查询和一次性裁决 | reports、moderation_records | 目标资格查询、任务争议能力、积分 |
-| 内容检查（moderation） | 发布和编辑时检查违禁内容及联系信息 | 内容检查规则 | 公共错误结构 |
-| 内容发现（discovery） | 跨帖子和任务的内容列表、首页与个性化推荐 | 只读聚合结果 | 社区、任务及互动偏好查询 |
-| 文件（file） | 图片校验、保存、文件元数据与内容读取、失败清理 | files、上传卷 | 本地文件系统 |
-| 管理统计（dashboard） | 总览、趋势、状态分布与待办查询 | 只读统计结果 | 各模块统计数据 |
-| 公共结构（common） | 响应外层、分页、异常映射和跨模块通用载荷 | 无业务表 | Web 协议及声明式校验 |
+| 公共基础层 | `common` | 公共响应结构、分页包装、全局异常映射、公共事件契约 | 无 |
+| 公共基础层 | `common.contentcheck` | 纯文本三档检查（`PASS` / `REVIEW` / `REJECT`），接收文本列表与联系方式开关 | 无 |
+| 通用底座 | `account` | 邮箱注册、登录与双限流、Redis 刷新会话、验证码与发信、资料维护、校园实名认证 | `users`、`user_profiles`、`campus_verifications`（及 Redis 会话/限流/验证码） |
+| 通用底座 | `payment` | 统一托管支付（冻结/结算/退款）、策略渠道（1.0 站内积分账户、每日签到） | `payment_orders`、`point_accounts`、`point_check_ins`、`point_transactions` |
+| 通用底座 | `credit` | 平台信用分（0～100）与五档信用等级、单向记账与互刷频控 | `user_credits`、`credit_records` |
+| 通用底座 | `review` | 针对已完成履约的双向评价与分角色好评率/星级聚合 | `reviews` |
+| 通用底座 | `chat` | 全平台共享私聊、拉黑、HTTP 写库与原生 WebSocket 实时通道 | `conversations`、`conversation_participants`、`messages`、`user_blocks` |
+| 通用底座 | `notification` | 订阅提交后异步事件持久化、分页筛选、已读管理与 SSE 实时推送 | `notifications` |
+| 通用底座 | `file` | 图片解码校验、相对路径生成、磁盘读写与事务回滚/孤立清理 | `files`（及本地持久卷） |
+| 横切治理域 | `governance` | 事前敏感内容人工审核工单、事后全站举报合并结案与不可变证据快照 | `content_review_tickets`、`reports`、`moderation_decisions` |
+| 上层业务域 | `task` | 1 对 1 协作任务、双接单模式、单次履约状态机、超时处理与内嵌履约争议 | `tasks`、`task_applications`、`task_fulfillments`、`completion_proofs`、`completion_proof_files`、`task_disputes`、`task_dispute_files`、`task_histories` |
+| 上层业务域 | `community` | 校园求助问答与轻量信息交流（帖子、回复、点赞收藏、采纳） | `posts`、`post_files`、`replies`、`post_interactions` |
+| 只读聚合层 | `discovery`、`dashboard` | 首页统一内容流推荐组合；管理端总览、趋势与待办统计 | 无（仅只读查询） |
 
-模块内同层文件集中在对应目录，服务实现位于 service.impl；独立的具体服务直接位于 service。DTO 按 request、query 和 view 组织。管理入口按处理对象放回 account、task 和 report；首页组合查询归 discovery。任务专用的游客字段隐藏与通知组合归 task，回复通知组合归 community。
-
-任务历史属于任务协作模块，记录状态流转与相关业务动作。每条记录使用独立的事件类型标识业务动作，保留前后状态、操作人、时间及可选备注；提醒去重和宽限期判断依据事件类型、所属状态阶段与发生时间。举报裁决、积分流水和消息各自保留领域所需记录。
-
-### 3.1 依赖方向
+### 3.1 模块依赖与协作方向
 
 ```mermaid
 flowchart TD
-    Account["账户与认证：身份和资格查询"]
-    Community["社区"]
-    Task["任务协作"]
-    Governance["举报治理"]
-    Review["评价"]
-    Credit["积分"]
-    Chat["私聊"]
-    Notice["站内通知"]
-    File["文件"]
-    Check["内容检查"]
-    Account --> File
-    Community --> Check
-    Community --> File
-    Community --> Notice
+    subgraph ReadLayer["只读聚合查询层 (无写所有权)"]
+        Discovery["discovery (内容发现)"]
+        Dashboard["dashboard (管理统计)"]
+    end
+
+    subgraph BizLayer["上层业务域 (1.0 核心场景，预留平级扩展)"]
+        Task["task (任务 / 履约 / 内嵌争议)"]
+        Community["community (社区帖子与回复)"]
+    end
+
+    subgraph GovLayer["横切治理域"]
+        Governance["governance (事前待审工单 + 事后全站举报)"]
+    end
+
+    subgraph BaseLayer["通用能力底座"]
+        Account["account (账号 / 会话 / 实名认证)"]
+        Payment["payment (托管支付 / 站内积分)"]
+        Credit["credit (平台信用分与档位)"]
+        Review["review (履约互评与口碑统计)"]
+        Chat["chat (共享会话 / 拉黑 / WebSocket)"]
+        Notice["notification (站内通知 / SSE)"]
+        File["file (本地图片存储)"]
+    end
+
+    subgraph InfraLayer["公共基础层"]
+        ContentCheck["common.contentcheck (三档文本检查)"]
+        Common["common (响应 / 异常 / 事件契约)"]
+    end
+
     Task --> Account
-    Task --> Check
-    Task --> File
+    Task --> Payment
     Task --> Credit
-    Task --> Notice
-    Governance --> Task
-    Governance --> Credit
-    Review -->|"任务参与关系只读查询"| Task
-    Review --> Notice
+    Task --> File
+    Task --> ContentCheck
+
+    Community --> Account
+    Community --> File
+    Community --> ContentCheck
+
+    Review -->|"只读校验履约归属与终态"| Task
+    Review --> Credit
+
     Chat --> Account
-    Chat -->|"业务对象访问资格只读查询"| Task
-    Chat -->|"业务对象访问资格只读查询"| Community
     Chat --> File
+
+    Account --> Payment
+    Account --> Credit
+    Account --> File
+
+    Task -.->|"同事务事件: ContentReviewRequested"| Governance
+    Community -.->|"同事务事件: ContentReviewRequested"| Governance
+
+    Governance -->|"SPI 回调: ContentReviewHandler / ReportTargetHandler"| Task
+    Governance -->|"SPI 回调: ContentReviewHandler / ReportTargetHandler"| Community
+    Governance -->|"SPI 回调: ReportTargetHandler"| Chat
+    Governance -->|"SPI 回调: ReportTargetHandler"| Account
+    Governance --> Credit
+    Governance --> File
+
+    Task -.->|"提交后异步: NotificationRequested"| Notice
+    Community -.->|"提交后异步: NotificationRequested"| Notice
+    Governance -.->|"提交后异步: NotificationRequested"| Notice
+    Review -.->|"提交后异步: NotificationRequested"| Notice
+    Account -.->|"提交后异步: NotificationRequested"| Notice
+    Account -.->|"SessionRevoked 断开连接"| Notice
+    Account -.->|"SessionRevoked 断开连接"| Chat
+
+    Discovery -.->|"只读聚合"| Task
+    Discovery -.->|"只读聚合"| Community
+    Dashboard -.->|"只读统计"| Account
+    Dashboard -.->|"只读统计"| Task
+    Dashboard -.->|"只读统计"| Community
+    Dashboard -.->|"只读统计"| Governance
 ```
 
-私聊和站内通知分别保存和查询。业务模块负责决定通知接收人、事件类型和通知内容；任务通知的组合逻辑集中在任务通知服务。通用通知服务只管理通知记录及访问权限，不查询任务、帖子或聊天会话。前端使用通知类型决定分类与样式，使用关联类型和编号跳转业务详情。私聊建立查询关联对象的访问资格。评价查询任务参与关系，任务详情的评价组合由查询服务完成，避免任务写服务与评价写服务形成相互调用。
+全站严格遵守**两类协作边界**：
+1. **强一致核心写动作**（状态迁移、托管资金冻结/结算/退款、信用加减分、事前待审工单生成、事后处分执行）：通过同事务同步 Service 调用、同事务 Spring 事件（`ContentReviewRequested`）或 SPI 同步接口回调（`ContentReviewHandler`、`ReportTargetHandler`）在同一个本地事务内完成。
+2. **主事务提交后旁路衍生动作**（站内通知写入与 SSE 推送、私聊 WebSocket 新消息与已读回执推送、会话撤销关闭实时连接、旧文件异步删除）：通过 `@TransactionalEventListener(phase = AFTER_COMMIT)` 搭配有界 `@Async` 执行器执行。主事务回滚时事件自动作废，旁路异常不破坏已提交的业务结果。
 
-管理端复用同一套领域能力：任务裁决通过任务服务，认证审核通过认证服务，举报处罚通过积分服务。举报引起的任务争议状态、任务历史和通知由任务服务统一写入，并加入举报动作的本地事务。统计查询不得修改来源数据。
+## 4. 核心业务与模块解耦设计
 
-## 4. 关键数据关系
+### 4.1 支付托管策略模式（`payment`）
+
+- `payment` 对业务域仅暴露统一的托管接口：`freeze`（冻结）、`settle`（结算给接单者）、`refund`（退回发布者），维护 `payment_orders` 托管状态机（`FROZEN` → `SETTLED` / `REFUNDED`）。
+- 内部按支付渠道接口（`PaymentChannel`）采用策略模式隔离资金账务实现；1.0 唯一启用渠道为 `POINT`（基于 `point_accounts`、`point_check_ins` 与 `point_transactions` 维护可用与冻结余额非负约束及完整流水）。后续接入独立外部钱包服务时，仅需新增渠道策略实现并在网关或钱包边界对接，无需修改上层 `task` 业务流程。
+
+### 4.2 任务纵向分层与双接单模式（`task`）
+
+- **纵向两层**：`tasks` 承载需求定义、品类（`ERRAND` / `AGENCY` / `TUTORING`）、接单模式（`DIRECT_ACCEPT` / `APPLICATION`）、招募状态与托管支付关联；`task_fulfillments` 承载每一次确定接单后的独立执行生命周期（凭证、驳回、退出、内嵌争议与结算归属）。任何时刻同一任务至多存在一条处于活跃执行期（`IN_PROGRESS` / `PENDING_CONFIRMATION` / `DISPUTED`）的履约记录（由数据库生成列唯一约束在存储层强制保证）。
+- **横向统一与双模式入口**：三类任务共用同一套状态机与表结构，仅在品类层施加少量可选字段校验策略（如跑腿代取建议填写 `deliveryLocation`）和默认 `matchingMode`。`DIRECT_ACCEPT` 锁定未过期 `OPEN` 任务后直接创建履约并进入 `IN_PROGRESS`；`APPLICATION` 在选定一条 `PENDING` 申请后同事务创建履约并进入 `IN_PROGRESS`。
+- **重发与冷静期**：取消或结束任务的“重发”统一按复制创建新任务处理（新编号保存 `source_task_id`）。接单者退出在 5 分钟冷静期内免扣信用分，超时退出扣 `-6` 分；发布者禁止单方面取消执行中的任务。
+- **内嵌争议（`task_disputes`）**：绑定单条 `task_fulfillments`，仅允许该次履约参与者发起，至多一条记录。发起后暂停待确认超时计时并锁定结算。双方可直接上传举证截图（不跨模块读取私聊库）。管理员一次性裁决四选一：`FAVOR_PROVIDER`、`PROVIDER_BREACH`、`REQUESTER_BREACH_SETTLED` 或 `REQUESTER_BREACH_REFUNDED`。
+
+### 4.3 内容检查与内容治理双通道解耦（`common.contentcheck` + `governance`）
+
+- **轻量内容检查工具**：`common.contentcheck` 位于公共基础层，不持数据库表、不依赖业务实体。对外接收纯文本列表与 `checkContact` 布尔标志，内部封装 `sensitive-word`（关闭内置大词库，按绝对红线词、联系方式词与手机号、疑似待审词拆分自定义词库实例与白名单），输出 `PASS` / `REVIEW` / `REJECT` 及命中原因。业务模块自主决定送检字段与状态推进。
+- **事前人工审核工单**：业务模块提交命中 `REVIEW` 保存为 `PENDING_REVIEW` 时，同事务发布 `ContentReviewRequested` 事件，由 `governance` 同步写入 `content_review_tickets`（固化标题正文文本快照、图片 `file_id` 列表与命中词原因）。`governance` 通过 `ContentReviewHandler` SPI 接口按目标类型路由回调 `community` 或 `task` 完成审批公开（`approve`）或拒绝退单（`reject`，如 `task` 同步调用 `payment` 退款）；待审任务被发布者主动撤回时同步关闭工单。
+- **事后全站举报与合并结案**：全站举报统一写入 `reports`。管理员按目标处置时，将指向同一目标的多条 `PENDING` 举报合并关联至同一条 `moderation_decisions`，杜绝重复处罚。`governance` 通过 `ReportTargetHandler` SPI 接口委托各业务模块（`community`、`task`、`chat`、`account`）完成：
+  1. 举报前合法性校验、默认责任人确定及即时不可变证据快照提取（其中 `chat` 在举报私聊消息时一并截取目标消息前后 3～5 条同会话消息打包固化，不开全局查私聊库权限）；
+  2. 裁决处罚时同事务执行对应处分（帖子/回复设为 `HIDDEN`、招募中 `OPEN` 任务下架为 `CANCELLED` 并退款、账号禁用、私聊消息留档不删）。
+  - 事后举报不干涉 `IN_PROGRESS` / `PENDING_CONFIRMATION` 履约状态，也不参与资金结算。
+- **隐私分级上下文查看**：工单列表零跨表直接读取 `governance` 自身快照；需要查看更多业务上下文时，公开或半公开对象（帖子、回复、任务、用户）由管理员经各业务模块受权详情接口查看（对 `ADMIN` 放行非公开状态），私聊消息仅依赖建单时固化的结构化上下文快照与图片授权读取入口。
+
+### 4.4 信用与评价解耦（`credit` + `review`）
+
+- `credit` 为纯单向记账底座，不反向读取任务、帖子或评价表。对外暴露按事件类型或显式分值的记账方法，接收操作者、关联对方与来源对象，按 `[0, 100]` 夹逼分数并计算五档位（`EXCELLENT` / `GREAT` / `GOOD` / `FAIR` / `POOR`）。对正向履约与好评加分执行“同一对用户每日至多计入一次”的防刷校验。
+- `review` 在提交互评前仅通过 `task` 的只读查询接口校验当前用户为已完成履约（`COMPLETED` 或 `DISPUTE_COMPLETED`）的参与方及对方身份，写入 `reviews` 后同步调用 `credit` 执行评分奖惩，并通过提交后事件通知对方。个人主页的评价均分与分角色好评率由 `review` 聚合查询提供，不写回用户主表。
+
+### 4.5 共享私聊与双实时通道（`chat` + `notification`）
+
+- **私聊三表模型**：`conversations` 按 `user_a_id < user_b_id` 唯一标识一对用户的共享会话；`messages` 保存唯一真实消息，按 `(conversation_id, id)` 严格定序，支持游标分页与前后上下文截取；`conversation_participants` 固定维护双方各自的 `last_read_message_id` 已读水位线，标已读与未读统计均只查该水位线。
+- **HTTP 写库 + WebSocket 实时推送**：所有消息发送（含图片上传）、标记已读与历史分页统一走 HTTP REST 接口，直接复用 Spring Security 鉴权、拉黑拦截、本地文件事务清理与公共错误契约。登录用户先调用认证 HTTP 接口换取短效一次性 Redis WS Ticket 建连；主事务提交后，异步向接收方在线 `WebSocketSession` 集合推送新消息与已读回执，同时支持不落库的在线状态判断与正在输入（typing）瞬态信令转发。断线重连后通过 HTTP 游标增量补拉对齐。
+- **站内通知与 SSE**：业务提交后发布 `NotificationRequested`，由 `notification` 异步独立事务写入 `notifications`，入库及已读变更随后推送至该用户关联登录会话的 `SseEmitter`（配单连接有界队列与 20 秒心跳）。登录会话退出、改密踢出、忘密重置或账号禁用时发布 `SessionRevoked`，`notification` 与 `chat` 同步关闭对应会话的 SSE 与 WebSocket 连接。
+
+## 5. 关键数据关系
 
 ```mermaid
 erDiagram
-    users ||--o| user_profiles : profile
-    users ||--o{ campus_verifications : verifies
-    users ||--o{ posts : authors
-    posts ||--o{ replies : contains
-    users ||--o{ tasks : requests_or_provides
-    tasks ||--o{ task_applications : receives
-    users ||--o{ task_applications : applies
-    tasks ||--o{ completion_proofs : proofs
-    tasks ||--o{ task_histories : history
-    tasks ||--o{ reviews : reviews
-    users ||--o| user_credits : balance
-    users ||--o{ credit_records : ledger
-    users ||--o{ conversations : owns
-    conversations ||--o{ messages : contains
-    users ||--o{ files : uploads
-    reports ||--o{ moderation_records : decisions
+    users ||--o| user_profiles : "公开资料"
+    users ||--o{ campus_verifications : "实名认证"
+    users ||--|| point_accounts : "站内积分账户"
+    point_accounts ||--o{ point_check_ins : "每日签到"
+    point_accounts ||--o{ point_transactions : "积分流水"
+    users ||--|| user_credits : "信用档案"
+    users ||--o{ credit_records : "信用流水"
+
+    users ||--o{ posts : "发帖"
+    posts ||--o{ replies : "回复"
+    users ||--o{ tasks : "发布任务"
+    tasks ||--o| payment_orders : "托管支付单"
+    tasks ||--o{ task_applications : "接单申请"
+    tasks ||--o{ task_fulfillments : "单次履约"
+    task_fulfillments ||--o{ completion_proofs : "履约凭证"
+    task_fulfillments ||--o| task_disputes : "内嵌争议"
+    task_fulfillments ||--o{ reviews : "履约互评"
+    task_fulfillments ||--o{ task_histories : "履约历史"
+
+    content_review_tickets }o--|| users : "作者"
+    moderation_decisions ||--o{ reports : "合并结案"
+
+    conversations ||--|{ conversation_participants : "已读水位线"
+    conversations ||--o{ messages : "唯一消息"
+    users ||--o{ user_blocks : "拉黑关系"
+    users ||--o{ notifications : "站内通知"
+    users ||--o{ files : "上传文件"
 ```
 
-图表示核心关系；files 表示统一文件元数据。头像与认证材料由相应业务记录引用文件编号；帖子、完成凭证按图片顺序关联多个文件；私聊双方消息视图引用同一图片。实际表、字段、索引和外键由 Schema 定义。
+关键数据库约束与物理不变量：
 
-| 数据关系 | 设计约束及责任 |
+| 对象 | 核心约束与设计目的 |
 | --- | --- |
-| 账号 | 用户名和手机号哈希唯一；公开资料与登录、权限字段分离；普通资料更新只影响允许字段 |
-| 认证 | 保留用户认证记录及审核结果；待审更新以预期状态为条件，终态不可被重复确认或撤回覆盖 |
-| 帖子 | 采纳关系保存在帖子；回复及互动计数以独立更新维护，避免旧内容快照覆盖新计数 |
-| 申请 | task_id + applicant_id 唯一，撤回后重申沿用申请记录；选人同时维护任务与申请结果 |
-| 凭证与历史 | 一项任务可多次提交凭证，历史保留每次状态动作；详情返回范围受参与关系约束 |
-| 积分 | 每用户一条汇总，增减同时追加来源明确的流水；业务幂等由触发动作保证 |
-| 评价 | 每任务每评价者唯一，业务层验证被评价者为另一参与方 |
-| 私聊 | 每用户拥有独立会话视图，同一 owner 与 peer 的可回复私聊唯一 |
-| 站内通知 | 每个接收人的每次通知独立保存；按接收人和创建时间查询，按接收人和已读时间统计；业务动作的条件更新防止重复生效 |
-| 文件 | 文件元数据记录上传者、用途、服务端生成的相对路径、原文件名、媒体类型和大小；业务模块保存本次提交产生的文件引用 |
-| 举报 | 待处理状态与裁决历史分别记录；同一举报只允许一次终态处理 |
-| 拉黑 | 按发起方与被拉黑方唯一保存；沟通判断任一方向的禁止关系 |
+| `users` | `email` 唯一；密码 `password_hash` 存 BCrypt；不包含实名与权限越权字段 |
+| `campus_verifications` | 生成列 `verified_student_number_hash` 与 `verified_user_id` 分别建唯一索引，确保已认证学号全局唯一且每人仅一次有效认证 |
+| `point_accounts` & `payment_orders` | 积分账户 `balance >= 0`、`frozen_balance >= 0` 检查约束；支付单 `(biz_type, biz_id)` 唯一键防止同一任务重复建单 |
+| `point_check_ins` | `(user_id, check_in_date)` 联合主键保证同一北京时间自然日仅签到一次 |
+| `user_credits` & `credit_records` | `score` 限制 `0～100`；流水含 `counterparty_id` 与 `(user_id, counterparty_id, biz_type, created_at)` 索引支撑同对用户每日正向加分频控 |
+| `task_fulfillments` | 生成列 `active_task_id` 仅在活跃状态取 `task_id` 并建唯一索引，保证一条任务至多有一条在途履约；并发接单或退出换人不会产生双在途履约 |
+| `task_disputes` | `fulfillment_id` 唯一索引确保单次履约至多一条争议单 |
+| `reviews` | `(fulfillment_id, reviewer_id)` 唯一索引确保单次履约每人至多互评一次；`rating` 限制 `1～5` |
+| `conversations` & `conversation_participants` | `user_a_id < user_b_id` 检查约束与联合唯一索引杜绝并发双向建聊；参与者表主键 `(conversation_id, user_id)` |
+| `content_review_tickets` & `reports` | 待审工单保存不可变文本快照与图片 JSON 引用；举报可多条共享同一 `moderation_decision_id` 实现合并结案 |
 
-文件元数据写入由文件模块负责，业务模块通过文件服务保存和读取，不能直接写文件元数据表。文件用途用于分类与追溯，读取权限由业务的当前状态及访问关系决定。头像、认证材料和社区、履约、私聊图片均使用同一存储能力。
+## 6. 事务边界、锁顺序与并发控制
 
-草稿与正式任务共用任务模型。数据库允许草稿字段缺失，领域服务在正式发布时强制完整性校验；字段可空不等于正式任务可以缺字段。
+### 6.1 核心业务动作一致性范围
 
-## 5. 核心流程与一致性边界
-
-任务协作负责组织“发布 → 申请 → 选人 → 履约 → 确认/争议 → 结算”的状态变化。具体状态资格和处罚数值以 SRS 为准；本节定义一次业务动作必须共同提交的数据。
-
-| 业务动作 | 事务内的一致性范围 | 失败处理 |
+| 业务动作 | 同一本地事务内的强一致写入 | 事务提交后异步动作 |
 | --- | --- | --- |
-| 发布或保存草稿 | 任务及创建历史；正式发布前完成资格、字段和内容检查 | 校验失败不创建任务 |
-| 选择接单者 | 任务及 provider、目标申请接受、其他待选申请拒绝、历史及通知 | 任一写入失败全部回滚 |
-| 提交完成 | 凭证、文件元数据及引用、待确认状态、历史及通知 | 失败回滚本次业务写入并清理新文件 |
-| 确认或自动完成 | 完成状态、适用积分汇总与流水、历史及通知 | 保留原状态；不得出现已完成但缺结算 |
-| 取消或退出 | 任务状态、接单关系与适用申请变更、适用处罚、历史及通知 | 原状态及积分保持一致 |
-| 重发 | 完整发布条件复核、任务重新开放、接单关系清理、历史 | 校验失败保留原任务 |
-| 任务争议裁决 | 裁决后的任务状态、对应奖励或处罚、历史及通知 | 重复裁决不得重复扣分或奖励 |
-| 举报处理 | 举报终态、裁决记录、适用积分和任务争议动作 | 失败回滚本次裁决关联写入 |
-| 回复或互动 | 回复/互动记录、对应计数及适用通知 | 不保留孤立计数或重复互动 |
-| 发消息 | 双方会话更新时间、双方消息副本、图片文件元数据及引用 | 双方消息共同提交，失败清理本次新图片 |
-| 发布帖子 | 帖子、图片文件元数据及引用 | 任一图片或数据库写入失败时回滚本次发布 |
-| 修改头像或提交图片认证 | 资料或认证记录、文件元数据及引用 | 失败清理新文件，原头像与既有认证记录保持有效 |
+| 邮箱注册 | 用户、公开资料、0 余额积分账户、70 分信用档案 | 欢迎站内通知 |
+| 实名审核通过 | 条件更新认证记录为 `VERIFIED`（学号唯一约束）、赠送 100 初始积分与流水、信用 `+5` | 审核结果通知 |
+| 每日签到 | 插入当日签到主键、积分可用余额 `+5` 与流水 | 无 |
+| 发布/提交任务 | 文本检查通过；写任务与创建历史；命中 `REVIEW` 同步建待审工单；`POINTS` 冻结可用积分建支付单 | 若直接进入 `OPEN` 发通知 |
+| 事前审核通过/拒绝 | 锁定工单并条件更新；回调任务/帖子公开，或置 `REJECTED` 并在任务场景退款 | 审核结论通知 |
+| 抢单或申请选人 | 锁定任务校验未到期 `OPEN`、更新申请状态、新建 `IN_PROGRESS` 履约、更新任务当前履约指向、写历史 | 接单/选人通知 |
+| 提交完成凭证 | 锁定任务与履约校验接单者与状态、写入凭证与文件元数据、履约迁移 `PENDING_CONFIRMATION`、写历史 | 待确认通知（失败清理新文件） |
+| 确认或超时完成 | 锁定任务与履约、更新双终态 `COMPLETED`、托管积分结算给接单者、信用加分（含每日防刷检查）、写历史 | 完成与到账通知 |
+| 接单者退出 | 锁定任务与履约、校验冷静期（超 5 分钟扣信用 `-6`）、履约置 `WITHDRAWN`；未过期重开 `OPEN`，已过期置 `CANCELLED` 并退款 | 退出通知 |
+| 争议发起与裁决 | 发起：锁定履约建唯一争议单置 `DISPUTED`；裁决：锁定争议与履约，按 4 种结论之一同步结算或退款、扣违约信用 `-15`（或正常加分） | 争议与裁决通知 |
+| 举报合并结案 | 锁定目标待处理举报并批量关联同一决定、调用目标模块处分（隐藏内容/下架退款/禁账号）、统一扣减一次信用分 | 举报结果通知 |
+| 发送私聊消息 | 按 `conversations` 锁行更新最新消息指向、校验非拉黑、写消息及文件元数据 | WebSocket 推送新消息（失败清理新图片） |
 
-站内通知是数据库写入，参与发起业务的本地事务。SMTP 等外部网络调用位于数据库事务和锁持有期之外。小图片的本地写入由业务请求同步完成，数据库回滚时文件服务负责补偿清理，具体机制见第 8.2 节。
-
-### 5.1 完成确认协作
+### 6.2 完成确认时序
 
 ```mermaid
 sequenceDiagram
-    actor User as 发布者
-    participant API as HTTP 入口
-    participant Task as 任务协作
-    participant Credit as 积分
-    participant Notice as 站内通知
-    participant DB as MySQL
-    User->>API: 确认完成
-    API->>Task: 当前身份、任务编号
-    Task->>DB: 事务内锁定任务
-    Task->>Task: 校验发布者和待确认状态
-    Task->>DB: 条件迁移为已完成
-    Task->>Credit: 按任务报酬规则结算
-    Credit->>DB: 更新积分汇总并追加流水
-    Task->>DB: 追加任务历史
-    Task->>Notice: 记录状态通知
-    Notice->>DB: 写站内通知
-    Task-->>API: 事务提交后的结果
-    API-->>User: 操作成功
+    actor User as "发布者"
+    participant API as "HTTP 入口"
+    participant Task as "任务与履约服务"
+    participant Pay as "支付托管服务"
+    participant Credit as "平台信用服务"
+    participant Event as "事件总线"
+    participant Notice as "站内通知与 SSE"
+    participant DB as "MySQL"
+
+    User->>API: "确认完成"
+    API->>Task: "当前身份与任务/履约编号"
+    Task->>DB: "开启事务并按序锁定任务与当前履约"
+    Task->>Task: "校验发布者与 PENDING_CONFIRMATION 状态"
+    Task->>DB: "条件更新履约与任务为 COMPLETED"
+    Task->>Pay: "按任务托管支付单执行结算 (POINTS)"
+    Pay->>DB: "锁支付单与双方积分账户并转入接单者余额"
+    Task->>Credit: "执行履约完成双向信用加分 (含每日频控)"
+    Credit->>DB: "锁双方信用行更新分数、档位并写流水"
+    Task->>DB: "追加履约流转历史"
+    Task->>Event: "发布 NotificationRequested"
+    Task-->>API: "事务提交成功"
+    API-->>User: "返回完成结果"
+    Event--)Notice: "AFTER_COMMIT 异步写入通知并 SSE 推送"
 ```
 
-相同任务的确认、取消、争议及自动处理必须根据锁内取得的最新状态裁决。不能根据客户端按钮状态或事务外的旧查询结果推进。
+### 6.3 锁顺序与防死锁规则
 
-### 5.2 锁、条件更新和唯一约束
+跨表或同表多行加锁一律遵循固定顺序：
+1. **任务域顺序**：先锁 `tasks` 行，再锁目标 `task_fulfillments` 行（及 `task_disputes`），再按依赖进入 `payment_orders`；
+2. **多用户账户锁顺序**：当积分账户（`point_accounts`）或信用账户（`user_credits`）需在同一事务内锁定双方（如结算或完成加分）时，严格按 `user_id` **升序**依次加 `FOR UPDATE` 行锁；
+3. **私聊会话**：创建会话按 `user_a_id < user_b_id` 唯一键冲突后回查复用；发送消息锁定所属 `conversations` 行及发件人/收件人拉黑检查，标已读仅单行更新 `conversation_participants`；
+4. **并发状态迁移与金额更新**：状态切换必须带预期旧状态条件更新并检查影响行数；所有外部邮件发送（`EmailSender`）与文件异步清理均在数据库事务和锁持有期之外执行。
 
-- 任务竞争操作先锁任务，再判断操作者与状态。状态更新包含预期状态，并检查影响行数；任务与申请使用一致的锁顺序。
-- 积分首次建档由用户唯一约束保证，再锁定汇总行累计并写流水。同一业务动作只调用一次积分变化，不能把流水的来源字段当成自动去重机制。
-- 双向会话按用户编号固定顺序创建，发送时按会话编号升序锁定双方记录。并发创建冲突后读取已存在会话。
-- 带图片的请求沿用所属业务的权限、状态锁和条件更新；业务竞争失败时回滚文件元数据及引用，并清理该请求的新文件。
-- 举报及认证终态处理以待处理状态作为条件；唯一键负责数据唯一性，业务层负责将冲突转换为可识别结果。
+## 7. 超时调度与恢复
 
-重复请求的返回语义按业务契约区分：已存在的会话可以复用，重复评价或非法状态迁移返回冲突。无论返回何种结果，都不得重复产生已生效的业务副作用。
+Spring `@Scheduled` 仅作为触发器调用 `task` 超时服务，不直接操作数据表。候选查询与处理分离，单条超时在独立短事务内重新锁定行并复核状态、时间戳与提醒记录：
+- **招募超时（`OPEN`）**：达到 `deadline` 后发送一次提醒并记录历史事件；提醒满 24 小时且仍为 `OPEN` 时，条件迁移为 `CANCELLED` 并调用 `payment` 原路退回托管积分。抢单与申请选人入口在锁内同步校验当前时间未超过 `deadline`，超时直接拒绝。
+- **待确认超时（`PENDING_CONFIRMATION`）**：从最近一次提交完成凭证时间起满 24 小时发送提醒（驳回重新提交后从新提交时间起算）；提醒满 24 小时仍处于 `PENDING_CONFIRMATION` 时，复用人工确认逻辑完成结算与信用加分。一旦进入 `DISPUTED` 状态，超时扫描立即跳过，避免误结算。
 
-## 6. 超时处理与恢复
+## 8. 安全会话、实时通道与外部服务边界
 
-调度器只触发任务协作模块的超时能力，不直接修改任务表。候选查询与最终处理分离：按条件分批查询候选，每项在独立短事务中锁定任务，重新检查状态、业务时间和提醒记录，再执行提醒或状态迁移。
+### 8.1 访问令牌、刷新会话、限流与验证码
 
-待接单与待确认分别依据 SRS 定义的起算时间。提醒记录应能识别所属状态阶段，任务退出重开、驳回再提交等操作不能错误复用旧阶段的提醒。服务重启后从持久化状态和历史继续判断，不依赖内存定时器保存每项任务的期限。
+- **令牌与刷新会话**：访问令牌（15 分钟）包含 `sid`（登录会话标识）、用户编号与角色快照；业务请求在认证过滤器恢复身份后读取用户实时启用状态与角色以使封禁/降权立即生效。刷新凭据（7 天绝对 TTL）存入 Redis 并通过 `HttpOnly; Secure; SameSite=Strict` Cookie 传输，使用 Lua 脚本保证轮换原子性与重放检测（已使用旧凭据再次提交时撤销整条会话并发布 `SessionRevoked`）。登录、续期与登出写端点启用 Cookie CSRF。
+- **登录双限流**：来源 IP 60 秒固定窗口限流（120 次）在 MVC 拦截器层执行；账号维度的 10 分钟 5 次失败触发 60 秒冷却由账号认证服务借助 Redis Lua 脚本执行。
+- **验证码与发信抽象**：注册、忘记密码、换绑邮箱三类验证码按用途前缀隔离存放在 Redis（10 分钟过期、单次消费、60 秒冷却、单邮箱与单 IP 每日上限）。`EmailSender` 抽象屏蔽底层渠道差异：生产默认对接 HTTP 邮件 API（`RestClient`），配置支持切换 SMTP，自动化测试与本地调试使用日志输出实现。
 
-人工操作与扫描竞争时，以合法生效的状态迁移为准。自动完成沿用人工确认的积分、历史及通知能力；扫描批次不长期持有全部候选任务的锁。
+### 8.2 WebSocket、SSE 与本地文件生命周期
 
-## 7. 查询与数据可见性
-
-公共查询在数据库层施加状态与权限条件，再执行计数、排序和分页。任务私有状态不能通过用户提供的 status 参数绕过过滤；管理查询使用明确的受权入口。
-
-统一内容流在数据库组合帖子与任务，用相同筛选条件生成列表与总数，先对全部匹配结果排序再分页。不得先截断各来源再在内存中拼页。任务详情先验证任务可见性，再决定是否加载参与者专属的凭证、附件、历史和评价；游客敏感字段在响应视图中剔除。
-
-公开响应使用明确的 DTO。表实体只承载本表字段；关联用户名称、未读数和消息摘要等展示数据由独立查询 DTO 承载，复杂查询可直接映射到 DTO。状态校验、行锁和写入使用表实体，查询 DTO 不参与数据库更新。实体不能因直接序列化而泄露手机号、实名、验证码内部信息或新增管理字段。输入 DTO 与公开响应分别建模，普通更新不接受角色、账号启用状态和资源归属的任意覆盖。
-
-## 8. 认证与外部服务边界
-
-### 8.1 认证和验证码
-
-Spring Security 统一完成访问令牌校验和角色判断，业务服务负责资源归属与操作资格。每次受限请求读取账号当前启用状态与角色，使禁用和降权及时生效。访问令牌与刷新令牌用途分离，客户端自报用户编号不参与身份判定。
-
-验证码按注册、改邮箱及校园认证区分用途，保存校验信息、接收地址和有效期；成功确认只能消费一次，再次发送替换原挑战。客户端查询不返回验证码哈希。共享存储、发送频率及账号撤销策略见待决事项，不能由不同业务入口各自定义。
-
-### 8.2 本地文件
-
-图片随业务请求进入后端。客户端在提交前使用浏览器本地文件预览；服务端从业务入口和认证主体取得用途及上传者。领域服务校验权限、字段、数量和当前状态，再通过文件服务保存内容，关联文件编号并提交业务结果。
-
-文件服务负责格式、大小及路径安全校验；检查实际图片内容与声明类型一致。文件名由服务端生成，按用途和日期组织相对路径，解析后的路径必须位于配置的存储根目录内。原始文件名仅作展示信息。上传目录位于代码包之外，以持久化目录或卷挂载，仅后端进程需要读写权限。
-
-一次提交的数据库事务包含业务记录、文件元数据和文件引用。本地文件写入不具备数据库事务能力：文件服务跟踪本次新增文件，单文件写入失败清除残留，元数据写入失败或外层事务回滚时清理本次已写入文件；后续图片失败同样清理先前图片。事务成功提交后保留文件，删除失败记录可定位的告警。进程异常退出造成的残留在维护时核对数据库引用后处理。
-
-业务模块提供图片读取入口，先按 SRS FR-FILE-02 校验当前访问资格，再调用文件服务读取内容。文件服务只接受内部已授权调用，不反向查询帖子、任务或会话来推断权限。返回给客户端的是业务读取地址及必要展示信息，磁盘路径不进入 API 响应。私密图片响应使用禁止缓存策略，浏览器携带访问令牌获取内容后生成本地显示地址，离开页面或退出账号时释放。
-
-数据库和上传卷组成同一份业务数据，应协调备份和恢复。已提交文件的删除、旧头像回收及证据留存期限按待决事项第 3 节确定。
-
-### 8.3 邮件与人工认证
-
-验证码邮件的发送与确认记录相互区分：发送调用成功只表示发送服务接受调用，不证明用户收件；邮件失败不能自动确认邮箱。外部发送调用不持有业务数据库行锁。学生证认证由管理员根据提交材料人工审核。
-
-## 9. 接口与数据演进
-
-HTTP 请求及响应使用强类型 DTO，业务失败通过统一异常及安全入口转换。具体外层字段、动态载荷的兼容情况和调用方式见接口使用说明；架构只规定身份来源、分层责任和错误处理边界。
-
-OpenAPI 从代码导出，验证路由覆盖及关键 Schema；修改 DTO、枚举或契约后同步导出。业务变化先更新 SRS，对应的架构机制、数据库结构、前端调用和验收场景随之调整。
-
-数据库初始化脚本描述完整结构。课程开发中的结构变更直接更新该脚本，并同步演示数据及相关测试；验证环境通过重建数据库使用最新结构。重建命令和测试库约束在开发运行说明中维护。
+- **WebSocket（私聊实时通道）**：客户端凭有效访问令牌向 `POST /api/v1/chat/ws-ticket` 申请短效一次性票据（存 Redis，单次消费即删），携带票据建立 `/ws/chat` 连接。单实例内存维护 `userId -> Set<SessionWrapper>`（记录 `sid` 与会话连接），支持多标签页与 `SessionRevoked` 按 `sid` 精准断连。主事务提交后仅推送新消息与已读回执；在线状态查询内存表，typing 瞬态信令经服务端鉴权转发不落库。
+- **SSE（站内通知实时通道）**：客户端建立 `/api/v1/notifications/stream` 连接，登记 `userId` 与 `sid`，使用 `SseEmitter` 配合单连接有界异步发送队列与 20 秒定时心跳。`NotificationRequested` 提交后异步入库并同步推向在线接收人；收到 `SessionRevoked` 时立即关闭对应连接。
+- **本地文件事务协调**：文件服务按业务用途与日期生成服务端相对路径并校验真实图像内容。单张失败或外层数据库事务回滚时，通过 Spring 事务同步回调立即删除本次新增的磁盘文件。头像替换等旧文件引用解除后，在事务提交后由有界异步执行器删除旧元数据与磁盘内容；每日定时任务扫描清理超过 24 小时无业务引用的孤立元数据及磁盘残留文件。
