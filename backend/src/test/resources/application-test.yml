@@ -17,11 +17,8 @@ jwt:
   secret: test-secret-key-at-least-64-characters-for-hs256-please-do-not-use-prod
 
 campusbridge:
-  verification:
-    email:
-      enabled: false
-      debug-code-enabled: true
-      code-secret: test-email-code-secret
+  mail:
+    channel: log
 
 task:
   timeout:

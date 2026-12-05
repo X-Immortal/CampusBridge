@@ -1,23 +1,17 @@
--- 演示用户：已通过校园认证，可以直接发布任务。
--- 真实环境下由注册 + 认证流程产生，这里只是让 M1 的现场演示不依赖外部服务。
-
-INSERT INTO users (username, password_hash, email, role, enabled)
-VALUES ('demo_student', '$2a$10$9np3w/XWv3K9KeiE9Spm4.OfH4S92EGN8A3jhOIetisF8QD5YOSeC', 'demo@example.edu.cn', 'USER', 1);
-
-INSERT INTO user_profiles (user_id, nickname, campus, college)
-VALUES (1, '演示同学', '主校区', '软件工程学院');
-
-INSERT INTO campus_verifications (
-  user_id, method, real_name_cipher, student_number_cipher, student_number_hash,
-  school, department, status, created_at, reviewed_at
-) VALUES (
-  1, 'CAMPUS_EMAIL', 'encrypted-name', 'encrypted-number', 'demo-student-number-hash',
-  '示例大学', '软件工程学院', 'VERIFIED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-);
-
--- 未通过校园认证的演示用户：用于评测与回归验证未认证用户的权限拒绝边界。
-INSERT INTO users (id, username, password_hash, email, role, enabled)
-VALUES (999, 'demo_unverified', '$2a$10$9np3w/XWv3K9KeiE9Spm4.OfH4S92EGN8A3jhOIetisF8QD5YOSeC', 'unverified@example.edu.cn', 'USER', 1);
-
-INSERT INTO user_profiles (user_id, nickname, campus, college)
-VALUES (999, '未认证演示同学', '主校区', '软件工程学院');
+INSERT INTO users(id,email,password_hash) VALUES
+  (1,'demo@campusbridge.test','$2b$10$rk2W6GF1sjrBYVCSl68JzeATmqgVqs0ncTQvF2n3HKPdW3s42ln42'),
+  (999,'unverified@campusbridge.test','$2b$10$rk2W6GF1sjrBYVCSl68JzeATmqgVqs0ncTQvF2n3HKPdW3s42ln42');
+INSERT INTO user_profiles(user_id,nickname,campus,college) VALUES
+  (1,'演示同学','主校区','软件工程学院'),(999,'未认证演示同学','主校区','软件工程学院');
+INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size)
+VALUES(1,1,'VERIFICATION','demo/sample-1.png','sample-1.png','image/png',2340);
+INSERT INTO campus_verifications(id,user_id,real_name_cipher,student_number_cipher,student_number_hash,
+                                 school,department,evidence_file_id,status,reviewed_at)
+VALUES(1,1,'mHkpQ-apGPjzKNqI-OSZUxNewXLusZGeU-g6Bqyjp3-tVmRhdqvVVA','wfxzjbf3gSs53HMzMqzugDjfQkjDY4rd5HGp8lXaTJAbNlVHxeA','c5af579d65ace46299f4e376fcca2a44d04d9123f0cf5a80fc7763d5d9bc5ecd',
+       '示例大学','软件工程学院',1,'VERIFIED',CURRENT_TIMESTAMP);
+INSERT INTO user_credits(user_id,score,level) VALUES(1,75,'GOOD'),(999,70,'GOOD');
+INSERT INTO credit_records(user_id,event_type,change_value,score_after,reason,source_type,source_id)
+VALUES(1,'FIRST_VERIFIED',5,75,'首次实名','VERIFICATION',1);
+INSERT INTO point_accounts(user_id,balance) VALUES(1,100),(999,0);
+INSERT INTO point_transactions(user_id,type,balance_delta,balance_after,frozen_after,biz_type,biz_id,remark)
+VALUES(1,'INITIAL_VERIFICATION',100,100,0,'VERIFICATION',1,'首次实名奖励');

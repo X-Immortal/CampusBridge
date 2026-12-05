@@ -40,17 +40,16 @@ mybatis-plus:
 # JWT
 jwt:
   secret: ${JWT_SECRET}
-  expiration: 86400000
-  refresh-expiration: 2592000000
 
 campusbridge:
   files:
     root: ${FILE_STORAGE_ROOT:./runtime/uploads}
-  verification:
-    email:
-      enabled: ${VERIFICATION_EMAIL_ENABLED:false}
-      debug-code-enabled: ${VERIFICATION_DEBUG_CODE_ENABLED:false}
-      code-secret: ${VERIFICATION_EMAIL_CODE_SECRET:campusbridge-email-code}
+  identity:
+    secret: ${CAMPUSBRIDGE_IDENTITY_SECRET:${jwt.secret}}
+  mail:
+    channel: ${CAMPUSBRIDGE_MAIL_CHANNEL:http}
+    api-base: ${CAMPUSBRIDGE_MAIL_API_BASE:}
+    api-key: ${CAMPUSBRIDGE_MAIL_API_KEY:}
 
 server:
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}

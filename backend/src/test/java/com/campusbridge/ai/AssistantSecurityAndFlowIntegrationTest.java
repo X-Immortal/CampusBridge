@@ -60,11 +60,11 @@ class AssistantSecurityAndFlowIntegrationTest extends AuthenticatedSessionFixtur
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE id = 2", Integer.class);
         if (count == null || count == 0) {
             jdbc.update(
-                    "INSERT INTO users (id, username, password_hash, email, role, enabled) "
-                            + "VALUES (2, 'other_student', 'unused', 'other@example.edu.cn', 'USER', 1)");
+                    "INSERT INTO users (id, password_hash, email, role, enabled) "
+                            + "VALUES (2, 'unused', 'other@campusbridge.test', 'USER', 1)");
         }
-        user1Auth = loginBearer("demo_student", "password");
-        unverifiedAuth = loginBearer("demo_unverified", "password");
+        user1Auth = "Bearer " + jwtUtil.issueAccessToken(1L, UserRole.USER, SESSION);
+        unverifiedAuth = "Bearer " + jwtUtil.issueAccessToken(999L, UserRole.USER, SESSION);
         user2Auth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER, SESSION);
     }
 
@@ -306,16 +306,6 @@ class AssistantSecurityAndFlowIntegrationTest extends AuthenticatedSessionFixtur
         assertThat(body.path("outcome").asText()).isEqualTo("DENIED");
         assertThat(body.path("taskId").isNull()).isTrue();
         assertThat(body.path("notes").toString()).contains("业务层拒绝");
-    }
-
-    private String loginBearer(String username, String password) throws Exception {
-        ResponseEntity<String> login = postJson("/api/v1/auth/login", null, null, """
-                {"username":"%s","password":"%s"}
-                """.formatted(username, password));
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
-        String token = readJson(login).path("data").path("token").asText();
-        assertThat(token).isNotBlank();
-        return "Bearer " + token;
     }
 
     private ResponseEntity<String> get(String path, String auth) {

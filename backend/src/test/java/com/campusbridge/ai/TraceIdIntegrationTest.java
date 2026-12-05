@@ -1,5 +1,8 @@
 package com.campusbridge.ai;
 
+import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.account.security.JwtTokenIssuer;
+import com.campusbridge.core.integration.AuthenticatedSessionFixture;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -30,7 +33,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("demo")
-class TraceIdIntegrationTest {
+class TraceIdIntegrationTest extends AuthenticatedSessionFixture {
+
+    @Autowired
+    private JwtTokenIssuer tokens;
 
     @Autowired
     private MockMvc mockMvc;
@@ -40,17 +46,7 @@ class TraceIdIntegrationTest {
 
     @Test
     void clientTraceIdReachesEventsEndpoint() throws Exception {
-        MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"username":"demo_student","password":"password"}
-                                """))
-                .andExpect(status().isOk())
-                .andReturn();
-        String token = json.readTree(loginResult.getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .path("data").path("token").asText();
-        assertThat(token).isNotBlank();
-        String authHeader = "Bearer " + token;
+        String authHeader = "Bearer " + tokens.issueAccessToken(1L, UserRole.USER, SESSION);
 
         String traceId = "tr-app-" + UUID.randomUUID().toString().substring(0, 8);
         String goal = "今晚九点去北门菜鸟驿站帮我取3个快递，预算8元";

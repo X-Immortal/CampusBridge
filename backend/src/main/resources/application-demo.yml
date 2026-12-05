@@ -14,7 +14,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 5MB
-      max-request-size: 10MB
+      max-request-size: 50MB
 
 mybatis:
   configuration:
@@ -22,20 +22,12 @@ mybatis:
 
 jwt:
   secret: demo-secret-at-least-64-characters-long-for-hs256-signature-please-change
-  expiration: 86400000
-  refresh-expiration: 2592000000
-  header: Authorization
-  prefix: "Bearer "
-
-security:
-  jwt:
-    required: false
 
 campusbridge:
-  verification:
-    email:
-      enabled: false
-      code-secret: demo-email-code-secret
+  identity:
+    secret: campusbridge-demo-identity-key-for-fixtures-only
+  mail:
+    channel: log
 
 task:
   timeout:
