@@ -60,7 +60,7 @@ FR 表示功能需求，NFR 表示非功能需求；各节验收条件用于设�
 | 任务被接单或已超过招募截止时间后查询任务大厅；查看用户公开主页 | 大厅列表与总数不再包含该任务；用户公开主页仍可展示其 `OPEN`、`IN_PROGRESS`、`COMPLETED` 任务 |
 | 非履约参与者（包括游客与无关登录用户）读取任务详情或请求敏感字段 | 不可读取 `routeHint` 与单次履约凭证/驳回/争议材料；公开主页与任务视图不泄露任何用户登录邮箱 `email` |
 | 用户 A 读取用户 B 的草稿或待审任务 | 返回资源不存在，不能通过公共列表 status 参数绕过 |
-| 接单者甲提交凭证并退出后，接单者乙接手同一任务 | 甲仍可查看自己那次履约的凭证与历史，但失去读取任务最新 `routeHint` 的权限；乙可读取 `routeHint` 并仅可见自己的新履约，不可读取甲的旧凭证 |
+| 接单者甲提交的凭证被驳回，甲退出后，接单者乙接手同一任务 | 甲仍可查看自己那次履约的凭证与历史，但失去读取任务最新 `routeHint` 的权限；乙可读取 `routeHint` 并仅可见自己的新履约，不可读取甲的旧凭证 |
 | 禁用已登录账号后使用原访问令牌或尝试续期 | 请求被拒绝，既有实时连接被断开，重新登录同样被拒绝 |
 
 ## 3. 账号、会话安全与校园实名认证
@@ -162,38 +162,61 @@ FR 表示功能需求，NFR 表示非功能需求；各节验收条件用于设�
 
 ### 6.1 任务与单次履约状态机
 
+**任务如何进入招募或返回审核。** 首次正式提交和提交草稿都经过同一次内容检查。直接拒绝时保留原状；编辑招募中任务再次送审时，沿用已冻结的托管单。
+
+```mermaid
+flowchart TB
+    First["直接提交或提交 DRAFT 草稿"] --> Check{文本检查}
+    Edit["编辑 OPEN 任务"] --> Check
+    Check -->|PASS| Open["OPEN · 招募中"]
+    Check -->|REJECT| Keep[拒绝本次提交]
+    Check -->|REVIEW| Pending["PENDING_REVIEW · 待审核"]
+    Pending -->|审核通过| Open
+    Pending -->|审核拒绝| Reject["REJECTED · 拒绝发布"]
+    Pending -->|发布者撤回| Cancel["CANCELLED · 已取消"]
+    classDef active fill:#e4f2ec,stroke:#507f68,color:#172f26
+    classDef pending fill:#fff3da,stroke:#9b783b,color:#483814
+    class Open active
+    class Pending pending
+```
+
+**确定接单者后，任务如何流转。** 直接接单和选定申请都会创建一次履约。接单者退出后，任务能否再次招募取决于截止时间。
+
+```mermaid
+flowchart TB
+    Open["OPEN · 招募中"] -->|抢单或选人| Work["IN_PROGRESS · 履约中"]
+    Open -->|主动取消、超时取消或举报下架| Cancel["CANCELLED · 已取消"]
+    Work -->|接单者退出| Time{仍在招募期内？}
+    Time -->|是| Reopen["OPEN · 重新招募"]
+    Time -->|否| Cancel
+    Work -->|确认或裁决完成| Done["COMPLETED · 已完成"]
+    Work -->|裁决违约退款| Stop["TERMINATED · 已终止"]
+    classDef active fill:#e4f2ec,stroke:#507f68,color:#172f26
+    class Open,Reopen,Done active
+```
+
+**一次履约如何结束。** 每次确定接单者均创建新的履约记录。下图中的执行、待确认与争议中都对应上图的“履约中”。四种裁决对任务、积分、信用和互评的具体影响见第 6.3 节裁决表。
+
 ```mermaid
 stateDiagram-v2
-    state "任务层（Task：需求与招募）" as TaskState {
-        [*] --> DRAFT: "保存草稿"
-        [*] --> PENDING_REVIEW: "提交命中待审词"
-        [*] --> OPEN: "提交直接通过"
-        DRAFT --> PENDING_REVIEW: "提交命中待审词"
-        DRAFT --> OPEN: "提交直接通过"
-        PENDING_REVIEW --> OPEN: "审核通过"
-        PENDING_REVIEW --> REJECTED: "审核拒绝并退款"
-        PENDING_REVIEW --> CANCELLED: "发布者撤回并退款"
-        OPEN --> IN_PROGRESS: "抢单或选人成功"
-        OPEN --> PENDING_REVIEW: "编辑命中待审词"
-        OPEN --> CANCELLED: "取消 / 超时 / 举报下架并退款"
-        IN_PROGRESS --> OPEN: "接单者退出且未过截止时间"
-        IN_PROGRESS --> CANCELLED: "接单者退出且已过截止时间并退款"
-        IN_PROGRESS --> COMPLETED: "履约完成并结算"
-        IN_PROGRESS --> TERMINATED: "争议违约终止并退款"
-    }
-
-    state "履约层（TaskFulfillment：单次承接）" as FulfillState {
-        [*] --> F_IN_PROGRESS: "接单即进入执行"
-        F_IN_PROGRESS --> F_PENDING_CONFIRMATION: "提交完成凭证"
-        F_PENDING_CONFIRMATION --> F_IN_PROGRESS: "发布者驳回"
-        F_PENDING_CONFIRMATION --> F_COMPLETED: "确认或超时确认并结算"
-        F_IN_PROGRESS --> F_WITHDRAWN: "接单者退出"
-        F_IN_PROGRESS --> F_DISPUTED: "参与者发起争议"
-        F_PENDING_CONFIRMATION --> F_DISPUTED: "参与者发起争议"
-        F_DISPUTED --> F_DISPUTE_COMPLETED: "裁决支持接单方并结算"
-        F_DISPUTED --> F_TERMINATED_PROVIDER_BREACH: "裁决接单方违约并退款"
-        F_DISPUTED --> F_TERMINATED_REQUESTER_BREACH: "裁决发布方违约且未履约退款"
-    }
+    state "执行中" as IN_PROGRESS
+    state "待确认" as PENDING_CONFIRMATION
+    state "争议中" as DISPUTED
+    state "已退出" as WITHDRAWN
+    state "确认完成" as COMPLETED
+    state "裁决完成" as DISPUTE_COMPLETED
+    state "接单者违约终止" as TERMINATED_PROVIDER_BREACH
+    state "发布者违约终止" as TERMINATED_REQUESTER_BREACH
+    [*] --> IN_PROGRESS : 确定接单者
+    IN_PROGRESS --> WITHDRAWN : 接单者退出
+    IN_PROGRESS --> PENDING_CONFIRMATION : 提交凭证
+    PENDING_CONFIRMATION --> IN_PROGRESS : 驳回重交
+    PENDING_CONFIRMATION --> COMPLETED : 确认或超时完成
+    IN_PROGRESS --> DISPUTED : 发起争议
+    PENDING_CONFIRMATION --> DISPUTED : 发起争议
+    DISPUTED --> DISPUTE_COMPLETED : 支持接单者或发布者违约且已履约
+    DISPUTED --> TERMINATED_PROVIDER_BREACH : 接单者违约
+    DISPUTED --> TERMINATED_REQUESTER_BREACH : 发布者违约且未履约
 ```
 
 ### 6.2 需求发布、双接单模式与重发
@@ -215,7 +238,7 @@ stateDiagram-v2
 | `rewardDescription` | `OFFLINE` 时必填（最多 200 字）；其他类型选填 | 相同 |
 | `completionStandard` | 非空，最多 500 字 | 可省略；填写时限制长度 |
 | `requiresProof` | 必填布尔值（提示交付是否建议附带图片凭证） | 省略按 `false` |
-| `routeHint` | 选填，最多 300 字，仅发布者、当前活跃或已完成履约的接单者可见 | 相同 |
+| `routeHint` | 选填，最多 300 字，读取权限见第 2 节“任务敏感交付与履约数据” | 相同 |
 
 任务文本字段统一经过三档内容检查（均强制开启禁留联系方式检测，不提供跳过开关）：`PASS` 进入 `OPEN` 并同步冻结 `POINTS` 积分；`REVIEW` 保存为 `PENDING_REVIEW`、同步冻结积分并生成待审工单；`REJECT` 直接拒绝。
 

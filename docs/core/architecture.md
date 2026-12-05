@@ -26,31 +26,17 @@ CampusBridge 采用前后端分离的模块化单体架构。任务招募、单�
 ## 2. 系统运行边界与拓扑
 
 ```mermaid
-flowchart LR
-    Browser["Web 客户端 (Vue 3)"]
-    Nginx["Nginx 网关 (HTTPS / SSE / WSS)"]
-    Frontend["前端静态服务"]
-
-    subgraph App["Spring Boot 单体应用"]
-        Core["1.0 核心业务底座 (core)"]
-        AI["2.0 助手模块 (ai)"]
-        AI -->|"HTTP 调用 1.0 业务接口"| Core
+flowchart TB
+    Web[浏览器] -->|HTTPS| Gateway[Nginx]
+    Gateway -->|页面与资源| Front[前端静态服务]
+    Gateway -->|API · SSE · WebSocket 升级| Core
+    subgraph App[Spring Boot 单体]
+        AI[2.0 助手] -->|HTTP| Core[1.0 业务接口]
     end
-
-    MySQL[("MySQL (业务数据与文件元数据)")]
-    Redis[("Redis (刷新会话 / 限流 / 验证码 / WS 票据)")]
-    Files[("本地上传持久卷")]
-    Mail["外部邮件服务 (HTTP API / SMTP)"]
-
-    Browser -->|"HTTPS / SSE / WSS"| Nginx
-    Nginx -->|"静态页面与资源"| Frontend
-    Nginx -->|"/api/** 业务读写与 SSE"| Core
-    Nginx -->|"/ws/** 私聊实时通道 (Upgrade)"| Core
-
-    Core --> MySQL
-    Core --> Redis
-    Core --> Files
-    Core -.->|"事务外异步或非锁调用"| Mail
+    Core --> DB[(MySQL)]
+    Core --> Cache[(Redis)]
+    Core --> Disk[(上传持久卷)]
+    Core -.->|事务外| Mail[邮件服务]
 ```
 
 HTTP 与 WebSocket 入口均由独立 Nginx 承担。Nginx 将静态页面路由转发给前端静态服务，将 `/api/`（含通知 SSE 流，关闭代理缓冲并延长读超时）与 `/ws/`（开启协议升级头）转发给后端。本地上传持久卷仅挂载给后端进程，不直接对外暴露静态目录，所有图片访问经过业务权限校验后由后端输出流返回。
@@ -90,89 +76,38 @@ HTTP 与 WebSocket 入口均由独立 Nginx 承担。Nginx 将静态页面路由
 
 ### 3.1 模块依赖与协作方向
 
+下图按职责定位模块，箭头表示协作方向。治理回调、同事务记账和提交后通知的调用方与接收方见下表。
+
 ```mermaid
-flowchart TD
-    subgraph ReadLayer["只读聚合查询层 (无写所有权)"]
-        Discovery["discovery (内容发现)"]
-        Dashboard["dashboard (管理统计)"]
-    end
-
-    subgraph BizLayer["上层业务域 (1.0 核心场景，预留平级扩展)"]
-        Task["task (任务 / 履约 / 内嵌争议)"]
-        Community["community (社区帖子与回复)"]
-    end
-
-    subgraph GovLayer["横切治理域"]
-        Governance["governance (事前待审工单 + 事后全站举报)"]
-    end
-
-    subgraph BaseLayer["通用能力底座"]
-        Account["account (账号 / 会话 / 实名认证)"]
-        Payment["payment (托管支付 / 站内积分)"]
-        Credit["credit (平台信用分与档位)"]
-        Review["review (履约互评与口碑统计)"]
-        Chat["chat (共享会话 / 拉黑 / WebSocket)"]
-        Notice["notification (站内通知 / SSE)"]
-        File["file (本地图片存储)"]
-    end
-
-    subgraph InfraLayer["公共基础层"]
-        ContentCheck["common.contentcheck (三档文本检查)"]
-        Common["common (响应 / 异常 / 事件契约)"]
-    end
-
-    Task --> Account
-    Task --> Payment
-    Task --> Credit
-    Task --> File
-    Task --> ContentCheck
-
-    Community --> Account
-    Community --> File
-    Community --> ContentCheck
-
-    Review -->|"只读校验履约归属与终态"| Task
-    Review --> Credit
-    Review --> ContentCheck
-
-    Chat --> Account
-    Chat --> File
-
-    Account --> Payment
-    Account --> Credit
-    Account --> File
-    Account --> ContentCheck
-
-    Task -.->|"同事务事件: ContentReviewRequested"| Governance
-    Community -.->|"同事务事件: ContentReviewRequested"| Governance
-
-    Governance -->|"SPI 回调: ContentReviewHandler / ReportTargetHandler"| Task
-    Governance -->|"SPI 回调: ContentReviewHandler / ReportTargetHandler"| Community
-    Governance -->|"SPI 回调: ReportTargetHandler"| Chat
-    Governance -->|"SPI 回调: ReportTargetHandler"| Account
-    Governance --> Credit
-    Governance --> File
-
-    Task -.->|"提交后异步: NotificationRequested"| Notice
-    Community -.->|"提交后异步: NotificationRequested"| Notice
-    Governance -.->|"提交后异步: NotificationRequested"| Notice
-    Review -.->|"提交后异步: NotificationRequested"| Notice
-    Account -.->|"提交后异步: NotificationRequested"| Notice
-    Account -.->|"SessionRevoked 断开连接"| Notice
-    Account -.->|"SessionRevoked 断开连接"| Chat
-
-    Discovery -.->|"只读聚合"| Task
-    Discovery -.->|"只读聚合"| Community
-    Dashboard -.->|"只读统计"| Account
-    Dashboard -.->|"只读统计"| Task
-    Dashboard -.->|"只读统计"| Community
-    Dashboard -.->|"只读统计"| Governance
+flowchart TB
+    Query["只读查询 · discovery / dashboard"]
+    Biz["上层业务 · task / community"]
+    Gov["横切治理 · governance"]
+    Base["通用底座<br/>account · payment · credit · review<br/>chat · notification · file"]
+    Common["公共基础 · common / contentcheck"]
+    Query -.->|读取业务数据| Biz
+    Query -.->|统计待办| Gov
+    Query -.->|统计账号| Base
+    Biz <-->|送审与处置回调| Gov
+    Biz -->|调用业务能力| Base
+    Gov -->|处分与证据| Base
+    Base --> Common
+    Biz --> Common
 ```
+
+| 协作 | 调用方与接收方 | 边界 |
+| --- | --- | --- |
+| 业务能力 | 任务调用账号、支付、信用、文件与文本检查；社区调用账号、文件与文本检查；账号调用支付、信用、文件与文本检查；私聊调用账号与文件 | 各模块通过公开接口协作，各自写入所属表 |
+| 履约互评 | 评价向任务查询终态和双方身份，检查评语后调用信用记账 | 任务提供只读接口，评价与信用流水同事务写入 |
+| 事前审核 | 任务、社区向治理发出送审事件；治理通过审核接口回调对应模块 | 建单随送审提交，审批随业务状态迁移提交 |
+| 事后举报 | 治理向任务、社区、私聊或账号取得证据并回调处分；调用信用与文件能力 | 处分与扣分同事务，证据按举报授权读取 |
+| 通知与断连 | 任务、社区、治理、评价、账号向通知模块发出业务事件；账号向通知与私聊模块发出会话撤销事件 | 业务通知提交后异步写入；会话撤销按登录会话同步断连 |
+| 聚合查询 | 内容发现读取任务与社区；管理统计读取账号、任务、社区与治理 | 仅查询，各业务模块保留写入所有权 |
 
 全站严格遵守**两类核心协作边界**（另设会话撤销同步断连）：
 1. **强一致核心写动作**（状态迁移、托管资金冻结/结算/退款、信用加减分、事前待审工单生成、事后处分执行）：通过同事务同步 Service 调用、同事务 Spring 事件（`ContentReviewRequested`）或 SPI 同步接口回调（`ContentReviewHandler`、`ReportTargetHandler`）在同一个本地事务内完成。
 2. **主事务提交后旁路衍生动作**（站内通知写入与 SSE 推送、私聊 WebSocket 新消息与已读回执推送、旧文件异步删除）：通过 `@TransactionalEventListener(phase = AFTER_COMMIT)` 搭配有界 `@Async` 执行器执行。主事务回滚时事件自动作废，旁路异常不破坏已提交的业务结果。
-3. **会话撤销与同步断连**：Redis 会话撤销完成后（或账号禁用、改密踢出、忘密重置对应的数据库事务提交后），`SessionRevoked` 监听器在当前请求流程内**同步关闭**本机内存连接表中关联该会话的 SSE 与 WebSocket 连接（不持有数据库行锁；单连接关闭异常捕获记日志、不阻断主流程返回），保证登出与撤销接口返回时旧实时连接已经关闭。
+3. **会话撤销与同步断连**：Redis 会话撤销完成后（或账号禁用、改密踢出、忘密重置对应的数据库事务提交后），`SessionRevoked` 监听器在当前请求流程内**同步关闭**本机内存连接表中关联该会话的 SSE 与 WebSocket 连接（不持有数据库行锁；关闭前先从推送与信令路由中移除该连接，单连接关闭异常记录日志并继续处理其余连接）。接口返回时，该会话的旧连接均已失去实时收发资格。
 
 ## 4. 核心业务与模块解耦设计
 
@@ -181,12 +116,39 @@ flowchart TD
 - `payment` 对业务域仅暴露统一的托管接口：`freeze`（冻结）、`settle`（结算给接单者）、`refund`（退回发布者），维护 `payment_orders` 托管状态机（`FROZEN` → `SETTLED` / `REFUNDED`）。
 - 内部按支付渠道接口（`PaymentChannel`）采用策略模式隔离资金账务实现；1.0 唯一启用渠道为 `POINT`（基于 `point_accounts`、`point_check_ins` 与 `point_transactions` 维护可用与冻结余额非负约束及完整流水）。后续接入独立外部钱包服务时，仅需新增渠道策略实现并在网关或钱包边界对接，无需修改上层 `task` 业务流程。
 
+**一笔积分托管单的去向。** 托管单绑定任务。接单者更换和任务二次送审均沿用原单，最终接单者在履约完成时确定收款归属。
+
+```mermaid
+flowchart TB
+    Submit[积分任务首次正式提交] -->|余额足额| Hold["冻结 FROZEN<br/>发布者可用 → 冻结"]
+    Hold --- Carry["二次送审、换人续招<br/>维持原单冻结"]
+    Hold -->|确认、超时或裁决完成| Paid["结算 SETTLED<br/>发布者冻结 → 接单者可用"]
+    Hold -->|撤回、拒绝、取消或裁决退款| Back["退款 REFUNDED<br/>发布者冻结 → 本人可用"]
+    classDef pending fill:#fff3da,stroke:#9b783b,color:#483814
+    classDef settled fill:#e4f2ec,stroke:#507f68,color:#172f26
+    class Hold,Carry pending
+    class Paid settled
+```
+
 ### 4.2 任务纵向分层与双接单模式（`task`）
 
 - **纵向两层**：`tasks` 承载需求定义、品类（`ERRAND` / `AGENCY` / `TUTORING`）、接单模式（`DIRECT_ACCEPT` / `APPLICATION`）、招募状态与托管支付关联；`task_fulfillments` 承载每一次确定接单后的独立执行生命周期（凭证、驳回、退出、内嵌争议与结算归属）。任何时刻同一任务至多存在一条处于活跃执行期（`IN_PROGRESS` / `PENDING_CONFIRMATION` / `DISPUTED`）的履约记录（由数据库生成列唯一约束在存储层强制保证）。
 - **横向统一与双模式入口**：三类任务共用同一套状态机与表结构，仅在品类层施加少量可选字段校验策略（如跑腿代取建议填写 `deliveryLocation`）和默认 `matchingMode`。`DIRECT_ACCEPT` 锁定未过期 `OPEN` 任务后直接创建履约并进入 `IN_PROGRESS`；`APPLICATION` 在选定一条 `PENDING` 申请后同事务创建履约并进入 `IN_PROGRESS`。
 - **重发与冷静期**：取消或结束任务的“重发”统一按复制创建新任务处理（新编号保存 `source_task_id`）。接单者退出在 5 分钟冷静期内免扣信用分，超时退出扣 `-6` 分；发布者禁止单方面取消执行中的任务。
 - **内嵌争议（`task_disputes`）**：绑定单条 `task_fulfillments`，仅允许该次履约参与者发起，至多一条记录。发起后暂停待确认超时计时并锁定结算。双方可直接上传举证截图（不跨模块读取私聊库）。管理员一次性裁决四选一：`FAVOR_PROVIDER`、`PROVIDER_BREACH`、`REQUESTER_BREACH_SETTLED` 或 `REQUESTER_BREACH_REFUNDED`。
+
+**两种接单方式如何汇入同一次履约流程。** 抢单和选人都须在任务锁内复核招募状态与截止时间。只有确定接单者才创建履约，申请与履约分别留档。
+
+```mermaid
+flowchart TB
+    Direct[先到先得] --> Claim[已实名用户抢单]
+    Apply[申请挑人] --> Pending[已实名用户提交申请]
+    Pending --> Select[发布者选定待处理申请]
+    Claim --> Lock{锁定任务并复核}
+    Select --> Lock
+    Lock -->|已到期或已被接单| Deny[拒绝本次抢单或选人]
+    Lock -->|未到期且仍在招募| Create["创建履约，任务进入执行<br/>选人时同步更新入选及其余待处理申请"]
+```
 
 ### 4.3 内容检查与内容治理双通道解耦（`common.contentcheck` + `governance`）
 
@@ -197,6 +159,19 @@ flowchart TD
   2. 裁决处罚时同事务执行对应处分（帖子/回复设为 `HIDDEN`、招募中 `OPEN` 任务下架为 `CANCELLED` 并退款、账号禁用、私聊消息留档不删）。
   - 事后举报不干涉 `IN_PROGRESS` / `PENDING_CONFIRMATION` 履约状态，也不参与资金结算。
 - **隐私分级上下文查看**：工单列表零跨表直接读取 `governance` 自身快照；需要查看更多业务上下文时，公开或半公开对象（帖子、回复、任务、用户）由管理员经各业务模块受权详情接口查看（对 `ADMIN` 放行非公开状态），私聊消息仅依赖建单时固化的结构化上下文快照与图片授权读取入口。
+
+**事前审核与事后举报。** 两种入口采用不同的证据和决定。任务执行中的交付纠纷走任务域的履约争议流程。
+
+```mermaid
+flowchart TB
+    Edit[发帖、发任务或编辑] -->|文本命中待审| Ticket[待审工单与送审快照]
+    Ticket -->|管理员审批| Callback[回调帖子或任务]
+    Callback --> Pub[公开或拒绝发布]
+    Report[用户举报] -->|目标模块提取证据| Snapshot[举报与证据快照]
+    Snapshot -->|同一目标的待处理举报| Decision[治理裁决]
+    Decision --> Dismiss[驳回结案]
+    Decision --> Act[处分目标并统一扣分]
+```
 
 ### 4.4 信用与评价解耦（`credit` + `review`）
 
@@ -209,42 +184,85 @@ flowchart TD
 - **HTTP 写库 + WebSocket 实时推送**：所有消息发送（含图片上传）、标记已读与历史分页统一走 HTTP REST 接口，直接复用 Spring Security 鉴权、拉黑拦截、本地文件事务清理与公共错误契约。登录用户先调用认证 HTTP 接口换取短效一次性 Redis WS Ticket 建连；主事务提交后，异步向接收方在线 `WebSocketSession` 集合推送新消息与已读回执，同时支持不落库的在线状态判断与正在输入（typing）瞬态信令转发。断线重连后通过 HTTP 游标增量补拉对齐。
 - **站内通知与 SSE**：业务提交后发布 `NotificationRequested`，由 `notification` 异步独立事务写入 `notifications`，入库及已读变更随后推送至该用户关联登录会话的 `SseEmitter`（配单连接有界队列与 20 秒心跳）。登录会话退出、改密踢出、忘密重置或账号禁用时发布 `SessionRevoked`，`notification` 与 `chat` 在当前请求流程内同步关闭对应会话的 SSE 与 WebSocket 连接。
 
+```mermaid
+sequenceDiagram
+    participant Client as 客户端
+    participant Chat as 私聊
+    participant Notice as 站内通知
+    participant Account as 账号
+    Client->>Chat: 凭一次性票据建立 WebSocket
+    Client->>Notice: 建立通知 SSE
+    Chat-->>Client: WebSocket：新消息或已读回执
+    Notice-->>Client: SSE：新通知或已读变更
+    Client->>Account: 退出当前登录会话
+    Account->>Chat: 按 sid 关闭 WebSocket
+    Account->>Notice: 按 sid 关闭 SSE
+    Account-->>Client: 返回退出结果
+```
+
 ### 4.6 列表与公开主页查询边界（`task` + `discovery` + `review`）
 
 - 任务大厅与统一内容流在数据库查询层限定任务条件为 `status = 'OPEN' AND deadline > NOW()`，已接单、已结束或过期任务不进入可接大厅。
-- 用户公开主页查询返回该用户公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，严格排除登录邮箱 `email` 及非当前/已完成履约参与者的 `routeHint` 与履约凭证。
+- 用户公开主页查询返回该用户公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，公开视图省略登录邮箱、任务交付提示及履约凭证。任务详情按任务关系授权读取交付提示；履约详情按该次履约授权，退出者仍可查看本人该次凭证与历史。
 
 ## 5. 关键数据关系
 
+**账号、积分与信用。** 注册建立公开资料、积分账户和信用档案。签到与托管改变积分余额；履约表现与评价改变信用分。下图表示业务归属，各表以用户编号关联。
+
 ```mermaid
 erDiagram
-    users ||--o| user_profiles : "公开资料"
-    users ||--o{ campus_verifications : "实名认证"
-    users ||--|| point_accounts : "站内积分账户"
+    direction LR
+    users ||--|| user_profiles : "公开资料"
+    users ||--o{ campus_verifications : "实名申请"
+    users ||--|| point_accounts : "积分账户"
     point_accounts ||--o{ point_check_ins : "每日签到"
     point_accounts ||--o{ point_transactions : "积分流水"
     users ||--|| user_credits : "信用档案"
-    users ||--o{ credit_records : "信用流水"
+    user_credits ||--o{ credit_records : "信用流水"
+```
 
+**任务与单次履约。** 支付单随任务保留，凭证、争议与互评则随每次履约分别留存。历史中的招募事件只关联任务，履约事件同时关联当次履约。
+
+```mermaid
+erDiagram
+    direction LR
+    users ||--o{ tasks : "发布"
+    tasks ||--o| payment_orders : "积分托管"
+    tasks ||--o{ task_applications : "申请"
+    tasks ||--o{ task_fulfillments : "历次履约"
+    tasks ||--o{ task_histories : "任务事件"
+    task_fulfillments o|--o{ task_histories : "履约事件"
+    task_fulfillments ||--o{ completion_proofs : "历次交付"
+    task_fulfillments ||--o| task_disputes : "争议"
+    task_fulfillments ||--o{ reviews : "双方互评"
+```
+
+**社区与治理证据。** 待审工单标识送审对象和作者。举报另存证据快照，尚待处理时没有裁决，多条举报可共用一次结案决定。图中的帖子送审和举报关系通过对象类型与编号关联。
+
+```mermaid
+erDiagram
+    direction LR
     users ||--o{ posts : "发帖"
     posts ||--o{ replies : "回复"
-    users ||--o{ tasks : "发布任务"
-    tasks ||--o| payment_orders : "托管支付单"
-    tasks ||--o{ task_applications : "接单申请"
-    tasks ||--o{ task_fulfillments : "单次履约"
-    task_fulfillments ||--o{ completion_proofs : "履约凭证"
-    task_fulfillments ||--o| task_disputes : "内嵌争议"
-    task_fulfillments ||--o{ reviews : "履约互评"
-    task_fulfillments ||--o{ task_histories : "履约历史"
+    posts ||--o{ post_files : "帖子配图"
+    files ||--o{ post_files : "文件引用"
+    posts o|--o{ content_review_tickets : "帖子送审"
+    posts o|--o{ reports : "举报帖子"
+    moderation_decisions o|--o{ reports : "合并结案"
+```
 
-    content_review_tickets }o--|| users : "作者"
-    moderation_decisions ||--o{ reports : "合并结案"
+**私聊、通知与文件。** 每个双人会话各为双方保留一条已读水位。图片消息引用受控文件，站内通知按接收人保存。
 
-    conversations ||--|{ conversation_participants : "已读水位线"
-    conversations ||--o{ messages : "唯一消息"
-    users ||--o{ user_blocks : "拉黑关系"
-    users ||--o{ notifications : "站内通知"
-    users ||--o{ files : "上传文件"
+```mermaid
+erDiagram
+    direction LR
+    users ||--o{ conversation_participants : "本人水位"
+    conversations ||--|{ conversation_participants : "双方水位"
+    conversations ||--o{ messages : "会话消息"
+    files o|--o{ messages : "图片消息引用"
+    users ||--o{ files : "上传"
+    users ||--o{ notifications : "接收"
+    users ||--o{ user_blocks : "发起拉黑"
 ```
 
 关键数据库约束与物理不变量：
@@ -284,31 +302,25 @@ erDiagram
 
 ### 6.2 完成确认时序
 
+发布者确认与调度器超时确认复用同一完成逻辑。任务、履约、资金、信用和历史在同一事务内提交，通知在提交后独立入库。
+
 ```mermaid
 sequenceDiagram
-    actor User as "发布者"
-    participant API as "HTTP 入口"
-    participant Task as "任务与履约服务"
-    participant Pay as "支付托管服务"
-    participant Credit as "平台信用服务"
-    participant Event as "事件总线"
-    participant Notice as "站内通知与 SSE"
-    participant DB as "MySQL"
-
-    User->>API: "确认完成"
-    API->>Task: "当前身份与任务/履约编号"
-    Task->>DB: "开启事务并按序锁定任务与当前履约"
-    Task->>Task: "校验发布者与 PENDING_CONFIRMATION 状态"
-    Task->>DB: "条件更新履约与任务为 COMPLETED"
-    Task->>Pay: "按任务托管支付单执行结算 (POINTS)"
-    Pay->>DB: "锁支付单与双方积分账户并转入接单者余额"
-    Task->>Credit: "执行履约完成双向信用加分 (含每日频控)"
-    Credit->>DB: "锁双方信用行更新分数、档位并写流水"
-    Task->>DB: "追加履约流转历史"
-    Task->>Event: "发布 NotificationRequested"
-    Task-->>API: "事务提交成功"
-    API-->>User: "返回完成结果"
-    Event--)Notice: "AFTER_COMMIT 异步写入通知并 SSE 推送"
+    participant Task as 任务与履约
+    participant Pay as 积分托管
+    participant Credit as 平台信用
+    participant Notice as 站内通知
+    Task->>Task: 锁任务与履约，核验确认条件
+    Task->>Task: 待确认 → 任务与履约均完成
+    opt POINTS 报酬
+        Task->>Pay: 锁托管单与双方积分账户
+        Pay->>Pay: 扣发布者冻结额，给接单者入账
+    end
+    Task->>Credit: 锁双方信用档案
+    Credit->>Credit: 按每日履约频控加分并记账
+    Task->>Task: 追加历史、发布通知事件并提交
+    Task--)Notice: 提交后异步处理
+    Notice->>Notice: 独立事务入库，随后 SSE 推送
 ```
 
 ### 6.3 锁顺序与防死锁规则
