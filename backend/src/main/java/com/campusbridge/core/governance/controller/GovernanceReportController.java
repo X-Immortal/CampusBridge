@@ -6,9 +6,10 @@ import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.governance.dto.CreateReport;
 import com.campusbridge.core.governance.dto.MyReport;
 import com.campusbridge.core.governance.dto.ReportDecisionView;
-import com.campusbridge.core.governance.enums.ReportState;
+import com.campusbridge.core.governance.dto.query.ReportQuery;
 import com.campusbridge.core.governance.service.ReportDecisionService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -36,14 +37,14 @@ public class GovernanceReportController {
 
     @GetMapping
     public ApiResponse<PagedResult<MyReport>> mine(@AuthenticationPrincipal UserPrincipal viewer,
-            @RequestParam(required = false) ReportState status,
-            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(reports.mine(viewer.getUserId(), status, page, size));
+            @Valid @ModelAttribute ReportQuery query) {
+        return ApiResponse.success(reports.mine(viewer.getUserId(), query.getStatus(),
+                query.getPage(), query.getSize()));
     }
 
     @GetMapping("/{id}/decision")
     public ApiResponse<ReportDecisionView> result(@AuthenticationPrincipal UserPrincipal viewer,
-            @PathVariable long id) {
+            @PathVariable @Positive long id) {
         return ApiResponse.success(ReportDecisionView.from(reports.visibleDecision(id, viewer.getUserId())));
     }
 }

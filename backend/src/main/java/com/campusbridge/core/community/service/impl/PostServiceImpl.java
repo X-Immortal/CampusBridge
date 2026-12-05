@@ -45,9 +45,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class PostServiceImpl implements PostService {
-    private static final int DEFAULT_PAGE = 1;
-    private static final int DEFAULT_SIZE = 20;
-    private static final int MAX_SIZE = 100;
     private static final int MAX_ATTACHMENT_COUNT = 9;
 
     private final PostMapper postMapper;
@@ -69,13 +66,13 @@ public class PostServiceImpl implements PostService {
         if (files.size() > MAX_ATTACHMENT_COUNT) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "最多提交 9 张图片");
         }
-        var check = check(request.getTitle(), request.getContent());
+        var check = check(request.title(), request.content());
 
         Post post = new Post();
         post.setAuthorId(userId);
-        post.setCategory(request.getCategory());
-        post.setTitle(request.getTitle());
-        post.setContent(request.getContent());
+        post.setCategory(request.category());
+        post.setTitle(request.title());
+        post.setContent(request.content());
         post.setStatus(check.verdict() == ContentChecker.Verdict.REVIEW
                 ? PostStatus.PENDING_REVIEW : PostStatus.PUBLISHED);
         post.setReplyCount(0);
@@ -98,41 +95,35 @@ public class PostServiceImpl implements PostService {
 
     @Override
     public PagedResult<PostView> listPosts(
-            String keyword, PostCategory category, PostStatus status, Integer page, Integer size) {
-        int safePage = page == null || page < 1 ? DEFAULT_PAGE : page;
-        int safeSize = size == null || size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
-
-        Page<PostView> result = postMapper.selectWithFilters(new Page<>(safePage, safeSize), category, status, keyword);
-        return new PagedResult<>(result.getRecords(), safePage, safeSize, result.getTotal());
+            String keyword, PostCategory category, PostStatus status, int page, int size) {
+        Page<PostView> result = postMapper.selectWithFilters(new Page<>(page, size), category, status, keyword);
+        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
     }
 
     @Override
     public PagedResult<MyReplyPostView> listPostsRepliedByUser(
-            Long userId, String keyword, PostCategory category, PostStatus status, Integer page, Integer size) {
+            Long userId, String keyword, PostCategory category, PostStatus status, int page, int size) {
         if (userId == null) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
 
-        int safePage = page == null || page < 1 ? DEFAULT_PAGE : page;
-        int safeSize = size == null || size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
-
         Page<PostView> result = postMapper.selectRepliedByUser(
-                new Page<>(safePage, safeSize), userId, category, status, keyword);
+                new Page<>(page, size), userId, category, status, keyword);
         List<PostView> posts = result.getRecords();
         if (posts.isEmpty()) {
-            return new PagedResult<>(Collections.emptyList(), safePage, safeSize, result.getTotal());
+            return new PagedResult<>(Collections.emptyList(), page, size, result.getTotal());
         }
 
-        List<Long> postIds = posts.stream().map(PostView::getId).toList();
+        List<Long> postIds = posts.stream().map(PostView::id).toList();
         Map<Long, List<ReplyView>> repliesByPostId = replyMapper.selectByAuthorAndPostIds(userId, postIds)
                 .stream()
-                .collect(Collectors.groupingBy(ReplyView::getPostId));
+                .collect(Collectors.groupingBy(ReplyView::postId));
 
         List<MyReplyPostView> items = posts.stream()
                 .map(post -> {
-                    List<ReplyView> replies = repliesByPostId.getOrDefault(post.getId(), Collections.emptyList());
+                    List<ReplyView> replies = repliesByPostId.getOrDefault(post.id(), Collections.emptyList());
                     LocalDateTime lastReplyAt = replies.stream()
-                            .map(ReplyView::getCreatedAt)
+                            .map(ReplyView::createdAt)
                             .filter(value -> value != null)
                             .max(LocalDateTime::compareTo)
                             .orElse(null);
@@ -143,7 +134,7 @@ public class PostServiceImpl implements PostService {
                             (long) replies.size());
                 })
                 .toList();
-        return new PagedResult<>(items, safePage, safeSize, result.getTotal());
+        return new PagedResult<>(items, page, size, result.getTotal());
     }
 
     @Override
@@ -161,7 +152,7 @@ public class PostServiceImpl implements PostService {
 
     private PostDetailView detail(Long postId, Long currentUserId, boolean archive) {
         PostView post = postMapper.selectDetailById(postId);
-        if (post == null || !readable(post.getStatus(), post.getAuthorId(), currentUserId, archive)) {
+        if (post == null || !readable(post.status(), post.authorId(), currentUserId, archive)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         List<ReplyView> replies = replyMapper.selectByPostId(postId, 0, 50);
@@ -177,7 +168,7 @@ public class PostServiceImpl implements PostService {
         }
         return new PostDetailView(
                 post, replies, likedByCurrentUser, markedByCurrentUser,
-                post.getAcceptedReplyId(), postFileMapper.selectFileIds(postId).stream()
+                post.acceptedReplyId(), postFileMapper.selectFileIds(postId).stream()
                         .map(id -> fileService.view(id, imageUrl(postId, id))).toList());
     }
 
@@ -189,19 +180,13 @@ public class PostServiceImpl implements PostService {
                 && expectedStatus != PostStatus.REJECTED) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能编辑帖子");
         }
-        PostStatus next = request.getStatus();
-        if (next != null && (expectedStatus == PostStatus.REJECTED
-                || (next != PostStatus.PUBLISHED && next != PostStatus.CLOSED))) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "无效的帖子状态请求");
-        }
-        var check = check(request.getTitle(), request.getContent());
+        var check = check(request.title(), request.content());
+        PostStatus next = expectedStatus == PostStatus.REJECTED ? PostStatus.PUBLISHED : expectedStatus;
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
             next = PostStatus.PENDING_REVIEW;
-        } else if (next == null) {
-            next = expectedStatus == PostStatus.REJECTED ? PostStatus.PUBLISHED : expectedStatus;
         }
-        post.setTitle(request.getTitle());
-        post.setContent(request.getContent());
+        post.setTitle(request.title());
+        post.setContent(request.content());
         post.setStatus(next);
         post.setUpdatedAt(LocalDateTime.now());
 
@@ -210,6 +195,24 @@ public class PostServiceImpl implements PostService {
                     "Post status changed before update");
         }
         requestReview(post, check);
+        return postMapper.selectDetailById(postId);
+    }
+
+    @Override
+    public PostView closePost(Long userId, Long postId) {
+        return changeStatus(userId, postId, PostStatus.PUBLISHED, PostStatus.CLOSED);
+    }
+
+    @Override
+    public PostView reopenPost(Long userId, Long postId) {
+        return changeStatus(userId, postId, PostStatus.CLOSED, PostStatus.PUBLISHED);
+    }
+
+    private PostView changeStatus(long userId, long postId, PostStatus expected, PostStatus next) {
+        Post post = ownPost(userId, postId);
+        if (post.getStatus() != expected || postMapper.transition(postId, expected, next) != 1) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能切换帖子状态");
+        }
         return postMapper.selectDetailById(postId);
     }
 

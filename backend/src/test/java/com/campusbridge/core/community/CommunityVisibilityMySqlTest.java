@@ -72,28 +72,44 @@ class CommunityVisibilityMySqlTest {
     }
 
     @Test
+    void authorCanCloseAndReopenWithoutChangingThePostContent() {
+        var created = posts.createPost(owner, new CreatePostRequest(PostCategory.INQUIRY_HELP, "求助", "课程资料"));
+        long postId = created.id();
+
+        assertThatThrownBy(() -> posts.closePost(peer, postId)).isInstanceOf(BusinessException.class);
+        assertThat(posts.closePost(owner, postId).status()).isEqualTo(PostStatus.CLOSED);
+        assertThat(posts.getPostDetail(postId, null).post().content()).isEqualTo(created.content());
+        assertThatThrownBy(() -> posts.reopenPost(peer, postId)).isInstanceOf(BusinessException.class);
+
+        var reopened = posts.reopenPost(owner, postId);
+        assertThat(reopened.status()).isEqualTo(PostStatus.PUBLISHED);
+        assertThat(reopened.title()).isEqualTo(created.title());
+        assertThat(reopened.content()).isEqualTo(created.content());
+    }
+
+    @Test
     void reviewSnapshotPrecedesApprovalAndRejectedPostsCanBeResubmitted() {
         var pending = posts.createPost(owner, new CreatePostRequest(PostCategory.INQUIRY_HELP, "操作", "签到怎么办"));
-        assertThat(pending.getStatus()).isEqualTo(PostStatus.PENDING_REVIEW);
+        assertThat(pending.status()).isEqualTo(PostStatus.PENDING_REVIEW);
         assertThat(events.stream(ContentReviewRequested.class)).singleElement().satisfies(event -> {
-            assertThat(event.targetId()).isEqualTo(pending.getId());
+            assertThat(event.targetId()).isEqualTo(pending.id());
             assertThat(event.textSnapshot()).containsEntry("content", "签到怎么办");
         });
-        assertThatThrownBy(() -> posts.getPostDetail(pending.getId(), peer)).isInstanceOf(BusinessException.class);
-        assertThat(posts.getPostDetail(pending.getId(), admin).getPost().getStatus())
+        assertThatThrownBy(() -> posts.getPostDetail(pending.id(), peer)).isInstanceOf(BusinessException.class);
+        assertThat(posts.getPostDetail(pending.id(), admin).post().status())
                 .isEqualTo(PostStatus.PENDING_REVIEW);
-        long firstTicket = pendingTicket(pending.getId());
+        long firstTicket = pendingTicket(pending.id());
         assertThat(tickets.decide(firstTicket, admin, false, "需要修改").getStatus()).isEqualTo(TicketStatus.REJECTED);
-        var updated = posts.updatePost(owner, pending.getId(), new UpdatePostRequest("标题", "已按规则修改", null));
-        assertThat(updated.getStatus()).isEqualTo(PostStatus.PUBLISHED);
-        updated = posts.updatePost(owner, pending.getId(), new UpdatePostRequest("标题", "代取证相关讨论", null));
-        assertThat(updated.getStatus()).isEqualTo(PostStatus.PENDING_REVIEW);
-        long nextTicket = pendingTicket(pending.getId());
+        var updated = posts.updatePost(owner, pending.id(), new UpdatePostRequest("标题", "已按规则修改"));
+        assertThat(updated.status()).isEqualTo(PostStatus.PUBLISHED);
+        updated = posts.updatePost(owner, pending.id(), new UpdatePostRequest("标题", "代取证相关讨论"));
+        assertThat(updated.status()).isEqualTo(PostStatus.PENDING_REVIEW);
+        long nextTicket = pendingTicket(pending.id());
         assertThat(nextTicket).isNotEqualTo(firstTicket);
         assertThat(tickets.decide(nextTicket, admin, true, null).getStatus()).isEqualTo(TicketStatus.APPROVED);
-        posts.deletePost(owner, pending.getId());
-        assertThatThrownBy(() -> posts.getPostDetail(pending.getId(), owner)).isInstanceOf(BusinessException.class);
-        assertThat(posts.getAdminDetail(pending.getId(), admin).getPost().getStatus()).isEqualTo(PostStatus.DELETED);
+        posts.deletePost(owner, pending.id());
+        assertThatThrownBy(() -> posts.getPostDetail(pending.id(), owner)).isInstanceOf(BusinessException.class);
+        assertThat(posts.getAdminDetail(pending.id(), admin).post().status()).isEqualTo(PostStatus.DELETED);
     }
 
     private long pendingTicket(long postId) {
@@ -106,18 +122,18 @@ class CommunityVisibilityMySqlTest {
     @Test
     void reportsCaptureContentAndHidingTheAcceptedReplyUpdatesPostCounters() {
         var post = posts.createPost(owner, new CreatePostRequest(PostCategory.INQUIRY_HELP, "求助", "课程资料"));
-        long postId = post.getId();
+        long postId = post.id();
         assertThatThrownBy(() -> replies.createReply(peer, postId, new CreateReplyRequest(null, "加我")))
                 .isInstanceOf(BusinessException.class);
         var reply = replies.createReply(peer, postId, new CreateReplyRequest(null, "图书馆有参考书"));
-        interactions.acceptReply(owner, postId, reply.getId());
-        assertThat(replyReport.snapshot(reply.getId(), owner).content()).containsEntry("content", "图书馆有参考书");
-        replyReport.punish(reply.getId(), admin, "违规");
-        assertThat(posts.getPostDetail(postId, owner).getPost().getAcceptedReplyId()).isNull();
-        assertThat(posts.getPostDetail(postId, owner).getPost().getReplyCount()).isZero();
+        interactions.acceptReply(owner, postId, reply.id());
+        assertThat(replyReport.snapshot(reply.id(), owner).content()).containsEntry("content", "图书馆有参考书");
+        replyReport.punish(reply.id(), admin, "违规");
+        assertThat(posts.getPostDetail(postId, owner).post().acceptedReplyId()).isNull();
+        assertThat(posts.getPostDetail(postId, owner).post().replyCount()).isZero();
         assertThat(postReport.snapshot(postId, peer).content()).containsEntry("title", "求助");
         postReport.punish(postId, admin, "违规");
         assertThatThrownBy(() -> posts.getPostDetail(postId, peer)).isInstanceOf(BusinessException.class);
-        assertThat(posts.getPostDetail(postId, owner).getPost().getStatus()).isEqualTo(PostStatus.HIDDEN);
+        assertThat(posts.getPostDetail(postId, owner).post().status()).isEqualTo(PostStatus.HIDDEN);
     }
 }

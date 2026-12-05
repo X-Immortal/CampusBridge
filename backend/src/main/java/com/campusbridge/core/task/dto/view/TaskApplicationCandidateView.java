@@ -1,29 +1,27 @@
 package com.campusbridge.core.task.dto.view;
 
 import com.campusbridge.core.task.enums.ApplicationStatus;
-import lombok.AllArgsConstructor;
 import com.campusbridge.core.review.dto.view.ReviewSummary;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class TaskApplicationCandidateView {
-    private Long applicationId;
-    private Long applicantId;
-    private String nickname;
-    private String avatarUrl;
-    private String bio;
-    private String campus;
-    private String college;
-    private Boolean verified;
-    private String creditLevel;
-    private Integer creditScore;
-    private ReviewSummary reviewSummary;
-    private String message;
-    private ApplicationStatus status;
-    private LocalDateTime createdAt;
+public record TaskApplicationCandidateView(
+        Long applicationId,
+        Long applicantId,
+        String nickname,
+        String avatarUrl,
+        String bio,
+        String campus,
+        String college,
+        Boolean verified,
+        String creditLevel,
+        Integer creditScore,
+        ReviewSummary reviewSummary,
+        String message,
+        ApplicationStatus status,
+        LocalDateTime createdAt) {
+    public TaskApplicationCandidateView withReputation(boolean verified, ReviewSummary summary) {
+        return new TaskApplicationCandidateView(applicationId, applicantId, nickname, avatarUrl, bio, campus, college,
+                verified, creditLevel, creditScore, summary, message, status, createdAt);
+    }
 }

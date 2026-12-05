@@ -24,7 +24,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Objects;
 
 import com.campusbridge.core.account.dto.view.VerificationDetail;
@@ -48,10 +47,7 @@ public class VerificationServiceImpl implements VerificationService {
     @Override
     @Transactional
     public VerificationSubmissionView submitImage(
-            Long userId, CreateVerificationRequest request, List<MultipartFile> files) {
-        if (userId == null || request == null || files == null || files.size() != 1) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "Submit exactly one verification image");
-        }
+            Long userId, CreateVerificationRequest request, MultipartFile file) {
         if (userMapper.selectByIdForUpdate(userId) == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
@@ -62,13 +58,13 @@ public class VerificationServiceImpl implements VerificationService {
         }
         CampusVerification entity = new CampusVerification();
         entity.setUserId(userId);
-        entity.setRealNameCipher(cipher.encrypt(request.realName));
-        entity.setStudentNumberCipher(cipher.encrypt(request.studentNumber));
-        entity.setStudentNumberHash(cipher.index(request.studentNumber));
-        entity.setSchool(request.school);
-        entity.setDepartment(request.department);
+        entity.setRealNameCipher(cipher.encrypt(request.realName()));
+        entity.setStudentNumberCipher(cipher.encrypt(request.studentNumber()));
+        entity.setStudentNumberHash(cipher.index(request.studentNumber()));
+        entity.setSchool(request.school());
+        entity.setDepartment(request.department());
         entity.setStatus(VerificationStatus.PENDING);
-        entity.setEvidenceFileId(fileService.save(userId, FilePurpose.VERIFICATION, files.get(0)).getId());
+        entity.setEvidenceFileId(fileService.save(userId, FilePurpose.VERIFICATION, file).getId());
         if (campusVerificationMapper.insert(entity) != 1) {
             throw new BusinessException(ErrorCode.VERIFICATION_SAVE_FAILED);
         }
@@ -121,13 +117,11 @@ public class VerificationServiceImpl implements VerificationService {
 
     @Override
     public PagedResult<VerificationDetail> listPending(int page, int size) {
-        int safePage = Math.max(1, page);
-        int safeSize = Math.max(1, Math.min(size, 100));
-        var result = campusVerificationMapper.selectPage(new Page<>(safePage, safeSize),
+        var result = campusVerificationMapper.selectPage(new Page<>(page, size),
                 Wrappers.<CampusVerification>lambdaQuery().eq(CampusVerification::getStatus, VerificationStatus.PENDING)
                         .orderByDesc(CampusVerification::getCreatedAt, CampusVerification::getId));
         return new PagedResult<>(result.getRecords().stream().map(this::detail).toList(),
-                safePage, safeSize, result.getTotal());
+                page, size, result.getTotal());
     }
 
     private VerificationDetail detail(CampusVerification row) {
@@ -159,9 +153,6 @@ public class VerificationServiceImpl implements VerificationService {
             entity.setRejectReason(null);
         } else {
             entity.setStatus(VerificationStatus.REJECTED);
-            if (rejectReason == null || rejectReason.isBlank() || rejectReason.length() > 200) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST, "请输入至多 200 字的驳回原因");
-            }
             entity.setRejectReason(rejectReason);
         }
 

@@ -35,19 +35,18 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 
     @Override
     public DashboardSummary getSummary() {
-        DashboardSummary summary = new DashboardSummary();
-        summary.setUserTotal(safeCount(adminDashboardMapper.countAllUsers()));
-        summary.setVerifiedUserTotal(safeCount(adminDashboardMapper.countVerifiedUsers()));
-        summary.setTaskTotal(safeCount(adminDashboardMapper.countAllTasks()));
-        summary.setActiveTaskTotal(safeCount(adminDashboardMapper.countActiveTasks()));
-        summary.setCompletedTaskTotal(safeCount(adminDashboardMapper.countCompletedTasks()));
-        summary.setPostTotal(safeCount(adminDashboardMapper.countAllPosts()));
-        summary.setPendingVerificationTotal(safeCount(adminDashboardMapper.countPendingVerifications()));
-        summary.setPendingReportTotal(safeCount(adminDashboardMapper.countPendingReports()));
-        summary.setPendingContentReviewTotal(safeCount(adminDashboardMapper.countPendingContentReviews()));
-        summary.setDisputedTaskTotal(safeCount(adminDashboardMapper.countDisputedTasks()));
-        summary.setUpdatedAt(LocalDateTime.now());
-        return summary;
+        return new DashboardSummary(
+                safeCount(adminDashboardMapper.countAllUsers()),
+                safeCount(adminDashboardMapper.countVerifiedUsers()),
+                safeCount(adminDashboardMapper.countAllTasks()),
+                safeCount(adminDashboardMapper.countActiveTasks()),
+                safeCount(adminDashboardMapper.countCompletedTasks()),
+                safeCount(adminDashboardMapper.countAllPosts()),
+                safeCount(adminDashboardMapper.countPendingVerifications()),
+                safeCount(adminDashboardMapper.countPendingReports()),
+                safeCount(adminDashboardMapper.countPendingContentReviews()),
+                safeCount(adminDashboardMapper.countDisputedTasks()),
+                LocalDateTime.now());
     }
 
     @Override
@@ -136,14 +135,14 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     private Map<LocalDate, Long> aggregateByDay(List<DailyCount> rows) {
         Map<LocalDate, Long> result = new HashMap<>();
         for (DailyCount row : rows) {
-            result.put(row.getDay(), row.getCount());
+            result.put(row.day(), row.count());
         }
         return result;
     }
 
     private List<DashboardDistributionItem> toDistribution(List<CategoryCount> rows) {
         return rows.stream()
-                .map(row -> new DashboardDistributionItem(row.getCategory(), row.getCount()))
+                .map(row -> new DashboardDistributionItem(row.category(), row.count()))
                 .toList();
     }
 }

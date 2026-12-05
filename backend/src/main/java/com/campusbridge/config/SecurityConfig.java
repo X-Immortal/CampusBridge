@@ -89,7 +89,8 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.GET,
                             "/api/v1/posts/replied",
                             "/api/v1/posts/marked",
-                            "/api/v1/users/me/profile"
+                            "/api/v1/users/me/profile",
+                            "/api/v1/users/me/tasks"
                     ).authenticated();
                     auth.requestMatchers(HttpMethod.GET,
                             "/api/v1/tasks",

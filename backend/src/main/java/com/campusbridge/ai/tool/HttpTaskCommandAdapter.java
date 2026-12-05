@@ -4,6 +4,7 @@ import com.campusbridge.ai.config.AiProperties;
 import com.campusbridge.ai.domain.DraftField;
 import com.campusbridge.ai.domain.TaskDraft;
 import com.campusbridge.ai.policy.ConstraintEvaluators;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,10 +22,8 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -85,7 +84,7 @@ public class HttpTaskCommandAdapter implements TaskCommandPort, ApplicationListe
         if (authorizationHeader == null || authorizationHeader.isBlank()) {
             throw new IllegalStateException("缺少用户认证凭据，无法调用业务建单接口");
         }
-        Map<String, Object> body = buildCreateTaskPayload(draft);
+        CreateTaskPayload body = buildCreateTaskPayload(draft);
         String url = resolveBaseUrl() + "/api/v1/tasks";
         try {
             RestClient.RequestBodySpec requestSpec = restClient.post()
@@ -112,24 +111,22 @@ public class HttpTaskCommandAdapter implements TaskCommandPort, ApplicationListe
         }
     }
 
-    Map<String, Object> buildCreateTaskPayload(TaskDraft draft) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("category", categoryOf(draft.text(DraftField.CATEGORY)));
-        payload.put("title", draft.text(DraftField.TITLE));
-        payload.put("description", description(draft));
-        payload.put("campus", valueOr(draft.text(DraftField.CAMPUS), DEFAULT_CAMPUS));
-        payload.put("location", draft.text(DraftField.LOCATION));
-        payload.put("deliveryLocation", draft.text(DraftField.DELIVERY_LOCATION));
-        LocalDateTime deadline = draft.dateTime(DraftField.DEADLINE);
-        payload.put("deadline", deadline == null ? null : deadline.toString());
-        String rewardType = rewardTypeOf(draft.text(DraftField.REWARD_TYPE));
-        payload.put("matchingMode", "APPLICATION");
-        payload.put("rewardType", rewardType);
-        payload.put("rewardDescription", draft.text(DraftField.REWARD_DESCRIPTION));
-        payload.put("rewardAmount", "POINTS".equals(rewardType) ? draft.integer(DraftField.REWARD_AMOUNT) : null);
-        payload.put("completionStandard", draft.text(DraftField.COMPLETION_STANDARD));
-        payload.put("requiresProof", flagOr(draft.flag(DraftField.REQUIRES_PROOF), true));
-        return payload;
+    private CreateTaskPayload buildCreateTaskPayload(TaskDraft draft) {
+        String reward = rewardTypeOf(draft.text(DraftField.REWARD_TYPE));
+        return new CreateTaskPayload(categoryOf(draft.text(DraftField.CATEGORY)), "APPLICATION",
+                draft.text(DraftField.TITLE), description(draft),
+                valueOr(draft.text(DraftField.CAMPUS), DEFAULT_CAMPUS), draft.text(DraftField.LOCATION),
+                draft.text(DraftField.DELIVERY_LOCATION),
+                draft.dateTime(DraftField.DEADLINE), reward, draft.text(DraftField.REWARD_DESCRIPTION),
+                draft.text(DraftField.COMPLETION_STANDARD), flagOr(draft.flag(DraftField.REQUIRES_PROOF), true),
+                "POINTS".equals(reward) ? draft.integer(DraftField.REWARD_AMOUNT) : null);
+    }
+
+    private record CreateTaskPayload(
+            String category, String matchingMode, String title, String description, String campus, String location,
+            String deliveryLocation, @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDateTime deadline,
+            String rewardType, String rewardDescription, String completionStandard, Boolean requiresProof,
+            Integer rewardAmount) {
     }
 
     String description(TaskDraft draft) {

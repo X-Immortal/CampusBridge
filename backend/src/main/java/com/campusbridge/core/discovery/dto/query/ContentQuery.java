@@ -1,25 +1,16 @@
 package com.campusbridge.core.discovery.dto.query;
 
-import com.campusbridge.core.task.enums.RewardType;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import com.campusbridge.core.common.PageQuery;
+import com.campusbridge.core.common.enums.ContentItemType;
+import com.campusbridge.core.discovery.enums.ContentSort;
+import java.util.Set;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class ContentQuery {
-    private boolean includePosts;
-    private boolean includeTasks;
+@Getter
+@Setter
+public class ContentQuery extends PageQuery {
     private String keyword;
-    private String categoryCode;
-    private String campus;
-    private String locationKeyword;
-    private String status;
-    private RewardType rewardType;
-    private boolean orderByDeadline;
-    private long offset;
-    private int limit;
+    private Set<ContentItemType> itemTypes;
+    private ContentSort sortBy = ContentSort.CREATED_AT;
 }

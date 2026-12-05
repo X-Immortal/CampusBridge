@@ -20,10 +20,6 @@ public final class GuestTaskMasker {
         if (task == null || !isAnonymous(currentUserId)) {
             return task;
         }
-        task.setProviderId(null);
-        task.setProviderReputation(null);
-        task.setProviderName(null);
-        task.setRouteHint(null);
-        return task;
+        return task.forGuest();
     }
 }

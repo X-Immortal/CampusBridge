@@ -305,15 +305,12 @@ class AuthenticationFlowIntegrationTest {
         long second = register(UUID.randomUUID() + "@example.test");
         long admin = register(UUID.randomUUID() + "@example.test");
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", admin);
-        var req = new CreateVerificationRequest();
-        req.setRealName("测试同学");
-        req.setStudentNumber(number);
-        req.setSchool("演示学校");
+        var req = new CreateVerificationRequest("测试同学", number, "演示学校", null);
         byte[] png = Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
-        var image = new MockMultipartFile("files", "card.png", "image/png", png);
-        long firstRow = verification.submitImage(first, req, List.of(image)).id();
-        long secondRow = verification.submitImage(second, req, List.of(image)).id();
+        var image = new MockMultipartFile("file", "card.png", "image/png", png);
+        long firstRow = verification.submitImage(first, req, image).id();
+        long secondRow = verification.submitImage(second, req, image).id();
         assertThat(jdbc.queryForObject("SELECT student_number_cipher FROM campus_verifications WHERE id=?",
                 String.class, firstRow)).doesNotContain(number);
         var pool = Executors.newFixedThreadPool(2);

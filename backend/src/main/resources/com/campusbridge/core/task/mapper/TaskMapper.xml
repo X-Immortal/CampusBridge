@@ -3,9 +3,11 @@
 <mapper namespace="com.campusbridge.core.task.mapper.TaskMapper">
 
   <sql id="listColumns">
-    t.id, t.requester_id, t.source_task_id, t.current_fulfillment_id, t.title, t.description, t.category, t.campus, t.location,
-    t.delivery_location, t.deadline, t.reward_type, t.reward_amount, t.reward_description,
-    t.completion_standard, t.requires_proof, t.matching_mode, t.status, t.created_at, t.updated_at
+    t.id, t.requester_id, f.provider_id, t.current_fulfillment_id, t.source_task_id,
+    NULL AS requester_reputation, NULL AS provider_reputation, req.nickname AS requester_name,
+    prov.nickname AS provider_name,
+    t.category, t.matching_mode, t.title, t.description, t.campus, t.location, t.delivery_location,
+    t.deadline, t.reward_type, t.reward_description, t.reward_amount, t.completion_standard, t.requires_proof
   </sql>
 
   <sql id="detailFrom">
@@ -22,13 +24,12 @@
   </sql>
 
   <select id="selectVisibleDetail" resultType="com.campusbridge.core.task.dto.view.TaskView">
-    SELECT <include refid="listColumns"/>, req.nickname AS requester_name,
-      f.provider_id, prov.nickname AS provider_name,
+    SELECT <include refid="listColumns"/>,
       CASE WHEN t.requester_id = #{viewer}
         OR (f.provider_id = #{viewer} AND f.status IN
             ('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED'))
         OR <include refid="viewerHandlesDispute"><property name="fulfillment" value="f"/></include>
-        THEN t.route_hint END AS route_hint
+        THEN t.route_hint END AS route_hint, t.status, t.created_at, t.updated_at
     <include refid="detailFrom"/>
     WHERE t.id = #{id} AND (
       t.status IN ('OPEN','IN_PROGRESS','COMPLETED') OR t.requester_id = #{viewer}
@@ -44,25 +45,7 @@
     t.status = 'OPEN' AND t.deadline &gt; CURRENT_TIMESTAMP
   </sql>
 
-  <select id="selectWithFilters" resultType="com.campusbridge.core.task.dto.view.TaskView">
-    SELECT <include refid="listColumns"/>, req.nickname AS requester_name,
-      f.provider_id, prov.nickname AS provider_name
-    FROM tasks t
-    LEFT JOIN user_profiles req ON req.user_id = t.requester_id
-    LEFT JOIN task_fulfillments f ON f.id = t.current_fulfillment_id AND f.task_id = t.id
-    LEFT JOIN user_profiles prov ON prov.user_id = f.provider_id
-    <where>
-      <choose>
-        <when test="query.workspaceUserId != null">
-          AND (t.requester_id = #{query.workspaceUserId}
-            OR (t.status IN ('OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED') AND EXISTS
-              (SELECT 1 FROM task_fulfillments past
-               WHERE past.task_id = t.id AND past.provider_id = #{query.workspaceUserId})))
-        </when>
-        <otherwise>
-          AND <include refid="recruiting"/>
-        </otherwise>
-      </choose>
+  <sql id="queryFilters">
       <if test="query.keyword != null and query.keyword != ''">
         AND (t.title LIKE CONCAT('%', #{query.keyword}, '%') OR t.description LIKE CONCAT('%', #{query.keyword}, '%'))
       </if>
@@ -72,19 +55,15 @@
       <if test="query.campus != null and query.campus != ''">
         AND t.campus = #{query.campus}
       </if>
-      <if test="query.status != null">
-        AND t.status = #{query.status}
-      </if>
       <if test="query.rewardType != null">
         AND t.reward_type = #{query.rewardType}
       </if>
       <if test="query.requiresProof != null">
         AND t.requires_proof = #{query.requiresProof}
       </if>
-      <if test="query.excludeExpired == true">
-        AND t.deadline &gt; NOW()
-      </if>
-    </where>
+  </sql>
+
+  <sql id="queryOrder">
     <choose>
       <when test="query.sortBy != null and query.sortBy.name() == 'DEADLINE_ASC'">
         ORDER BY t.deadline ASC, t.id DESC
@@ -92,17 +71,34 @@
       <when test="query.sortBy != null and query.sortBy.name() == 'DEADLINE_DESC'">
         ORDER BY t.deadline DESC, t.id DESC
       </when>
-      <when test="query.sortBy != null and query.sortBy.name() == 'CREATED_AT_DESC'">
-        ORDER BY t.created_at DESC, t.id DESC
-      </when>
       <otherwise>
         ORDER BY t.created_at DESC, t.id DESC
       </otherwise>
     </choose>
+  </sql>
+
+  <select id="selectRecruiting" resultType="com.campusbridge.core.task.dto.view.TaskView">
+    SELECT <include refid="listColumns"/>, NULL AS route_hint, t.status, t.created_at, t.updated_at
+    <include refid="detailFrom"/>
+    WHERE <include refid="recruiting"/>
+    <include refid="queryFilters"/>
+    <include refid="queryOrder"/>
+  </select>
+
+  <select id="selectWorkspace" resultType="com.campusbridge.core.task.dto.view.TaskView">
+    SELECT <include refid="listColumns"/>, NULL AS route_hint, t.status, t.created_at, t.updated_at
+    <include refid="detailFrom"/>
+    WHERE (t.requester_id = #{viewer}
+      OR (t.status IN ('OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED') AND EXISTS
+        (SELECT 1 FROM task_fulfillments past WHERE past.task_id = t.id AND past.provider_id = #{viewer})))
+    <if test="query.status != null">AND t.status = #{query.status}</if>
+    <include refid="queryFilters"/>
+    <include refid="queryOrder"/>
   </select>
 
   <select id="selectRecommendedTasks" resultType="com.campusbridge.core.task.dto.view.TaskView">
-    SELECT <include refid="listColumns"/> FROM tasks t
+    SELECT <include refid="listColumns"/>, NULL AS route_hint, t.status, t.created_at, t.updated_at
+    <include refid="detailFrom"/>
     WHERE <include refid="recruiting"/> AND t.status = #{status}
     ORDER BY t.created_at DESC, t.id DESC
     LIMIT #{size}

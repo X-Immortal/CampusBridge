@@ -74,7 +74,7 @@ class AccountFileApiIntegrationTest {
         });
         mvc.perform(multipart("/api/v1/verifications")
                         .file(new MockMultipartFile("data", "", "application/json", DATA.getBytes()))
-                        .file(new MockMultipartFile("files", "card.png", "image/png", new byte[]{1})))
+                        .file(new MockMultipartFile("file", "card.png", "image/png", new byte[]{1})))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.data.id").value(10))
                 .andExpect(jsonPath("$.data.status").value("PENDING"));

@@ -15,9 +15,7 @@ public class PublicTaskSummaryService {
 
     @Transactional(readOnly = true)
     public PagedResult<PublicTaskSummary> list(long requesterId, int page, int size) {
-        int safePage = Math.max(1, page);
-        int safeSize = Math.max(1, Math.min(100, size));
-        var rows = tasks.list(new Page<>(safePage, safeSize), requesterId);
-        return new PagedResult<>(rows.getRecords(), safePage, safeSize, rows.getTotal());
+        var rows = tasks.list(new Page<>(page, size), requesterId);
+        return new PagedResult<>(rows.getRecords(), page, size, rows.getTotal());
     }
 }

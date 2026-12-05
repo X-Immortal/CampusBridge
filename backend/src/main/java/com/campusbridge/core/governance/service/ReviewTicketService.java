@@ -81,9 +81,6 @@ public class ReviewTicketService {
         if (approve) {
             handler.approve(ticket.getTargetId(), admin);
         } else {
-            if (reason == null || reason.isBlank() || reason.length() > 300) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST, "驳回原因须为 1 至 300 字");
-            }
             handler.reject(ticket.getTargetId(), admin, reason);
         }
         TicketStatus result = approve ? TicketStatus.APPROVED : TicketStatus.REJECTED;
@@ -106,12 +103,10 @@ public class ReviewTicketService {
     }
 
     public PagedResult<ReviewTicket> list(TicketStatus status, ContentTarget type, int page, int size) {
-        int current = Math.max(1, page);
-        int limit = Math.max(1, Math.min(size, 100));
-        var rows = tickets.selectPage(new Page<>(current, limit), Wrappers.<ReviewTicket>lambdaQuery()
+        var rows = tickets.selectPage(new Page<>(page, size), Wrappers.<ReviewTicket>lambdaQuery()
                 .eq(status != null, ReviewTicket::getStatus, status).eq(type != null, ReviewTicket::getTargetType, type)
                 .orderByDesc(ReviewTicket::getCreatedAt, ReviewTicket::getId));
-        return new PagedResult<>(rows.getRecords(), current, limit, rows.getTotal());
+        return new PagedResult<>(rows.getRecords(), page, size, rows.getTotal());
     }
 
     public FileContent image(long ticketId, long fileId) {

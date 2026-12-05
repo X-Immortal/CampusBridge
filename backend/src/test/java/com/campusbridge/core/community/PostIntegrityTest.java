@@ -33,6 +33,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -67,21 +68,17 @@ class PostIntegrityTest {
     @Test
     void editingCannotBypassPublishModeration() {
         when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
-        UpdatePostRequest request = new UpdatePostRequest("Updated title", "Updated content", null);
-        request.setContent("代考");
+        UpdatePostRequest request = new UpdatePostRequest("Updated title", "代考");
         assertThatThrownBy(() -> service.updatePost(1L, 10L, request)).isInstanceOf(BusinessException.class);
         verify(posts, never()).updateContent(any(), any());
     }
 
     @Test
-    void authorCannotPublishModeratedPostOrSetReportStatus() {
-        when(posts.lock(10L)).thenReturn(post(PostStatus.HIDDEN), post(PostStatus.PUBLISHED));
-        UpdatePostRequest request = new UpdatePostRequest("Updated title", "Updated content", null);
-        request.setStatus(PostStatus.PUBLISHED);
-        assertThatThrownBy(() -> service.updatePost(1L, 10L, request)).isInstanceOf(BusinessException.class);
-        request.setStatus(PostStatus.HIDDEN);
-        assertThatThrownBy(() -> service.updatePost(1L, 10L, request)).isInstanceOf(BusinessException.class);
-        verify(posts, never()).updateContent(any(), any());
+    void statusCommandsRejectModeratedPosts() {
+        when(posts.lock(10L)).thenReturn(post(PostStatus.HIDDEN), post(PostStatus.PENDING_REVIEW));
+        assertThatThrownBy(() -> service.reopenPost(1L, 10L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.closePost(1L, 10L)).isInstanceOf(BusinessException.class);
+        verify(posts, never()).transition(anyLong(), any(), any());
     }
 
     @Test
@@ -94,7 +91,7 @@ class PostIntegrityTest {
     @Test
     void ownerCanReadHiddenPost() {
         when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN)));
-        assertThat(service.getPostDetail(10L, 1L).getPost().getId()).isEqualTo(10L);
+        assertThat(service.getPostDetail(10L, 1L).post().id()).isEqualTo(10L);
     }
 
     @Test
@@ -136,8 +133,7 @@ class PostIntegrityTest {
         when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED), post(PostStatus.CLOSED));
         when(replies.insert(any(Reply.class))).thenReturn(1);
         when(posts.incrementReplyCount(10L)).thenReturn(1);
-        CreateReplyRequest request = new CreateReplyRequest();
-        request.setContent("Reply");
+        var request = new CreateReplyRequest(null, "Reply");
         replyService.createReply(2L, 10L, request);
         verify(posts).incrementReplyCount(10L);
         verify(posts, never()).updateById(any(Post.class));
@@ -175,10 +171,6 @@ class PostIntegrityTest {
     }
 
     private CreatePostRequest request() {
-        CreatePostRequest request = new CreatePostRequest();
-        request.setCategory(PostCategory.INQUIRY_HELP);
-        request.setTitle("Question");
-        request.setContent("Details");
-        return request;
+        return new CreatePostRequest(PostCategory.INQUIRY_HELP, "Question", "Details");
     }
 }

@@ -1,10 +1,11 @@
 package com.campusbridge.core.common;
 
 import com.campusbridge.core.task.service.GuestTaskMasker;
-import com.campusbridge.core.governance.dto.ResolveReports;
 import com.campusbridge.core.community.dto.view.AcceptedReplyView;
 import com.campusbridge.core.chat.dto.view.ConversationView;
 import com.campusbridge.core.community.dto.view.PostView;
+import com.campusbridge.core.community.entity.Post;
+import com.campusbridge.core.community.entity.Reply;
 import com.campusbridge.core.community.dto.view.ReplyView;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.entity.Task;
@@ -43,50 +44,46 @@ class ViewSerializationTest {
         entity.setCurrentFulfillmentId(2L);
         entity.setRouteHint("Internal route");
         TaskView view = TaskView.from(entity);
-        view.setProviderId(3L);
-        view.setProviderName("Provider");
+        TaskView guestView = GuestTaskMasker.maskForGuest(view, null);
 
-        GuestTaskMasker.maskForGuest(view, null);
-
-        assertThat(view.getProviderId()).isNull();
-        assertThat(view.getProviderName()).isNull();
-        assertThat(view.getRouteHint()).isNull();
+        assertThat(guestView.currentFulfillmentId()).isEqualTo(2L);
+        assertThat(guestView.routeHint()).isNull();
+        assertThat(view.routeHint()).isEqualTo("Internal route");
         assertThat(entity.getCurrentFulfillmentId()).isEqualTo(2L);
         assertThat(entity.getRouteHint()).isEqualTo("Internal route");
     }
 
     @Test
     void enumsKeepStableJsonCodes() throws Exception {
-        TaskView task = new TaskView();
+        var task = new Task();
         task.setStatus(TaskStatus.OPEN);
         task.setCategory(TaskCategory.ERRAND);
-        JsonNode node = json.valueToTree(task);
+        JsonNode node = json.valueToTree(TaskView.from(task));
         assertThat(node.get("status").asText()).isEqualTo("OPEN");
         assertThat(node.get("category").asText()).isEqualTo("ERRAND");
         assertThat(ErrorCode.INVALID_REQUEST.getCode()).isEqualTo("INVALID_REQUEST");
-        assertThat(json.readValue("{\"action\":\"DISMISSED\"}", ResolveReports.class).action())
-                .isEqualTo(DecisionAction.DISMISSED);
+        assertThat(json.readValue("\"DISMISSED\"", DecisionAction.class)).isEqualTo(DecisionAction.DISMISSED);
     }
 
     private static Stream<Arguments> existingResponseFields() {
         return Stream.of(
                 Arguments.of(new AcceptedReplyView(1L, 2L), List.of(
                         "postId", "acceptedReplyId")),
-                Arguments.of(new TaskView(), List.of(
+                Arguments.of(TaskView.from(new Task()), List.of(
                         "id", "requesterId", "providerId", "requesterName", "providerName", "category",
                         "matchingMode", "title", "description", "campus", "location", "deliveryLocation",
                         "deadline", "rewardType",
                         "rewardDescription", "rewardAmount", "completionStandard", "requiresProof",
                         "sourceTaskId", "currentFulfillmentId", "routeHint",
                         "requesterReputation", "providerReputation", "status", "createdAt", "updatedAt")),
-                Arguments.of(new PostView(), List.of(
+                Arguments.of(PostView.from(new Post()), List.of(
                         "id", "authorId", "authorName", "category", "title", "content", "status", "replyCount",
                         "likeCount", "markCount", "acceptedReplyId", "createdAt", "updatedAt")),
-                Arguments.of(new ReplyView(), List.of(
+                Arguments.of(ReplyView.from(new Reply()), List.of(
                         "id", "postId", "authorId", "parentReplyId", "content", "status", "likeCount", "createdAt",
                         "authorName")),
-                Arguments.of(new ConversationView(), List.of(
-                        "id", "peerUserId", "peerNickname", "lastMessageId", "lastReadMessageId",
+                Arguments.of(new ConversationView(null, null, null, null, null, null, null, null, null, null),
+                        List.of("id", "peerUserId", "peerNickname", "lastMessageId", "lastReadMessageId",
                         "lastMessageAt", "lastMessagePreview", "unreadCount", "lastReadAt", "createdAt")));
     }
 }

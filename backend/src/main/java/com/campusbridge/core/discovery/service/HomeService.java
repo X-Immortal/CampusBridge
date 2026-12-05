@@ -35,22 +35,21 @@ public class HomeService {
             tasks = taskMapper.selectRecommendedTasks(TaskStatus.OPEN, 6);
         }
 
-        reputations.attach(tasks);
         return new HomeRecommendationsView(
                 posts.stream().map(this::toPublicPost).toList(),
-                tasks.stream().map(this::toPublicTask).toList());
+                reputations.attach(tasks).stream().map(this::toPublicTask).toList());
     }
 
     private HomePostView toPublicPost(PostView post) {
-        return new HomePostView(post.getId(), post.getAuthorId(), post.getAuthorName(),
-                post.getCategory(), post.getTitle(), post.getContent(),
-                post.getReplyCount(), post.getLikeCount(), post.getCreatedAt());
+        return new HomePostView(post.id(), post.authorId(), post.authorName(),
+                post.category(), post.title(), post.content(),
+                post.replyCount(), post.likeCount(), post.createdAt());
     }
 
     private HomeTaskView toPublicTask(TaskView task) {
-        return new HomeTaskView(task.getId(), task.getRequesterId(), task.getCategory(),
-                task.getTitle(), task.getDescription(), task.getCampus(), task.getLocation(),
-                task.getDeliveryLocation(), task.getDeadline(), task.getRewardType(), task.getRewardDescription(),
-                task.getRewardAmount(), task.getMatchingMode(), task.getRequesterReputation());
+        return new HomeTaskView(task.id(), task.requesterId(), task.category(),
+                task.title(), task.description(), task.campus(), task.location(),
+                task.deliveryLocation(), task.deadline(), task.rewardType(), task.rewardDescription(),
+                task.rewardAmount(), task.matchingMode(), task.requesterReputation());
     }
 }

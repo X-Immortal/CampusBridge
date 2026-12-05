@@ -1,28 +1,13 @@
 package com.campusbridge.core.community.dto.request;
 
 import com.campusbridge.core.community.enums.PostCategory;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class CreatePostRequest {
-    @NotNull(message = "category is required")
-    public PostCategory category;
-
-    @NotNull(message = "title is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "title is required")
-    @Size(max = 100, message = "title is too long")
-    public String title;
-
-    @NotNull(message = "content is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "content is required")
-    public String content;
-
+public record CreatePostRequest(@NotNull(message = "category is required") PostCategory category,
+                                @NotBlank(message = "title is required")
+                                @Size(max = 100, message = "title is too long") String title,
+                                @NotBlank(message = "content is required")
+                                @Size(max = 5000, message = "content is too long") String content) {
 }

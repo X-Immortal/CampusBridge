@@ -53,7 +53,7 @@ public class TaskDetailServiceImpl implements TaskDetailService {
         if (selected == null && !visible.isEmpty()) {
             selected = visible.get(0).id();
         }
-        boolean requester = task.getRequesterId().equals(currentUserId);
+        boolean requester = task.requesterId().equals(currentUserId);
         List<CompletionSubmissionView> submissions = selected == null ? List.of()
                 : completionProofMapper.selectForFulfillment(selected).stream().map(proof -> {
                     var images = completionProofFileMapper.selectFileIds(proof.getId()).stream()

@@ -4,9 +4,10 @@
   <sql id="participantView">
     SELECT c.id, IF(c.user_a_id = #{userId}, c.user_b_id, c.user_a_id) AS peer_user_id,
            profile.nickname AS peer_nickname, c.last_message_id, c.last_message_at,
-           m.content AS last_message_preview, p.last_read_message_id, p.last_read_at, c.created_at,
+           m.content AS last_message_preview,
            (SELECT COUNT(*) FROM messages unread WHERE unread.conversation_id=c.id
-            AND unread.sender_id != #{userId} AND unread.id > p.last_read_message_id) AS unread_count
+            AND unread.sender_id != #{userId} AND unread.id > p.last_read_message_id) AS unread_count,
+           p.last_read_message_id, p.last_read_at, c.created_at
     FROM conversation_participants p JOIN conversations c ON c.id=p.conversation_id
     LEFT JOIN messages m ON m.id=c.last_message_id
     LEFT JOIN user_profiles profile ON profile.user_id=IF(c.user_a_id=#{userId},c.user_b_id,c.user_a_id)

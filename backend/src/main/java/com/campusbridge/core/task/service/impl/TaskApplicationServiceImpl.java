@@ -24,6 +24,7 @@ import com.campusbridge.core.task.service.TaskWorkflow;
 import com.campusbridge.core.task.service.TaskReputations;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -60,7 +61,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         } else {
             TaskWorkflow.require(previous == ApplicationStatus.WITHDRAWN || previous == ApplicationStatus.REJECTED);
         }
-        row.setMessage(form.message);
+        row.setMessage(form.message());
         row.setStatus(ApplicationStatus.PENDING);
         row.setCreatedAt(LocalDateTime.now());
         row.setHandledAt(null);
@@ -112,10 +113,12 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         var list = applications.selectByApplicantId(user).stream()
                 .map(application -> new MyTaskApplicationView(TaskApplicationView.from(application),
                         tasks.selectVisibleDetail(application.getTaskId(), user)))
-                .filter(view -> view.getTask() != null)
+                .filter(view -> view.task() != null)
                 .toList();
-        reputations.attach(list.stream().map(MyTaskApplicationView::getTask).toList());
-        return list;
+        var enriched = reputations.attach(list.stream().map(MyTaskApplicationView::task).toList());
+        return IntStream.range(0, list.size())
+                .mapToObj(index -> new MyTaskApplicationView(list.get(index).application(), enriched.get(index)))
+                .toList();
     }
 
     @Override
@@ -125,9 +128,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         TaskWorkflow.owner(owner, task.getRequesterId());
-        var candidates = queries.candidates(taskId);
-        reputations.attachCandidates(candidates);
-        return candidates;
+        return reputations.attachCandidates(queries.candidates(taskId));
     }
 
     private TaskApplication application(long id) {

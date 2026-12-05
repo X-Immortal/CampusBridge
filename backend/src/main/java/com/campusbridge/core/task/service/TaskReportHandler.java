@@ -35,24 +35,24 @@ public class TaskReportHandler implements ReportTargetHandler {
     @Override
     public Evidence snapshot(long targetId, long reporterId) {
         var task = tasks.selectVisibleDetail(targetId, reporterId);
-        if (task == null || task.getStatus() == TaskStatus.DRAFT || task.getStatus() == TaskStatus.REJECTED) {
+        if (task == null || task.status() == TaskStatus.DRAFT || task.status() == TaskStatus.REJECTED) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
-        if (task.getRequesterId() == reporterId) {
+        if (task.requesterId() == reporterId) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED, "不能举报自己发布的任务");
         }
         var fields = new LinkedHashMap<String, Object>();
         fields.put("taskId", targetId);
-        fields.put("status", task.getStatus());
-        fields.put("title", task.getTitle());
-        fields.put("description", task.getDescription());
-        fields.put("campus", task.getCampus());
-        fields.put("location", task.getLocation());
-        fields.put("deliveryLocation", task.getDeliveryLocation());
-        fields.put("completionStandard", task.getCompletionStandard());
-        fields.put("rewardDescription", task.getRewardDescription());
+        fields.put("status", task.status());
+        fields.put("title", task.title());
+        fields.put("description", task.description());
+        fields.put("campus", task.campus());
+        fields.put("location", task.location());
+        fields.put("deliveryLocation", task.deliveryLocation());
+        fields.put("completionStandard", task.completionStandard());
+        fields.put("rewardDescription", task.rewardDescription());
         fields.values().removeIf(java.util.Objects::isNull);
-        return new Evidence(task.getRequesterId(), fields, List.of());
+        return new Evidence(task.requesterId(), fields, List.of());
     }
 
     @Override

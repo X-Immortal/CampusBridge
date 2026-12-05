@@ -80,8 +80,8 @@ class TaskDetailServiceImplTest {
 
         var detail = taskDetailService.getTaskDetail(TASK_ID, REQUESTER_ID, null);
 
-        assertThat(detail.getCompletionProof()).isEqualTo(CompletionProofView.from(proof));
-        assertThat(detail.getAttachments()).containsExactly(attachment);
+        assertThat(detail.completionProof()).isEqualTo(CompletionProofView.from(proof));
+        assertThat(detail.attachments()).containsExactly(attachment);
     }
 
     @Test
@@ -97,7 +97,7 @@ class TaskDetailServiceImplTest {
 
         var detail = taskDetailService.getTaskDetail(TASK_ID, PROVIDER_ID, null);
 
-        assertThat(detail.getCompletionProof()).isEqualTo(CompletionProofView.from(proof));
+        assertThat(detail.completionProof()).isEqualTo(CompletionProofView.from(proof));
     }
 
     @Test
@@ -106,18 +106,15 @@ class TaskDetailServiceImplTest {
 
         var detail = taskDetailService.getTaskDetail(TASK_ID, 99L, null);
 
-        assertThat(detail.getCompletionProof()).isNull();
-        assertThat(detail.getAttachments()).isEmpty();
+        assertThat(detail.completionProof()).isNull();
+        assertThat(detail.attachments()).isEmpty();
         org.mockito.Mockito.verifyNoInteractions(completionProofMapper);
     }
 
     private TaskView task() {
-        TaskView task = new TaskView();
-        task.setId(TASK_ID);
-        task.setRequesterId(REQUESTER_ID);
-        task.setProviderId(PROVIDER_ID);
-        task.setStatus(TaskStatus.IN_PROGRESS);
-        return task;
+        return new TaskView(TASK_ID, REQUESTER_ID, PROVIDER_ID, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null,
+                null, TaskStatus.IN_PROGRESS, null, null);
     }
 
     private CompletionProof proof() {

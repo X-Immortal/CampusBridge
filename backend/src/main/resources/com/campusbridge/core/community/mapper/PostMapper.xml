@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.community.mapper.PostMapper">
+  <sql id="viewColumns">
+    p.id, p.author_id, up.nickname AS author_name, p.category, p.title, p.content, p.status,
+    p.reply_count, p.like_count, p.mark_count, p.accepted_reply_id, p.created_at, p.updated_at
+  </sql>
+
 
   <sql id="postFilters">
     AND p.status IN ('PUBLISHED', 'CLOSED')
@@ -26,14 +31,14 @@
   </sql>
 
   <select id="selectDetailById" resultType="com.campusbridge.core.community.dto.view.PostView">
-    SELECT p.*, up.nickname AS author_name
+    SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     WHERE p.id = #{id}
   </select>
 
   <select id="selectWithFilters" resultType="com.campusbridge.core.community.dto.view.PostView">
-    SELECT p.*, up.nickname AS author_name
+    SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     <where>
@@ -43,7 +48,7 @@
   </select>
 
   <select id="selectRepliedByUser" resultType="com.campusbridge.core.community.dto.view.PostView">
-    SELECT p.*, up.nickname AS author_name
+    SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     <where>
@@ -60,7 +65,7 @@
   </select>
 
   <select id="selectHotPosts" resultType="com.campusbridge.core.community.dto.view.PostView">
-    SELECT p.*, up.nickname AS author_name
+    SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     WHERE p.status = 'PUBLISHED'
@@ -71,7 +76,7 @@
   </select>
 
   <select id="selectPublishedByIds" resultType="com.campusbridge.core.community.dto.view.PostView">
-    SELECT p.*, up.nickname AS author_name
+    SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     WHERE p.status IN ('PUBLISHED', 'CLOSED') AND p.id IN
@@ -82,7 +87,7 @@
   </select>
 
   <select id="selectRecentPublishedPosts" resultType="com.campusbridge.core.community.dto.view.PostView">
-    SELECT p.*, up.nickname AS author_name
+    SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     WHERE p.status = 'PUBLISHED'

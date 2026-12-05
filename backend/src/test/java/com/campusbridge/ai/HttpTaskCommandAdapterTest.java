@@ -42,6 +42,8 @@ class HttpTaskCommandAdapterTest {
                 .andExpect(header("X-Trace-Id", "tr-http-1"))
                 .andExpect(jsonPath("$.category").value("ERRAND"))
                 .andExpect(jsonPath("$.matchingMode").value("APPLICATION"))
+                .andExpect(jsonPath("$.deadline").isString())
+                .andExpect(jsonPath("$.requiresProof").isBoolean())
                 .andExpect(jsonPath("$.rewardAmount").doesNotExist())
                 .andExpect(jsonPath("$.rewardType").value("OFFLINE"))
                 .andExpect(jsonPath("$.description").value(org.hamcrest.Matchers.allOf(

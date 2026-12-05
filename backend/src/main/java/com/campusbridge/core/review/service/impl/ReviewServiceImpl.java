@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.FieldValidationException;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.common.event.NotificationRequested;
@@ -43,10 +44,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     public Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request) {
-        if (reviewerId == null || taskId == null || request == null || request.getRating() == null) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST);
-        }
-        var fulfillment = fulfillments.participants(taskId, request.getFulfillmentId());
+        var fulfillment = fulfillments.participants(taskId, request.fulfillmentId());
         if (fulfillment == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
@@ -55,17 +53,14 @@ public class ReviewServiceImpl implements ReviewService {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         long recipient = requester ? fulfillment.providerId() : fulfillment.requesterId();
-        if (request.getRevieweeId() == null || request.getRevieweeId() != recipient) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED, "仅可评价本次履约的对方");
-        }
         if (fulfillment.status() != FulfillmentStatus.COMPLETED
                 && fulfillment.status() != FulfillmentStatus.DISPUTE_COMPLETED) {
             throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "履约尚未完成");
         }
-        int rating = request.getRating();
-        String comment = request.getComment();
-        if (rating < 1 || rating > 5 || (rating <= 2 && (comment == null || comment.isBlank()))) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "评分须为 1～5 星，低分评价须填写原因");
+        int rating = request.rating();
+        String comment = request.comment();
+        if (rating <= 2 && (comment == null || comment.isBlank())) {
+            throw new FieldValidationException("comment", "低分评价须填写原因");
         }
         var result = checker.check(ContentChecker.Mode.IMMEDIATE, comment);
         if (result.verdict() == ContentChecker.Verdict.REJECT) {

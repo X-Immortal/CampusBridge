@@ -74,16 +74,16 @@ public class UserProfileServiceImpl implements UserProfileService {
         requireUserForUpdate(currentUserId);
 
         UserProfile profile = requireProfile(currentUserId);
-        if (checker.check(ContentChecker.Mode.IMMEDIATE, request.getNickname(), request.getBio())
+        if (checker.check(ContentChecker.Mode.IMMEDIATE, request.nickname(), request.bio())
                 .verdict() == ContentChecker.Verdict.REJECT) {
             throw new BusinessException(ErrorCode.CONTENT_BLOCKED);
         }
-        profile.setNickname(request.getNickname());
-        profile.setBio(request.getBio());
-        profile.setCampus(request.getCampus());
-        profile.setCollege(request.getCollege());
-        profile.setInterestTags(toJson(request.getInterestTags()));
-        profile.setSkillTags(toJson(request.getSkillTags()));
+        profile.setNickname(request.nickname());
+        profile.setBio(request.bio());
+        profile.setCampus(request.campus());
+        profile.setCollege(request.college());
+        profile.setInterestTags(toJson(request.interestTags()));
+        profile.setSkillTags(toJson(request.skillTags()));
 
         int affectedRows = userProfileMapper.updateById(profile);
         if (affectedRows != 1) {

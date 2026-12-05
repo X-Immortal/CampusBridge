@@ -2,6 +2,7 @@ package com.campusbridge.core.chat.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
+import com.campusbridge.core.chat.dto.request.MessageContext;
 import com.campusbridge.core.chat.dto.request.SendMessageRequest;
 import com.campusbridge.core.chat.dto.view.ConversationView;
 import com.campusbridge.core.chat.dto.view.MessagePage;
@@ -44,10 +45,7 @@ public class ConversationServiceImpl implements ConversationService {
     private final ApplicationEventPublisher events;
 
     @Override
-    public PagedResult<ConversationView> listConversations(Long userId, Integer page, Integer size) {
-        if (page < 1 || size < 1 || size > 100) {
-            throw invalid("分页参数无效");
-        }
+    public PagedResult<ConversationView> listConversations(Long userId, int page, int size) {
         var result = conversations.list(new Page<>(page, size), userId);
         return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
     }
@@ -55,7 +53,6 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     public ConversationView createConversation(Long userId, CreateConversationRequest request) {
         long peer = request.peerUserId();
-        checkContext(request.contextType(), request.contextId());
         var conversation = access.lockPair(userId, peer);
         access.checkBlocks(userId, peer);
         long id = conversation.getId();
@@ -65,51 +62,48 @@ public class ConversationServiceImpl implements ConversationService {
             }
             conversations.activate(id);
         }
-        if (request.initialMessage() != null || request.contextId() != null) {
+        if (request.initialMessage() != null || request.context() != null) {
             String content = request.initialMessage();
             if (content == null) {
-                content = request.contextType() == ContentItemType.POST ? "来自帖子" : "来自任务";
+                content = request.context().type() == ContentItemType.POST ? "来自帖子" : "来自任务";
             }
-            append(id, userId, peer,
-                    new SendMessageRequest(MessageType.TEXT, content, request.contextType(), request.contextId()),
-                    List.of());
+            append(id, userId, peer, MessageType.TEXT, content, null, request.context());
         }
         return conversations.view(id, userId);
     }
 
     @Override
-    public MessageView sendMessage(Long sender, Long id, SendMessageRequest request, List<MultipartFile> uploads) {
-        Conversation row = access.lockOwned(id, sender);
-        long peer = row.peer(sender);
-        access.requireEnabled(sender, peer);
-        access.checkBlocks(sender, peer);
-        return append(id, sender, peer, request, uploads);
+    public MessageView sendMessage(Long sender, Long id, SendMessageRequest request) {
+        long peer = lockConversationForSend(id, sender);
+        return append(id, sender, peer, MessageType.TEXT, request.content().strip(), null, request.context());
     }
 
-    private MessageView append(long id, long sender, long peer, SendMessageRequest request,
-                               List<MultipartFile> uploads) {
-        checkContext(request.contextType(), request.contextId());
-        if (request.type() == null || uploads.size() != request.type().getAttachmentCount()) {
-            throw invalid("消息类型与附件数量不匹配");
-        }
+    @Override
+    public MessageView sendImageMessage(Long sender, Long id, MultipartFile upload, MessageContext context) {
+        long peer = lockConversationForSend(id, sender);
+        long fileId = files.save(sender, FilePurpose.MESSAGE, upload).getId();
+        return append(id, sender, peer, MessageType.IMAGE, "[图片]", fileId, context);
+    }
+
+    private long lockConversationForSend(long id, long sender) {
+        long peer = access.lockOwned(id, sender).peer(sender);
+        access.requireEnabled(sender, peer);
+        access.checkBlocks(sender, peer);
+        return peer;
+    }
+
+    private MessageView append(long id, long sender, long peer, MessageType type, String content,
+                               Long fileId, MessageContext context) {
         Message message = new Message();
-        if (request.type() == MessageType.TEXT) {
-            if (request.content() == null || request.content().isBlank() || request.content().length() > 2000) {
-                throw invalid("文本消息需填写 1 至 2000 字正文");
-            }
-            message.setContent(request.content().strip());
-        } else {
-            if (request.content() != null && !request.content().isBlank()) {
-                throw invalid("图片消息仅支持一张图片");
-            }
-            message.setFileId(files.save(sender, FilePurpose.MESSAGE, uploads.get(0)).getId());
-            message.setContent("[图片]");
-        }
-        message.setType(request.type());
+        message.setType(type);
+        message.setContent(content);
+        message.setFileId(fileId);
         message.setConversationId(id);
         message.setSenderId(sender);
-        message.setContextType(request.contextType());
-        message.setContextId(request.contextId());
+        if (context != null) {
+            message.setContextType(context.type());
+            message.setContextId(context.id());
+        }
         if (messages.insert(message) != 1 || conversations.setLatest(id, message.getId()) != 1) {
             throw new IllegalStateException("消息与会话预览保存失败");
         }
@@ -127,10 +121,6 @@ public class ConversationServiceImpl implements ConversationService {
 
     @Override
     public MessagePage listMessages(Long userId, long id, Long beforeId, Long afterId, int size) {
-        if ((beforeId != null && afterId != null) || (beforeId != null && beforeId < 1)
-                || (afterId != null && afterId < 0) || size < 1 || size > 100) {
-            throw invalid("消息游标或条数无效");
-        }
         Conversation conversation = conversations.ownedForRead(id, userId);
         if (conversation == null) {
             throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
@@ -183,15 +173,5 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     public UnreadCountView getUnreadSummary(Long userId) {
         return new UnreadCountView(conversations.unread(userId));
-    }
-
-    private void checkContext(ContentItemType type, Long id) {
-        if ((type == null) != (id == null) || (id != null && id < 1)) {
-            throw invalid("来源类型与编号必须成对提供");
-        }
-    }
-
-    private BusinessException invalid(String message) {
-        return new BusinessException(ErrorCode.INVALID_REQUEST, message);
     }
 }

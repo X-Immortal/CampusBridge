@@ -75,12 +75,11 @@ class FulfillmentReviewMySqlTest {
         jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
                 + "student_number_hash,school,evidence_file_id,status) VALUES(?,'test','test',?,'校区',?,'VERIFIED')",
                 requester, UUID.randomUUID().toString(), evidence);
-        var request = new CreateReviewRequest(provider, 5, "及时送达");
-        request.setFulfillmentId(fulfillment);
+        var request = new CreateReviewRequest(fulfillment, 5, "及时送达");
         var review = reviews.createReview(requester, task, request);
         assertThat(review.getRevieweeRole()).isEqualTo(RevieweeRole.PROVIDER);
         assertThat(credits.profile(provider).score()).isEqualTo(73);
-        reviews.createReview(provider, task, new CreateReviewRequest(requester, 2, "未按约出现"));
+        reviews.createReview(provider, task, new CreateReviewRequest(null, 2, "未按约出现"));
         assertThat(credits.profile(requester).score()).isEqualTo(66);
         var profiles = reviews.publicReputations(Set.of(provider, requester));
         assertThat(profiles.get(requester).verified()).isTrue();
@@ -109,7 +108,7 @@ class FulfillmentReviewMySqlTest {
     @Test
     void batchCountsSeparateRolesAndIncludesUsersWithoutReviews() {
         long unrated = user("尚无评价");
-        reviews.createReview(provider, task, new CreateReviewRequest(requester, 5, "配合及时"));
+        reviews.createReview(provider, task, new CreateReviewRequest(null, 5, "配合及时"));
         complete(provider, requester, 2);
         complete(provider, requester, 4);
         complete(unrated, requester, null);
@@ -135,10 +134,9 @@ class FulfillmentReviewMySqlTest {
         jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status) VALUES(?,?,?,'COMPLETED')",
                 id, publisher, worker);
         if (rating != null) {
-            var request = new CreateReviewRequest(worker, rating, "履约记录");
-            request.setFulfillmentId(jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=?",
-                    Long.class, id));
-            reviews.createReview(publisher, id, request);
+            long completedId = jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=?",
+                    Long.class, id);
+            reviews.createReview(publisher, id, new CreateReviewRequest(completedId, rating, "履约记录"));
         }
     }
 
@@ -154,12 +152,12 @@ class FulfillmentReviewMySqlTest {
         long former = user("前任接单者");
         jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status)"
                 + " VALUES(?,?,?,'WITHDRAWN')", task, requester, former);
-        var request = new CreateReviewRequest(requester, 5, "");
+        var request = new CreateReviewRequest(null, 5, "");
         assertThatThrownBy(() -> reviews.createReview(former, task, request)).isInstanceOf(BusinessException.class);
         long previous = jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=? AND provider_id=?",
                 Long.class, task, former);
-        request.setFulfillmentId(previous);
-        assertThatThrownBy(() -> reviews.createReview(former, task, request)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> reviews.createReview(former, task, new CreateReviewRequest(previous, 5, "")))
+                .isInstanceOf(BusinessException.class);
         assertThat(reviews.publicSummary(former).averageRating()).isZero();
         assertThat(reviews.publicSummary(former).providerCompletedCount()).isZero();
     }

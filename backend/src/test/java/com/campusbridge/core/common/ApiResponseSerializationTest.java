@@ -59,16 +59,15 @@ class ApiResponseSerializationTest {
 
     @Test
     void nestedPaginationRetainsTypedItemsDuringJsonRoundTrip() throws Exception {
-        PostView post = new PostView();
-        post.setId(7L);
-        post.setTitle("校园活动");
+        var post = new PostView(7L, null, null, null, "校园活动", null, null,
+                null, null, null, null, null, null);
         ApiResponse<PagedResult<PostView>> response =
                 ApiResponse.success(new PagedResult<>(List.of(post), 1, 20, 1L));
 
         ApiResponse<PagedResult<PostView>> decoded = mapper.readValue(
                 mapper.writeValueAsString(response), new TypeReference<ApiResponse<PagedResult<PostView>>>() {});
 
-        assertThat(decoded.getData().getItems().get(0).getTitle()).isEqualTo("校园活动");
+        assertThat(decoded.getData().getItems().get(0).title()).isEqualTo("校园活动");
         assertThat(decoded.getData().getTotal()).isEqualTo(1L);
         assertThat(decoded.getData().getPage()).isEqualTo(1);
     }

@@ -128,8 +128,8 @@ class RequestValidationIntegrationTest {
                 Arguments.of("/api/v1/tasks/1/applications", "{\"message\":\" \"}"),
                 Arguments.of("/api/v1/tasks/1/completion", "{}"),
                 Arguments.of("/api/v1/tasks/1/completion/reject", "{\"reason\":\" \"}"),
-                Arguments.of("/api/v1/tasks/1/reviews", "{\"revieweeId\":2,\"rating\":0}"),
-                Arguments.of("/api/v1/tasks/1/reviews", "{\"revieweeId\":2,\"rating\":6}")
+                Arguments.of("/api/v1/tasks/1/reviews", "{\"rating\":0}"),
+                Arguments.of("/api/v1/tasks/1/reviews", "{\"rating\":6}")
         );
     }
 
@@ -142,19 +142,18 @@ class RequestValidationIntegrationTest {
     }
 
     @Test
-    void cancellationReasonUsesQueryParameterValidation() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .delete("/api/v1/tasks/1").param("reason", "x".repeat(301)))
+    void cancellationReasonUsesRequestBodyValidation() throws Exception {
+        mvc.perform(post("/api/v1/tasks/1/cancel").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("reason", "x".repeat(301)))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[*].message", hasItem("reason is too long")));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("reason")));
         verifyNoInteractions(tasks);
     }
 
     @Test
     void cancellationAllowsOmittedReasonForServiceToCheckTaskState() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .delete("/api/v1/tasks/1"))
+        mvc.perform(post("/api/v1/tasks/1/cancel"))
                 .andExpect(status().isNoContent());
         verify(tasks).cancelTask(7L, 1L, null);
     }
@@ -229,16 +228,13 @@ class RequestValidationIntegrationTest {
     }
 
     @Test
-    void repostWithNoBodyUsesTheOriginalDeadline() throws Exception {
-        mvc.perform(post("/api/v1/tasks/1/resend")).andExpect(status().isOk());
-        verify(tasks).resendTask(7L, 1L, null);
-    }
-
-    @Test
-    void repostAcceptsEmptyOverrides() throws Exception {
+    void resendRequiresJsonWithDeadline() throws Exception {
+        mvc.perform(post("/api/v1/tasks/1/resend").contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/tasks/1/resend").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isOk());
-        verify(tasks).resendTask(7L, 1L, new ResendTaskRequest(null));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("deadline")));
+        verifyNoInteractions(tasks);
     }
 
     @Test
@@ -274,7 +270,7 @@ class RequestValidationIntegrationTest {
     @ValueSource(strings = {"category", "campus", "location", "title", "description", "deadline", "rewardType",
             "completionStandard", "requiresProof"})
     void createAndDraftPublicationRequireEveryFormalField(String field) throws Exception {
-        var body = (ObjectNode) json.readTree(updateBody("2099-01-01T00:00:00"));
+        var body = (ObjectNode) json.readTree(submissionBody("2099-01-01T00:00:00"));
         body.remove(field);
         for (String path : List.of("/api/v1/tasks", "/api/v1/tasks/1/publish")) {
             mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
@@ -288,14 +284,10 @@ class RequestValidationIntegrationTest {
     @ValueSource(strings = {"{\"rewardType\":\"POINTS\"}", "{\"rewardType\":\"FREE\",\"rewardAmount\":2}",
             "{\"rewardType\":\"OFFLINE\",\"rewardDescription\":\" \"}",
             "{\"rewardType\":\"OFFLINE\",\"rewardAmount\":1}"})
-    void draftAndFormalSubmissionRejectInconsistentRewardFields(String reward) throws Exception {
+    void draftsAcceptIncompleteRewardFields(String reward) throws Exception {
         mvc.perform(post("/api/v1/tasks/drafts").contentType(MediaType.APPLICATION_JSON).content(reward))
-                .andExpect(status().isBadRequest());
-        var body = (ObjectNode) json.readTree(updateBody("2099-01-01T00:00:00"));
-        body.setAll((ObjectNode) json.readTree(reward));
-        mvc.perform(post("/api/v1/tasks").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(tasks);
+                .andExpect(status().isCreated());
+        verify(tasks).saveDraft(eq(7L), any(SaveTaskDraftRequest.class));
     }
 
     @Test
@@ -324,7 +316,13 @@ class RequestValidationIntegrationTest {
         verifyNoInteractions(tasks);
     }
 
-    private String updateBody(String deadline) {
+    private String updateBody(String deadline) throws Exception {
+        var body = (ObjectNode) json.readTree(submissionBody(deadline));
+        body.remove(List.of("category", "rewardType", "rewardAmount"));
+        return body.toString();
+    }
+
+    private String submissionBody(String deadline) {
         return """
                 {"category":"ERRAND","campus":"仙林","location":"南门",
                  "title":"新标题","description":"新的任务说明","deadline":"%s","rewardType":"FREE",

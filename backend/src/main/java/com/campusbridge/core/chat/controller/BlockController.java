@@ -6,6 +6,7 @@ import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.chat.dto.view.BlockStatusView;
 import com.campusbridge.core.chat.dto.view.UserBlockView;
 import com.campusbridge.core.account.security.UserPrincipal;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -28,7 +29,7 @@ public class BlockController {
     @PostMapping("/{blockedUserId}")
     public ApiResponse<BlockStatusView> blockUser(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long blockedUserId) {
+            @PathVariable @Positive Long blockedUserId) {
         return ApiResponse.success(blockService.blockUser(principal.getUserId(), blockedUserId));
     }
 
@@ -36,7 +37,7 @@ public class BlockController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unblockUser(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long blockedUserId) {
+            @PathVariable @Positive Long blockedUserId) {
         blockService.unblockUser(principal.getUserId(), blockedUserId);
     }
 
@@ -48,7 +49,7 @@ public class BlockController {
     @GetMapping("/check/{targetUserId}")
     public ApiResponse<BlockStatusView> checkBlock(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long targetUserId) {
+            @PathVariable @Positive Long targetUserId) {
         return ApiResponse.success(blockService.checkBlock(principal.getUserId(), targetUserId));
     }
 }

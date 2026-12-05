@@ -44,12 +44,9 @@ class TaskControllerGuestListTest {
     void setUp() {
         SecurityContextHolder.clearContext();
         tasks = mock(TaskService.class);
-        TaskView task = new TaskView();
-        task.setId(1L);
-        task.setLocation("Public campus gate");
-        task.setProviderId(2L);
-        task.setProviderName("Provider");
-        task.setRouteHint("Internal route");
+        var task = new TaskView(1L, 10L, 2L, null, null, null, null, null, "Provider", null, null,
+                null, null, null, "Public campus gate", null, null, null, null, null, null, null,
+                "Internal route", TaskStatus.OPEN, null, null);
         when(tasks.listTasks(any(TaskQuery.class)))
                 .thenReturn(new PagedResult<>(List.of(task), 1, 20, 1L));
         mvc = MockMvcBuilders.standaloneSetup(new TaskController(
@@ -87,10 +84,8 @@ class TaskControllerGuestListTest {
                         .param("keyword", "parcel")
                         .param("category", "ERRAND")
                         .param("campus", "Test Campus")
-                        .param("status", "OPEN")
                         .param("rewardType", "POINTS")
                         .param("requiresProof", "true")
-                        .param("excludeExpired", "true")
                         .param("sortBy", "DEADLINE_ASC")
                         .param("page", "2")
                         .param("size", "5")
@@ -99,10 +94,11 @@ class TaskControllerGuestListTest {
 
         ArgumentCaptor<TaskQuery> query = ArgumentCaptor.forClass(TaskQuery.class);
         verify(tasks).listTasks(query.capture());
-        assertThat(query.getValue()).isEqualTo(TaskQuery.builder()
-                .keyword("parcel").category(TaskCategory.ERRAND).campus("Test Campus")
-                .status(TaskStatus.OPEN).rewardType(RewardType.POINTS).requiresProof(true)
-                .excludeExpired(true).sortBy(TaskSort.DEADLINE_ASC).page(2).size(5).build());
+        assertThat(query.getValue()).extracting(TaskQuery::getKeyword, TaskQuery::getCategory, TaskQuery::getCampus,
+                TaskQuery::getRewardType, TaskQuery::getRequiresProof, TaskQuery::getSortBy, TaskQuery::getPage,
+                TaskQuery::getSize)
+                .containsExactly("parcel", TaskCategory.ERRAND, "Test Campus", RewardType.POINTS, true,
+                        TaskSort.DEADLINE_ASC, 2, 5);
     }
 
     @Test
@@ -116,9 +112,10 @@ class TaskControllerGuestListTest {
         var configuration = new org.apache.ibatis.session.Configuration();
         configuration.addMapper(com.campusbridge.core.task.mapper.TaskMapper.class);
         var statement = configuration.getMappedStatement(
-                "com.campusbridge.core.task.mapper.TaskMapper.selectWithFilters");
+                "com.campusbridge.core.task.mapper.TaskMapper.selectRecruiting");
         for (TaskSort sort : TaskSort.values()) {
-            var query = TaskQuery.builder().sortBy(sort).build();
+            var query = new TaskQuery();
+            query.setSortBy(sort);
             String sql = statement.getBoundSql(java.util.Map.of("query", query)).getSql().replaceAll("\\s+", " ");
             String expected = switch (sort) {
                 case CREATED_AT_DESC -> "ORDER BY t.created_at DESC";

@@ -10,6 +10,7 @@ import com.campusbridge.core.account.dto.view.VerificationSubmissionView;
 import com.campusbridge.core.account.service.VerificationService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
@@ -19,7 +20,6 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
-import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,14 +39,14 @@ public class VerificationController {
     public ApiResponse<VerificationSubmissionView> submitVerificationImage(
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestPart("data") CreateVerificationRequest request,
-            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
-        return ApiResponse.success(verificationService.submitImage(principal.getUserId(), request, files));
+            @RequestPart("file") MultipartFile file) {
+        return ApiResponse.success(verificationService.submitImage(principal.getUserId(), request, file));
     }
 
     @GetMapping("/{verificationId}/image")
     public ResponseEntity<Resource> readImage(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long verificationId) {
+            @PathVariable @Positive Long verificationId) {
         return verificationService.readImage(principal.getUserId(), principal.getRole(), verificationId).toResponse();
     }
 

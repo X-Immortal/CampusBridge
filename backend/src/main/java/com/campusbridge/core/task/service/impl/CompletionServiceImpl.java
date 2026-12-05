@@ -60,15 +60,13 @@ public class CompletionServiceImpl implements CompletionService {
         TaskFulfillment row = workflow.current(task);
         TaskWorkflow.owner(user, row.getProviderId());
         TaskWorkflow.require(row.getStatus() == FulfillmentStatus.IN_PROGRESS);
-        TaskWorkflow.validate(form.description != null && !form.description.isBlank()
-                && form.description.length() <= 1000
-                && attachments.size() <= 9, "完成说明需为 1 至 1000 字，图片最多 9 张");
+        TaskWorkflow.validate(attachments.size() <= 9, "完成凭证最多 9 张图片");
         var proof = new CompletionProof();
         proof.setTaskId(id);
         proof.setFulfillmentId(row.getId());
         proof.setSubmitterId(user);
         proof.setSubmittedAt(LocalDateTime.now());
-        proof.setDescription(form.description);
+        proof.setDescription(form.description());
         TaskWorkflow.require(proofs.insert(proof) == 1);
         for (int i = 0; i < attachments.size(); i++) {
             var file = files.save(user, FilePurpose.COMPLETION_PROOF, attachments.get(i));
@@ -148,8 +146,6 @@ public class CompletionServiceImpl implements CompletionService {
                 TaskHistoryEventType.PROVIDER_WITHDRAWN, reason);
         workflow.notify(user, task.getRequesterId(), TaskHistoryEventType.PROVIDER_WITHDRAWN, "接单者已退出履约",
                 RelatedType.FULFILLMENT, row.getId());
-        var view = TaskView.from(task);
-        view.setRouteHint(null);
-        return view;
+        return TaskView.from(task).forGuest();
     }
 }

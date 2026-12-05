@@ -9,6 +9,7 @@ import com.campusbridge.core.common.dto.view.UnreadCountView;
 import com.campusbridge.core.notification.service.NotificationService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,7 +41,7 @@ public class NotificationController {
     @PostMapping("/{notificationId}/read")
     public ApiResponse<NotificationView> markRead(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long notificationId) {
+            @PathVariable @Positive Long notificationId) {
         return ApiResponse.success(notificationService.markRead(
                 principal.getUserId(), notificationId));
     }

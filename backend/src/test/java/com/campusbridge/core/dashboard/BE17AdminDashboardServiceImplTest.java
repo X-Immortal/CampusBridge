@@ -50,16 +50,16 @@ class BE17AdminDashboardServiceImplTest {
 
         DashboardSummary summary = service.getSummary();
 
-        assertThat(summary.getUserTotal()).isEqualTo(120L);
-        assertThat(summary.getVerifiedUserTotal()).isEqualTo(95L);
-        assertThat(summary.getTaskTotal()).isEqualTo(340L);
-        assertThat(summary.getActiveTaskTotal()).isEqualTo(68L);
-        assertThat(summary.getCompletedTaskTotal()).isEqualTo(210L);
-        assertThat(summary.getPostTotal()).isEqualTo(180L);
-        assertThat(summary.getPendingVerificationTotal()).isEqualTo(6L);
-        assertThat(summary.getPendingReportTotal()).isEqualTo(4L);
-        assertThat(summary.getDisputedTaskTotal()).isEqualTo(2L);
-        assertThat(summary.getUpdatedAt()).isNotNull();
+        assertThat(summary.userTotal()).isEqualTo(120L);
+        assertThat(summary.verifiedUserTotal()).isEqualTo(95L);
+        assertThat(summary.taskTotal()).isEqualTo(340L);
+        assertThat(summary.activeTaskTotal()).isEqualTo(68L);
+        assertThat(summary.completedTaskTotal()).isEqualTo(210L);
+        assertThat(summary.postTotal()).isEqualTo(180L);
+        assertThat(summary.pendingVerificationTotal()).isEqualTo(6L);
+        assertThat(summary.pendingReportTotal()).isEqualTo(4L);
+        assertThat(summary.disputedTaskTotal()).isEqualTo(2L);
+        assertThat(summary.updatedAt()).isNotNull();
     }
 
     @Test
@@ -76,15 +76,15 @@ class BE17AdminDashboardServiceImplTest {
 
         DashboardSummary summary = service.getSummary();
 
-        assertThat(summary.getUserTotal()).isZero();
-        assertThat(summary.getVerifiedUserTotal()).isZero();
-        assertThat(summary.getTaskTotal()).isZero();
-        assertThat(summary.getActiveTaskTotal()).isZero();
-        assertThat(summary.getCompletedTaskTotal()).isZero();
-        assertThat(summary.getPostTotal()).isZero();
-        assertThat(summary.getPendingVerificationTotal()).isZero();
-        assertThat(summary.getPendingReportTotal()).isZero();
-        assertThat(summary.getDisputedTaskTotal()).isZero();
+        assertThat(summary.userTotal()).isZero();
+        assertThat(summary.verifiedUserTotal()).isZero();
+        assertThat(summary.taskTotal()).isZero();
+        assertThat(summary.activeTaskTotal()).isZero();
+        assertThat(summary.completedTaskTotal()).isZero();
+        assertThat(summary.postTotal()).isZero();
+        assertThat(summary.pendingVerificationTotal()).isZero();
+        assertThat(summary.pendingReportTotal()).isZero();
+        assertThat(summary.disputedTaskTotal()).isZero();
     }
 
     @Test
@@ -109,14 +109,14 @@ class BE17AdminDashboardServiceImplTest {
 
         DashboardTrend trend = service.getTrends(3);
 
-        assertThat(trend.getDays()).hasSize(3);
-        assertThat(trend.getDays().get(0))
+        assertThat(trend.days()).hasSize(3);
+        assertThat(trend.days().get(0))
                 .isEqualTo(start.format(java.time.format.DateTimeFormatter.ofPattern("MM-dd")));
-        assertThat(trend.getDays().get(2))
+        assertThat(trend.days().get(2))
                 .isEqualTo(today.format(java.time.format.DateTimeFormatter.ofPattern("MM-dd")));
-        assertThat(trend.getNewUsers()).containsExactly(3L, 0L, 7L);
-        assertThat(trend.getNewTasks()).containsExactly(5L, 9L, 0L);
-        assertThat(trend.getNewPosts()).containsExactly(0L, 0L, 2L);
+        assertThat(trend.newUsers()).containsExactly(3L, 0L, 7L);
+        assertThat(trend.newTasks()).containsExactly(5L, 9L, 0L);
+        assertThat(trend.newPosts()).containsExactly(0L, 0L, 2L);
     }
 
     @Test
@@ -127,7 +127,7 @@ class BE17AdminDashboardServiceImplTest {
 
         DashboardTrend trend = service.getTrends(365);
 
-        assertThat(trend.getDays()).hasSize(30);
+        assertThat(trend.days()).hasSize(30);
     }
 
     @Test
@@ -156,14 +156,14 @@ class BE17AdminDashboardServiceImplTest {
         List<DashboardTodo> todos = service.getTodos();
 
         assertThat(todos).hasSize(4);
-        assertThat(todos.get(0).getType()).isEqualTo(DashboardTodoType.VERIFICATION);
-        assertThat(todos.get(0).getCount()).isEqualTo(6L);
-        assertThat(todos.get(0).getRoute()).isEqualTo("/admin?section=verifications");
-        assertThat(todos.get(1).getType()).isEqualTo(DashboardTodoType.REPORT);
-        assertThat(todos.get(1).getCount()).isEqualTo(4L);
-        assertThat(todos.get(2).getType()).isEqualTo(DashboardTodoType.DISPUTED_TASK);
-        assertThat(todos.get(2).getCount()).isEqualTo(2L);
-        assertThat(todos.get(3).getType()).isEqualTo(DashboardTodoType.CONTENT_REVIEW);
+        assertThat(todos.get(0).type()).isEqualTo(DashboardTodoType.VERIFICATION);
+        assertThat(todos.get(0).count()).isEqualTo(6L);
+        assertThat(todos.get(0).route()).isEqualTo("/admin?section=verifications");
+        assertThat(todos.get(1).type()).isEqualTo(DashboardTodoType.REPORT);
+        assertThat(todos.get(1).count()).isEqualTo(4L);
+        assertThat(todos.get(2).type()).isEqualTo(DashboardTodoType.DISPUTED_TASK);
+        assertThat(todos.get(2).count()).isEqualTo(2L);
+        assertThat(todos.get(3).type()).isEqualTo(DashboardTodoType.CONTENT_REVIEW);
     }
 
     @Test
@@ -175,7 +175,7 @@ class BE17AdminDashboardServiceImplTest {
         List<DashboardTodo> todos = service.getTodos();
 
         assertThat(todos).hasSize(4);
-        assertThat(todos).allMatch((item) -> item.getCount() == 0L);
+        assertThat(todos).allMatch((item) -> item.count() == 0L);
     }
 
     private CategoryCount row(String status, long count) {

@@ -139,15 +139,15 @@ class ContentPersistenceIntegrationTest {
             AdminDashboardMapper mapper = session.getMapper(AdminDashboardMapper.class);
             var users = mapper.countNewUsersByDay(LocalDateTime.of(2026, 1, 1, 0, 0));
             assertThat(users).hasSize(1);
-            assertThat(users.get(0).getDay()).isEqualTo(java.time.LocalDate.of(2026, 1, 1));
-            assertThat(users.get(0).getCount()).isEqualTo(2L);
+            assertThat(users.get(0).day()).isEqualTo(java.time.LocalDate.of(2026, 1, 1));
+            assertThat(users.get(0).count()).isEqualTo(2L);
             var posts = mapper.countNewPostsByDay(LocalDateTime.of(2026, 1, 1, 0, 0));
-            assertThat(posts.get(0).getCount()).isEqualTo(1L);
-            assertThat(mapper.countReportsByStatus()).extracting(CategoryCount::getCategory)
+            assertThat(posts.get(0).count()).isEqualTo(1L);
+            assertThat(mapper.countReportsByStatus()).extracting(CategoryCount::category)
                     .containsExactly("PENDING");
-            assertThat(mapper.countReportsByTargetType()).extracting(CategoryCount::getCategory)
+            assertThat(mapper.countReportsByTargetType()).extracting(CategoryCount::category)
                     .containsExactly("POST");
-            assertThat(mapper.countReportsByTargetType().get(0).getCount()).isEqualTo(1L);
+            assertThat(mapper.countReportsByTargetType().get(0).count()).isEqualTo(1L);
         }
     }
 
@@ -159,7 +159,7 @@ class ContentPersistenceIntegrationTest {
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper mapper = session.getMapper(PostMapper.class);
             var page = mapper.selectWithFilters(new Page<>(1, 20), null, null, null);
-            assertThat(page.getRecords()).extracting(PostView::getId).containsExactly(10L);
+            assertThat(page.getRecords()).extracting(PostView::id).containsExactly(10L);
             assertThat(page.getTotal()).isEqualTo(1);
             assertThat(mapper.selectWithFilters(new Page<>(1, 20), null, PostStatus.HIDDEN,
                     null).getRecords()).isEmpty();
@@ -186,7 +186,7 @@ class ContentPersistenceIntegrationTest {
             assertThat(posts.getTotal()).isEqualTo(2);
             var replied = mapper.selectRepliedByUser(new Page<>(1, 20), 2L, PostCategory.INQUIRY_HELP,
                     PostStatus.PUBLISHED, "Parcel");
-            assertThat(replied.getRecords()).extracting(PostView::getId).containsExactly(12L, 11L);
+            assertThat(replied.getRecords()).extracting(PostView::id).containsExactly(12L, 11L);
             assertThat(replied.getTotal()).isEqualTo(2);
             var missing = mapper.selectRepliedByUser(new Page<>(1, 20), 2L, PostCategory.INQUIRY_HELP,
                     PostStatus.PUBLISHED, "missing");
@@ -208,8 +208,8 @@ class ContentPersistenceIntegrationTest {
             jdbc.update("UPDATE posts SET like_count=8,reply_count=4 WHERE id=10");
             old.setTitle("Edited");
             assertThat(mapper.updateContent(old, PostStatus.PUBLISHED)).isEqualTo(1);
-            assertThat(mapper.selectDetailById(10L).getLikeCount()).isEqualTo(8);
-            assertThat(mapper.selectDetailById(10L).getReplyCount()).isEqualTo(4);
+            assertThat(mapper.selectDetailById(10L).likeCount()).isEqualTo(8);
+            assertThat(mapper.selectDetailById(10L).replyCount()).isEqualTo(4);
             jdbc.update("UPDATE posts SET status='DELETED' WHERE id=10");
             assertThat(mapper.updateContent(old, PostStatus.PUBLISHED)).isZero();
         }
@@ -276,8 +276,7 @@ class ContentPersistenceIntegrationTest {
             start.await();
             for (int i = 0; i < 10; i++) {
                 transaction.execute(status -> {
-                    CreateReplyRequest request = new CreateReplyRequest();
-                    request.setContent("Reply");
+                    var request = new CreateReplyRequest(null, "Reply");
                     return service.createReply(authorId, 10L, request);
                 });
             }
@@ -395,18 +394,18 @@ class ContentPersistenceIntegrationTest {
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper posts = session.getMapper(PostMapper.class);
             PostView view = posts.selectDetailById(10L);
-            assertThat(view.getAuthorName()).isEqualTo("Student");
+            assertThat(view.authorName()).isEqualTo("Student");
             Post post = posts.selectById(10L);
-            view.setTitle("Display-only change");
             assertThat(post.getTitle()).isEqualTo("Original");
             post.setId(null);
             post.setTitle("Another post");
+            assertThat(view.title()).isEqualTo("Original");
             assertThat(posts.insert(post)).isEqualTo(1);
             assertThat(post.getId()).isGreaterThan(10L);
             post.setTitle("Updated title");
             assertThat(posts.updateById(post)).isEqualTo(1);
-            assertThat(posts.selectDetailById(post.getId()).getAuthorName()).isEqualTo("Student");
-            assertThat(posts.selectDetailById(post.getId()).getTitle()).isEqualTo("Updated title");
+            assertThat(posts.selectDetailById(post.getId()).authorName()).isEqualTo("Student");
+            assertThat(posts.selectDetailById(post.getId()).title()).isEqualTo("Updated title");
         }
     }
 
@@ -448,7 +447,7 @@ class ContentPersistenceIntegrationTest {
         try (SqlSession session = sessions.openSession(true)) {
             ReplyMapper replies = session.getMapper(ReplyMapper.class);
             assertThat(replies.selectByPostId(10L, 0, 20))
-                    .extracting(com.campusbridge.core.community.dto.view.ReplyView::getAuthorName)
+                    .extracting(com.campusbridge.core.community.dto.view.ReplyView::authorName)
                     .containsExactly("Reader");
             assertThat(replies.selectById(20L).getAuthorId()).isEqualTo(2L);
         }

@@ -39,13 +39,10 @@ class BE03UserProfileServiceImplTest {
         when(profiles.selectByUserId(7L)).thenReturn(profile);
         when(profiles.updateById(profile)).thenReturn(1);
         when(credit.profile(7L)).thenReturn(new CreditProfile(70, CreditLevel.of(70)));
-        var request = new UpdateUserProfileRequest();
-        request.setNickname("公开昵称");
-        request.setBio("加我");
-        assertThatThrownBy(() -> service.updateMyProfile(7L, request)).isInstanceOf(BusinessException.class);
-        request.setBio(null);
-        request.setSkillTags(List.of("数学"));
-        assertThat(service.updateMyProfile(7L, request).getSkillTags()).containsExactly("数学");
+        var rejected = new UpdateUserProfileRequest("公开昵称", "加我", null, null, null, null);
+        assertThatThrownBy(() -> service.updateMyProfile(7L, rejected)).isInstanceOf(BusinessException.class);
+        var request = new UpdateUserProfileRequest("公开昵称", null, null, null, null, List.of("数学"));
+        assertThat(service.updateMyProfile(7L, request).skillTags()).containsExactly("数学");
         verify(profiles).updateById(profile);
     }
 

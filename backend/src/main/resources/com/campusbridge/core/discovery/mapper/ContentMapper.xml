@@ -3,12 +3,7 @@
 <mapper namespace="com.campusbridge.core.discovery.mapper.ContentMapper">
 
   <sql id="postFilters">
-    p.status IN ('PUBLISHED', 'CLOSED')
-    <choose>
-      <when test="status != null">AND p.status = #{status}</when>
-      <otherwise>AND p.status = 'PUBLISHED'</otherwise>
-    </choose>
-    <if test="categoryCode != null">AND p.category = #{categoryCode}</if>
+    p.status = 'PUBLISHED'
     <if test="keyword != null">
       AND (p.title LIKE CONCAT('%', #{keyword}, '%') OR p.content LIKE CONCAT('%', #{keyword}, '%'))
     </if>
@@ -16,16 +11,8 @@
 
   <sql id="taskFilters">
     t.status = 'OPEN' AND t.deadline &gt; CURRENT_TIMESTAMP
-    <if test="status != null">AND t.status = #{status}</if>
-    <if test="categoryCode != null">AND t.category = #{categoryCode}</if>
-    <if test="campus != null">AND t.campus = #{campus}</if>
-    <if test="rewardType != null">AND t.reward_type = #{rewardType}</if>
     <if test="keyword != null">
       AND (t.title LIKE CONCAT('%', #{keyword}, '%') OR t.description LIKE CONCAT('%', #{keyword}, '%'))
-    </if>
-    <if test="locationKeyword != null">
-      AND (t.location LIKE CONCAT('%', #{locationKeyword}, '%')
-        OR t.delivery_location LIKE CONCAT('%', #{locationKeyword}, '%'))
     </if>
   </sql>
 

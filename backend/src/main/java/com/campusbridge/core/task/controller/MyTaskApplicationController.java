@@ -5,6 +5,7 @@ import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
 import com.campusbridge.core.task.dto.view.TaskApplicationView;
 import com.campusbridge.core.task.service.TaskApplicationService;
 import com.campusbridge.core.account.security.UserPrincipal;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,7 +32,7 @@ public class MyTaskApplicationController {
     @DeleteMapping("/{applicationId}")
     public ApiResponse<TaskApplicationView> withdrawApplication(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long applicationId) {
+            @PathVariable @Positive Long applicationId) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(TaskApplicationView.from(
                 taskApplicationService.withdrawApplication(currentUserId, applicationId)));

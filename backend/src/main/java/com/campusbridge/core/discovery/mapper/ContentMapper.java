@@ -1,6 +1,5 @@
 package com.campusbridge.core.discovery.mapper;
 
-import com.campusbridge.core.discovery.dto.query.ContentQuery;
 import com.campusbridge.core.discovery.dto.view.ContentItemView;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -8,7 +7,11 @@ import java.util.List;
 
 @Mapper
 public interface ContentMapper {
-    List<ContentItemView> selectPage(ContentQuery filters);
+    record Filters(boolean includePosts, boolean includeTasks, String keyword,
+                   boolean orderByDeadline, long offset, int limit) {
+    }
 
-    long count(ContentQuery filters);
+    List<ContentItemView> selectPage(Filters filters);
+
+    long count(Filters filters);
 }

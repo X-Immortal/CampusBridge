@@ -4,7 +4,7 @@ import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.discovery.dto.view.ContentItemView;
 import com.campusbridge.core.common.enums.ContentItemType;
 import com.campusbridge.core.discovery.enums.ContentSort;
-import com.campusbridge.core.task.enums.RewardType;
+import com.campusbridge.core.discovery.dto.query.ContentQuery;
 import java.util.Set;
 import com.campusbridge.core.discovery.mapper.ContentMapper;
 import com.campusbridge.core.discovery.service.impl.ContentServiceImpl;
@@ -129,21 +129,21 @@ class ContentQueryIntegrationTest {
         jdbc.update("UPDATE tasks SET reward_type='POINTS', reward_amount=5, reward_description='Thank you'"
                 + " WHERE id=1");
         var task = query(Set.of(ContentItemType.TASK), null, 1, 20).getItems().get(0);
-        assertThat(task.getAuthorName()).isEqualTo("同学一");
-        assertThat(task.getCategory()).isEqualTo("ERRAND");
-        assertThat(task.getStatus()).isEqualTo("OPEN");
-        assertThat(task.getRewardType()).isEqualTo(com.campusbridge.core.task.enums.RewardType.POINTS);
-        assertThat(task.getRewardAmount()).isEqualTo(5);
-        assertThat(task.getRewardDescription()).isEqualTo("Thank you");
+        assertThat(task.authorName()).isEqualTo("同学一");
+        assertThat(task.category()).isEqualTo("ERRAND");
+        assertThat(task.status()).isEqualTo("OPEN");
+        assertThat(task.rewardType()).isEqualTo(com.campusbridge.core.task.enums.RewardType.POINTS);
+        assertThat(task.rewardAmount()).isEqualTo(5);
+        assertThat(task.rewardDescription()).isEqualTo("Thank you");
         var post = query(Set.of(ContentItemType.POST), null, 1, 20).getItems().get(0);
-        assertThat(post.getCategory()).isEqualTo("INQUIRY_HELP");
-        assertThat(post.getRewardType()).isNull();
-        assertThat(post.getRewardAmount()).isNull();
-        assertThat(post.getRewardDescription()).isNull();
+        assertThat(post.category()).isEqualTo("INQUIRY_HELP");
+        assertThat(post.rewardType()).isNull();
+        assertThat(post.rewardAmount()).isNull();
+        assertThat(post.rewardDescription()).isNull();
     }
 
     @Test
-    void privateStatusesStayExcludedEvenWhenExplicitlyRequested() {
+    void feedOnlyListsPublishedPostsAndRecruitingTasks() {
         post(1, "PUBLISHED", baseTime);
         post(2, "CLOSED", baseTime);
         post(3, "DRAFT", baseTime);
@@ -162,38 +162,10 @@ class ContentQueryIntegrationTest {
         task(9, "OPEN", baseTime, baseTime);
         task(10, "OPEN", baseTime, baseTime.minusDays(1));
         assertThat(query(null, ContentSort.CREATED_AT, 1, 20).getTotal()).isEqualTo(2);
-        var open = content.listContent(null, Set.of(ContentItemType.TASK), null, null, null, "OPEN",
-                null, null, 1, 20);
-        assertThat(open.getTotal()).isOne();
-        assertThat(open.getItems()).extracting(ContentItemView::getSourceId).containsExactly(1L);
-        for (String status : new String[]{"DRAFT", "PENDING_REVIEW", "REJECTED", "HIDDEN", "DELETED",
-                "CANCELLED", "IN_PROGRESS", "COMPLETED", "TERMINATED"}) {
-            assertThat(content.listContent(null, null, null, null, null, status,
-                    null, null, 1, 20).getItems()).isEmpty();
-        }
-        assertThat(content.listContent(null, Set.of(ContentItemType.POST), null, null, null, "CLOSED",
-                null, null, 1, 20).getItems()).extracting(ContentItemView::getSourceId)
-                .containsExactly(2L);
-    }
-
-    @Test
-    void taskSpecificFiltersMatchLocationOrDeliveryLocationAndExcludePosts() {
-        post(1, "PUBLISHED", baseTime);
-        task(1, "OPEN", baseTime, baseTime.plusDays(1));
-        task(2, "OPEN", baseTime, baseTime.plusDays(1));
-        task(3, "OPEN", baseTime, baseTime.plusDays(1));
-        jdbc.update("UPDATE tasks SET location='West Gate',delivery_location='East Dorm',"
-                + "reward_type='POINTS' WHERE id=1");
-        jdbc.update("UPDATE tasks SET location='East Gate',reward_type='POINTS',campus='South' WHERE id=2");
-        jdbc.update("UPDATE tasks SET location='East Gate',reward_type='FREE' WHERE id=3");
-        PagedResult<ContentItemView> page = content.listContent(
-                "Task", null, "ERRAND", "North", "East", "OPEN", RewardType.POINTS, null, 1, 20);
-        assertThat(page.getTotal()).isEqualTo(1);
-        assertThat(page.getItems()).extracting(ContentItemView::getSourceId).containsExactly(1L);
-        assertThat(page.getItems().get(0).getItemType()).isEqualTo(ContentItemType.TASK);
-        assertThat(content.listContent(null, null, null, null, "West Gate", null,
-                null, null, 1, 20).getItems()).extracting(ContentItemView::getSourceId)
-                .containsExactly(1L);
+        assertThat(query(Set.of(ContentItemType.POST), null, 1, 20).getItems())
+                .extracting(ContentItemView::sourceId).containsExactly(1L);
+        assertThat(query(Set.of(ContentItemType.TASK), null, 1, 20).getItems())
+                .extracting(ContentItemView::sourceId).containsExactly(1L);
     }
 
     @Test
@@ -203,17 +175,17 @@ class ContentQueryIntegrationTest {
         task(2, "OPEN", baseTime.plusDays(1), baseTime.plusDays(4));
         jdbc.update("UPDATE tasks SET updated_at=? WHERE id=2", baseTime.plusDays(20));
         assertThat(query(null, ContentSort.CREATED_AT, 1, 20).getItems())
-                .extracting(ContentItemView::getItemType)
+                .extracting(ContentItemView::itemType)
                 .containsExactly(ContentItemType.POST,
                         ContentItemType.TASK, ContentItemType.TASK);
         PagedResult<ContentItemView> deadlines = query(null, ContentSort.DEADLINE, 1, 20);
-        assertThat(deadlines.getItems()).extracting(ContentItemView::getSourceId)
+        assertThat(deadlines.getItems()).extracting(ContentItemView::sourceId)
                 .containsExactly(2L, 1L, 1L);
-        assertThat(deadlines.getItems().get(0).getSortTime()).isEqualTo(baseTime.plusDays(4));
-        assertThat(deadlines.getItems().get(2).getItemType()).isEqualTo(ContentItemType.POST);
-        assertThat(deadlines.getItems().get(2).getSortTime()).isNull();
+        assertThat(deadlines.getItems().get(0).sortTime()).isEqualTo(baseTime.plusDays(4));
+        assertThat(deadlines.getItems().get(2).itemType()).isEqualTo(ContentItemType.POST);
+        assertThat(deadlines.getItems().get(2).sortTime()).isNull();
         assertThat(query(null, null, 1, 20).getItems())
-                .extracting(ContentItemView::getCreatedAt)
+                .extracting(ContentItemView::createdAt)
                 .containsExactly(baseTime.plusDays(3), baseTime.plusDays(2), baseTime.plusDays(1));
     }
 
@@ -222,15 +194,21 @@ class ContentQueryIntegrationTest {
         post(1, "PUBLISHED", baseTime);
         post(2, "PUBLISHED", baseTime);
         task(1, "OPEN", baseTime, baseTime.plusDays(1));
-        assertThat(content.listContent("' OR 1=1 --", null, null, null, null, null,
-                null, null, 1, 20).getTotal()).isZero();
+        var filter = new ContentQuery();
+        filter.setKeyword("' OR 1=1 --");
+        assertThat(content.listContent(filter).getTotal()).isZero();
         assertThat(query(Set.of(ContentItemType.POST), ContentSort.CREATED_AT, 1, 20).getItems())
-                .extracting(ContentItemView::getSourceId).containsExactly(2L, 1L);
+                .extracting(ContentItemView::sourceId).containsExactly(2L, 1L);
     }
 
     private PagedResult<ContentItemView> query(
             Set<ContentItemType> types, ContentSort sort, Integer page, Integer size) {
-        return content.listContent(null, types, null, null, null, null, null, sort, page, size);
+        var query = new ContentQuery();
+        query.setItemTypes(types);
+        query.setSortBy(sort);
+        query.setPage(page);
+        query.setSize(size);
+        return content.listContent(query);
     }
 
     private void post(long id, String status, LocalDateTime createdAt) {

@@ -21,16 +21,20 @@ public interface PostService {
     FileContent readImage(Long postId, Long fileId, Long currentUserId);
 
     PagedResult<PostView> listPosts(
-            String keyword, PostCategory category, PostStatus status, Integer page, Integer size);
+            String keyword, PostCategory category, PostStatus status, int page, int size);
 
     PagedResult<MyReplyPostView> listPostsRepliedByUser(
-            Long userId, String keyword, PostCategory category, PostStatus status, Integer page, Integer size);
+            Long userId, String keyword, PostCategory category, PostStatus status, int page, int size);
 
     PostDetailView getPostDetail(Long postId, Long currentUserId);
 
     PostDetailView getAdminDetail(Long postId, Long adminId);
 
     PostView updatePost(Long userId, Long postId, UpdatePostRequest request);
+
+    PostView closePost(Long userId, Long postId);
+
+    PostView reopenPost(Long userId, Long postId);
 
     void deletePost(Long userId, Long postId);
 }

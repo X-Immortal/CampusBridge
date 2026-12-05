@@ -1,18 +1,9 @@
 package com.campusbridge.core.community.dto.request;
 
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class CreateReplyRequest {
-    public Long parentReplyId;
-
-    @NotNull(message = "content is required")
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*", message = "content is required")
-    public String content;
+public record CreateReplyRequest(@Positive Long parentReplyId, @NotBlank(message = "content is required")
+                                 @Size(max = 2000, message = "content is too long") String content) {
 }

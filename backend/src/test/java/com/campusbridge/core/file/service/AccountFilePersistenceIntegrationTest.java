@@ -148,7 +148,7 @@ class AccountFilePersistenceIntegrationTest {
                 + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test verification write failure'");
         try {
             assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
-                    verification.submitImage(1L, request(), List.of(image()))))
+                    verification.submitImage(1L, request(), image())))
                     .isInstanceOf(RuntimeException.class);
         } finally {
             jdbc.execute("DROP TRIGGER reject_verification");
@@ -160,30 +160,26 @@ class AccountFilePersistenceIntegrationTest {
 
     @Test
     void committedVerificationIsPrivateAndDuplicateSubmissionDoesNotCreateFiles() throws Exception {
-        var submitted = transaction.execute(status -> verification.submitImage(1L, request(), List.of(image())));
+        var submitted = transaction.execute(status -> verification.submitImage(1L, request(), image()));
         assertThat(verification.readImage(1L, UserRole.USER, submitted.id()).resource().contentLength()).isPositive();
         assertThat(verification.readImage(2L, UserRole.ADMIN, submitted.id()).resource().contentLength()).isPositive();
         assertThatThrownBy(() -> verification.readImage(2L, UserRole.USER, submitted.id()))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
-                verification.submitImage(1L, request(), List.of(image())))).isInstanceOf(BusinessException.class);
+                verification.submitImage(1L, request(), image()))).isInstanceOf(BusinessException.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class)).isEqualTo(1);
         assertThat(fileCount()).isEqualTo(1);
     }
 
     private CreateVerificationRequest request() {
-        CreateVerificationRequest request = new CreateVerificationRequest();
-        request.setRealName("Test Student");
-        request.setStudentNumber("test-123");
-        request.setSchool("Test Campus");
-        return request;
+        return new CreateVerificationRequest("Test Student", "12345678", "Test Campus", null);
     }
 
     private MockMultipartFile image() {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
-            return new MockMultipartFile("files", "test.png", "image/png", bytes.toByteArray());
+            return new MockMultipartFile("file", "test.png", "image/png", bytes.toByteArray());
         } catch (java.io.IOException e) {
             throw new IllegalStateException(e);
         }

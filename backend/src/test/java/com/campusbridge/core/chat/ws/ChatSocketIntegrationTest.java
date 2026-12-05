@@ -5,7 +5,6 @@ import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.account.session.RefreshSessions;
 import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.core.chat.dto.request.SendMessageRequest;
-import com.campusbridge.core.chat.enums.MessageType;
 import com.campusbridge.core.chat.service.ConversationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
@@ -17,7 +16,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.net.http.WebSocket;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -75,7 +73,7 @@ class ChatSocketIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
         long a = user();
         long b = user();
-        long id = chats.createConversation(a, new CreateConversationRequest(b, null, null, null)).getId();
+        long id = chats.createConversation(a, new CreateConversationRequest(b, null, null)).id();
         var alice = new Frames();
         var bob = new Frames();
         var deviceA = sessions.open(a);
@@ -143,7 +141,7 @@ class ChatSocketIntegrationTest {
         var socket = connect(user, device.sid(), frames);
         try {
             long conversation = chats.createConversation(user,
-                    new CreateConversationRequest(user(), null, null, null)).getId();
+                    new CreateConversationRequest(user(), null, null)).id();
             socket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + conversation + "}", true).join();
             assertThat(json.readTree(frames.next()).path("type").asText()).isEqualTo("PRESENCE");
             assertThat(redis.delete(sessionKey)).isTrue();
@@ -163,7 +161,7 @@ class ChatSocketIntegrationTest {
     void saturatedCommitListenersPreserveSuccessfulHttpWrites() throws Exception {
         long sender = user();
         long receiver = user();
-        long id = chats.createConversation(sender, new CreateConversationRequest(receiver, null, null, null)).getId();
+        long id = chats.createConversation(sender, new CreateConversationRequest(receiver, null, null)).id();
         var device = sessions.open(sender);
         String access = tokens.issueAccessToken(sender, UserRole.USER, device.sid());
         String title = UUID.randomUUID().toString();
@@ -175,8 +173,13 @@ class ChatSocketIntegrationTest {
             fill(chatDeliveries, release);
             fill(notificationWrites, release);
             var sent = postJson("/api/v1/conversations/" + id + "/messages", access,
-                    "{\"type\":\"TEXT\",\"content\":\"排队时发送\"}");
+                    """
+                    {"content":"排队时发送","context":{"type":"POST","id":%d}}
+                    """.formatted(post));
             assertThat(sent.statusCode()).as(sent.body()).isEqualTo(201);
+            var sentMessage = json.readTree(sent.body()).path("data");
+            assertThat(sentMessage.path("contextType").asText()).isEqualTo("POST");
+            assertThat(sentMessage.path("contextId").asLong()).isEqualTo(post);
             var reply = postJson("/api/v1/posts/" + post + "/replies", access, "{\"content\":\"排队时回复\"}");
             assertThat(reply.statusCode()).as(reply.body()).isEqualTo(201);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
@@ -248,8 +251,7 @@ class ChatSocketIntegrationTest {
     }
 
     private long send(long user, long id, String content) {
-        return chats.sendMessage(user, id, new SendMessageRequest(MessageType.TEXT, content, null, null),
-                List.of()).id();
+        return chats.sendMessage(user, id, new SendMessageRequest(content, null)).id();
     }
 
     private long user() {

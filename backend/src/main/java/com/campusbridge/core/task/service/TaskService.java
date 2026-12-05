@@ -1,5 +1,6 @@
 package com.campusbridge.core.task.service;
 
+import com.campusbridge.core.task.dto.query.MyTaskQuery;
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
 import com.campusbridge.core.task.dto.request.ResendTaskRequest;
@@ -12,6 +13,8 @@ public interface TaskService {
     TaskView createTask(Long requesterId, CreateTaskRequest request);
 
     PagedResult<TaskView> listTasks(TaskQuery query);
+
+    PagedResult<TaskView> listMyTasks(long userId, MyTaskQuery query);
 
     default TaskView getTaskDetail(Long taskId) {
         return getTaskDetail(taskId, null);

@@ -8,11 +8,10 @@ import com.campusbridge.core.account.dto.view.VerificationSubmissionView;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.file.dto.FileContent;
-import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface VerificationService {
-    VerificationSubmissionView submitImage(Long userId, CreateVerificationRequest request, List<MultipartFile> files);
+    VerificationSubmissionView submitImage(Long userId, CreateVerificationRequest request, MultipartFile file);
     FileContent readImage(Long userId, UserRole role, Long verificationId);
     VerificationCancelledView cancelLatestPending(Long userId);
     VerificationDetail getMyLatest(Long userId);

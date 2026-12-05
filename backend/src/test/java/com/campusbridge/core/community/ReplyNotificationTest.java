@@ -66,9 +66,6 @@ class ReplyNotificationTest {
     }
 
     private CreateReplyRequest request(Long parentId) {
-        CreateReplyRequest request = new CreateReplyRequest();
-        request.setContent("A new reply");
-        request.setParentReplyId(parentId);
-        return request;
+        return new CreateReplyRequest(parentId, "A new reply");
     }
 }

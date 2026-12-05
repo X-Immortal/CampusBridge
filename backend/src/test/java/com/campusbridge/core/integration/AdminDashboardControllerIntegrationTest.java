@@ -62,18 +62,9 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
 
     @Test
     void summaryReturnsAggregatedPayload() throws Exception {
-        DashboardSummary summary = new DashboardSummary();
-        summary.setUserTotal(120L);
-        summary.setVerifiedUserTotal(95L);
-        summary.setTaskTotal(340L);
-        summary.setActiveTaskTotal(68L);
-        summary.setCompletedTaskTotal(210L);
-        summary.setPostTotal(180L);
-        summary.setPendingVerificationTotal(6L);
-        summary.setPendingContentReviewTotal(7L);
-        summary.setPendingReportTotal(4L);
-        summary.setDisputedTaskTotal(2L);
-        summary.setUpdatedAt(LocalDateTime.of(2026, 7, 1, 0, 30));
+        var summary = new DashboardSummary(
+                120L, 95L, 340L, 68L, 210L, 180L, 6L, 4L, 7L, 2L,
+                LocalDateTime.of(2026, 7, 1, 0, 30));
         when(adminDashboardService.getSummary()).thenReturn(summary);
 
         mockMvc.perform(get("/api/v1/admin/dashboard/summary")

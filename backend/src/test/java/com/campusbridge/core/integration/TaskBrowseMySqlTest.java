@@ -109,14 +109,12 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void plazaAndFeedExcludeExpiredAndNonRecruitingTasksEvenWithExplicitFilters() throws Exception {
-        mvc.perform(get("/api/v1/tasks").param("keyword", prefix).param("excludeExpired", "false"))
+    void plazaAndFeedListOnlyRecruitingTasks() throws Exception {
+        mvc.perform(get("/api/v1/tasks").param("keyword", prefix))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].category").value("TUTORING"))
                 .andExpect(jsonPath("$.data.items[0].matchingMode").value("APPLICATION"))
                 .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
-        mvc.perform(get("/api/v1/tasks").param("keyword", prefix).param("status", "IN_PROGRESS"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
         mvc.perform(get("/api/v1/content").param("keyword", prefix))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].rewardType").value("OFFLINE"));
@@ -124,14 +122,15 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
 
     @Test
     void workspaceUsesTheSignedInAccountForOwnedAndAcceptedTasks() throws Exception {
-        mvc.perform(get("/api/v1/tasks").param("mine", "true").param("keyword", prefix)
+        mvc.perform(get("/api/v1/users/me/tasks")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix)
                         .header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(4));
-        mvc.perform(get("/api/v1/tasks").param("mine", "true").param("keyword", prefix)
+        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix)
                         .header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].status").value("IN_PROGRESS"));
-        mvc.perform(get("/api/v1/tasks").param("mine", "true").param("keyword", prefix)
+        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix)
                         .param("workspaceUserId", Long.toString(owner)).header("Authorization", bearer(user("other"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
@@ -152,7 +151,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 + "submitted_at,rejected_at) VALUES(?,?,?, ?,NOW() - INTERVAL 2 HOUR,NOW() - INTERVAL 1 HOUR)",
                 first, former, "earlier proof", "please add a photo");
         String path = "/api/v1/tasks/" + taskId;
-        mvc.perform(get("/api/v1/tasks").param("mine", "true").param("keyword", prefix + "replacement")
+        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix + "replacement")
                         .header("Authorization", bearer(former)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(taskId));

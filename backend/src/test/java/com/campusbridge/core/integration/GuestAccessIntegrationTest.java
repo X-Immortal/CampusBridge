@@ -86,22 +86,9 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     }
 
     private TaskView publicTask() {
-        TaskView task = new TaskView();
-        task.setId(TASK_ID);
-        task.setRequesterId(REQUESTER_ID);
-        task.setProviderId(999L);
-        task.setProviderName("已选帮助者");
-        task.setRouteHint("请走西门");
-        task.setStatus(TaskStatus.OPEN);
-        task.setTitle("帮取快递");
-        task.setDescription("从快递点取一个包裹");
-        task.setCampus("仙林校区");
-        task.setLocation("南门");
-        task.setRewardType(RewardType.POINTS);
-        task.setRewardAmount(10);
-        task.setRequiresProof(true);
-        task.setUpdatedAt(LocalDateTime.now());
-        return task;
+        return new TaskView(TASK_ID, REQUESTER_ID, 999L, null, null, null, null, null, "已选帮助者", null, null,
+                "帮取快递", "从快递点取一个包裹", "仙林校区", "南门", null, null, RewardType.POINTS, null, 10, null,
+                true, "请走西门", TaskStatus.OPEN, null, LocalDateTime.now());
     }
 
     private TaskDetailView publicTaskDetail() {
@@ -115,7 +102,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void workspaceRequiresAnAuthenticatedUser() throws Exception {
-        mockMvc.perform(get("/api/v1/tasks").param("mine", "true"))
+        mockMvc.perform(get("/api/v1/users/me/tasks"))
                 .andExpect(status().isUnauthorized());
     }
 

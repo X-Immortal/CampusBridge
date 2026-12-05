@@ -31,11 +31,11 @@ public interface TaskWorkflowMapper {
                TaskHistoryEventType event, String note, LocalDateTime now);
 
     @Select("""
-            SELECT a.id AS application_id,a.applicant_id,p.nickname,p.bio,p.campus,p.college,
+            SELECT a.id AS application_id,a.applicant_id,p.nickname,
                 CASE WHEN p.avatar_file_id IS NOT NULL
-                     THEN CONCAT('/api/v1/users/',a.applicant_id,'/avatar') END
-                    AS avatar_url,
-                c.level AS credit_level,c.score AS credit_score,a.message,a.status,a.created_at
+                     THEN CONCAT('/api/v1/users/',a.applicant_id,'/avatar') END AS avatar_url,
+                p.bio,p.campus,p.college,NULL AS verified,c.level AS credit_level,c.score AS credit_score,
+                NULL AS review_summary,a.message,a.status,a.created_at
             FROM task_applications a LEFT JOIN user_profiles p ON p.user_id=a.applicant_id
             LEFT JOIN user_credits c ON c.user_id=a.applicant_id
             WHERE a.task_id=#{taskId} ORDER BY a.created_at DESC,a.id DESC

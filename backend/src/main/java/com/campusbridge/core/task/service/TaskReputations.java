@@ -14,32 +14,32 @@ import org.springframework.stereotype.Service;
 public class TaskReputations {
     private final ReviewService reviews;
 
-    public void attach(List<TaskView> tasks) {
+    public List<TaskView> attach(List<TaskView> tasks) {
+        if (tasks.isEmpty()) {
+            return tasks;
+        }
         var users = new HashSet<Long>();
         for (TaskView task : tasks) {
-            users.add(task.getRequesterId());
-            if (task.getProviderId() != null) {
-                users.add(task.getProviderId());
+            users.add(task.requesterId());
+            if (task.providerId() != null) {
+                users.add(task.providerId());
             }
         }
         var profiles = reviews.publicReputations(users);
-        for (TaskView task : tasks) {
-            task.setRequesterReputation(profiles.get(task.getRequesterId()));
-            if (task.getProviderId() != null) {
-                task.setProviderReputation(profiles.get(task.getProviderId()));
-            }
-        }
+        return tasks.stream().map(task -> task.withReputations(profiles.get(task.requesterId()),
+                task.providerId() == null ? null : profiles.get(task.providerId()))).toList();
     }
 
-    public void attachCandidates(List<TaskApplicationCandidateView> candidates) {
-        var users = candidates.stream().map(TaskApplicationCandidateView::getApplicantId).collect(Collectors.toSet());
-        var profiles = reviews.publicReputations(users);
-        for (var candidate : candidates) {
-            var profile = profiles.get(candidate.getApplicantId());
-            candidate.setVerified(profile != null && profile.verified());
-            if (profile != null) {
-                candidate.setReviewSummary(profile.reviewSummary());
-            }
+    public List<TaskApplicationCandidateView> attachCandidates(List<TaskApplicationCandidateView> candidates) {
+        if (candidates.isEmpty()) {
+            return candidates;
         }
+        var users = candidates.stream().map(TaskApplicationCandidateView::applicantId).collect(Collectors.toSet());
+        var profiles = reviews.publicReputations(users);
+        return candidates.stream().map(candidate -> {
+            var profile = profiles.get(candidate.applicantId());
+            return candidate.withReputation(profile != null && profile.verified(),
+                    profile == null ? null : profile.reviewSummary());
+        }).toList();
     }
 }

@@ -1,11 +1,10 @@
 package com.campusbridge.core.task.controller;
 
-import com.campusbridge.core.task.enums.TaskSort;
 import com.campusbridge.core.common.ApiResponse;
-import com.campusbridge.core.common.ErrorCode;
-import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.task.service.GuestTaskMasker;
+import com.campusbridge.core.task.dto.query.MyTaskQuery;
 import com.campusbridge.core.task.dto.query.TaskQuery;
+import com.campusbridge.core.task.dto.request.CancelTaskRequest;
 import com.campusbridge.core.task.dto.request.CompletionReasonRequest;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
 import com.campusbridge.core.task.dto.request.ResendTaskRequest;
@@ -18,38 +17,34 @@ import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.dto.view.CompletionProofView;
 import com.campusbridge.core.task.dto.view.TaskFulfillmentView;
-import com.campusbridge.core.task.enums.RewardType;
-import com.campusbridge.core.task.enums.TaskCategory;
-import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.service.CompletionService;
 import com.campusbridge.core.task.service.TaskDetailService;
 import com.campusbridge.core.task.service.TaskApplicationService;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
-import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/tasks")
 @RequiredArgsConstructor
 public class TaskController {
     private final TaskService taskService;
@@ -57,14 +52,14 @@ public class TaskController {
     private final CompletionService completionService;
     private final TaskApplicationService matching;
 
-    @PostMapping("/{taskId}/accept")
+    @PostMapping("/api/v1/tasks/{taskId}/accept")
     public ApiResponse<TaskFulfillmentView> acceptDirect(
-            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long taskId) {
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable @Positive Long taskId) {
         return ApiResponse.success(TaskFulfillmentView.from(
                 matching.acceptDirect(principal.getUserId(), taskId)));
     }
 
-    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/api/v1/tasks", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TaskView> createTask(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -73,7 +68,7 @@ public class TaskController {
         return ApiResponse.success(taskService.createTask(currentUserId, request));
     }
 
-    @PostMapping(value = "/drafts", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/api/v1/tasks/drafts", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TaskView> saveDraft(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -82,157 +77,134 @@ public class TaskController {
         return ApiResponse.success(taskService.saveDraft(currentUserId, request));
     }
 
-    @PostMapping(value = "/{taskId}/publish", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/api/v1/tasks/{taskId}/publish", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<TaskView> publishDraft(@AuthenticationPrincipal UserPrincipal principal,
-                                              @PathVariable Long taskId,
+                                              @PathVariable @Positive Long taskId,
                                               @Valid @RequestBody CreateTaskRequest request) {
         return ApiResponse.success(taskService.publishDraft(principal.getUserId(), taskId, request));
     }
 
-    @PutMapping(value = "/{taskId}/draft", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PutMapping(value = "/api/v1/tasks/{taskId}/draft", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<TaskView> updateDraft(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
+            @PathVariable @Positive Long taskId,
             @Valid @RequestBody SaveTaskDraftRequest request) {
         return ApiResponse.success(taskService.updateDraft(principal.getUserId(), taskId, request));
     }
 
-    @GetMapping
+    @GetMapping("/api/v1/tasks")
     public ApiResponse<PagedResult<TaskView>> listTasks(
-            @AuthenticationPrincipal UserPrincipal principal,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) TaskCategory category,
-            @RequestParam(required = false) String campus,
-            @RequestParam(required = false) TaskStatus status,
-            @RequestParam(required = false) RewardType rewardType,
-            @RequestParam(required = false) Boolean requiresProof,
-            @RequestParam(required = false, defaultValue = "false") Boolean excludeExpired,
-            @RequestParam(defaultValue = "false") boolean mine,
-            @RequestParam(required = false, defaultValue = "CREATED_AT_DESC") TaskSort sortBy,
-            @RequestParam(required = false, defaultValue = "1") Integer page,
-            @RequestParam(required = false, defaultValue = "20") Integer size) {
-        if (mine && principal == null) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
-        }
-        TaskQuery query = TaskQuery.builder()
-                .workspaceUserId(mine ? principal.getUserId() : null)
-                .keyword(keyword)
-                .category(category)
-                .campus(campus)
-                .status(status)
-                .rewardType(rewardType)
-                .requiresProof(requiresProof)
-                .excludeExpired(excludeExpired)
-                .sortBy(sortBy)
-                .page(page)
-                .size(size)
-                .build();
-        PagedResult<TaskView> result = taskService.listTasks(query);
-        Long currentUserId = principal == null ? null : principal.getUserId();
-        result.getItems().forEach(task -> GuestTaskMasker.maskForGuest(task, currentUserId));
-        return ApiResponse.success(result);
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @ModelAttribute TaskQuery query) {
+        Long viewer = principal == null ? null : principal.getUserId();
+        return ApiResponse.success(taskService.listTasks(query)
+                .map(task -> GuestTaskMasker.maskForGuest(task, viewer)));
     }
 
-    @GetMapping("/{taskId}")
+    @GetMapping("/api/v1/users/me/tasks")
+    public ApiResponse<PagedResult<TaskView>> listMyTasks(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @ModelAttribute MyTaskQuery query) {
+        return ApiResponse.success(taskService.listMyTasks(principal.getUserId(), query));
+    }
+
+    @GetMapping("/api/v1/tasks/{taskId}")
     public ApiResponse<TaskDetailView> getTaskDetail(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
-            @RequestParam(required = false) Long fulfillmentId) {
+            @PathVariable @Positive Long taskId,
+            @RequestParam(required = false) @Positive Long fulfillmentId) {
         Long currentUserId = principal == null ? null : principal.getUserId();
         var detail = taskDetailService.getTaskDetail(taskId, currentUserId, fulfillmentId);
-        detail.setTask(GuestTaskMasker.maskForGuest(detail.getTask(), currentUserId));
-        return ApiResponse.success(detail);
+        return ApiResponse.success(detail.withTask(GuestTaskMasker.maskForGuest(detail.task(), currentUserId)));
     }
 
-    @PutMapping(value = "/{taskId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PutMapping(value = "/api/v1/tasks/{taskId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<TaskView> updateTask(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
+            @PathVariable @Positive Long taskId,
             @Valid @RequestBody UpdateTaskRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(taskService.updateTask(currentUserId, taskId, request));
     }
 
-    @DeleteMapping("/{taskId}")
+    @PostMapping("/api/v1/tasks/{taskId}/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cancelTask(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
-            @Size(max = 300, message = "reason is too long") @RequestParam(required = false) String reason) {
+            @PathVariable @Positive Long taskId,
+            @Valid @RequestBody(required = false) CancelTaskRequest request) {
         Long currentUserId = principal.getUserId();
-        taskService.cancelTask(currentUserId, taskId, reason);
+        taskService.cancelTask(currentUserId, taskId, request == null ? null : request.reason());
     }
 
-    @PostMapping("/{taskId}/provider-withdrawal")
+    @PostMapping("/api/v1/tasks/{taskId}/provider-withdrawal")
     public ApiResponse<TaskView> withdrawProvider(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
+            @PathVariable @Positive Long taskId,
             @Valid @RequestBody TaskReasonRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(
                 completionService.withdrawFromTask(currentUserId, taskId, request.reason()));
     }
 
-    @DeleteMapping("/{taskId}/draft")
+    @DeleteMapping("/api/v1/tasks/{taskId}/draft")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteDraft(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId) {
+            @PathVariable @Positive Long taskId) {
         Long currentUserId = principal.getUserId();
         taskService.deleteDraft(currentUserId, taskId);
     }
 
-    @PostMapping(value = "/{taskId}/resend", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/api/v1/tasks/{taskId}/resend", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<TaskView> resendTask(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
-            @Valid @RequestBody(required = false) ResendTaskRequest request) {
+            @PathVariable @Positive Long taskId,
+            @Valid @RequestBody ResendTaskRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(taskService.resendTask(currentUserId, taskId, request));
     }
 
-    @PostMapping(value = "/{taskId}/completion", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/api/v1/tasks/{taskId}/completion", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<CompletionProofView> submitCompletion(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
+            @PathVariable @Positive Long taskId,
             @Valid @RequestBody SubmitCompletionRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(CompletionProofView.from(
                 completionService.submitCompletionProof(currentUserId, taskId, request)));
     }
 
-    @PostMapping(value = "/{taskId}/completion", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/api/v1/tasks/{taskId}/completion", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<CompletionProofView> submitCompletionWithImages(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
+            @PathVariable @Positive Long taskId,
             @Valid @RequestPart("data") SubmitCompletionRequest request,
             @RequestPart(value = "files", required = false) List<MultipartFile> files) {
         return ApiResponse.success(CompletionProofView.from(completionService.submitCompletionProof(
                 principal.getUserId(), taskId, request, files == null ? List.of() : files)));
     }
 
-    @GetMapping("/{taskId}/completion/{proofId}/images/{fileId}")
+    @GetMapping("/api/v1/tasks/{taskId}/completion/{proofId}/images/{fileId}")
     public ResponseEntity<Resource> readCompletionImage(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
-            @PathVariable Long proofId,
-            @PathVariable Long fileId) {
+            @PathVariable @Positive Long taskId,
+            @PathVariable @Positive Long proofId,
+            @PathVariable @Positive Long fileId) {
         return completionService.readImage(principal.getUserId(), taskId, proofId, fileId).toResponse();
     }
 
-    @PostMapping("/{taskId}/completion/confirm")
+    @PostMapping("/api/v1/tasks/{taskId}/completion/confirm")
     public ApiResponse<Void> confirmCompletion(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId) {
+            @PathVariable @Positive Long taskId) {
         Long currentUserId = principal.getUserId();
         completionService.confirmCompletion(currentUserId, taskId);
         return ApiResponse.success();
     }
 
-    @PostMapping("/{taskId}/completion/reject")
+    @PostMapping("/api/v1/tasks/{taskId}/completion/reject")
     public ApiResponse<Void> rejectCompletion(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
+            @PathVariable @Positive Long taskId,
             @Valid @RequestBody CompletionReasonRequest request) {
         Long currentUserId = principal.getUserId();
         String reason = request.reason();

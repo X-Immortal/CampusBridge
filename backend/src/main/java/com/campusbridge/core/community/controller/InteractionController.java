@@ -9,6 +9,7 @@ import com.campusbridge.core.community.enums.PostInteractionType;
 import com.campusbridge.core.community.service.InteractionService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
@@ -34,7 +35,7 @@ public class InteractionController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<PostInteractionView> createInteraction(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long postId,
+            @PathVariable @Positive Long postId,
             @Valid @RequestBody CreatePostInteractionRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(interactionService.createInteraction(currentUserId, postId, request));
@@ -42,20 +43,19 @@ public class InteractionController {
 
     @DeleteMapping("/{postId}/interactions")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ApiResponse<Void> cancelInteraction(
+    public void cancelInteraction(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long postId,
+            @PathVariable @Positive Long postId,
             @RequestParam PostInteractionType type) {
         Long currentUserId = principal.getUserId();
         interactionService.cancelInteraction(currentUserId, postId, type);
-        return ApiResponse.success();
     }
 
     @PostMapping("/{postId}/replies/{replyId}/accept")
     public ApiResponse<AcceptedReplyView> acceptReply(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long postId,
-            @PathVariable Long replyId) {
+            @PathVariable @Positive Long postId,
+            @PathVariable @Positive Long replyId) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(interactionService.acceptReply(currentUserId, postId, replyId));
     }

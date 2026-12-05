@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.community.mapper.ReplyMapper">
+  <sql id="viewColumns">
+    r.id, r.post_id, r.author_id, r.parent_reply_id, r.content, r.status, r.like_count, r.created_at,
+    up.nickname AS author_name
+  </sql>
+
 
   <select id="selectByPostId" resultType="com.campusbridge.core.community.dto.view.ReplyView">
-    SELECT r.*, up.nickname AS author_name
+    SELECT <include refid="viewColumns"/>
     FROM replies r
     LEFT JOIN user_profiles up ON r.author_id = up.user_id
     WHERE r.post_id = #{postId} AND r.status = 'PUBLISHED'
@@ -12,7 +17,7 @@
   </select>
 
   <select id="selectByAuthorAndPostIds" resultType="com.campusbridge.core.community.dto.view.ReplyView">
-    SELECT r.*, up.nickname AS author_name
+    SELECT <include refid="viewColumns"/>
     FROM replies r
     LEFT JOIN user_profiles up ON r.author_id = up.user_id
     WHERE r.author_id = #{authorId} AND r.status = 'PUBLISHED'

@@ -51,8 +51,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @EnabledIfSystemProperty(named = "exportOpenApi", matches = "true")
 class OpenApiExportTest {
-    private static final List<String> SUBMISSION_FIELDS = List.of("category", "title", "description", "campus",
-            "location", "deadline", "rewardType", "completionStandard", "requiresProof");
+    private static final Set<String> EDIT_REQUIRED_FIELDS = Set.of("title", "description", "campus",
+            "location", "deadline", "completionStandard", "requiresProof");
     private static final Set<String> PUBLIC_READS = Set.of("/api/v1/tasks", "/api/v1/tasks/{taskId}",
             "/api/v1/posts", "/api/v1/posts/{postId}", "/api/v1/posts/{postId}/images/{fileId}",
             "/api/v1/users/{userId}/profile", "/api/v1/users/{userId}/avatar", "/api/v1/users/{userId}/tasks",
@@ -80,6 +80,7 @@ class OpenApiExportTest {
         assertEquals(expected, actual, "OpenAPI must contain every application route and no invented route");
         assertEquals(null, api.getPaths().get("/api/v1/auth/csrf").getGet().getParameters());
         assertPagedItems(api, "/api/v1/tasks", "TaskView");
+        assertPagedItems(api, "/api/v1/users/me/tasks", "TaskView");
         assertPagedItems(api, "/api/v1/posts", "PostView");
         assertPagedItems(api, "/api/v1/points/transactions", "PointTransactionView");
         var schemas = api.getComponents().getSchemas();
@@ -97,8 +98,9 @@ class OpenApiExportTest {
         assertEquals(true, loginErrors.containsKey("503"));
 
         Schema<?> update = api.getComponents().getSchemas().get("UpdateTaskRequest");
-        assertEquals(Set.copyOf(SUBMISSION_FIELDS), Set.copyOf(update.getRequired()));
-        assertEquals(false, update.getProperties().containsKey("onlyInAppContact"));
+        assertEquals(EDIT_REQUIRED_FIELDS, Set.copyOf(update.getRequired()));
+        assertEquals(Set.of("title", "description", "campus", "location", "deliveryLocation", "routeHint", "deadline",
+                "rewardDescription", "completionStandard", "requiresProof"), update.getProperties().keySet());
         assertEquals(false, api.getComponents().getSchemas().get("LoginView").getProperties().containsKey("email"));
         assertEquals(Set.of("string", "null"),
                 update.getProperties().get("rewardDescription").getTypes());
@@ -111,12 +113,18 @@ class OpenApiExportTest {
         assertEquals("#/components/schemas/ResendTaskRequest",
                 api.getPaths().get("/api/v1/tasks/{taskId}/resend").getPost()
                         .getRequestBody().getContent().get("application/json").getSchema().get$ref());
+        assertEquals(true, api.getPaths().get("/api/v1/tasks/{taskId}/resend").getPost()
+                .getRequestBody().getRequired());
+        assertEquals(null, api.getPaths().get("/api/v1/tasks/{taskId}").getDelete());
         assertEquals(null, api.getPaths().get("/api/v1/posts/{postId}").getPatch());
         assertEquals("#/components/schemas/UpdatePostRequest",
                 api.getPaths().get("/api/v1/posts/{postId}").getPut()
                         .getRequestBody().getContent().get("application/json").getSchema().get$ref());
-        assertEquals(Set.of("title", "content"),
-                Set.copyOf(api.getComponents().getSchemas().get("UpdatePostRequest").getRequired()));
+        var postUpdate = schemas.get("UpdatePostRequest");
+        assertEquals(Set.of("title", "content"), Set.copyOf(postUpdate.getRequired()));
+        assertEquals(Set.of("title", "content"), postUpdate.getProperties().keySet());
+        assertEquals(Set.of("fulfillmentId", "rating", "comment"),
+                schemas.get("CreateReviewRequest").getProperties().keySet());
         assertEquals(false, api.getComponents().getSchemas().get("CreateVerificationRequest")
                 .getProperties().containsKey("campusEmailValid"));
         assertEquals(Set.of("page", "size", "types", "unreadOnly", "keyword"),
@@ -213,12 +221,14 @@ class OpenApiExportTest {
                 for (String name : List.of("CreateTaskRequest", "UpdateTaskRequest", "SaveTaskDraftRequest")) {
                     Schema<?> model = schemas.get(name);
                     var fields = model.getProperties();
-                    fields.get("matchingMode").setDescription("省略时沿用品类默认；编辑已发布任务时沿用原模式");
-                    var amount = fields.get("rewardAmount");
-                    amount.setType(null);
-                    amount.setTypes(new LinkedHashSet<>(List.of("integer", "null")));
-                    amount.setMinimum(java.math.BigDecimal.ONE);
-                    amount.setDescription("积分任务正式提交时须填正整数，编辑须传原金额；其他类型留空");
+                    if (!name.equals("UpdateTaskRequest")) {
+                        fields.get("matchingMode").setDescription("省略时沿用品类默认模式");
+                        var amount = fields.get("rewardAmount");
+                        amount.setType(null);
+                        amount.setTypes(new LinkedHashSet<>(List.of("integer", "null")));
+                        amount.setMinimum(java.math.BigDecimal.ONE);
+                        amount.setDescription("积分任务正式提交时须填正整数，其他类型留空");
+                    }
                     var description = fields.get("rewardDescription");
                     description.setType(null);
                     description.setTypes(new LinkedHashSet<>(List.of("string", "null")));
@@ -232,7 +242,7 @@ class OpenApiExportTest {
                 }
                 Schema<?> resend = schemas.get("ResendTaskRequest");
                 resend.getProperties().get("deadline")
-                        .setDescription("省略时沿用原截止时间；原时间已过，须提供新的未来时间");
+                        .setDescription("新的招募截止时间，须晚于当前时间");
             };
         }
 

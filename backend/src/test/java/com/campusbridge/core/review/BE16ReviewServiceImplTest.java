@@ -2,6 +2,7 @@ package com.campusbridge.core.review;
 
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.FieldValidationException;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.common.event.NotificationRequested;
 import com.campusbridge.core.common.spi.RelatedType;
@@ -44,7 +45,8 @@ class BE16ReviewServiceImplTest {
             ((Review) call.getArgument(0)).setId(30L);
             return 1;
         });
-        var review = service.createReview(2L, 10L, new CreateReviewRequest(1L, 4, "及时"));
+        var review = service.createReview(2L, 10L, new CreateReviewRequest(null, 4, "及时"));
+        assertThat(review.getRevieweeId()).isEqualTo(1L);
         assertThat(review.getRevieweeRole()).isEqualTo(RevieweeRole.REQUESTER);
         assertThat(review.getFulfillmentId()).isEqualTo(7L);
         verify(ledger).apply(1L, 2L, CreditEvent.REVIEW_POSITIVE_4, 30L);
@@ -54,7 +56,7 @@ class BE16ReviewServiceImplTest {
 
     @Test
     void onlyCompletedFulfillmentParticipantsCanReview() {
-        var request = new CreateReviewRequest(2L, 5, "公开文字");
+        var request = new CreateReviewRequest(null, 5, "公开文字");
         when(fulfillments.participants(10, null)).thenReturn(
                 new FulfillmentParticipants(7, 1, 2, FulfillmentStatus.WITHDRAWN));
         assertThatThrownBy(() -> service.createReview(1L, 10L, request))
@@ -67,19 +69,16 @@ class BE16ReviewServiceImplTest {
     }
 
     @Test
-    void rejectedTextWrongRecipientAndRepeatedReviewHaveNoCreditOrNotificationEffects() {
+    void invalidCommentAndRepeatedReviewHaveNoCreditOrNotificationEffects() {
         when(fulfillments.participants(10, null)).thenReturn(
                 new FulfillmentParticipants(7, 1, 2, FulfillmentStatus.COMPLETED));
-        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 2, " ")))
-                .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.INVALID_REQUEST);
-        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 5, "联系ＱＱ")))
+        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(null, 2, " ")))
+                .isInstanceOfSatisfying(FieldValidationException.class,
+                        ex -> assertThat(ex.getField()).isEqualTo("comment"));
+        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(null, 5, "联系ＱＱ")))
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.CONTENT_BLOCKED);
-        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(1L, 4, "")))
-                .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.ACCESS_DENIED);
         when(mapper.insert(any(Review.class))).thenThrow(new DuplicateKeyException("duplicate"));
-        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 3, "")))
+        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(null, 3, "")))
                 .isInstanceOf(BusinessException.class).extracting("errorCode")
                 .isEqualTo(ErrorCode.DUPLICATE_REVIEW);
         verifyNoInteractions(events, ledger);

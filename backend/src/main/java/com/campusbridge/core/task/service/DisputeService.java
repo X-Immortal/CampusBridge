@@ -44,7 +44,6 @@ public class DisputeService {
     private final FulfillmentOutcome outcome;
 
     public TaskDispute open(long user, long taskId, String reason, List<MultipartFile> images) {
-        TaskWorkflow.validate(reason != null && !reason.isBlank() && reason.length() <= 500, "请填写 1 至 500 字争议原因");
         Task task = workflow.lock(taskId);
         var attempt = workflow.current(task);
         requireParticipant(attempt, user);
@@ -74,9 +73,6 @@ public class DisputeService {
     }
 
     public void supplement(long user, long id, String note, List<MultipartFile> images) {
-        TaskWorkflow.validate(note != null && !note.isBlank() && note.length() <= 300 || !images.isEmpty(),
-                "请提交举证说明或图片");
-        TaskWorkflow.validate(note == null || note.length() <= 300, "举证说明最多 300 字");
         Locked locked = lockOpen(id);
         requireParticipant(locked.attempt(), user);
         attach(id, user, note, images);
@@ -95,7 +91,7 @@ public class DisputeService {
         var detail = details.getTaskDetail(row.getTaskId(), user, row.getFulfillmentId());
         var images = disputes.files(id).stream().map(f -> new DisputeView.Evidence(f.uploaderId(), f.note(),
                 f.createdAt(), files.view(f.fileId(), "/api/v1/disputes/" + id + "/images/" + f.fileId()))).toList();
-        return new DisputeView(TaskDisputeView.from(row), images, detail.getHistory(), detail.getSubmissions());
+        return new DisputeView(TaskDisputeView.from(row), images, detail.history(), detail.submissions());
     }
 
     public FileContent image(long user, long id, long fileId) {
@@ -106,8 +102,6 @@ public class DisputeService {
     }
 
     public TaskDispute resolve(long admin, long id, DisputeRuling ruling, String note) {
-        TaskWorkflow.validate(ruling != null && note != null && !note.isBlank() && note.length() <= 500,
-                "请填写裁决结论与 1 至 500 字说明");
         var locked = lockOpen(id);
         var row = locked.dispute();
         var attempt = locked.attempt();
@@ -135,7 +129,6 @@ public class DisputeService {
     }
 
     public PagedResult<TaskDispute> list(DisputeStatus status, int page, int size) {
-        TaskWorkflow.validate(page > 0 && size > 0 && size <= 100, "分页参数无效");
         var result = disputes.selectPage(new Page<>(page, size), Wrappers.<TaskDispute>lambdaQuery()
                 .eq(status != null, TaskDispute::getStatus, status).orderByDesc(TaskDispute::getId));
         return new PagedResult<>(result.getRecords(), page, size, result.getTotal());

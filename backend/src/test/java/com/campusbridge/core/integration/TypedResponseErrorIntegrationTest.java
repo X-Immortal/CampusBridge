@@ -80,7 +80,7 @@ class TypedResponseErrorIntegrationTest {
         when(users.selectByIdForUpdate(7L)).thenReturn(new User());
         mvc.perform(multipart("/api/v1/verifications").file(new MockMultipartFile(
                         "data", "", "application/json", EMAIL_REQUEST.getBytes()))
-                        .file(new MockMultipartFile("files", new byte[]{1})))
+                        .file(new MockMultipartFile("file", new byte[]{1})))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("VERIFICATION_SUBMISSION_NOT_ALLOWED"));
     }

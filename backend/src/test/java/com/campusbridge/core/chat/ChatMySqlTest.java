@@ -2,7 +2,6 @@ package com.campusbridge.core.chat;
 
 import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.core.chat.dto.request.SendMessageRequest;
-import com.campusbridge.core.chat.enums.MessageType;
 import com.campusbridge.core.chat.service.BlockService;
 import com.campusbridge.core.chat.service.ConversationService;
 import com.campusbridge.core.chat.service.MessageReportHandler;
@@ -95,8 +94,8 @@ class ChatMySqlTest {
         var newest = chat.listMessages(peer, id, null, oldest.items().get(0).id(), 2);
         assertThat(newest.hasMore()).isFalse();
         assertThat(chat.getUnreadSummary(peer).unreadCount()).isZero();
-        assertThat(chat.listConversations(peer, 1, 2).getItems().get(0).getPeerUserId()).isEqualTo(lastSender);
-        assertThat(chat.markConversationRead(peer, id).getLastReadMessageId()).isEqualTo(newest.items().get(0).id());
+        assertThat(chat.listConversations(peer, 1, 2).getItems().get(0).peerUserId()).isEqualTo(lastSender);
+        assertThat(chat.markConversationRead(peer, id).lastReadMessageId()).isEqualTo(newest.items().get(0).id());
         assertThatThrownBy(() -> chat.listMessages(outsider, id, null, null, 1))
                 .isInstanceOf(BusinessException.class);
     }
@@ -182,8 +181,7 @@ class ChatMySqlTest {
         for (int i = 0; i < 6; i++) {
             send(b, id, "previous " + i);
         }
-        var image = chat.sendMessage(a, id, new SendMessageRequest(MessageType.IMAGE, null, null, null),
-                List.of(new MockMultipartFile("files", "chat.png", "image/png", png)));
+        var image = chat.sendImageMessage(a, id, new MockMultipartFile("file", "chat.png", "image/png", png), null);
         for (int i = 0; i < 6; i++) {
             send(a, id, "following " + i);
         }
@@ -197,11 +195,11 @@ class ChatMySqlTest {
     }
 
     private long open(long user, long peer) {
-        return chat.createConversation(user, new CreateConversationRequest(peer, null, null, null)).getId();
+        return chat.createConversation(user, new CreateConversationRequest(peer, null, null)).id();
     }
 
     private void send(long user, long id, String text) {
-        chat.sendMessage(user, id, new SendMessageRequest(MessageType.TEXT, text, null, null), List.of());
+        chat.sendMessage(user, id, new SendMessageRequest(text, null));
     }
 
     private long user() {

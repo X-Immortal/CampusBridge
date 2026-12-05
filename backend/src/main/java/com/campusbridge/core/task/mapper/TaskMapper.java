@@ -3,6 +3,7 @@ package com.campusbridge.core.task.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.core.task.dto.query.MyTaskQuery;
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.entity.Task;
@@ -21,7 +22,10 @@ public interface TaskMapper extends BaseMapper<Task> {
         return selectOne(Wrappers.<Task>lambdaQuery().eq(Task::getId, id).last("FOR UPDATE"));
     }
 
-    Page<TaskView> selectWithFilters(Page<TaskView> page, @Param("query") TaskQuery query);
+    Page<TaskView> selectRecruiting(Page<TaskView> page, @Param("query") TaskQuery query);
+
+    Page<TaskView> selectWorkspace(Page<TaskView> page, @Param("viewer") long viewer,
+                                   @Param("query") MyTaskQuery query);
 
     List<TaskView> selectRecommendedTasks(
             @Param("status") TaskStatus status,

@@ -16,11 +16,11 @@ class GuestTaskMaskerTest {
         TaskView masked = GuestTaskMasker.maskForGuest(task, null);
 
         assertThat(masked).isNotNull();
-        assertThat(masked.getTitle()).isEqualTo("帮取快递");
-        assertThat(masked.getRequesterId()).isEqualTo(100L);
-        assertThat(masked.getProviderId()).isNull();
-        assertThat(masked.getProviderName()).isNull();
-        assertThat(masked.getRouteHint()).isNull();
+        assertThat(masked.title()).isEqualTo("帮取快递");
+        assertThat(masked.requesterId()).isEqualTo(100L);
+        assertThat(masked.providerId()).isNull();
+        assertThat(masked.providerName()).isNull();
+        assertThat(masked.routeHint()).isNull();
     }
 
     @Test
@@ -30,9 +30,9 @@ class GuestTaskMaskerTest {
         TaskView result = GuestTaskMasker.maskForGuest(task, 42L);
 
         assertThat(result).isSameAs(task);
-        assertThat(result.getProviderId()).isEqualTo(999L);
-        assertThat(result.getProviderName()).isEqualTo("已选帮助者");
-        assertThat(result.getRouteHint()).isEqualTo("走西门");
+        assertThat(result.providerId()).isEqualTo(999L);
+        assertThat(result.providerName()).isEqualTo("已选帮助者");
+        assertThat(result.routeHint()).isEqualTo("走西门");
     }
 
     @Test
@@ -49,14 +49,8 @@ class GuestTaskMaskerTest {
     }
 
     private TaskView sampleTask() {
-        TaskView task = new TaskView();
-        task.setId(10L);
-        task.setRequesterId(100L);
-        task.setProviderId(999L);
-        task.setProviderName("已选帮助者");
-        task.setRouteHint("走西门");
-        task.setTitle("帮取快递");
-        task.setStatus(TaskStatus.OPEN);
-        return task;
+        return new TaskView(10L, 100L, 999L, null, null, null, null, null, "已选帮助者", null, null,
+                "帮取快递", null, null, null, null, null, null, null, null, null, null,
+                "走西门", TaskStatus.OPEN, null, null);
     }
 }

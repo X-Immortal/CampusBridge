@@ -41,7 +41,7 @@ public class InteractionServiceImpl implements InteractionService {
     @Override
     public PostInteractionView createInteraction(
             Long userId, Long postId, CreatePostInteractionRequest request) {
-        PostInteractionType type = request.getType();
+        PostInteractionType type = request.type();
 
         Post post = requirePostExists(postId);
 

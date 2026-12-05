@@ -7,6 +7,7 @@ import com.campusbridge.core.task.dto.view.TaskApplicationView;
 import com.campusbridge.core.task.service.TaskApplicationService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
@@ -30,7 +31,7 @@ public class TaskApplicationController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TaskApplicationView> createApplication(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
+            @PathVariable @Positive Long taskId,
             @Valid @RequestBody CreateTaskApplicationRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(TaskApplicationView.from(
@@ -40,7 +41,7 @@ public class TaskApplicationController {
     @GetMapping
     public ApiResponse<List<TaskApplicationCandidateView>> listApplications(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId) {
+            @PathVariable @Positive Long taskId) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(taskApplicationService.listApplications(currentUserId, taskId));
     }
@@ -48,8 +49,8 @@ public class TaskApplicationController {
     @PostMapping("/{applicationId}/accept")
     public ApiResponse<TaskApplicationView> acceptApplication(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
-            @PathVariable Long applicationId) {
+            @PathVariable @Positive Long taskId,
+            @PathVariable @Positive Long applicationId) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(TaskApplicationView.from(
                 taskApplicationService.acceptApplication(currentUserId, taskId, applicationId)));

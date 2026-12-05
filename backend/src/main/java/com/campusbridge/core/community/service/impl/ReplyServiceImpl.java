@@ -31,7 +31,7 @@ public class ReplyServiceImpl implements ReplyService {
 
     @Override
     public ReplyView createReply(Long userId, Long postId, CreateReplyRequest request) {
-        var check = checker.check(ContentChecker.Mode.IMMEDIATE, request.getContent());
+        var check = checker.check(ContentChecker.Mode.IMMEDIATE, request.content());
         if (check.verdict() == ContentChecker.Verdict.REJECT) {
             throw new BusinessException(ErrorCode.CONTENT_BLOCKED, check.reason());
         }
@@ -41,8 +41,8 @@ public class ReplyServiceImpl implements ReplyService {
         }
 
         Reply parentReply = null;
-        if (request.getParentReplyId() != null) {
-            parentReply = replyMapper.selectById(request.getParentReplyId());
+        if (request.parentReplyId() != null) {
+            parentReply = replyMapper.selectById(request.parentReplyId());
             if (parentReply == null || !postId.equals(parentReply.getPostId())
                     || parentReply.getStatus() != ReplyStatus.PUBLISHED) {
                 throw new BusinessException(
@@ -54,8 +54,8 @@ public class ReplyServiceImpl implements ReplyService {
         Reply reply = new Reply();
         reply.setPostId(postId);
         reply.setAuthorId(userId);
-        reply.setParentReplyId(request.getParentReplyId());
-        reply.setContent(request.getContent());
+        reply.setParentReplyId(request.parentReplyId());
+        reply.setContent(request.content());
         reply.setStatus(ReplyStatus.PUBLISHED);
         reply.setLikeCount(0);
 

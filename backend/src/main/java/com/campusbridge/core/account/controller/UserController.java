@@ -1,18 +1,18 @@
 package com.campusbridge.core.account.controller;
 
 import com.campusbridge.core.common.ApiResponse;
-import com.campusbridge.core.common.BusinessException;
-import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.core.account.dto.view.AvatarView;
 import com.campusbridge.core.account.dto.view.UserHomepageView;
 import com.campusbridge.core.account.dto.view.UserProfileView;
 import com.campusbridge.core.account.dto.view.UserView;
 import com.campusbridge.core.task.dto.view.PublicTaskSummary;
+import com.campusbridge.core.common.PageQuery;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.core.io.Resource;
@@ -24,11 +24,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -57,31 +56,28 @@ public class UserController {
     }
 
     @GetMapping("/{userId}/profile")
-    public ApiResponse<UserHomepageView> getUserHomepage(@PathVariable Long userId) {
+    public ApiResponse<UserHomepageView> getUserHomepage(@PathVariable @Positive Long userId) {
         return ApiResponse.success(userProfileService.getUserHomepage(userId));
     }
 
     @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<AvatarView> uploadAvatar(
             @AuthenticationPrincipal UserPrincipal principal,
-            @RequestParam("file") List<MultipartFile> files) {
-        if (files.size() != 1) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "Submit exactly one avatar");
-        }
+            @RequestPart("file") MultipartFile file) {
         Long currentUserId = principal.getUserId();
-        String avatarUrl = userProfileService.updateAvatar(currentUserId, files.get(0));
+        String avatarUrl = userProfileService.updateAvatar(currentUserId, file);
         return ApiResponse.success(new AvatarView(avatarUrl));
     }
 
     @GetMapping("/{userId}/avatar")
-    public ResponseEntity<Resource> readAvatar(@PathVariable Long userId) {
+    public ResponseEntity<Resource> readAvatar(@PathVariable @Positive Long userId) {
         return userProfileService.readAvatar(userId).toResponse();
     }
 
     @GetMapping("/{userId}/tasks")
-    public ApiResponse<PagedResult<PublicTaskSummary>> publicTasks(@PathVariable long userId,
-            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(userProfileService.publicTasks(userId, page, size));
+    public ApiResponse<PagedResult<PublicTaskSummary>> publicTasks(@PathVariable @Positive long userId,
+            @Valid @ModelAttribute PageQuery query) {
+        return ApiResponse.success(userProfileService.publicTasks(userId, query.getPage(), query.getSize()));
     }
 
 }

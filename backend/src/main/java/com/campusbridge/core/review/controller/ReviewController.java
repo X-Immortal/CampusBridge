@@ -6,6 +6,7 @@ import com.campusbridge.core.review.dto.view.ReviewView;
 import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
@@ -30,7 +31,7 @@ public class ReviewController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ReviewView> createReview(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long taskId,
+            @PathVariable @Positive Long taskId,
             @Valid @RequestBody CreateReviewRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(ReviewView.from(reviewService.createReview(currentUserId, taskId, request)));
@@ -38,7 +39,7 @@ public class ReviewController {
 
     @GetMapping
     public ApiResponse<List<ReviewView>> listReviews(
-            @PathVariable Long taskId, @AuthenticationPrincipal UserPrincipal principal) {
+            @PathVariable @Positive Long taskId, @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(reviewService.listReviews(taskId, principal.getUserId()));
     }
 }

@@ -8,6 +8,7 @@ import com.campusbridge.core.discovery.dto.view.HomeRecommendationsView;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
 import com.campusbridge.core.discovery.service.RecommendationService;
@@ -37,13 +38,9 @@ class HomeControllerTest {
 
     @Test
     void recommendationsExposeOnlyPublicTaskAndPostFields() {
-        PostView post = new PostView();
-        post.setId(1L);
-        post.setAuthorId(2L);
-        post.setAuthorName("同学甲");
-        post.setTitle("热门帖子");
-
-        TaskView task = new TaskView();
+        var post = new PostView(1L, 2L, "同学甲", null, "热门帖子", null, null,
+                null, null, null, null, null, null);
+        var task = new Task();
         task.setId(3L);
         task.setRequesterId(4L);
         task.setTitle("代取快递");
@@ -51,7 +48,9 @@ class HomeControllerTest {
         task.setRouteHint("不应公开的内部路线信息");
 
         when(postMapper.selectHotPosts(8)).thenReturn(List.of(post));
-        when(taskMapper.selectRecommendedTasks(TaskStatus.OPEN, 6)).thenReturn(List.of(task));
+        var candidates = List.of(TaskView.from(task));
+        when(taskMapper.selectRecommendedTasks(TaskStatus.OPEN, 6)).thenReturn(candidates);
+        when(reputations.attach(candidates)).thenReturn(candidates);
 
         ApiResponse<HomeRecommendationsView> result = new HomeController(new HomeService(postMapper, taskMapper,
                 recommendationService, reputations)).getRecommendations(null);

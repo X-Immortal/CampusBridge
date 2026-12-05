@@ -12,8 +12,6 @@ import com.campusbridge.core.common.spi.ReportTarget;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.governance.dto.CreateReport;
-import com.campusbridge.core.governance.dto.ResolveReports;
-import com.campusbridge.core.governance.enums.DecisionAction;
 import com.campusbridge.core.governance.enums.ReportState;
 import com.campusbridge.core.governance.enums.Severity;
 import com.campusbridge.core.governance.enums.TicketStatus;
@@ -21,6 +19,7 @@ import com.campusbridge.core.governance.mapper.ReviewTicketMapper;
 import com.campusbridge.core.governance.service.ReportDecisionService;
 import com.campusbridge.core.governance.service.ReviewTicketService;
 import com.campusbridge.core.integration.AuthenticatedSessionFixture;
+import com.campusbridge.core.task.dto.request.CreateTaskRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
@@ -116,8 +115,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
         assertThat(reports.get(first).getEvidenceSnapshot()).containsEntry("nickname", "Owner");
         assertThat(reports.groups(ReportState.PENDING, ReportTarget.USER, 1, 100).getItems())
                 .anyMatch(group -> group.targetId() == owner && group.reportCount() == 2);
-        var resolve = new ResolveReports(DecisionAction.PUNISHED, Severity.MODERATE, false, "确认违规");
-        race(() -> reports.resolve(first, admin, resolve), () -> reports.resolve(second, admin, resolve));
+        race(() -> reports.punish(first, admin, Severity.MODERATE, "确认违规", false),
+                () -> reports.punish(second, admin, Severity.MODERATE, "确认违规", false));
         long decision = reports.get(first).getModerationDecisionId();
         assertThat(reports.get(second).getModerationDecisionId()).isEqualTo(decision);
         assertThat(db.queryForObject("SELECT score FROM user_credits WHERE user_id=?", Integer.class, owner))
@@ -178,8 +177,26 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
     @Test
     void minorUserReportLeavesAccountEnabledAndRestrictsDecisionFields() throws Exception {
         long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "违规资料", "请核对")).id();
-        var result = reports.resolve(id, admin, new ResolveReports(DecisionAction.PUNISHED,
-                Severity.MINOR, false, "核实资料违规"));
+        String punishPath = "/api/v1/admin/reports/" + id + "/punish";
+        mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
+                        .contentType("application/json").content("{\"severity\":\"MINOR\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("decisionNote"));
+        mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
+                        .contentType("application/json")
+                        .content("""
+                                {"severity":"MINOR","disableAccount":true,"decisionNote":"核实资料违规"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.PENDING);
+        mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
+                        .contentType("application/json")
+                        .content("""
+                                {"severity":"MINOR","decisionNote":"核实资料违规"}
+                                """))
+                .andExpect(status().isOk());
+        var result = reports.decision(reports.get(id).getModerationDecisionId());
         assertThat(result.getAccountDisabled()).isFalse();
         assertThat(result.getCreditDeducted()).isEqualTo(10);
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
@@ -227,23 +244,16 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
                 owner, "fixture-" + owner, avatar);
         db.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,100)", owner);
 
-        var form = new UpdateTaskRequest();
-        form.category = TaskCategory.ERRAND;
-        form.title = "取物";
-        form.description = "领取寄存物";
-        form.campus = "测试校区";
-        form.location = "一号楼";
-        form.completionStandard = "送达";
-        form.deadline = LocalDateTime.now().plusDays(2);
-        form.requiresProof = false;
-        form.rewardType = RewardType.POINTS;
-        form.rewardAmount = 20;
-        long task = tasks.createTask(owner, form).getId();
+        var deadline = LocalDateTime.now().plusDays(2);
+        var creation = new CreateTaskRequest(TaskCategory.ERRAND, null, "取物", "领取寄存物",
+                "测试校区", "一号楼", null, deadline, RewardType.POINTS, null, "送达", false, null, 20);
+        long task = tasks.createTask(owner, creation).id();
         long report = reports.submit(reporter, new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对")).id();
 
         String privateText = "取物要签到后走侧门";
-        form.routeHint = privateText;
-        assertThat(tasks.updateTask(owner, task, form).getStatus()).isEqualTo(TaskStatus.PENDING_REVIEW);
+        var edit = new UpdateTaskRequest("取物", "领取寄存物", "测试校区", "一号楼", null, privateText,
+                deadline, null, "送达", false);
+        assertThat(tasks.updateTask(owner, task, edit).status()).isEqualTo(TaskStatus.PENDING_REVIEW);
         long ticket = db.queryForObject(
                 "SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?", Long.class, task);
         mvc.perform(get("/api/v1/admin/content-reviews/" + ticket)
@@ -257,7 +267,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
                 .andExpect(status().isNotFound());
 
         String reason = "审核发现违规。".repeat(60);
-        reports.resolve(report, admin, new ResolveReports(DecisionAction.PUNISHED, Severity.MINOR, false, reason));
+        reports.punish(report, admin, Severity.MINOR, reason, false);
         assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
         assertThat(db.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
                 .isEqualTo("CANCELLED");
@@ -278,11 +288,15 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void dismissingAReportDoesNotPunishTheOwner() {
+    void dismissingAReportDoesNotPunishTheOwner() throws Exception {
         var body = new CreateReport(ReportTarget.USER, owner, "资料疑问", "请核对资料");
         long id = reports.submit(reporter, body).id();
-        var result = reports.resolve(id, admin, new ResolveReports(DecisionAction.DISMISSED, null, false, null));
-        assertThat(result.getCreditDeducted()).isZero();
+        mvc.perform(post("/api/v1/admin/reports/" + id + "/dismiss")
+                        .header("Authorization", bearer(admin, UserRole.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.action").value("DISMISSED"))
+                .andExpect(jsonPath("$.data.decisionNote").value("举报未成立"))
+                .andExpect(jsonPath("$.data.creditDeducted").value(0));
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.DISMISSED);
         assertThatThrownBy(() -> reports.visibleDecision(id, owner)).isInstanceOf(BusinessException.class);
@@ -293,8 +307,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
         db.update("UPDATE user_credits SET score=6,level='POOR' WHERE user_id=?", owner);
         var body = new CreateReport(ReportTarget.USER, owner, "严重违规", "核对账号资料");
         long id = reports.submit(reporter, body).id();
-        var result = reports.resolve(id, admin, new ResolveReports(DecisionAction.PUNISHED, Severity.SEVERE,
-                true, "核实账号违规"));
+        var result = reports.punish(id, admin, Severity.SEVERE, "核实账号违规", true);
         assertThat(result.getCreditDeducted()).isEqualTo(6);
         assertThat(reports.decision(result.getId()).getCreditDeducted()).isEqualTo(6);
         assertThat(db.queryForObject("SELECT score FROM user_credits WHERE user_id=?", Integer.class, owner)).isZero();
@@ -306,8 +319,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
         var body = new CreateReport(ReportTarget.USER, owner, "违规", "请核实资料");
         long id = reports.submit(reporter, body).id();
         db.update("DELETE FROM user_credits WHERE user_id=?", owner);
-        assertThatThrownBy(() -> reports.resolve(id, admin, new ResolveReports(DecisionAction.PUNISHED,
-                Severity.SEVERE, true, "核实账号违规"))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> reports.punish(id, admin, Severity.SEVERE, "核实账号违规", true))
+                .isInstanceOf(BusinessException.class);
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.PENDING);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM moderation_decisions WHERE target_type='USER'"
                 + " AND target_id=?", Integer.class, owner)).isZero();

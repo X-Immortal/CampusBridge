@@ -3,13 +3,15 @@ package com.campusbridge.core.discovery;
 import com.campusbridge.core.discovery.controller.ContentController;
 import com.campusbridge.core.common.enums.ContentItemType;
 import com.campusbridge.core.discovery.enums.ContentSort;
-import com.campusbridge.core.task.enums.RewardType;
+import com.campusbridge.core.discovery.dto.query.ContentQuery;
 import com.campusbridge.core.discovery.service.ContentService;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -23,11 +25,17 @@ class ContentControllerTest {
         var mvc = MockMvcBuilders.standaloneSetup(new ContentController(service)).build();
 
         mvc.perform(get("/api/v1/content").param("itemTypes", "POST,TASK")
-                        .param("rewardType", "POINTS").param("sortBy", "DEADLINE"))
+                        .param("keyword", "资料").param("sortBy", "DEADLINE"))
                 .andExpect(status().isOk());
 
-        verify(service).listContent(null, Set.of(ContentItemType.POST, ContentItemType.TASK),
-                null, null, null, null, RewardType.POINTS, ContentSort.DEADLINE, 1, 20);
+        var capture = ArgumentCaptor.forClass(ContentQuery.class);
+        verify(service).listContent(capture.capture());
+        var query = capture.getValue();
+        assertThat(query.getItemTypes()).isEqualTo(Set.of(ContentItemType.POST, ContentItemType.TASK));
+        assertThat(query.getKeyword()).isEqualTo("资料");
+        assertThat(query.getSortBy()).isEqualTo(ContentSort.DEADLINE);
+        assertThat(query.getPage()).isEqualTo(1);
+        assertThat(query.getSize()).isEqualTo(20);
     }
 
     @Test
@@ -35,10 +43,12 @@ class ContentControllerTest {
         ContentService service = mock(ContentService.class);
         var mvc = MockMvcBuilders.standaloneSetup(new ContentController(service)).build();
 
-        for (String parameter : new String[]{"itemTypes", "rewardType", "sortBy"}) {
+        for (String parameter : new String[]{"itemTypes", "sortBy"}) {
             mvc.perform(get("/api/v1/content").param(parameter, "UNKNOWN"))
                     .andExpect(status().isBadRequest());
         }
+        mvc.perform(get("/api/v1/content").param("page", "0").param("size", "101"))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
 }

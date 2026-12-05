@@ -110,39 +110,39 @@ public class RecommendationServiceImpl implements RecommendationService {
         int score = 0;
 
         // 1. 分类匹配 (0-5分)
-        if (task.getCategory() != null && !preferredCategories.isEmpty()) {
-            int categoryIndex = preferredCategories.indexOf(task.getCategory());
+        if (task.category() != null && !preferredCategories.isEmpty()) {
+            int categoryIndex = preferredCategories.indexOf(task.category());
             if (categoryIndex >= 0) {
                 score += (categoryIndex < 3) ? 5 : 3;
             }
         }
 
         // 2. 校区匹配 (0-3分)
-        if (task.getCampus() != null && !preferredCampuses.isEmpty()) {
-            if (preferredCampuses.contains(task.getCampus())) {
+        if (task.campus() != null && !preferredCampuses.isEmpty()) {
+            if (preferredCampuses.contains(task.campus())) {
                 score += 3;
             }
         }
 
         // 3. 报酬偏好匹配 (0-2分)
-        if (task.getRewardType() != null && !preferredRewards.isEmpty()) {
-            if (preferredRewards.contains(task.getRewardType())) {
+        if (task.rewardType() != null && !preferredRewards.isEmpty()) {
+            if (preferredRewards.contains(task.rewardType())) {
                 score += 2;
             }
         }
 
         // 4. 热度衰减分 (0-10分)
-        if (task.getCreatedAt() != null) {
+        if (task.createdAt() != null) {
             long hoursSinceCreated = Duration.between(
-                    task.getCreatedAt(), LocalDateTime.now()).toHours();
+                    task.createdAt(), LocalDateTime.now()).toHours();
             double heatScore = 10.0 / Math.max(hoursSinceCreated + 2, 2);
             score += (int) (heatScore * 10);
         }
 
         // 5. 时效性分 (0-5分)
-        if (task.getDeadline() != null) {
+        if (task.deadline() != null) {
             long daysUntilDeadline = Duration.between(
-                    LocalDateTime.now(), task.getDeadline()).toDays();
+                    LocalDateTime.now(), task.deadline()).toDays();
             if (daysUntilDeadline > 0 && daysUntilDeadline <= 10) {
                 score += (int) (10 - daysUntilDeadline);
             }
@@ -155,20 +155,20 @@ public class RecommendationServiceImpl implements RecommendationService {
         int score = 0;
 
         // 1. 分类匹配 (0-5分)
-        if (post.getCategory() != null && !interactionCategories.isEmpty()) {
-            int categoryIndex = interactionCategories.indexOf(post.getCategory());
+        if (post.category() != null && !interactionCategories.isEmpty()) {
+            int categoryIndex = interactionCategories.indexOf(post.category());
             if (categoryIndex >= 0) {
                 score += (categoryIndex < 3) ? 5 : 3;
             }
         }
 
         // 2. 热度衰减分 (0-10分)
-        if (post.getCreatedAt() != null) {
+        if (post.createdAt() != null) {
             long hoursSinceCreated = Duration.between(
-                    post.getCreatedAt(), LocalDateTime.now()).toHours();
-            int interactions = (post.getReplyCount() != null ? post.getReplyCount() : 0) +
-                    (post.getLikeCount() != null ? post.getLikeCount() : 0) +
-                    (post.getMarkCount() != null ? post.getMarkCount() : 0);
+                    post.createdAt(), LocalDateTime.now()).toHours();
+            int interactions = (post.replyCount() != null ? post.replyCount() : 0) +
+                    (post.likeCount() != null ? post.likeCount() : 0) +
+                    (post.markCount() != null ? post.markCount() : 0);
             double heatScore = (interactions + 1.0) / Math.max(hoursSinceCreated + 2, 2);
             score += (int) (heatScore * 10);
         }

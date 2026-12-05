@@ -16,7 +16,6 @@ import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.governance.dto.CreateReport;
 import com.campusbridge.core.governance.dto.MyReport;
 import com.campusbridge.core.governance.dto.ReportGroup;
-import com.campusbridge.core.governance.dto.ResolveReports;
 import com.campusbridge.core.governance.entity.ContentReport;
 import com.campusbridge.core.governance.entity.ModerationDecision;
 import com.campusbridge.core.governance.enums.DecisionAction;
@@ -78,34 +77,41 @@ public class ReportDecisionService {
     }
 
     @Transactional
-    public ModerationDecision resolve(long reportId, long admin, ResolveReports body) {
+    public ModerationDecision dismiss(long reportId, long admin, String decisionNote) {
+        String note = decisionNote == null || decisionNote.isBlank() ? "举报未成立" : decisionNote;
+        return resolve(reportId, admin, DecisionAction.DISMISSED, null, note, false);
+    }
+
+    @Transactional
+    public ModerationDecision punish(long reportId, long admin, Severity severity, String decisionNote,
+                                     boolean disableAccount) {
+        if (disableAccount && severity != Severity.SEVERE) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "仅严重违规可禁用账号");
+        }
+        return resolve(reportId, admin, DecisionAction.PUNISHED, severity, decisionNote, disableAccount);
+    }
+
+    private ModerationDecision resolve(long reportId, long admin, DecisionAction action, Severity severity,
+                                       String decisionNote, boolean disableAccount) {
         var report = get(reportId);
         List<Long> pending = reports.lockPending(report.getTargetType(), report.getTargetId());
         if (!pending.contains(reportId)) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "举报已经结案");
         }
-        boolean punish = body.action() == DecisionAction.PUNISHED;
-        if (punish != (body.severity() != null) || (body.disableAccount() && body.severity() != Severity.SEVERE)) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "裁决结果、处分等级与禁用选项不匹配");
-        }
-        if (punish && (body.decisionNote() == null || body.decisionNote().isBlank())) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "处分须填写处理说明");
-        }
-        boolean disableAccount = body.severity() == Severity.SEVERE && body.disableAccount();
+        boolean punish = action == DecisionAction.PUNISHED;
         var decision = new ModerationDecision();
         decision.setTargetType(report.getTargetType());
         decision.setTargetId(report.getTargetId());
         decision.setHandlerId(admin);
-        decision.setAction(body.action());
-        decision.setDecisionNote(body.decisionNote() == null || body.decisionNote().isBlank()
-                ? "举报未成立" : body.decisionNote());
-        decision.setSeverity(body.severity());
+        decision.setAction(action);
+        decision.setDecisionNote(decisionNote);
+        decision.setSeverity(severity);
         decision.setTargetUserId(report.getTargetOwnerId());
         decision.setAccountDisabled(disableAccount);
-        decision.setCreditDeducted(punish ? -body.severity().getCreditEvent().getDelta() : 0);
+        decision.setCreditDeducted(punish ? -severity.getCreditEvent().getDelta() : 0);
         decision.setHandledAt(LocalDateTime.now());
         if (punish) {
-            handler(report.getTargetType()).punish(report.getTargetId(), admin, body.decisionNote());
+            handler(report.getTargetType()).punish(report.getTargetId(), admin, decisionNote);
             if (disableAccount) {
                 accounts.disable(report.getTargetOwnerId());
             }
@@ -114,7 +120,7 @@ public class ReportDecisionService {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         if (punish) {
-            int deducted = -credit.apply(report.getTargetOwnerId(), null, body.severity().getCreditEvent(),
+            int deducted = -credit.apply(report.getTargetOwnerId(), null, severity.getCreditEvent(),
                     decision.getId());
             if (deducted != decision.getCreditDeducted()) {
                 decision.setCreditDeducted(deducted);
@@ -174,28 +180,22 @@ public class ReportDecisionService {
     }
 
     public PagedResult<MyReport> mine(long userId, ReportState status, int page, int size) {
-        var result = list(userId, status, null, null, page, size);
-        return new PagedResult<>(result.getItems().stream().map(MyReport::from).toList(),
-                result.getPage(), result.getSize(), result.getTotal());
+        return list(userId, status, null, null, page, size).map(MyReport::from);
     }
 
     public PagedResult<ContentReport> list(Long reporter, ReportState status, ReportTarget type, Long targetId,
                                           int page, int size) {
-        int current = Math.max(1, page);
-        int limit = Math.max(1, Math.min(size, 100));
-        var rows = reports.selectPage(new Page<>(current, limit), Wrappers.<ContentReport>lambdaQuery()
+        var rows = reports.selectPage(new Page<>(page, size), Wrappers.<ContentReport>lambdaQuery()
                 .eq(reporter != null, ContentReport::getReporterId, reporter)
                 .eq(status != null, ContentReport::getStatus, status)
                 .eq(type != null, ContentReport::getTargetType, type).eq(targetId != null, ContentReport::getTargetId,
                         targetId).orderByDesc(ContentReport::getCreatedAt, ContentReport::getId));
-        return new PagedResult<>(rows.getRecords(), current, limit, rows.getTotal());
+        return new PagedResult<>(rows.getRecords(), page, size, rows.getTotal());
     }
 
     public PagedResult<ReportGroup> groups(ReportState status, ReportTarget type, int page, int size) {
-        int current = Math.max(1, page);
-        int limit = Math.max(1, Math.min(size, 100));
-        var rows = reports.groups(new Page<>(current, limit), status, type);
-        return new PagedResult<>(rows.getRecords(), current, limit, rows.getTotal());
+        var rows = reports.groups(new Page<>(page, size), status, type);
+        return new PagedResult<>(rows.getRecords(), page, size, rows.getTotal());
     }
 
     public ModerationDecision visibleDecision(long reportId, long viewer) {
