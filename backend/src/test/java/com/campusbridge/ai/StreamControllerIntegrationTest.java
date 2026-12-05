@@ -8,8 +8,6 @@ import com.campusbridge.ai.agent.AssistantException;
 import com.campusbridge.ai.agent.SessionStore;
 import com.campusbridge.ai.controller.StreamController;
 import com.campusbridge.ai.events.StreamEventLog;
-import com.campusbridge.core.account.mapper.UserMapper;
-import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.account.enums.UserRole;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,7 +21,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -66,18 +63,13 @@ class StreamControllerIntegrationTest extends AuthenticatedSessionFixture {
     @Autowired
     private JwtTokenIssuer jwtUtil;
 
-    @MockitoBean
-    private UserMapper userMapper;
-
     private String ownerAuth;
     private String otherAuth;
 
     @BeforeEach
     void setUpUsers() {
-        when(userMapper.selectSessionIdentity(1L)).thenReturn(activeUser(1L, "stream_owner"));
-        when(userMapper.selectSessionIdentity(2L)).thenReturn(activeUser(2L, "stream_other"));
-        ownerAuth = "Bearer " + jwtUtil.issueAccessToken(1L, UserRole.USER, SESSION);
-        otherAuth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER, SESSION);
+        ownerAuth = "Bearer " + jwtUtil.issueAccessToken(1L, UserRole.USER, true, SESSION);
+        otherAuth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER, true, SESSION);
     }
 
     @Test
@@ -201,12 +193,4 @@ class StreamControllerIntegrationTest extends AuthenticatedSessionFixture {
         }
     }
 
-    private static User activeUser(Long id, String username) {
-        User user = new User();
-        user.setId(id);
-        user.setEmail(username + "@example.test");
-        user.setRole(UserRole.USER);
-        user.setEnabled(1);
-        return user;
-    }
 }

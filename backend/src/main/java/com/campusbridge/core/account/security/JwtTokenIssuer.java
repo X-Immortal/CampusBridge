@@ -13,13 +13,14 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class JwtTokenIssuer {
+    public static final long LIFETIME_SECONDS = 900;
     private final JwtEncoder encoder;
 
-    public String issueAccessToken(Long accountId, UserRole role, String sid) {
+    public String issueAccessToken(Long accountId, UserRole role, boolean verified, String sid) {
         Instant now = Instant.now();
-        var claims = JwtClaimsSet.builder().subject(accountId.toString()).claim("accountId", accountId)
-                .claim("tokenType", "ACCESS").claim("role", role.name()).claim("sid", sid)
-                .issuedAt(now).expiresAt(now.plusSeconds(900)).build();
+        var claims = JwtClaimsSet.builder().subject(accountId.toString())
+                .claim("verified", verified).claim("role", role.name()).claim("sid", sid)
+                .issuedAt(now).expiresAt(now.plusSeconds(LIFETIME_SECONDS)).build();
         return encoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
     }

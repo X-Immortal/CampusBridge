@@ -43,11 +43,7 @@ class TypedResponseErrorIntegrationTest {
     void setUp() {
         verifications = mock(CampusVerificationMapper.class);
         users = mock(UserMapper.class);
-        User user = new User();
-        user.setId(7L);
-        user.setRole(UserRole.USER);
-        user.setEnabled(1);
-        UserPrincipal principal = new UserPrincipal(user);
+        UserPrincipal principal = new UserPrincipal(7L, null, UserRole.USER, true);
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
 

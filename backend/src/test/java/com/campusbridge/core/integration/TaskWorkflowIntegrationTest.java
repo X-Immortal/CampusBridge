@@ -1,8 +1,6 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
-import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.task.entity.TaskDispute;
 import com.campusbridge.core.task.entity.TaskFulfillment;
@@ -37,7 +35,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
     @Autowired private MockMvc mvc;
     @Autowired private JwtTokenIssuer tokens;
-    @MockitoBean private UserMapper users;
     @MockitoBean private TaskApplicationService matching;
     @MockitoBean private TaskService tasks;
     @MockitoBean private DisputeService disputes;
@@ -45,12 +42,7 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
 
     @BeforeEach
     void session() {
-        var user = new User();
-        user.setId(51L);
-        user.setEnabled(1);
-        user.setRole(UserRole.USER);
-        when(users.selectSessionIdentity(51L)).thenReturn(user);
-        bearer = "Bearer " + tokens.issueAccessToken(51L, UserRole.USER, SESSION);
+        bearer = "Bearer " + tokens.issueAccessToken(51L, UserRole.USER, true, SESSION);
     }
 
     @Test

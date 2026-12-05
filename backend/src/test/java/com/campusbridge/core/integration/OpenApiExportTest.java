@@ -110,7 +110,7 @@ class OpenApiExportTest {
         assertEquals(EDIT_REQUIRED_FIELDS, Set.copyOf(update.getRequired()));
         assertEquals(Set.of("title", "description", "campus", "location", "deliveryLocation", "routeHint", "deadline",
                 "rewardDescription", "completionStandard", "requiresProof"), update.getProperties().keySet());
-        assertEquals(false, api.getComponents().getSchemas().get("LoginView").getProperties().containsKey("email"));
+        assertEquals(Set.of("accessToken", "expiresIn"), schemas.get("LoginView").getProperties().keySet());
         assertEquals(Set.of("string", "null"),
                 update.getProperties().get("rewardDescription").getTypes());
         Schema<?> draft = api.getComponents().getSchemas().get("SaveTaskDraftRequest");

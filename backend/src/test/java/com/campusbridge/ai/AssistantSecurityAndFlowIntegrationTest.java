@@ -63,9 +63,9 @@ class AssistantSecurityAndFlowIntegrationTest extends AuthenticatedSessionFixtur
                     "INSERT INTO users (id, password_hash, email, role, enabled) "
                             + "VALUES (2, 'unused', 'other@campusbridge.test', 'USER', 1)");
         }
-        user1Auth = "Bearer " + jwtUtil.issueAccessToken(1L, UserRole.USER, SESSION);
-        unverifiedAuth = "Bearer " + jwtUtil.issueAccessToken(999L, UserRole.USER, SESSION);
-        user2Auth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER, SESSION);
+        user1Auth = "Bearer " + jwtUtil.issueAccessToken(1L, UserRole.USER, true, SESSION);
+        unverifiedAuth = "Bearer " + jwtUtil.issueAccessToken(999L, UserRole.USER, false, SESSION);
+        user2Auth = "Bearer " + jwtUtil.issueAccessToken(2L, UserRole.USER, true, SESSION);
     }
 
     @Test

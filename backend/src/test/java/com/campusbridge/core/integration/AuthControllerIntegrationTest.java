@@ -99,23 +99,30 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
     }
     @Test
     void frameworkErrorsUseSharedEnvelopeAndTraceHeader() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/nonexistent").header("X-Trace-Id", "missing-route"))
+        mockMvc.perform(get("/api/v1/auth/nonexistent").header("Authorization",
+                        "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION))
+                        .header("X-Trace-Id", "missing-route"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"))
                 .andExpect(jsonPath("$.meta.requestId").value("missing-route"));
-        mockMvc.perform(get("/api/v1/auth/login"))
+        mockMvc.perform(get("/api/v1/auth/login").header("Authorization",
+                        "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
     }
 
     @Test
     void accessTokenAuthenticatesOrdinaryRequestsDuringRedisUnavailability() throws Exception {
-        User user = stubUser("USER", 1);
+        User user = new User();
+        user.setId(100L);
+        user.setRole(UserRole.USER);
+        user.setEnabled(1);
         when(userMapper.selectById(100L)).thenReturn(user);
         when(refreshSessions.active(100L, SESSION))
                 .thenThrow(new RedisConnectionFailureException("connection refused"));
         mockMvc.perform(get("/api/v1/users/me")
-                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
+                        .header("Authorization",
+                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, true, SESSION)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(100));
         verifyNoInteractions(refreshSessions);
@@ -145,28 +152,12 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void disabledAccountCannotUsePreviouslyIssuedAccessToken() throws Exception {
-        stubUser("USER", 0);
-        mockMvc.perform(get("/api/v1/users/me")
-                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void missingAccountCannotUseAccessToken() throws Exception {
-        mockMvc.perform(get("/api/v1/users/me")
-                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void previousAdminTokenCannotBypassCurrentRole() throws Exception {
-        stubUser("USER", 1);
-        mockMvc.perform(get("/api/v1/admin/dashboard/summary")
-                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.ADMIN, SESSION)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"))
-                .andExpect(jsonPath("$.meta.requestId").exists());
+    void ordinaryHttpAccessUsesSignedIdentityWithoutAccountLookup() throws Exception {
+        mockMvc.perform(get("/api/v1/posts/replied")
+                        .header("Authorization",
+                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
+                .andExpect(status().isOk());
+        verifyNoInteractions(userMapper);
     }
 
     @Test
@@ -187,9 +178,9 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void missingUploadPartReturnsValidationError() throws Exception {
-        stubUser("USER", 1);
         mockMvc.perform(multipart("/api/v1/users/me/avatar")
-                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
+                        .header("Authorization",
+                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, true, SESSION)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
@@ -207,15 +198,6 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
                 .andExpect(jsonPath("$.errors").isEmpty());
     }
 
-    private User stubUser(String role, int enabled) {
-        User user = new User();
-        user.setId(100L);
-        user.setRole(UserRole.valueOf(role));
-        user.setEnabled(enabled);
-        when(userMapper.selectSessionIdentity(100L)).thenReturn(user);
-        return user;
-    }
-
     private String legacyToken(String role) {
         var claims = JwtClaimsSet.builder().subject("100").claim("accountId", 100L)
                 .expiresAt(Instant.now().plusSeconds(60));
@@ -227,22 +209,26 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @ParameterizedTest
     @ValueSource(strings = {"malformed", "expired", "not-yet-valid", "wrong-signature",
-            "mismatched-account", "missing-expiry", "unknown-type"})
+            "invalid-subject", "missing-expiry", "unknown-role", "missing-verified",
+            "invalid-verified", "invalid-session"})
     void invalidTokensAreRejectedByResourceServer(String scenario) throws Exception {
         Instant now = Instant.now();
-        var claims = JwtClaimsSet.builder().subject("100").claim("accountId", 100L)
-                .claim("tokenType", "ACCESS").claim("sid", SESSION).issuedAt(now.minusSeconds(600))
+        var claims = JwtClaimsSet.builder().subject("100").claim("verified", false)
+                .claim("role", "USER").claim("sid", SESSION).issuedAt(now.minusSeconds(600))
                 .expiresAt(now.plusSeconds(300));
         JwtEncoder signingEncoder = encoder;
         switch (scenario) {
-            case "expired" -> claims.expiresAt(now.minusSeconds(300));
+            case "expired" -> claims.expiresAt(now.minusSeconds(2));
             case "not-yet-valid" -> claims.notBefore(now.plusSeconds(120));
             case "wrong-signature" -> signingEncoder = new NimbusJwtEncoder(new ImmutableSecret<>(
                     new SecretKeySpec("different-test-secret-at-least-32-bytes"
                             .getBytes(StandardCharsets.UTF_8), "HmacSHA256")));
-            case "mismatched-account" -> claims.subject("101");
+            case "invalid-subject" -> claims.subject("-1");
             case "missing-expiry" -> claims.claims(values -> values.remove("exp"));
-            case "unknown-type" -> claims.claim("tokenType", "UNKNOWN");
+            case "unknown-role" -> claims.claim("role", "OTHER");
+            case "missing-verified" -> claims.claims(values -> values.remove("verified"));
+            case "invalid-verified" -> claims.claim("verified", "true");
+            case "invalid-session" -> claims.claim("sid", "missing");
             default -> { }
         }
         String token = scenario.equals("malformed") ? "not-a-jwt" : encode(signingEncoder, claims.build());

@@ -5,9 +5,7 @@ import com.campusbridge.core.dashboard.dto.view.DashboardDistributionItem;
 import com.campusbridge.core.dashboard.dto.view.DashboardSummary;
 import com.campusbridge.core.dashboard.dto.view.DashboardTodo;
 import com.campusbridge.core.dashboard.dto.view.DashboardTrend;
-import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
-import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.dashboard.service.AdminDashboardService;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,21 +41,13 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
     private JwtTokenIssuer tokens;
 
     @MockitoBean
-    private UserMapper userMapper;
-
-    @MockitoBean
     private AdminDashboardService adminDashboardService;
 
     private String adminAuthHeader;
 
     @BeforeEach
     void setUp() {
-        User admin = new User();
-        admin.setId(ADMIN_ID);
-        admin.setRole(UserRole.ADMIN);
-        admin.setEnabled(1);
-        when(userMapper.selectSessionIdentity(ADMIN_ID)).thenReturn(admin);
-        adminAuthHeader = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.ADMIN, SESSION);
+        adminAuthHeader = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.ADMIN, true, SESSION);
     }
 
     @Test
@@ -176,12 +166,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
 
     @Test
     void adminEndpointRejectsNonAdminRole() throws Exception {
-        User user = new User();
-        user.setId(ADMIN_ID);
-        user.setRole(UserRole.USER);
-        user.setEnabled(1);
-        when(userMapper.selectSessionIdentity(ADMIN_ID)).thenReturn(user);
-        String userToken = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.USER, SESSION);
+        String userToken = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.USER, true, SESSION);
 
         mockMvc.perform(get("/api/v1/admin/dashboard/summary")
                         .header("Authorization", userToken))

@@ -1,6 +1,5 @@
 package com.campusbridge.core.task;
 
-import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.UserPrincipal;
 import org.junit.jupiter.api.AfterEach;
@@ -127,11 +126,7 @@ class TaskControllerGuestListTest {
     }
 
     private void authenticate(Long userId) {
-        User user = new User();
-        user.setId(userId);
-        user.setRole(UserRole.USER);
-        user.setEnabled(1);
-        UserPrincipal principal = new UserPrincipal(user);
+        UserPrincipal principal = new UserPrincipal(userId, null, UserRole.USER, true);
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
     }

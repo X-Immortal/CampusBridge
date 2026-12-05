@@ -1,9 +1,7 @@
 package com.campusbridge.core.account.security;
 
-import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
-import com.campusbridge.core.account.mapper.UserMapper;
-import lombok.RequiredArgsConstructor;
+import java.util.UUID;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -12,20 +10,23 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.stereotype.Component;
 
 @Component
-@RequiredArgsConstructor
 public class JwtUserAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
-    private final UserMapper users;
-
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
-        User user = users.selectSessionIdentity(Long.valueOf(jwt.getSubject()));
-        String sid = jwt.getClaimAsString("sid");
-        if (user == null || !Integer.valueOf(1).equals(user.getEnabled())
-                || (user.getRole() != UserRole.USER && user.getRole() != UserRole.ADMIN)) {
-            throw new InvalidBearerTokenException("Account is unavailable");
+        if (jwt.getExpiresAt() == null || !(jwt.getClaims().get("verified") instanceof Boolean verified)
+                || !(jwt.getClaims().get("sid") instanceof String sid)
+                || !(jwt.getClaims().get("role") instanceof String role)) {
+            throw new InvalidBearerTokenException("Missing access token identity");
         }
-        UserPrincipal principal = new UserPrincipal(user, sid);
-        principal.eraseCredentials();
-        return UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
+        try {
+            long id = Long.parseLong(jwt.getSubject());
+            if (id <= 0 || !UUID.fromString(sid).toString().equals(sid)) {
+                throw new IllegalArgumentException("Invalid subject or session ID");
+            }
+            var principal = new UserPrincipal(id, sid, UserRole.valueOf(role), verified);
+            return UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
+        } catch (IllegalArgumentException ex) {
+            throw new InvalidBearerTokenException("Invalid access token identity", ex);
+        }
     }
 }

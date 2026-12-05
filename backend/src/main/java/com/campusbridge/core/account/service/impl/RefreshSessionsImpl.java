@@ -2,7 +2,7 @@ package com.campusbridge.core.account.service.impl;
 
 import com.campusbridge.core.account.service.RefreshSessions;
 import com.campusbridge.core.account.session.AccountDigest;
-import com.campusbridge.core.account.store.RefreshSessionStore.Key;
+import com.campusbridge.core.account.session.RefreshSessionKey;
 import com.campusbridge.core.account.store.RefreshSessionStore.Operation;
 import com.campusbridge.core.account.store.RefreshSessionStore;
 import com.campusbridge.core.common.BusinessException;
@@ -30,22 +30,21 @@ public class RefreshSessionsImpl implements RefreshSessions {
         String sid = UUID.randomUUID().toString();
         String secret = secret();
         var previous = parse(previousCookie);
-        if (store.open(new Key(userId, sid, AccountDigest.sha256(secret)), LIFETIME, previous)) {
+        if (store.open(new RefreshSessionKey(userId, sid, AccountDigest.sha256(secret)), LIFETIME, previous)) {
             events.publishEvent(new SessionRevoked(previous.userId(), previous.sid()));
         }
         return new Credential(userId, sid, secret, LIFETIME.toSeconds());
     }
 
     @Override
-    public long validate(String raw) {
+    public RefreshSessionKey validate(String raw) {
         var cookie = requireCookie(raw);
         requireActive(use(cookie, Operation.VALIDATE, ""));
-        return cookie.userId();
+        return cookie;
     }
 
     @Override
-    public Credential rotate(String raw) {
-        var cookie = requireCookie(raw);
+    public Credential rotate(RefreshSessionKey cookie) {
         String replacement = secret();
         long ttl = use(cookie, Operation.ROTATE, AccountDigest.sha256(replacement));
         requireActive(ttl);
@@ -60,7 +59,7 @@ public class RefreshSessionsImpl implements RefreshSessions {
         }
     }
 
-    private long use(Key cookie, Operation operation, String replacementDigest) {
+    private long use(RefreshSessionKey cookie, Operation operation, String replacementDigest) {
         long ttl = store.use(cookie, operation, replacementDigest);
         if (ttl == -1) {
             events.publishEvent(new SessionRevoked(cookie.userId(), cookie.sid()));
@@ -74,7 +73,7 @@ public class RefreshSessionsImpl implements RefreshSessions {
         }
     }
 
-    private Key requireCookie(String raw) {
+    private RefreshSessionKey requireCookie(String raw) {
         var cookie = parse(raw);
         if (cookie == null) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
@@ -82,13 +81,13 @@ public class RefreshSessionsImpl implements RefreshSessions {
         return cookie;
     }
 
-    private Key parse(String raw) {
+    private RefreshSessionKey parse(String raw) {
         String[] fields = raw == null ? new String[0] : raw.split("\\.", -1);
         if (fields.length != 3 || !fields[0].matches("[1-9][0-9]{0,17}") || !fields[1].matches("[0-9a-f-]{36}")
                 || !fields[2].matches("[A-Za-z0-9_-]{43}")) {
             return null;
         }
-        return new Key(Long.parseLong(fields[0]), fields[1], AccountDigest.sha256(fields[2]));
+        return new RefreshSessionKey(Long.parseLong(fields[0]), fields[1], AccountDigest.sha256(fields[2]));
     }
 
     @Override

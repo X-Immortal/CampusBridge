@@ -1,5 +1,6 @@
 package com.campusbridge.core.account.service;
 
+import com.campusbridge.core.account.session.RefreshSessionKey;
 import java.time.Instant;
 
 public interface RefreshSessions {
@@ -14,8 +15,8 @@ public interface RefreshSessions {
     }
 
     Credential open(long userId, String previousCookie);
-    long validate(String raw);
-    Credential rotate(String raw);
+    RefreshSessionKey validate(String raw);
+    Credential rotate(RefreshSessionKey cookie);
     void logout(String raw);
     void revokeOthers(long userId, String preserveSid);
     boolean active(long userId, String sid);

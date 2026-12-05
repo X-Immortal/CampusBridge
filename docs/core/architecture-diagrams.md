@@ -169,24 +169,29 @@ sequenceDiagram
 
 ## 登录会话与凭据轮换
 
-访问令牌有效期为 15 分钟，客户端只在内存中保存，刷新凭据通过 HttpOnly Cookie 传输。每次续期使用同一登录会话标识 `sid`，7 天绝对期限从登录时起算。业务请求验签后查询 MySQL 中的账号启用状态与角色。
+访问令牌有效期为 15 分钟，客户端只在内存中保存，刷新凭据通过 HttpOnly Cookie 传输。每次续期使用同一登录会话标识 `sid`，7 天绝对期限从登录时起算。登录和续期读取当前账号状态与实名资格。普通 HTTP 请求直接使用访问令牌中的用户编号、角色和实名资格。
 
 ```mermaid
 sequenceDiagram
     participant B as 浏览器
-    participant A as 账号
+    participant A as 后端
     participant R as Redis
     participant D as MySQL
     B->>A: 邮箱和密码登录
+    A->>D: 读取账号凭据、状态和签发所需身份
     A->>R: 建立刷新会话
-    A-->>B: 返回访问令牌，设置刷新 Cookie
+    A-->>B: 返回访问令牌与有效时长，设置刷新 Cookie
     B->>A: 使用访问令牌调用普通接口
-    A->>D: 查询账号实时启用状态与角色
+    A->>A: 验签并校验有效期，按角色、实名资格及业务规则授权
     B->>A: 携刷新 Cookie 续期
-    A->>R: 原子检查并轮换凭据
-    alt 当前凭据有效
-        A-->>B: 返回新的访问令牌与刷新 Cookie
-    else 已用过的凭据再次提交
+    A->>R: 校验当前刷新凭据
+    alt 当前凭据有效且账号启用
+        A->>D: 读取账号状态、角色和实名资格
+        A->>A: 签发新访问令牌
+        A->>R: 再次校验并原子轮换刷新凭据
+        R-->>A: 轮换成功
+        A-->>B: 返回新访问令牌与有效时长，设置新刷新 Cookie
+    else 检测到已用凭据重放
         R-->>A: 整条会话已撤销
         A->>A: 发布 SessionRevoked
         A-->>B: 拒绝续期，要求重新登录

@@ -4,6 +4,8 @@ import com.campusbridge.core.account.channel.CodePurpose;
 import com.campusbridge.core.account.dto.request.CreateVerificationRequest;
 import com.campusbridge.core.account.dto.request.RegisterRequest;
 import com.campusbridge.core.account.service.AuthService;
+import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.account.service.VerificationService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.account.service.EmailCodes;
@@ -41,6 +43,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -76,6 +79,8 @@ class AuthenticationFlowIntegrationTest {
     @TempDir static Path uploads;
     @Autowired private AuthService auth;
     @Autowired private JwtEncoder encoder;
+    @Autowired private JwtDecoder decoder;
+    @MockitoSpyBean private JwtTokenIssuer tokens;
     @Autowired private VerificationService verification;
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
@@ -125,14 +130,17 @@ class AuthenticationFlowIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(login)).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andReturn().getResponse();
-        String access = json.readTree(response.getContentAsByteArray()).path("data").path("accessToken").asText();
+        var issued = json.readTree(response.getContentAsByteArray()).path("data");
+        assertThat(issued.size()).isEqualTo(2);
+        assertThat(issued.path("expiresIn").asLong()).isEqualTo(900);
+        String access = issued.required("accessToken").asText();
         Cookie refresh = response.getCookie("CB-REFRESH");
         assertThat(response.getCookie("XSRF-TOKEN").getMaxAge()).isZero();
         assertThat(refresh.isHttpOnly()).isTrue();
         assertThat(refresh.getSecure()).isTrue();
         mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
         Instant now = Instant.now();
-        var claims = JwtClaimsSet.builder().subject(Long.toString(owner)).claim("role", "USER")
+        var claims = JwtClaimsSet.builder().subject(Long.toString(owner)).claim("role", "USER").claim("verified", false)
                 .claim("sid", refresh.getValue().split("\\.")[1])
                 .issuedAt(now.minusSeconds(1800)).expiresAt(now.minusSeconds(900)).build();
         String expired = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
@@ -149,10 +157,18 @@ class AuthenticationFlowIntegrationTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access))
                 .andExpect(status().isOk());
-        var device = sessions.open(owner);
+        var device = auth.login(email, "passwordTest1");
         accounts.disable(owner);
-        assertThat(sessions.active(owner, device.sid())).isFalse();
-        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access))
+        assertThat(sessions.active(owner, device.credential().sid())).isFalse();
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + device.view().accessToken()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(owner));
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + expired))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("CB-REFRESH", device.credential().cookie()), newCsrf)
+                        .header("X-XSRF-TOKEN", newCsrf.getValue()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/login").cookie(newCsrf).header("X-XSRF-TOKEN", newCsrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(login))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -195,6 +211,43 @@ class AuthenticationFlowIntegrationTest {
         return mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse()
                 .getCookie("XSRF-TOKEN");
+    }
+
+    @Test
+    void refreshSignsCurrentRoleAndVerificationInTheSameDeviceSession() {
+        String email = UUID.randomUUID() + "@example.test";
+        long owner = register(email);
+        var login = auth.login(email, "passwordTest1");
+        var original = decoder.decode(login.view().accessToken());
+        assertThat(original.getClaimAsBoolean("verified")).isFalse();
+        assertThat(original.getClaimAsString("role")).isEqualTo("USER");
+        jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", owner);
+        var image = new MockMultipartFile("file", "card.png", "image/png", Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII="));
+        long submission = verification.submitImage(owner, new CreateVerificationRequest("测试同学",
+                String.valueOf(System.nanoTime()).substring(0, 10), "演示学校", null), image).id();
+        verification.review(owner, submission, true, null);
+
+        var renewed = decoder.decode(auth.refresh(login.credential().cookie()).view().accessToken());
+        assertThat(renewed.getSubject()).isEqualTo(Long.toString(owner));
+        assertThat(renewed.getClaimAsBoolean("verified")).isTrue();
+        assertThat(renewed.getClaimAsString("role")).isEqualTo("ADMIN");
+        assertThat(renewed.getClaimAsString("sid")).isEqualTo(original.getClaimAsString("sid"));
+        assertThat(Duration.between(renewed.getIssuedAt(), renewed.getExpiresAt())).isEqualTo(Duration.ofMinutes(15));
+    }
+
+    @Test
+    void failedTokenPreparationLeavesRefreshCookieUsable() {
+        String email = UUID.randomUUID() + "@example.test";
+        long owner = register(email);
+        var initial = auth.login(email, "passwordTest1").credential();
+        doThrow(new IllegalStateException("Signing failed")).doCallRealMethod().when(tokens)
+                .issueAccessToken(owner, UserRole.USER, false, initial.sid());
+        assertThatThrownBy(() -> auth.refresh(initial.cookie())).isInstanceOf(IllegalStateException.class);
+        var replacement = auth.refresh(initial.cookie());
+        assertThat(replacement.credential().sid()).isEqualTo(initial.sid());
+        assertThat(replacement.credential().secret()).isNotEqualTo(initial.secret());
+        assertThat(replacement.view().expiresIn()).isEqualTo(900);
     }
 
     @Test

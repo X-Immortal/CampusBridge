@@ -251,6 +251,6 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     }
 
     private String bearer(long userId) {
-        return "Bearer " + tokens.issueAccessToken(userId, UserRole.USER, SESSION);
+        return "Bearer " + tokens.issueAccessToken(userId, UserRole.USER, true, SESSION);
     }
 }

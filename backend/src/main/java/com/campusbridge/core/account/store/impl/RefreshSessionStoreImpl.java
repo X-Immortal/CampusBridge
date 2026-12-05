@@ -1,5 +1,6 @@
 package com.campusbridge.core.account.store.impl;
 
+import com.campusbridge.core.account.session.RefreshSessionKey;
 import com.campusbridge.core.account.store.RefreshSessionStore;
 import com.campusbridge.core.common.store.AuthRedis;
 import java.time.Duration;
@@ -23,7 +24,7 @@ public class RefreshSessionStoreImpl implements RefreshSessionStore {
     private final StringRedisTemplate redis;
 
     @Override
-    public boolean open(Key session, Duration lifetime, Key previous) {
+    public boolean open(RefreshSessionKey session, Duration lifetime, RefreshSessionKey previous) {
         List<String> keys = new ArrayList<>(keys(session));
         if (previous != null) {
             keys.addAll(keys(previous));
@@ -35,7 +36,7 @@ public class RefreshSessionStoreImpl implements RefreshSessionStore {
     }
 
     @Override
-    public long use(Key session, Operation operation, String replacementDigest) {
+    public long use(RefreshSessionKey session, Operation operation, String replacementDigest) {
         Long ttl = AuthRedis.execute(() -> redis.execute(USE, keys(session), session.digest(),
                 replacementDigest, operation.name().toLowerCase(Locale.ROOT), session.sid()));
         return ttl == null ? 0 : ttl;
@@ -61,7 +62,7 @@ public class RefreshSessionStoreImpl implements RefreshSessionStore {
         return millis == null || millis <= 0 ? null : now.plusMillis(millis);
     }
 
-    private static List<String> keys(Key key) {
+    private static List<String> keys(RefreshSessionKey key) {
         return List.of(prefix(key.userId()) + key.sid(), prefix(key.userId()) + "index");
     }
 

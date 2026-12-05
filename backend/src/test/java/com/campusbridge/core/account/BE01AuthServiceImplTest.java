@@ -17,7 +17,8 @@ class BE01AuthServiceImplTest {
     @Test
     void normalizedDuplicatesAndBlockedNicknamesFailBeforeRegistration() {
         var users = mock(UserMapper.class);
-        var service = new AuthServiceImpl(users, null, null, null, null, null, null, null, new ContentChecker(), null);
+        var service = new AuthServiceImpl(users, null, null, null, null, null, null, null, null,
+                new ContentChecker(), null);
         var request = new RegisterRequest("  ALICE@EXAMPLE.TEST ", "alice1234", "123456", "代考");
         assertThat(request.email()).isEqualTo("alice@example.test");
         assertThatThrownBy(() -> service.register(request)).isInstanceOf(BusinessException.class)

@@ -118,11 +118,7 @@ class AccountFileApiIntegrationTest {
     }
 
     private void authenticate(Long userId, UserRole role) {
-        User user = new User();
-        user.setId(userId);
-        user.setRole(role);
-        user.setEnabled(1);
-        UserPrincipal principal = new UserPrincipal(user);
+        UserPrincipal principal = new UserPrincipal(userId, null, role, true);
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
     }

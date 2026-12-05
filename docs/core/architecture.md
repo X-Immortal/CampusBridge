@@ -12,8 +12,8 @@ CampusBridge 采用前后端分离的模块化单体架构。任务招募、单�
 | --- | --- | --- |
 | Web 客户端 | Vue 3、TypeScript、Vue Router、Pinia、Element Plus、Axios | 公共浏览、任务工作台、私聊窗口与管理端页面；内存保存访问令牌 |
 | 应用服务端 | Java 17、Spring Boot 3、Spring MVC | 单体进程提供 REST API、SSE 推送与原生 WebSocket 通道 |
-| 安全认证 | Spring Security、JWT、BCrypt、Cookie CSRF | 短期访问令牌（15 分钟）与刷新会话（7 天），实时账户状态拦截 |
-| 会话与限流存储 | Spring Data Redis | 各模块通过 Store 接口访问刷新会话、双维限流、验证码及一次性 WS 票据。Redis Lua 脚本与 Java 实现分别维护 |
+| 安全认证 | Spring Security、JWT、BCrypt、Cookie CSRF | 访问令牌记录签发时的角色与实名资格（15 分钟），Redis 刷新会话管理续期和撤销（7 天） |
+| 会话与限流存储 | Spring Data Redis | 各模块通过 Store 接口访问刷新会话、双维限流、验证码及一次性 WS 票据。实现类直接使用 `StringRedisTemplate`，多步原子操作使用独立 Lua 脚本 |
 | 持久化 | MyBatis-Plus、MySQL 9.7 LTS / InnoDB | 单表 CRUD 与分页使用 BaseMapper 与 Lambda Wrapper；行锁、原子条件更新与多表聚合使用显式 SQL |
 | 文本检查 | `sensitive-word`（自定义词库封装） | 关闭默认内置大词库，按红线直拦、联系方式、疑似待审拆分自定义词库与白名单 |
 | 文件存储 | 本地文件系统持久卷 + MySQL 元数据 | 文件模块统一校验图片、生成存储路径并处理事务回滚清理 |
@@ -267,8 +267,10 @@ Spring `@Scheduled` 仅作为触发器调用 `task` 超时服务，不直接操�
 
 ### 8.1 访问令牌、刷新会话、限流与验证码
 
-- **令牌与刷新会话**：访问令牌（15 分钟）包含 `sid`（登录会话标识）、用户编号与角色快照；业务请求验签后仅查询 MySQL 中的实时启用状态与角色，账号封禁或降权在下一次请求生效。已签发的访问令牌在过期前仍可代表启用账号访问普通业务接口。刷新凭据（7 天绝对 TTL）存入 Redis 并通过 `HttpOnly; SameSite=Strict` Cookie 传输，默认启用 `Secure`，使用 Lua 脚本保证轮换原子性与重放检测（已使用旧凭据再次提交时撤销整条会话并发布 `SessionRevoked`）。登录、续期与登出写端点启用 Cookie CSRF。
-- **登录双限流**：来源 IP 60 秒固定窗口限流（120 次）在 MVC 拦截器层执行；账号维度的 10 分钟 5 次失败触发 60 秒冷却由账号认证服务借助 Redis Lua 脚本执行。
+- **密码登录与访问身份**。账号服务负责登录限流、会话建立和令牌签发。邮箱、密码经 `AuthenticationManager` 交给 `DaoAuthenticationProvider` 校验账号启用状态和 BCrypt 密码。登录与续期均签入用户编号 `sub`、会话编号 `sid`、角色 `role`、校园实名资格 `verified` 和到期时间 `exp`。普通 HTTP 请求通过 Spring Security 验签后直接从 JWT 建立请求身份。
+- **请求授权**。过滤器链按方法和路径开放匿名入口，其余业务请求要求登录。管理控制器通过类上的 `@PreAuthorize` 校验管理员角色，要求调用者已实名的业务入口通过方法注解校验 `verified`。资源归属、参与关系和业务状态由业务服务判定。
+- **刷新与撤销**。刷新凭据经 `HttpOnly; SameSite=Strict` Cookie 传输，默认启用 `Secure`。登录、续期与退出校验 Cookie CSRF 凭据。续期校验刷新凭据和账号状态，按最新身份准备好新访问令牌，再用 Lua 原子轮换 Redis 中的刷新凭据，成功后返回两项凭据。轮换保留会话初始的 7 天期限。旧凭据重放时撤销整条会话并发布 `SessionRevoked`。账号禁用时撤销其全部刷新会话，已签发的 JWT 在普通 HTTP 接口按原到期时间失效。
+- **登录双限流**：来源 IP 60 秒固定窗口限流（120 次）在 MVC 拦截器层执行；账号维度在 10 分钟内累计 5 次失败触发 60 秒冷却。失败计数与冷却设置由 Redis 脚本原子完成，冷却剩余时间直接读取键的 TTL。
 - **验证码与发信抽象**：注册、忘记密码、换绑邮箱三类验证码按用途前缀隔离存放在 Redis（10 分钟过期、单次消费、60 秒冷却、单邮箱与单 IP 每日上限）。`EmailSender` 抽象屏蔽底层渠道差异：生产默认对接 HTTP 邮件 API（`RestClient`），配置支持切换 SMTP，自动化测试与本地调试使用日志输出实现。
 
 [查看登录、续期和会话撤销范围](architecture-diagrams.md#登录会话与凭据轮换)。

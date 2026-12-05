@@ -4,10 +4,8 @@ import com.campusbridge.core.notification.dto.query.NotificationQuery;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.notification.dto.view.NotificationView;
-import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.account.enums.UserRole;
-import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.notification.service.NotificationService;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import org.junit.jupiter.api.Test;
@@ -39,7 +37,6 @@ class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture 
     @Autowired MockMvc mvc;
     @Autowired JwtTokenIssuer jwt;
     @MockitoBean NotificationService notifications;
-    @MockitoBean UserMapper users;
 
     @Test
     void notificationRoutesRequireAuthentication() throws Exception {
@@ -79,12 +76,6 @@ class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture 
     }
 
     private String token() {
-        User user = new User();
-        user.setId(1L);
-        user.setEmail("notification@example.test");
-        user.setRole(UserRole.USER);
-        user.setEnabled(1);
-        when(users.selectSessionIdentity(1L)).thenReturn(user);
-        return "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, SESSION);
+        return "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, true, SESSION);
     }
 }

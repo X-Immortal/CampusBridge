@@ -7,7 +7,6 @@ import com.campusbridge.core.account.dto.view.LoginView;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.entity.UserProfile;
 import com.campusbridge.core.account.enums.UserRole;
-import com.campusbridge.core.account.enums.VerificationStatus;
 import com.campusbridge.core.account.event.AccountSessionsInvalidated;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
@@ -31,6 +30,10 @@ import java.util.Locale;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +46,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserProfileMapper profiles;
     private final CampusVerificationMapper verifications;
     private final PasswordEncoder passwords;
+    private final AuthenticationManager authentication;
     private final EmailCodes codes;
     private final LoginThrottle throttle;
     private final RefreshSessions sessions;
@@ -104,11 +108,18 @@ public class AuthServiceImpl implements AuthService {
         User user = users.byEmail(email);
         String key = user == null ? AccountDigest.sha256(email) : user.getId().toString();
         throttle.checkAccount(key);
-        if (user == null || !passwords.matches(password, user.getPasswordHash())) {
+        try {
+            var credentials = UsernamePasswordAuthenticationToken.unauthenticated(email, password);
+            var login = authentication.authenticate(credentials);
+            if (user == null || !key.equals(login.getName())) {
+                throw new BadCredentialsException("Account changed during login");
+            }
+        } catch (BadCredentialsException ex) {
             throttle.failed(key);
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+        } catch (DisabledException ex) {
+            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
-        requireEnabled(user);
         throttle.succeeded(key);
         var credential = sessions.open(user.getId(), previousCookie);
         User current = users.selectById(user.getId());
@@ -118,25 +129,25 @@ public class AuthServiceImpl implements AuthService {
             requireEnabled(current);
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
-        return session(current, credential);
+        return new Session(accessToken(current, credential.sid()), credential);
     }
 
     @Override
     public Session refresh(String rawCookie) {
-        User user = users.selectSessionIdentity(sessions.validate(rawCookie));
+        var previous = sessions.validate(rawCookie);
+        User user = users.selectSessionIdentity(previous.userId());
         if (!enabled(user)) {
             sessions.logout(rawCookie);
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
-        return session(user, sessions.rotate(rawCookie));
+        var access = accessToken(user, previous.sid());
+        return new Session(access, sessions.rotate(previous));
     }
 
-    private Session session(User user, RefreshSessions.Credential credential) {
-        var profile = profiles.selectByUserId(user.getId());
-        var verified = verifications.selectLatestByUserId(user.getId());
-        return new Session(new LoginView(user.getId(), profile.getNickname(), user.getRole(),
-                verified != null && verified.getStatus() == VerificationStatus.VERIFIED,
-                tokens.issueAccessToken(user.getId(), user.getRole(), credential.sid())), credential);
+    private LoginView accessToken(User user, String sid) {
+        boolean verified = verifications.hasVerifiedSubmission(user.getId());
+        return new LoginView(tokens.issueAccessToken(user.getId(), user.getRole(), verified, sid),
+                JwtTokenIssuer.LIFETIME_SECONDS);
     }
 
     private static void requireEnabled(User user) {

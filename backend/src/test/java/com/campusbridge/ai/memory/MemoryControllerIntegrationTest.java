@@ -49,8 +49,8 @@ class MemoryControllerIntegrationTest extends AuthenticatedSessionFixture {
     @Test
     void restrictsMemoryToAuthenticatedOwner() throws Exception {
         jdbc.update("INSERT INTO users (id, email, password_hash) VALUES (2, 'memory@example.test', 'unused')");
-        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, SESSION);
-        String other = "Bearer " + jwt.issueAccessToken(2L, UserRole.USER, SESSION);
+        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, true, SESSION);
+        String other = "Bearer " + jwt.issueAccessToken(2L, UserRole.USER, true, SESSION);
 
         String response = mvc.perform(post("/api/memory")
                         .header(HttpHeaders.AUTHORIZATION, owner)
@@ -91,7 +91,8 @@ class MemoryControllerIntegrationTest extends AuthenticatedSessionFixture {
     @Test
     void rejectsTemporaryMemoryWithoutExpiry() throws Exception {
         mvc.perform(post("/api/memory")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, SESSION))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer "
+                                + jwt.issueAccessToken(1L, UserRole.USER, true, SESSION))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"TEMPORARY","value":"临时地点"}
@@ -101,7 +102,7 @@ class MemoryControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void ownerCanUpdateDeclaredMemory() throws Exception {
-        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, SESSION);
+        String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, true, SESSION);
         String response = mvc.perform(post("/api/memory")
                         .header(HttpHeaders.AUTHORIZATION, owner)
                         .contentType(MediaType.APPLICATION_JSON)

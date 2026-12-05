@@ -4,11 +4,9 @@ import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.view.TaskDetailView;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
-import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.account.enums.UserRole;
-import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.task.service.TaskDetailService;
 import com.campusbridge.core.task.service.TaskService;
@@ -65,9 +63,6 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     private JwtTokenIssuer tokens;
 
     @MockitoBean
-    private UserMapper userMapper;
-
-    @MockitoBean
     private TaskService taskService;
 
     @MockitoBean
@@ -77,12 +72,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     private PostService postService;
 
     private String userToken() {
-        User user = new User();
-        user.setId(USER_ID);
-        user.setRole(UserRole.USER);
-        user.setEnabled(1);
-        when(userMapper.selectSessionIdentity(USER_ID)).thenReturn(user);
-        return "Bearer " + tokens.issueAccessToken(USER_ID, UserRole.USER, SESSION);
+        return "Bearer " + tokens.issueAccessToken(USER_ID, UserRole.USER, true, SESSION);
     }
 
     private TaskView publicTask() {

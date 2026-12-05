@@ -82,7 +82,7 @@ class ChatSocketIntegrationTest {
         var deviceB = sessions.open(b);
         var aliceSocket = connect(a, deviceA.sid(), alice);
         var bobSocket = connect(b, deviceB.sid(), bob);
-        var bearer = tokens.issueAccessToken(a, UserRole.USER, deviceA.sid());
+        var bearer = tokens.issueAccessToken(a, UserRole.USER, true, deviceA.sid());
         var stream = http.sendAsync(request("/api/v1/notifications/stream")
                 .header("Authorization", "Bearer " + bearer).GET().build(), HttpResponse.BodyHandlers.ofInputStream())
                 .get(5, TimeUnit.SECONDS);
@@ -194,7 +194,7 @@ class ChatSocketIntegrationTest {
         long receiver = user();
         long id = chats.createConversation(sender, new CreateConversationRequest(receiver, null, null)).id();
         var device = sessions.open(sender);
-        String access = tokens.issueAccessToken(sender, UserRole.USER, device.sid());
+        String access = tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
         String title = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO posts(author_id,category,title,content,status) VALUES(?, 'INQUIRY_HELP', ?, ?, "
                 + "'PUBLISHED')", receiver, title, "示例正文");
@@ -227,7 +227,7 @@ class ChatSocketIntegrationTest {
         long sender = user();
         long blocked = user();
         var device = sessions.open(sender);
-        String bearer = "Bearer " + tokens.issueAccessToken(sender, UserRole.USER, device.sid());
+        String bearer = "Bearer " + tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
         try {
             var created = http.send(request("/api/v1/blocks/" + blocked).header("Authorization", bearer)
                     .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());

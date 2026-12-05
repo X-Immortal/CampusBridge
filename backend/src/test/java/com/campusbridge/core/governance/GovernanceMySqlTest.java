@@ -405,6 +405,6 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
     }
 
     private String bearer(long id, UserRole role) {
-        return "Bearer " + tokens.issueAccessToken(id, role, SESSION);
+        return "Bearer " + tokens.issueAccessToken(id, role, true, SESSION);
     }
 }

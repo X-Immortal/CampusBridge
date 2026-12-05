@@ -6322,22 +6322,13 @@ components:
       - password
     LoginView:
       type: object
-      description: 登录成功后的账号摘要和访问令牌
+      description: 登录与续期签发的访问令牌及其有效秒数
       properties:
         accessToken:
           type: string
-        nickname:
-          type: string
-        role:
-          type: string
-          enum:
-          - USER
-          - ADMIN
-        userId:
+        expiresIn:
           type: integer
           format: int64
-        verified:
-          type: boolean
     MessageContext:
       type: object
       description: 消息关联的来源对象

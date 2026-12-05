@@ -57,7 +57,7 @@ class RedisAccountSecurityTest {
         try {
             java.util.concurrent.Callable<Boolean> refresh = () -> {
                 try {
-                    sessions.rotate(initial.cookie());
+                    sessions.rotate(sessions.validate(initial.cookie()));
                     return true;
                 } catch (BusinessException invalid) {
                     return false;

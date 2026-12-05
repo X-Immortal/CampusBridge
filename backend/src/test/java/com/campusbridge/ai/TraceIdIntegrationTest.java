@@ -46,7 +46,7 @@ class TraceIdIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void clientTraceIdReachesEventsEndpoint() throws Exception {
-        String authHeader = "Bearer " + tokens.issueAccessToken(1L, UserRole.USER, SESSION);
+        String authHeader = "Bearer " + tokens.issueAccessToken(1L, UserRole.USER, true, SESSION);
 
         String traceId = "tr-app-" + UUID.randomUUID().toString().substring(0, 8);
         String goal = "今晚九点去北门菜鸟驿站帮我取3个快递，预算8元";
