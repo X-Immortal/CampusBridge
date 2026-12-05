@@ -1,108 +1,119 @@
 package com.campusbridge.core.review.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.PagedResult;
+import com.campusbridge.core.common.contentcheck.ContentChecker;
+import com.campusbridge.core.common.event.NotificationRequested;
+import com.campusbridge.core.common.spi.RelatedType;
+import com.campusbridge.core.credit.enums.CreditEvent;
+import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.review.dto.request.CreateReviewRequest;
+import com.campusbridge.core.review.dto.view.PublicReviewView;
+import com.campusbridge.core.review.dto.view.ReviewSummary;
 import com.campusbridge.core.review.entity.Review;
-import com.campusbridge.core.task.entity.Task;
-import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.review.enums.RevieweeRole;
 import com.campusbridge.core.review.mapper.ReviewMapper;
-import com.campusbridge.core.task.mapper.TaskMapper;
-import com.campusbridge.core.task.service.TaskNotificationService;
 import com.campusbridge.core.review.service.ReviewService;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
+import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 @Transactional
 @Service
 @RequiredArgsConstructor
 public class ReviewServiceImpl implements ReviewService {
-
-    private final ReviewMapper reviewMapper;
-    private final TaskMapper taskMapper;
-    private final TaskNotificationService notificationService;
+    private final ReviewMapper reviews;
+    private final ContentChecker checker;
+    private final CreditLedger credit;
+    private final ApplicationEventPublisher events;
 
     @Override
     public Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request) {
-        if (reviewerId == null || taskId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "reviewerId and taskId are required");
+        if (reviewerId == null || taskId == null || request == null || request.getRating() == null) {
+            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR);
         }
-
-        Task task = taskMapper.selectById(taskId);
-        if (task == null) {
+        var fulfillment = reviews.forReview(taskId, request.getFulfillmentId());
+        if (fulfillment == null) {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
-
-        TaskStatus taskStatus = task.getStatus();
-        if (taskStatus != TaskStatus.COMPLETED && taskStatus != TaskStatus.REVIEWED) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION,
-                    "Only completed tasks can be reviewed");
+        boolean requester = fulfillment.requesterId() == reviewerId;
+        if (!requester && fulfillment.providerId() != reviewerId) {
+            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
         }
-
-        boolean isRequester = reviewerId.equals(task.getRequesterId());
-        boolean isProvider = task.getProviderId() != null && reviewerId.equals(task.getProviderId());
-        if (!isRequester && !isProvider) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED,
-                    "Only task participants can review");
+        long recipient = requester ? fulfillment.providerId() : fulfillment.requesterId();
+        if (request.getRevieweeId() == null || request.getRevieweeId() != recipient) {
+            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED, "仅可评价本次履约的对方");
         }
-
-        Long otherParticipantId = isRequester ? task.getProviderId() : task.getRequesterId();
-        if (!request.getRevieweeId().equals(otherParticipantId)) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED,
-                    "Only the other task participant can be reviewed");
+        if (fulfillment.status() != FulfillmentStatus.COMPLETED
+                && fulfillment.status() != FulfillmentStatus.DISPUTE_COMPLETED) {
+            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION, "履约尚未完成");
         }
-
-        List<Review> existingReviews = reviewMapper.selectByTaskId(taskId);
-        boolean alreadyReviewed = existingReviews.stream()
-                .anyMatch(r -> r.getTaskId().equals(taskId) && r.getReviewerId().equals(reviewerId));
-        if (alreadyReviewed) {
-            throw new BusinessException(ErrorCode.REVIEW_001_DUPLICATE_REVIEW);
+        int rating = request.getRating();
+        String comment = request.getComment();
+        if (rating < 1 || rating > 5 || (rating <= 2 && (comment == null || comment.isBlank()))) {
+            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "评分须为 1～5 星，低分评价须填写原因");
         }
-
+        var result = checker.check(ContentChecker.Mode.IMMEDIATE, comment);
+        if (result.verdict() == ContentChecker.Verdict.REJECT) {
+            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED, result.reason());
+        }
         Review review = new Review();
         review.setTaskId(taskId);
+        review.setFulfillmentId(fulfillment.id());
         review.setReviewerId(reviewerId);
-        review.setRevieweeId(request.getRevieweeId());
-        review.setRating(request.getRating());
-        review.setComment(request.getComment());
+        review.setRevieweeId(recipient);
+        review.setRevieweeRole(requester ? RevieweeRole.PROVIDER : RevieweeRole.REQUESTER);
+        review.setRating(rating);
+        review.setComment(comment);
         review.setCreatedAt(LocalDateTime.now());
-
         try {
-            if (reviewMapper.insert(review) != 1) {
-                throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR,
-                        "Failed to create review");
+            if (reviews.insert(review) != 1) {
+                throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "评价保存失败");
             }
         } catch (DuplicateKeyException ex) {
             throw new BusinessException(ErrorCode.REVIEW_001_DUPLICATE_REVIEW);
         }
-
-        notificationService.notifyTaskReviewCreated(task, review, reviewerId);
-
+        var adjustment = switch (rating) {
+            case 5 -> CreditEvent.REVIEW_POSITIVE_5;
+            case 4 -> CreditEvent.REVIEW_POSITIVE_4;
+            case 2 -> CreditEvent.REVIEW_NEGATIVE_2;
+            case 1 -> CreditEvent.REVIEW_NEGATIVE_1;
+            default -> null;
+        };
+        if (adjustment != null) {
+            credit.apply(recipient, reviewerId, adjustment, review.getId());
+        }
+        events.publishEvent(new NotificationRequested(recipient, "REVIEW_RECEIVED", "收到履约评价",
+                "对方给出了 " + rating + " 星评价", RelatedType.REVIEW, review.getId()));
         return review;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Review> listReviews(Long taskId, Long viewer) {
         if (taskId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "taskId is required");
+            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR);
         }
-
-        return reviewMapper.selectReadableForTask(taskId, viewer);
+        return reviews.selectReadableForTask(taskId, viewer);
     }
 
     @Override
-    public List<Review> listReviewsByUser(Long userId) {
-        if (userId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR,
-                    "userId is required");
-        }
-        return reviewMapper.selectByRevieweeId(userId);
+    @Transactional(readOnly = true)
+    public PagedResult<PublicReviewView> publicReviews(long userId, int page, int size) {
+        var result = reviews.publicReviews(new Page<>(page, size), userId);
+        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReviewSummary publicSummary(long userId) {
+        return reviews.publicSummary(userId);
     }
 }

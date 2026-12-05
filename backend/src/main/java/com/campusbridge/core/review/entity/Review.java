@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import com.campusbridge.core.review.enums.RevieweeRole;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
@@ -20,6 +21,7 @@ public class Review {
     private Long fulfillmentId;
     private Long reviewerId;
     private Long revieweeId;
+    private RevieweeRole revieweeRole;
     private Integer rating;
     private String comment;
     private LocalDateTime createdAt;

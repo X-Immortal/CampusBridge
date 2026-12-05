@@ -2,176 +2,80 @@ package com.campusbridge.core.review;
 
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.contentcheck.ContentChecker;
+import com.campusbridge.core.common.event.NotificationRequested;
+import com.campusbridge.core.common.spi.RelatedType;
+import com.campusbridge.core.credit.enums.CreditEvent;
+import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.review.dto.request.CreateReviewRequest;
+import com.campusbridge.core.review.dto.view.ReviewFulfillment;
 import com.campusbridge.core.review.entity.Review;
-import com.campusbridge.core.task.entity.Task;
-import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.review.enums.RevieweeRole;
 import com.campusbridge.core.review.mapper.ReviewMapper;
-import com.campusbridge.core.task.mapper.TaskMapper;
-import com.campusbridge.core.task.service.TaskNotificationService;
 import com.campusbridge.core.review.service.impl.ReviewServiceImpl;
-import org.junit.jupiter.api.BeforeEach;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.time.LocalDateTime;
-import java.util.Collections;
-import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DuplicateKeyException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
 class BE16ReviewServiceImplTest {
-    private static final Long REQUESTER_ID = 1L;
-    private static final Long PROVIDER_ID = 2L;
-    private static final Long TASK_ID = 10L;
-
-    @Mock
-    private ReviewMapper reviewMapper;
-
-    @Mock
-    private TaskMapper taskMapper;
-
-    @Mock
-    private TaskNotificationService notificationService;
-
-    private ReviewServiceImpl reviewService;
-
-    @BeforeEach
-    void setUp() {
-        reviewService = new ReviewServiceImpl(reviewMapper, taskMapper, notificationService);
-    }
-
-    // ---- createReview ----
+    private final ReviewMapper mapper = mock(ReviewMapper.class);
+    private final CreditLedger ledger = mock(CreditLedger.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final ReviewServiceImpl service = new ReviewServiceImpl(mapper, new ContentChecker(), ledger, events);
 
     @Test
-    void createReviewSucceedsForCompletedTask() {
-        Task task = task(TASK_ID, REQUESTER_ID, PROVIDER_ID, "COMPLETED");
-        when(taskMapper.selectById(TASK_ID)).thenReturn(task);
-        when(reviewMapper.selectByTaskId(TASK_ID)).thenReturn(Collections.emptyList());
-        when(reviewMapper.insert(any(Review.class))).thenReturn(1);
-
-        Review review = reviewService.createReview(
-                REQUESTER_ID, TASK_ID, reviewRequest(PROVIDER_ID, 5, "很棒"));
-
-        assertThat(review.getTaskId()).isEqualTo(TASK_ID);
-        assertThat(review.getReviewerId()).isEqualTo(REQUESTER_ID);
-        assertThat(review.getRating()).isEqualTo(5);
-        verify(notificationService).notifyTaskReviewCreated(task, review, REQUESTER_ID);
+    void ruledCompletionAllowsEitherParticipantToReviewTheirCounterparty() {
+        when(mapper.forReview(10, null)).thenReturn(
+                new ReviewFulfillment(7, 1, 2, FulfillmentStatus.DISPUTE_COMPLETED));
+        when(mapper.insert(any(Review.class))).thenAnswer(call -> {
+            ((Review) call.getArgument(0)).setId(30L);
+            return 1;
+        });
+        var review = service.createReview(2L, 10L, new CreateReviewRequest(1L, 4, "及时"));
+        assertThat(review.getRevieweeRole()).isEqualTo(RevieweeRole.REQUESTER);
+        assertThat(review.getFulfillmentId()).isEqualTo(7L);
+        verify(ledger).apply(1L, 2L, CreditEvent.REVIEW_POSITIVE_4, 30L);
+        verify(events).publishEvent(new NotificationRequested(1, "REVIEW_RECEIVED", "收到履约评价",
+                "对方给出了 4 星评价", RelatedType.REVIEW, 30L));
     }
 
     @Test
-    void createReviewSucceedsForReviewedTask() {
-        Task task = task(TASK_ID, REQUESTER_ID, PROVIDER_ID, "REVIEWED");
-        when(taskMapper.selectById(TASK_ID)).thenReturn(task);
-        when(reviewMapper.selectByTaskId(TASK_ID)).thenReturn(Collections.emptyList());
-        when(reviewMapper.insert(any(Review.class))).thenReturn(1);
-
-        Review review = reviewService.createReview(
-                PROVIDER_ID, TASK_ID, reviewRequest(REQUESTER_ID, 4, "谢谢"));
-
-        assertThat(review.getRating()).isEqualTo(4);
-    }
-
-    @Test
-    void createReviewRejectsNonParticipant() {
-        Task task = task(TASK_ID, REQUESTER_ID, PROVIDER_ID, "COMPLETED");
-        when(taskMapper.selectById(TASK_ID)).thenReturn(task);
-
-        assertThatThrownBy(() -> reviewService.createReview(
-                999L, TASK_ID, reviewRequest(PROVIDER_ID, 3, "not involved")))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.TASK_003_PERMISSION_DENIED);
-    }
-
-    @Test
-    void createReviewRejectsNonCompletedTask() {
-        Task task = task(TASK_ID, REQUESTER_ID, PROVIDER_ID, "IN_PROGRESS");
-        when(taskMapper.selectById(TASK_ID)).thenReturn(task);
-
-        assertThatThrownBy(() -> reviewService.createReview(
-                REQUESTER_ID, TASK_ID, reviewRequest(PROVIDER_ID, 3, "early")))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
+    void onlyCompletedFulfillmentParticipantsCanReview() {
+        var request = new CreateReviewRequest(2L, 5, "公开文字");
+        when(mapper.forReview(10, null)).thenReturn(new ReviewFulfillment(7, 1, 2, FulfillmentStatus.WITHDRAWN));
+        assertThatThrownBy(() -> service.createReview(1L, 10L, request))
+                .isInstanceOf(BusinessException.class).extracting("errorCode")
                 .isEqualTo(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
+        assertThatThrownBy(() -> service.createReview(3L, 10L, request))
+                .isInstanceOf(BusinessException.class).extracting("errorCode")
+                .isEqualTo(ErrorCode.TASK_003_PERMISSION_DENIED);
+        verifyNoInteractions(ledger, events);
     }
 
     @Test
-    void createReviewRejectsDuplicateReview() {
-        Task task = task(TASK_ID, REQUESTER_ID, PROVIDER_ID, "COMPLETED");
-        Review existing = new Review();
-        existing.setTaskId(TASK_ID);
-        existing.setReviewerId(REQUESTER_ID);
-        when(taskMapper.selectById(TASK_ID)).thenReturn(task);
-        when(reviewMapper.selectByTaskId(TASK_ID)).thenReturn(List.of(existing));
-
-        assertThatThrownBy(() -> reviewService.createReview(
-                REQUESTER_ID, TASK_ID, reviewRequest(PROVIDER_ID, 4, "again")))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.REVIEW_001_DUPLICATE_REVIEW);
-    }
-
-    @Test
-    void createReviewRejectsTaskNotFound() {
-        when(taskMapper.selectById(TASK_ID)).thenReturn(null);
-
-        assertThatThrownBy(() -> reviewService.createReview(
-                REQUESTER_ID, TASK_ID, reviewRequest(PROVIDER_ID, 5, "comment")))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.TASK_001_NOT_FOUND);
-    }
-
-    // ---- listReviews ----
-
-    @Test
-    void listReviewsReturnsReviewsForTask() {
-        Review review = new Review();
-        review.setTaskId(TASK_ID);
-        review.setReviewerId(REQUESTER_ID);
-        review.setRating(5);
-
-        when(reviewMapper.selectReadableForTask(TASK_ID, PROVIDER_ID)).thenReturn(List.of(review));
-
-        List<Review> results = reviewService.listReviews(TASK_ID, PROVIDER_ID);
-
-        assertThat(results).hasSize(1);
-        assertThat(results.get(0).getReviewerId()).isEqualTo(REQUESTER_ID);
-    }
-
-    @Test
-    void listReviewsRejectsNullTaskId() {
-        assertThatThrownBy(() -> reviewService.listReviews(null, PROVIDER_ID))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
+    void rejectedTextWrongRecipientAndRepeatedReviewHaveNoCreditOrNotificationEffects() {
+        when(mapper.forReview(10, null)).thenReturn(new ReviewFulfillment(7, 1, 2, FulfillmentStatus.COMPLETED));
+        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 2, " ")))
+                .isInstanceOf(BusinessException.class).extracting("errorCode")
                 .isEqualTo(ErrorCode.COMMON_001_VALIDATION_ERROR);
-    }
-
-    // ---- helpers ----
-
-    private CreateReviewRequest reviewRequest(Long revieweeId, Integer rating, String comment) {
-        CreateReviewRequest request = new CreateReviewRequest();
-        request.setRevieweeId(revieweeId);
-        request.setRating(rating);
-        request.setComment(comment);
-        return request;
-    }
-
-    private Task task(Long id, Long requesterId, Long providerId, String status) {
-        Task task = new Task();
-        task.setId(id);
-        task.setRequesterId(requesterId);
-        task.setProviderId(providerId);
-        task.setStatus(TaskStatus.valueOf(status));
-        task.setUpdatedAt(LocalDateTime.now());
-        return task;
+        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 5, "联系ＱＱ")))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.CONTENT_001_BLOCKED);
+        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(1L, 4, "")))
+                .isInstanceOf(BusinessException.class).extracting("errorCode")
+                .isEqualTo(ErrorCode.TASK_003_PERMISSION_DENIED);
+        when(mapper.insert(any(Review.class))).thenThrow(new DuplicateKeyException("duplicate"));
+        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 3, "")))
+                .isInstanceOf(BusinessException.class).extracting("errorCode")
+                .isEqualTo(ErrorCode.REVIEW_001_DUPLICATE_REVIEW);
+        verifyNoInteractions(events, ledger);
     }
 }

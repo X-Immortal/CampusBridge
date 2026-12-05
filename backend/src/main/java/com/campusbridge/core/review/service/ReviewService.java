@@ -2,6 +2,9 @@ package com.campusbridge.core.review.service;
 
 import com.campusbridge.core.review.dto.request.CreateReviewRequest;
 import com.campusbridge.core.review.entity.Review;
+import com.campusbridge.core.common.PagedResult;
+import com.campusbridge.core.review.dto.view.PublicReviewView;
+import com.campusbridge.core.review.dto.view.ReviewSummary;
 
 import java.util.List;
 
@@ -10,5 +13,7 @@ public interface ReviewService {
 
     List<Review> listReviews(Long taskId, Long viewer);
 
-    List<Review> listReviewsByUser(Long userId);
+    PagedResult<PublicReviewView> publicReviews(long userId, int page, int size);
+
+    ReviewSummary publicSummary(long userId);
 }

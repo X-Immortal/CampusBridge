@@ -4,14 +4,22 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import lombok.AllArgsConstructor;
+import jakarta.validation.constraints.Positive;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 public class CreateReviewRequest {
+    @Positive
+    private Long fulfillmentId;
+
+    public CreateReviewRequest(Long revieweeId, Integer rating, String comment) {
+        this.revieweeId = revieweeId;
+        this.rating = rating;
+        this.comment = comment;
+    }
+
     @NotNull(message = "revieweeId is required")
     public Long revieweeId;
 

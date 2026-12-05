@@ -1,0 +1,122 @@
+package com.campusbridge.core.review;
+
+import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.credit.service.CreditLedger;
+import com.campusbridge.core.review.dto.request.CreateReviewRequest;
+import com.campusbridge.core.review.enums.RevieweeRole;
+import com.campusbridge.core.review.service.ReviewService;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
+class FulfillmentReviewMySqlTest {
+    @Autowired private ReviewService reviews;
+    @Autowired private CreditLedger credits;
+    @Autowired private JdbcTemplate jdbc;
+    private long requester;
+    private long provider;
+    private long task;
+    private long fulfillment;
+
+    @DynamicPropertySource
+    static void mysql(DynamicPropertyRegistry properties) {
+        properties.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        properties.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
+        properties.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
+        properties.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
+    }
+
+    @BeforeEach
+    void createFulfillment() {
+        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
+        requester = user("发布同学");
+        provider = user("接单同学");
+        jdbc.update("INSERT INTO tasks(requester_id,title,status,route_hint) VALUES(?,'校内协作','COMPLETED','私密位置')",
+                requester);
+        task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, requester);
+        jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status)"
+                + " VALUES(?,?,?,'DISPUTE_COMPLETED')", task, requester, provider);
+        fulfillment = jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=?", Long.class, task);
+        jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", fulfillment, task);
+    }
+
+    private long user(String nickname) {
+        String email = UUID.randomUUID() + "@example.test";
+        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'unused')", email);
+        long id = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,?)", id, nickname);
+        jdbc.update("INSERT INTO user_credits(user_id) VALUES(?)", id);
+        return id;
+    }
+
+    @Test
+    void roleProfileUsesReceivedReviewsAndAllCompletedFulfillments() {
+        long avatar = image("AVATAR");
+        long evidence = image("VERIFICATION");
+        jdbc.update("UPDATE user_profiles SET avatar_file_id=? WHERE user_id=?", avatar, requester);
+        jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
+                + "student_number_hash,school,evidence_file_id,status) VALUES(?,'test','test',?,'校区',?,'VERIFIED')",
+                requester, UUID.randomUUID().toString(), evidence);
+        var request = new CreateReviewRequest(provider, 5, "及时送达");
+        request.setFulfillmentId(fulfillment);
+        var review = reviews.createReview(requester, task, request);
+        assertThat(review.getRevieweeRole()).isEqualTo(RevieweeRole.PROVIDER);
+        assertThat(credits.profile(provider).score()).isEqualTo(73);
+        reviews.createReview(provider, task, new CreateReviewRequest(requester, 2, "未按约出现"));
+        assertThat(credits.profile(requester).score()).isEqualTo(66);
+        var providerSummary = reviews.publicSummary(provider);
+        assertThat(providerSummary.averageRating()).isEqualTo(5);
+        assertThat(providerSummary.providerPositiveRate()).isOne();
+        assertThat(providerSummary.requesterPositiveRate()).isZero();
+        assertThat(providerSummary.providerCompletedCount()).isOne();
+        assertThat(reviews.publicSummary(requester).requesterCompletedCount()).isOne();
+        assertThat(reviews.publicSummary(requester).requesterPositiveRate()).isZero();
+        var result = reviews.publicReviews(provider, 1, 10);
+        assertThat(result.getTotal()).isOne();
+        assertThat(result.getItems()).singleElement().satisfies(row -> {
+            assertThat(row.reviewerNickname()).isEqualTo("发布同学");
+            assertThat(row.reviewerVerified()).isTrue();
+            assertThat(row.reviewerAvatarUrl()).isEqualTo("/api/v1/users/" + requester + "/avatar");
+            assertThat(row.taskTitle()).isEqualTo("校内协作");
+            assertThat(row.revieweeRole()).isEqualTo(RevieweeRole.PROVIDER);
+        });
+        assertThatThrownBy(() -> reviews.createReview(requester, task, request)).isInstanceOf(BusinessException.class);
+    }
+
+    private long image(String purpose) {
+        String path = UUID.randomUUID() + ".png";
+        jdbc.update("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size)"
+                + " VALUES(?,?,?,'test.png','image/png',1)", requester, purpose, path);
+        return jdbc.queryForObject("SELECT id FROM files WHERE relative_path=?", Long.class, path);
+    }
+
+    @Test
+    void formerProviderCannotReviewReplacementFulfillmentOrTheirOwnWithdrawal() {
+        long former = user("前任接单者");
+        jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status)"
+                + " VALUES(?,?,?,'WITHDRAWN')", task, requester, former);
+        var request = new CreateReviewRequest(requester, 5, "");
+        assertThatThrownBy(() -> reviews.createReview(former, task, request)).isInstanceOf(BusinessException.class);
+        long previous = jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=? AND provider_id=?",
+                Long.class, task, former);
+        request.setFulfillmentId(previous);
+        assertThatThrownBy(() -> reviews.createReview(former, task, request)).isInstanceOf(BusinessException.class);
+        assertThat(reviews.publicSummary(former).averageRating()).isZero();
+        assertThat(reviews.publicSummary(former).providerCompletedCount()).isZero();
+    }
+}
