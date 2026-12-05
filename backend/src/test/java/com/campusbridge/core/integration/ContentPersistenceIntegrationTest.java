@@ -1,6 +1,5 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.common.enums.ContentItemType;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.community.mapper.PostFileMapper;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
@@ -9,15 +8,12 @@ import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.campusbridge.config.MybatisPlusConfig;
-import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
-import com.campusbridge.core.chat.dto.request.SendMessageRequest;
 import com.campusbridge.core.dashboard.dto.view.CategoryCount;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.account.entity.UserProfile;
-import com.campusbridge.core.chat.enums.MessageType;
 import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostInteractionType;
 import com.campusbridge.core.community.enums.PostStatus;
@@ -25,18 +21,14 @@ import com.campusbridge.core.report.enums.ReportStatus;
 import com.campusbridge.core.account.enums.VerificationStatus;
 import com.campusbridge.core.dashboard.mapper.AdminDashboardMapper;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
-import com.campusbridge.core.chat.mapper.ConversationMapper;
-import com.campusbridge.core.chat.mapper.MessageMapper;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
 import com.campusbridge.core.report.mapper.ReportMapper;
-import com.campusbridge.core.chat.mapper.UserBlockMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
 import com.campusbridge.core.notification.service.NotificationService;
 import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl;
-import com.campusbridge.core.chat.service.impl.ConversationServiceImpl;
 import com.campusbridge.core.account.service.EmailVerificationCodeSender;
 import com.campusbridge.core.community.service.impl.InteractionServiceImpl;
 import com.campusbridge.core.community.service.impl.ReplyServiceImpl;
@@ -391,102 +383,6 @@ class ContentPersistenceIntegrationTest {
     }
 
     @Test
-    void simultaneousOppositeDirectionPrivateChatsCreateExactlyTwoOwnerViews() throws Exception {
-        SqlSessionTemplate template = new SqlSessionTemplate(sessions);
-        ConversationServiceImpl service = new ConversationServiceImpl(
-                template.getMapper(ConversationMapper.class), template.getMapper(MessageMapper.class),
-                template.getMapper(UserMapper.class), template.getMapper(UserBlockMapper.class),
-                mock(FileService.class));
-        TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try {
-            Future<?> first = executor.submit(() -> openConversation(start, transaction, service, 1L, 2L));
-            Future<?> second = executor.submit(() -> openConversation(start, transaction, service, 2L, 1L));
-            start.countDown();
-            first.get();
-            second.get();
-        } finally {
-            executor.shutdownNow();
-        }
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM conversations WHERE type='PRIVATE'", Integer.class))
-                .isEqualTo(2);
-    }
-
-    private void openConversation(
-            CountDownLatch start, TransactionTemplate transaction, ConversationServiceImpl service,
-            Long ownerId, Long peerId) {
-        try {
-            start.await();
-            transaction.execute(status -> {
-                CreateConversationRequest request = new CreateConversationRequest();
-                request.setPeerUserId(peerId);
-                request.setRelatedType(ContentItemType.POST);
-                request.setRelatedId(10L);
-                return service.createConversation(ownerId, request);
-            });
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(ex);
-        }
-    }
-
-    @Test
-    void simultaneousPrivateRepliesPreserveBothCopiesWithoutParentLockUpgrade() throws Exception {
-        SqlSessionTemplate template = new SqlSessionTemplate(sessions);
-        ConversationServiceImpl service = new ConversationServiceImpl(
-                template.getMapper(ConversationMapper.class), template.getMapper(MessageMapper.class),
-                template.getMapper(UserMapper.class), template.getMapper(UserBlockMapper.class),
-                mock(FileService.class));
-        TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        CreateConversationRequest create = new CreateConversationRequest();
-        create.setPeerUserId(2L);
-        create.setRelatedType(ContentItemType.POST);
-        create.setRelatedId(10L);
-        transaction.execute(status -> service.createConversation(1L, create));
-        Long firstConversationId = jdbc.queryForObject(
-                "SELECT id FROM conversations WHERE owner_id=1 AND type='PRIVATE'", Long.class);
-        Long secondConversationId = jdbc.queryForObject(
-                "SELECT id FROM conversations WHERE owner_id=2 AND type='PRIVATE'", Long.class);
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try {
-            Future<?> first = executor.submit(
-                    () -> sendPrivateMessages(start, transaction, service, 1L, firstConversationId));
-            Future<?> second = executor.submit(
-                    () -> sendPrivateMessages(start, transaction, service, 2L, secondConversationId));
-            start.countDown();
-            first.get();
-            second.get();
-        } finally {
-            executor.shutdownNow();
-        }
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages", Integer.class)).isEqualTo(40);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE read_at IS NULL", Integer.class))
-                .isEqualTo(20);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications", Integer.class)).isZero();
-    }
-
-    private void sendPrivateMessages(
-            CountDownLatch start, TransactionTemplate transaction, ConversationServiceImpl service,
-            Long senderId, Long conversationId) {
-        try {
-            start.await();
-            for (int i = 0; i < 10; i++) {
-                transaction.execute(status -> {
-                    SendMessageRequest request = new SendMessageRequest();
-                    request.setType(MessageType.TEXT);
-                    request.setContent("Concurrent message");
-                    return service.sendMessage(senderId, conversationId, request);
-                });
-            }
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(ex);
-        }
-    }
-
-    @Test
     void postImageReferencesPersistInOrderAndRejectDuplicates() {
         jdbc.update("INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size,created_at) "
                 + "VALUES(1,1,'POST','post/one.png','one.png','image/png',1,NOW()),"
@@ -595,69 +491,16 @@ class ContentPersistenceIntegrationTest {
     }
 
     @Test
-    void replyAndConversationQueriesMapDisplayFieldsWithoutChangingEntities() {
+    void replyQueryMapsDisplayFieldsWithoutChangingEntities() {
         jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(1,'Author'),(2,'Reader')");
         jdbc.update("INSERT INTO replies(id,post_id,author_id,content,status) "
                 + "VALUES(20,10,2,'Reply','PUBLISHED')");
-        jdbc.update("INSERT INTO conversations(id,type,title,owner_id,peer_user_id,related_type,related_id,replyable) "
-                + "VALUES(100,'PRIVATE','Chat',1,2,'POST',10,1)");
-        jdbc.update("INSERT INTO messages(conversation_id,sender_id,type,content,created_at,read_at) VALUES "
-                + "(100,1,'TEXT','Read message','2026-01-01 10:00:00','2026-01-01 10:01:00'),"
-                + "(100,2,'TEXT','Latest message','2026-01-01 10:02:00',NULL)");
         try (SqlSession session = sessions.openSession(true)) {
             ReplyMapper replies = session.getMapper(ReplyMapper.class);
             assertThat(replies.selectByPostId(10L, 0, 20))
                     .extracting(com.campusbridge.core.community.dto.view.ReplyView::getAuthorName)
                     .containsExactly("Reader");
             assertThat(replies.selectById(20L).getAuthorId()).isEqualTo(2L);
-            ConversationMapper conversations = session.getMapper(ConversationMapper.class);
-            var view = conversations.selectOwnedViewById(100L, 1L);
-            assertThat(view.getUnreadCount()).isEqualTo(1);
-            assertThat(view.getLastMessagePreview()).isEqualTo("Latest message");
-            assertThat(view.getLastReadAt()).isEqualTo(LocalDateTime.of(2026, 1, 1, 10, 1));
-            assertThat(conversations.selectOwnedById(100L, 2L)).isNull();
-            assertThat(conversations.selectByOwnerId(new Page<>(1, 20), 1L).getRecords()).singleElement()
-                    .satisfies(item -> assertThat(item.getUnreadCount()).isEqualTo(1));
-            var entity = conversations.selectPrivateByOwnerAndPeer(1L, 2L);
-            entity.setTitle("Updated chat");
-            assertThat(conversations.updateById(entity)).isEqualTo(1);
-            assertThat(conversations.selectOwnedViewById(100L, 1L).getLastMessagePreview())
-                    .isEqualTo("Latest message");
-        }
-    }
-    @Test
-    void conversationPagesKeepOwnerTotalsOrderAndMessageSummaries() {
-        jdbc.update("INSERT INTO conversations(id,type,title,owner_id,peer_user_id,replyable,last_message_at) "
-                + "VALUES(100,'PRIVATE','Private chat',1,2,1,'2026-01-01 10:00:00'),"
-                + "(101,'TASK','Task chat',1,2,1,'2026-01-01 11:00:00'),"
-                + "(102,'PRIVATE','Peer view',2,1,1,'2026-01-01 12:00:00')");
-        jdbc.update("INSERT INTO messages(conversation_id,sender_id,type,content,created_at) "
-                + "VALUES(100,2,'TEXT','First message','2026-01-01 09:00:00'),"
-                + "(100,2,'TEXT','Latest message','2026-01-01 10:00:00')");
-        try (SqlSession session = sessions.openSession(true)) {
-            ConversationServiceImpl service = new ConversationServiceImpl(
-                    session.getMapper(ConversationMapper.class), session.getMapper(MessageMapper.class),
-                    session.getMapper(UserMapper.class), session.getMapper(UserBlockMapper.class),
-                    mock(FileService.class));
-            var first = service.listConversations(1L, 1, 1);
-            assertThat(first.getTotal()).isEqualTo(2);
-            assertThat(first.getItems()).singleElement().satisfies(item -> {
-                assertThat(item.getId()).isEqualTo(101L);
-                assertThat(item.getUnreadCount()).isZero();
-            });
-            var second = service.listConversations(1L, 2, 1);
-            assertThat(second.getTotal()).isEqualTo(2);
-            assertThat(second.getPage()).isEqualTo(2);
-            assertThat(second.getSize()).isEqualTo(1);
-            assertThat(second.getItems()).singleElement().satisfies(item -> {
-                assertThat(item.getId()).isEqualTo(100L);
-                assertThat(item.getUnreadCount()).isEqualTo(2);
-                assertThat(item.getLastMessagePreview()).isEqualTo("Latest message");
-            });
-            var beyondLastPage = service.listConversations(1L, 3, 1);
-            assertThat(beyondLastPage.getItems()).isEmpty();
-            assertThat(beyondLastPage.getTotal()).isEqualTo(2);
-            assertThat(beyondLastPage.getPage()).isEqualTo(3);
         }
     }
 }

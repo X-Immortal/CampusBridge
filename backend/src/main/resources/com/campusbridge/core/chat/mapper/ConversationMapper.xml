@@ -1,50 +1,22 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.chat.mapper.ConversationMapper">
-
-  <sql id="conversationColumns">
-    c.*,
-    COALESCE((
-      SELECT COUNT(*)
-      FROM messages m_unread
-      WHERE m_unread.conversation_id = c.id
-        AND m_unread.read_at IS NULL
-    ), 0) AS unread_count,
-    (
-      SELECT m_preview.content
-      FROM messages m_preview
-      WHERE m_preview.conversation_id = c.id
-      ORDER BY m_preview.created_at DESC, m_preview.id DESC
-      LIMIT 1
-    ) AS last_message_preview,
-    (
-      SELECT MAX(m_read.read_at)
-      FROM messages m_read
-      WHERE m_read.conversation_id = c.id
-    ) AS last_read_at
+  <sql id="participantView">
+    SELECT c.id, IF(c.user_a_id = #{userId}, c.user_b_id, c.user_a_id) AS peer_user_id,
+           profile.nickname AS peer_nickname, c.last_message_id, c.last_message_at,
+           m.content AS last_message_preview, p.last_read_message_id, p.last_read_at, c.created_at,
+           (SELECT COUNT(*) FROM messages unread WHERE unread.conversation_id=c.id
+            AND unread.sender_id != #{userId} AND unread.id > p.last_read_message_id) AS unread_count
+    FROM conversation_participants p JOIN conversations c ON c.id=p.conversation_id
+    LEFT JOIN messages m ON m.id=c.last_message_id
+    LEFT JOIN user_profiles profile ON profile.user_id=IF(c.user_a_id=#{userId},c.user_b_id,c.user_a_id)
+    WHERE p.user_id=#{userId}
   </sql>
-
-  <select id="selectByOwnerId" resultType="com.campusbridge.core.chat.dto.view.ConversationView">
-    SELECT
-      <include refid="conversationColumns"/>
-    FROM conversations c
-    WHERE c.owner_id = #{ownerId}
-    ORDER BY c.last_message_at DESC, c.id DESC
+  <select id="list" resultType="com.campusbridge.core.chat.dto.view.ConversationView">
+    <include refid="participantView"/>
+    ORDER BY COALESCE(c.last_message_at,c.created_at) DESC, c.id DESC
   </select>
-
-  <select id="selectOwnedViewById" resultType="com.campusbridge.core.chat.dto.view.ConversationView">
-    SELECT
-      <include refid="conversationColumns"/>
-    FROM conversations c
-    WHERE c.id = #{id}
-      AND c.owner_id = #{ownerId}
+  <select id="view" resultType="com.campusbridge.core.chat.dto.view.ConversationView">
+    <include refid="participantView"/> AND c.id=#{id}
   </select>
-
-  <update id="updateLastMessageAt">
-    UPDATE conversations
-    SET peer_user_id = #{peerUserId},
-        last_message_at = GREATEST(COALESCE(last_message_at, #{lastMessageAt}), #{lastMessageAt})
-    WHERE id = #{id}
-  </update>
-
 </mapper>

@@ -1,0 +1,148 @@
+package com.campusbridge.core.chat;
+
+import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
+import com.campusbridge.core.chat.dto.request.SendMessageRequest;
+import com.campusbridge.core.chat.enums.MessageType;
+import com.campusbridge.core.chat.service.BlockService;
+import com.campusbridge.core.chat.service.ConversationService;
+import com.campusbridge.core.chat.service.MessageReportHandler;
+import com.campusbridge.core.common.BusinessException;
+import java.util.Base64;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
+class ChatMySqlTest {
+    @Autowired private ConversationService chat;
+    @Autowired private BlockService blocks;
+    @Autowired private MessageReportHandler reports;
+    @Autowired private JdbcTemplate jdbc;
+    private long a;
+    private long b;
+    private long outsider;
+
+    @DynamicPropertySource
+    static void mysql(DynamicPropertyRegistry props) {
+        props.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        props.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
+        props.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
+        props.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
+    }
+
+    @BeforeEach
+    void createUsers() {
+        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
+        a = user();
+        b = user();
+        outsider = user();
+    }
+
+    @Test
+    void simultaneousOpensAndSendsShareRowsAndIndependentCursors() throws Exception {
+        var pool = Executors.newFixedThreadPool(2);
+        long id;
+        try {
+            var start = new CountDownLatch(1);
+            var first = pool.submit(() -> {
+                start.await();
+                return open(a, b);
+            });
+            var second = pool.submit(() -> {
+                start.await();
+                return open(b, a);
+            });
+            start.countDown();
+            id = first.get(10, TimeUnit.SECONDS);
+            assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(id);
+            var sentA = pool.submit(() -> send(a, id, "one"));
+            var sentB = pool.submit(() -> send(b, id, "two"));
+            sentA.get(10, TimeUnit.SECONDS);
+            sentB.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
+                .isEqualTo(2);
+        assertThat(chat.getUnreadSummary(a).unreadCount()).isOne();
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
+        var oldest = chat.listMessages(a, id, null, 0L, 1);
+        assertThat(oldest.hasMore()).isTrue();
+        var newest = chat.listMessages(a, id, null, oldest.items().get(0).getId(), 2);
+        assertThat(newest.hasMore()).isFalse();
+        assertThat(chat.getUnreadSummary(a).unreadCount()).isZero();
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
+        assertThat(chat.listConversations(b, 1, 2).getItems().get(0).getPeerUserId()).isEqualTo(a);
+        assertThat(chat.markAllConversationsRead(b).unreadCount()).isZero();
+        assertThat(chat.markConversationRead(b, id).getLastReadMessageId()).isEqualTo(newest.items().get(0).getId());
+        assertThatThrownBy(() -> chat.listMessages(outsider, id, null, null, 1))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void blockPreventsWritesInEitherDirectionButPreservesHistory() {
+        long id = open(a, b);
+        send(a, id, "before block");
+        blocks.blockUser(b, a);
+        assertThatThrownBy(() -> open(a, b)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> send(b, id, "blocked")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> send(a, id, "blocked")).isInstanceOf(BusinessException.class);
+        assertThat(chat.listMessages(b, id, null, null, 10).items()).hasSize(1);
+        blocks.unblockUser(b, a);
+        send(a, id, "unblocked");
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
+    }
+
+    @Test
+    void privateImageAndReportSnapshotAreScopedToTheConversation() throws Exception {
+        long id = open(a, b);
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
+        for (int i = 0; i < 6; i++) {
+            send(b, id, "previous " + i);
+        }
+        var image = chat.sendMessage(a, id, new SendMessageRequest(MessageType.IMAGE, null, null, null),
+                List.of(new MockMultipartFile("files", "chat.png", "image/png", png)));
+        for (int i = 0; i < 6; i++) {
+            send(a, id, "following " + i);
+        }
+        assertThat(chat.readImage(b, id, image.getId()).toResponse().getBody().getContentAsByteArray()).isEqualTo(png);
+        assertThatThrownBy(() -> chat.readImage(outsider, id, image.getId())).isInstanceOf(BusinessException.class);
+        var evidence = reports.snapshot(image.getId(), b);
+        assertThat(evidence.ownerId()).isEqualTo(a);
+        assertThat(evidence.fileIds()).containsExactly(image.getFileId());
+        assertThat((List<?>) evidence.content().get("messages")).hasSize(9);
+        assertThatThrownBy(() -> reports.snapshot(image.getId(), outsider)).isInstanceOf(BusinessException.class);
+    }
+
+    private long open(long user, long peer) {
+        return chat.createConversation(user, new CreateConversationRequest(peer, null, null, null)).getId();
+    }
+
+    private void send(long user, long id, String text) {
+        chat.sendMessage(user, id, new SendMessageRequest(MessageType.TEXT, text, null, null), List.of());
+    }
+
+    private long user() {
+        String email = UUID.randomUUID() + "@example.test";
+        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'fixture')", email);
+        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
+    }
+}

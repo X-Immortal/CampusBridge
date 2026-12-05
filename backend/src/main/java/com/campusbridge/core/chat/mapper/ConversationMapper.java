@@ -1,49 +1,61 @@
 package com.campusbridge.core.chat.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.chat.dto.view.ConversationView;
 import com.campusbridge.core.chat.entity.Conversation;
-import com.campusbridge.core.chat.enums.ConversationType;
+import java.util.List;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-
-import java.time.LocalDateTime;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
-public interface ConversationMapper extends BaseMapper<Conversation> {
+public interface ConversationMapper {
+    @Select("SELECT enabled FROM users WHERE id=#{userId} FOR UPDATE")
+    Boolean lockUser(long userId);
 
-    Page<ConversationView> selectByOwnerId(Page<ConversationView> page, @Param("ownerId") Long ownerId);
+    @Select("SELECT * FROM conversations WHERE user_a_id=#{a} AND user_b_id=#{b}")
+    Conversation findPair(long a, long b);
 
-    default Conversation selectOwnedById(Long id, Long ownerId) {
-        return selectOne(Wrappers.<Conversation>lambdaQuery()
-                .eq(Conversation::getId, id).eq(Conversation::getOwnerId, ownerId));
-    }
+    @Insert("INSERT INTO conversations(user_a_id,user_b_id) VALUES(#{a},#{b})")
+    int create(long a, long b);
 
-    ConversationView selectOwnedViewById(@Param("id") Long id, @Param("ownerId") Long ownerId);
+    @Insert("""
+            INSERT INTO conversation_participants(conversation_id,user_id)
+            VALUES(#{conversationId},#{a}),(#{conversationId},#{b})
+            """)
+    int addParticipants(long conversationId, long a, long b);
 
-    default Conversation selectPrivateByOwnerAndPeer(Long ownerId, Long peerUserId) {
-        return selectOne(Wrappers.<Conversation>lambdaQuery()
-                .eq(Conversation::getOwnerId, ownerId)
-                .eq(Conversation::getPeerUserId, peerUserId)
-                .eq(Conversation::getType, ConversationType.PRIVATE)
-                .eq(Conversation::getReplyable, 1)
-                .orderByAsc(Conversation::getId).last("LIMIT 1"));
-    }
+    @Select("SELECT * FROM conversations WHERE id=#{id} AND #{userId} IN (user_a_id,user_b_id)")
+    Conversation owned(long id, long userId);
 
-    default Conversation selectPrivateByOwnerAndPeerCurrent(Long ownerId, Long peerUserId) {
-        return selectOne(Wrappers.<Conversation>lambdaQuery()
-                .eq(Conversation::getOwnerId, ownerId)
-                .eq(Conversation::getPeerUserId, peerUserId)
-                .eq(Conversation::getType, ConversationType.PRIVATE)
-                .eq(Conversation::getReplyable, 1)
-                .last("LIMIT 1 FOR UPDATE"));
-    }
+    @Select("SELECT * FROM conversations WHERE id=#{id} AND #{userId} IN (user_a_id,user_b_id) FOR SHARE")
+    Conversation ownedForRead(long id, long userId);
 
-    int updateLastMessageAt(
-            @Param("id") Long id,
-            @Param("peerUserId") Long peerUserId,
-            @Param("lastMessageAt") LocalDateTime lastMessageAt);
+    @Update("""
+            UPDATE conversations SET last_message_id=#{messageId}, last_message_at=CURRENT_TIMESTAMP
+            WHERE id=#{conversationId}
+            """)
+    int setLatest(long conversationId, long messageId);
 
+    @Update("""
+            UPDATE conversation_participants SET last_read_message_id=#{latest}, last_read_at=CURRENT_TIMESTAMP
+            WHERE conversation_id=#{conversationId} AND user_id=#{userId} AND last_read_message_id < #{latest}
+            """)
+    int acknowledge(long conversationId, long userId, long latest);
+
+    @Select("""
+            SELECT c.* FROM conversations c JOIN conversation_participants p ON p.conversation_id=c.id
+            WHERE p.user_id=#{userId} AND p.last_read_message_id<c.last_message_id ORDER BY c.id
+            """)
+    List<Conversation> unacknowledged(long userId);
+
+    Page<ConversationView> list(Page<ConversationView> page, long userId);
+    ConversationView view(long id, long userId);
+
+    @Select("""
+            SELECT COUNT(*) FROM conversation_participants p JOIN messages m ON m.conversation_id=p.conversation_id
+            WHERE p.user_id=#{userId} AND m.id>p.last_read_message_id AND m.sender_id<>p.user_id
+            """)
+    long unread(long userId);
 }

@@ -5,6 +5,7 @@ import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.core.chat.dto.request.SendMessageRequest;
 import com.campusbridge.core.chat.dto.view.ConversationView;
+import com.campusbridge.core.chat.dto.view.MessagePage;
 import com.campusbridge.core.chat.dto.view.ReadAllConversationsView;
 import com.campusbridge.core.common.dto.view.UnreadCountView;
 import com.campusbridge.core.chat.entity.Message;
@@ -54,14 +55,14 @@ public class ConversationController {
     }
 
     @GetMapping("/{conversationId}/messages")
-    public ApiResponse<PagedResult<Message>> listMessages(
+    public ApiResponse<MessagePage> listMessages(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long conversationId,
-            @RequestParam(required = false, defaultValue = "1") Integer page,
-            @RequestParam(required = false, defaultValue = "20") Integer size) {
-        Long currentUserId = principal.getUserId();
-        return ApiResponse.success(
-                conversationService.listMessages(currentUserId, conversationId, page, size));
+            @RequestParam(required = false) Long beforeId,
+            @RequestParam(required = false) Long afterId,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(conversationService.listMessages(
+                principal.getUserId(), conversationId, beforeId, afterId, size));
     }
 
     @PostMapping(value = "/{conversationId}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -72,7 +73,7 @@ public class ConversationController {
             @Valid @RequestBody SendMessageRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(
-                conversationService.sendMessage(currentUserId, conversationId, request));
+                conversationService.sendMessage(currentUserId, conversationId, request, List.of()));
     }
 
     @PostMapping(value = "/{conversationId}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

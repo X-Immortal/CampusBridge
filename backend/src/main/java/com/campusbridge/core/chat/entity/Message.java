@@ -3,16 +3,12 @@ package com.campusbridge.core.chat.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.campusbridge.core.common.enums.ContentItemType;
 import com.campusbridge.core.chat.enums.MessageType;
-import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.NoArgsConstructor;
-
 import java.time.LocalDateTime;
 
 @Data
-@NoArgsConstructor
-@AllArgsConstructor
 @TableName("messages")
 public class Message {
     @TableId(type = IdType.AUTO)
@@ -21,8 +17,12 @@ public class Message {
     private Long senderId;
     private MessageType type;
     private String content;
-    @com.fasterxml.jackson.annotation.JsonIgnore
     private Long fileId;
-    private LocalDateTime readAt;
+    private ContentItemType contextType;
+    private Long contextId;
     private LocalDateTime createdAt;
+
+    public String getImageUrl() {
+        return fileId == null ? null : "/api/v1/conversations/" + conversationId + "/messages/" + id + "/image";
+    }
 }

@@ -89,7 +89,7 @@ class ViewSerializationTest {
                         "id", "postId", "authorId", "parentReplyId", "content", "status", "likeCount", "createdAt",
                         "authorName")),
                 Arguments.of(new ConversationView(), List.of(
-                        "id", "type", "title", "ownerId", "peerUserId", "relatedType", "relatedId", "replyable",
+                        "id", "peerUserId", "peerNickname", "lastMessageId", "lastReadMessageId",
                         "lastMessageAt", "lastMessagePreview", "unreadCount", "lastReadAt", "createdAt")));
     }
 }
