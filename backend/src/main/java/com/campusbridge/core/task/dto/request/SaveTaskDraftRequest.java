@@ -3,6 +3,8 @@ package com.campusbridge.core.task.dto.request;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.TaskCategory;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -52,4 +54,15 @@ public class SaveTaskDraftRequest {
     @Positive(message = "rewardAmount must be positive")
     public Integer rewardAmount;
 
+    @JsonIgnore
+    @AssertTrue(message = "积分报酬须填写积分数额，其他报酬类型不填写")
+    public boolean isRewardAmountConsistent() {
+        return (rewardType == RewardType.POINTS) == (rewardAmount != null);
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = "线下报酬须填写说明")
+    public boolean isRewardDescriptionConsistent() {
+        return rewardType != RewardType.OFFLINE || rewardDescription != null && !rewardDescription.isBlank();
+    }
 }

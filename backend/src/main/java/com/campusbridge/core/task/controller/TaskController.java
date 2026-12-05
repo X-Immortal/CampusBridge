@@ -63,7 +63,7 @@ public class TaskController {
         return ApiResponse.success(matching.acceptDirect(principal.getUserId(), taskId));
     }
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TaskView> createTask(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -72,7 +72,7 @@ public class TaskController {
         return ApiResponse.success(taskService.createTask(currentUserId, request));
     }
 
-    @PostMapping("/drafts")
+    @PostMapping(value = "/drafts", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TaskView> saveDraft(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -81,14 +81,14 @@ public class TaskController {
         return ApiResponse.success(taskService.saveDraft(currentUserId, request));
     }
 
-    @PostMapping("/{taskId}/publish")
+    @PostMapping(value = "/{taskId}/publish", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<TaskView> publishDraft(@AuthenticationPrincipal UserPrincipal principal,
                                               @PathVariable Long taskId,
                                               @Valid @RequestBody CreateTaskRequest request) {
         return ApiResponse.success(taskService.publishDraft(principal.getUserId(), taskId, request));
     }
 
-    @PutMapping("/{taskId}/draft")
+    @PutMapping(value = "/{taskId}/draft", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<TaskView> updateDraft(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
@@ -143,7 +143,7 @@ public class TaskController {
         return ApiResponse.success(detail);
     }
 
-    @PutMapping("/{taskId}")
+    @PutMapping(value = "/{taskId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<TaskView> updateTask(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,
@@ -181,7 +181,7 @@ public class TaskController {
         taskService.deleteDraft(currentUserId, taskId);
     }
 
-    @PostMapping("/{taskId}/resend")
+    @PostMapping(value = "/{taskId}/resend", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<TaskView> resendTask(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long taskId,

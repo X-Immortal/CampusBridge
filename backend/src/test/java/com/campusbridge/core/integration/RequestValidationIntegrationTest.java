@@ -17,7 +17,7 @@ import com.campusbridge.core.task.controller.TaskApplicationController;
 import com.campusbridge.core.task.controller.TaskController;
 import com.campusbridge.core.account.controller.UserController;
 import com.campusbridge.core.account.controller.VerificationController;
-import com.campusbridge.core.task.dto.request.CreateTaskRequest;
+import com.campusbridge.core.task.dto.request.ResendTaskRequest;
 import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.core.community.dto.request.UpdatePostRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
@@ -32,6 +32,7 @@ import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.account.service.VerificationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -82,7 +83,7 @@ class RequestValidationIntegrationTest {
                         new AuthController(auth),
                         new AccountController(auth),
                         new TaskController(tasks,
-                                mock(TaskDetailService.class), completions),
+                                mock(TaskDetailService.class), completions, applications),
                         new UserController(profiles))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -114,13 +115,11 @@ class RequestValidationIntegrationTest {
         return Stream.of(
                 Arguments.of("/api/v1/auth/register", ""),
                 Arguments.of("/api/v1/auth/register",
-                        "{\"username\":\" \",\"password\":\"pass123\",\"phone\":\"13800000001\","
-                                + "\"email\":\"student@example.com\",\"code\":\"123456\"}"),
+                        "{\"email\":\"invalid\",\"password\":\"Password123\",\"code\":\"123456\"}"),
                 Arguments.of("/api/v1/auth/register",
-                        "{\"username\":\"student\",\"password\":\"pass123\",\"phone\":\"13800000001\","
-                                + "\"email\":\"student@example.com\"}"),
+                        "{\"email\":\"student@example.test\",\"password\":\"Password123\"}"),
                 Arguments.of("/api/v1/auth/login", ""),
-                Arguments.of("/api/v1/auth/login", "{\"username\":\" \",\"password\":\"pass123\"}"),
+                Arguments.of("/api/v1/auth/login", "{\"email\":\"student@example.test\",\"password\":\" \"}"),
                 Arguments.of("/api/v1/posts", "{\"category\":\"INQUIRY_HELP\",\"title\":\" \",\"content\":\"text\"}"),
                 Arguments.of("/api/v1/tasks/1/applications", "{\"message\":\" \"}"),
                 Arguments.of("/api/v1/tasks/1/completion", "{}"),
@@ -159,8 +158,7 @@ class RequestValidationIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "{}",
-            "{\"method\":\"CAMPUS_EMAIL\",\"realName\":\"Student\",\"studentNumber\":\"123\","
-                    + "\"school\":\"Campus\",\"campusEmail\":\"student@example.com\"}"
+            "{\"realName\":\"Student\",\"studentNumber\":\"123\",\"school\":\"Campus\"}"
     })
     void verificationValidationPreservesItsErrorCode(String body) throws Exception {
         mvc.perform(multipart("/api/v1/verifications").file(new org.springframework.mock.web.MockMultipartFile(
@@ -226,27 +224,25 @@ class RequestValidationIntegrationTest {
         verifyNoInteractions(tasks);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"", "{}", "{\"title\":\"Only a title\"}"})
-    void repostRejectsMissingOrIncompleteBody(String body) throws Exception {
-        mvc.perform(post("/api/v1/tasks/1/resend")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"));
-        verifyNoInteractions(tasks);
+    @Test
+    void repostWithNoBodyUsesTheOriginalDeadline() throws Exception {
+        mvc.perform(post("/api/v1/tasks/1/resend")).andExpect(status().isOk());
+        verify(tasks).resendTask(7L, 1L, null);
     }
 
     @Test
-    void repostPassesTheRevisedFormToTheService() throws Exception {
-        String body = updateBody("2099-01-01T00:00:00").replace(
-                "\"title\":", "\"category\":\"ERRAND\",\"campus\":\"仙林\",\"location\":\"南门\",\"title\":");
-        mvc.perform(post("/api/v1/tasks/1/resend")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
+    void repostAcceptsEmptyOverrides() throws Exception {
+        mvc.perform(post("/api/v1/tasks/1/resend").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isOk());
-        var request = org.mockito.ArgumentCaptor.forClass(CreateTaskRequest.class);
-        verify(tasks).resendTask(eq(7L), eq(1L), request.capture());
-        org.assertj.core.api.Assertions.assertThat(request.getValue().getTitle()).isEqualTo("新标题");
-        org.assertj.core.api.Assertions.assertThat(request.getValue().getDeadline().getYear()).isEqualTo(2099);
+        verify(tasks).resendTask(7L, 1L, new ResendTaskRequest(null));
+    }
+
+    @Test
+    void repostPassesOnlyTheNewDeadlineToTheService() throws Exception {
+        mvc.perform(post("/api/v1/tasks/1/resend").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deadline\":\"2099-01-01T00:00:00\"}"))
+                .andExpect(status().isOk());
+        verify(tasks).resendTask(7L, 1L, new ResendTaskRequest(java.time.LocalDateTime.of(2099, 1, 1, 0, 0)));
     }
 
     @ParameterizedTest
@@ -262,12 +258,39 @@ class RequestValidationIntegrationTest {
 
     @Test
     void repostRejectsExpiredDeadline() throws Exception {
-        String body = updateBody("2000-01-01T00:00:00").replace(
-                "\"title\":", "\"category\":\"ERRAND\",\"campus\":\"仙林\",\"location\":\"南门\",\"title\":");
+        String body = "{\"deadline\":\"2000-01-01T00:00:00\"}";
         mvc.perform(post("/api/v1/tasks/1/resend")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details", hasItem(startsWith("deadline:"))));
+        verifyNoInteractions(tasks);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"category", "campus", "location", "title", "description", "deadline", "rewardType",
+            "completionStandard", "requiresProof"})
+    void createAndDraftPublicationRequireEveryFormalField(String field) throws Exception {
+        var body = (ObjectNode) json.readTree(updateBody("2099-01-01T00:00:00"));
+        body.remove(field);
+        for (String path : List.of("/api/v1/tasks", "/api/v1/tasks/1/publish")) {
+            mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details", hasItem(startsWith(field + ":"))));
+        }
+        verifyNoInteractions(tasks);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"rewardType\":\"POINTS\"}", "{\"rewardType\":\"FREE\",\"rewardAmount\":2}",
+            "{\"rewardType\":\"OFFLINE\",\"rewardDescription\":\" \"}",
+            "{\"rewardType\":\"OFFLINE\",\"rewardAmount\":1}"})
+    void draftAndFormalSubmissionRejectInconsistentRewardFields(String reward) throws Exception {
+        mvc.perform(post("/api/v1/tasks/drafts").contentType(MediaType.APPLICATION_JSON).content(reward))
+                .andExpect(status().isBadRequest());
+        var body = (ObjectNode) json.readTree(updateBody("2099-01-01T00:00:00"));
+        body.setAll((ObjectNode) json.readTree(reward));
+        mvc.perform(post("/api/v1/tasks").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(tasks);
     }
 
@@ -299,9 +322,10 @@ class RequestValidationIntegrationTest {
 
     private String updateBody(String deadline) {
         return """
-                {"title":"新标题","description":"新的任务说明","deadline":"%s","rewardType":"FREE",
+                {"category":"ERRAND","campus":"仙林","location":"南门",
+                 "title":"新标题","description":"新的任务说明","deadline":"%s","rewardType":"FREE",
                  "rewardDescription":null,"rewardAmount":null,"completionStandard":"送达",
-                 "requiresProof":false,"onlyInAppContact":true,"allowOfflineContact":false}
+                 "requiresProof":false}
                 """.formatted(deadline);
     }
 
