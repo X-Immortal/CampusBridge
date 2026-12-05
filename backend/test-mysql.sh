@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 使用一次性 MySQL 验证初始化 SQL 和全部后端测试。
+# 使用一次性 MySQL 和 Redis 验证初始数据、真实业务事务和全部后端测试。
 set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -51,7 +51,32 @@ done
 
 # 正式 SQL 在临时容器内导入；业务测试分别使用独立测试库。
 mysql_test < "$project_root/deploy/mysql/schema.sql"
-mysql_test < "$project_root/deploy/mysql/reseed_demo_data.sql"
+for pass in 1 2; do
+    mysql_test < "$project_root/deploy/mysql/reseed_demo_data.sql"
+    valid="$(mysql_test --batch --skip-column-names campusbridge <<'SQL'
+SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) = 31
+  AND (SELECT COUNT(*) FROM users) > 0
+  AND NOT EXISTS (
+    SELECT 1 FROM users u
+    LEFT JOIN user_profiles p ON p.user_id=u.id
+    LEFT JOIN point_accounts a ON a.user_id=u.id
+    LEFT JOIN user_credits c ON c.user_id=u.id
+    WHERE p.user_id IS NULL OR a.user_id IS NULL OR c.user_id IS NULL)
+  AND NOT EXISTS (
+    SELECT 1 FROM point_accounts a LEFT JOIN (
+      SELECT user_id, SUM(balance_delta) balance, SUM(frozen_delta) frozen FROM point_transactions GROUP BY user_id
+    ) t ON t.user_id=a.user_id LEFT JOIN (
+      SELECT payer_id, SUM(amount) frozen FROM payment_orders WHERE status='FROZEN' GROUP BY payer_id
+    ) o ON o.payer_id=a.user_id
+    WHERE a.balance <> COALESCE(t.balance,0) OR a.frozen_balance <> COALESCE(t.frozen,0)
+       OR a.frozen_balance <> COALESCE(o.frozen,0));
+SQL
+)"
+    if [[ "$valid" != 1 ]]; then
+        echo "Demo data failed account and escrow reconciliation on import $pass" >&2
+        exit 1
+    fi
+done
 mysql_test --execute='CREATE DATABASE campusbridge_task_test; CREATE DATABASE campusbridge_content_test;'
 
 sed '/^CREATE SCHEMA IF NOT EXISTS campusbridge;$/d; /^USE campusbridge;$/d' \
