@@ -113,18 +113,25 @@ flowchart TB
 
 ## 治理 SPI 与业务模块
 
-治理模块按目标类型选择处理器。实线指向治理调用的接口，虚线从业务模块指向它实现的接口。比如拒绝积分任务时，由任务模块调用支付退款；举报私聊消息时，由私聊模块提取授权范围内的证据快照。
+治理模块按目标类型选择处理器。任务和社区同时实现两类接口；私聊和账号实现举报目标接口。拒绝积分任务时，由任务模块调用支付退款；举报私聊消息时，由私聊模块提取授权范围内的证据快照。
 
 ```mermaid
-flowchart LR
-    Gov[治理模块] -->|批准或拒绝| Review["事前审核接口<br/>ContentReviewHandler"]
-    Gov -->|取证与执行处分| Report["举报目标接口<br/>ReportTargetHandler"]
-    Task[任务] -.->|实现| Review
-    Community[社区] -.->|实现| Review
-    Task -.->|实现| Report
-    Community -.->|实现| Report
-    Chat[私聊] -.->|实现| Report
-    Account[账号] -.->|实现| Report
+flowchart TB
+    Gov["治理模块"]
+    Review["事前审核接口<br/>ContentReviewHandler"]
+    Report["举报目标接口<br/>ReportTargetHandler"]
+    ReviewImpl["任务 · 社区"]
+    ReportImpl["任务 · 社区 · 私聊 · 账号"]
+
+    Gov -->|调用：批准或拒绝发布| Review
+    Gov -->|调用：取证与执行处分| Report
+    Review -.-|实现方| ReviewImpl
+    Report -.-|实现方| ReportImpl
+
+    classDef contract fill:#e5eff9,stroke:#577c9d,color:#203d56
+    classDef implementation fill:#e5f2ed,stroke:#54836d,color:#173f30
+    class Review,Report contract
+    class ReviewImpl,ReportImpl implementation
 ```
 
 ## 事件订阅与事务边界
