@@ -81,6 +81,9 @@ public class ChatSocket extends TextWebSocketHandler {
             CloseStatus reason = ex.getErrorCode() == ErrorCode.AUTHENTICATION_REQUIRED
                     ? CloseStatus.POLICY_VIOLATION : CloseStatus.SERVER_ERROR;
             removeAndClose(connection, reason);
+        } catch (RuntimeException ex) {
+            removeAndClose(connection, CloseStatus.SERVER_ERROR);
+            throw ex;
         }
     }
 

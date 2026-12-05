@@ -20,6 +20,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -86,6 +87,14 @@ class TypedResponseErrorIntegrationTest {
         mvc.perform(get("/api/v1/verifications"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("VERIFICATION_NOT_FOUND"));
+    }
+
+    @Test
+    void databaseConnectionFailureUsesInternalError() throws Exception {
+        when(verifications.selectLatestByUserId(7L)).thenThrow(new DataAccessResourceFailureException("database down"));
+        mvc.perform(get("/api/v1/verifications"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
     }
 
     @AfterEach
