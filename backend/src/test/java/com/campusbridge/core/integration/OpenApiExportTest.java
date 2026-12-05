@@ -27,6 +27,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -185,12 +186,12 @@ class OpenApiExportTest {
                     fields.get("matchingMode").setDescription("省略时沿用品类默认；编辑已发布任务时沿用原模式");
                     var amount = fields.get("rewardAmount");
                     amount.setType(null);
-                    amount.setTypes(Set.of("integer", "null"));
+                    amount.setTypes(new LinkedHashSet<>(List.of("integer", "null")));
                     amount.setMinimum(java.math.BigDecimal.ONE);
                     amount.setDescription("积分任务正式提交时须填正整数，编辑须传原金额；其他类型留空");
                     var description = fields.get("rewardDescription");
                     description.setType(null);
-                    description.setTypes(Set.of("string", "null"));
+                    description.setTypes(new LinkedHashSet<>(List.of("string", "null")));
                     description.setDescription("线下报酬正式提交时须填写说明，其他类型可省略或清空");
                     if (!name.equals("SaveTaskDraftRequest")) {
                         var text = List.of("title", "description", "campus", "location", "completionStandard");
@@ -218,12 +219,12 @@ class OpenApiExportTest {
                 Schema<?> view = schemas.get("NotificationView");
                 Schema<?> readAt = view.getProperties().get("readAt");
                 readAt.setType(null);
-                readAt.setTypes(Set.of("string", "null"));
+                readAt.setTypes(new LinkedHashSet<>(List.of("string", "null")));
                 Schema<?> history = schemas.get("TaskHistory");
                 history.addRequiredItem("eventType");
                 Schema<?> note = history.getProperties().get("note");
                 note.setType(null);
-                note.setTypes(Set.of("string", "null"));
+                note.setTypes(new LinkedHashSet<>(List.of("string", "null")));
                 note.setMaxLength(300);
             };
         }

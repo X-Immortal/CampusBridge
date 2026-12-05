@@ -4926,16 +4926,16 @@ components:
           type: boolean
         rewardAmount:
           type:
-          - "null"
           - integer
+          - "null"
           format: int32
           description: 积分任务正式提交时须填正整数，编辑须传原金额；其他类型留空
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
           type:
-          - "null"
           - string
+          - "null"
           description: 线下报酬正式提交时须填写说明，其他类型可省略或清空
           maxLength: 200
           minLength: 0
@@ -5489,8 +5489,8 @@ components:
           format: int64
         readAt:
           type:
-          - "null"
           - string
+          - "null"
           format: date-time
         relatedId:
           type: integer
@@ -6245,16 +6245,16 @@ components:
           type: boolean
         rewardAmount:
           type:
-          - "null"
           - integer
+          - "null"
           format: int32
           description: 积分任务正式提交时须填正整数，编辑须传原金额；其他类型留空
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
           type:
-          - "null"
           - string
+          - "null"
           description: 线下报酬正式提交时须填写说明，其他类型可省略或清空
           maxLength: 200
           minLength: 0
@@ -6543,8 +6543,8 @@ components:
           format: int64
         note:
           type:
-          - "null"
           - string
+          - "null"
           maxLength: 300
         operatorId:
           type: integer
@@ -6739,16 +6739,16 @@ components:
           type: boolean
         rewardAmount:
           type:
-          - "null"
           - integer
+          - "null"
           format: int32
           description: 积分任务正式提交时须填正整数，编辑须传原金额；其他类型留空
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
           type:
-          - "null"
           - string
+          - "null"
           description: 线下报酬正式提交时须填写说明，其他类型可省略或清空
           maxLength: 200
           minLength: 0
