@@ -66,6 +66,14 @@ class FileServiceTest {
     }
 
     @Test
+    void savesOnlyTheBaseNameWithoutControlCharacters() throws Exception {
+        byte[] png = image("png").getBytes();
+        StoredFile saved = transaction.execute(status -> service.save(1L, FilePurpose.POST,
+                new MockMultipartFile("files", "C:\\private/../photos\\a\r\nb.png", "image/png", png)));
+        assertEquals("ab.png", saved.getFileName());
+    }
+
+    @Test
     void decodesActualWebpContent() throws Exception {
         byte[] bytes;
         try (var input = getClass().getResourceAsStream("/files/pixel.webp")) {

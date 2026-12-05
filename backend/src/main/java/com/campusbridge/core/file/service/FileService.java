@@ -93,8 +93,7 @@ public class FileService {
             saved.setUploaderId(uploaderId);
             saved.setPurpose(purpose);
             saved.setRelativePath(relative);
-            String name = upload.getOriginalFilename();
-            saved.setFileName(name == null ? "image." + format : name.substring(0, Math.min(name.length(), 255)));
+            saved.setFileName(safeFileName(upload.getOriginalFilename(), format));
             saved.setContentType(FORMATS.get(format));
             saved.setSize((long) bytes.length);
             saved.setCreatedAt(LocalDateTime.now());
@@ -110,6 +109,17 @@ public class FileService {
             deleteNewFile(target);
             throw e;
         }
+    }
+
+    private String safeFileName(String original, String format) {
+        String path = original == null ? "" : original.replace('\\', '/');
+        String name = path.substring(path.lastIndexOf('/') + 1).replaceFirst("^[A-Za-z]:", "")
+                .replaceAll("\\p{Cc}", "").strip();
+        if (name.isEmpty() || ".".equals(name) || "..".equals(name)) {
+            return "image." + format;
+        }
+        int length = Math.min(name.codePointCount(0, name.length()), 255);
+        return name.substring(0, name.offsetByCodePoints(0, length));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

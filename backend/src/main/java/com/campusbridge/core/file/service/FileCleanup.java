@@ -50,12 +50,16 @@ public class FileCleanup {
     }
 
     public void collect(long id) {
-        String path = transactions.execute(status -> {
-            String locked = files.lockPath(id);
-            return locked != null && files.deleteUnreferenced(id) == 1 ? locked : null;
-        });
-        if (path != null) {
-            unlink(root.resolve(path));
+        try {
+            String path = transactions.execute(status -> {
+                String locked = files.lockPath(id);
+                return locked != null && files.deleteUnreferenced(id) == 1 ? locked : null;
+            });
+            if (path != null) {
+                unlink(root.resolve(path));
+            }
+        } catch (RuntimeException ex) {
+            log.warn("清理文件 {} 失败，将在下一轮重试", id, ex);
         }
     }
 

@@ -46,7 +46,9 @@ public interface ConversationMapper {
 
     @Select("""
             SELECT c.* FROM conversations c JOIN conversation_participants p ON p.conversation_id=c.id
-            WHERE p.user_id=#{userId} AND p.last_read_message_id<c.last_message_id ORDER BY c.id
+            JOIN messages m ON m.id=c.last_message_id
+            WHERE p.user_id=#{userId} AND p.last_read_message_id<c.last_message_id
+            AND m.sender_id<>#{userId} ORDER BY c.id
             """)
     List<Conversation> unacknowledged(long userId);
 

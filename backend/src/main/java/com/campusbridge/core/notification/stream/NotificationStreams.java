@@ -50,7 +50,7 @@ public class NotificationStreams {
             if (!sessions.active(userId, sid) || !connection.activate()) {
                 throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
             }
-            connection.offer(SseEmitter.event().name("connected").data("ok"));
+            connection.schedule();
             return connection.emitter;
         } catch (RuntimeException ex) {
             connection.close();
@@ -121,79 +121,130 @@ public class NotificationStreams {
         private final ArrayDeque<SseEmitter.SseEventBuilder> pending = new ArrayDeque<>();
         private boolean active;
         private boolean closed;
-        private boolean sending;
+        private boolean disposed;
+        private boolean draining;
 
         Connection(long userId, String sid) {
             this.userId = userId;
             this.sid = sid;
-            emitter.onTimeout(this::close);
-            emitter.onCompletion(this::close);
-            emitter.onError(error -> close());
+            emitter.onTimeout(this::dispose);
+            emitter.onCompletion(this::dispose);
+            emitter.onError(error -> dispose());
         }
 
         synchronized boolean activate() {
-            active = !closed;
-            return active;
+            if (closed) {
+                return false;
+            }
+            active = true;
+            pending.add(SseEmitter.event().name("connected").data("ok"));
+            draining = true;
+            return true;
         }
 
         void offer(SseEmitter.SseEventBuilder item) {
+            boolean overflow;
+            boolean start = false;
             synchronized (this) {
                 if (!active || closed) {
                     return;
                 }
-                if (pending.size() < MAX_PENDING) {
+                overflow = pending.size() >= MAX_PENDING;
+                if (!overflow) {
                     pending.addLast(item);
-                    if (sending) {
-                        return;
-                    }
-                    sending = true;
-                    try {
-                        sender.execute(this::drain);
-                        return;
-                    } catch (RejectedExecutionException ex) {
-                        log.warn("SSE 发送队列已满，关闭用户 {} 的连接", userId);
+                    if (!draining) {
+                        draining = true;
+                        start = true;
                     }
                 }
             }
-            close();
-        }
-
-        private void drain() {
-            try {
-                while (true) {
-                    SseEmitter.SseEventBuilder next;
-                    synchronized (this) {
-                        next = pending.pollFirst();
-                        if (closed || next == null) {
-                            sending = false;
-                            return;
-                        }
-                    }
-                    emitter.send(next);
-                }
-            } catch (IOException | RuntimeException ex) {
+            if (overflow) {
                 close();
+            } else if (start) {
+                schedule();
             }
         }
 
         void close() {
+            boolean start;
             synchronized (this) {
                 if (closed) {
                     return;
                 }
                 closed = true;
                 pending.clear();
+                start = !draining;
+                draining = true;
             }
+            remove();
+            if (start) {
+                schedule();
+            }
+        }
+
+        void dispose() {
+            synchronized (this) {
+                closed = true;
+                disposed = true;
+                pending.clear();
+            }
+            remove();
+        }
+
+        private void remove() {
             synchronized (connections) {
                 connections.computeIfPresent(userId, (id, group) -> {
                     group.remove(this);
                     return group.isEmpty() ? null : group;
                 });
             }
+        }
+
+        private void schedule() {
             try {
-                emitter.complete();
-            } catch (RuntimeException ex) {
-                log.warn("关闭用户 {} 的 SSE 连接失败", userId, ex);
+                sender.execute(this::drain);
+            } catch (RejectedExecutionException ex) {
+                log.warn("SSE 发送队列已满，关闭用户 {} 的连接", userId);
+                // 当前调用者持有唯一的发送资格，拒收时直接完成关闭。
+                close();
+                drain();
+            }
+        }
+
+        private void drain() {
+            while (true) {
+                SseEmitter.SseEventBuilder next;
+                synchronized (this) {
+                    if (disposed) {
+                        return;
+                    }
+                    next = pending.pollFirst();
+                    if (next == null) {
+                        if (!closed) {
+                            draining = false;
+                            return;
+                        }
+                        disposed = true;
+                    }
+                }
+                if (next == null) {
+                    try {
+                        emitter.complete();
+                    } catch (RuntimeException ex) {
+                        log.warn("关闭用户 {} 的 SSE 连接失败", userId, ex);
+                    }
+                    return;
+                }
+                try {
+                    emitter.send(next);
+                } catch (IOException ex) {
+                    // Servlet 容器负责结束发生网络错误的异步响应。
+                    dispose();
+                    return;
+                } catch (RuntimeException ex) {
+                    log.warn("向用户 {} 发送 SSE 事件失败", userId, ex);
+                    close();
+                }
             }
         }
     }

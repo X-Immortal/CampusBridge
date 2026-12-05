@@ -5,6 +5,8 @@ import com.campusbridge.core.chat.event.ChatDelivery;
 import com.campusbridge.core.chat.service.ChatAccess;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.event.SessionRevoked;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.HashMap;
@@ -13,6 +15,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -24,7 +27,11 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 @RequiredArgsConstructor
 @Slf4j
 public class ChatSocket extends TextWebSocketHandler {
-    private record Connection(ChatTickets.Identity identity, WebSocketSession socket) {
+    @RequiredArgsConstructor
+    private static final class Connection {
+        private final ChatTickets.Identity identity;
+        private final WebSocketSession socket;
+        private boolean active;
     }
 
     private final Map<Long, Map<String, Connection>> connections = new HashMap<>();
@@ -38,13 +45,40 @@ public class ChatSocket extends TextWebSocketHandler {
         session.setTextMessageSizeLimit(1024);
         var connection = new Connection(identity, new ConcurrentWebSocketSessionDecorator(session, 5000, 65536));
         synchronized (connections) {
-            if (sessions.active(identity.userId(), identity.sid())) {
-                connections.computeIfAbsent(identity.userId(), ignored -> new HashMap<>())
-                        .put(session.getId(), connection);
-                return;
+            // 先登记待验证连接，会话撤销可同时移除正在握手的连接。
+            connections.computeIfAbsent(identity.userId(), ignored -> new HashMap<>())
+                    .put(session.getId(), connection);
+        }
+        if (sessionActive(connection)) {
+            synchronized (connections) {
+                if (registered(connection)) {
+                    connection.active = true;
+                }
             }
         }
-        removeAndClose(connection, CloseStatus.POLICY_VIOLATION);
+    }
+
+    @Scheduled(fixedDelay = 20_000)
+    public void heartbeat() {
+        List<Connection> active;
+        synchronized (connections) {
+            active = connections.values().stream().flatMap(group -> group.values().stream())
+                    .filter(connection -> connection.active).toList();
+        }
+        active.forEach(this::sessionActive);
+    }
+
+    private boolean sessionActive(Connection connection) {
+        try {
+            if (sessions.active(connection.identity.userId(), connection.identity.sid())) {
+                return true;
+            }
+            removeAndClose(connection, CloseStatus.POLICY_VIOLATION);
+        } catch (BusinessException ex) {
+            log.warn("无法核验私聊会话 {}", connection.socket.getId(), ex);
+            removeAndClose(connection, CloseStatus.SERVER_ERROR);
+        }
+        return false;
     }
 
     @Override
@@ -53,18 +87,24 @@ public class ChatSocket extends TextWebSocketHandler {
         synchronized (connections) {
             var identity = (ChatTickets.Identity) socket.getAttributes().get("identity");
             caller = connections.getOrDefault(identity.userId(), Map.of()).get(socket.getId());
+            if (caller == null || !caller.active) {
+                return;
+            }
         }
-        if (caller == null) {
+        JsonNode request;
+        try {
+            request = json.readTree(input.getPayload());
+        } catch (JsonProcessingException invalid) {
+            send(caller, Map.of("type", "ERROR", "code", "INVALID_SIGNAL"));
             return;
         }
-        var request = json.readTree(input.getPayload());
         String type = request.path("type").asText();
         long id = request.path("conversationId").asLong(0);
         if (id <= 0 || (!"PRESENCE".equals(type) && !"TYPING".equals(type))) {
             send(caller, Map.of("type", "ERROR", "code", "INVALID_SIGNAL"));
             return;
         }
-        long user = caller.identity().userId();
+        long user = caller.identity.userId();
         try {
             long peer = access.owned(id, user).peer(user);
             access.checkBlocks(user, peer);
@@ -89,59 +129,72 @@ public class ChatSocket extends TextWebSocketHandler {
     public void revoke(SessionRevoked event) {
         List<Connection> targets;
         synchronized (connections) {
-            targets = forUser(event.userId()).stream()
-                    .filter(c -> c.identity().sid().equals(event.sid()) && c.identity().userId() == event.userId())
-                    .toList();
-            targets.forEach(c -> afterConnectionClosed(c.socket(), CloseStatus.POLICY_VIOLATION));
+            targets = connections.getOrDefault(event.userId(), Map.of()).values().stream()
+                    .filter(connection -> connection.identity.sid().equals(event.sid())).toList();
+            targets.forEach(this::remove);
         }
         targets.forEach(c -> close(c, CloseStatus.POLICY_VIOLATION));
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        var identity = (ChatTickets.Identity) session.getAttributes().get("identity");
         synchronized (connections) {
-            var identity = (ChatTickets.Identity) session.getAttributes().get("identity");
-            Map<String, Connection> byId = connections.get(identity.userId());
-            if (byId != null) {
-                byId.remove(session.getId());
-                if (byId.isEmpty()) {
-                    connections.remove(identity.userId());
-                }
+            Connection connection = connections.getOrDefault(identity.userId(), Map.of()).get(session.getId());
+            if (connection != null) {
+                remove(connection);
             }
         }
+    }
+
+    private void remove(Connection connection) {
+        connections.computeIfPresent(connection.identity.userId(), (userId, group) -> {
+            group.remove(connection.socket.getId(), connection);
+            return group.isEmpty() ? null : group;
+        });
     }
 
     private List<Connection> forUser(long userId) {
         synchronized (connections) {
-            return List.copyOf(connections.getOrDefault(userId, Map.of()).values());
+            return connections.getOrDefault(userId, Map.of()).values().stream()
+                    .filter(connection -> connection.active).toList();
         }
+    }
+
+    private boolean registered(Connection connection) {
+        return connections.getOrDefault(connection.identity.userId(), Map.of())
+                .get(connection.socket.getId()) == connection;
     }
 
     private void send(Connection connection, Object payload) {
         synchronized (connections) {
-            var current = connections.getOrDefault(connection.identity().userId(), Map.of());
-            if (!current.containsKey(connection.socket().getId())) {
+            if (!connection.active || !registered(connection)) {
                 return;
             }
         }
         try {
-            connection.socket().sendMessage(new TextMessage(json.writeValueAsBytes(payload)));
+            connection.socket.sendMessage(new TextMessage(json.writeValueAsBytes(payload)));
         } catch (IOException | RuntimeException e) {
-            log.debug("私聊连接发送失败 {}", connection.socket().getId(), e);
+            log.debug("私聊连接发送失败 {}", connection.socket.getId(), e);
             removeAndClose(connection, CloseStatus.SERVER_ERROR);
         }
     }
 
     private void removeAndClose(Connection connection, CloseStatus reason) {
-        afterConnectionClosed(connection.socket(), reason);
+        synchronized (connections) {
+            if (!registered(connection)) {
+                return;
+            }
+            remove(connection);
+        }
         close(connection, reason);
     }
 
     private void close(Connection connection, CloseStatus reason) {
         try {
-            connection.socket().close(reason);
+            connection.socket.close(reason);
         } catch (IOException | RuntimeException e) {
-            log.warn("私聊连接关闭失败 {}", connection.socket().getId(), e);
+            log.warn("私聊连接关闭失败 {}", connection.socket.getId(), e);
         }
     }
 }

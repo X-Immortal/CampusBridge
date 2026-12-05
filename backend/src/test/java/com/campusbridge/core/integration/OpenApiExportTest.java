@@ -6,9 +6,11 @@ import io.swagger.v3.core.util.Yaml31;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.ComposedSchema;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -118,6 +120,9 @@ class OpenApiExportTest {
                 api.getPaths().get("/api/v1/notifications").getGet().getParameters().stream()
                         .map(io.swagger.v3.oas.models.parameters.Parameter::getName)
                         .collect(java.util.stream.Collectors.toSet()));
+        assertEquals(Set.of("text/event-stream"), api.getPaths().get("/api/v1/notifications/stream").getGet()
+                .getResponses().get("200").getContent().keySet());
+        assertEquals(false, api.getComponents().getSchemas().containsKey("SseEmitter"));
         Path output = Path.of("../docs/openapi.yaml");
         Files.createDirectories(output.getParent());
         Files.writeString(output, Yaml31.pretty(api));
@@ -203,6 +208,19 @@ class OpenApiExportTest {
                 Schema<?> resend = schemas.get("ResendTaskRequest");
                 resend.getProperties().get("deadline")
                         .setDescription("省略时沿用原截止时间；原时间已过，须提供新的未来时间");
+            };
+        }
+
+        @Bean
+        OpenApiCustomizer notificationStreamSchema() {
+            return api -> {
+                api.getComponents().getSchemas().remove("SseEmitter");
+                var data = new ComposedSchema().addOneOfItem(new StringSchema())
+                        .addOneOfItem(new Schema<>().$ref("#/components/schemas/NotificationView"));
+                api.getPaths().get("/api/v1/notifications/stream").getGet().getResponses()
+                        .addApiResponse("200", new ApiResponse().description("连接确认与通知事件流")
+                                .content(new Content().addMediaType(
+                                        "text/event-stream", new MediaType().schema(data))));
             };
         }
 

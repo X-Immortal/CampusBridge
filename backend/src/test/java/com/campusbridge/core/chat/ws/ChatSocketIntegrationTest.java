@@ -21,14 +21,19 @@ import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -49,6 +54,10 @@ class ChatSocketIntegrationTest {
     @Autowired private TransactionTemplate transactions;
     @Autowired private ObjectMapper json;
     @Autowired private RefreshSessions sessions;
+    @Autowired private ChatSocket socketHandler;
+    @Autowired private StringRedisTemplate redis;
+    @Autowired @Qualifier("chatDeliveries") private ThreadPoolTaskExecutor chatDeliveries;
+    @Autowired @Qualifier("notificationWrites") private ThreadPoolTaskExecutor notificationWrites;
     private final HttpClient http = HttpClient.newHttpClient();
 
     @DynamicPropertySource
@@ -76,7 +85,11 @@ class ChatSocketIntegrationTest {
                 .header("Authorization", "Bearer " + bearer).GET().build(), HttpResponse.BodyHandlers.ofInputStream())
                 .get(5, TimeUnit.SECONDS);
         assertThat(stream.statusCode()).isEqualTo(200);
+        assertThat(stream.headers().firstValue("Cache-Control")).contains("no-store");
+        assertThat(stream.headers().firstValue("X-Accel-Buffering")).contains("no");
         try (InputStream body = stream.body()) {
+            bobSocket.sendText("{", true).join();
+            assertThat(json.readTree(bob.next()).path("code").asText()).isEqualTo("INVALID_SIGNAL");
             bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + id + "}", true).join();
             assertThat(json.readTree(bob.next()).path("online").asBoolean()).isTrue();
             bobSocket.sendText("{\"type\":\"TYPING\",\"conversationId\":" + id + "}", true).join();
@@ -116,6 +129,80 @@ class ChatSocketIntegrationTest {
             bobSocket.abort();
             sessions.logout(deviceB.cookie());
         }
+    }
+
+    @Test
+    void heartbeatClosesSocketAfterSessionExpires() throws Exception {
+        long user = user();
+        var device = sessions.open(user);
+        var frames = new Frames();
+        var socket = connect(user, device.sid(), frames);
+        try {
+            long conversation = chats.createConversation(user,
+                    new CreateConversationRequest(user(), null, null, null)).getId();
+            socket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + conversation + "}", true).join();
+            assertThat(json.readTree(frames.next()).path("type").asText()).isEqualTo("PRESENCE");
+            assertThat(redis.delete("cb:auth:{" + user + "}:session:" + device.sid())).isTrue();
+            socketHandler.heartbeat();
+            assertThat(frames.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
+        } finally {
+            socket.abort();
+        }
+    }
+
+    @Test
+    void saturatedCommitListenersPreserveSuccessfulHttpWrites() throws Exception {
+        long sender = user();
+        long receiver = user();
+        long id = chats.createConversation(sender, new CreateConversationRequest(receiver, null, null, null)).getId();
+        var device = sessions.open(sender);
+        String access = tokens.issueAccessToken(sender, UserRole.USER, device.sid());
+        String title = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO posts(author_id,category,title,content,status) VALUES(?, 'INQUIRY_HELP', ?, ?, "
+                + "'PUBLISHED')", receiver, title, "示例正文");
+        long post = jdbc.queryForObject("SELECT id FROM posts WHERE title=?", Long.class, title);
+        var release = new CountDownLatch(1);
+        try {
+            fill(chatDeliveries, release);
+            fill(notificationWrites, release);
+            var sent = postJson("/api/v1/conversations/" + id + "/messages", access,
+                    "{\"type\":\"TEXT\",\"content\":\"排队时发送\"}");
+            assertThat(sent.statusCode()).as(sent.body()).isEqualTo(201);
+            var reply = postJson("/api/v1/posts/" + post + "/replies", access, "{\"content\":\"排队时回复\"}");
+            assertThat(reply.statusCode()).as(reply.body()).isEqualTo(201);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
+                    .isOne();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM replies WHERE post_id=?", Long.class, post)).isOne();
+        } finally {
+            release.countDown();
+            sessions.logout(device.cookie());
+        }
+    }
+
+    private HttpResponse<String> postJson(String path, String token, String body) throws Exception {
+        return http.send(request(path).header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private void fill(ThreadPoolTaskExecutor executor, CountDownLatch release) {
+        var pool = executor.getThreadPoolExecutor();
+        int slots = pool.getMaximumPoolSize() + pool.getQueue().remainingCapacity();
+        for (int i = 0; i <= slots; i++) {
+            try {
+                executor.execute(() -> {
+                    try {
+                        release.await();
+                    } catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            } catch (RejectedExecutionException full) {
+                assertThat(pool.getQueue().remainingCapacity()).isZero();
+                return;
+            }
+        }
+        throw new AssertionError("expected the bounded executor to reject additional tasks");
     }
 
     private HttpRequest.Builder request(String path) {

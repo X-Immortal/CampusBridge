@@ -90,10 +90,19 @@ class ChatMySqlTest {
         assertThat(chat.getUnreadSummary(a).unreadCount()).isZero();
         assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
         assertThat(chat.listConversations(b, 1, 2).getItems().get(0).getPeerUserId()).isEqualTo(a);
-        assertThat(chat.markAllConversationsRead(b).unreadCount()).isZero();
         assertThat(chat.markConversationRead(b, id).getLastReadMessageId()).isEqualTo(newest.items().get(0).getId());
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isZero();
         assertThatThrownBy(() -> chat.listMessages(outsider, id, null, null, 1))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void readAllAdvancesOnlyConversationsWhoseLatestMessageIsFromThePeer() {
+        long id = open(a, b);
+        send(a, id, "only outgoing");
+        assertThat(chat.markAllConversationsRead(a).updatedCount()).isZero();
+        assertThat(chat.markAllConversationsRead(b).updatedCount()).isOne();
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isZero();
     }
 
     @Test
