@@ -1,5 +1,7 @@
 package com.campusbridge.core.task.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -21,6 +23,7 @@ public class TaskApplication {
     private Long applicantId;
     private String message;
     private ApplicationStatus status;
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
     private LocalDateTime handledAt;
 }

@@ -71,7 +71,6 @@ public class ReportDecisionService {
         row.setEvidenceSnapshot(evidence.content());
         row.setEvidenceFileIds(evidence.fileIds());
         row.setStatus(ReportState.PENDING);
-        row.setCreatedAt(LocalDateTime.now());
         if (reports.insert(row) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }

@@ -71,7 +71,6 @@ public class PostServiceImpl implements PostService {
         }
         var check = check(request.getTitle(), request.getContent());
 
-        LocalDateTime now = LocalDateTime.now();
         Post post = new Post();
         post.setAuthorId(userId);
         post.setCategory(request.getCategory());
@@ -82,8 +81,6 @@ public class PostServiceImpl implements PostService {
         post.setReplyCount(0);
         post.setLikeCount(0);
         post.setMarkCount(0);
-        post.setCreatedAt(now);
-        post.setUpdatedAt(now);
 
         if (postMapper.insert(post) != 1) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR,

@@ -1,5 +1,7 @@
 package com.campusbridge.core.community.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.campusbridge.core.community.enums.InteractionTargetType;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -22,5 +24,6 @@ public class PostInteraction {
     private InteractionTargetType targetType;
     private Long targetId;
     private PostInteractionType type;
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 }

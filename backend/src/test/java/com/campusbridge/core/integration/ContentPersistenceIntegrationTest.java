@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
+import com.campusbridge.config.TimeFieldFillHandler;
 import com.campusbridge.config.MybatisPlusConfig;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
 import com.campusbridge.core.dashboard.dto.view.CategoryCount;
@@ -97,6 +98,7 @@ class ContentPersistenceIntegrationTest {
         configuration.setMapUnderscoreToCamelCase(true);
         factory.setConfiguration(configuration);
         factory.setGlobalConfig(new GlobalConfig()
+                .setMetaObjectHandler(new TimeFieldFillHandler())
                 .setDbConfig(new GlobalConfig.DbConfig()
                         .setInsertStrategy(FieldStrategy.ALWAYS)
                         .setUpdateStrategy(FieldStrategy.ALWAYS)));

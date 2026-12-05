@@ -21,6 +21,6 @@ public class NotificationStreamController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .header("X-Accel-Buffering", "no")
-                .body(streams.open(principal.getUserId(), principal.getSid()));
+                .body(streams.subscribe(principal.getUserId(), principal.getSid()));
     }
 }

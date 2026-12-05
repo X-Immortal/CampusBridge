@@ -1,5 +1,7 @@
 package com.campusbridge.core.task.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -23,6 +25,7 @@ public class TaskDispute {
     private DisputeRuling ruling;
     private String rulingNote;
     private Long handlerId;
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
     private LocalDateTime handledAt;
 }

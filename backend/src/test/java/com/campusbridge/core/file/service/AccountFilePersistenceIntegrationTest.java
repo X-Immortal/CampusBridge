@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
+import com.campusbridge.config.TimeFieldFillHandler;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.account.dto.request.CreateVerificationRequest;
 import com.campusbridge.core.account.enums.UserRole;
@@ -84,14 +85,17 @@ class AccountFilePersistenceIntegrationTest {
         factory.setDataSource(dataSource);
         MybatisConfiguration configuration = new MybatisConfiguration();
         configuration.setMapUnderscoreToCamelCase(true);
+        factory.setConfiguration(configuration);
+        factory.setGlobalConfig(new GlobalConfig()
+                .setMetaObjectHandler(new TimeFieldFillHandler())
+                .setDbConfig(new GlobalConfig.DbConfig()
+                        .setInsertStrategy(FieldStrategy.ALWAYS)
+                        .setUpdateStrategy(FieldStrategy.ALWAYS)));
+        sessions = factory.getObject();
         configuration.addMapper(FileMapper.class);
         configuration.addMapper(UserMapper.class);
         configuration.addMapper(UserProfileMapper.class);
         configuration.addMapper(CampusVerificationMapper.class);
-        factory.setConfiguration(configuration);
-        factory.setGlobalConfig(new GlobalConfig().setDbConfig(new GlobalConfig.DbConfig()
-                .setInsertStrategy(FieldStrategy.ALWAYS).setUpdateStrategy(FieldStrategy.ALWAYS)));
-        sessions = factory.getObject();
     }
 
     @BeforeEach

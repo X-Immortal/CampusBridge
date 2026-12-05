@@ -33,7 +33,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -85,7 +84,6 @@ public class UserProfileServiceImpl implements UserProfileService {
         profile.setCollege(request.getCollege());
         profile.setInterestTags(toJson(request.getInterestTags()));
         profile.setSkillTags(toJson(request.getSkillTags()));
-        profile.setUpdatedAt(LocalDateTime.now());
 
         int affectedRows = userProfileMapper.updateById(profile);
         if (affectedRows != 1) {
@@ -125,7 +123,6 @@ public class UserProfileServiceImpl implements UserProfileService {
         Long previous = profile.getAvatarFileId();
         var saved = fileService.save(currentUserId, FilePurpose.AVATAR, file);
         profile.setAvatarFileId(saved.getId());
-        profile.setUpdatedAt(LocalDateTime.now());
         if (userProfileMapper.updateById(profile) != 1) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to update avatar");
         }

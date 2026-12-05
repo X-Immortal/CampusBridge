@@ -62,7 +62,6 @@ public class VerificationServiceImpl implements VerificationService {
         }
         CampusVerification entity = new CampusVerification();
         entity.setUserId(userId);
-        entity.setCreatedAt(LocalDateTime.now());
         entity.setRealNameCipher(cipher.encrypt(request.realName));
         entity.setStudentNumberCipher(cipher.encrypt(request.studentNumber));
         entity.setStudentNumberHash(cipher.index(request.studentNumber));

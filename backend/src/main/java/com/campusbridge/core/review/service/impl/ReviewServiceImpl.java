@@ -21,7 +21,6 @@ import com.campusbridge.core.review.mapper.ReviewMapper;
 import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.service.TaskFulfillmentReadService;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -80,7 +79,6 @@ public class ReviewServiceImpl implements ReviewService {
         review.setRevieweeRole(requester ? RevieweeRole.PROVIDER : RevieweeRole.REQUESTER);
         review.setRating(rating);
         review.setComment(comment);
-        review.setCreatedAt(LocalDateTime.now());
         try {
             if (reviews.insert(review) != 1) {
                 throw new BusinessException(ErrorCode.INTERNAL_ERROR, "评价保存失败");

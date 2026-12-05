@@ -27,7 +27,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 
 @Transactional
 @Service
@@ -58,7 +57,6 @@ public class InteractionServiceImpl implements InteractionService {
         interaction.setTargetType(InteractionTargetType.POST);
         interaction.setTargetId(postId);
         interaction.setType(type);
-        interaction.setCreatedAt(LocalDateTime.now());
 
         try {
             if (interactionMapper.insert(interaction) != 1) {

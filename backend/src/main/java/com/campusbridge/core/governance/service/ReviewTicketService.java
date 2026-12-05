@@ -16,7 +16,6 @@ import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.governance.entity.ReviewTicket;
 import com.campusbridge.core.governance.enums.TicketStatus;
 import com.campusbridge.core.governance.mapper.ReviewTicketMapper;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -54,7 +53,6 @@ public class ReviewTicketService {
         ticket.setTextSnapshot(event.textSnapshot());
         ticket.setFileIds(event.fileIds());
         ticket.setHitReason(event.hitReason());
-        ticket.setCreatedAt(LocalDateTime.now());
         ticket.setStatus(TicketStatus.PENDING);
         if (tickets.insert(ticket) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);

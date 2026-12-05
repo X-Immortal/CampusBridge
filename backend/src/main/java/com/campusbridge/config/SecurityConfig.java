@@ -1,18 +1,14 @@
 package com.campusbridge.config;
 
 import com.campusbridge.core.account.enums.UserRole;
-
-import com.campusbridge.core.common.BusinessException;
-import com.campusbridge.core.common.ErrorCode;
-import com.campusbridge.core.common.ErrorResponse;
 import com.campusbridge.core.account.security.JwtUserAuthenticationConverter;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.campusbridge.core.account.security.SecurityErrorHandler;
 import jakarta.servlet.DispatcherType;
 import java.util.Set;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -21,20 +17,18 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
-import org.springframework.security.web.AuthenticationEntryPoint;
-import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.AccessDeniedHandler;
 
 @Configuration
+@EnableConfigurationProperties(SessionProperties.class)
 @RequiredArgsConstructor
 public class SecurityConfig {
 
     private static final String AUTH_PATH = "/api/v1/auth/**";
 
     private final JwtUserAuthenticationConverter jwtAuthenticationConverter;
-    private final ObjectMapper objectMapper;
+    private final SecurityErrorHandler errors;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -42,10 +36,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public CookieCsrfTokenRepository csrfTokenRepository(
-            @Value("${campusbridge.session.cookie-secure:true}") boolean secure) {
+    public CookieCsrfTokenRepository csrfTokenRepository(SessionProperties properties) {
         var cookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        cookies.setCookieCustomizer(cookie -> cookie.secure(secure).sameSite("Strict").path("/"));
+        cookies.setCookieCustomizer(cookie -> cookie.secure(properties.isCookieSecure()).sameSite("Strict").path("/"));
         return cookies;
     }
 
@@ -65,10 +58,10 @@ public class SecurityConfig {
                 .oauth2ResourceServer(resource -> resource
                         .bearerTokenResolver(request -> authEndpoints.matches(request) ? null : bearer.resolve(request))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
-                        .authenticationEntryPoint(unauthorizedEntryPoint())
-                        .accessDeniedHandler(accessDeniedHandler()))
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedEntryPoint())
-                        .accessDeniedHandler(accessDeniedHandler()))
+                        .authenticationEntryPoint(errors)
+                        .accessDeniedHandler(errors))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(errors)
+                        .accessDeniedHandler(errors))
                 .authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
                     auth.requestMatchers(
@@ -116,28 +109,5 @@ public class SecurityConfig {
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());
         return http.build();
-    }
-
-    @Bean
-    public AuthenticationEntryPoint unauthorizedEntryPoint() {
-        return (request, response, exception) -> {
-            ErrorCode code = exception.getCause() instanceof BusinessException failure
-                    && failure.getErrorCode() == ErrorCode.AUTH_SERVICE_UNAVAILABLE
-                    ? ErrorCode.AUTH_SERVICE_UNAVAILABLE : ErrorCode.AUTHENTICATION_REQUIRED;
-            writeError(response, code);
-        };
-    }
-
-    @Bean
-    public AccessDeniedHandler accessDeniedHandler() {
-        return (request, response, exception) -> writeError(response,
-                exception instanceof CsrfException ? ErrorCode.CSRF_VALIDATION_FAILED : ErrorCode.ACCESS_DENIED);
-    }
-
-    private void writeError(jakarta.servlet.http.HttpServletResponse response, ErrorCode code)
-            throws java.io.IOException {
-        response.setStatus(code.getHttpStatus().value());
-        response.setContentType("application/json;charset=UTF-8");
-        objectMapper.writeValue(response.getWriter(), ErrorResponse.of(code, code.getDefaultMessage(), null));
     }
 }

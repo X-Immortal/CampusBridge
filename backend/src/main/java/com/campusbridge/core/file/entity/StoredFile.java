@@ -1,5 +1,7 @@
 package com.campusbridge.core.file.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -18,5 +20,6 @@ public class StoredFile {
     private String fileName;
     private String contentType;
     private Long size;
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 }

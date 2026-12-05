@@ -4,7 +4,6 @@ import com.campusbridge.core.common.event.NotificationRequested;
 import com.campusbridge.core.notification.dto.view.NotificationView;
 import com.campusbridge.core.notification.entity.Notification;
 import com.campusbridge.core.notification.mapper.NotificationMapper;
-import java.time.LocalDateTime;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import lombok.extern.slf4j.Slf4j;
@@ -63,7 +62,6 @@ public class NotificationWriter {
         row.setContent(request.content());
         row.setRelatedType(request.relatedType());
         row.setRelatedId(request.relatedId());
-        row.setCreatedAt(LocalDateTime.now());
         if (mapper.insert(row) != 1) {
             log.error("未能写入用户 {} 的 {} 通知", request.receiverId(), request.type());
             return;

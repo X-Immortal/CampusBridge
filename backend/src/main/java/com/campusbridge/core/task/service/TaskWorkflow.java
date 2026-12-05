@@ -51,13 +51,11 @@ public class TaskWorkflow {
     }
 
     public void save(Task task, TaskStatus expected) {
-        task.setUpdatedAt(LocalDateTime.now());
         require(tasks.update(task, Wrappers.<Task>lambdaUpdate()
                 .eq(Task::getId, task.getId()).eq(Task::getStatus, expected)) == 1);
     }
 
     public void save(TaskFulfillment attempt, FulfillmentStatus expected) {
-        attempt.setUpdatedAt(LocalDateTime.now());
         require(fulfillments.update(attempt, Wrappers.<TaskFulfillment>lambdaUpdate()
                 .eq(TaskFulfillment::getId, attempt.getId()).eq(TaskFulfillment::getStatus, expected)) == 1);
     }

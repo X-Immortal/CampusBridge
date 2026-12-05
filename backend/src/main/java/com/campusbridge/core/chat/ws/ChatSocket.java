@@ -1,14 +1,17 @@
 package com.campusbridge.core.chat.ws;
 
-import com.campusbridge.core.account.session.SessionAccess;
+import com.campusbridge.core.account.service.AuthService;
 import com.campusbridge.core.chat.event.ChatDelivery;
 import com.campusbridge.core.chat.service.ChatAccess;
+import com.campusbridge.core.chat.store.ChatTicketStore.Identity;
 import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.event.SessionRevoked;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,19 +32,19 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 public class ChatSocket extends TextWebSocketHandler {
     @RequiredArgsConstructor
     private static final class Connection {
-        private final ChatTickets.Identity identity;
+        private final Identity identity;
         private final WebSocketSession socket;
-        private boolean active;
+        private Instant expiresAt;
     }
 
     private final Map<Long, Map<String, Connection>> connections = new HashMap<>();
-    private final SessionAccess sessions;
+    private final AuthService auth;
     private final ChatAccess access;
     private final ObjectMapper json;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        var identity = (ChatTickets.Identity) session.getAttributes().get("identity");
+        var identity = (Identity) session.getAttributes().get("identity");
         session.setTextMessageSizeLimit(1024);
         var connection = new Connection(identity, new ConcurrentWebSocketSessionDecorator(session, 5000, 65536));
         synchronized (connections) {
@@ -49,45 +52,38 @@ public class ChatSocket extends TextWebSocketHandler {
             connections.computeIfAbsent(identity.userId(), ignored -> new HashMap<>())
                     .put(session.getId(), connection);
         }
-        if (sessionActive(connection)) {
+        try {
+            Instant expiresAt = auth.requireActiveSession(identity.sid(), identity.userId());
             synchronized (connections) {
                 if (registered(connection)) {
-                    connection.active = true;
+                    connection.expiresAt = expiresAt;
                 }
             }
+        } catch (BusinessException ex) {
+            CloseStatus reason = ex.getErrorCode() == ErrorCode.AUTHENTICATION_REQUIRED
+                    ? CloseStatus.POLICY_VIOLATION : CloseStatus.SERVER_ERROR;
+            removeAndClose(connection, reason);
         }
     }
 
     @Scheduled(fixedDelay = 20_000)
     public void heartbeat() {
-        List<Connection> active;
+        Instant now = Instant.now();
+        List<Connection> expired;
         synchronized (connections) {
-            active = connections.values().stream().flatMap(group -> group.values().stream())
-                    .filter(connection -> connection.active).toList();
+            expired = connections.values().stream().flatMap(group -> group.values().stream())
+                    .filter(connection -> connection.expiresAt != null && !connection.expiresAt.isAfter(now)).toList();
         }
-        active.forEach(this::sessionActive);
-    }
-
-    private boolean sessionActive(Connection connection) {
-        try {
-            if (sessions.active(connection.identity.userId(), connection.identity.sid())) {
-                return true;
-            }
-            removeAndClose(connection, CloseStatus.POLICY_VIOLATION);
-        } catch (BusinessException ex) {
-            log.warn("无法核验私聊会话 {}", connection.socket.getId(), ex);
-            removeAndClose(connection, CloseStatus.SERVER_ERROR);
-        }
-        return false;
+        expired.forEach(connection -> removeAndClose(connection, CloseStatus.POLICY_VIOLATION));
     }
 
     @Override
     protected void handleTextMessage(WebSocketSession socket, TextMessage input) throws IOException {
         Connection caller;
         synchronized (connections) {
-            var identity = (ChatTickets.Identity) socket.getAttributes().get("identity");
+            var identity = (Identity) socket.getAttributes().get("identity");
             caller = connections.getOrDefault(identity.userId(), Map.of()).get(socket.getId());
-            if (caller == null || !caller.active) {
+            if (caller == null || caller.expiresAt == null) {
                 return;
             }
         }
@@ -138,7 +134,7 @@ public class ChatSocket extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        var identity = (ChatTickets.Identity) session.getAttributes().get("identity");
+        var identity = (Identity) session.getAttributes().get("identity");
         synchronized (connections) {
             Connection connection = connections.getOrDefault(identity.userId(), Map.of()).get(session.getId());
             if (connection != null) {
@@ -157,7 +153,7 @@ public class ChatSocket extends TextWebSocketHandler {
     private List<Connection> forUser(long userId) {
         synchronized (connections) {
             return connections.getOrDefault(userId, Map.of()).values().stream()
-                    .filter(connection -> connection.active).toList();
+                    .filter(connection -> connection.expiresAt != null).toList();
         }
     }
 
@@ -168,7 +164,7 @@ public class ChatSocket extends TextWebSocketHandler {
 
     private void send(Connection connection, Object payload) {
         synchronized (connections) {
-            if (!connection.active || !registered(connection)) {
+            if (connection.expiresAt == null || !registered(connection)) {
                 return;
             }
         }

@@ -23,6 +23,7 @@ import com.campusbridge.core.common.event.AccountRegistered;
 import com.campusbridge.core.common.event.NotificationRequested;
 import com.campusbridge.core.common.spi.RelatedType;
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Objects;
@@ -80,16 +81,12 @@ public class AuthServiceImpl implements AuthService {
         user.setPasswordHash(passwords.encode(request.password()));
         user.setRole(UserRole.USER);
         user.setEnabled(1);
-        user.setCreatedAt(LocalDateTime.now());
-        user.setUpdatedAt(user.getCreatedAt());
         if (users.insert(user) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         var profile = new UserProfile();
         profile.setUserId(user.getId());
         profile.setNickname(nickname);
-        profile.setCreatedAt(user.getCreatedAt());
-        profile.setUpdatedAt(user.getCreatedAt());
         if (profiles.insert(profile) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
@@ -160,6 +157,11 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public void logout(String rawCookie) {
         sessions.logout(rawCookie);
+    }
+
+    @Override
+    public Instant requireActiveSession(String sid, long userId) {
+        return sessions.requireActive(userId, sid);
     }
 
     @Override

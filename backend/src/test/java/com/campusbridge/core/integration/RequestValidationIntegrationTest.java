@@ -11,7 +11,9 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 
 import com.campusbridge.core.common.GlobalExceptionHandler;
 import com.campusbridge.core.account.controller.AccountController;
+import com.campusbridge.config.SessionProperties;
 import com.campusbridge.core.account.controller.AuthController;
+import com.campusbridge.core.account.security.SessionCookie;
 import com.campusbridge.core.community.controller.PostController;
 import com.campusbridge.core.review.controller.ReviewController;
 import com.campusbridge.core.task.controller.TaskApplicationController;
@@ -80,7 +82,8 @@ class RequestValidationIntegrationTest {
                         new ReviewController(reviews),
                         new TaskApplicationController(applications),
                         new VerificationController(verifications),
-                        new AuthController(auth, CookieCsrfTokenRepository.withHttpOnlyFalse()),
+                        new AuthController(auth, CookieCsrfTokenRepository.withHttpOnlyFalse(),
+                                new SessionCookie(new SessionProperties())),
                         new AccountController(auth),
                         new TaskController(tasks,
                                 mock(TaskDetailService.class), completions, applications),

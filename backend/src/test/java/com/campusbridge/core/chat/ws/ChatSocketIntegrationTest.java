@@ -10,6 +10,7 @@ import com.campusbridge.core.chat.service.ConversationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.io.InputStream;
+import java.time.Duration;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -40,6 +41,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -136,14 +138,21 @@ class ChatSocketIntegrationTest {
         long user = user();
         var device = sessions.open(user);
         var frames = new Frames();
+        String sessionKey = "cb:auth:{" + user + "}:session:" + device.sid();
+        assertThat(redis.expire(sessionKey, Duration.ofSeconds(5))).isTrue();
         var socket = connect(user, device.sid(), frames);
         try {
             long conversation = chats.createConversation(user,
                     new CreateConversationRequest(user(), null, null, null)).getId();
             socket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + conversation + "}", true).join();
             assertThat(json.readTree(frames.next()).path("type").asText()).isEqualTo("PRESENCE");
-            assertThat(redis.delete("cb:auth:{" + user + "}:session:" + device.sid())).isTrue();
+            assertThat(redis.delete(sessionKey)).isTrue();
             socketHandler.heartbeat();
+            assertThat(frames.closed).isNotDone();
+            await().atMost(Duration.ofSeconds(7)).until(() -> {
+                socketHandler.heartbeat();
+                return frames.closed.isDone();
+            });
             assertThat(frames.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
         } finally {
             socket.abort();

@@ -5,8 +5,6 @@ import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.service.AuthService;
-import com.campusbridge.core.common.BusinessException;
-import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import org.junit.jupiter.api.Test;
@@ -14,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -110,14 +109,16 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void sessionStoreUnavailabilityDuringBearerAuthenticationReturns503() throws Exception {
-        stubUser("USER", 1);
+    void accessTokenAuthenticatesOrdinaryRequestsDuringRedisUnavailability() throws Exception {
+        User user = stubUser("USER", 1);
+        when(userMapper.selectById(100L)).thenReturn(user);
         when(refreshSessions.active(100L, SESSION))
-                .thenThrow(new BusinessException(ErrorCode.AUTH_SERVICE_UNAVAILABLE));
+                .thenThrow(new RedisConnectionFailureException("connection refused"));
         mockMvc.perform(get("/api/v1/users/me")
                         .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("AUTH_SERVICE_UNAVAILABLE"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(100));
+        verifyNoInteractions(refreshSessions);
     }
 
     @Test
@@ -206,12 +207,13 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
                 .andExpect(jsonPath("$.errors").isEmpty());
     }
 
-    private void stubUser(String role, int enabled) {
+    private User stubUser(String role, int enabled) {
         User user = new User();
         user.setId(100L);
         user.setRole(UserRole.valueOf(role));
         user.setEnabled(enabled);
         when(userMapper.selectSessionIdentity(100L)).thenReturn(user);
+        return user;
     }
 
     private String legacyToken(String role) {

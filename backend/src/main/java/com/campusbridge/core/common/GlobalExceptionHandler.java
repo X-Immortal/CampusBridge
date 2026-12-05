@@ -29,6 +29,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(ErrorResponse.of(ex.getErrorCode(), ex.getMessage(), null));
     }
 
+    @ExceptionHandler(FieldValidationException.class)
+    public ResponseEntity<ErrorResponse> handleFieldValidation(FieldValidationException ex) {
+        ErrorCode code = ErrorCode.VALIDATION_FAILED;
+        return ResponseEntity.status(code.getHttpStatus()).contentType(MediaType.APPLICATION_JSON)
+                .body(ErrorResponse.of(code, code.getDefaultMessage(),
+                        List.of(new ValidationError(ex.getField(), ex.getMessage()))));
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException ex) {
         if (ex.getErrorCode().getHttpStatus().is5xxServerError()) {

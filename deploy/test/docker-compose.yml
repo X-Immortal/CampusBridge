@@ -4,7 +4,7 @@ services:
   redis:
     image: redis:8.2-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     ports:
       - "127.0.0.1:${REDIS_PORT:-6380}:6379"
     volumes:
@@ -52,6 +52,7 @@ services:
       MYSQL_USERNAME: campusbridge
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 中填写 MYSQL_PASSWORD}
       SPRING_DATA_REDIS_HOST: redis
+      CAMPUSBRIDGE_SESSION_COOKIE_SECURE: ${CAMPUSBRIDGE_SESSION_COOKIE_SECURE:-true}
       CAMPUSBRIDGE_IDENTITY_SECRET: ${CAMPUSBRIDGE_IDENTITY_SECRET:-campusbridge-demo-identity-key-for-fixtures-only}
       FILE_STORAGE_ROOT: /app/uploads
       FORWARD_HEADERS_STRATEGY: framework

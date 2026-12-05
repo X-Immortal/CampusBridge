@@ -28,7 +28,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
@@ -96,7 +95,6 @@ public class FileService {
             saved.setFileName(safeFileName(upload.getOriginalFilename(), format));
             saved.setContentType(FORMATS.get(format));
             saved.setSize((long) bytes.length);
-            saved.setCreatedAt(LocalDateTime.now());
             if (mapper.insert(saved) != 1) {
                 throw new BusinessException(ErrorCode.FILE_SAVE_FAILED);
             }

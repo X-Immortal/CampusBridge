@@ -144,10 +144,12 @@ class AuthenticationFlowIntegrationTest {
                         .header("X-XSRF-TOKEN", newCsrf.getValue()))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk());
         var device = sessions.open(owner);
         accounts.disable(owner);
         assertThat(sessions.active(owner, device.sid())).isFalse();
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

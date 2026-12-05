@@ -61,7 +61,6 @@ public class DisputeService {
         dispute.setInitiatorRole(user == task.getRequesterId() ? FulfillmentRole.REQUESTER : FulfillmentRole.PROVIDER);
         dispute.setReason(reason);
         dispute.setStatus(DisputeStatus.OPEN);
-        dispute.setCreatedAt(LocalDateTime.now());
         TaskWorkflow.require(disputes.insert(dispute) == 1);
         attach(dispute.getId(), user, null, images);
         attempt.setStatus(FulfillmentStatus.DISPUTED);

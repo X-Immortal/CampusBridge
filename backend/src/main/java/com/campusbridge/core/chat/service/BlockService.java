@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -27,7 +26,6 @@ public class BlockService {
         UserBlock block = new UserBlock();
         block.setBlockerId(currentUserId);
         block.setBlockedId(blockedUserId);
-        block.setCreatedAt(LocalDateTime.now());
         if (userBlockMapper.insert(block) != 1) {
             throw new IllegalStateException("拉黑记录写入失败");
         }

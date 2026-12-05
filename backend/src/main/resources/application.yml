@@ -5,12 +5,16 @@ spring:
     name: campusbridge
   # Spring Boot datasource — configure via CI/CD variables or environment
   datasource:
-    druid:
-      default-transaction-isolation: 2
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: ${MYSQL_URL:jdbc:mysql://localhost:3306/campusbridge?connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true}
     username: ${MYSQL_USERNAME:campusbridge}
     password: ${MYSQL_PASSWORD}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
   servlet:
     multipart:
       # File upload limits

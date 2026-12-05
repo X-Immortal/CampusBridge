@@ -1,5 +1,7 @@
 package com.campusbridge.core.account.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -29,6 +31,7 @@ public class CampusVerification {
     private VerificationStatus status;
     private Long reviewerId;
     private String rejectReason;
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
     private LocalDateTime reviewedAt;
 }

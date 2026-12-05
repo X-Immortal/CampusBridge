@@ -1,9 +1,11 @@
-package com.campusbridge.core.notification.stream;
+package com.campusbridge.core.notification.stream.impl;
 
-import com.campusbridge.core.account.session.SessionAccess;
+import com.campusbridge.core.account.service.AuthService;
 import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.event.SessionRevoked;
 import com.campusbridge.core.notification.event.NotificationChanged;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -21,32 +23,41 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class NotificationStreamsTest {
+    private static AuthService sessions() {
+        AuthService auth = mock(AuthService.class);
+        when(auth.requireActiveSession("old", 1L)).thenReturn(Instant.now().plusSeconds(60));
+        return auth;
+    }
+
     @Test
     void revocationClosesOnlyThatSessionAndDiscardsQueuedUpdatesBeforeReturning() throws Exception {
-        SessionAccess sessions = mock(SessionAccess.class);
-        when(sessions.active(1L, "old")).thenReturn(true);
-        when(sessions.active(1L, "other")).thenReturn(true);
+        AuthService sessions = sessions();
+        when(sessions.requireActiveSession("other", 1L)).thenReturn(Instant.now().plusSeconds(60));
         var jobs = new ArrayDeque<Runnable>();
         var old = mock(SseEmitter.class);
         var second = mock(SseEmitter.class);
         var emitters = new ArrayDeque<SseEmitter>();
         emitters.add(old);
         emitters.add(second);
-        var streams = new NotificationStreams(sessions, jobs::add) {
+        var streams = new NotificationStreamsImpl(sessions, jobs::add) {
             @Override
-            SseEmitter emitter() {
+            SseEmitter emitter(long timeout) {
                 return emitters.removeFirst();
             }
         };
-        streams.open(1L, "old");
-        streams.open(1L, "other");
+        streams.subscribe(1L, "old");
+        streams.subscribe(1L, "other");
         streams.changed(new NotificationChanged(1L, "notification.created", 3));
         streams.revoke(new SessionRevoked(1L, "old"));
         verify(old, never()).complete();
         streams.heartbeat();
+        verify(sessions).requireActiveSession("old", 1L);
+        verify(sessions).requireActiveSession("other", 1L);
+        verifyNoMoreInteractions(sessions);
         while (!jobs.isEmpty()) {
             jobs.remove().run();
         }
@@ -60,21 +71,24 @@ class NotificationStreamsTest {
     void staleHandshakeAndSlowClientAreClosedWithoutEvictingOtherSessions() {
         var emitter = mock(SseEmitter.class);
         var jobs = new ArrayDeque<Runnable>();
-        var streams = new NotificationStreams((id, sid) -> "valid".equals(sid), jobs::add) {
+        AuthService sessions = sessions();
+        when(sessions.requireActiveSession("stale", 1L))
+                .thenThrow(new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED));
+        var streams = new NotificationStreamsImpl(sessions, jobs::add) {
             @Override
-            SseEmitter emitter() {
+            SseEmitter emitter(long timeout) {
                 return emitter;
             }
         };
-        assertThatThrownBy(() -> streams.open(1L, "stale")).isInstanceOf(BusinessException.class);
-        streams.open(1L, "valid");
+        assertThatThrownBy(() -> streams.subscribe(1L, "stale")).isInstanceOf(BusinessException.class);
+        streams.subscribe(1L, "old");
         for (int i = 0; i < 70; i++) {
             streams.changed(new NotificationChanged(1L, "notification.created", i));
         }
         while (!jobs.isEmpty()) {
             jobs.remove().run();
         }
-        verify(emitter, times(2)).complete();
+        verify(emitter).complete();
     }
 
     @Test
@@ -94,13 +108,13 @@ class NotificationStreamsTest {
         }).when(emitter).complete();
         var pool = Executors.newSingleThreadExecutor();
         try {
-            var streams = new NotificationStreams((id, sid) -> true, pool) {
+            var streams = new NotificationStreamsImpl(sessions(), pool) {
                 @Override
-                SseEmitter emitter() {
+                SseEmitter emitter(long timeout) {
                     return emitter;
                 }
             };
-            streams.open(1L, "old");
+            streams.subscribe(1L, "old");
             assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
             streams.changed(new NotificationChanged(1L, "notification.created", 1));
             streams.revoke(new SessionRevoked(1L, "old"));
@@ -120,13 +134,13 @@ class NotificationStreamsTest {
     void servletCompletionDisposesWithoutCompletingTheEmitterAgain() throws Exception {
         var emitter = mock(SseEmitter.class);
         var jobs = new ArrayDeque<Runnable>();
-        var streams = new NotificationStreams((id, sid) -> true, jobs::add) {
+        var streams = new NotificationStreamsImpl(sessions(), jobs::add) {
             @Override
-            SseEmitter emitter() {
+            SseEmitter emitter(long timeout) {
                 return emitter;
             }
         };
-        streams.open(1L, "old");
+        streams.subscribe(1L, "old");
         var callback = ArgumentCaptor.forClass(Runnable.class);
         verify(emitter).onCompletion(callback.capture());
 
@@ -141,16 +155,16 @@ class NotificationStreamsTest {
     @Test
     void rejectedSendTaskStillClosesTheConnectionWithoutPropagatingRejection() throws Exception {
         var emitter = mock(SseEmitter.class);
-        var streams = new NotificationStreams((id, sid) -> true, task -> {
+        var streams = new NotificationStreamsImpl(sessions(), task -> {
             throw new RejectedExecutionException("sender full");
         }) {
             @Override
-            SseEmitter emitter() {
+            SseEmitter emitter(long timeout) {
                 return emitter;
             }
         };
 
-        streams.open(1L, "old");
+        streams.subscribe(1L, "old");
         streams.stop();
 
         verify(emitter).complete();

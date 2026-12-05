@@ -1,5 +1,7 @@
 package com.campusbridge.core.notification.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -19,5 +21,6 @@ public class Notification {
     private RelatedType relatedType;
     private Long relatedId;
     private LocalDateTime readAt;
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 }

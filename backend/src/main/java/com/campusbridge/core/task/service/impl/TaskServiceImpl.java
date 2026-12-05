@@ -235,8 +235,6 @@ public class TaskServiceImpl implements TaskService {
     private Task newTask(long user) {
         Task task = new Task();
         task.setRequesterId(user);
-        task.setCreatedAt(LocalDateTime.now());
-        task.setUpdatedAt(task.getCreatedAt());
         return task;
     }
 

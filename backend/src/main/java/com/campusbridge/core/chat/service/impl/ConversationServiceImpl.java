@@ -23,7 +23,6 @@ import com.campusbridge.core.common.enums.ContentItemType;
 import com.campusbridge.core.file.dto.FileContent;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -111,9 +110,15 @@ public class ConversationServiceImpl implements ConversationService {
         message.setSenderId(sender);
         message.setContextType(request.contextType());
         message.setContextId(request.contextId());
-        message.setCreatedAt(LocalDateTime.now());
         if (messages.insert(message) != 1 || conversations.setLatest(id, message.getId()) != 1) {
             throw new IllegalStateException("消息与会话预览保存失败");
+        }
+        boolean unread = conversations.hasUnread(id, sender);
+        if (conversations.acknowledge(id, sender, message.getId()) != 1) {
+            throw new IllegalStateException("发送者已读位置更新失败");
+        }
+        if (unread) {
+            events.publishEvent(ChatDelivery.read(peer, id, sender, message.getId()));
         }
         MessageView view = MessageView.from(message);
         events.publishEvent(ChatDelivery.sent(peer, view));
@@ -151,7 +156,7 @@ public class ConversationServiceImpl implements ConversationService {
 
     @Override
     public ConversationView markConversationRead(Long userId, Long id) {
-        acknowledge(userId, access.owned(id, userId));
+        acknowledge(userId, access.lockOwned(id, userId));
         return conversations.view(id, userId);
     }
 
@@ -159,7 +164,7 @@ public class ConversationServiceImpl implements ConversationService {
     public ReadAllConversationsView markAllConversationsRead(Long userId) {
         int advanced = 0;
         for (Conversation row : conversations.unacknowledged(userId)) {
-            advanced += acknowledge(userId, row);
+            advanced += acknowledge(userId, access.lockOwned(row.getId(), userId));
         }
         return new ReadAllConversationsView(advanced, conversations.unread(userId));
     }

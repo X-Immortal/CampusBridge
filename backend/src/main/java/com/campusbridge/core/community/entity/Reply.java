@@ -1,5 +1,7 @@
 package com.campusbridge.core.community.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -23,5 +25,6 @@ public class Reply {
     private String content;
     private ReplyStatus status;
     private Integer likeCount;
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 }

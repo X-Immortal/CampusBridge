@@ -1,5 +1,6 @@
 package com.campusbridge.core.chat.ws;
 
+import com.campusbridge.core.chat.store.ChatTicketStore.Identity;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,7 +20,7 @@ public class ChatHandshake implements HandshakeInterceptor {
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
                                    WebSocketHandler handler, Map<String, Object> attributes) {
         String ticket = UriComponentsBuilder.fromUri(request.getURI()).build().getQueryParams().getFirst("ticket");
-        ChatTickets.Identity identity = tickets.consume(ticket);
+        Identity identity = tickets.consume(ticket);
         if (identity == null) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;

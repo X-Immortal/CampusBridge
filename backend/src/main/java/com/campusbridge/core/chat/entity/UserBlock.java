@@ -1,5 +1,7 @@
 package com.campusbridge.core.chat.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -18,5 +20,6 @@ public class UserBlock {
     private Long id;
     private Long blockerId;
     private Long blockedId;
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 }

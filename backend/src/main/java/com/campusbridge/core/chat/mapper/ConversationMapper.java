@@ -64,11 +64,20 @@ public interface ConversationMapper {
 
     @Select("""
             SELECT c.* FROM conversations c JOIN conversation_participants p ON p.conversation_id=c.id
-            JOIN messages m ON m.id=c.last_message_id
-            WHERE p.user_id=#{userId} AND p.last_read_message_id<c.last_message_id
-            AND m.sender_id<>#{userId} ORDER BY c.id
+            WHERE p.user_id=#{userId} AND EXISTS (
+                SELECT 1 FROM messages m WHERE m.conversation_id=c.id
+                    AND m.id>p.last_read_message_id AND m.sender_id<>#{userId}
+            ) ORDER BY c.id
             """)
     List<Conversation> unacknowledged(long userId);
+
+    @Select("""
+            SELECT EXISTS(SELECT 1 FROM conversation_participants p
+                JOIN messages m ON m.conversation_id=p.conversation_id
+                WHERE p.conversation_id=#{id} AND p.user_id=#{userId}
+                    AND m.id>p.last_read_message_id AND m.sender_id<>#{userId})
+            """)
+    boolean hasUnread(long id, long userId);
 
     Page<ConversationView> list(Page<ConversationView> page, long userId);
     ConversationView view(long id, long userId);

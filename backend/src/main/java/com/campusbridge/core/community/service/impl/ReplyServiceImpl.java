@@ -19,7 +19,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 
 @Transactional
 @Service
@@ -52,7 +51,6 @@ public class ReplyServiceImpl implements ReplyService {
             }
         }
 
-        LocalDateTime now = LocalDateTime.now();
         Reply reply = new Reply();
         reply.setPostId(postId);
         reply.setAuthorId(userId);
@@ -60,7 +58,6 @@ public class ReplyServiceImpl implements ReplyService {
         reply.setContent(request.getContent());
         reply.setStatus(ReplyStatus.PUBLISHED);
         reply.setLikeCount(0);
-        reply.setCreatedAt(now);
 
         // Lock the parent before the child insert acquires its foreign-key shared lock.
         if (postMapper.incrementReplyCount(postId) != 1) {

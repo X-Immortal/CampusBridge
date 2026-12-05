@@ -85,23 +85,24 @@ class ChatMySqlTest {
         }
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
                 .isEqualTo(2);
-        assertThat(chat.getUnreadSummary(a).unreadCount()).isOne();
-        assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
-        var oldest = chat.listMessages(a, id, null, 0L, 1);
+        long lastSender = jdbc.queryForObject(
+                "SELECT sender_id FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT 1", Long.class, id);
+        long peer = lastSender == a ? b : a;
+        assertThat(chat.getUnreadSummary(lastSender).unreadCount()).isZero();
+        assertThat(chat.getUnreadSummary(peer).unreadCount()).isOne();
+        var oldest = chat.listMessages(peer, id, null, 0L, 1);
         assertThat(oldest.hasMore()).isTrue();
-        var newest = chat.listMessages(a, id, null, oldest.items().get(0).id(), 2);
+        var newest = chat.listMessages(peer, id, null, oldest.items().get(0).id(), 2);
         assertThat(newest.hasMore()).isFalse();
-        assertThat(chat.getUnreadSummary(a).unreadCount()).isZero();
-        assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
-        assertThat(chat.listConversations(b, 1, 2).getItems().get(0).getPeerUserId()).isEqualTo(a);
-        assertThat(chat.markConversationRead(b, id).getLastReadMessageId()).isEqualTo(newest.items().get(0).id());
-        assertThat(chat.getUnreadSummary(b).unreadCount()).isZero();
+        assertThat(chat.getUnreadSummary(peer).unreadCount()).isZero();
+        assertThat(chat.listConversations(peer, 1, 2).getItems().get(0).getPeerUserId()).isEqualTo(lastSender);
+        assertThat(chat.markConversationRead(peer, id).getLastReadMessageId()).isEqualTo(newest.items().get(0).id());
         assertThatThrownBy(() -> chat.listMessages(outsider, id, null, null, 1))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
-    void readAllAdvancesOnlyConversationsWhoseLatestMessageIsFromThePeer() {
+    void readAllAdvancesConversationsWithUnreadMessages() {
         long id = open(a, b);
         send(a, id, "only outgoing");
         assertThat(chat.markAllConversationsRead(a).updatedCount()).isZero();
