@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.0 · **更新日期：** 2026-12-05
+**版本：** 2.1 · **更新日期：** 2026-12-05
 
 本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、四层模块结构、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
 
@@ -75,7 +75,7 @@ HTTP 与 WebSocket 入口均由独立 Nginx 承担。Nginx 将静态页面路由
 | 层级 | 模块（`core` 下包名） | 公开业务能力 | 写入归属的数据表 |
 | --- | --- | --- | --- |
 | 公共基础层 | `common` | 公共响应结构、分页包装、全局异常映射、公共事件契约 | 无 |
-| 公共基础层 | `common.contentcheck` | 纯文本三档检查（`PASS` / `REVIEW` / `REJECT`），接收文本列表与联系方式开关 | 无 |
+| 公共基础层 | `common.contentcheck` | 纯文本三档与即时检查（`PASS` / `REVIEW` / `REJECT`），全站公开文本强制启用联系方式拦截 | 无 |
 | 通用底座 | `account` | 邮箱注册、登录与双限流、Redis 刷新会话、验证码与发信、资料维护、校园实名认证 | `users`、`user_profiles`、`campus_verifications`（及 Redis 会话/限流/验证码） |
 | 通用底座 | `payment` | 统一托管支付（冻结/结算/退款）、策略渠道（1.0 站内积分账户、每日签到） | `payment_orders`、`point_accounts`、`point_check_ins`、`point_transactions` |
 | 通用底座 | `credit` | 平台信用分（0～100）与五档信用等级、单向记账与互刷频控 | `user_credits`、`credit_records` |
@@ -133,6 +133,7 @@ flowchart TD
 
     Review -->|"只读校验履约归属与终态"| Task
     Review --> Credit
+    Review --> ContentCheck
 
     Chat --> Account
     Chat --> File
@@ -140,6 +141,7 @@ flowchart TD
     Account --> Payment
     Account --> Credit
     Account --> File
+    Account --> ContentCheck
 
     Task -.->|"同事务事件: ContentReviewRequested"| Governance
     Community -.->|"同事务事件: ContentReviewRequested"| Governance
@@ -187,7 +189,7 @@ flowchart TD
 
 ### 4.3 内容检查与内容治理双通道解耦（`common.contentcheck` + `governance`）
 
-- **轻量内容检查工具**：`common.contentcheck` 位于公共基础层，不持数据库表、不依赖业务实体。对外接收纯文本列表与 `checkContact` 布尔标志，内部封装 `sensitive-word`（关闭内置大词库，按绝对红线词、联系方式词与手机号、疑似待审词拆分自定义词库实例与白名单），输出 `PASS` / `REVIEW` / `REJECT` 及命中原因。业务模块自主决定送检字段与状态推进。
+- **轻量内容检查工具**：`common.contentcheck` 位于公共基础层，不持数据库表、不依赖业务实体。对外接收纯文本列表与检查模式（三档检测或即时拦截），内部封装 `sensitive-word`（关闭内置大词库，按绝对红线词、联系方式词与手机号、疑似待审词拆分自定义词库实例与白名单），全站所有公开文本区域（任务、帖子、回复、用户昵称与简介、评价评语）统一强制拦截绝对红线词与联系方式，输出 `PASS` / `REVIEW` / `REJECT` 及命中原因。业务模块自主决定送检字段与状态推进。
 - **事前人工审核工单**：业务模块提交命中 `REVIEW` 保存为 `PENDING_REVIEW` 时，同事务发布 `ContentReviewRequested` 事件，由 `governance` 同步写入 `content_review_tickets`（固化标题正文文本快照、图片 `file_id` 列表与命中词原因）。`governance` 通过 `ContentReviewHandler` SPI 接口按目标类型路由回调 `community` 或 `task` 完成审批公开（`approve`）或拒绝退单（`reject`，如 `task` 同步调用 `payment` 退款）；待审任务被发布者主动撤回时同步关闭工单。
 - **事后全站举报与合并结案**：全站举报统一写入 `reports`。管理员按目标处置时，将指向同一目标的多条 `PENDING` 举报合并关联至同一条 `moderation_decisions`，杜绝重复处罚。`governance` 通过 `ReportTargetHandler` SPI 接口委托各业务模块（`community`、`task`、`chat`、`account`）完成：
   1. 举报前合法性校验、默认责任人确定及即时不可变证据快照提取（其中 `chat` 在举报私聊消息时一并截取目标消息前后 3～5 条同会话消息打包固化，不开全局查私聊库权限）；
@@ -198,7 +200,12 @@ flowchart TD
 ### 4.4 信用与评价解耦（`credit` + `review`）
 
 - `credit` 为纯单向记账底座，不反向读取任务、帖子或评价表。对外暴露按事件类型或显式分值的记账方法，接收操作者、关联对方与来源对象，按 `[0, 100]` 夹逼分数并计算五档位（`EXCELLENT` / `GREAT` / `GOOD` / `FAIR` / `POOR`）。对正向履约与好评加分执行“同一对用户每日至多计入一次”的防刷校验。
-- `review` 在提交互评前仅通过 `task` 的只读查询接口校验当前用户为已完成履约（`COMPLETED` 或 `DISPUTE_COMPLETED`）的参与方及对方身份，写入 `reviews` 后同步调用 `credit` 执行评分奖惩，并通过提交后事件通知对方。个人主页的评价均分与分角色好评率由 `review` 聚合查询提供，不写回用户主表。
+- `review` 在提交互评前仅通过 `task` 的只读查询接口校验当前用户为已完成履约（`COMPLETED` 或 `DISPUTE_COMPLETED`）的参与方及对方身份，对评语执行即时文本检查，写入 `reviews` 后同步调用 `credit` 执行评分奖惩，并通过提交后事件通知对方。公开主页评价列表（含评价者昵称与头像、被评价角色、评分、评语、时间与任务标题概要）与分角色好评率由 `review` 聚合查询提供，不写回用户主表。
+
+### 4.6 列表与公开主页查询边界（`task` + `discovery` + `review`）
+
+- 任务大厅与统一内容流在数据库查询层限定任务条件为 `status = 'OPEN' AND deadline > NOW()`，已接单、已结束或过期任务不进入可接大厅。
+- 用户公开主页查询返回该用户公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，严格排除登录邮箱 `email` 及非履约参与者的 `routeHint` 与履约凭证。
 
 ### 4.5 共享私聊与双实时通道（`chat` + `notification`）
 
@@ -243,11 +250,11 @@ erDiagram
 
 | 对象 | 核心约束与设计目的 |
 | --- | --- |
-| `users` | `email` 唯一；密码 `password_hash` 存 BCrypt；不包含实名与权限越权字段 |
+| `users` & `user_profiles` | `users.email` 全局唯一且严格私有；`password_hash` 存 BCrypt；`user_profiles` 维护昵称、简介、日常活动校区、院系、头像与标签，不存手机号或公开联系方式 |
 | `campus_verifications` | 生成列 `verified_student_number_hash` 与 `verified_user_id` 分别建唯一索引，确保已认证学号全局唯一且每人仅一次有效认证 |
 | `point_accounts` & `payment_orders` | 积分账户 `balance >= 0`、`frozen_balance >= 0` 检查约束；支付单 `(biz_type, biz_id)` 唯一键防止同一任务重复建单 |
 | `point_check_ins` | `(user_id, check_in_date)` 联合主键保证同一北京时间自然日仅签到一次 |
-| `user_credits` & `credit_records` | `score` 限制 `0～100`；流水含 `counterparty_id` 与 `(user_id, counterparty_id, biz_type, created_at)` 索引支撑同对用户每日正向加分频控 |
+| `user_credits` & `credit_records` | `score` 限制 `0～100`；流水含 `counterparty_id` 与 `(user_id, counterparty_id, event_type, created_at)` 索引支撑同对用户每日正向加分频控 |
 | `task_fulfillments` | 生成列 `active_task_id` 仅在活跃状态取 `task_id` 并建唯一索引，保证一条任务至多有一条在途履约；并发接单或退出换人不会产生双在途履约 |
 | `task_disputes` | `fulfillment_id` 唯一索引确保单次履约至多一条争议单 |
 | `reviews` | `(fulfillment_id, reviewer_id)` 唯一索引确保单次履约每人至多互评一次；`rating` 限制 `1～5` |
