@@ -1,13 +1,16 @@
 package com.campusbridge.core.integration;
 
 import com.campusbridge.core.common.ErrorResponse;
+import com.campusbridge.core.common.ErrorCode;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.core.util.Yaml31;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.ComposedSchema;
+import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
@@ -76,25 +79,23 @@ class OpenApiExportTest {
                 .forEach((verb, operation) -> actual.add(verb.name() + " " + path)));
         assertEquals(expected, actual, "OpenAPI must contain every application route and no invented route");
         assertEquals(null, api.getPaths().get("/api/v1/auth/csrf").getGet().getParameters());
-        String taskResponseRef = api.getPaths().get("/api/v1/tasks").getGet()
-                .getResponses().get("200").getContent().get("*/*").getSchema().get$ref();
-        Schema<?> taskResponse = api.getComponents().getSchemas()
-                .get(taskResponseRef.substring(taskResponseRef.lastIndexOf('/') + 1));
-        String taskPageRef = taskResponse.getProperties().get("data").get$ref();
-        Schema<?> taskPage = api.getComponents().getSchemas()
-                .get(taskPageRef.substring(taskPageRef.lastIndexOf('/') + 1));
-        assertEquals("#/components/schemas/TaskView", taskPage.getProperties().get("items").getItems().get$ref(),
-                "Task pagination must retain its item schema");
+        assertPagedItems(api, "/api/v1/tasks", "TaskView");
+        assertPagedItems(api, "/api/v1/posts", "PostView");
+        assertPagedItems(api, "/api/v1/points/transactions", "PointTransactionView");
+        var schemas = api.getComponents().getSchemas();
+        Set<String> entities = Set.of("Message", "UserBlock", "TaskApplication", "TaskFulfillment", "CompletionProof",
+                "TaskDispute", "TaskHistory", "Review", "PointAccount", "PointTransaction", "PostInteraction",
+                "ContentReport", "ModerationDecision", "ReviewTicket", "TaskPageView");
+        assertEquals(Set.of(), schemas.keySet().stream().filter(entities::contains)
+                .collect(java.util.stream.Collectors.toSet()));
+        assertEquals(Set.of("code", "message", "errors", "meta"),
+                schemas.get("ErrorResponse").getProperties().keySet());
+        assertEquals(Set.of("field", "message"), schemas.get("ValidationError").getProperties().keySet());
+        assertEquals(false, schemas.get("ReportDecisionView").getProperties().containsKey("handlerId"));
+        var loginErrors = api.getPaths().get("/api/v1/auth/login").getPost().getResponses();
+        assertEquals(Set.of("Retry-After"), loginErrors.get("429").getHeaders().keySet());
+        assertEquals(true, loginErrors.containsKey("503"));
 
-        String postResponseRef = api.getPaths().get("/api/v1/posts").getGet()
-                .getResponses().get("200").getContent().get("*/*").getSchema().get$ref();
-        Schema<?> postResponse = api.getComponents().getSchemas()
-                .get(postResponseRef.substring(postResponseRef.lastIndexOf('/') + 1));
-        String postPageRef = postResponse.getProperties().get("data").get$ref();
-        Schema<?> postPage = api.getComponents().getSchemas()
-                .get(postPageRef.substring(postPageRef.lastIndexOf('/') + 1));
-        assertEquals("#/components/schemas/PostView", postPage.getProperties().get("items").getItems().get$ref(),
-                "Nested generic pagination must retain its item schema");
         Schema<?> update = api.getComponents().getSchemas().get("UpdateTaskRequest");
         assertEquals(Set.copyOf(SUBMISSION_FIELDS), Set.copyOf(update.getRequired()));
         assertEquals(false, update.getProperties().containsKey("onlyInAppContact"));
@@ -130,6 +131,17 @@ class OpenApiExportTest {
         Files.writeString(output, Yaml31.pretty(api));
     }
 
+    private void assertPagedItems(OpenAPI api, String path, String item) {
+        var schemas = api.getComponents().getSchemas();
+        String response = api.getPaths().get(path).getGet().getResponses()
+                .get("200").getContent().get("*/*").getSchema().get$ref();
+        Schema<?> envelope = schemas.get(response.substring(response.lastIndexOf('/') + 1));
+        String page = envelope.getProperties().get("data").get$ref();
+        Schema<?> result = schemas.get(page.substring(page.lastIndexOf('/') + 1));
+        assertEquals(Set.of("items", "page", "size", "total"), result.getProperties().keySet());
+        assertEquals("#/components/schemas/" + item, result.getProperties().get("items").getItems().get$ref());
+    }
+
     @TestConfiguration
     static class ExportConfiguration {
         @Bean
@@ -151,7 +163,7 @@ class OpenApiExportTest {
             return api -> {
                 api.getPaths().get("/api/v1/auth/csrf").getGet().setParameters(null);
                 api.getComponents().getSchemas().remove("CsrfToken");
-                ModelConverters.getInstance().read(ErrorResponse.class)
+                ModelConverters.getInstance().readAll(ErrorResponse.class)
                         .forEach(api.getComponents()::addSchemas);
                 api.getPaths().forEach((path, item) -> item.readOperationsMap().forEach((verb, operation) -> {
                     boolean publicRead = verb.name().equals("GET") && PUBLIC_READS.contains(path);
@@ -163,7 +175,7 @@ class OpenApiExportTest {
                     }
                     if (Set.of("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").contains(path)) {
                         var cookies = new SecurityRequirement().addList("csrfCookie").addList("csrfHeader");
-                        if (!path.endsWith("/login")) {
+                        if (path.endsWith("/refresh")) {
                             cookies.addList("refreshCookie");
                         }
                         operation.addSecurityItem(cookies);
@@ -174,7 +186,18 @@ class OpenApiExportTest {
                         operation.getResponses().addApiResponse("403", error("账号无管理权限"));
                     }
                     for (int status : businessErrorStatuses(path, verb.name())) {
-                        operation.getResponses().putIfAbsent(Integer.toString(status), error("业务请求失败"));
+                        var failure = error(switch (status) {
+                            case 422 -> "内容命中业务限制";
+                            case 429 -> "请求过于频繁，请稍后重试";
+                            case 502 -> ErrorCode.EMAIL_SEND_FAILED.getDefaultMessage();
+                            default -> ErrorCode.fromHttpStatus(org.springframework.http.HttpStatusCode.valueOf(status))
+                                    .getDefaultMessage();
+                        });
+                        if (status == 429) {
+                            failure.addHeaderObject("Retry-After",
+                                    new Header().description("等待秒数").schema(new IntegerSchema()));
+                        }
+                        operation.getResponses().putIfAbsent(Integer.toString(status), failure);
                     }
                     if (operation.getResponses().containsKey("204")) {
                         operation.getResponses().get("204").setContent(null);
@@ -253,11 +276,18 @@ class OpenApiExportTest {
             return switch (path) {
                 case "/api/v1/notifications" -> List.of(400);
                 case "/api/v1/notifications/{notificationId}/read" -> List.of(400, 404);
-                case "/api/v1/auth/login" -> List.of(400, 401, 429);
-                case "/api/v1/auth/refresh", "/api/v1/auth/logout" -> List.of(401);
-                case "/api/v1/auth/register" -> List.of(400, 409, 500);
+                case "/api/v1/auth/login" -> List.of(400, 401, 429, 503);
+                case "/api/v1/auth/refresh" -> List.of(401, 503);
+                case "/api/v1/auth/logout" -> List.of(503);
+                case "/api/v1/auth/register" -> List.of(400, 409, 500, 503);
                 case "/api/v1/auth/register/send-code", "/api/v1/auth/password/send-code",
-                        "/api/v1/account/email" -> List.of(400, 429, 502);
+                        "/api/v1/account/email" -> List.of(400, 429, 502, 503);
+                case "/api/v1/auth/password/reset", "/api/v1/account/email/confirm" -> List.of(400, 503);
+                case "/api/v1/tasks/{taskId}/reviews" -> method.equals("GET")
+                        ? List.of(403, 404) : List.of(400, 403, 404, 409, 422);
+                case "/api/v1/users/{userId}/reviews" -> List.of(400, 404);
+                case "/api/v1/users/{userId}/review-summary" -> List.of(404);
+                case "/api/v1/points/transactions" -> List.of(400);
                 case "/api/v1/verifications" -> method.equals("GET")
                         ? List.of(404) : List.of(400, 409, 500, 502);
                 case "/api/v1/verifications/current",

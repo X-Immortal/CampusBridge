@@ -5,7 +5,7 @@
 后端使用 Java 17、Maven、MySQL 9.7.4 和 Redis 8.2。以下命令从仓库根目录执行。WSL 可用 `export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` 选择 JDK，然后用 `mvn -version` 核对 Java 版本。
 
 1. 复制 `deploy/dev/.env.example` 为同目录的 `.env`，填写 `MYSQL_ROOT_PASSWORD` 和 `MYSQL_PASSWORD`。运行 `(cd deploy/dev && docker compose up -d --wait)`。MySQL、Redis 默认分别监听本机 3306、6379，修改映射时同步调整 Java 进程的连接地址。
-2. 复制 `backend/src/main/resources/application-local.example.yml` 为同目录的 `application-local.yml`。填入应用数据库密码及用 `openssl rand -hex 32` 生成的 JWT 密钥。本地模板选择日志邮件通道和演示实名加密密钥。该覆盖文件被 Git 忽略，并排除在 JAR、镜像和 test profile 之外。
+2. 复制 `backend/src/main/resources/application-local.example.yml` 为同目录的 `application-local.yml`。填入应用数据库密码及用 `openssl rand -hex 32` 生成的 JWT 密钥。本地模板选择日志邮件通道、演示实名加密密钥，并允许 HTTP 联调接收会话 Cookie。该覆盖文件被 Git 忽略，并排除在 JAR、镜像和 test profile 之外。
 3. 复制与演示库配套的文件，并启动后端。
 
 ```bash
@@ -39,6 +39,7 @@ cp deploy/demo-files/*.png backend/runtime/uploads/demo/
 | --- | --- |
 | `MYSQL_URL`、`MYSQL_USERNAME`、`MYSQL_PASSWORD` | JDBC 地址、应用账号与密码。默认库为 `campusbridge`，服务按北京时间运行，数据库连接使用 READ COMMITTED |
 | `SPRING_DATA_REDIS_HOST`、`SPRING_DATA_REDIS_PORT` | Redis 主机和端口，默认本机 6379。邮箱验证码、限流、刷新会话与聊天握手票据依赖 Redis |
+| `CAMPUSBRIDGE_SESSION_COOKIE_SECURE` | 控制 `campusbridge.session.cookie-secure`。默认 `true`，为 `CB-REFRESH` 和 `XSRF-TOKEN` 设置 `Secure`。仅本地 HTTP 联调或测试设为 `false` |
 | `JWT_SECRET` | 至少 32 字节的签名密钥。访问令牌有效 15 分钟，刷新会话绝对有效期 7 天 |
 | `CAMPUSBRIDGE_IDENTITY_SECRET` | 实名材料加密和学号查重密钥，须持久保存。开发模板和测试 Compose 的固定值仅配套公开演示数据；单独部署使用独立密钥 |
 | `CAMPUSBRIDGE_MAIL_CHANNEL` | `http`（默认）、`smtp` 或 `log`。开发模板及测试 Compose 使用 `log`，从后端日志读取本地验证邮件 |
@@ -54,7 +55,7 @@ Compose 的 `.env` 只影响该 Compose 项目。本机 Java 进程通过自身�
 ```bash
 (cd backend && mvn checkstyle:check test)
 bash backend/test-mysql.sh
-(cd backend && mvn -Dtest=OpenApiExportTest -DexportOpenApi=true test)
+(cd backend && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)
 ```
 
 第一条运行常规门禁。第二条需要 Docker、OpenSSL、JDK 17 和 Maven，临时启动 MySQL 与 Redis，导入正式结构及演示数据，为事务、权限和并发测试建立隔离库，然后运行 `mvn -B -ntp clean checkstyle:check verify`。端口由 Docker 自动分配，结束时删除本次容器及临时数据。第三条从实际 Spring MVC 映射及 DTO 重新生成 [OpenAPI](../openapi.yaml)，公共契约变更时执行。

@@ -42,6 +42,8 @@ jwt:
   secret: ${JWT_SECRET}
 
 campusbridge:
+  session:
+    cookie-secure: ${CAMPUSBRIDGE_SESSION_COOKIE_SECURE:true}
   files:
     root: ${FILE_STORAGE_ROOT:./runtime/uploads}
   identity:

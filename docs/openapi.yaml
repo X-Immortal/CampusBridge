@@ -28,7 +28,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -40,13 +40,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求过于频繁，请稍后重试
+          headers:
+            Retry-After:
+              description: 等待秒数
+              schema:
+                type: integer
+                format: int32
         "502":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 验证码邮件发送失败
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
       security:
       - bearerAuth: []
       tags:
@@ -67,12 +79,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
       security:
       - bearerAuth: []
       tags:
@@ -145,7 +169,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultReviewTicket"
+                $ref: "#/components/schemas/ApiResponsePagedResultReviewTicketView"
           description: OK
         "401":
           content:
@@ -179,7 +203,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseReviewTicket"
+                $ref: "#/components/schemas/ApiResponseReviewTicketView"
           description: OK
         "401":
           content:
@@ -213,7 +237,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseReviewTicket"
+                $ref: "#/components/schemas/ApiResponseReviewTicketView"
           description: OK
         "401":
           content:
@@ -294,7 +318,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseReviewTicket"
+                $ref: "#/components/schemas/ApiResponseReviewTicketView"
           description: OK
         "401":
           content:
@@ -515,7 +539,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultTaskDispute"
+                $ref: "#/components/schemas/ApiResponsePagedResultTaskDisputeView"
           description: OK
         "401":
           content:
@@ -549,7 +573,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskDispute"
+                $ref: "#/components/schemas/ApiResponseTaskDisputeView"
           description: OK
         "401":
           content:
@@ -589,7 +613,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskDispute"
+                $ref: "#/components/schemas/ApiResponseTaskDisputeView"
           description: OK
         "401":
           content:
@@ -623,7 +647,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseModerationDecision"
+                $ref: "#/components/schemas/ApiResponseModerationDecisionView"
           description: OK
         "401":
           content:
@@ -725,7 +749,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultContentReport"
+                $ref: "#/components/schemas/ApiResponsePagedResultReportView"
           description: OK
         "401":
           content:
@@ -822,7 +846,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseContentReport"
+                $ref: "#/components/schemas/ApiResponseReportView"
           description: OK
         "401":
           content:
@@ -903,7 +927,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseModerationDecision"
+                $ref: "#/components/schemas/ApiResponseModerationDecisionView"
           description: OK
         "401":
           content:
@@ -986,7 +1010,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -1004,19 +1028,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求的资源不存在
         "409":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 资源状态冲突
         "500":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 服务器内部错误
       security:
       - bearerAuth: []
       tags:
@@ -1050,7 +1074,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -1068,19 +1092,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求的资源不存在
         "409":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 资源状态冲突
         "500":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 服务器内部错误
       security:
       - bearerAuth: []
       tags:
@@ -1100,6 +1124,12 @@ paths:
   /api/v1/auth/login:
     post:
       operationId: login
+      parameters:
+      - in: cookie
+        name: CB-REFRESH
+        required: false
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -1118,13 +1148,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请登录后再操作
         "403":
           content:
             application/json:
@@ -1136,7 +1166,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求过于频繁，请稍后重试
+          headers:
+            Retry-After:
+              description: 等待秒数
+              schema:
+                type: integer
+                format: int32
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
       security:
       - csrfCookie: []
         csrfHeader: []
@@ -1158,22 +1200,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
         "403":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: CSRF 验证失败
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
       security:
       - csrfCookie: []
         csrfHeader: []
-        refreshCookie: []
       tags:
       - auth-controller
   /api/v1/auth/password/reset:
@@ -1192,6 +1233,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
       tags:
       - auth-controller
   /api/v1/auth/password/send-code:
@@ -1215,19 +1268,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "429":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求过于频繁，请稍后重试
+          headers:
+            Retry-After:
+              description: 等待秒数
+              schema:
+                type: integer
+                format: int32
         "502":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 验证码邮件发送失败
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
       tags:
       - auth-controller
   /api/v1/auth/refresh:
@@ -1251,13 +1316,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请登录后再操作
         "403":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: CSRF 验证失败
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
       security:
       - csrfCookie: []
         csrfHeader: []
@@ -1285,19 +1356,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "409":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 资源状态冲突
         "500":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 服务器内部错误
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
       tags:
       - auth-controller
   /api/v1/auth/register/send-code:
@@ -1321,19 +1398,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "429":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求过于频繁，请稍后重试
+          headers:
+            Retry-After:
+              description: 等待秒数
+              schema:
+                type: integer
+                format: int32
         "502":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 验证码邮件发送失败
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
       tags:
       - auth-controller
   /api/v1/blocks:
@@ -1344,7 +1433,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListUserBlock"
+                $ref: "#/components/schemas/ApiResponseListUserBlockView"
           description: OK
         "401":
           content:
@@ -1394,12 +1483,8 @@ paths:
           type: integer
           format: int64
       responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseString"
-          description: OK
+        "204":
+          description: No Content
         "401":
           content:
             application/json:
@@ -1424,7 +1509,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseString"
+                $ref: "#/components/schemas/ApiResponseBlockStatusView"
           description: OK
         "401":
           content:
@@ -1716,7 +1801,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseMessage"
+                $ref: "#/components/schemas/ApiResponseMessageView"
           description: Created
         "401":
           content:
@@ -1960,7 +2045,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -1999,8 +2084,10 @@ paths:
           content:
             text/event-stream:
               schema:
-                $ref: "#/components/schemas/SseEmitter"
-          description: OK
+                oneOf:
+                - type: string
+                - $ref: "#/components/schemas/NotificationView"
+          description: 连接确认与通知事件流
         "401":
           content:
             application/json:
@@ -2053,7 +2140,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -2065,7 +2152,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求的资源不存在
       security:
       - bearerAuth: []
       tags:
@@ -2078,7 +2165,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePointAccount"
+                $ref: "#/components/schemas/ApiResponsePointAccountView"
           description: OK
         "401":
           content:
@@ -2098,7 +2185,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePointAccount"
+                $ref: "#/components/schemas/ApiResponsePointAccountView"
           description: OK
         "401":
           content:
@@ -2122,6 +2209,14 @@ paths:
           format: int64
           exclusiveMinimum: 0
       - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          minimum: 1
+      - in: query
         name: size
         required: false
         schema:
@@ -2135,8 +2230,14 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListPointTransaction"
+                $ref: "#/components/schemas/ApiResponsePagedResultPointTransactionView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -2471,7 +2572,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePostInteraction"
+                $ref: "#/components/schemas/ApiResponsePostInteractionView"
           description: Created
         "401":
           content:
@@ -2633,7 +2734,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseModerationDecision"
+                $ref: "#/components/schemas/ApiResponseReportDecisionView"
           description: OK
         "401":
           content:
@@ -2680,7 +2781,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskApplication"
+                $ref: "#/components/schemas/ApiResponseTaskApplicationView"
           description: OK
         "401":
           content:
@@ -2784,7 +2885,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskPageView"
+                $ref: "#/components/schemas/ApiResponsePagedResultTaskView"
           description: OK
       tags:
       - task-controller
@@ -2839,52 +2940,6 @@ paths:
       - bearerAuth: []
       tags:
       - task-controller
-  /api/v1/tasks/{id}/disputes:
-    post:
-      operationId: openWithImages
-      parameters:
-      - in: path
-        name: id
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Open"
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                data:
-                  $ref: "#/components/schemas/Open"
-                files:
-                  type: array
-                  items:
-                    type: string
-                    format: binary
-              required:
-              - data
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseTaskDispute"
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
-      tags:
-      - dispute-controller
   /api/v1/tasks/{taskId}:
     delete:
       operationId: cancelTask
@@ -2986,7 +3041,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskFulfillment"
+                $ref: "#/components/schemas/ApiResponseTaskFulfillmentView"
           description: OK
         "401":
           content:
@@ -3045,7 +3100,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskApplication"
+                $ref: "#/components/schemas/ApiResponseTaskApplicationView"
           description: Created
         "401":
           content:
@@ -3078,7 +3133,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskApplication"
+                $ref: "#/components/schemas/ApiResponseTaskApplicationView"
           description: OK
         "401":
           content:
@@ -3124,7 +3179,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseCompletionProof"
+                $ref: "#/components/schemas/ApiResponseCompletionProofView"
           description: OK
         "401":
           content:
@@ -3236,6 +3291,52 @@ paths:
       - bearerAuth: []
       tags:
       - task-controller
+  /api/v1/tasks/{taskId}/disputes:
+    post:
+      operationId: openWithImages
+      parameters:
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Open"
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/Open"
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskDisputeView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - dispute-controller
   /api/v1/tasks/{taskId}/draft:
     delete:
       operationId: deleteDraft
@@ -3404,7 +3505,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListReview"
+                $ref: "#/components/schemas/ApiResponseListReviewView"
           description: OK
         "401":
           content:
@@ -3412,6 +3513,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       security:
       - bearerAuth: []
       tags:
@@ -3436,14 +3549,44 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseReview"
+                $ref: "#/components/schemas/ApiResponseReviewView"
           description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 内容命中业务限制
       security:
       - bearerAuth: []
       tags:
@@ -3602,6 +3745,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseReviewSummary"
           description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       tags:
       - public-review-controller
   /api/v1/users/{userId}/reviews:
@@ -3638,6 +3787,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultPublicReviewView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       tags:
       - public-review-controller
   /api/v1/users/{userId}/tasks:
@@ -3694,7 +3855,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求的资源不存在
       security:
       - bearerAuth: []
       tags:
@@ -3728,7 +3889,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -3740,19 +3901,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 资源状态冲突
         "500":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 服务器内部错误
         "502":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 验证码邮件发送失败
       security:
       - bearerAuth: []
       tags:
@@ -3772,7 +3933,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -3784,19 +3945,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 请求的资源不存在
         "409":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 资源状态冲突
         "500":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
+          description: 服务器内部错误
       security:
       - bearerAuth: []
       tags:
@@ -3873,24 +4034,13 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseCompletionProof:
+    ApiResponseCompletionProofView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/CompletionProof"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseContentReport:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/ContentReport"
+          $ref: "#/components/schemas/CompletionProofView"
         message:
           type: string
         meta:
@@ -3989,19 +4139,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseListPointTransaction:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/PointTransaction"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseListPostView:
       type: object
       properties:
@@ -4015,7 +4152,7 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseListReview:
+    ApiResponseListReviewView:
       type: object
       properties:
         code:
@@ -4023,7 +4160,7 @@ components:
         data:
           type: array
           items:
-            $ref: "#/components/schemas/Review"
+            $ref: "#/components/schemas/ReviewView"
         message:
           type: string
         meta:
@@ -4041,7 +4178,7 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseListUserBlock:
+    ApiResponseListUserBlockView:
       type: object
       properties:
         code:
@@ -4049,7 +4186,7 @@ components:
         data:
           type: array
           items:
-            $ref: "#/components/schemas/UserBlock"
+            $ref: "#/components/schemas/UserBlockView"
         message:
           type: string
         meta:
@@ -4077,17 +4214,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseMessage:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/Message"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseMessagePage:
       type: object
       properties:
@@ -4099,13 +4225,24 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseModerationDecision:
+    ApiResponseMessageView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/ModerationDecision"
+          $ref: "#/components/schemas/MessageView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseModerationDecisionView:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/ModerationDecisionView"
         message:
           type: string
         meta:
@@ -4139,17 +4276,6 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PagedResultContentItemView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePagedResultContentReport:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/PagedResultContentReport"
         message:
           type: string
         meta:
@@ -4198,6 +4324,17 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultPointTransactionView:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultPointTransactionView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponsePagedResultPostView:
       type: object
       properties:
@@ -4242,24 +4379,46 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePagedResultReviewTicket:
+    ApiResponsePagedResultReportView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/PagedResultReviewTicket"
+          $ref: "#/components/schemas/PagedResultReportView"
         message:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePagedResultTaskDispute:
+    ApiResponsePagedResultReviewTicketView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/PagedResultTaskDispute"
+          $ref: "#/components/schemas/PagedResultReviewTicketView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultTaskDisputeView:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultTaskDisputeView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultTaskView:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultTaskView"
         message:
           type: string
         meta:
@@ -4275,13 +4434,13 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePointAccount:
+    ApiResponsePointAccountView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/PointAccount"
+          $ref: "#/components/schemas/PointAccountView"
         message:
           type: string
         meta:
@@ -4297,13 +4456,13 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePostInteraction:
+    ApiResponsePostInteractionView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/PostInteraction"
+          $ref: "#/components/schemas/PostInteractionView"
         message:
           type: string
         meta:
@@ -4352,13 +4511,24 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseReview:
+    ApiResponseReportDecisionView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/Review"
+          $ref: "#/components/schemas/ReportDecisionView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseReportView:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/ReportView"
         message:
           type: string
         meta:
@@ -4374,13 +4544,24 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseReviewTicket:
+    ApiResponseReviewTicketView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/ReviewTicket"
+          $ref: "#/components/schemas/ReviewTicketView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseReviewView:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/ReviewView"
         message:
           type: string
         meta:
@@ -4396,13 +4577,13 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseTaskApplication:
+    ApiResponseTaskApplicationView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/TaskApplication"
+          $ref: "#/components/schemas/TaskApplicationView"
         message:
           type: string
         meta:
@@ -4418,35 +4599,24 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseTaskDispute:
+    ApiResponseTaskDisputeView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/TaskDispute"
+          $ref: "#/components/schemas/TaskDisputeView"
         message:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseTaskFulfillment:
+    ApiResponseTaskFulfillmentView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/TaskFulfillment"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseTaskPageView:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/TaskPageView"
+          $ref: "#/components/schemas/TaskFulfillmentView"
         message:
           type: string
         meta:
@@ -4594,7 +4764,7 @@ components:
       required:
       - newPassword
       - oldPassword
-    CompletionProof:
+    CompletionProofView:
       type: object
       properties:
         description:
@@ -4624,9 +4794,8 @@ components:
       properties:
         reason:
           type: string
-          maxLength: 500
+          maxLength: 300
           minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
       required:
       - reason
     CompletionSubmissionView:
@@ -4637,7 +4806,7 @@ components:
           items:
             $ref: "#/components/schemas/FileView"
         proof:
-          $ref: "#/components/schemas/CompletionProof"
+          $ref: "#/components/schemas/CompletionProofView"
     ContentItemView:
       type: object
       properties:
@@ -4679,56 +4848,6 @@ components:
           type: string
         title:
           type: string
-    ContentReport:
-      type: object
-      properties:
-        createdAt:
-          type: string
-          format: date-time
-        description:
-          type: string
-        evidenceFileIds:
-          type: array
-          items:
-            type: integer
-            format: int64
-        evidenceSnapshot:
-          type: object
-          additionalProperties: {}
-        handledAt:
-          type: string
-          format: date-time
-        id:
-          type: integer
-          format: int64
-        moderationDecisionId:
-          type: integer
-          format: int64
-        reason:
-          type: string
-        reporterId:
-          type: integer
-          format: int64
-        status:
-          type: string
-          enum:
-          - PENDING
-          - DISMISSED
-          - PUNISHED
-        targetId:
-          type: integer
-          format: int64
-        targetOwnerId:
-          type: integer
-          format: int64
-        targetType:
-          type: string
-          enum:
-          - POST
-          - REPLY
-          - TASK
-          - USER
-          - MESSAGE
     ConversationView:
       type: object
       properties:
@@ -5091,11 +5210,11 @@ components:
       type: object
       properties:
         dispute:
-          $ref: "#/components/schemas/TaskDispute"
+          $ref: "#/components/schemas/TaskDisputeView"
         history:
           type: array
           items:
-            $ref: "#/components/schemas/TaskHistory"
+            $ref: "#/components/schemas/TaskHistoryView"
         images:
           type: array
           items:
@@ -5133,10 +5252,62 @@ components:
       properties:
         code:
           type: string
-        details:
+          enum:
+          - INVALID_REQUEST
+          - VALIDATION_FAILED
+          - AUTHENTICATION_REQUIRED
+          - INVALID_CREDENTIALS
+          - LOGIN_RATE_LIMITED
+          - ACCESS_DENIED
+          - CSRF_VALIDATION_FAILED
+          - AUTH_SERVICE_UNAVAILABLE
+          - RESOURCE_NOT_FOUND
+          - METHOD_NOT_ALLOWED
+          - NOT_ACCEPTABLE
+          - REQUEST_TOO_LARGE
+          - UNSUPPORTED_MEDIA_TYPE
+          - RESOURCE_CONFLICT
+          - INTERNAL_ERROR
+          - ALREADY_APPLIED
+          - ALREADY_CHECKED_IN_TODAY
+          - APPLICATION_NOT_FOUND
+          - COMPLETION_PROOF_REQUIRED
+          - CONTENT_BLOCKED
+          - CONVERSATION_BLOCKED
+          - CONVERSATION_NOT_FOUND
+          - CONVERSATION_NOT_REPLYABLE
+          - DISPUTE_ALREADY_EXISTS
+          - DUPLICATE_REVIEW
+          - EMAIL_ALREADY_EXISTS
+          - EMAIL_CODE_DAILY_LIMIT_REACHED
+          - EMAIL_CODE_EXPIRED
+          - EMAIL_CODE_RATE_LIMITED
+          - EMAIL_SEND_FAILED
+          - FILE_NOT_FOUND
+          - FILE_SAVE_FAILED
+          - INSUFFICIENT_POINTS
+          - INVALID_ATTACHMENT
+          - INVALID_EMAIL_CODE
+          - NOTIFICATION_NOT_FOUND
+          - POST_NOT_FOUND
+          - REPLY_NOT_FOUND
+          - REPORT_NOT_FOUND
+          - STUDENT_NUMBER_ALREADY_VERIFIED
+          - TASK_ALREADY_ACCEPTED
+          - TASK_DEADLINE_EXPIRED
+          - TASK_NOT_FOUND
+          - TASK_STATE_CONFLICT
+          - USER_NOT_FOUND
+          - VERIFICATION_CANCELLATION_NOT_ALLOWED
+          - VERIFICATION_NOT_FOUND
+          - VERIFICATION_NOT_PENDING
+          - VERIFICATION_REQUIRED
+          - VERIFICATION_SAVE_FAILED
+          - VERIFICATION_SUBMISSION_NOT_ALLOWED
+        errors:
           type: array
           items:
-            type: string
+            $ref: "#/components/schemas/ValidationError"
         message:
           type: string
         meta:
@@ -5306,7 +5477,16 @@ components:
           format: int64
         verified:
           type: boolean
-    Message:
+    MessagePage:
+      type: object
+      properties:
+        hasMore:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageView"
+    MessageView:
       type: object
       properties:
         content:
@@ -5341,16 +5521,7 @@ components:
           enum:
           - TEXT
           - IMAGE
-    MessagePage:
-      type: object
-      properties:
-        hasMore:
-          type: boolean
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Message"
-    ModerationDecision:
+    ModerationDecisionView:
       type: object
       properties:
         accountDisabled:
@@ -5449,7 +5620,7 @@ components:
       type: object
       properties:
         application:
-          $ref: "#/components/schemas/TaskApplication"
+          $ref: "#/components/schemas/TaskApplicationView"
         task:
           $ref: "#/components/schemas/TaskView"
     NotificationQuery:
@@ -5537,22 +5708,6 @@ components:
         total:
           type: integer
           format: int64
-    PagedResultContentReport:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ContentReport"
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        total:
-          type: integer
-          format: int64
     PagedResultConversationView:
       type: object
       properties:
@@ -5608,6 +5763,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/NotificationView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultPointTransactionView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PointTransactionView"
         page:
           type: integer
           format: int32
@@ -5681,13 +5852,13 @@ components:
         total:
           type: integer
           format: int64
-    PagedResultReviewTicket:
+    PagedResultReportView:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/ReviewTicket"
+            $ref: "#/components/schemas/ReportView"
         page:
           type: integer
           format: int32
@@ -5697,13 +5868,45 @@ components:
         total:
           type: integer
           format: int64
-    PagedResultTaskDispute:
+    PagedResultReviewTicketView:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/TaskDispute"
+            $ref: "#/components/schemas/ReviewTicketView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultTaskDisputeView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskDisputeView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultTaskView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskView"
         page:
           type: integer
           format: int32
@@ -5729,7 +5932,7 @@ components:
         total:
           type: integer
           format: int64
-    PointAccount:
+    PointAccountView:
       type: object
       properties:
         balance:
@@ -5741,7 +5944,7 @@ components:
         userId:
           type: integer
           format: int64
-    PointTransaction:
+    PointTransactionView:
       type: object
       properties:
         balanceAfter:
@@ -5770,6 +5973,8 @@ components:
         paymentOrderId:
           type: integer
           format: int64
+        remark:
+          type: string
         type:
           type: string
           enum:
@@ -5798,7 +6003,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReplyView"
-    PostInteraction:
+    PostInteractionView:
       type: object
       properties:
         createdAt:
@@ -6019,6 +6224,47 @@ components:
           - PUBLISHED
           - HIDDEN
           - DELETED
+    ReportDecisionView:
+      type: object
+      properties:
+        accountDisabled:
+          type: boolean
+        action:
+          type: string
+          enum:
+          - DISMISSED
+          - PUNISHED
+        creditDeducted:
+          type: integer
+          format: int32
+        decisionNote:
+          type: string
+        handledAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        severity:
+          type: string
+          enum:
+          - MINOR
+          - MODERATE
+          - SEVERE
+        targetId:
+          type: integer
+          format: int64
+        targetType:
+          type: string
+          enum:
+          - POST
+          - REPLY
+          - TASK
+          - USER
+          - MESSAGE
+        targetUserId:
+          type: integer
+          format: int64
     ReportGroup:
       type: object
       properties:
@@ -6032,6 +6278,56 @@ components:
           type: integer
           format: int64
         targetId:
+          type: integer
+          format: int64
+        targetType:
+          type: string
+          enum:
+          - POST
+          - REPLY
+          - TASK
+          - USER
+          - MESSAGE
+    ReportView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        description:
+          type: string
+        evidenceFileIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        evidenceSnapshot:
+          type: object
+          additionalProperties: {}
+        handledAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        moderationDecisionId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        reporterId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PENDING
+          - DISMISSED
+          - PUNISHED
+        targetId:
+          type: integer
+          format: int64
+        targetOwnerId:
           type: integer
           format: int64
         targetType:
@@ -6092,44 +6388,12 @@ components:
       required:
       - action
     ResponseMeta:
-      type: object
       properties:
         requestId:
           type: string
         timestamp:
           type: string
           format: date-time
-    Review:
-      type: object
-      properties:
-        comment:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        fulfillmentId:
-          type: integer
-          format: int64
-        id:
-          type: integer
-          format: int64
-        rating:
-          type: integer
-          format: int32
-        revieweeId:
-          type: integer
-          format: int64
-        revieweeRole:
-          type: string
-          enum:
-          - REQUESTER
-          - PROVIDER
-        reviewerId:
-          type: integer
-          format: int64
-        taskId:
-          type: integer
-          format: int64
     ReviewReason:
       type: object
       properties:
@@ -6157,7 +6421,7 @@ components:
         requesterPositiveRate:
           type: number
           format: double
-    ReviewTicket:
+    ReviewTicketView:
       type: object
       properties:
         authorId:
@@ -6203,6 +6467,37 @@ components:
           type: object
           additionalProperties:
             type: string
+    ReviewView:
+      type: object
+      properties:
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        fulfillmentId:
+          type: integer
+          format: int64
+        id:
+          type: integer
+          format: int64
+        rating:
+          type: integer
+          format: int32
+        revieweeId:
+          type: integer
+          format: int64
+        revieweeRole:
+          type: string
+          enum:
+          - REQUESTER
+          - PROVIDER
+        reviewerId:
+          type: integer
+          format: int64
+        taskId:
+          type: integer
+          format: int64
     SaveTaskDraftRequest:
       type: object
       properties:
@@ -6295,14 +6590,6 @@ components:
           - IMAGE
       required:
       - type
-    SseEmitter:
-      type: object
-      properties:
-        timeout:
-          type:
-          - integer
-          - "null"
-          format: int64
     SubmitCompletionRequest:
       type: object
       properties:
@@ -6313,33 +6600,6 @@ components:
           pattern: "(?s).*\\P{javaWhitespace}.*"
       required:
       - description
-    TaskApplication:
-      type: object
-      properties:
-        applicantId:
-          type: integer
-          format: int64
-        createdAt:
-          type: string
-          format: date-time
-        handledAt:
-          type: string
-          format: date-time
-        id:
-          type: integer
-          format: int64
-        message:
-          type: string
-        status:
-          type: string
-          enum:
-          - PENDING
-          - ACCEPTED
-          - REJECTED
-          - WITHDRAWN
-        taskId:
-          type: integer
-          format: int64
     TaskApplicationCandidateView:
       type: object
       properties:
@@ -6380,19 +6640,42 @@ components:
           - WITHDRAWN
         verified:
           type: boolean
+    TaskApplicationView:
+      type: object
+      properties:
+        applicantId:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        handledAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        message:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - REJECTED
+          - WITHDRAWN
+        taskId:
+          type: integer
+          format: int64
     TaskDetailView:
       type: object
       properties:
-        applications:
-          type: array
-          items:
-            $ref: "#/components/schemas/TaskApplication"
         attachments:
           type: array
           items:
             $ref: "#/components/schemas/FileView"
         completionProof:
-          $ref: "#/components/schemas/CompletionProof"
+          $ref: "#/components/schemas/CompletionProofView"
         fulfillments:
           type: array
           items:
@@ -6400,11 +6683,11 @@ components:
         history:
           type: array
           items:
-            $ref: "#/components/schemas/TaskHistory"
+            $ref: "#/components/schemas/TaskHistoryView"
         reviews:
           type: array
           items:
-            $ref: "#/components/schemas/Review"
+            $ref: "#/components/schemas/ReviewView"
         selectedFulfillmentId:
           type: integer
           format: int64
@@ -6414,7 +6697,7 @@ components:
             $ref: "#/components/schemas/CompletionSubmissionView"
         task:
           $ref: "#/components/schemas/TaskView"
-    TaskDispute:
+    TaskDisputeView:
       type: object
       properties:
         createdAt:
@@ -6459,7 +6742,7 @@ components:
         taskId:
           type: integer
           format: int64
-    TaskFulfillment:
+    TaskFulfillmentView:
       type: object
       properties:
         acceptedAt:
@@ -6502,7 +6785,7 @@ components:
           format: date-time
         withdrawReason:
           type: string
-    TaskHistory:
+    TaskHistoryView:
       type: object
       properties:
         createdAt:
@@ -6545,7 +6828,7 @@ components:
           type:
           - string
           - "null"
-          maxLength: 300
+          maxLength: 500
         operatorId:
           type: integer
           format: int64
@@ -6556,22 +6839,6 @@ components:
           type: string
       required:
       - eventType
-    TaskPageView:
-      type: object
-      properties:
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        tasks:
-          type: array
-          items:
-            $ref: "#/components/schemas/TaskView"
-        total:
-          type: integer
-          format: int64
     TaskReasonRequest:
       type: object
       properties:
@@ -6579,6 +6846,8 @@ components:
           type: string
           maxLength: 300
           minLength: 0
+      required:
+      - reason
     TaskView:
       type: object
       properties:
@@ -6814,7 +7083,7 @@ components:
           minItems: 0
       required:
       - nickname
-    UserBlock:
+    UserBlockView:
       type: object
       properties:
         blockedId:
@@ -6925,6 +7194,12 @@ components:
           enum:
           - USER
           - ADMIN
+    ValidationError:
+      properties:
+        field:
+          type: string
+        message:
+          type: string
     VerificationCancelledView:
       type: object
       properties:
@@ -6961,7 +7236,6 @@ components:
         status:
           type: string
           enum:
-          - UNVERIFIED
           - PENDING
           - VERIFIED
           - REJECTED
@@ -6985,7 +7259,6 @@ components:
         status:
           type: string
           enum:
-          - UNVERIFIED
           - PENDING
           - VERIFIED
           - REJECTED
@@ -6998,13 +7271,9 @@ components:
         id:
           type: integer
           format: int64
-        reviewedAt:
-          type: string
-          format: date-time
         status:
           type: string
           enum:
-          - UNVERIFIED
           - PENDING
           - VERIFIED
           - REJECTED

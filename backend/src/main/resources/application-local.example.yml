@@ -6,6 +6,8 @@ spring:
 jwt:
   secret: "" # 使用 openssl rand -hex 32 生成后填写。
 campusbridge:
+  session:
+    cookie-secure: false # 本地 HTTP 联调。
   identity:
     # 与 reseed_demo_data.sql 中的虚构实名材料配套。真实数据使用独立随机密钥。
     secret: campusbridge-demo-identity-key-for-fixtures-only

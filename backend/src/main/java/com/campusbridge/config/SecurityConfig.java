@@ -2,6 +2,7 @@ package com.campusbridge.config;
 
 import com.campusbridge.core.account.enums.UserRole;
 
+import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.ErrorResponse;
 import com.campusbridge.core.account.security.JwtUserAuthenticationConverter;
@@ -19,7 +20,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.csrf.CsrfException;
@@ -121,7 +121,8 @@ public class SecurityConfig {
     @Bean
     public AuthenticationEntryPoint unauthorizedEntryPoint() {
         return (request, response, exception) -> {
-            ErrorCode code = exception instanceof AuthenticationServiceException
+            ErrorCode code = exception.getCause() instanceof BusinessException failure
+                    && failure.getErrorCode() == ErrorCode.AUTH_SERVICE_UNAVAILABLE
                     ? ErrorCode.AUTH_SERVICE_UNAVAILABLE : ErrorCode.AUTHENTICATION_REQUIRED;
             writeError(response, code);
         };

@@ -4,6 +4,7 @@ import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
+import com.campusbridge.core.task.entity.TaskDispute;
 import com.campusbridge.core.task.entity.TaskFulfillment;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.service.DisputeService;
@@ -84,9 +85,13 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void participantsCanSubmitEvidenceButOnlyAdministratorsMayClaimTheDispute() throws Exception {
+        var dispute = new TaskDispute();
+        dispute.setId(10L);
+        dispute.setTaskId(25L);
+        when(disputes.open(51, 25, "未完成交付", List.of())).thenReturn(dispute);
         mvc.perform(post("/api/v1/tasks/25/disputes").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"未完成交付\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(10));
         verify(disputes).open(51, 25, "未完成交付", List.of());
         mvc.perform(post("/api/v1/disputes/10/evidence").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"补充情况\"}"))

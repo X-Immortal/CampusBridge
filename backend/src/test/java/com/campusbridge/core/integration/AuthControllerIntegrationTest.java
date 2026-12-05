@@ -5,6 +5,8 @@ import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.service.AuthService;
+import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import org.junit.jupiter.api.Test;
@@ -96,6 +98,28 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
                 .andExpect(jsonPath("$.message").value("请登录后再操作"));
     }
+    @Test
+    void frameworkErrorsUseSharedEnvelopeAndTraceHeader() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/nonexistent").header("X-Trace-Id", "missing-route"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"))
+                .andExpect(jsonPath("$.meta.requestId").value("missing-route"));
+        mockMvc.perform(get("/api/v1/auth/login"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+    }
+
+    @Test
+    void sessionStoreUnavailabilityDuringBearerAuthenticationReturns503() throws Exception {
+        stubUser("USER", 1);
+        when(refreshSessions.active(100L, SESSION))
+                .thenThrow(new BusinessException(ErrorCode.AUTH_SERVICE_UNAVAILABLE));
+        mockMvc.perform(get("/api/v1/users/me")
+                        .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AUTH_SERVICE_UNAVAILABLE"));
+    }
+
     @Test
     void refreshTokenCannotAuthenticateProtectedRequest() throws Exception {
         mockMvc.perform(put("/api/v1/account/password")

@@ -8,8 +8,9 @@ import com.campusbridge.core.common.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
-import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.stereotype.Component;
@@ -37,7 +38,7 @@ public class JwtUserAuthenticationConverter implements Converter<Jwt, AbstractAu
         try {
             return sessions.active(userId, sid);
         } catch (BusinessException ex) {
-            throw new AuthenticationServiceException(ex.getMessage(), ex);
+            throw new OAuth2AuthenticationException(new OAuth2Error("temporarily_unavailable"), ex);
         }
     }
 }
