@@ -25,6 +25,7 @@ import com.campusbridge.core.common.spi.RelatedType;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -110,7 +111,15 @@ public class AuthServiceImpl implements AuthService {
         }
         requireEnabled(user);
         throttle.succeeded(key);
-        return session(user, sessions.open(user.getId(), previousCookie));
+        var credential = sessions.open(user.getId(), previousCookie);
+        User current = users.selectById(user.getId());
+        // A password change may have revoked existing sessions while BCrypt was running.
+        if (!enabled(current) || !Objects.equals(user.getPasswordHash(), current.getPasswordHash())) {
+            sessions.logout(credential.cookie());
+            requireEnabled(current);
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+        }
+        return session(current, credential);
     }
 
     @Override

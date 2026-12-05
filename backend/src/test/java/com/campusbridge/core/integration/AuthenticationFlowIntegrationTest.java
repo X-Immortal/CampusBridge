@@ -20,13 +20,18 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,11 +41,13 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -48,6 +55,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -69,7 +78,8 @@ class AuthenticationFlowIntegrationTest {
     @Autowired private ObjectMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EmailCodes codes;
-    @Autowired private RefreshSessions sessions;
+    @MockitoSpyBean private RefreshSessions sessions;
+    @MockitoSpyBean private PasswordEncoder passwords;
     @Autowired private LoginThrottle throttle;
     @Autowired private AccountAdminService accounts;
     @MockitoBean private EmailSender sender;
@@ -241,6 +251,49 @@ class AuthenticationFlowIntegrationTest {
         throttle.checkAccount(Long.toString(owner));
         assertThat(sessions.active(owner, first.credential().sid())).isFalse();
         assertThatThrownBy(() -> auth.login(replacement, "nextPassword2")).isInstanceOf(BusinessException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void loginInProgressCannotOutlivePasswordResetOrAccountDisable(boolean resetPassword) throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long owner = register(email);
+        String code = resetPassword ? captureCode(CodePurpose.RESET_PASSWORD, 0, email) : null;
+        var verifiedPassword = new CountDownLatch(1);
+        var continueLogin = new CountDownLatch(1);
+        var opened = new AtomicReference<RefreshSessions.Credential>();
+        doAnswer(call -> {
+            boolean matched = (boolean) call.callRealMethod();
+            verifiedPassword.countDown();
+            if (!continueLogin.await(8, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting for the account update");
+            }
+            return matched;
+        }).when(passwords).matches(eq("passwordTest1"), anyString());
+        doAnswer(call -> {
+            var credential = (RefreshSessions.Credential) call.callRealMethod();
+            opened.set(credential);
+            return credential;
+        }).when(sessions).open(eq(owner), isNull());
+
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            var login = pool.submit(() -> auth.login(email, "passwordTest1"));
+            assertThat(verifiedPassword.await(8, TimeUnit.SECONDS)).isTrue();
+            if (resetPassword) {
+                auth.resetPassword(email, code, "replacement9");
+            } else {
+                accounts.disable(owner);
+            }
+            continueLogin.countDown();
+            assertThatThrownBy(() -> login.get(8, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
+                    .hasCauseInstanceOf(BusinessException.class);
+            assertThat(opened.get()).isNotNull();
+            assertThat(sessions.active(owner, opened.get().sid())).isFalse();
+        } finally {
+            continueLogin.countDown();
+            pool.shutdownNow();
+        }
     }
 
     @Test
