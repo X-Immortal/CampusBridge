@@ -4,6 +4,7 @@
 
 | 报告 | 范围 |
 | --- | --- |
+| [1.0 后端重构验收](backend-v2-2026-12-05.md) | 全量 MySQL、Redis 验收、HTTP 抽查、接口导出与提交清单 |
 | [1.0 后端业务分包与分层验证](backend-module-packages-2026-12-04.md) | 业务包归属、Controller 与数据写入职责调整、MySQL 验证及尚存依赖 |
 | [本地文件存储实施与验证](local-file-storage-gap.md) | 本地文件模块、五类业务图片接入及实际验证结果 |
 | [后端评审](backend-review-2026-11-07.md) | 1.0 后端问题、修复及验证记录 |
