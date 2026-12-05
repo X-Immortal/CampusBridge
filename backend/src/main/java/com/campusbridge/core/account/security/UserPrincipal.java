@@ -17,13 +17,19 @@ public class UserPrincipal implements UserDetails, CredentialsContainer {
 
     private final Long userId;
     private final String username;
+    private final String sid;
     private final UserRole role;
     private final boolean enabled;
     private String password;
 
     public UserPrincipal(User user) {
+        this(user, null);
+    }
+
+    public UserPrincipal(User user, String sid) {
+        this.sid = sid;
         userId = user.getId();
-        username = user.getUsername() == null ? String.valueOf(userId) : user.getUsername();
+        username = String.valueOf(userId);
         role = user.getRole();
         enabled = Integer.valueOf(1).equals(user.getEnabled());
         password = user.getPasswordHash();
