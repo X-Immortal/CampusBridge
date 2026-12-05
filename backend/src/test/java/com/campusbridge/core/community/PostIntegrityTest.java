@@ -14,9 +14,9 @@ import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
-import com.campusbridge.core.notification.service.NotificationService;
+import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl;
-import com.campusbridge.core.moderation.service.impl.ContentModerationServiceImpl;
+import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.community.service.impl.InteractionServiceImpl;
 import com.campusbridge.core.community.service.impl.PostServiceImpl;
 import com.campusbridge.core.community.service.impl.ReplyServiceImpl;
@@ -56,15 +56,17 @@ class PostIntegrityTest {
         files = mock(FileService.class);
         postFiles = mock(PostFileMapper.class);
         service = new PostServiceImpl(
-                posts, replies, interactions, files, postFiles, new ContentModerationServiceImpl());
+                posts, replies, interactions, files, postFiles, new ContentChecker(),
+                mock(ApplicationEventPublisher.class));
         replyService = new ReplyServiceImpl(replies, posts,
-                new ReplyNotificationServiceImpl(mock(NotificationService.class)));
-        interactionService = new InteractionServiceImpl(interactions, posts, replies);
+                new ReplyNotificationServiceImpl(mock(ApplicationEventPublisher.class)), new ContentChecker());
+        interactionService = new InteractionServiceImpl(interactions, posts, replies,
+                mock(ApplicationEventPublisher.class));
     }
 
     @Test
     void editingCannotBypassPublishModeration() {
-        when(posts.selectById(10L)).thenReturn(post(PostStatus.PUBLISHED));
+        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
         UpdatePostRequest request = new UpdatePostRequest("Updated title", "Updated content", null);
         request.setContent("代考");
         assertThatThrownBy(() -> service.updatePost(1L, 10L, request)).isInstanceOf(BusinessException.class);
@@ -73,7 +75,7 @@ class PostIntegrityTest {
 
     @Test
     void authorCannotPublishModeratedPostOrSetReportStatus() {
-        when(posts.selectById(10L)).thenReturn(post(PostStatus.HIDDEN), post(PostStatus.PUBLISHED));
+        when(posts.lock(10L)).thenReturn(post(PostStatus.HIDDEN), post(PostStatus.PUBLISHED));
         UpdatePostRequest request = new UpdatePostRequest("Updated title", "Updated content", null);
         request.setStatus(PostStatus.PUBLISHED);
         assertThatThrownBy(() -> service.updatePost(1L, 10L, request)).isInstanceOf(BusinessException.class);
@@ -131,7 +133,7 @@ class PostIntegrityTest {
 
     @Test
     void replyUsesAtomicCountAndRejectsClosedPosts() {
-        when(posts.selectById(10L)).thenReturn(post(PostStatus.PUBLISHED), post(PostStatus.CLOSED));
+        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED), post(PostStatus.CLOSED));
         when(replies.insert(any(Reply.class))).thenReturn(1);
         when(posts.incrementReplyCount(10L)).thenReturn(1);
         CreateReplyRequest request = new CreateReplyRequest();
@@ -144,11 +146,12 @@ class PostIntegrityTest {
 
     @Test
     void acceptingReplyDoesNotInsertUnsupportedInteractionType() {
-        when(posts.selectById(10L)).thenReturn(post(PostStatus.PUBLISHED));
+        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
         Reply reply = new Reply();
         reply.setId(20L);
         reply.setPostId(10L);
         reply.setStatus(ReplyStatus.PUBLISHED);
+        reply.setAuthorId(2L);
         when(replies.selectById(20L)).thenReturn(reply);
         when(posts.updateAcceptedReply(10L, 20L)).thenReturn(1);
 

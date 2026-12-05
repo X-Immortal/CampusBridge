@@ -10,6 +10,8 @@ import com.campusbridge.core.community.enums.PostInteractionType;
 import com.campusbridge.core.community.enums.PostStatus;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -17,6 +19,22 @@ import java.util.List;
 public interface PostMapper extends BaseMapper<Post> {
 
     PostView selectDetailById(Long id);
+
+    @Select("SELECT * FROM posts WHERE id=#{id} FOR UPDATE")
+    Post lock(long id);
+
+    @Select("SELECT EXISTS(SELECT 1 FROM users WHERE id=#{id} AND enabled=1 AND role='ADMIN')")
+    boolean isAdmin(long id);
+
+    @Update("UPDATE posts SET status=#{next} WHERE id=#{id} AND status=#{expected}")
+    int transition(long id, PostStatus expected, PostStatus next);
+
+    @Update("""
+            UPDATE posts SET reply_count=GREATEST(0,reply_count-1),
+              accepted_reply_id=CASE WHEN accepted_reply_id=#{replyId} THEN NULL ELSE accepted_reply_id END
+            WHERE id=#{id}
+            """)
+    int hideReply(long id, long replyId);
 
     Page<PostView> selectWithFilters(
             Page<PostView> page,

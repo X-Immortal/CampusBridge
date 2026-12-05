@@ -7,6 +7,9 @@ import com.campusbridge.core.community.enums.InteractionTargetType;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.event.NotificationRequested;
+import com.campusbridge.core.common.spi.RelatedType;
+import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.community.dto.request.CreatePostInteractionRequest;
 import com.campusbridge.core.community.dto.view.AcceptedReplyView;
 import com.campusbridge.core.community.entity.Post;
@@ -33,6 +36,7 @@ public class InteractionServiceImpl implements InteractionService {
     private final PostInteractionMapper interactionMapper;
     private final PostMapper postMapper;
     private final ReplyMapper replyMapper;
+    private final ApplicationEventPublisher events;
 
     @Override
     public PostInteraction createInteraction(
@@ -105,11 +109,15 @@ public class InteractionServiceImpl implements InteractionService {
                     "Failed to accept reply");
         }
 
+        if (!userId.equals(reply.getAuthorId()) && !replyId.equals(post.getAcceptedReplyId())) {
+            events.publishEvent(new NotificationRequested(reply.getAuthorId(), "REPLY_ACCEPTED",
+                    "回复已被采纳", post.getTitle(), RelatedType.POST, postId));
+        }
         return new AcceptedReplyView(postId, replyId);
     }
 
     private Post requirePostExists(Long postId) {
-        Post post = postMapper.selectById(postId);
+        Post post = postMapper.lock(postId);
         if (post == null || (post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED)) {
             throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
         }

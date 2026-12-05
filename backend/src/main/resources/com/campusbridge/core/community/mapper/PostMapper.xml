@@ -21,6 +21,7 @@
       FROM replies r
       WHERE r.post_id = p.id
         AND r.author_id = #{userId}
+        AND r.status = 'PUBLISHED'
     )
   </sql>
 
@@ -54,6 +55,7 @@
       FROM replies r2
       WHERE r2.post_id = p.id
         AND r2.author_id = #{userId}
+        AND r2.status = 'PUBLISHED'
     ) DESC, p.id DESC
   </select>
 

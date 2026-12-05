@@ -19,7 +19,11 @@ import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
-import com.campusbridge.core.moderation.service.ContentModerationService;
+import com.campusbridge.core.common.contentcheck.ContentChecker;
+import com.campusbridge.core.common.event.ContentReviewRequested;
+import com.campusbridge.core.common.event.ContentReviewWithdrawn;
+import com.campusbridge.core.common.spi.ContentTarget;
+import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.file.dto.FileContent;
 import com.campusbridge.core.file.enums.FilePurpose;
@@ -50,7 +54,8 @@ public class PostServiceImpl implements PostService {
     private final PostInteractionMapper postInteractionMapper;
     private final FileService fileService;
     private final PostFileMapper postFileMapper;
-    private final ContentModerationService contentModerationService;
+    private final ContentChecker checker;
+    private final ApplicationEventPublisher events;
 
     @Override
     public PostView createPost(Long userId, CreatePostRequest request) {
@@ -62,7 +67,7 @@ public class PostServiceImpl implements PostService {
         if (files.size() > MAX_ATTACHMENT_COUNT) {
             throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "最多提交 9 张图片");
         }
-        contentModerationService.assertPostPublishAllowed(userId, request);
+        var check = check(request.getTitle(), request.getContent());
 
         LocalDateTime now = LocalDateTime.now();
         Post post = new Post();
@@ -70,7 +75,8 @@ public class PostServiceImpl implements PostService {
         post.setCategory(request.getCategory());
         post.setTitle(request.getTitle());
         post.setContent(request.getContent());
-        post.setStatus(PostStatus.PUBLISHED);
+        post.setStatus(check.verdict() == ContentChecker.Verdict.REVIEW
+                ? PostStatus.PENDING_REVIEW : PostStatus.PUBLISHED);
         post.setReplyCount(0);
         post.setLikeCount(0);
         post.setMarkCount(0);
@@ -87,6 +93,7 @@ public class PostServiceImpl implements PostService {
                 throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to save post image reference");
             }
         }
+        requestReview(post, check);
         return PostView.from(post);
     }
 
@@ -142,12 +149,20 @@ public class PostServiceImpl implements PostService {
 
     @Override
     public PostDetailView getPostDetail(Long postId, Long currentUserId) {
-        PostView post = postMapper.selectDetailById(postId);
-        if (post == null || post.getStatus() == PostStatus.DELETED) {
-            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
+        return detail(postId, currentUserId, false);
+    }
+
+    @Override
+    public PostDetailView getAdminDetail(Long postId, Long adminId) {
+        if (adminId == null || !postMapper.isAdmin(adminId)) {
+            throw new BusinessException(ErrorCode.POST_002_PERMISSION_DENIED);
         }
-        if ((post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED)
-                && !post.getAuthorId().equals(currentUserId)) {
+        return detail(postId, adminId, true);
+    }
+
+    private PostDetailView detail(Long postId, Long currentUserId, boolean archive) {
+        PostView post = postMapper.selectDetailById(postId);
+        if (post == null || !readable(post.getStatus(), post.getAuthorId(), currentUserId, archive)) {
             throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
         }
         List<ReplyView> replies = replyMapper.selectByPostId(postId, 0, 50);
@@ -169,49 +184,51 @@ public class PostServiceImpl implements PostService {
 
     @Override
     public PostView updatePost(Long userId, Long postId, UpdatePostRequest request) {
-        Post post = requirePostExists(postId);
-        if (!userId.equals(post.getAuthorId())) {
-            throw new BusinessException(ErrorCode.POST_002_PERMISSION_DENIED);
-        }
-
+        Post post = ownPost(userId, postId);
         PostStatus expectedStatus = post.getStatus();
+        if (expectedStatus != PostStatus.PUBLISHED && expectedStatus != PostStatus.CLOSED
+                && expectedStatus != PostStatus.REJECTED) {
+            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "当前状态不能编辑帖子");
+        }
+        PostStatus next = request.getStatus();
+        if (next != null && (expectedStatus == PostStatus.REJECTED
+                || (next != PostStatus.PUBLISHED && next != PostStatus.CLOSED))) {
+            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "无效的帖子状态请求");
+        }
+        var check = check(request.getTitle(), request.getContent());
+        if (check.verdict() == ContentChecker.Verdict.REVIEW) {
+            next = PostStatus.PENDING_REVIEW;
+        } else if (next == null) {
+            next = expectedStatus == PostStatus.REJECTED ? PostStatus.PUBLISHED : expectedStatus;
+        }
         post.setTitle(request.getTitle());
         post.setContent(request.getContent());
-        if (request.getStatus() != null) {
-            boolean editableStatus = expectedStatus == PostStatus.DRAFT
-                    || expectedStatus == PostStatus.PUBLISHED || expectedStatus == PostStatus.CLOSED;
-            boolean publishOrClose = request.getStatus() == PostStatus.PUBLISHED
-                    || request.getStatus() == PostStatus.CLOSED;
-            if (!editableStatus || !publishOrClose) {
-                throw new BusinessException(ErrorCode.POST_002_PERMISSION_DENIED,
-                        "Only an available post or draft can be published or closed by its author");
-            }
-            post.setStatus(request.getStatus());
-        }
-        contentModerationService.assertPostUpdateAllowed(userId, request);
+        post.setStatus(next);
         post.setUpdatedAt(LocalDateTime.now());
 
         if (postMapper.updateContent(post, expectedStatus) != 1) {
             throw new BusinessException(ErrorCode.COMMON_003_CONFLICT,
                     "Post status changed before update");
         }
+        requestReview(post, check);
         return postMapper.selectDetailById(postId);
     }
 
     @Override
     public void deletePost(Long userId, Long postId) {
-        Post post = requirePostExists(postId);
-        if (!userId.equals(post.getAuthorId())) {
-            throw new BusinessException(ErrorCode.POST_002_PERMISSION_DENIED);
+        Post post = ownPost(userId, postId);
+        if (postMapper.markDeletedById(postId) != 1) {
+            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
         }
-        postMapper.markDeletedById(postId);
+        if (post.getStatus() == PostStatus.PENDING_REVIEW) {
+            events.publishEvent(new ContentReviewWithdrawn(ContentTarget.POST, postId, userId));
+        }
     }
 
     @Override
     public FileContent readImage(Long postId, Long fileId, Long currentUserId) {
-        Post post = requirePostExists(postId);
-        if (post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED
-                && !post.getAuthorId().equals(currentUserId)) {
+        Post post = postMapper.selectById(postId);
+        if (post == null || !readable(post.getStatus(), post.getAuthorId(), currentUserId, true)) {
             throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
         }
         if (!postFileMapper.selectFileIds(postId).contains(fileId)) {
@@ -224,11 +241,40 @@ public class PostServiceImpl implements PostService {
         return "/api/v1/posts/" + postId + "/images/" + fileId;
     }
 
-    private Post requirePostExists(Long postId) {
-        Post post = postMapper.selectById(postId);
+    private boolean readable(PostStatus status, long author, Long viewer, boolean archive) {
+        if (status == PostStatus.PUBLISHED || status == PostStatus.CLOSED) {
+            return true;
+        }
+        if (viewer == null || (status == PostStatus.DELETED && !archive)) {
+            return false;
+        }
+        return (viewer == author && status != PostStatus.DELETED) || postMapper.isAdmin(viewer);
+    }
+
+    private Post ownPost(long userId, long postId) {
+        Post post = postMapper.lock(postId);
         if (post == null || post.getStatus() == PostStatus.DELETED) {
             throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
         }
+        if (post.getAuthorId() != userId) {
+            throw new BusinessException(ErrorCode.POST_002_PERMISSION_DENIED);
+        }
         return post;
+    }
+
+    private ContentChecker.Result check(String title, String content) {
+        var result = checker.check(ContentChecker.Mode.MODERATED, title, content);
+        if (result.verdict() == ContentChecker.Verdict.REJECT) {
+            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED, result.reason());
+        }
+        return result;
+    }
+
+    private void requestReview(Post post, ContentChecker.Result check) {
+        if (check.verdict() == ContentChecker.Verdict.REVIEW) {
+            events.publishEvent(new ContentReviewRequested(ContentTarget.POST, post.getId(), post.getAuthorId(),
+                    Map.of("title", post.getTitle(), "content", post.getContent()),
+                    postFileMapper.selectFileIds(post.getId()), check.reason()));
+        }
     }
 }

@@ -3,6 +3,7 @@ package com.campusbridge.core.community.service.impl;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
 import com.campusbridge.core.community.dto.view.ReplyView;
 import com.campusbridge.core.community.entity.Post;
@@ -25,10 +26,15 @@ public class ReplyServiceImpl implements ReplyService {
     private final ReplyMapper replyMapper;
     private final PostMapper postMapper;
     private final ReplyNotificationService notificationService;
+    private final ContentChecker checker;
 
     @Override
     public ReplyView createReply(Long userId, Long postId, CreateReplyRequest request) {
-        Post post = postMapper.selectById(postId);
+        var check = checker.check(ContentChecker.Mode.IMMEDIATE, request.getContent());
+        if (check.verdict() == ContentChecker.Verdict.REJECT) {
+            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED, check.reason());
+        }
+        Post post = postMapper.lock(postId);
         if (post == null || post.getStatus() != PostStatus.PUBLISHED) {
             throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
         }

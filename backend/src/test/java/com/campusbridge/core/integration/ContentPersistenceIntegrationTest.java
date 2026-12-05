@@ -27,7 +27,8 @@ import com.campusbridge.core.community.mapper.ReplyMapper;
 import com.campusbridge.core.report.mapper.ReportMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
-import com.campusbridge.core.notification.service.NotificationService;
+import org.springframework.context.ApplicationEventPublisher;
+import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl;
 import com.campusbridge.core.account.security.IdentityCipher;
 import com.campusbridge.core.account.dto.view.VerificationDetail;
@@ -158,7 +159,7 @@ class ContentPersistenceIntegrationTest {
     void publicQueriesExcludePrivatePostStates() {
         jdbc.update("INSERT INTO posts(id,author_id,category,title,content,status) "
                 + "VALUES(11,1,'INQUIRY_HELP','Hidden','Body','HIDDEN'),"
-                + "(12,1,'INQUIRY_HELP','Draft','Body','DRAFT')");
+                + "(12,1,'INQUIRY_HELP','Pending','Body','PENDING_REVIEW')");
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper mapper = session.getMapper(PostMapper.class);
             var page = mapper.selectWithFilters(new Page<>(1, 20), null, null, null);
@@ -174,13 +175,13 @@ class ContentPersistenceIntegrationTest {
         jdbc.update("INSERT INTO posts(id,author_id,category,title,content,status) "
                 + "VALUES(11,1,'INQUIRY_HELP','Parcel question','Body','PUBLISHED'),"
                 + "(12,1,'INQUIRY_HELP','Parcel delivery','Body','PUBLISHED'),"
-                + "(13,1,'INQUIRY_HELP','Parcel draft','Body','DRAFT'),"
+                + "(13,1,'INQUIRY_HELP','Parcel pending','Body','PENDING_REVIEW'),"
                 + "(14,1,'INQUIRY_HELP','Other question','Body','PUBLISHED')");
         jdbc.update("INSERT INTO replies(post_id,author_id,content,created_at) "
                 + "VALUES(11,2,'First reply','2026-01-01 10:00:00'),"
                 + "(11,2,'Second reply','2026-01-01 11:00:00'),"
                 + "(12,2,'Latest reply','2026-01-01 12:00:00'),"
-                + "(13,2,'Draft reply','2026-01-01 13:00:00')");
+                + "(13,2,'Pending reply','2026-01-01 13:00:00')");
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper mapper = session.getMapper(PostMapper.class);
             var posts = mapper.selectWithFilters(new Page<>(2, 1), PostCategory.INQUIRY_HELP,
@@ -256,7 +257,7 @@ class ContentPersistenceIntegrationTest {
         SqlSessionTemplate template = new SqlSessionTemplate(sessions);
         ReplyServiceImpl service = new ReplyServiceImpl(
                 template.getMapper(ReplyMapper.class), template.getMapper(PostMapper.class),
-                new ReplyNotificationServiceImpl(mock(NotificationService.class)));
+                new ReplyNotificationServiceImpl(mock(ApplicationEventPublisher.class)), new ContentChecker());
         TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -373,7 +374,8 @@ class ContentPersistenceIntegrationTest {
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper posts = session.getMapper(PostMapper.class);
             InteractionServiceImpl service = new InteractionServiceImpl(
-                    session.getMapper(PostInteractionMapper.class), posts, session.getMapper(ReplyMapper.class));
+                    session.getMapper(PostInteractionMapper.class), posts, session.getMapper(ReplyMapper.class),
+                    mock(ApplicationEventPublisher.class));
             service.acceptReply(1L, 10L, 20L);
             assertThat(jdbc.queryForObject("SELECT accepted_reply_id FROM posts WHERE id=10", Long.class))
                     .isEqualTo(20);

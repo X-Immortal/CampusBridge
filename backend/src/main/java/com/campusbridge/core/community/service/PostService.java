@@ -28,6 +28,8 @@ public interface PostService {
 
     PostDetailView getPostDetail(Long postId, Long currentUserId);
 
+    PostDetailView getAdminDetail(Long postId, Long adminId);
+
     PostView updatePost(Long userId, Long postId, UpdatePostRequest request);
 
     void deletePost(Long userId, Long postId);
