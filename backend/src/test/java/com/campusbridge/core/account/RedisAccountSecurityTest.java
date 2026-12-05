@@ -94,6 +94,6 @@ class RedisAccountSecurityTest {
             throttle.failed(account);
         }
         assertThatThrownBy(() -> throttle.failed(account)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> throttle.check("ip-" + account, account)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> throttle.checkAccount(account)).isInstanceOf(BusinessException.class);
     }
 }

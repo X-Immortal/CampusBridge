@@ -49,9 +49,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ApiResponse<LoginView> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
+    public ApiResponse<LoginView> login(@Valid @RequestBody LoginRequest body,
                                         HttpServletResponse response) {
-        return issued(auth.login(body.email(), body.password(), request.getRemoteAddr()), response);
+        return issued(auth.login(body.email(), body.password()), response);
     }
 
     @PostMapping("/refresh")

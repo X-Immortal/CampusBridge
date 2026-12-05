@@ -11,11 +11,14 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class LoginThrottle {
-    private static final DefaultRedisScript<Long> CHECK = new DefaultRedisScript<>("""
+    private static final DefaultRedisScript<Long> SOURCE_WINDOW = new DefaultRedisScript<>("""
             local n = redis.call('INCR', KEYS[1])
             if n == 1 then redis.call('EXPIRE', KEYS[1], 60) end
             if n > 120 then return math.max(1, redis.call('TTL', KEYS[1])) end
-            return math.max(0, redis.call('TTL', KEYS[2]))
+            return 0
+            """, Long.class);
+    private static final DefaultRedisScript<Long> ACCOUNT_COOLDOWN = new DefaultRedisScript<>("""
+            return math.ceil(math.max(0, redis.call('PTTL', KEYS[1])) / 1000)
             """, Long.class);
     private static final DefaultRedisScript<Long> FAILED = new DefaultRedisScript<>("""
             if redis.call('EXISTS', KEYS[2]) == 1 then return math.max(1, redis.call('TTL', KEYS[2])) end
@@ -30,8 +33,12 @@ public class LoginThrottle {
             """, Long.class);
     private final StringRedisTemplate redis;
 
-    public void check(String ip, String accountKey) {
-        enforce(redis.execute(CHECK, List.of("cb:login:ip:" + AccountDigest.sha256(ip), block(accountKey))));
+    public void checkIp(String ip) {
+        enforce(redis.execute(SOURCE_WINDOW, List.of("cb:login:ip:" + AccountDigest.sha256(ip))));
+    }
+
+    public void checkAccount(String accountKey) {
+        enforce(redis.execute(ACCOUNT_COOLDOWN, List.of(block(accountKey))));
     }
 
     public void failed(String accountKey) {

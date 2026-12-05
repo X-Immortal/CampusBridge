@@ -11,7 +11,7 @@ public interface AuthService {
 
     void sendCode(CodePurpose purpose, long actorId, String email, String ip);
     long register(RegisterRequest request);
-    Session login(String email, String password, String ip);
+    Session login(String email, String password);
     Session refresh(String rawCookie);
     void logout(String rawCookie);
     void changePassword(long userId, String currentSid, String oldPassword, String newPassword);

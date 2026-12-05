@@ -9,6 +9,7 @@ import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.account.channel.EmailCodes;
 import com.campusbridge.core.account.service.AccountAdminService;
 import com.campusbridge.core.account.session.RefreshSessions;
+import com.campusbridge.core.account.session.LoginThrottle;
 import com.campusbridge.core.common.spi.EmailSender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
@@ -34,6 +35,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,6 +43,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -57,6 +60,7 @@ class AuthenticationFlowIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EmailCodes codes;
     @Autowired private RefreshSessions sessions;
+    @Autowired private LoginThrottle throttle;
     @Autowired private AccountAdminService accounts;
     @MockitoBean private EmailSender sender;
 
@@ -111,22 +115,46 @@ class AuthenticationFlowIntegrationTest {
     }
 
     @Test
+    void sourceWindowRejectsTheNextRequestBeforeLoginBodyValidation() throws Exception {
+        String ip = "2001:db8::" + UUID.randomUUID().toString().substring(0, 8).replaceFirst("(.{4})", "$1:");
+        String secondIp = ip + ":1";
+        for (int count = 1; count < 120; count++) {
+            throttle.checkIp(ip);
+        }
+        var csrf = mvc.perform(get("/api/v1/auth/csrf")).andReturn().getResponse();
+        Cookie cookie = csrf.getCookie("XSRF-TOKEN");
+        String token = json.readTree(csrf.getContentAsByteArray()).path("data").asText();
+        loginFrom(ip, cookie, token).andExpect(status().isBadRequest());
+        loginFrom(ip, cookie, token).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("COMMON_002_RATE_LIMITED"));
+        loginFrom(secondIp, cookie, token).andExpect(status().isBadRequest());
+    }
+
+    private ResultActions loginFrom(String ip, Cookie cookie, String token) throws Exception {
+        return mvc.perform(post("/api/v1/auth/login").cookie(cookie).header("X-XSRF-TOKEN", token)
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                }).contentType(MediaType.APPLICATION_JSON).content("{}"));
+    }
+
+    @Test
     void bindingAndPasswordChangesRevokeExactlyTheSpecifiedDevices() {
         String email = UUID.randomUUID() + "@example.test";
         String replacement = UUID.randomUUID() + "@example.test";
         long owner = register(email);
-        var first = auth.login(email, "passwordTest1", email);
-        var second = auth.login(email, "passwordTest1", email);
+        var first = auth.login(email, "passwordTest1");
+        var second = auth.login(email, "passwordTest1");
         String code = captureCode(CodePurpose.CHANGE_EMAIL, owner, replacement);
         auth.changeEmail(owner, replacement, code);
-        assertThatThrownBy(() -> auth.login(email, "passwordTest1", email)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> auth.login(email, "passwordTest1")).isInstanceOf(BusinessException.class);
         auth.changePassword(owner, first.credential().sid(), "passwordTest1", "nextPassword2");
         assertThat(sessions.active(owner, first.credential().sid())).isTrue();
         assertThat(sessions.active(owner, second.credential().sid())).isFalse();
         code = captureCode(CodePurpose.RESET_PASSWORD, 0, replacement);
         auth.resetPassword(replacement, code, "finalPassword3");
         assertThat(sessions.active(owner, first.credential().sid())).isFalse();
-        assertThatThrownBy(() -> auth.login(replacement, "nextPassword2", email)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> auth.login(replacement, "nextPassword2")).isInstanceOf(BusinessException.class);
     }
 
     @Test

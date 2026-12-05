@@ -92,10 +92,10 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public Session login(String email, String password, String ip) {
+    public Session login(String email, String password) {
         User user = users.byEmailLocked(email);
         String key = user == null ? AccountDigest.sha256(email) : user.getId().toString();
-        throttle.check(ip, key);
+        throttle.checkAccount(key);
         if (user == null || !passwords.matches(password, user.getPasswordHash())) {
             throttle.failed(key);
             throw new BusinessException(ErrorCode.AUTH_002_INVALID_CREDENTIALS, "邮箱或密码错误");
