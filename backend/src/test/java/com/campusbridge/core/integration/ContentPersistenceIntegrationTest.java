@@ -25,7 +25,6 @@ import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
-import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl;
 import com.campusbridge.core.account.security.IdentityCipher;
@@ -42,7 +41,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -80,7 +78,8 @@ class ContentPersistenceIntegrationTest {
                 System.getenv().getOrDefault("CAMPUSBRIDGE_MYSQL_TEST_USER", "root"),
                 System.getenv().getOrDefault("CAMPUSBRIDGE_MYSQL_TEST_PASSWORD", ""));
         jdbc = new JdbcTemplate(dataSource);
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo("campusbridge_content_test");
+        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class))
+                .matches("campusbridge(?:_[a-z0-9]+)?_content_test");
         String schema = Files.readString(Path.of("../deploy/mysql/schema.sql"))
                 .replace("CREATE SCHEMA IF NOT EXISTS campusbridge;", "")
                 .replace("USE campusbridge;", "");
@@ -102,14 +101,12 @@ class ContentPersistenceIntegrationTest {
                 .setDbConfig(new GlobalConfig.DbConfig()
                         .setInsertStrategy(FieldStrategy.ALWAYS)
                         .setUpdateStrategy(FieldStrategy.ALWAYS)));
-        factory.setMapperLocations(new PathMatchingResourcePatternResolver()
-                .getResources("classpath:com/campusbridge/core/*/mapper/*.xml"));
         factory.setPlugins(new MybatisPlusConfig().mybatisPlusInterceptor());
         sessions = factory.getObject();
         for (String module : List.of("account", "chat", "community", "credit", "dashboard", "discovery",
-                    "file", "governance", "notification", "review", "task")) {
-                sessions.getConfiguration().addMappers("com.campusbridge.core." + module + ".mapper");
-            }
+                "file", "governance", "notification", "review", "task")) {
+            sessions.getConfiguration().addMappers("com.campusbridge.core." + module + ".mapper");
+        }
     }
 
     @BeforeEach
@@ -134,8 +131,9 @@ class ContentPersistenceIntegrationTest {
     void dashboardProjectsDatesAndCountsIntoTypedRows() {
         jdbc.update("UPDATE users SET created_at='2026-01-01 12:00:00'");
         jdbc.update("UPDATE posts SET created_at='2026-01-01 12:00:00'");
-        jdbc.update("INSERT INTO reports(reporter_id,target_type,target_id,reason,evidence_snapshot,status) "
-                + "VALUES(1,'POST',10,'Test report',JSON_OBJECT(),'PENDING')");
+        jdbc.update("INSERT INTO reports(reporter_id,target_type,target_id,reason,description,"
+                + "evidence_snapshot,status)"
+                + " VALUES(1,'POST',10,'Test report','Check the post',JSON_OBJECT(),'PENDING')");
         try (SqlSession session = sessions.openSession(true)) {
             AdminDashboardMapper mapper = session.getMapper(AdminDashboardMapper.class);
             var users = mapper.countNewUsersByDay(LocalDateTime.of(2026, 1, 1, 0, 0));
@@ -420,10 +418,12 @@ class ContentPersistenceIntegrationTest {
     void verificationPaginationCountsOnlyPendingRowsAndKeepsEmptyPageTotal() {
         verificationFile();
         var cipher = new IdentityCipher("test-only");
+        jdbc.update("INSERT INTO users(id,email,password_hash) VALUES (3,'c@example.test','unused')");
         for (int index = 1; index <= 3; index++) {
+            String number = "12345" + index;
             jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
-                    + "student_number_hash,evidence_file_id,school,status,created_at) VALUES(1,?,?,?,99,'Campus',?,?)",
-                    cipher.encrypt("row" + index), cipher.encrypt("123456"), cipher.index("123456"),
+                    + "student_number_hash,evidence_file_id,school,status,created_at) VALUES(?,?,?,?,99,'Campus',?,?)",
+                    index, cipher.encrypt("row" + index), cipher.encrypt(number), cipher.index(number),
                     index == 3 ? "VERIFIED" : "PENDING", "2026-01-0" + index);
         }
         try (SqlSession session = sessions.openSession(true)) {
