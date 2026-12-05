@@ -5,6 +5,10 @@ import com.campusbridge.core.common.event.FirstVerificationApproved;
 import com.campusbridge.core.credit.enums.CreditEvent;
 import com.campusbridge.core.credit.enums.CreditLevel;
 import com.campusbridge.core.credit.service.CreditLedger;
+import com.campusbridge.core.credit.mapper.CreditLedgerMapper;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.concurrent.CyclicBarrier;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -19,6 +23,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,6 +35,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CreditLedgerMySqlTest {
     @Autowired private CreditLedger ledger;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private PlatformTransactionManager manager;
+    @Autowired private CreditLedgerMapper mapper;
     private long first;
     private long second;
 
@@ -89,6 +98,45 @@ class CreditLedgerMySqlTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void concurrentFirstAwardsForUnrelatedPairsCanInsertIntoAnEmptyIndexRange() throws Exception {
+        long third = open();
+        long fourth = open();
+        var executor = Executors.newFixedThreadPool(2);
+        var barrier = new CyclicBarrier(2);
+        try {
+            var left = executor.submit(() -> firstAward(first, second, barrier));
+            var right = executor.submit(() -> firstAward(third, fourth, barrier));
+            left.get(15, TimeUnit.SECONDS);
+            right.get(15, TimeUnit.SECONDS);
+            assertThat(ledger.profile(second).score()).isEqualTo(74);
+            assertThat(ledger.profile(fourth).score()).isEqualTo(74);
+        } finally {
+            executor.shutdownNow();
+            jdbc.update("DELETE FROM credit_records WHERE user_id IN (?,?)", third, fourth);
+            jdbc.update("DELETE FROM user_credits WHERE user_id IN (?,?)", third, fourth);
+            jdbc.update("DELETE FROM users WHERE id IN (?,?)", third, fourth);
+        }
+    }
+
+    private void firstAward(long requester, long provider, CyclicBarrier barrier) {
+        var tx = new TransactionTemplate(manager);
+        tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        tx.executeWithoutResult(status -> {
+            var day = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).atStartOfDay();
+            mapper.lock(requester);
+            mapper.lock(provider);
+            mapper.dailyRecord(requester, provider, List.of(CreditEvent.FULFILLMENT_COMPLETED_PROVIDER),
+                    day, day.plusDays(1));
+            try {
+                barrier.await(5, TimeUnit.SECONDS);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+            ledger.complete(requester, provider, 1000 + requester, true);
+        });
     }
 
     @Test
