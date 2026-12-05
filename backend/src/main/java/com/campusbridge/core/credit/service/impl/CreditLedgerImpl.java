@@ -15,6 +15,7 @@ import com.campusbridge.core.credit.mapper.CreditLedgerMapper;
 import com.campusbridge.core.credit.mapper.UserCreditMapper;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
@@ -27,10 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CreditLedgerImpl implements CreditLedger {
     private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
-    private static final List<CreditEvent> COMPLETION = List.of(
-            CreditEvent.FULFILLMENT_COMPLETED_PROVIDER, CreditEvent.FULFILLMENT_COMPLETED_REQUESTER);
-    private static final List<CreditEvent> POSITIVE = List.of(
-            CreditEvent.REVIEW_POSITIVE_5, CreditEvent.REVIEW_POSITIVE_4);
+    private static final List<CreditEvent> COMPLETION = Arrays.stream(CreditEvent.values())
+            .filter(CreditEvent::isCompletion).toList();
+    private static final List<CreditEvent> POSITIVE = Arrays.stream(CreditEvent.values())
+            .filter(CreditEvent::isPositiveReview).toList();
     private final CreditLedgerMapper records;
     private final UserCreditMapper credits;
 
@@ -78,7 +79,7 @@ public class CreditLedgerImpl implements CreditLedger {
 
     @Override
     public int apply(long userId, Long counterpartyId, CreditEvent event, long sourceId) {
-        if (COMPLETION.contains(event)) {
+        if (event.isCompletion()) {
             throw new IllegalArgumentException("履约完成应由双方统一记账");
         }
         int current = counterpartyId == null ? lock(userId) : lockPair(userId, counterpartyId).first();
@@ -86,7 +87,7 @@ public class CreditLedgerImpl implements CreditLedger {
         if (event == CreditEvent.FIRST_VERIFIED && records.firstVerified(userId) != null) {
             return 0;
         }
-        if (POSITIVE.contains(event)) {
+        if (event.isPositiveReview()) {
             if (counterpartyId == null) {
                 throw new IllegalArgumentException("好评记账需要评价者编号");
             }

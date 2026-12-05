@@ -26,6 +26,12 @@ public interface PostService {
     PagedResult<MyReplyPostView> listPostsRepliedByUser(
             Long userId, String keyword, PostCategory category, PostStatus status, int page, int size);
 
+    List<PostView> hotPosts(int limit);
+
+    List<PostView> recentPublishedPosts(int limit);
+
+    List<PostCategory> preferredCategories(long userId, int limit);
+
     PostDetailView getPostDetail(Long postId, Long currentUserId);
 
     PostDetailView getAdminDetail(Long postId, Long adminId);

@@ -2,6 +2,7 @@ package com.campusbridge.core.integration;
 
 import com.campusbridge.core.notification.dto.query.NotificationQuery;
 import com.campusbridge.core.common.PagedResult;
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.notification.dto.view.NotificationView;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.common.spi.RelatedType;
@@ -52,16 +53,16 @@ class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture 
     @Test
     void listBindsTypedFiltersAndReturnsIndependentRecords() throws Exception {
         String token = token();
-        var first = new NotificationView(11L, "TASK_APPLICATION_CREATED", "申请", "正文",
+        var first = new NotificationView(11L, NotificationType.APPLICATION_CREATED, "申请", "正文",
                 RelatedType.TASK, 9L, null, LocalDateTime.now());
-        var second = new NotificationView(12L, "TASK_COMPLETED", "完成", "正文",
+        var second = new NotificationView(12L, NotificationType.COMPLETION_CONFIRMED, "完成", "正文",
                 RelatedType.TASK, 9L, null, LocalDateTime.now());
         when(notifications.list(eq(1L), any(NotificationQuery.class)))
                 .thenReturn(new PagedResult<>(List.of(first, second), 1, 20, 2L));
         mvc.perform(get("/api/v1/notifications").header("Authorization", token)
-                        .param("types", "TASK_APPLICATION_CREATED,TASK_COMPLETED").param("unreadOnly", "true"))
+                        .param("types", "APPLICATION_CREATED,COMPLETION_CONFIRMED").param("unreadOnly", "true"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(2))
-                .andExpect(jsonPath("$.data.items[0].type").value("TASK_APPLICATION_CREATED"))
+                .andExpect(jsonPath("$.data.items[0].type").value("APPLICATION_CREATED"))
                 .andExpect(jsonPath("$.data.items[0].relatedId").value(9))
                 .andExpect(jsonPath("$.data.items[0].conversationId").doesNotExist());
         verify(notifications).list(eq(1L), argThat(q -> q.isUnreadOnly() && q.getTypes().size() == 2));

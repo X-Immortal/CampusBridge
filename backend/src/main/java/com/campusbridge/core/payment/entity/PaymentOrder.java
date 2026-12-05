@@ -16,7 +16,7 @@ public class PaymentOrder {
     @TableId(type = IdType.AUTO)
     private Long id;
     private String orderNo;
-    private String bizType;
+    private BizType bizType;
     private long bizId;
     private long payerId;
     private Long payeeId;
@@ -30,6 +30,7 @@ public class PaymentOrder {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
 
+    public enum BizType { TASK_ESCROW }
     public enum State { FROZEN, SETTLED, REFUNDED }
     public enum Channel { POINT }
 }

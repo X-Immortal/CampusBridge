@@ -1,5 +1,6 @@
 package com.campusbridge.core.community.service.impl;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -82,7 +83,7 @@ public class ReplyServiceImpl implements ReplyService {
 
         String title = parentReply == null ? "帖子收到新回复" : "你的回复收到新回复";
         String content = "帖子“" + post.getTitle() + "”：" + reply.getContent();
-        events.publishEvent(new NotificationRequested(receiverId, "POST_REPLY", title, content,
+        events.publishEvent(new NotificationRequested(receiverId, NotificationType.POST_REPLY, title, content,
                 RelatedType.POST, post.getId()));
     }
 }

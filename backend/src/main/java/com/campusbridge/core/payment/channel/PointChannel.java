@@ -1,5 +1,6 @@
 package com.campusbridge.core.payment.channel;
 
+import com.campusbridge.core.payment.enums.PointBizType;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.payment.entity.PaymentOrder;
@@ -25,13 +26,13 @@ public class PointChannel implements PaymentChannel {
     @Override
     public void freeze(PaymentOrder order) {
         change(lock(order.getPayerId()), -order.getAmount(), order.getAmount(), Type.ESCROW_FREEZE, order.getId(),
-                "TASK", order.getBizId(), "发布任务冻结积分");
+                PointBizType.TASK, order.getBizId(), "发布任务冻结积分");
     }
 
     @Override
     public void refund(PaymentOrder order) {
         change(lock(order.getPayerId()), order.getAmount(), -order.getAmount(), Type.ESCROW_REFUND, order.getId(),
-                "TASK", order.getBizId(), "托管积分退回发布者");
+                PointBizType.TASK, order.getBizId(), "托管积分退回发布者");
     }
 
     @Override
@@ -40,9 +41,9 @@ public class PointChannel implements PaymentChannel {
         PointAccount first = lock(Math.min(payerId, payeeId));
         PointAccount second = lock(Math.max(payerId, payeeId));
         change(first.userId() == payerId ? first : second, 0, -order.getAmount(), Type.ESCROW_SETTLE,
-                order.getId(), "TASK", order.getBizId(), "托管积分划出");
+                order.getId(), PointBizType.TASK, order.getBizId(), "托管积分划出");
         change(first.userId() == payeeId ? first : second, order.getAmount(), 0, Type.ESCROW_SETTLE,
-                order.getId(), "TASK", order.getBizId(), "履约积分到账");
+                order.getId(), PointBizType.TASK, order.getBizId(), "履约积分到账");
     }
 
     public PointAccount lock(long userId) {
@@ -54,7 +55,7 @@ public class PointChannel implements PaymentChannel {
     }
 
     public PointAccount change(PointAccount before, int delta, int frozenDelta, Type type, Long orderId,
-                               String bizType, Long bizId, String remark) {
+                               PointBizType bizType, Long bizId, String remark) {
         PointAccount after = new PointAccount(before.userId(), Math.addExact(before.balance(), delta),
                 Math.addExact(before.frozenBalance(), frozenDelta));
         if (after.balance() < 0 || after.frozenBalance() < 0) {

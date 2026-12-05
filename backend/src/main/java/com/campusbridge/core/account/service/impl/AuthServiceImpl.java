@@ -1,5 +1,6 @@
 package com.campusbridge.core.account.service.impl;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.account.channel.CodePurpose;
 import com.campusbridge.core.account.dto.request.RegisterRequest;
 import com.campusbridge.core.account.dto.view.LoginView;
@@ -92,7 +93,7 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         events.publishEvent(new AccountRegistered(user.getId()));
-        events.publishEvent(new NotificationRequested(user.getId(), "WELCOME", "欢迎加入 CampusBridge",
+        events.publishEvent(new NotificationRequested(user.getId(), NotificationType.WELCOME, "欢迎加入 CampusBridge",
                 "你可以发布校园协作任务、参与社区交流并与其他同学联系。", RelatedType.USER, user.getId()));
         return user.getId();
     }

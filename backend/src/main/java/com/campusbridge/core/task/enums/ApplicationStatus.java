@@ -1,5 +1,9 @@
 package com.campusbridge.core.task.enums;
 
 public enum ApplicationStatus {
-    PENDING, ACCEPTED, REJECTED, WITHDRAWN
+    PENDING, ACCEPTED, REJECTED, WITHDRAWN;
+
+    public boolean isResubmittable() {
+        return this == WITHDRAWN || this == REJECTED;
+    }
 }

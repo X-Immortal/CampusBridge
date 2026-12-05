@@ -6,7 +6,6 @@ import com.campusbridge.core.common.spi.ReportTarget;
 import com.campusbridge.core.common.spi.ReportTargetHandler;
 import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.community.entity.Reply;
-import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
@@ -33,7 +32,7 @@ public class ReplyReportHandler implements ReportTargetHandler {
         Reply initial = requireReply(targetId);
         Post post = posts.lock(initial.getPostId());
         Reply reply = requireReply(targetId);
-        if (post == null || (post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED)
+        if (post == null || !post.getStatus().isPubliclyVisible()
                 || reply.getStatus() != ReplyStatus.PUBLISHED) {
             throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
         }

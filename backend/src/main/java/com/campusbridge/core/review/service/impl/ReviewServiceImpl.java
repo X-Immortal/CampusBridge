@@ -1,5 +1,6 @@
 package com.campusbridge.core.review.service.impl;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.common.BusinessException;
@@ -20,7 +21,6 @@ import com.campusbridge.core.review.entity.Review;
 import com.campusbridge.core.review.enums.RevieweeRole;
 import com.campusbridge.core.review.mapper.ReviewMapper;
 import com.campusbridge.core.review.service.ReviewService;
-import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.service.TaskFulfillmentReadService;
 import java.util.List;
 import java.util.Map;
@@ -53,8 +53,7 @@ public class ReviewServiceImpl implements ReviewService {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         long recipient = requester ? fulfillment.providerId() : fulfillment.requesterId();
-        if (fulfillment.status() != FulfillmentStatus.COMPLETED
-                && fulfillment.status() != FulfillmentStatus.DISPUTE_COMPLETED) {
+        if (!fulfillment.status().isReviewable()) {
             throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "履约尚未完成");
         }
         int rating = request.rating();
@@ -81,17 +80,11 @@ public class ReviewServiceImpl implements ReviewService {
         } catch (DuplicateKeyException ex) {
             throw new BusinessException(ErrorCode.DUPLICATE_REVIEW);
         }
-        var adjustment = switch (rating) {
-            case 5 -> CreditEvent.REVIEW_POSITIVE_5;
-            case 4 -> CreditEvent.REVIEW_POSITIVE_4;
-            case 2 -> CreditEvent.REVIEW_NEGATIVE_2;
-            case 1 -> CreditEvent.REVIEW_NEGATIVE_1;
-            default -> null;
-        };
+        var adjustment = CreditEvent.forRating(rating);
         if (adjustment != null) {
             credit.apply(recipient, reviewerId, adjustment, review.getId());
         }
-        events.publishEvent(new NotificationRequested(recipient, "REVIEW_RECEIVED", "收到履约评价",
+        events.publishEvent(new NotificationRequested(recipient, NotificationType.REVIEW_RECEIVED, "收到履约评价",
                 "对方给出了 " + rating + " 星评价", RelatedType.REVIEW, review.getId()));
         return review;
     }

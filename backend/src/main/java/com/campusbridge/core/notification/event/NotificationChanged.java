@@ -1,4 +1,6 @@
 package com.campusbridge.core.notification.event;
 
-public record NotificationChanged(long receiverId, String event, Object payload) {
+import com.campusbridge.core.notification.enums.NotificationStreamEvent;
+
+public record NotificationChanged(long receiverId, NotificationStreamEvent event, Object payload) {
 }

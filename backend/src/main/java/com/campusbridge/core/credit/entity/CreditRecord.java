@@ -1,5 +1,6 @@
 package com.campusbridge.core.credit.entity;
 
+import com.campusbridge.core.credit.enums.CreditSourceType;
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -22,7 +23,7 @@ public class CreditRecord {
     private int changeValue;
     private int scoreAfter;
     private String reason;
-    private String sourceType;
+    private CreditSourceType sourceType;
     private long sourceId;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

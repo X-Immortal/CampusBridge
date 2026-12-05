@@ -57,6 +57,24 @@ public class PostServiceImpl implements PostService {
     private final AccountReadService accounts;
 
     @Override
+    @Transactional(readOnly = true)
+    public List<PostView> hotPosts(int limit) {
+        return postMapper.selectHotPosts(limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PostView> recentPublishedPosts(int limit) {
+        return postMapper.selectRecentPublishedPosts(limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PostCategory> preferredCategories(long userId, int limit) {
+        return postInteractionMapper.selectPreferredPostCategories(userId, limit);
+    }
+
+    @Override
     public PostView createPost(Long userId, CreatePostRequest request) {
         return createPost(userId, request, List.of());
     }
@@ -176,8 +194,7 @@ public class PostServiceImpl implements PostService {
     public PostView updatePost(Long userId, Long postId, UpdatePostRequest request) {
         Post post = ownPost(userId, postId);
         PostStatus expectedStatus = post.getStatus();
-        if (expectedStatus != PostStatus.PUBLISHED && expectedStatus != PostStatus.CLOSED
-                && expectedStatus != PostStatus.REJECTED) {
+        if (!expectedStatus.isEditableByAuthor()) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能编辑帖子");
         }
         var check = check(request.title(), request.content());
@@ -244,7 +261,7 @@ public class PostServiceImpl implements PostService {
     }
 
     private boolean readable(PostStatus status, long author, Long viewer, boolean archive) {
-        if (status == PostStatus.PUBLISHED || status == PostStatus.CLOSED) {
+        if (status.isPubliclyVisible()) {
             return true;
         }
         if (viewer == null || (status == PostStatus.DELETED && !archive)) {

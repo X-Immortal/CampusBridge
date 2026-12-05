@@ -1,5 +1,6 @@
 package com.campusbridge.core.governance.service.impl;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -89,8 +90,8 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "工单已处理");
         }
         if (ticket.getAuthorId() != admin) {
-            events.publishEvent(new NotificationRequested(ticket.getAuthorId(), "CONTENT_REVIEWED", "内容审核结果",
-                    approve ? "内容已通过审核" : reason, RelatedType.CONTENT_REVIEW, id));
+            events.publishEvent(new NotificationRequested(ticket.getAuthorId(), NotificationType.CONTENT_REVIEWED,
+                    "内容审核结果", approve ? "内容已通过审核" : reason, RelatedType.CONTENT_REVIEW, id));
         }
         return get(id);
     }

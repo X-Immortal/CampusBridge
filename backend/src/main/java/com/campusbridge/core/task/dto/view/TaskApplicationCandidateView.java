@@ -1,5 +1,6 @@
 package com.campusbridge.core.task.dto.view;
 
+import com.campusbridge.core.credit.enums.CreditLevel;
 import com.campusbridge.core.task.enums.ApplicationStatus;
 import com.campusbridge.core.review.dto.view.ReviewSummary;
 
@@ -14,7 +15,7 @@ public record TaskApplicationCandidateView(
         String campus,
         String college,
         Boolean verified,
-        String creditLevel,
+        CreditLevel creditLevel,
         Integer creditScore,
         ReviewSummary reviewSummary,
         String message,

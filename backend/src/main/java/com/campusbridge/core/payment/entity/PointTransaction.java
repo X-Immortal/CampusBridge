@@ -1,5 +1,6 @@
 package com.campusbridge.core.payment.entity;
 
+import com.campusbridge.core.payment.enums.PointBizType;
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -22,7 +23,7 @@ public class PointTransaction {
     private int frozenDelta;
     private int balanceAfter;
     private int frozenAfter;
-    private String bizType;
+    private PointBizType bizType;
     private Long bizId;
     private String remark;
     @TableField(fill = FieldFill.INSERT)

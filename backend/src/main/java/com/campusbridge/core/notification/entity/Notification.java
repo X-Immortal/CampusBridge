@@ -1,5 +1,6 @@
 package com.campusbridge.core.notification.entity;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -15,7 +16,7 @@ public class Notification {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long receiverId;
-    private String type;
+    private NotificationType type;
     private String title;
     private String content;
     private RelatedType relatedType;

@@ -1,5 +1,6 @@
 package com.campusbridge.core.governance.service.impl;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.service.AccountAdminService;
 import com.campusbridge.core.common.BusinessException;
@@ -88,7 +89,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     @Override
     public ModerationDecision punish(long reportId, long admin, Severity severity, String decisionNote,
                                      boolean disableAccount) {
-        if (disableAccount && severity != Severity.SEVERE) {
+        if (disableAccount && (severity == null || !severity.allowsAccountDisable())) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "仅严重违规可禁用账号");
         }
         return resolve(reportId, admin, DecisionAction.PUNISHED, severity, decisionNote, disableAccount);
@@ -151,7 +152,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     }
 
     private void notify(long receiverId, long reportId, String note) {
-        events.publishEvent(new NotificationRequested(receiverId, "REPORT_RESOLVED",
+        events.publishEvent(new NotificationRequested(receiverId, NotificationType.REPORT_RESOLVED,
                 "举报处置结果", note, RelatedType.REPORT, reportId));
     }
 

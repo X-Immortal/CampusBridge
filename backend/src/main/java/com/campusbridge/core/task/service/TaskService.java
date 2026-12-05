@@ -8,11 +8,22 @@ import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
+import com.campusbridge.core.task.enums.RewardType;
+import com.campusbridge.core.task.enums.TaskCategory;
+import java.util.List;
 
 public interface TaskService {
     TaskView createTask(Long requesterId, CreateTaskRequest request);
 
     PagedResult<TaskView> listTasks(TaskQuery query);
+
+    List<TaskView> recruitingCandidates(int limit);
+
+    List<TaskCategory> preferredCategories(long userId, int limit);
+
+    List<RewardType> preferredRewards(long userId, int limit);
+
+    List<String> preferredCampuses(long userId, int limit);
 
     PagedResult<TaskView> listMyTasks(long userId, MyTaskQuery query);
 

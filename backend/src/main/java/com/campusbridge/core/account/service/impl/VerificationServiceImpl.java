@@ -1,6 +1,7 @@
 package com.campusbridge.core.account.service.impl;
 
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -51,8 +52,7 @@ public class VerificationServiceImpl implements VerificationService {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
         CampusVerification latest = campusVerificationMapper.selectLatestByUserId(userId);
-        if (latest != null && (latest.getStatus() == VerificationStatus.PENDING
-                || latest.getStatus() == VerificationStatus.VERIFIED)) {
+        if (latest != null && latest.getStatus().blocksResubmission()) {
             throw new BusinessException(ErrorCode.VERIFICATION_SUBMISSION_NOT_ALLOWED);
         }
         CampusVerification entity = new CampusVerification();
@@ -167,8 +167,8 @@ public class VerificationServiceImpl implements VerificationService {
             events.publishEvent(new FirstVerificationApproved(entity.getUserId(), verificationId));
         }
         if (!Objects.equals(adminUserId, entity.getUserId())) {
-            events.publishEvent(new NotificationRequested(entity.getUserId(), "VERIFICATION_REVIEWED", "实名审核结果",
-                    approved ? "认证已通过" : rejectReason, RelatedType.VERIFICATION, verificationId));
+            events.publishEvent(new NotificationRequested(entity.getUserId(), NotificationType.VERIFICATION_REVIEWED,
+                    "实名审核结果", approved ? "认证已通过" : rejectReason, RelatedType.VERIFICATION, verificationId));
         }
         return new VerificationReviewView(entity.getId(), entity.getStatus(),
                 entity.getReviewerId(), entity.getReviewedAt());

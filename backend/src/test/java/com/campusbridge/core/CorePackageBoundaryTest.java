@@ -19,12 +19,13 @@ class CorePackageBoundaryTest {
             "controller", "service", "mapper", "entity", "dto", "enums", "security", "event", "spi",
             "store", "session", "stream", "ws", "channel", "task", "validation", "support");
 
-    private static final Set<String> AGGREGATORS = Set.of("discovery", "dashboard");
+    private static final Pattern CONFIGURATION = Pattern.compile(
+            "(?m)^\\s*@(?:org\\.springframework\\.context\\.annotation\\.)?Configuration(?:\\s|\\()");
+    private static final Pattern SERVICE_STORAGE_TYPES = Pattern.compile(
+            "\\b(?:Wrappers|LambdaQueryWrapper|LambdaUpdateWrapper|StringRedisTemplate)\\b");
+
     private static final Pattern CORE_REFERENCE = Pattern.compile(
             "com\\.campusbridge\\.core\\.(\\w+)\\.(\\w+)\\.(\\w+|\\*)");
-    private static final Set<String> CROSS_MODULE_READS = Set.of("selectHotPosts",
-            "selectRecommendedTasks", "selectPreferredPostCategories", "selectRecentPublishedPosts",
-            "selectPreferredCategories", "selectPreferredRewardTypes", "selectPreferredCampuses");
 
     @Test
     void businessPackagesContainTheirLayersAndControllersUseServices() throws Exception {
@@ -45,6 +46,7 @@ class CorePackageBoundaryTest {
                 String layer = relative.getName(1).toString();
                 String source = Files.readString(file);
                 checkModuleReferences(relative, module, source, violations);
+                checkStorageBoundaries(relative, layer, source, violations);
                 for (String line : source.lines().toList()) {
                     if (!line.startsWith("import com.campusbridge.core.")) {
                         continue;
@@ -76,23 +78,19 @@ class CorePackageBoundaryTest {
             if (!references.group(2).equals("mapper")) {
                 continue;
             }
-            if (!AGGREGATORS.contains(owner)) {
-                violations.add(path + " must use the owning module service for " + references.group(3));
-                continue;
-            }
-            checkReadOnlyMapperCalls(path, source, references.group(3), violations);
+            violations.add(path + " must use the owning module service for " + references.group(3));
         }
     }
 
-    private void checkReadOnlyMapperCalls(Path path, String source, String mapper, List<String> violations) {
-        var variables = Pattern.compile("\\b" + Pattern.quote(mapper) + "\\s+(\\w+)").matcher(source);
-        while (variables.find()) {
-            var calls = Pattern.compile("\\b" + variables.group(1) + "\\s*\\.\\s*(\\w+)\\s*\\(").matcher(source);
-            while (calls.find()) {
-                if (!CROSS_MODULE_READS.contains(calls.group(1))) {
-                    violations.add(path + " must use the owning module service for " + calls.group());
-                }
-            }
+    private void checkStorageBoundaries(Path path, String layer, String source, List<String> violations) {
+        if (CONFIGURATION.matcher(source).find()) {
+            violations.add(path + " must declare application configuration in the config package");
+        }
+        if (layer.equals("mapper") && source.contains("<script>")) {
+            violations.add(path + " must declare dynamic SQL in Mapper XML");
+        }
+        if (layer.equals("service") && SERVICE_STORAGE_TYPES.matcher(source).find()) {
+            violations.add(path + " must use Mapper or Store methods for storage operations");
         }
     }
 }

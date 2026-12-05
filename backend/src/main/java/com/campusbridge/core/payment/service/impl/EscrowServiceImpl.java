@@ -35,7 +35,7 @@ public class EscrowServiceImpl implements EscrowService {
         }
         var initial = new PaymentOrder();
         initial.setOrderNo(UUID.randomUUID().toString());
-        initial.setBizType("TASK_ESCROW");
+        initial.setBizType(PaymentOrder.BizType.TASK_ESCROW);
         initial.setBizId(taskId);
         initial.setPayerId(payerId);
         initial.setAmount(amount);

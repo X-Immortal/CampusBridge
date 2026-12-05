@@ -1,5 +1,6 @@
 package com.campusbridge.core.notification.service.impl;
 
+import com.campusbridge.core.notification.enums.NotificationStreamEvent;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -45,7 +46,7 @@ public class NotificationServiceImpl implements NotificationService {
         }
         NotificationView view = NotificationView.from(notification);
         if (updated == 1) {
-            events.publishEvent(new NotificationChanged(userId, "notification.read", view));
+            events.publishEvent(new NotificationChanged(userId, NotificationStreamEvent.READ, view));
         }
         return view;
     }
@@ -55,7 +56,7 @@ public class NotificationServiceImpl implements NotificationService {
         int updated = notificationMapper.markAllRead(userId, LocalDateTime.now());
         ReadAllNotificationsView result = new ReadAllNotificationsView(updated);
         if (updated > 0) {
-            events.publishEvent(new NotificationChanged(userId, "notification.read-all", result));
+            events.publishEvent(new NotificationChanged(userId, NotificationStreamEvent.READ_ALL, result));
         }
         return result;
     }

@@ -31,7 +31,7 @@ public class PostReportHandler implements ReportTargetHandler {
     @Override
     public Evidence snapshot(long targetId, long reporterId) {
         var post = posts.lock(targetId);
-        if (post == null || (post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED)) {
+        if (post == null || !post.getStatus().isPubliclyVisible()) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return new Evidence(post.getAuthorId(), Map.of("title", post.getTitle(), "content", post.getContent(),

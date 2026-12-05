@@ -1,5 +1,6 @@
 package com.campusbridge.core.notification;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.event.NotificationRequested;
 import com.campusbridge.core.common.spi.RelatedType;
@@ -85,7 +86,7 @@ class NotificationMySqlTest {
 
         NotificationQuery query = new NotificationQuery();
         query.setKeyword("任务完成");
-        query.setTypes(Set.of("FULFILLMENT_COMPLETED"));
+        query.setTypes(Set.of(NotificationType.FULFILLMENT_COMPLETED));
         query.setUnreadOnly(true);
         query.setSize(3);
         var page = notifications.list(receiver, query);
@@ -103,7 +104,7 @@ class NotificationMySqlTest {
     }
 
     private NotificationRequested request(long receiverId, long fulfillmentId) {
-        return new NotificationRequested(receiverId, "FULFILLMENT_COMPLETED", "任务完成", "已结算",
+        return new NotificationRequested(receiverId, NotificationType.FULFILLMENT_COMPLETED, "任务完成", "已结算",
                 RelatedType.FULFILLMENT, fulfillmentId);
     }
 }

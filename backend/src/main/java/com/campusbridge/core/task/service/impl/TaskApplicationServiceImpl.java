@@ -1,5 +1,6 @@
 package com.campusbridge.core.task.service.impl;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.spi.RelatedType;
@@ -59,7 +60,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
             row.setTaskId(id);
             row.setApplicantId(user);
         } else {
-            TaskWorkflow.require(previous == ApplicationStatus.WITHDRAWN || previous == ApplicationStatus.REJECTED);
+            TaskWorkflow.require(previous.isResubmittable());
         }
         row.setMessage(form.message());
         row.setStatus(ApplicationStatus.PENDING);
@@ -71,7 +72,8 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
             TaskWorkflow.require(applications.resubmit(row.getId(), previous, row.getMessage(),
                     row.getCreatedAt()) == 1);
         }
-        workflow.notify(user, task.getRequesterId(), "APPLICATION_CREATED", "收到新的任务申请", RelatedType.TASK, id);
+        workflow.notify(user, task.getRequesterId(), NotificationType.APPLICATION_CREATED,
+                "收到新的任务申请", RelatedType.TASK, id);
         return row;
     }
 
@@ -91,7 +93,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
             TaskWorkflow.require(applications.updateStatusById(contender.getId(), ApplicationStatus.PENDING,
                     next, LocalDateTime.now()) == 1);
             if (!selected) {
-                workflow.notify(owner, contender.getApplicantId(), "APPLICATION_REJECTED", "本次申请未被选中",
+                workflow.notify(owner, contender.getApplicantId(), NotificationType.APPLICATION_REJECTED, "本次申请未被选中",
                         RelatedType.TASK, id);
             }
         }

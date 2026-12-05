@@ -8,8 +8,8 @@ import com.campusbridge.core.discovery.dto.view.HomeRecommendationsView;
 import com.campusbridge.core.discovery.dto.view.HomeTaskView;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.task.dto.view.TaskView;
-import com.campusbridge.core.community.mapper.PostMapper;
-import com.campusbridge.core.task.mapper.TaskMapper;
+import com.campusbridge.core.community.service.PostService;
+import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.task.service.TaskReputations;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,8 +19,8 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class HomeServiceImpl implements HomeService {
-    private final PostMapper postMapper;
-    private final TaskMapper taskMapper;
+    private final PostService postService;
+    private final TaskService taskService;
     private final RecommendationService recommendationService;
     private final TaskReputations reputations;
 
@@ -34,8 +34,8 @@ public class HomeServiceImpl implements HomeService {
             posts = recommendationService.getRecommendedPosts(preferences, 8);
             tasks = recommendationService.getRecommendedTasks(preferences, 6);
         } else {
-            posts = postMapper.selectHotPosts(8);
-            tasks = taskMapper.selectRecommendedTasks(6);
+            posts = postService.hotPosts(8);
+            tasks = taskService.recruitingCandidates(6);
         }
 
         return new HomeRecommendationsView(

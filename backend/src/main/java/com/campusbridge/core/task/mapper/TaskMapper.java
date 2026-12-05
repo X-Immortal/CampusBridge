@@ -14,7 +14,6 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
-import java.util.Objects;
 
 @Mapper
 public interface TaskMapper extends BaseMapper<Task> {
@@ -44,8 +43,7 @@ public interface TaskMapper extends BaseMapper<Task> {
                 .in(Task::getStatus, TaskStatus.OPEN, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED)
                 .orderByDesc(Task::getCreatedAt, Task::getId));
         return rows.convert(task -> new PublicTaskSummary(task.getId(), task.getTitle(),
-                Objects.toString(task.getCategory(), null), task.getStatus().name(),
-                Objects.toString(task.getRewardType(), null), task.getDeadline()));
+                task.getCategory(), task.getStatus(), task.getRewardType(), task.getDeadline()));
     }
 
     List<String> selectPreferredCampuses(

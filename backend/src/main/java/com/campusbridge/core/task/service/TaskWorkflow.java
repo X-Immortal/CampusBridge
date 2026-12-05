@@ -1,5 +1,6 @@
 package com.campusbridge.core.task.service;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.spi.RelatedType;
@@ -31,10 +32,10 @@ public interface TaskWorkflow {
 
     default void notify(Long actor, long recipient, TaskHistoryEventType event, String title,
                         RelatedType type, long id) {
-        notify(actor, recipient, event.name(), title, type, id);
+        notify(actor, recipient, event.notificationType(), title, type, id);
     }
 
-    void notify(Long actor, long recipient, String event, String title, RelatedType type, long id);
+    void notify(Long actor, long recipient, NotificationType event, String title, RelatedType type, long id);
 
     static void owner(long actual, long expected) {
         if (actual != expected) {

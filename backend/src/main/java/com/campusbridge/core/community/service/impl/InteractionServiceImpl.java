@@ -1,5 +1,6 @@
 package com.campusbridge.core.community.service.impl;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.community.dto.view.PostView;
 import java.util.List;
 
@@ -14,7 +15,6 @@ import com.campusbridge.core.community.dto.request.CreatePostInteractionRequest;
 import com.campusbridge.core.community.dto.view.AcceptedReplyView;
 import com.campusbridge.core.community.dto.view.PostInteractionView;
 import com.campusbridge.core.community.entity.Post;
-import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.community.entity.PostInteraction;
 import com.campusbridge.core.community.entity.Reply;
 import com.campusbridge.core.community.enums.PostInteractionType;
@@ -109,7 +109,7 @@ public class InteractionServiceImpl implements InteractionService {
         }
 
         if (!userId.equals(reply.getAuthorId()) && !replyId.equals(post.getAcceptedReplyId())) {
-            events.publishEvent(new NotificationRequested(reply.getAuthorId(), "REPLY_ACCEPTED",
+            events.publishEvent(new NotificationRequested(reply.getAuthorId(), NotificationType.REPLY_ACCEPTED,
                     "回复已被采纳", post.getTitle(), RelatedType.POST, postId));
         }
         return new AcceptedReplyView(postId, replyId);
@@ -117,7 +117,7 @@ public class InteractionServiceImpl implements InteractionService {
 
     private Post requirePostExists(Long postId) {
         Post post = postMapper.lock(postId);
-        if (post == null || (post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED)) {
+        if (post == null || !post.getStatus().isPubliclyVisible()) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return post;

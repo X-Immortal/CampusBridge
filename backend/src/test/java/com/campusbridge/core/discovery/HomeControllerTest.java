@@ -8,8 +8,8 @@ import com.campusbridge.core.discovery.dto.view.HomeRecommendationsView;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.entity.Task;
-import com.campusbridge.core.community.mapper.PostMapper;
-import com.campusbridge.core.task.mapper.TaskMapper;
+import com.campusbridge.core.community.service.PostService;
+import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.discovery.service.RecommendationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,10 +24,10 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class HomeControllerTest {
     @Mock
-    private PostMapper postMapper;
+    private PostService postService;
 
     @Mock
-    private TaskMapper taskMapper;
+    private TaskService taskService;
 
     @Mock
     private com.campusbridge.core.task.service.TaskReputations reputations;
@@ -46,12 +46,12 @@ class HomeControllerTest {
         task.setDeliveryLocation("5号宿舍楼");
         task.setRouteHint("不应公开的内部路线信息");
 
-        when(postMapper.selectHotPosts(8)).thenReturn(List.of(post));
+        when(postService.hotPosts(8)).thenReturn(List.of(post));
         var candidates = List.of(TaskView.from(task));
-        when(taskMapper.selectRecommendedTasks(6)).thenReturn(candidates);
+        when(taskService.recruitingCandidates(6)).thenReturn(candidates);
         when(reputations.attach(candidates)).thenReturn(candidates);
 
-        ApiResponse<HomeRecommendationsView> result = new HomeController(new HomeServiceImpl(postMapper, taskMapper,
+        ApiResponse<HomeRecommendationsView> result = new HomeController(new HomeServiceImpl(postService, taskService,
                 recommendationService, reputations)).getRecommendations(null);
         HomeRecommendationsView data = result.getData();
         var json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().valueToTree(data);

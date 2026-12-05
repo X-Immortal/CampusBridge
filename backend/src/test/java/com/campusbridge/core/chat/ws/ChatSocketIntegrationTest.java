@@ -89,18 +89,45 @@ class ChatSocketIntegrationTest {
         assertThat(stream.headers().firstValue("Cache-Control")).contains("no-store");
         assertThat(stream.headers().firstValue("X-Accel-Buffering")).contains("no");
         try (InputStream body = stream.body()) {
-            bobSocket.sendText("{", true).join();
-            assertThat(json.readTree(bob.next()).path("code").asText()).isEqualTo("INVALID_SIGNAL");
+            for (String invalid : new String[]{
+                    "{",
+                    "null",
+                    "{\"type\":0,\"conversationId\":1}",
+                    "{\"type\":\"0\",\"conversationId\":1}",
+                    "{\"type\":\"ERROR\",\"conversationId\":1}",
+                    "{\"type\":\"PRESENCE\",\"conversationId\":\"1\"}",
+                    "{\"type\":\"PRESENCE\",\"conversationId\":1.5}",
+                    "{\"type\":\"PRESENCE\",\"conversationId\":-1}",
+                    "{\"type\":\"PRESENCE\",\"conversationId\":9223372036854775808}",
+                    "{\"type\":\"TYPING\",\"conversationId\":1,\"typing\":\"false\"}"}) {
+                bobSocket.sendText(invalid, true).join();
+                var error = json.readTree(bob.next());
+                assertThat(error.path("type").asText()).isEqualTo("ERROR");
+                assertThat(error.path("code").asText()).isEqualTo("INVALID_SIGNAL");
+            }
+            bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + Long.MAX_VALUE + "}", true).join();
+            var denied = json.readTree(bob.next());
+            assertThat(denied.path("type").asText()).isEqualTo("ERROR");
+            assertThat(denied.path("code").asText()).isEqualTo("CONVERSATION_NOT_FOUND");
+
             bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + id + "}", true).join();
-            assertThat(json.readTree(bob.next()).path("online").asBoolean()).isTrue();
+            var presence = json.readTree(bob.next());
+            assertThat(presence.path("type").asText()).isEqualTo("PRESENCE");
+            assertThat(presence.path("online").asBoolean()).isTrue();
             bobSocket.sendText("{\"type\":\"TYPING\",\"conversationId\":" + id + "}", true).join();
-            assertThat(json.readTree(alice.next()).path("type").asText()).isEqualTo("TYPING");
+            var typing = json.readTree(alice.next());
+            assertThat(typing.path("type").asText()).isEqualTo("TYPING");
+            assertThat(typing.path("typing").asBoolean()).isTrue();
+            bobSocket.sendText("{\"type\":\"TYPING\",\"conversationId\":" + id + ",\"typing\":false}", true).join();
+            assertThat(json.readTree(alice.next()).path("typing").asBoolean()).isFalse();
             transactions.executeWithoutResult(status -> {
                 send(a, id, "rolled back");
                 status.setRollbackOnly();
             });
             long msg = send(a, id, "delivered");
-            assertThat(json.readTree(bob.next()).path("messageId").asLong()).isEqualTo(msg);
+            var delivery = json.readTree(bob.next());
+            assertThat(delivery.path("type").asText()).isEqualTo("MESSAGE");
+            assertThat(delivery.path("messageId").asLong()).isEqualTo(msg);
             chats.markConversationRead(b, id);
             var receipt = json.readTree(alice.next());
             assertThat(receipt.path("type").asText()).isEqualTo("READ");

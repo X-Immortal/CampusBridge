@@ -55,8 +55,7 @@ public class DisputeServiceImpl implements DisputeService {
         if (previous == FulfillmentStatus.DISPUTED) {
             throw new BusinessException(ErrorCode.DISPUTE_ALREADY_EXISTS);
         }
-        TaskWorkflow.require(previous == FulfillmentStatus.IN_PROGRESS
-                || previous == FulfillmentStatus.PENDING_CONFIRMATION);
+        TaskWorkflow.require(previous.isDisputable());
         var dispute = new TaskDispute();
         dispute.setTaskId(taskId);
         dispute.setFulfillmentId(attempt.getId());
@@ -115,22 +114,17 @@ public class DisputeServiceImpl implements DisputeService {
         var row = locked.dispute();
         var attempt = locked.attempt();
         assign(row, admin);
-        var terminal = switch (ruling) {
-            case FAVOR_PROVIDER, REQUESTER_BREACH_SETTLED -> FulfillmentStatus.DISPUTE_COMPLETED;
-            case PROVIDER_BREACH -> FulfillmentStatus.TERMINATED_PROVIDER_BREACH;
-            case REQUESTER_BREACH_REFUNDED -> FulfillmentStatus.TERMINATED_REQUESTER_BREACH;
-        };
         row.setRuling(ruling);
         row.setRulingNote(note);
         row.setStatus(DisputeStatus.RESOLVED);
         row.setHandledAt(LocalDateTime.now());
         TaskWorkflow.require(disputes.resolveOpen(row) == 1);
-        outcome.finish(locked.task(), attempt, terminal, ruling == DisputeRuling.FAVOR_PROVIDER, admin,
+        outcome.finish(locked.task(), attempt, ruling.terminalStatus(), ruling.rewardsRequester(), admin,
                 TaskHistoryEventType.DISPUTE_RESOLVED);
-        if (ruling != DisputeRuling.FAVOR_PROVIDER) {
-            long penalized = ruling == DisputeRuling.PROVIDER_BREACH
-                    ? attempt.getProviderId() : attempt.getRequesterId();
-            long peer = penalized == attempt.getProviderId() ? attempt.getRequesterId() : attempt.getProviderId();
+        if (ruling.liableRole() != null) {
+            boolean providerLiable = ruling.liableRole() == FulfillmentRole.PROVIDER;
+            long penalized = providerLiable ? attempt.getProviderId() : attempt.getRequesterId();
+            long peer = providerLiable ? attempt.getRequesterId() : attempt.getProviderId();
             credit.apply(penalized, peer, CreditEvent.DISPUTE_BREACH, id);
         }
         return row;

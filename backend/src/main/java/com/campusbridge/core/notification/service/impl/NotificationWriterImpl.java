@@ -1,5 +1,6 @@
 package com.campusbridge.core.notification.service.impl;
 
+import com.campusbridge.core.notification.enums.NotificationStreamEvent;
 import com.campusbridge.core.common.event.NotificationRequested;
 import com.campusbridge.core.notification.dto.view.NotificationView;
 import com.campusbridge.core.notification.entity.Notification;
@@ -34,7 +35,7 @@ public class NotificationWriterImpl implements NotificationWriter {
             log.error("未能写入用户 {} 的 {} 通知", request.receiverId(), request.type());
             return;
         }
-        events.publishEvent(new NotificationChanged(row.getReceiverId(), "notification.created",
+        events.publishEvent(new NotificationChanged(row.getReceiverId(), NotificationStreamEvent.CREATED,
                 NotificationView.from(row)));
     }
 }

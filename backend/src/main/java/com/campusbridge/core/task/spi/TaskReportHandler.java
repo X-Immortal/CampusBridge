@@ -36,7 +36,7 @@ public class TaskReportHandler implements ReportTargetHandler {
     @Override
     public Evidence snapshot(long targetId, long reporterId) {
         var task = tasks.selectVisibleDetail(targetId, reporterId);
-        if (task == null || task.status() == TaskStatus.DRAFT || task.status() == TaskStatus.REJECTED) {
+        if (task == null || !task.status().isReportable()) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         if (task.requesterId() == reporterId) {
@@ -61,7 +61,7 @@ public class TaskReportHandler implements ReportTargetHandler {
     public void punish(long targetId, long adminId, String reason) {
         Task task = workflow.lock(targetId);
         TaskStatus previous = task.getStatus();
-        if (previous != TaskStatus.OPEN && previous != TaskStatus.PENDING_REVIEW) {
+        if (!previous.isCancellable()) {
             return;
         }
         task.setStatus(TaskStatus.CANCELLED);

@@ -1,5 +1,6 @@
 package com.campusbridge.core.notification.stream.impl;
 
+import com.campusbridge.core.notification.enums.NotificationStreamEvent;
 import com.campusbridge.core.account.service.AuthService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -51,7 +52,7 @@ class NotificationStreamsTest {
         };
         streams.subscribe(1L, "old");
         streams.subscribe(1L, "other");
-        streams.changed(new NotificationChanged(1L, "notification.created", 3));
+        streams.changed(new NotificationChanged(1L, NotificationStreamEvent.CREATED, 3));
         streams.revoke(new SessionRevoked(1L, "old"));
         verify(old, never()).complete();
         streams.heartbeat();
@@ -83,7 +84,7 @@ class NotificationStreamsTest {
         assertThatThrownBy(() -> streams.subscribe(1L, "stale")).isInstanceOf(BusinessException.class);
         streams.subscribe(1L, "old");
         for (int i = 0; i < 70; i++) {
-            streams.changed(new NotificationChanged(1L, "notification.created", i));
+            streams.changed(new NotificationChanged(1L, NotificationStreamEvent.CREATED, i));
         }
         while (!jobs.isEmpty()) {
             jobs.remove().run();
@@ -116,7 +117,7 @@ class NotificationStreamsTest {
             };
             streams.subscribe(1L, "old");
             assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
-            streams.changed(new NotificationChanged(1L, "notification.created", 1));
+            streams.changed(new NotificationChanged(1L, NotificationStreamEvent.CREATED, 1));
             streams.revoke(new SessionRevoked(1L, "old"));
             streams.stop();
             verify(emitter, never()).complete();

@@ -26,7 +26,7 @@ public class FulfillmentOutcomeImpl implements FulfillmentOutcome {
     public void finish(Task task, TaskFulfillment attempt, FulfillmentStatus next, boolean rewardRequester,
                        Long actor, TaskHistoryEventType event, LocalDateTime now) {
         FulfillmentStatus previous = attempt.getStatus();
-        boolean completed = next == FulfillmentStatus.COMPLETED || next == FulfillmentStatus.DISPUTE_COMPLETED;
+        boolean completed = next.isCompleted();
         attempt.setClosedAt(now);
         if (completed) {
             attempt.setCompletedAt(now);

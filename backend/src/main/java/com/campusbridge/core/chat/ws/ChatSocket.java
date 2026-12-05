@@ -1,6 +1,10 @@
 package com.campusbridge.core.chat.ws;
 
 import com.campusbridge.core.account.service.AuthService;
+import com.campusbridge.core.chat.dto.ws.ChatSignalRequest;
+import com.campusbridge.core.chat.dto.ws.ChatSignalResponse;
+import com.campusbridge.core.chat.enums.ChatSignalType;
+import com.campusbridge.core.chat.enums.ChatWsErrorCode;
 import com.campusbridge.core.chat.event.ChatDelivery;
 import com.campusbridge.core.chat.service.ChatAccess;
 import com.campusbridge.core.chat.store.ChatTicketStore.Identity;
@@ -8,8 +12,10 @@ import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.event.SessionRevoked;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.HashMap;
@@ -27,7 +33,6 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class ChatSocket extends TextWebSocketHandler {
     @RequiredArgsConstructor
@@ -41,6 +46,19 @@ public class ChatSocket extends TextWebSocketHandler {
     private final AuthService auth;
     private final ChatAccess access;
     private final ObjectMapper json;
+    private final ObjectReader signals;
+
+    public ChatSocket(AuthService auth, ChatAccess access, ObjectMapper json) {
+        this.auth = auth;
+        this.access = access;
+        this.json = json;
+        // 信令读取器单独配置，严格校验编号、枚举和布尔值。
+        this.signals = json.copy()
+                .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+                .readerFor(ChatSignalRequest.class)
+                .with(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS, DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .without(DeserializationFeature.ACCEPT_FLOAT_AS_INT);
+    }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -87,33 +105,31 @@ public class ChatSocket extends TextWebSocketHandler {
                 return;
             }
         }
-        JsonNode request;
+        ChatSignalRequest request;
         try {
-            request = json.readTree(input.getPayload());
+            request = signals.readValue(input.getPayload());
         } catch (JsonProcessingException invalid) {
-            send(caller, Map.of("type", "ERROR", "code", "INVALID_SIGNAL"));
+            send(caller, new ChatSignalResponse.Error(ChatWsErrorCode.INVALID_SIGNAL));
             return;
         }
-        String type = request.path("type").asText();
-        long id = request.path("conversationId").asLong(0);
-        if (id <= 0 || (!"PRESENCE".equals(type) && !"TYPING".equals(type))) {
-            send(caller, Map.of("type", "ERROR", "code", "INVALID_SIGNAL"));
+        if (request == null) {
+            send(caller, new ChatSignalResponse.Error(ChatWsErrorCode.INVALID_SIGNAL));
             return;
         }
+
+        long id = request.conversationId();
         long user = caller.identity.userId();
         try {
             long peer = access.owned(id, user).peer(user);
             access.checkBlocks(user, peer);
-            if ("PRESENCE".equals(type)) {
-                send(caller, Map.of("type", type, "conversationId", id, "userId", peer,
-                        "online", !forUser(peer).isEmpty()));
+            if (request.type() == ChatSignalType.PRESENCE) {
+                send(caller, new ChatSignalResponse.Presence(id, peer, !forUser(peer).isEmpty()));
             } else {
-                Object signal = Map.of("type", type, "conversationId", id, "userId", user,
-                        "typing", request.path("typing").asBoolean(true));
+                var signal = new ChatSignalResponse.Typing(id, user, request.typing());
                 forUser(peer).forEach(connection -> send(connection, signal));
             }
         } catch (BusinessException denied) {
-            send(caller, Map.of("type", "ERROR", "code", denied.getErrorCode().name()));
+            send(caller, new ChatSignalResponse.Error(ChatWsErrorCode.from(denied.getErrorCode())));
         }
     }
 

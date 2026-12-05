@@ -1,5 +1,6 @@
 package com.campusbridge.core.notification.stream.impl;
 
+import com.campusbridge.core.notification.enums.NotificationStreamEvent;
 import com.campusbridge.core.account.service.AuthService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -67,7 +68,7 @@ public class NotificationStreamsImpl implements NotificationStreams {
     @TransactionalEventListener
     public void changed(NotificationChanged event) {
         for (Connection connection : forUser(event.receiverId())) {
-            connection.offer(SseEmitter.event().name(event.event()).data(event.payload()));
+            connection.offer(SseEmitter.event().name(event.event().getEventName()).data(event.payload()));
         }
     }
 
@@ -135,7 +136,7 @@ public class NotificationStreamsImpl implements NotificationStreams {
             emitter.onCompletion(this::dispose);
             emitter.onError(error -> dispose());
             active = true;
-            pending.add(SseEmitter.event().name("connected").data("ok"));
+            pending.add(SseEmitter.event().name(NotificationStreamEvent.CONNECTED.getEventName()).data("ok"));
             draining = true;
             return true;
         }

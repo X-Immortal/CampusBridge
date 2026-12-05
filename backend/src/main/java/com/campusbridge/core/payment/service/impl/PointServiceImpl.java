@@ -1,5 +1,6 @@
 package com.campusbridge.core.payment.service.impl;
 
+import com.campusbridge.core.payment.enums.PointBizType;
 import com.campusbridge.core.payment.service.PointService;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -49,7 +50,7 @@ public class PointServiceImpl implements PointService {
         PointAccount account = points.lock(event.userId());
         if (!transactions.hasVerificationAward(event.userId())) {
             points.change(account, 100, 0, PointTransaction.Type.INITIAL_VERIFICATION,
-                    null, "VERIFICATION", event.verificationId(), "首次实名认证奖励");
+                    null, PointBizType.VERIFICATION, event.verificationId(), "首次实名认证奖励");
         }
     }
 
@@ -65,8 +66,8 @@ public class PointServiceImpl implements PointService {
         } catch (DuplicateKeyException duplicate) {
             throw new BusinessException(ErrorCode.ALREADY_CHECKED_IN_TODAY);
         }
-        return points.change(account, CHECK_IN_POINTS, 0, PointTransaction.Type.DAILY_CHECK_IN, null, "CHECK_IN",
-                null, "每日签到 " + today);
+        return points.change(account, CHECK_IN_POINTS, 0, PointTransaction.Type.DAILY_CHECK_IN, null,
+                PointBizType.CHECK_IN, null, "每日签到 " + today);
     }
 
     @Override

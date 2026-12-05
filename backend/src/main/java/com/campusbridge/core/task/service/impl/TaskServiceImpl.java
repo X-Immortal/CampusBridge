@@ -18,12 +18,12 @@ import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.entity.Task;
-import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.RewardType;
-import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.mapper.TaskHistoryMapper;
+import com.campusbridge.core.task.mapper.TaskApplicationMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.task.service.TaskWorkflow;
@@ -44,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskServiceImpl implements TaskService {
     private final TaskReputations reputations;
     private final TaskMapper tasks;
+    private final TaskApplicationMapper applications;
     private final TaskHistoryMapper histories;
     private final TaskWorkflow workflow;
     private final ContentChecker checker;
@@ -60,6 +61,30 @@ public class TaskServiceImpl implements TaskService {
     @Transactional(readOnly = true)
     public PagedResult<TaskView> listMyTasks(long userId, MyTaskQuery query) {
         return page(tasks.selectWorkspace(new Page<>(query.getPage(), query.getSize()), userId, query));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TaskView> recruitingCandidates(int limit) {
+        return tasks.selectRecommendedTasks(limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TaskCategory> preferredCategories(long userId, int limit) {
+        return applications.selectPreferredCategories(userId, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RewardType> preferredRewards(long userId, int limit) {
+        return applications.selectPreferredRewardTypes(userId, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> preferredCampuses(long userId, int limit) {
+        return tasks.selectPreferredCampuses(userId, limit);
     }
 
     private PagedResult<TaskView> page(Page<TaskView> rows) {
@@ -110,8 +135,7 @@ public class TaskServiceImpl implements TaskService {
     public TaskView resendTask(Long user, Long id, ResendTaskRequest options) {
         Task source = workflow.lock(id);
         TaskWorkflow.owner(user, source.getRequesterId());
-        TaskWorkflow.require(List.of(TaskStatus.CANCELLED, TaskStatus.COMPLETED, TaskStatus.TERMINATED)
-                .contains(source.getStatus()));
+        TaskWorkflow.require(source.getStatus().isRepostable());
         Task copy = newTask(user);
         copy.setSourceTaskId(id);
         apply(copy, new SaveTaskDraftRequest(source.getCategory(), source.getMatchingMode(), source.getTitle(),
@@ -144,7 +168,7 @@ public class TaskServiceImpl implements TaskService {
         Task task = workflow.lock(id);
         TaskWorkflow.owner(user, task.getRequesterId());
         TaskStatus previous = task.getStatus();
-        TaskWorkflow.require(previous == TaskStatus.OPEN || previous == TaskStatus.PENDING_REVIEW);
+        TaskWorkflow.require(previous.isCancellable());
         cancel(task, user, previous == TaskStatus.OPEN ? TaskHistoryEventType.TASK_CANCELLED
                 : TaskHistoryEventType.WITHDRAWN_FROM_REVIEW, reason);
         if (previous == TaskStatus.PENDING_REVIEW) {
@@ -242,7 +266,7 @@ public class TaskServiceImpl implements TaskService {
     private void apply(Task task, SaveTaskDraftRequest form) {
         task.setCategory(form.category());
         task.setMatchingMode(form.matchingMode() != null || form.category() == null ? form.matchingMode()
-                : form.category() == TaskCategory.ERRAND ? MatchingMode.DIRECT_ACCEPT : MatchingMode.APPLICATION);
+                : form.category().defaultMatchingMode());
         task.setTitle(form.title());
         task.setDescription(form.description());
         task.setCampus(form.campus());

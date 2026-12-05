@@ -1,20 +1,20 @@
 package com.campusbridge.core.credit.enums;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
 public enum CreditLevel {
-    EXCELLENT, GREAT, GOOD, FAIR, POOR;
+    EXCELLENT(90), GREAT(80), GOOD(70), FAIR(60), POOR(0);
+
+    private final int minScore;
 
     public static CreditLevel of(int score) {
-        if (score >= 90) {
-            return EXCELLENT;
-        }
-        if (score >= 80) {
-            return GREAT;
-        }
-        if (score >= 70) {
-            return GOOD;
-        }
-        if (score >= 60) {
-            return FAIR;
+        for (CreditLevel level : values()) {
+            if (score >= level.minScore) {
+                return level;
+            }
         }
         return POOR;
     }

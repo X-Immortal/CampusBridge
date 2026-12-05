@@ -6,10 +6,8 @@ import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
-import com.campusbridge.core.community.mapper.PostInteractionMapper;
-import com.campusbridge.core.community.mapper.PostMapper;
-import com.campusbridge.core.task.mapper.TaskApplicationMapper;
-import com.campusbridge.core.task.mapper.TaskMapper;
+import com.campusbridge.core.community.service.PostService;
+import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.discovery.service.RecommendationService;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -27,10 +25,8 @@ import java.util.stream.Collectors;
 public class RecommendationServiceImpl implements RecommendationService {
     private static final int CANDIDATE_LIMIT = 200;
 
-    private final TaskMapper taskMapper;
-    private final PostMapper postMapper;
-    private final TaskApplicationMapper taskApplicationMapper;
-    private final PostInteractionMapper postInteractionMapper;
+    private final TaskService taskService;
+    private final PostService postService;
 
     @Override
     public UserPreferences getUserPreferences(Long userId) {
@@ -39,16 +35,16 @@ public class RecommendationServiceImpl implements RecommendationService {
         }
 
         // 1. 统计用户最常接的任务分类（前3）
-        List<TaskCategory> preferredTaskCategories = taskApplicationMapper.selectPreferredCategories(userId, 3);
+        List<TaskCategory> preferredTaskCategories = taskService.preferredCategories(userId, 3);
 
         // 2. 统计用户最活跃的校区（前2）
-        List<String> preferredCampuses = taskMapper.selectPreferredCampuses(userId, 2);
+        List<String> preferredCampuses = taskService.preferredCampuses(userId, 2);
 
         // 3. 统计用户偏好的报酬类型（前2）
-        List<RewardType> preferredRewardTypes = taskApplicationMapper.selectPreferredRewardTypes(userId, 2);
+        List<RewardType> preferredRewardTypes = taskService.preferredRewards(userId, 2);
 
         // 4. 统计用户互动的帖子分类（前3）
-        List<PostCategory> interactionCategories = postInteractionMapper.selectPreferredPostCategories(userId, 3);
+        List<PostCategory> interactionCategories = postService.preferredCategories(userId, 3);
 
         return new UserPreferences(preferredTaskCategories, preferredCampuses,
                 preferredRewardTypes, interactionCategories);
@@ -64,7 +60,7 @@ public class RecommendationServiceImpl implements RecommendationService {
         List<String> preferredCampuses = preferences.preferredCampuses();
         List<RewardType> preferredRewards = preferences.preferredRewardTypes();
 
-        List<TaskView> candidates = taskMapper.selectRecommendedTasks(CANDIDATE_LIMIT);
+        List<TaskView> candidates = taskService.recruitingCandidates(CANDIDATE_LIMIT);
         if (candidates.isEmpty()) {
             return Collections.emptyList();
         }
@@ -89,7 +85,7 @@ public class RecommendationServiceImpl implements RecommendationService {
 
         List<PostCategory> interactionCategories = preferences.interactionCategories();
 
-        List<PostView> candidates = postMapper.selectRecentPublishedPosts(CANDIDATE_LIMIT);
+        List<PostView> candidates = postService.recentPublishedPosts(CANDIDATE_LIMIT);
         if (candidates.isEmpty()) {
             return Collections.emptyList();
         }

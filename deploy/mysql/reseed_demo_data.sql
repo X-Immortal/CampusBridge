@@ -224,9 +224,8 @@ UPDATE posts SET status='PENDING_REVIEW',title='活动签到安排' WHERE id=4;
 INSERT INTO post_files(post_id,file_id,sort_order) VALUES(1,29,0);
 INSERT INTO replies(id,post_id,author_id,content) VALUES (1,1,3,'周六上午门诊开放，可以先在校内系统查询。');
 UPDATE posts SET reply_count=1,accepted_reply_id=1,status='CLOSED' WHERE id=1;
-INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES(4,'POST',1,'MARK'),(2,'REPLY',1,'LIKE');
-UPDATE posts SET mark_count=1 WHERE id=1;
-UPDATE replies SET like_count=1 WHERE id=1;
+INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES(4,'POST',1,'MARK'),(2,'POST',1,'LIKE');
+UPDATE posts SET mark_count=1,like_count=1 WHERE id=1;
 
 INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,delivery_location,
                   deadline,reward_type,reward_description,reward_amount,completion_standard,requires_proof,route_hint,status)

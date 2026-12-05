@@ -1,5 +1,6 @@
 package com.campusbridge.core.task.service.impl;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -42,7 +43,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     public TaskFulfillment current(Task task) {
         TaskWorkflow.require(task.getStatus() == TaskStatus.IN_PROGRESS && task.getCurrentFulfillmentId() != null);
         TaskFulfillment row = fulfillments.lock(task.getId(), task.getCurrentFulfillmentId());
-        TaskWorkflow.require(row != null);
+        TaskWorkflow.require(row != null && row.getStatus().isActive());
         return row;
     }
 
@@ -71,7 +72,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     }
 
     @Override
-    public void notify(Long actor, long recipient, String event, String title, RelatedType type, long id) {
+    public void notify(Long actor, long recipient, NotificationType event, String title, RelatedType type, long id) {
         if (!Objects.equals(actor, recipient)) {
             events.publishEvent(new NotificationRequested(recipient, event, title, title, type, id));
         }
