@@ -1,14 +1,20 @@
 package com.campusbridge.core.chat.ws;
 
-import com.campusbridge.core.account.session.SessionAccess;
+import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.account.security.JwtTokenIssuer;
+import com.campusbridge.core.account.session.RefreshSessions;
 import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.core.chat.dto.request.SendMessageRequest;
 import com.campusbridge.core.chat.enums.MessageType;
 import com.campusbridge.core.chat.service.ConversationService;
-import com.campusbridge.core.common.event.SessionRevoked;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
+import java.io.InputStream;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.net.http.WebSocket;
 import java.util.List;
 import java.util.UUID;
@@ -22,16 +28,13 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -42,10 +45,11 @@ class ChatSocketIntegrationTest {
     @Autowired private ChatTickets tickets;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ConversationService chats;
-    @Autowired private ApplicationEventPublisher events;
+    @Autowired private JwtTokenIssuer tokens;
     @Autowired private TransactionTemplate transactions;
     @Autowired private ObjectMapper json;
-    @MockitoBean private SessionAccess sessions;
+    @Autowired private RefreshSessions sessions;
+    private final HttpClient http = HttpClient.newHttpClient();
 
     @DynamicPropertySource
     static void mysql(DynamicPropertyRegistry props) {
@@ -63,9 +67,16 @@ class ChatSocketIntegrationTest {
         long id = chats.createConversation(a, new CreateConversationRequest(b, null, null, null)).getId();
         var alice = new Frames();
         var bob = new Frames();
-        var aliceSocket = connect(a, "alice", alice);
-        var bobSocket = connect(b, "bob", bob);
-        try {
+        var deviceA = sessions.open(a);
+        var deviceB = sessions.open(b);
+        var aliceSocket = connect(a, deviceA.sid(), alice);
+        var bobSocket = connect(b, deviceB.sid(), bob);
+        var bearer = tokens.issueAccessToken(a, UserRole.USER, deviceA.sid());
+        var stream = http.sendAsync(request("/api/v1/notifications/stream")
+                .header("Authorization", "Bearer " + bearer).GET().build(), HttpResponse.BodyHandlers.ofInputStream())
+                .get(5, TimeUnit.SECONDS);
+        assertThat(stream.statusCode()).isEqualTo(200);
+        try (InputStream body = stream.body()) {
             bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + id + "}", true).join();
             assertThat(json.readTree(bob.next()).path("online").asBoolean()).isTrue();
             bobSocket.sendText("{\"type\":\"TYPING\",\"conversationId\":" + id + "}", true).join();
@@ -80,7 +91,21 @@ class ChatSocketIntegrationTest {
             var receipt = json.readTree(alice.next());
             assertThat(receipt.path("type").asText()).isEqualTo("READ");
             assertThat(receipt.path("messageId").asLong()).isEqualTo(msg);
-            events.publishEvent(new SessionRevoked(a, "alice"));
+            var remaining = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return new String(body.readAllBytes(), StandardCharsets.UTF_8);
+                } catch (java.io.IOException ex) {
+                    throw new java.io.UncheckedIOException(ex);
+                }
+            });
+            var csrf = http.send(request("/api/v1/auth/csrf").GET().build(), HttpResponse.BodyHandlers.ofString());
+            String token = json.readTree(csrf.body()).path("data").asText();
+            String cookies = "XSRF-TOKEN=" + token + "; CB-REFRESH=" + deviceA.cookie();
+            var logout = http.send(request("/api/v1/auth/logout").header("Cookie", cookies)
+                    .header("X-XSRF-TOKEN", token).POST(HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.discarding());
+            assertThat(logout.statusCode()).isEqualTo(200);
+            assertThat(remaining.get(5, TimeUnit.SECONDS)).contains("connected");
             assertThat(alice.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
             bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + id + "}", true).join();
             assertThat(json.readTree(bob.next()).path("online").asBoolean()).isFalse();
@@ -89,11 +114,15 @@ class ChatSocketIntegrationTest {
         } finally {
             aliceSocket.abort();
             bobSocket.abort();
+            sessions.logout(deviceB.cookie());
         }
     }
 
+    private HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(10));
+    }
+
     private WebSocket connect(long userId, String sid, Frames listener) throws Exception {
-        when(sessions.active(userId, sid)).thenReturn(true);
         URI uri = URI.create("ws://127.0.0.1:" + port + "/ws/chat?ticket=" + tickets.issue(userId, sid));
         return HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(uri, listener).get(5, TimeUnit.SECONDS);
     }
