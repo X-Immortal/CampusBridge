@@ -112,6 +112,15 @@ public class FileService {
         }
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockEvidenceFiles(java.util.List<Long> fileIds) {
+        for (long id : fileIds.stream().distinct().sorted().toList()) {
+            if (mapper.lockPath(id) == null) {
+                throw new BusinessException(ErrorCode.FILE_003_NOT_FOUND);
+            }
+        }
+    }
+
     public FileView view(Long fileId, String businessUrl) {
         StoredFile file = metadata(fileId);
         return new FileView(file.getId(), file.getFileName(), businessUrl, file.getContentType(), file.getSize());
