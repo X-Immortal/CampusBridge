@@ -48,7 +48,7 @@ class MemoryControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void restrictsMemoryToAuthenticatedOwner() throws Exception {
-        jdbc.update("INSERT INTO users (id, username, password_hash) VALUES (2, 'memory_test_user', 'unused')");
+        jdbc.update("INSERT INTO users (id, email, password_hash) VALUES (2, 'memory@example.test', 'unused')");
         String owner = "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, SESSION);
         String other = "Bearer " + jwt.issueAccessToken(2L, UserRole.USER, SESSION);
 
