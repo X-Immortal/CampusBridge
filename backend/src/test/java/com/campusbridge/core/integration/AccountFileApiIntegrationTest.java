@@ -83,7 +83,9 @@ class AccountFileApiIntegrationTest {
     @Test
     void imageJsonAndMissingMultipartFileAreRejected() throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/verifications")
-                        .contentType("application/json").content(DATA)).andExpect(status().isBadRequest());
+                        .contentType("application/json").content(DATA))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
         mvc.perform(multipart("/api/v1/verifications")
                         .file(new MockMultipartFile("data", "", "application/json", DATA.getBytes())))
                 .andExpect(status().isBadRequest());
