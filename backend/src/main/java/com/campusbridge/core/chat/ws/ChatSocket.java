@@ -14,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -82,8 +81,7 @@ public class ChatSocket extends TextWebSocketHandler {
         }
     }
 
-    @TransactionalEventListener
-    public void deliver(ChatDelivery delivery) {
+    void deliver(ChatDelivery delivery) {
         forUser(delivery.recipient()).forEach(connection -> send(connection, delivery));
     }
 
