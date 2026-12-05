@@ -151,6 +151,32 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
+    void penaltyRecordsRemainingCreditAndDisablesTheAccount() {
+        db.update("UPDATE user_credits SET score=6,level='POOR' WHERE user_id=?", owner);
+        var body = new CreateReport(ReportTarget.USER, owner, "严重违规", "核对账号资料");
+        long id = reports.submit(reporter, body).id();
+        var result = reports.resolve(id, admin, new ResolveReports(DecisionAction.PUNISHED, Severity.SEVERE,
+                true, "核实账号违规"));
+        assertThat(result.getCreditDeducted()).isEqualTo(6);
+        assertThat(reports.decision(result.getId()).getCreditDeducted()).isEqualTo(6);
+        assertThat(db.queryForObject("SELECT score FROM user_credits WHERE user_id=?", Integer.class, owner)).isZero();
+        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
+    }
+
+    @Test
+    void failedPenaltyRollsBackTheAccountDecisionAndReport() {
+        var body = new CreateReport(ReportTarget.USER, owner, "违规", "请核实资料");
+        long id = reports.submit(reporter, body).id();
+        db.update("DELETE FROM user_credits WHERE user_id=?", owner);
+        assertThatThrownBy(() -> reports.resolve(id, admin, new ResolveReports(DecisionAction.PUNISHED,
+                Severity.SEVERE, true, "核实账号违规"))).isInstanceOf(BusinessException.class);
+        assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.PENDING);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM moderation_decisions WHERE target_type='USER'"
+                + " AND target_id=?", Integer.class, owner)).isZero();
+        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+    }
+
+    @Test
     void reviewAndWithdrawalCommitOnlyOneBusinessTransition() throws Exception {
         String title = UUID.randomUUID().toString();
         db.update("INSERT INTO tasks(requester_id,title,status) VALUES(?,?,'PENDING_REVIEW')", owner, title);

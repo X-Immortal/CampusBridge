@@ -104,15 +104,24 @@ public class ReportDecisionService {
         decision.setAccountDisabled(punish && (body.disableAccount() || report.getTargetType() == ReportTarget.USER));
         decision.setCreditDeducted(punish ? -body.severity().getCreditEvent().getDelta() : 0);
         decision.setHandledAt(LocalDateTime.now());
-        if (decisions.insert(decision) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
-        }
         if (punish) {
             handler(report.getTargetType()).punish(report.getTargetId(), admin, body.decisionNote());
             if (body.disableAccount() && report.getTargetType() != ReportTarget.USER) {
                 accounts.disable(report.getTargetOwnerId());
             }
-            credit.apply(report.getTargetOwnerId(), null, body.severity().getCreditEvent(), decision.getId());
+        }
+        if (decisions.insert(decision) != 1) {
+            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+        }
+        if (punish) {
+            int deducted = -credit.apply(report.getTargetOwnerId(), null, body.severity().getCreditEvent(),
+                    decision.getId());
+            if (deducted != decision.getCreditDeducted()) {
+                decision.setCreditDeducted(deducted);
+                if (decisions.updateById(decision) != 1) {
+                    throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+                }
+            }
         }
         var group = reports.selectByIds(pending);
         int changed = reports.update(Wrappers.<ContentReport>lambdaUpdate().in(ContentReport::getId, pending)
