@@ -47,7 +47,7 @@ public class OpenAiCompatibleClient implements ModelClient {
             1. 用户没说的地点、时间、报酬一律不要编，留空并在 assumptions 里说明缺什么。
             2. declared 里只放用户原话中明确出现的字段 key；其余都算你的推测。
             3. deadline 用 ISO-8601（yyyy-MM-ddTHH:mm），时区按 Asia/Shanghai。
-            4. rewardType 只能是 FREE / POINTS / CASH / NEGOTIABLE。
+            4. rewardType 只能是 FREE / POINTS / OFFLINE，OFFLINE 需提供 rewardDescription。
             5. riskLevel 只能是 LOW / MEDIUM / HIGH；深夜、上门、贵重物品算 HIGH。
             6. 所有相对时间（今晚/明天/九点/半小时后）都以用户消息里的“当前时间”为基准换算；
                deadline 必须是未来时间，禁止使用训练数据里的日期。

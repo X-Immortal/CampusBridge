@@ -164,8 +164,8 @@
       "zh": "报酬",
       "definition": "任务发起人给履行方的回报，必须有形态与数量；形态来自本体，而不是前端下拉框里写死的字符串。",
       "attributes": ["type", "amount", "currency", "description"],
-      "examples": ["CASH 8 元；NEGOTIABLE “请喝一杯咖啡”"],
-      "counterexamples": ["CASH -5 元；CASH 8 美元"],
+      "examples": ["OFFLINE 8 元；OFFLINE “请喝一杯咖啡”"],
+      "counterexamples": ["OFFLINE -5 元；OFFLINE 8 美元"],
       "owner": "A",
       "version": "1.0"
     },
@@ -259,8 +259,8 @@
       "evaluator": "reward.amount.positive",
       "params": {"allowFree": true},
       "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#rewardAmountPositive",
-      "positiveExample": "CASH 8 元",
-      "negativeExample": "CASH -5 元"
+      "positiveExample": "OFFLINE 8 元",
+      "negativeExample": "OFFLINE -5 元"
     },
     {
       "id": "K02",
@@ -380,9 +380,9 @@
       "basis": "本体定义的四类报酬之外的值会让结算与展示都没有依据",
       "severity": "BLOCK",
       "evaluator": "reward.type.allowed",
-      "params": {"allowed": ["FREE", "POINTS", "CASH", "NEGOTIABLE"]},
+      "params": {"allowed": ["FREE", "POINTS", "OFFLINE"]},
       "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#rewardTypeAllowed",
-      "positiveExample": "rewardType=NEGOTIABLE, description=“请喝一杯咖啡”",
+      "positiveExample": "rewardType=OFFLINE, description=“请喝一杯咖啡”",
       "negativeExample": "rewardType=COFFEE"
     },
     {

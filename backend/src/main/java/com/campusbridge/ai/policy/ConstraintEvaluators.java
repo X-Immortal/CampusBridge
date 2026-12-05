@@ -81,11 +81,11 @@ public class ConstraintEvaluators {
         if ("FREE".equals(type) && !allowFree) {
             return List.of("本环境不允许免费任务");
         }
-        if (("CASH".equals(type) || "POINTS".equals(type)) && amount == null) {
+        if ("POINTS".equals(type) && amount == null) {
             return List.of("报酬形态是 " + type + "，必须给出具体数量");
         }
-        if ("NEGOTIABLE".equals(type) && isBlank(draft.text(DraftField.REWARD_DESCRIPTION))) {
-            return List.of("报酬形态是 NEGOTIABLE，必须写清用什么答谢（例如“请喝一杯咖啡”）");
+        if ("OFFLINE".equals(type) && isBlank(draft.text(DraftField.REWARD_DESCRIPTION))) {
+            return List.of("报酬形态是 OFFLINE，必须写清用什么答谢（例如“请喝一杯咖啡”）");
         }
         return List.of();
     }

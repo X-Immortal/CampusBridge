@@ -41,7 +41,9 @@ class HttpTaskCommandAdapterTest {
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer jwt-123"))
                 .andExpect(header("X-Trace-Id", "tr-http-1"))
                 .andExpect(jsonPath("$.category").value("ERRAND"))
-                .andExpect(jsonPath("$.rewardType").value("CASH"))
+                .andExpect(jsonPath("$.matchingMode").value("APPLICATION"))
+                .andExpect(jsonPath("$.rewardAmount").doesNotExist())
+                .andExpect(jsonPath("$.rewardType").value("OFFLINE"))
                 .andExpect(jsonPath("$.description").value(org.hamcrest.Matchers.allOf(
                         org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("脚受伤")),
                         org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("502")),

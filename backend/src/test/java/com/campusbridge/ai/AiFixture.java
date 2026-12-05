@@ -53,7 +53,8 @@ final class AiFixture {
         draft.put(DraftField.CATEGORY, "ERRAND", TaskDraft.Source.USER);
         draft.put(DraftField.LOCATION, "北门菜鸟驿站", TaskDraft.Source.USER);
         draft.put(DraftField.DEADLINE, "2026-11-05T21:00", TaskDraft.Source.USER);
-        draft.put(DraftField.REWARD_TYPE, "CASH", TaskDraft.Source.USER);
+        draft.put(DraftField.REWARD_DESCRIPTION, "线下支付 8 元", TaskDraft.Source.USER);
+        draft.put(DraftField.REWARD_TYPE, "OFFLINE", TaskDraft.Source.USER);
         draft.put(DraftField.REWARD_AMOUNT, 8, TaskDraft.Source.USER);
         draft.put(DraftField.CURRENCY, "CNY", TaskDraft.Source.DEFAULT);
         draft.put(DraftField.COMPLETION_STANDARD, "放到 5 号楼一层货架并拍照确认", TaskDraft.Source.USER);

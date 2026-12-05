@@ -44,9 +44,8 @@ const SLOT_LABELS = {
 };
 
 const VALUE_LABELS = {
-  CASH: '现金',
+  OFFLINE: '线下答谢',
   POINTS: '积分',
-  NEGOTIABLE: '面议',
   FREE: '免费',
   ERRAND: '校园跑腿',
   AGENCY: '委托代办',
@@ -240,7 +239,7 @@ function renderBlock(block) {
         input.min = '0';
       } else if (block.field === 'rewardType') {
         input = el('select');
-        [['', '请选择答谢方式'], ['CASH', '现金'], ['POINTS', '积分'], ['NEGOTIABLE', '面议'], ['FREE', '免费']]
+        [['', '请选择答谢方式'], ['OFFLINE', '线下答谢'], ['POINTS', '积分'], ['FREE', '免费']]
           .forEach(([value, text]) => {
             const option = el('option', '', text);
             option.value = value;

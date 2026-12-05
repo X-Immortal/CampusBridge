@@ -35,8 +35,8 @@ public class HttpTaskCommandAdapter implements TaskCommandPort, ApplicationListe
 
     private static final String DEFAULT_CAMPUS = "主校区";
     private static final String TRACE_HEADER = "X-Trace-Id";
-    private static final Set<String> VALID_CATEGORIES = Set.of("ERRAND", "AGENCY");
-    private static final Set<String> VALID_REWARD_TYPES = Set.of("FREE", "POINTS", "CASH", "NEGOTIABLE");
+    private static final Set<String> VALID_CATEGORIES = Set.of("ERRAND", "AGENCY", "TUTORING");
+    private static final Set<String> VALID_REWARD_TYPES = Set.of("FREE", "POINTS", "OFFLINE");
 
     private final AiProperties properties;
     private final ObjectMapper objectMapper;
@@ -122,17 +122,13 @@ public class HttpTaskCommandAdapter implements TaskCommandPort, ApplicationListe
         payload.put("deliveryLocation", draft.text(DraftField.DELIVERY_LOCATION));
         LocalDateTime deadline = draft.dateTime(DraftField.DEADLINE);
         payload.put("deadline", deadline == null ? null : deadline.toString());
-        payload.put("rewardType", rewardTypeOf(draft.text(DraftField.REWARD_TYPE)));
+        String rewardType = rewardTypeOf(draft.text(DraftField.REWARD_TYPE));
+        payload.put("matchingMode", "APPLICATION");
+        payload.put("rewardType", rewardType);
         payload.put("rewardDescription", draft.text(DraftField.REWARD_DESCRIPTION));
-        payload.put("rewardAmount", draft.integer(DraftField.REWARD_AMOUNT));
+        payload.put("rewardAmount", "POINTS".equals(rewardType) ? draft.integer(DraftField.REWARD_AMOUNT) : null);
         payload.put("completionStandard", draft.text(DraftField.COMPLETION_STANDARD));
         payload.put("requiresProof", flagOr(draft.flag(DraftField.REQUIRES_PROOF), true));
-        payload.put("onlyInAppContact", flagOr(draft.flag(DraftField.ONLY_IN_APP_CONTACT), true));
-        payload.put("allowOfflineContact", flagOr(draft.flag(DraftField.ALLOW_OFFLINE_CONTACT), false));
-        payload.put("isInstantTask", false);
-        payload.put("riskDisclosureConfirmed", flagOr(draft.flag(DraftField.RISK_DISCLOSURE_CONFIRMED), false));
-        payload.put("sensitiveReason", "HIGH".equalsIgnoreCase(draft.text(DraftField.RISK_LEVEL))
-                ? "深夜 / 上门 / 涉及隐私位置" : null);
         return payload;
     }
 
@@ -210,8 +206,8 @@ public class HttpTaskCommandAdapter implements TaskCommandPort, ApplicationListe
     }
 
     private static String rewardTypeOf(String value) {
-        String normalized = valueOr(value, "NEGOTIABLE").toUpperCase(Locale.ROOT);
-        return VALID_REWARD_TYPES.contains(normalized) ? normalized : "NEGOTIABLE";
+        String normalized = valueOr(value, "FREE").toUpperCase(Locale.ROOT);
+        return VALID_REWARD_TYPES.contains(normalized) ? normalized : "FREE";
     }
 
     private static String valueOr(String value, String fallback) {

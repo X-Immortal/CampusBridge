@@ -23,7 +23,7 @@ class RuleModelClientTest {
         assertThat(understanding.slots().get("deadline"))
                 .isEqualTo(LocalDateTime.parse("2026-11-05T21:00"));
         assertThat(understanding.slots().get("location")).isEqualTo("北门");
-        assertThat(understanding.slots().get("rewardType")).isEqualTo("CASH");
+        assertThat(understanding.slots().get("rewardType")).isEqualTo("OFFLINE");
         assertThat(understanding.slots().get("rewardAmount")).isEqualTo(8);
         assertThat(understanding.declaredFields())
                 .contains("deadline", "location", "rewardType", "rewardAmount");
@@ -36,7 +36,7 @@ class RuleModelClientTest {
                         + "而且希望以后还能联系同一个人", Map.of());
 
         assertThat(understanding.slots().get("itemCount")).isEqualTo(3);
-        assertThat(understanding.slots().get("rewardType")).isEqualTo("NEGOTIABLE");
+        assertThat(understanding.slots().get("rewardType")).isEqualTo("OFFLINE");
         assertThat(String.valueOf(understanding.slots().get("rewardDescription"))).contains("咖啡");
         assertThat(understanding.slots().get("shareDormRoom")).isEqualTo(false);
         assertThat(understanding.slots().get("contactPreference")).isEqualTo("FRIEND_FIRST");
@@ -49,7 +49,7 @@ class RuleModelClientTest {
     void 面议报酬保留用户原话() {
         ModelUnderstanding understanding = client.extract(
                 "今晚八点帮我从北门菜鸟驿站取快递，请喝奶茶", Map.of());
-        assertThat(understanding.slots().get("rewardType")).isEqualTo("NEGOTIABLE");
+        assertThat(understanding.slots().get("rewardType")).isEqualTo("OFFLINE");
         assertThat(String.valueOf(understanding.slots().get("rewardDescription"))).contains("奶茶");
         assertThat(String.valueOf(understanding.slots().get("rewardDescription"))).doesNotContain("咖啡");
     }

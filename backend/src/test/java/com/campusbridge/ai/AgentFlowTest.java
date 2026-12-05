@@ -309,7 +309,7 @@ class AgentFlowTest {
         return switch (field) {
             case "deadline" -> "2026-11-05T21:00";
             case "location" -> "北门菜鸟驿站";
-            case "rewardType" -> "CASH";
+            case "rewardType" -> "OFFLINE";
             case "rewardAmount" -> 8;
             case "rewardDescription" -> "请喝一杯咖啡";
             case "completionStandard" -> "放到一层货架并拍照确认完成";

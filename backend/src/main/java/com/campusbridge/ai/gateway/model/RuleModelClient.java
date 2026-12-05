@@ -241,8 +241,10 @@ public class RuleModelClient implements ModelClient {
             List<String> assumptions) {
         Matcher cash = CASH.matcher(text);
         if (cash.find()) {
-            slots.put(DraftField.REWARD_TYPE.key(), "CASH");
+            slots.put(DraftField.REWARD_TYPE.key(), "OFFLINE");
             slots.put(DraftField.REWARD_AMOUNT.key(), Integer.parseInt(cash.group(1)));
+            slots.put(DraftField.REWARD_DESCRIPTION.key(), cash.group(1) + " 元，线下支付");
+            declared.add(DraftField.REWARD_DESCRIPTION.key());
             slots.put(DraftField.CURRENCY.key(), "CNY");
             declared.add(DraftField.REWARD_TYPE.key());
             declared.add(DraftField.REWARD_AMOUNT.key());
@@ -250,7 +252,7 @@ public class RuleModelClient implements ModelClient {
         }
         Matcher coffee = COFFEE.matcher(text);
         if (coffee.find()) {
-            slots.put(DraftField.REWARD_TYPE.key(), "NEGOTIABLE");
+            slots.put(DraftField.REWARD_TYPE.key(), "OFFLINE");
             slots.put(DraftField.REWARD_DESCRIPTION.key(), coffee.group().trim());
             declared.add(DraftField.REWARD_TYPE.key());
             declared.add(DraftField.REWARD_DESCRIPTION.key());

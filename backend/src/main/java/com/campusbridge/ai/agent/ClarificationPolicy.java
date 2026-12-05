@@ -47,14 +47,14 @@ public class ClarificationPolicy {
                     "没有报酬形态，比较卡无法算出代价，任务也容易被当成白使唤", 2, true));
         } else {
             String rewardType = draft.text(DraftField.REWARD_TYPE);
-            if (("CASH".equalsIgnoreCase(rewardType) || "POINTS".equalsIgnoreCase(rewardType))
+            if ("POINTS".equalsIgnoreCase(rewardType)
                     && draft.integer(DraftField.REWARD_AMOUNT) == null) {
                 questions.add(new ClarificationQuestion(
                         DraftField.REWARD_AMOUNT.key(),
                         "给多少？写个数字就行。",
                         "报酬形态是 " + rewardType + "，但没有数量，既没法结算也没法比较", 2, true));
             }
-            if ("NEGOTIABLE".equalsIgnoreCase(rewardType)
+            if ("OFFLINE".equalsIgnoreCase(rewardType)
                     && (draft.text(DraftField.REWARD_DESCRIPTION) == null
                         || draft.text(DraftField.REWARD_DESCRIPTION).isBlank())) {
                 questions.add(new ClarificationQuestion(
