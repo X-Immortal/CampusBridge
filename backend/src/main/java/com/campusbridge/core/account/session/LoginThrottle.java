@@ -1,0 +1,58 @@
+package com.campusbridge.core.account.session;
+
+import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class LoginThrottle {
+    private static final DefaultRedisScript<Long> CHECK = new DefaultRedisScript<>("""
+            local n = redis.call('INCR', KEYS[1])
+            if n == 1 then redis.call('EXPIRE', KEYS[1], 60) end
+            if n > 120 then return math.max(1, redis.call('TTL', KEYS[1])) end
+            return math.max(0, redis.call('TTL', KEYS[2]))
+            """, Long.class);
+    private static final DefaultRedisScript<Long> FAILED = new DefaultRedisScript<>("""
+            if redis.call('EXISTS', KEYS[2]) == 1 then return math.max(1, redis.call('TTL', KEYS[2])) end
+            local n = redis.call('INCR', KEYS[1])
+            if n == 1 then redis.call('EXPIRE', KEYS[1], 600) end
+            if n >= 5 then
+              redis.call('SET', KEYS[2], '1', 'EX', 60)
+              redis.call('DEL', KEYS[1])
+              return 60
+            end
+            return 0
+            """, Long.class);
+    private final StringRedisTemplate redis;
+
+    public void check(String ip, String accountKey) {
+        enforce(redis.execute(CHECK, List.of("cb:login:ip:" + AccountDigest.sha256(ip), block(accountKey))));
+    }
+
+    public void failed(String accountKey) {
+        enforce(redis.execute(FAILED, List.of(failures(accountKey), block(accountKey))));
+    }
+
+    public void succeeded(String accountKey) {
+        redis.delete(List.of(failures(accountKey), block(accountKey)));
+    }
+
+    private static String failures(String accountKey) {
+        return "cb:login:fail:" + accountKey;
+    }
+
+    private static String block(String accountKey) {
+        return "cb:login:block:" + accountKey;
+    }
+
+    private static void enforce(Long seconds) {
+        if (seconds != null && seconds > 0) {
+            throw new BusinessException(ErrorCode.COMMON_002_RATE_LIMITED, seconds + " 秒后重试");
+        }
+    }
+}
