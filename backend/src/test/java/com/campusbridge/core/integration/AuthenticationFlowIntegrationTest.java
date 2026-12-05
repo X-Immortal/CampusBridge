@@ -14,6 +14,7 @@ import com.campusbridge.core.common.spi.EmailSender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -45,10 +46,12 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -96,18 +99,21 @@ class AuthenticationFlowIntegrationTest {
                 .content(body)).andExpect(status().isCreated()).andReturn().getResponse();
         long owner = json.readTree(registered.getContentAsByteArray()).path("data").asLong();
         assertThat(owner).isPositive();
-        var csrf = mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk()).andReturn().getResponse();
-        Cookie csrfCookie = csrf.getCookie("XSRF-TOKEN");
-        String csrfToken = json.readTree(csrf.getContentAsByteArray()).path("data").asText();
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE receiver_id=? AND type=?",
+                        Integer.class, owner, "WELCOME")).isOne());
+        var csrf = csrfCookie();
         String login = json.writeValueAsString(Map.of("email", email, "password", "passwordTest1"));
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("CSRF_VALIDATION_FAILED"));
-        var response = mvc.perform(post("/api/v1/auth/login").cookie(csrfCookie).header("X-XSRF-TOKEN", csrfToken)
+        var response = mvc.perform(post("/api/v1/auth/login").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
                 .contentType(MediaType.APPLICATION_JSON).content(login)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
                 .andReturn().getResponse();
         String access = json.readTree(response.getContentAsByteArray()).path("data").path("accessToken").asText();
         Cookie refresh = response.getCookie("CB-REFRESH");
+        assertThat(response.getCookie("XSRF-TOKEN").getMaxAge()).isZero();
         assertThat(refresh.isHttpOnly()).isTrue();
         assertThat(refresh.getSecure()).isTrue();
         mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
@@ -119,16 +125,72 @@ class AuthenticationFlowIntegrationTest {
                 .getTokenValue();
         mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + expired))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, csrfCookie).header("X-XSRF-TOKEN", csrfToken)
+        var newCsrf = csrfCookie();
+        assertThat(newCsrf.getValue()).isNotEqualTo(csrf.getValue());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, newCsrf).header("X-XSRF-TOKEN", newCsrf.getValue())
                         .header("Authorization", "Bearer " + expired))
-                .andExpect(status().isOk());
-        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, csrfCookie).header("X-XSRF-TOKEN", csrfToken))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
+        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, newCsrf)
+                        .header("X-XSRF-TOKEN", newCsrf.getValue()))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access))
                 .andExpect(status().isUnauthorized());
         var device = sessions.open(owner);
         accounts.disable(owner);
         assertThat(sessions.active(owner, device.sid())).isFalse();
+    }
+
+    @Test
+    void loggingInAsAnotherUserRevokesThePreviousBrowserSessionAndLogoutIsIdempotent() throws Exception {
+        String firstEmail = UUID.randomUUID() + "@example.test";
+        long first = register(firstEmail);
+        var device = auth.login(firstEmail.toUpperCase(java.util.Locale.ROOT), "passwordTest1");
+        var other = sessions.open(first);
+        String secondEmail = UUID.randomUUID() + "@example.test";
+        register(secondEmail);
+        var csrf = csrfCookie();
+        var login = mvc.perform(post("/api/v1/auth/login").cookie(csrf, new Cookie("CB-REFRESH",
+                        device.credential().cookie())).header("X-XSRF-TOKEN", csrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(
+                                Map.of("email", secondEmail, "password", "passwordTest1"))))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(sessions.active(first, device.credential().sid())).isFalse();
+        assertThat(sessions.active(first, other.sid())).isTrue();
+
+        logout(login.getCookie("CB-REFRESH"));
+        logout(login.getCookie("CB-REFRESH"));
+        logout(new Cookie("CB-REFRESH", "invalid"));
+        logout(null);
+    }
+
+    private void logout(Cookie refresh) throws Exception {
+        var csrf = csrfCookie();
+        var request = post("/api/v1/auth/logout").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
+        if (refresh != null) {
+            request.cookie(refresh);
+        }
+        var response = mvc.perform(request).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse();
+        assertThat(response.getCookie("CB-REFRESH").getMaxAge()).isZero();
+        assertThat(response.getCookie("XSRF-TOKEN").getMaxAge()).isZero();
+    }
+
+    private Cookie csrfCookie() throws Exception {
+        return mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse()
+                .getCookie("XSRF-TOKEN");
+    }
+
+    @Test
+    void disabledAccountCannotReceiveResetCodesOrRotateExistingCookies() {
+        String email = UUID.randomUUID() + "@example.test";
+        long user = register(email);
+        var credential = sessions.open(user);
+        jdbc.update("UPDATE users SET enabled=0 WHERE id=?", user);
+        assertThatThrownBy(() -> auth.sendCode(CodePurpose.RESET_PASSWORD, 0, email, email))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> auth.refresh(credential.cookie())).isInstanceOf(BusinessException.class);
+        assertThat(sessions.active(user, credential.sid())).isFalse();
     }
 
     @Test
@@ -171,7 +233,12 @@ class AuthenticationFlowIntegrationTest {
         assertThat(sessions.active(owner, first.credential().sid())).isTrue();
         assertThat(sessions.active(owner, second.credential().sid())).isFalse();
         code = captureCode(CodePurpose.RESET_PASSWORD, 0, replacement);
-        auth.resetPassword(replacement, code, "finalPassword3");
+        for (int attempts = 0; attempts < 5; attempts++) {
+            assertThatThrownBy(() -> auth.login(replacement, "incorrect")).isInstanceOf(BusinessException.class);
+        }
+        assertThatThrownBy(() -> throttle.checkAccount(Long.toString(owner))).isInstanceOf(BusinessException.class);
+        auth.resetPassword(" " + replacement.toUpperCase(java.util.Locale.ROOT) + " ", code, "finalPassword3");
+        throttle.checkAccount(Long.toString(owner));
         assertThat(sessions.active(owner, first.credential().sid())).isFalse();
         assertThatThrownBy(() -> auth.login(replacement, "nextPassword2")).isInstanceOf(BusinessException.class);
     }

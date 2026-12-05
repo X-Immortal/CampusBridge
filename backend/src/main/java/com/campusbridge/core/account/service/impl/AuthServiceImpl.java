@@ -20,6 +20,8 @@ import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.common.event.AccountRegistered;
+import com.campusbridge.core.common.event.NotificationRequested;
+import com.campusbridge.core.common.spi.RelatedType;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Locale;
@@ -46,11 +48,14 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void sendCode(CodePurpose purpose, long actorId, String email, String ip) {
+        email = normalizedEmail(email);
         User existing = users.byEmail(email);
         if (purpose == CodePurpose.RESET_PASSWORD && existing == null) {
             return;
         }
-        if (purpose != CodePurpose.RESET_PASSWORD && existing != null) {
+        if (purpose == CodePurpose.RESET_PASSWORD) {
+            requireEnabled(existing);
+        } else if (existing != null) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
         codes.issue(purpose, actorId, email, ip);
@@ -59,7 +64,8 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public long register(RegisterRequest request) {
-        if (users.byEmail(request.email()) != null) {
+        String email = normalizedEmail(request.email());
+        if (users.byEmail(email) != null) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
         String nickname = request.nickname() == null
@@ -67,9 +73,9 @@ public class AuthServiceImpl implements AuthService {
         if (checker.check(ContentChecker.Mode.IMMEDIATE, nickname).verdict() == ContentChecker.Verdict.REJECT) {
             throw new BusinessException(ErrorCode.CONTENT_BLOCKED);
         }
-        codes.verify(CodePurpose.REGISTER, 0, request.email(), request.code());
+        codes.verify(CodePurpose.REGISTER, 0, email, request.code());
         var user = new User();
-        user.setEmail(request.email());
+        user.setEmail(email);
         user.setPasswordHash(passwords.encode(request.password()));
         user.setRole(UserRole.USER);
         user.setEnabled(1);
@@ -87,30 +93,34 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         events.publishEvent(new AccountRegistered(user.getId()));
+        events.publishEvent(new NotificationRequested(user.getId(), "WELCOME", "欢迎加入 CampusBridge",
+                "你可以发布校园协作任务、参与社区交流并与其他同学联系。", RelatedType.USER, user.getId()));
         return user.getId();
     }
 
     @Override
-    @Transactional
-    public Session login(String email, String password) {
-        User user = users.byEmailLocked(email);
+    public Session login(String email, String password, String previousCookie) {
+        email = normalizedEmail(email);
+        User user = users.byEmail(email);
         String key = user == null ? AccountDigest.sha256(email) : user.getId().toString();
         throttle.checkAccount(key);
         if (user == null || !passwords.matches(password, user.getPasswordHash())) {
             throttle.failed(key);
-            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "邮箱或密码错误");
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
         requireEnabled(user);
         throttle.succeeded(key);
-        return session(user, sessions.open(user.getId()));
+        return session(user, sessions.open(user.getId(), previousCookie));
     }
 
     @Override
     public Session refresh(String rawCookie) {
-        var credential = sessions.rotate(rawCookie);
-        User user = users.selectSessionIdentity(credential.userId());
-        requireEnabled(user);
-        return session(user, credential);
+        User user = users.selectSessionIdentity(sessions.validate(rawCookie));
+        if (!enabled(user)) {
+            sessions.logout(rawCookie);
+            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
+        }
+        return session(user, sessions.rotate(rawCookie));
     }
 
     private Session session(User user, RefreshSessions.Credential credential) {
@@ -122,9 +132,20 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private static void requireEnabled(User user) {
-        if (user == null || !Integer.valueOf(1).equals(user.getEnabled())) {
+        if (!enabled(user)) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
+    }
+
+    private static boolean enabled(User user) {
+        return user != null && Integer.valueOf(1).equals(user.getEnabled());
+    }
+
+    private static String normalizedEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "请输入邮箱");
+        }
+        return email.strip().toLowerCase(Locale.ROOT);
     }
 
     @Override
@@ -140,28 +161,30 @@ public class AuthServiceImpl implements AuthService {
         if (!passwords.matches(oldPassword, user.getPasswordHash())) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "原密码不正确");
         }
-        updatePassword(userId, currentSid, newPassword);
+        updatePassword(userId, currentSid, newPassword, false);
     }
 
     @Override
     @Transactional
     public void resetPassword(String email, String code, String newPassword) {
+        email = normalizedEmail(email);
         User user = users.byEmailLocked(email);
         requireEnabled(user);
         codes.verify(CodePurpose.RESET_PASSWORD, 0, email, code);
-        updatePassword(user.getId(), null, newPassword);
+        updatePassword(user.getId(), null, newPassword, true);
     }
 
-    private void updatePassword(long userId, String preserveSid, String newPassword) {
+    private void updatePassword(long userId, String preserveSid, String newPassword, boolean resetThrottle) {
         if (users.updatePassword(userId, passwords.encode(newPassword), LocalDateTime.now()) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
-        events.publishEvent(new AccountSessionsInvalidated(userId, preserveSid));
+        events.publishEvent(new AccountSessionsInvalidated(userId, preserveSid, resetThrottle));
     }
 
     @Override
     @Transactional
     public void changeEmail(long userId, String email, String code) {
+        email = normalizedEmail(email);
         requireEnabled(users.selectByIdForUpdate(userId));
         if (users.byEmail(email) != null) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);

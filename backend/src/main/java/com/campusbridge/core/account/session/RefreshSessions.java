@@ -5,6 +5,7 @@ import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.event.SessionRevoked;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +27,15 @@ public class RefreshSessions implements SessionAccess {
             redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', now)
             redis.call('ZADD', KEYS[2], now + ARGV[2], ARGV[3])
             redis.call('EXPIRE', KEYS[2], ARGV[2])
-            return tonumber(ARGV[2])
+            if #KEYS == 4 then
+              local current = redis.call('HGET', KEYS[3], 'current')
+              if current and (current == ARGV[4] or redis.call('HEXISTS', KEYS[3], ARGV[4]) == 1) then
+                redis.call('DEL', KEYS[3])
+                redis.call('ZREM', KEYS[4], ARGV[5])
+                return 1
+              end
+            end
+            return 0
             """, Long.class);
     private static final DefaultRedisScript<Long> USE = new DefaultRedisScript<>("""
             local current = redis.call('HGET', KEYS[1], 'current')
@@ -37,8 +46,10 @@ public class RefreshSessions implements SessionAccess {
               redis.call('ZREM', KEYS[2], ARGV[4])
               return -1
             end
-            redis.call('HSET', KEYS[1], ARGV[1], 'used', 'current', ARGV[2])
-            return redis.call('TTL', KEYS[1])
+            if ARGV[3] == 'rotate' then
+              redis.call('HSET', KEYS[1], ARGV[1], 'used', 'current', ARGV[2])
+            end
+            return math.ceil(redis.call('PTTL', KEYS[1]) / 1000)
             """, Long.class);
     private static final DefaultRedisScript<List> REVOKE = new DefaultRedisScript<>("""
             local revoked = {}
@@ -60,42 +71,80 @@ public class RefreshSessions implements SessionAccess {
     }
 
     public Credential open(long userId) {
+        return open(userId, null);
+    }
+
+    public Credential open(long userId, String previousCookie) {
         String sid = UUID.randomUUID().toString();
         String secret = secret();
-        AuthRedis.execute(() -> redis.execute(OPEN, keys(userId, sid), AccountDigest.sha256(secret),
-                String.valueOf(LIFETIME.toSeconds()), sid));
+        var previous = parse(previousCookie);
+        List<String> keys = new ArrayList<>(keys(userId, sid));
+        if (previous != null) {
+            keys.addAll(keys(previous.userId(), previous.sid()));
+        }
+        Long revoked = AuthRedis.execute(() -> redis.execute(OPEN, keys, AccountDigest.sha256(secret),
+                String.valueOf(LIFETIME.toSeconds()), sid,
+                previous == null ? "" : previous.digest(), previous == null ? "" : previous.sid()));
+        if (Long.valueOf(1).equals(revoked)) {
+            events.publishEvent(new SessionRevoked(previous.userId(), previous.sid()));
+        }
         return new Credential(userId, sid, secret, LIFETIME.toSeconds());
     }
 
+    public long validate(String raw) {
+        var cookie = requireCookie(raw);
+        requireActive(use(cookie, "validate", ""));
+        return cookie.userId();
+    }
+
     public Credential rotate(String raw) {
-        return use(raw, false);
+        var cookie = requireCookie(raw);
+        String replacement = secret();
+        Long ttl = use(cookie, "rotate", AccountDigest.sha256(replacement));
+        requireActive(ttl);
+        return new Credential(cookie.userId(), cookie.sid(), replacement, ttl);
     }
 
     public void logout(String raw) {
-        use(raw, true);
+        var cookie = parse(raw);
+        if (cookie != null) {
+            use(cookie, "logout", "");
+        }
     }
 
-    private Credential use(String raw, boolean logout) {
-        String[] fields = raw == null ? new String[0] : raw.split("\\.", -1);
-        if (fields.length != 3 || !fields[0].matches("[1-9][0-9]{0,17}") || !fields[1].matches("[0-9a-f-]{36}")
-                || !fields[2].matches("[A-Za-z0-9_-]{43}")) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
-        }
-        long userId = Long.parseLong(fields[0]);
-        String sid = fields[1];
-        String replacement = secret();
-        Long ttl = AuthRedis.execute(() -> redis.execute(USE, keys(userId, sid), AccountDigest.sha256(fields[2]),
-                AccountDigest.sha256(replacement), logout ? "logout" : "rotate", sid));
+    private Long use(ParsedCookie cookie, String mode, String replacementDigest) {
+        Long ttl = AuthRedis.execute(() -> redis.execute(USE, keys(cookie.userId(), cookie.sid()), cookie.digest(),
+                replacementDigest, mode, cookie.sid()));
         if (Long.valueOf(-1).equals(ttl)) {
-            events.publishEvent(new SessionRevoked(userId, sid));
-            if (logout) {
-                return null;
-            }
+            events.publishEvent(new SessionRevoked(cookie.userId(), cookie.sid()));
         }
+        return ttl;
+    }
+
+    private void requireActive(Long ttl) {
         if (ttl == null || ttl <= 0) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
-        return new Credential(userId, sid, replacement, ttl);
+    }
+
+    private ParsedCookie requireCookie(String raw) {
+        var cookie = parse(raw);
+        if (cookie == null) {
+            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
+        }
+        return cookie;
+    }
+
+    private ParsedCookie parse(String raw) {
+        String[] fields = raw == null ? new String[0] : raw.split("\\.", -1);
+        if (fields.length != 3 || !fields[0].matches("[1-9][0-9]{0,17}") || !fields[1].matches("[0-9a-f-]{36}")
+                || !fields[2].matches("[A-Za-z0-9_-]{43}")) {
+            return null;
+        }
+        return new ParsedCookie(Long.parseLong(fields[0]), fields[1], AccountDigest.sha256(fields[2]));
+    }
+
+    private record ParsedCookie(long userId, String sid, String digest) {
     }
 
     public void revokeOthers(long userId, String preserveSid) {

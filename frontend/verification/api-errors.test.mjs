@@ -10,14 +10,14 @@ const { default: api, ApiError } = await import(
 )
 
 for (const [status, code] of [
-  [400, 'VERIFY_001_INVALID_INPUT'],
-  [404, 'VERIFY_004_NOT_FOUND'],
-  [409, 'VERIFY_002_ALREADY_PENDING_OR_VERIFIED'],
-  [502, 'VERIFY_005_EMAIL_SEND_FAILED']
+  [400, 'VALIDATION_FAILED'],
+  [404, 'VERIFICATION_NOT_FOUND'],
+  [409, 'VERIFICATION_SUBMISSION_NOT_ALLOWED'],
+  [502, 'EMAIL_SEND_FAILED']
 ]) {
   test('verification error ' + status + ' preserves server code and message', async (context) => {
     context.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({
-      code, message: '认证请求失败', details: null,
+      code, message: '认证请求失败', errors: [],
       meta: { requestId: 'test-request', timestamp: '2026-11-16T12:00:00' }
     }), { status, headers: { 'Content-Type': 'application/json' } }))
     const originalWindow = globalThis.window
@@ -63,11 +63,12 @@ test('post update uses PUT and transmits the complete edit body', async (context
   }
 })
 
-test('login omits stale token while protected requests still carry it', async (context) => {
+test('login and logout fetch fresh CSRF tokens and omit stale bearer authorization', async (context) => {
   const requests = []
   context.mock.method(globalThis, 'fetch', async (url, options) => {
-    requests.push({ url, headers: options.headers })
-    return new Response(JSON.stringify({ code: 'SUCCESS', data: {} }), {
+    requests.push({ url, ...options })
+    const data = url.endsWith('/auth/csrf') ? 'csrf-' + requests.length : {}
+    return new Response(JSON.stringify({ code: 'SUCCESS', data }), {
       status: 200, headers: { 'Content-Type': 'application/json' }
     })
   })
@@ -76,11 +77,16 @@ test('login omits stale token while protected requests still carry it', async (c
   globalThis.window = { setTimeout, clearTimeout }
   globalThis.localStorage = { getItem: () => JSON.stringify({ token: 'expired-token' }) }
   try {
-    await api.login({ username: 'alice', password: 'pass123' })
+    await api.login({ email: 'alice@example.test', password: 'pass123' })
+    await api.logout()
     await api.getNotificationUnreadCount()
-    assert.ok(requests[0].url.endsWith('/auth/login'))
-    assert.equal(requests[0].headers.Authorization, undefined)
-    assert.equal(requests[1].headers.Authorization, 'Bearer expired-token')
+    assert.deepEqual(requests.slice(0, 4).map(({ url, method }) => [url.replace('/api/v1', ''), method]), [
+      ['/auth/csrf', 'GET'], ['/auth/login', 'POST'], ['/auth/csrf', 'GET'], ['/auth/logout', 'POST']
+    ])
+    assert.equal(requests[1].headers['X-XSRF-TOKEN'], 'csrf-1')
+    assert.equal(requests[3].headers['X-XSRF-TOKEN'], 'csrf-3')
+    assert.ok(requests.slice(0, 4).every(({ headers }) => headers.Authorization === undefined))
+    assert.equal(requests[4].headers.Authorization, 'Bearer expired-token')
   } finally {
     globalThis.window = originalWindow
     globalThis.localStorage = originalStorage

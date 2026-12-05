@@ -43,14 +43,14 @@ function persistAuth() {
 }
 
 function setAuth(payload) {
-  authState.token = payload?.token || ''
+  authState.token = payload?.accessToken || payload?.token || ''
   authState.refreshToken = payload?.refreshToken || ''
   authState.user =
     payload?.user ||
     (payload
       ? {
           id: payload.userId,
-          username: payload.username,
+          username: payload.nickname || payload.username,
           role: payload.role
         }
       : null)
@@ -169,7 +169,8 @@ async function updateMyProfile(payload) {
   return result
 }
 
-function logout() {
+async function logout() {
+  await api.logout()
   exitGuestMode()
 }
 

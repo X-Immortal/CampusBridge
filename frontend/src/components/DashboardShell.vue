@@ -169,9 +169,13 @@ function handleDocumentKeydown(event) {
 }
 
 async function handleLogout() {
-  logout()
-  closeAccountMenu()
-  await router.push('/auth')
+  try {
+    await logout()
+    closeAccountMenu()
+    await router.push('/auth')
+  } catch (error) {
+    showToast(error.message, { type: 'error' })
+  }
 }
 
 async function handleExitGuestMode() {

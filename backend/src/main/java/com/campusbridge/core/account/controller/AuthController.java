@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,12 +32,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private static final String COOKIE = "CB-REFRESH";
     private final AuthService auth;
+    private final CookieCsrfTokenRepository csrfTokens;
 
     @Value("${campusbridge.session.cookie-secure:true}")
     private boolean cookieSecure;
 
     @GetMapping("/csrf")
-    public ApiResponse<String> csrf(CsrfToken token) {
+    public ApiResponse<String> csrf(CsrfToken token, HttpServletResponse response) {
+        noStore(response);
         return ApiResponse.success(token.getToken());
     }
 
@@ -54,13 +57,18 @@ public class AuthController {
 
     @PostMapping("/login")
     public ApiResponse<LoginView> login(@Valid @RequestBody LoginRequest body,
-                                        HttpServletResponse response) {
-        return issued(auth.login(body.email(), body.password()), response);
+                                        @CookieValue(name = COOKIE, required = false) String raw,
+                                        HttpServletRequest request, HttpServletResponse response) {
+        noStore(response);
+        var session = auth.login(body.email(), body.password(), raw);
+        csrfTokens.saveToken(null, request, response);
+        return issued(session, response);
     }
 
     @PostMapping("/refresh")
     public ApiResponse<LoginView> refresh(@CookieValue(name = COOKIE, required = false) String raw,
                                           HttpServletResponse response) {
+        noStore(response);
         return issued(auth.refresh(raw), response);
     }
 
@@ -72,10 +80,16 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ApiResponse<Void> logout(@CookieValue(name = COOKIE, required = false) String raw,
-                                    HttpServletResponse response) {
-        response.addHeader(HttpHeaders.SET_COOKIE, cookie("", 0));
+                                    HttpServletRequest request, HttpServletResponse response) {
+        noStore(response);
         auth.logout(raw);
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie("", 0));
+        csrfTokens.saveToken(null, request, response);
         return ApiResponse.success();
+    }
+
+    private void noStore(HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
     }
 
     private String cookie(String value, long ttl) {

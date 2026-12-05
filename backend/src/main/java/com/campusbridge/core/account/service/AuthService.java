@@ -11,7 +11,11 @@ public interface AuthService {
 
     void sendCode(CodePurpose purpose, long actorId, String email, String ip);
     long register(RegisterRequest request);
-    Session login(String email, String password);
+    default Session login(String email, String password) {
+        return login(email, password, null);
+    }
+
+    Session login(String email, String password, String previousCookie);
     Session refresh(String rawCookie);
     void logout(String rawCookie);
     void changePassword(long userId, String currentSid, String oldPassword, String newPassword);

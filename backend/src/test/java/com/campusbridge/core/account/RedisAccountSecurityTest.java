@@ -5,6 +5,8 @@ import com.campusbridge.core.account.channel.EmailCodes;
 import com.campusbridge.core.account.session.LoginThrottle;
 import com.campusbridge.core.account.session.RefreshSessions;
 import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.RateLimitException;
 import com.campusbridge.core.common.event.SessionRevoked;
 import java.util.List;
 import java.util.UUID;
@@ -78,12 +80,37 @@ class RedisAccountSecurityTest {
         String email = UUID.randomUUID() + "@example.test";
         codes.issue(CodePurpose.REGISTER, 0, email, "127.0.0.1");
         assertThatThrownBy(() -> codes.issue(CodePurpose.REGISTER, 0, email, "127.0.0.1"))
-                .isInstanceOf(BusinessException.class);
+                .isInstanceOfSatisfying(RateLimitException.class, error -> {
+                    assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_CODE_RATE_LIMITED);
+                    assertThat(error.getRetryAfterSeconds()).isBetween(1L, 60L);
+                });
         assertThatThrownBy(() -> codes.verify(CodePurpose.RESET_PASSWORD, 0, email, delivered.get()))
                 .isInstanceOf(BusinessException.class);
         codes.verify(CodePurpose.REGISTER, 0, email, delivered.get());
         assertThatThrownBy(() -> codes.verify(CodePurpose.REGISTER, 0, email, delivered.get()))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void failedEmailRestoresCooldownAndBothDailyQuotas() {
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        var codes = new EmailCodes(redis, (address, subject, text) -> {
+            if (attempts.incrementAndGet() == 1) {
+                throw new IllegalStateException("mail unavailable");
+            }
+        }, "a private test secret", 1, 1);
+        String email = UUID.randomUUID() + "@example.test";
+        String ip = UUID.randomUUID().toString();
+        assertThatThrownBy(() -> codes.issue(CodePurpose.REGISTER, 0, email, ip))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_SEND_FAILED));
+        codes.issue(CodePurpose.REGISTER, 0, email, ip);
+        assertThatThrownBy(() -> codes.issue(CodePurpose.RESET_PASSWORD, 0, email, ip))
+                .isInstanceOfSatisfying(RateLimitException.class, error -> {
+                    assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_CODE_DAILY_LIMIT_REACHED);
+                    assertThat(error.getRetryAfterSeconds()).isBetween(1L, 86400L);
+                });
+        assertThat(attempts.get()).isEqualTo(2);
     }
 
     @Test

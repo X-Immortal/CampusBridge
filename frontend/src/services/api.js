@@ -93,6 +93,11 @@ async function request(path, { method = 'GET', body, headers = {}, timeoutMs = 3
   return payload
 }
 
+async function authWrite(path, body) {
+  const token = await request('/auth/csrf')
+  return request(path, { method: 'POST', body, headers: { 'X-XSRF-TOKEN': token } })
+}
+
 function buildQuery(params = {}) {
   const query = new URLSearchParams()
 
@@ -108,7 +113,8 @@ function buildQuery(params = {}) {
 export default {
   register: (body) => request('/auth/register', { method: 'POST', body }),
   sendRegistrationCode: (body) => request('/auth/register/send-code', { method: 'POST', body }),
-  login: (body) => request('/auth/login', { method: 'POST', body }),
+  login: (body) => authWrite('/auth/login', body),
+  logout: () => authWrite('/auth/logout'),
   getCurrentUser: () => request('/users/me'),
   getMyProfile: () => request('/users/me/profile'),
   updateMyProfile: (body) => request('/users/me/profile', { method: 'PUT', body }),

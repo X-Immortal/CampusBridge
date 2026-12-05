@@ -6,6 +6,7 @@ import com.campusbridge.core.account.security.UserPrincipal;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 
 import com.campusbridge.core.common.GlobalExceptionHandler;
@@ -79,7 +80,7 @@ class RequestValidationIntegrationTest {
                         new ReviewController(reviews),
                         new TaskApplicationController(applications),
                         new VerificationController(verifications),
-                        new AuthController(auth),
+                        new AuthController(auth, CookieCsrfTokenRepository.withHttpOnlyFalse()),
                         new AccountController(auth),
                         new TaskController(tasks,
                                 mock(TaskDetailService.class), completions, applications),

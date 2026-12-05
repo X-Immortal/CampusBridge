@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 import com.campusbridge.core.account.dto.view.VerificationDetail;
 import com.campusbridge.core.account.security.IdentityCipher;
@@ -178,8 +179,10 @@ public class VerificationServiceImpl implements VerificationService {
         if (approved) {
             events.publishEvent(new FirstVerificationApproved(entity.getUserId(), verificationId));
         }
-        events.publishEvent(new NotificationRequested(entity.getUserId(), "VERIFICATION_REVIEWED", "实名审核结果",
-                approved ? "认证已通过" : rejectReason, RelatedType.VERIFICATION, verificationId));
+        if (!Objects.equals(adminUserId, entity.getUserId())) {
+            events.publishEvent(new NotificationRequested(entity.getUserId(), "VERIFICATION_REVIEWED", "实名审核结果",
+                    approved ? "认证已通过" : rejectReason, RelatedType.VERIFICATION, verificationId));
+        }
         return new VerificationReviewView(entity.getId(), entity.getStatus(),
                 entity.getReviewerId(), entity.getReviewedAt());
     }
