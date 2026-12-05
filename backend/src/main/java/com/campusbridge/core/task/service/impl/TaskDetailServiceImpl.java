@@ -36,7 +36,7 @@ public class TaskDetailServiceImpl implements TaskDetailService {
     public TaskDetailView getTaskDetail(Long taskId, Long currentUserId, Long fulfillmentId) {
         if (taskId == null) {
             throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
+                    ErrorCode.INVALID_REQUEST,
                     "taskId must not be null");
         }
 
@@ -45,7 +45,7 @@ public class TaskDetailServiceImpl implements TaskDetailService {
         List<FulfillmentView> visible = currentUserId == null
                 ? List.of() : fulfillments.listReadable(taskId, currentUserId);
         if (fulfillmentId != null && visible.stream().noneMatch(row -> fulfillmentId.equals(row.id()))) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         Long selected = fulfillmentId;
         if (selected == null && !visible.isEmpty()) {

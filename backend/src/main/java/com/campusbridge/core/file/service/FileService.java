@@ -65,7 +65,7 @@ public class FileService {
     @Transactional(propagation = Propagation.MANDATORY)
     public StoredFile save(Long uploaderId, FilePurpose purpose, MultipartFile upload) {
         if (uploaderId == null || purpose == null || upload == null || upload.isEmpty()) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "请选择图片");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "请选择图片");
         }
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("File writes require a business transaction");
@@ -99,13 +99,13 @@ public class FileService {
             saved.setSize((long) bytes.length);
             saved.setCreatedAt(LocalDateTime.now());
             if (mapper.insert(saved) != 1) {
-                throw new BusinessException(ErrorCode.FILE_005_SAVE_FAILED);
+                throw new BusinessException(ErrorCode.FILE_SAVE_FAILED);
             }
             return saved;
         } catch (IOException e) {
             deleteNewFile(target);
             log.error("File save failed: uploaderId={}, path={}", uploaderId, relative, e);
-            throw new BusinessException(ErrorCode.FILE_005_SAVE_FAILED);
+            throw new BusinessException(ErrorCode.FILE_SAVE_FAILED);
         } catch (RuntimeException e) {
             deleteNewFile(target);
             throw e;
@@ -116,7 +116,7 @@ public class FileService {
     public void lockEvidenceFiles(java.util.List<Long> fileIds) {
         for (long id : fileIds.stream().distinct().sorted().toList()) {
             if (mapper.lockPath(id) == null) {
-                throw new BusinessException(ErrorCode.FILE_003_NOT_FOUND);
+                throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
             }
         }
     }
@@ -137,30 +137,30 @@ public class FileService {
             return new FileContent(new FileSystemResource(target), file.getContentType(), Files.size(target));
         } catch (IOException e) {
             log.warn("Stored file unavailable: fileId={}", fileId, e);
-            throw new BusinessException(ErrorCode.FILE_003_NOT_FOUND);
+            throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
         }
     }
 
     private StoredFile metadata(Long id) {
         StoredFile file = id == null ? null : mapper.selectById(id);
         if (file == null) {
-            throw new BusinessException(ErrorCode.FILE_003_NOT_FOUND);
+            throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
         }
         return file;
     }
 
     private byte[] readUpload(MultipartFile file) {
         if (file.getSize() > MAX_BYTES) {
-            throw new BusinessException(ErrorCode.FILE_001_TOO_LARGE);
+            throw new BusinessException(ErrorCode.REQUEST_TOO_LARGE);
         }
         try (InputStream in = file.getInputStream()) {
             byte[] bytes = in.readNBytes(MAX_BYTES + 1);
             if (bytes.length > MAX_BYTES) {
-                throw new BusinessException(ErrorCode.FILE_001_TOO_LARGE);
+                throw new BusinessException(ErrorCode.REQUEST_TOO_LARGE);
             }
             return bytes;
         } catch (IOException e) {
-            throw new BusinessException(ErrorCode.FILE_005_SAVE_FAILED);
+            throw new BusinessException(ErrorCode.FILE_SAVE_FAILED);
         }
     }
 
@@ -168,7 +168,7 @@ public class FileService {
         try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) {
-                throw new BusinessException(ErrorCode.FILE_002_UNSUPPORTED_TYPE);
+                throw new BusinessException(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
             }
             ImageReader reader = readers.next();
             try {
@@ -176,10 +176,10 @@ public class FileService {
                 String format = reader.getFormatName().toLowerCase(Locale.ROOT);
                 String type = FORMATS.get(format);
                 if (type == null || !type.equalsIgnoreCase(declaredType)) {
-                    throw new BusinessException(ErrorCode.FILE_002_UNSUPPORTED_TYPE);
+                    throw new BusinessException(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
                 }
                 if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS) {
-                    throw new BusinessException(ErrorCode.FILE_001_TOO_LARGE, "图片最多 2500 万像素");
+                    throw new BusinessException(ErrorCode.REQUEST_TOO_LARGE, "图片最多 2500 万像素");
                 }
                 reader.read(0);
                 return format;
@@ -187,7 +187,7 @@ public class FileService {
                 reader.dispose();
             }
         } catch (IOException | IllegalArgumentException e) {
-            throw new BusinessException(ErrorCode.FILE_002_UNSUPPORTED_TYPE);
+            throw new BusinessException(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
         }
     }
 

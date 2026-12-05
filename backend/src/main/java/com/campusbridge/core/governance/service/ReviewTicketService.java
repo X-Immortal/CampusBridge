@@ -57,7 +57,7 @@ public class ReviewTicketService {
         ticket.setCreatedAt(LocalDateTime.now());
         ticket.setStatus(TicketStatus.PENDING);
         if (tickets.insert(ticket) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
     }
 
@@ -65,7 +65,7 @@ public class ReviewTicketService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void withdrawn(ContentReviewWithdrawn event) {
         if (tickets.withdraw(event.targetType(), event.targetId(), event.authorId()) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "待审工单已关闭");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "待审工单已关闭");
         }
     }
 
@@ -73,24 +73,24 @@ public class ReviewTicketService {
     public ReviewTicket decide(long id, long admin, boolean approve, String reason) {
         var ticket = get(id);
         if (ticket.getStatus() != TicketStatus.PENDING) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "工单已处理");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "工单已处理");
         }
         var handler = handlers.get(ticket.getTargetType());
         if (handler == null) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "缺少审核目标处理器");
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "缺少审核目标处理器");
         }
         // 撤回方持有业务行锁后关闭工单。审批采用相同顺序，再以原工单状态决定整笔事务能否提交。
         if (approve) {
             handler.approve(ticket.getTargetId(), admin);
         } else {
             if (reason == null || reason.isBlank() || reason.length() > 300) {
-                throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "驳回原因须为 1 至 300 字");
+                throw new BusinessException(ErrorCode.INVALID_REQUEST, "驳回原因须为 1 至 300 字");
             }
             handler.reject(ticket.getTargetId(), admin, reason);
         }
         TicketStatus result = approve ? TicketStatus.APPROVED : TicketStatus.REJECTED;
         if (tickets.decide(id, result, admin, reason) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "工单已处理");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "工单已处理");
         }
         if (ticket.getAuthorId() != admin) {
             events.publishEvent(new NotificationRequested(ticket.getAuthorId(), "CONTENT_REVIEWED", "内容审核结果",
@@ -102,7 +102,7 @@ public class ReviewTicketService {
     public ReviewTicket get(long id) {
         var ticket = tickets.selectById(id);
         if (ticket == null) {
-            throw new BusinessException(ErrorCode.REPORT_001_NOT_FOUND, "审核工单不存在");
+            throw new BusinessException(ErrorCode.REPORT_NOT_FOUND, "审核工单不存在");
         }
         return ticket;
     }
@@ -119,7 +119,7 @@ public class ReviewTicketService {
     public FileContent image(long ticketId, long fileId) {
         var ticket = get(ticketId);
         if (ticket.getFileIds() == null || !ticket.getFileIds().contains(fileId)) {
-            throw new BusinessException(ErrorCode.FILE_003_NOT_FOUND);
+            throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
         }
         return files.read(fileId);
     }

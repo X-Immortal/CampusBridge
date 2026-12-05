@@ -41,14 +41,14 @@ public class NotificationStreams {
         Connection connection = new Connection(userId, sid);
         synchronized (connections) {
             if (sid == null || stopping) {
-                throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
+                throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
             }
             connections.computeIfAbsent(userId, ignored -> new HashSet<>()).add(connection);
         }
         try {
             // 登记后复查，可捕获过滤器认证与建立长连接之间发生的会话撤销。
             if (!sessions.active(userId, sid) || !connection.activate()) {
-                throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
+                throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
             }
             connection.offer(SseEmitter.event().name("connected").data("ok"));
             return connection.emitter;

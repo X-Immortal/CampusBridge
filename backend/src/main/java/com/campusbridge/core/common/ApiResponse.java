@@ -4,8 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Data
 @NoArgsConstructor
@@ -25,7 +23,7 @@ public class ApiResponse<T> {
         result.code = "SUCCESS";
         result.message = "OK";
         result.data = data;
-        result.meta = new ResponseMeta(UUID.randomUUID().toString(), LocalDateTime.now());
+        result.meta = ResponseMeta.current();
         return result;
     }
 

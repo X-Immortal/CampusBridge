@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -30,6 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private static final String COOKIE = "CB-REFRESH";
     private final AuthService auth;
+
+    @Value("${campusbridge.session.cookie-secure:true}")
+    private boolean cookieSecure;
 
     @GetMapping("/csrf")
     public ApiResponse<String> csrf(CsrfToken token) {
@@ -75,7 +79,7 @@ public class AuthController {
     }
 
     private String cookie(String value, long ttl) {
-        return ResponseCookie.from(COOKIE, value).path("/api/v1/auth").secure(true).httpOnly(true)
+        return ResponseCookie.from(COOKIE, value).path("/api/v1/auth").secure(cookieSecure).httpOnly(true)
                 .sameSite("Strict").maxAge(ttl).build().toString();
     }
 

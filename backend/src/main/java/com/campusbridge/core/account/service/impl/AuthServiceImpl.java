@@ -51,7 +51,7 @@ public class AuthServiceImpl implements AuthService {
             return;
         }
         if (purpose != CodePurpose.RESET_PASSWORD && existing != null) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "邮箱已注册");
+            throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
         codes.issue(purpose, actorId, email, ip);
     }
@@ -60,12 +60,12 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public long register(RegisterRequest request) {
         if (users.byEmail(request.email()) != null) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "邮箱已注册");
+            throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
         String nickname = request.nickname() == null
                 ? String.format(Locale.ROOT, "同学%06d", RANDOM.nextInt(1_000_000)) : request.nickname();
         if (checker.check(ContentChecker.Mode.IMMEDIATE, nickname).verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED);
+            throw new BusinessException(ErrorCode.CONTENT_BLOCKED);
         }
         codes.verify(CodePurpose.REGISTER, 0, request.email(), request.code());
         var user = new User();
@@ -76,7 +76,7 @@ public class AuthServiceImpl implements AuthService {
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(user.getCreatedAt());
         if (users.insert(user) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         var profile = new UserProfile();
         profile.setUserId(user.getId());
@@ -84,7 +84,7 @@ public class AuthServiceImpl implements AuthService {
         profile.setCreatedAt(user.getCreatedAt());
         profile.setUpdatedAt(user.getCreatedAt());
         if (profiles.insert(profile) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         events.publishEvent(new AccountRegistered(user.getId()));
         return user.getId();
@@ -98,7 +98,7 @@ public class AuthServiceImpl implements AuthService {
         throttle.checkAccount(key);
         if (user == null || !passwords.matches(password, user.getPasswordHash())) {
             throttle.failed(key);
-            throw new BusinessException(ErrorCode.AUTH_002_INVALID_CREDENTIALS, "邮箱或密码错误");
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "邮箱或密码错误");
         }
         requireEnabled(user);
         throttle.succeeded(key);
@@ -123,7 +123,7 @@ public class AuthServiceImpl implements AuthService {
 
     private static void requireEnabled(User user) {
         if (user == null || !Integer.valueOf(1).equals(user.getEnabled())) {
-            throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
+            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
     }
 
@@ -138,7 +138,7 @@ public class AuthServiceImpl implements AuthService {
         User user = users.selectByIdForUpdate(userId);
         requireEnabled(user);
         if (!passwords.matches(oldPassword, user.getPasswordHash())) {
-            throw new BusinessException(ErrorCode.AUTH_002_INVALID_CREDENTIALS, "原密码不正确");
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "原密码不正确");
         }
         updatePassword(userId, currentSid, newPassword);
     }
@@ -154,7 +154,7 @@ public class AuthServiceImpl implements AuthService {
 
     private void updatePassword(long userId, String preserveSid, String newPassword) {
         if (users.updatePassword(userId, passwords.encode(newPassword), LocalDateTime.now()) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         events.publishEvent(new AccountSessionsInvalidated(userId, preserveSid));
     }
@@ -164,11 +164,11 @@ public class AuthServiceImpl implements AuthService {
     public void changeEmail(long userId, String email, String code) {
         requireEnabled(users.selectByIdForUpdate(userId));
         if (users.byEmail(email) != null) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "邮箱已注册");
+            throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
         codes.verify(CodePurpose.CHANGE_EMAIL, userId, email, code);
         if (users.updateEmail(userId, email, LocalDateTime.now()) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
     }
 }

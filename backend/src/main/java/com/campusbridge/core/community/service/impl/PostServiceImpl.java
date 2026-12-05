@@ -65,7 +65,7 @@ public class PostServiceImpl implements PostService {
     @Override
     public PostView createPost(Long userId, CreatePostRequest request, List<MultipartFile> files) {
         if (files.size() > MAX_ATTACHMENT_COUNT) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "最多提交 9 张图片");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "最多提交 9 张图片");
         }
         var check = check(request.getTitle(), request.getContent());
 
@@ -84,13 +84,13 @@ public class PostServiceImpl implements PostService {
         post.setUpdatedAt(now);
 
         if (postMapper.insert(post) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR,
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR,
                     "Failed to create post");
         }
         for (int i = 0; i < files.size(); i++) {
             Long fileId = fileService.save(userId, FilePurpose.POST, files.get(i)).getId();
             if (postFileMapper.insert(post.getId(), fileId, i) != 1) {
-                throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to save post image reference");
+                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to save post image reference");
             }
         }
         requestReview(post, check);
@@ -111,7 +111,7 @@ public class PostServiceImpl implements PostService {
     public PagedResult<MyReplyPostView> listPostsRepliedByUser(
             Long userId, String keyword, PostCategory category, PostStatus status, Integer page, Integer size) {
         if (userId == null) {
-            throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
+            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
 
         int safePage = page == null || page < 1 ? DEFAULT_PAGE : page;
@@ -155,7 +155,7 @@ public class PostServiceImpl implements PostService {
     @Override
     public PostDetailView getAdminDetail(Long postId, Long adminId) {
         if (adminId == null || !postMapper.isAdmin(adminId)) {
-            throw new BusinessException(ErrorCode.POST_002_PERMISSION_DENIED);
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         return detail(postId, adminId, true);
     }
@@ -163,7 +163,7 @@ public class PostServiceImpl implements PostService {
     private PostDetailView detail(Long postId, Long currentUserId, boolean archive) {
         PostView post = postMapper.selectDetailById(postId);
         if (post == null || !readable(post.getStatus(), post.getAuthorId(), currentUserId, archive)) {
-            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         List<ReplyView> replies = replyMapper.selectByPostId(postId, 0, 50);
         boolean likedByCurrentUser = false;
@@ -188,12 +188,12 @@ public class PostServiceImpl implements PostService {
         PostStatus expectedStatus = post.getStatus();
         if (expectedStatus != PostStatus.PUBLISHED && expectedStatus != PostStatus.CLOSED
                 && expectedStatus != PostStatus.REJECTED) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "当前状态不能编辑帖子");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能编辑帖子");
         }
         PostStatus next = request.getStatus();
         if (next != null && (expectedStatus == PostStatus.REJECTED
                 || (next != PostStatus.PUBLISHED && next != PostStatus.CLOSED))) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "无效的帖子状态请求");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "无效的帖子状态请求");
         }
         var check = check(request.getTitle(), request.getContent());
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
@@ -207,7 +207,7 @@ public class PostServiceImpl implements PostService {
         post.setUpdatedAt(LocalDateTime.now());
 
         if (postMapper.updateContent(post, expectedStatus) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT,
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT,
                     "Post status changed before update");
         }
         requestReview(post, check);
@@ -218,7 +218,7 @@ public class PostServiceImpl implements PostService {
     public void deletePost(Long userId, Long postId) {
         Post post = ownPost(userId, postId);
         if (postMapper.markDeletedById(postId) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         if (post.getStatus() == PostStatus.PENDING_REVIEW) {
             events.publishEvent(new ContentReviewWithdrawn(ContentTarget.POST, postId, userId));
@@ -229,10 +229,10 @@ public class PostServiceImpl implements PostService {
     public FileContent readImage(Long postId, Long fileId, Long currentUserId) {
         Post post = postMapper.selectById(postId);
         if (post == null || !readable(post.getStatus(), post.getAuthorId(), currentUserId, true)) {
-            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         if (!postFileMapper.selectFileIds(postId).contains(fileId)) {
-            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return fileService.read(fileId);
     }
@@ -254,10 +254,10 @@ public class PostServiceImpl implements PostService {
     private Post ownPost(long userId, long postId) {
         Post post = postMapper.lock(postId);
         if (post == null || post.getStatus() == PostStatus.DELETED) {
-            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         if (post.getAuthorId() != userId) {
-            throw new BusinessException(ErrorCode.POST_002_PERMISSION_DENIED);
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         return post;
     }
@@ -265,7 +265,7 @@ public class PostServiceImpl implements PostService {
     private ContentChecker.Result check(String title, String content) {
         var result = checker.check(ContentChecker.Mode.MODERATED, title, content);
         if (result.verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED, result.reason());
+            throw new BusinessException(ErrorCode.CONTENT_BLOCKED, result.reason());
         }
         return result;
     }

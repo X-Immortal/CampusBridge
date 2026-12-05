@@ -32,7 +32,7 @@ public class PostReportHandler implements ReportTargetHandler {
     public Evidence snapshot(long targetId, long reporterId) {
         var post = posts.lock(targetId);
         if (post == null || (post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED)) {
-            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return new Evidence(post.getAuthorId(), Map.of("title", post.getTitle(), "content", post.getContent(),
                 "category", post.getCategory(), "status", post.getStatus()), images.selectFileIds(targetId));
@@ -42,13 +42,13 @@ public class PostReportHandler implements ReportTargetHandler {
     public void punish(long targetId, long adminId, String reason) {
         var post = posts.lock(targetId);
         if (post == null) {
-            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         if (post.getStatus() == PostStatus.HIDDEN || post.getStatus() == PostStatus.DELETED) {
             return;
         }
         if (posts.transition(targetId, post.getStatus(), PostStatus.HIDDEN) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         if (post.getStatus() == PostStatus.PENDING_REVIEW) {
             events.publishEvent(new ContentReviewWithdrawn(ContentTarget.POST, targetId, post.getAuthorId()));

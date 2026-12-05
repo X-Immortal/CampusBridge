@@ -62,7 +62,7 @@ public class VerificationController {
         Long userId = principal.getUserId();
         VerificationDetail verification = verificationService.getMyLatest(userId);
         if (verification == null) {
-            throw new BusinessException(ErrorCode.VERIFY_004_NOT_FOUND);
+            throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND);
         }
         return ApiResponse.success(verification);
     }

@@ -111,7 +111,7 @@ public class TaskController {
             @RequestParam(required = false, defaultValue = "1") Integer page,
             @RequestParam(required = false, defaultValue = "20") Integer size) {
         if (mine && principal == null) {
-            throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
+            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
         TaskQuery query = TaskQuery.builder()
                 .workspaceUserId(mine ? principal.getUserId() : null)

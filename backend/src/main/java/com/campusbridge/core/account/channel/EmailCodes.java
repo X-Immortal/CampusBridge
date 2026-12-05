@@ -1,6 +1,7 @@
 package com.campusbridge.core.account.channel;
 
 import com.campusbridge.core.account.session.AccountDigest;
+import com.campusbridge.core.account.session.AuthRedis;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.spi.EmailSender;
@@ -59,25 +60,27 @@ public class EmailCodes {
         String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
         String digest = mac(purpose, actor, email, code);
         String daily = "cb:mail:" + LocalDate.now(ZoneId.of("Asia/Shanghai")) + ":";
-        Long result = redis.execute(ISSUE, List.of(keyName, keyName + ":cooldown", daily + address,
+        Long result = AuthRedis.execute(() -> redis.execute(ISSUE,
+                List.of(keyName, keyName + ":cooldown", daily + address,
                 daily + "ip:" + AccountDigest.sha256(ip)), digest,
-                String.valueOf(mailboxLimit), String.valueOf(ipLimit));
+                String.valueOf(mailboxLimit), String.valueOf(ipLimit)));
         if (!Long.valueOf(1).equals(result)) {
-            throw new BusinessException(ErrorCode.COMMON_002_RATE_LIMITED);
+            throw new BusinessException(ErrorCode.EMAIL_CODE_RATE_LIMITED);
         }
         try {
             sender.send(email, "CampusBridge 邮箱验证码", "验证码 " + code + "，有效期十分钟。");
         } catch (RuntimeException ex) {
-            redis.execute(CONSUME, List.of(keyName), digest);
-            throw new BusinessException(ErrorCode.VERIFY_005_EMAIL_SEND_FAILED);
+            AuthRedis.execute(() -> redis.execute(CONSUME, List.of(keyName), digest));
+            throw new BusinessException(ErrorCode.EMAIL_SEND_FAILED);
         }
     }
 
     public void verify(CodePurpose purpose, long actor, String email, String code) {
-        Long used = redis.execute(CONSUME, List.of(keyName(purpose, AccountDigest.sha256(email))),
-                mac(purpose, actor, email, code));
+        Long used = AuthRedis.execute(() -> redis.execute(CONSUME,
+                List.of(keyName(purpose, AccountDigest.sha256(email))),
+                mac(purpose, actor, email, code)));
         if (!Long.valueOf(1).equals(used)) {
-            throw new BusinessException(ErrorCode.VERIFY_008_EMAIL_CODE_MISMATCH);
+            throw new BusinessException(ErrorCode.INVALID_EMAIL_CODE);
         }
     }
 

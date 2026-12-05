@@ -46,6 +46,9 @@ public class DisputeService {
         var attempt = workflow.current(task);
         requireParticipant(attempt, user);
         var previous = attempt.getStatus();
+        if (previous == FulfillmentStatus.DISPUTED) {
+            throw new BusinessException(ErrorCode.DISPUTE_ALREADY_EXISTS);
+        }
         TaskWorkflow.require(previous == FulfillmentStatus.IN_PROGRESS
                 || previous == FulfillmentStatus.PENDING_CONFIRMATION);
         var dispute = new TaskDispute();
@@ -95,7 +98,7 @@ public class DisputeService {
 
     public FileContent image(long user, long id, long fileId) {
         if (!disputes.readableFile(id, fileId, user)) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         return files.read(fileId);
     }
@@ -156,7 +159,7 @@ public class DisputeService {
     private TaskDispute find(long id) {
         var row = disputes.selectById(id);
         if (row == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         return row;
     }
@@ -177,7 +180,7 @@ public class DisputeService {
 
     private void requireParticipant(TaskFulfillment row, long user) {
         if (user != row.getRequesterId() && user != row.getProviderId()) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
     }
 }

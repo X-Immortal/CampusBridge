@@ -48,7 +48,6 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -87,6 +86,7 @@ class RequestValidationIntegrationTest {
                         new UserController(profiles))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
+                .addFilters(new com.campusbridge.filter.TraceIdFilter())
                 .build();
     }
 
@@ -95,7 +95,7 @@ class RequestValidationIntegrationTest {
     void invalidBodyNeverReachesBusinessService(String path, String body) throws Exception {
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"));
+                .andExpect(jsonPath("$.code").value(body.isEmpty() ? "INVALID_REQUEST" : "VALIDATION_FAILED"));
         verifyNoInteractions(auth, posts, applications, completions, reviews, tasks);
     }
 
@@ -142,8 +142,8 @@ class RequestValidationIntegrationTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .delete("/api/v1/tasks/1").param("reason", "x".repeat(301)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.details", hasItem("reason is too long")));
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors[*].message", hasItem("reason is too long")));
         verifyNoInteractions(tasks);
     }
 
@@ -164,7 +164,7 @@ class RequestValidationIntegrationTest {
         mvc.perform(multipart("/api/v1/verifications").file(new org.springframework.mock.web.MockMultipartFile(
                         "data", "", "application/json", body.getBytes(java.nio.charset.StandardCharsets.UTF_8))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VERIFY_001_INVALID_INPUT"));
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         verifyNoInteractions(verifications);
     }
 
@@ -189,8 +189,8 @@ class RequestValidationIntegrationTest {
         mvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.details", hasItem(startsWith("code:"))))
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors[*].field", hasItem("code")))
                 .andExpect(jsonPath("$.meta.requestId").isNotEmpty())
                 .andExpect(jsonPath("$.data").doesNotExist());
         verifyNoInteractions(auth);
@@ -207,7 +207,7 @@ class RequestValidationIntegrationTest {
         mvc.perform(post("/api/v1/tasks")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(startsWith("category:"))));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("category")));
         verify(tasks, org.mockito.Mockito.never()).createTask(any(), any());
     }
 
@@ -251,8 +251,8 @@ class RequestValidationIntegrationTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
                         .file(new org.springframework.mock.web.MockMultipartFile(
                                 "files", "photo.png", "image/png", new byte[]{1})))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"));
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
         verifyNoInteractions(tasks);
     }
 
@@ -262,7 +262,7 @@ class RequestValidationIntegrationTest {
         mvc.perform(post("/api/v1/tasks/1/resend")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(startsWith("deadline:"))));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("deadline")));
         verifyNoInteractions(tasks);
     }
 
@@ -275,7 +275,7 @@ class RequestValidationIntegrationTest {
         for (String path : List.of("/api/v1/tasks", "/api/v1/tasks/1/publish")) {
             mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.details", hasItem(startsWith(field + ":"))));
+                    .andExpect(jsonPath("$.errors[*].field", hasItem(field)));
         }
         verifyNoInteractions(tasks);
     }
@@ -299,7 +299,7 @@ class RequestValidationIntegrationTest {
         mvc.perform(put("/api/v1/tasks/1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"新标题\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(startsWith("deadline:"))));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("deadline")));
         verifyNoInteractions(tasks);
     }
 
@@ -316,7 +316,7 @@ class RequestValidationIntegrationTest {
         mvc.perform(put("/api/v1/tasks/1")
                         .contentType(MediaType.APPLICATION_JSON).content(updateBody("2000-01-01T00:00:00")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(startsWith("deadline:"))));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("deadline")));
         verifyNoInteractions(tasks);
     }
 
@@ -335,7 +335,7 @@ class RequestValidationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("interestTags", List.of("x".repeat(31))))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(startsWith("interestTags[0]"))));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("interestTags[0]")));
         verifyNoInteractions(profiles);
     }
 
@@ -345,7 +345,7 @@ class RequestValidationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"oldPassword\":\"before123\",\"newPassword\":\"12345\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(startsWith("newPassword:"))));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("newPassword")));
         verifyNoInteractions(auth);
     }
 
@@ -356,7 +356,7 @@ class RequestValidationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", email, "password", "pass123"))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.details", hasItem(startsWith("email:"))));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("email")));
         verifyNoInteractions(auth);
     }
     private void authenticate(Long userId) {

@@ -214,7 +214,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
 
     private void change(long id, String state) {
         if (db.update("UPDATE tasks SET status=? WHERE id=? AND status='PENDING_REVIEW'", state, id) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
     }
 

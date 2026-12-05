@@ -71,6 +71,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Trace-Id", "auth-registration")
                         .content("""
                                 {
                                   "nickname": "Alice",
@@ -83,15 +84,17 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.message").value("OK"))
                 .andExpect(jsonPath("$.data").value(100))
-                .andExpect(jsonPath("$.meta.requestId").exists());
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("X-Trace-Id", "auth-registration"))
+                .andExpect(jsonPath("$.meta.requestId").value("auth-registration"));
     }
 
     @Test
     void protectedEndpointRejectsMissingJwt() throws Exception {
         mockMvc.perform(get("/api/v1/users/me"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"))
-                .andExpect(jsonPath("$.message").value("Missing or invalid JWT token"));
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
+                .andExpect(jsonPath("$.message").value("请登录后再操作"));
     }
     @Test
     void refreshTokenCannotAuthenticateProtectedRequest() throws Exception {
@@ -137,7 +140,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
         mockMvc.perform(get("/api/v1/admin/dashboard/summary")
                         .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.ADMIN, SESSION)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("MOD_001_PERMISSION_DENIED"))
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"))
                 .andExpect(jsonPath("$.meta.requestId").exists());
     }
 
@@ -146,7 +149,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
         mockMvc.perform(get("/api/v1/posts/10")
                         .header("Authorization", "Bearer " + "100." + SESSION + ".opaque-refresh-secret"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
         verifyNoInteractions(postService);
     }
 
@@ -154,7 +157,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
     void malformedPathParameterReturnsValidationError() throws Exception {
         mockMvc.perform(get("/api/v1/users/not-a-number/profile"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"));
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
     @Test
@@ -163,7 +166,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
         mockMvc.perform(multipart("/api/v1/users/me/avatar")
                         .header("Authorization", "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, SESSION)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_001_VALIDATION_ERROR"));
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
     @Test
@@ -175,8 +178,8 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
                                  "email":"alice@example.edu.cn","code":"123456"}
                                 """))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("COMMON_003_CONFLICT"))
-                .andExpect(jsonPath("$.details").isEmpty());
+                .andExpect(jsonPath("$.code").value("RESOURCE_CONFLICT"))
+                .andExpect(jsonPath("$.errors").isEmpty());
     }
 
     private void stubUser(String role, int enabled) {
@@ -219,7 +222,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
         String token = scenario.equals("malformed") ? "not-a-jwt" : encode(signingEncoder, claims.build());
         mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
         verifyNoInteractions(userMapper);
     }
 

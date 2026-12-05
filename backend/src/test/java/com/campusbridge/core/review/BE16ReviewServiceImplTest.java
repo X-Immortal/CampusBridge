@@ -54,10 +54,10 @@ class BE16ReviewServiceImplTest {
         when(mapper.forReview(10, null)).thenReturn(new ReviewFulfillment(7, 1, 2, FulfillmentStatus.WITHDRAWN));
         assertThatThrownBy(() -> service.createReview(1L, 10L, request))
                 .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
+                .isEqualTo(ErrorCode.TASK_STATE_CONFLICT);
         assertThatThrownBy(() -> service.createReview(3L, 10L, request))
                 .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.TASK_003_PERMISSION_DENIED);
+                .isEqualTo(ErrorCode.ACCESS_DENIED);
         verifyNoInteractions(ledger, events);
     }
 
@@ -66,16 +66,16 @@ class BE16ReviewServiceImplTest {
         when(mapper.forReview(10, null)).thenReturn(new ReviewFulfillment(7, 1, 2, FulfillmentStatus.COMPLETED));
         assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 2, " ")))
                 .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.COMMON_001_VALIDATION_ERROR);
+                .isEqualTo(ErrorCode.INVALID_REQUEST);
         assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 5, "联系ＱＱ")))
-                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.CONTENT_001_BLOCKED);
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.CONTENT_BLOCKED);
         assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(1L, 4, "")))
                 .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.TASK_003_PERMISSION_DENIED);
+                .isEqualTo(ErrorCode.ACCESS_DENIED);
         when(mapper.insert(any(Review.class))).thenThrow(new DuplicateKeyException("duplicate"));
         assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2L, 3, "")))
                 .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.REVIEW_001_DUPLICATE_REVIEW);
+                .isEqualTo(ErrorCode.DUPLICATE_REVIEW);
         verifyNoInteractions(events, ledger);
     }
 }

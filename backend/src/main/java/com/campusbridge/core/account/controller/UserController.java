@@ -66,7 +66,7 @@ public class UserController {
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam("file") List<MultipartFile> files) {
         if (files.size() != 1) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "Submit exactly one avatar");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "Submit exactly one avatar");
         }
         Long currentUserId = principal.getUserId();
         String avatarUrl = userProfileService.updateAvatar(currentUserId, files.get(0));

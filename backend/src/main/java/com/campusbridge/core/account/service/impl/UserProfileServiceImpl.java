@@ -78,7 +78,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         UserProfile profile = requireProfile(currentUserId);
         if (checker.check(ContentChecker.Mode.IMMEDIATE, request.getNickname(), request.getBio())
                 .verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED);
+            throw new BusinessException(ErrorCode.CONTENT_BLOCKED);
         }
         profile.setNickname(request.getNickname());
         profile.setBio(request.getBio());
@@ -91,7 +91,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         int affectedRows = userProfileMapper.updateById(profile);
         if (affectedRows != 1) {
             throw new BusinessException(
-                    ErrorCode.COMMON_999_INTERNAL_ERROR,
+                    ErrorCode.INTERNAL_ERROR,
                     "Failed to update user profile");
         }
 
@@ -128,7 +128,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         profile.setAvatarFileId(saved.getId());
         profile.setUpdatedAt(LocalDateTime.now());
         if (userProfileMapper.updateById(profile) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to update avatar");
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to update avatar");
         }
         if (previous != null && !previous.equals(saved.getId())) {
             events.publishEvent(new AvatarReplaced(previous));
@@ -150,27 +150,27 @@ public class UserProfileServiceImpl implements UserProfileService {
         requireUser(userId);
         UserProfile profile = userProfileMapper.selectByUserId(userId);
         if (profile == null || profile.getAvatarFileId() == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND, "Avatar not found");
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND, "Avatar not found");
         }
         return fileService.read(profile.getAvatarFileId());
     }
 
     private void requireUserForUpdate(Long userId) {
         if (userId == null || userMapper.selectByIdForUpdate(userId) == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
     }
 
     private User requireUser(Long userId) {
         if (userId == null) {
             throw new BusinessException(
-                    ErrorCode.COMMON_001_VALIDATION_ERROR,
+                    ErrorCode.INVALID_REQUEST,
                     "userId must not be null");
         }
 
         User user = userMapper.selectById(userId);
         if (user == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
         return user;
     }
@@ -178,7 +178,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     private UserProfile requireProfile(Long userId) {
         UserProfile profile = userProfileMapper.selectByUserId(userId);
         if (profile == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND, "未找到资料档案");
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND, "未找到资料档案");
         }
         return profile;
     }
@@ -229,7 +229,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                     tags == null ? List.of() : tags);
         } catch (JsonProcessingException ex) {
             throw new BusinessException(
-                    ErrorCode.COMMON_999_INTERNAL_ERROR,
+                    ErrorCode.INTERNAL_ERROR,
                     "Failed to serialize tags");
         }
     }

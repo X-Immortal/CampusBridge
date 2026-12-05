@@ -25,7 +25,7 @@ public class AccountReportTarget implements ReportTargetHandler {
     public Evidence snapshot(long targetId, long reporterId) {
         var profile = profiles.selectByUserId(targetId);
         if (profile == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
         return new Evidence(targetId, Map.of("nickname", profile.getNickname(),
                 "bio", profile.getBio() == null ? "" : profile.getBio()),

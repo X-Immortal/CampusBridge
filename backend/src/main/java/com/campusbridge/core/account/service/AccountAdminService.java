@@ -18,7 +18,7 @@ public class AccountAdminService {
     @Transactional
     public void disable(long userId) {
         if (users.selectByIdForUpdate(userId) == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
         if (users.disable(userId) == 1) {
             events.publishEvent(new AccountSessionsInvalidated(userId, null));

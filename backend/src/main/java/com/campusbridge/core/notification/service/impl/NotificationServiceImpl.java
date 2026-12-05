@@ -56,7 +56,7 @@ public class NotificationServiceImpl implements NotificationService {
         Notification notification = notificationMapper.selectOne(Wrappers.<Notification>lambdaQuery()
                 .eq(Notification::getId, notificationId).eq(Notification::getReceiverId, userId));
         if (notification == null) {
-            throw new BusinessException(ErrorCode.NOTICE_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND);
         }
         NotificationView view = NotificationView.from(notification);
         if (updated == 1) {

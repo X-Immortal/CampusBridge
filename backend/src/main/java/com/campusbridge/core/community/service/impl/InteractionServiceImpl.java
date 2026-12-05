@@ -48,7 +48,7 @@ public class InteractionServiceImpl implements InteractionService {
         PostInteraction existing = interactionMapper.selectByUserTargetType(
                 userId, InteractionTargetType.POST, postId, type);
         if (existing != null) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT,
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT,
                     "Already interacted with this post");
         }
 
@@ -61,10 +61,10 @@ public class InteractionServiceImpl implements InteractionService {
 
         try {
             if (interactionMapper.insert(interaction) != 1) {
-                throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to create interaction");
+                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to create interaction");
             }
         } catch (DuplicateKeyException ex) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "Already interacted with this post");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "Already interacted with this post");
         }
 
         updatePostCount(post, type, 1);
@@ -78,7 +78,7 @@ public class InteractionServiceImpl implements InteractionService {
         int deleted = interactionMapper.deleteByUserTargetType(
                 userId, InteractionTargetType.POST, postId, type);
         if (deleted == 0) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR,
+            throw new BusinessException(ErrorCode.INVALID_REQUEST,
                     "Interaction not found");
         }
 
@@ -92,20 +92,20 @@ public class InteractionServiceImpl implements InteractionService {
     public AcceptedReplyView acceptReply(Long userId, Long postId, Long replyId) {
         Post post = requirePostExists(postId);
         if (!userId.equals(post.getAuthorId())) {
-            throw new BusinessException(ErrorCode.POST_002_PERMISSION_DENIED);
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
 
         Reply reply = replyMapper.selectById(replyId);
         if (reply == null || reply.getStatus() != ReplyStatus.PUBLISHED) {
-            throw new BusinessException(ErrorCode.POST_003_REPLY_NOT_FOUND);
+            throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
         }
         if (!reply.getPostId().equals(postId)) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR,
+            throw new BusinessException(ErrorCode.INVALID_REQUEST,
                     "Reply does not belong to this post");
         }
 
         if (postMapper.updateAcceptedReply(postId, replyId) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR,
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR,
                     "Failed to accept reply");
         }
 
@@ -119,14 +119,14 @@ public class InteractionServiceImpl implements InteractionService {
     private Post requirePostExists(Long postId) {
         Post post = postMapper.lock(postId);
         if (post == null || (post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED)) {
-            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return post;
     }
 
     private void updatePostCount(Post post, PostInteractionType type, int delta) {
         if (postMapper.adjustInteractionCount(post.getId(), type, delta) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "Post is no longer available");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "Post is no longer available");
         }
     }
     @Override

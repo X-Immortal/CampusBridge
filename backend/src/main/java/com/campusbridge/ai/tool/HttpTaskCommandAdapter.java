@@ -177,12 +177,13 @@ public class HttpTaskCommandAdapter implements TaskCommandPort, ApplicationListe
                 JsonNode root = objectMapper.readTree(body);
                 String message = root.path("message").asText("");
                 List<String> details = new ArrayList<>();
-                JsonNode detailsNode = root.path("details");
+                JsonNode detailsNode = root.path("errors");
                 if (detailsNode.isArray()) {
                     for (JsonNode detail : detailsNode) {
-                        String text = detail.asText("");
+                        String text = detail.path("message").asText("");
+                        String field = detail.path("field").asText("");
                         if (!text.isBlank()) {
-                            details.add(text);
+                            details.add(field.isBlank() ? text : field + ": " + text);
                         }
                     }
                 }

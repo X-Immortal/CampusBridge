@@ -11,24 +11,27 @@ import java.util.Set;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.ProviderManager;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
 @Configuration
 @RequiredArgsConstructor
 public class SecurityConfig {
+
+    private static final String AUTH_PATH = "/api/v1/auth/**";
 
     private final JwtUserAuthenticationConverter jwtAuthenticationConverter;
     private final ObjectMapper objectMapper;
@@ -39,9 +42,18 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        var csrfCookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        csrfCookies.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Strict").path("/"));
+    public CookieCsrfTokenRepository csrfTokenRepository(
+            @Value("${campusbridge.session.cookie-secure:true}") boolean secure) {
+        var cookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        cookies.setCookieCustomizer(cookie -> cookie.secure(secure).sameSite("Strict").path("/"));
+        return cookies;
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, CookieCsrfTokenRepository csrfCookies)
+            throws Exception {
+        var authEndpoints = PathPatternRequestMatcher.withDefaults().matcher(AUTH_PATH);
+        var bearer = new DefaultBearerTokenResolver();
         Set<String> cookieWrites = Set.of("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout");
         http
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfCookies)
@@ -51,6 +63,7 @@ public class SecurityConfig {
                                         request.getContextPath().length()))))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(resource -> resource
+                        .bearerTokenResolver(request -> authEndpoints.matches(request) ? null : bearer.resolve(request))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                         .authenticationEntryPoint(unauthorizedEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler()))
@@ -59,7 +72,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
                     auth.requestMatchers(
-                            "/api/v1/auth/**",
+                            AUTH_PATH,
                             "/ws/chat",
                             "/api/v1/home/**",
                             "/api/v1/content/**",
@@ -107,29 +120,23 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationEntryPoint unauthorizedEntryPoint() {
-        return (request, response, authException) -> {
-            response.setStatus(ErrorCode.AUTH_001_UNAUTHORIZED.getHttpStatus().value());
-            response.setContentType("application/json;charset=UTF-8");
-            objectMapper.writeValue(response.getWriter(), ErrorResponse.of(
-                    ErrorCode.AUTH_001_UNAUTHORIZED, "Missing or invalid JWT token", null));
+        return (request, response, exception) -> {
+            ErrorCode code = exception instanceof AuthenticationServiceException
+                    ? ErrorCode.AUTH_SERVICE_UNAVAILABLE : ErrorCode.AUTHENTICATION_REQUIRED;
+            writeError(response, code);
         };
     }
 
     @Bean
     public AccessDeniedHandler accessDeniedHandler() {
-        return (request, response, exception) -> {
-            response.setStatus(ErrorCode.MOD_001_PERMISSION_DENIED.getHttpStatus().value());
-            response.setContentType("application/json;charset=UTF-8");
-            objectMapper.writeValue(response.getWriter(), ErrorResponse.of(
-                    ErrorCode.MOD_001_PERMISSION_DENIED,
-                    ErrorCode.MOD_001_PERMISSION_DENIED.getDefaultMessage(), null));
-        };
+        return (request, response, exception) -> writeError(response,
+                exception instanceof CsrfException ? ErrorCode.CSRF_VALIDATION_FAILED : ErrorCode.ACCESS_DENIED);
     }
 
-    @Bean
-    public AuthenticationManager authenticationManager(UserDetailsService users, PasswordEncoder encoder) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(users);
-        provider.setPasswordEncoder(encoder);
-        return new ProviderManager(provider);
+    private void writeError(jakarta.servlet.http.HttpServletResponse response, ErrorCode code)
+            throws java.io.IOException {
+        response.setStatus(code.getHttpStatus().value());
+        response.setContentType("application/json;charset=UTF-8");
+        objectMapper.writeValue(response.getWriter(), ErrorResponse.of(code, code.getDefaultMessage(), null));
     }
 }

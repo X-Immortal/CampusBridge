@@ -45,7 +45,7 @@ public class PointChannel implements PaymentChannel {
     public PointAccount lock(long userId) {
         PointAccount account = mapper.lockAccount(userId);
         if (account == null) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "积分账户不存在");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "积分账户不存在");
         }
         return account;
     }
@@ -55,7 +55,7 @@ public class PointChannel implements PaymentChannel {
         PointAccount after = new PointAccount(before.userId(), Math.addExact(before.balance(), delta),
                 Math.addExact(before.frozenBalance(), frozenDelta));
         if (after.balance() < 0 || after.frozenBalance() < 0) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "可用或冻结积分不足");
+            throw new BusinessException(ErrorCode.INSUFFICIENT_POINTS);
         }
         if (mapper.updateAccount(after) != 1
                 || mapper.record(after, orderId, type, delta, frozenDelta, bizType, bizId, remark) != 1) {

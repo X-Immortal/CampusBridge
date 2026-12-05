@@ -14,6 +14,7 @@ import com.campusbridge.core.common.spi.EmailSender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -54,6 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthenticationFlowIntegrationTest {
     @TempDir static Path uploads;
     @Autowired private AuthService auth;
+    @Autowired private JwtEncoder encoder;
     @Autowired private VerificationService verification;
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
@@ -94,7 +101,8 @@ class AuthenticationFlowIntegrationTest {
         String csrfToken = json.readTree(csrf.getContentAsByteArray()).path("data").asText();
         String login = json.writeValueAsString(Map.of("email", email, "password", "passwordTest1"));
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_VALIDATION_FAILED"));
         var response = mvc.perform(post("/api/v1/auth/login").cookie(csrfCookie).header("X-XSRF-TOKEN", csrfToken)
                 .contentType(MediaType.APPLICATION_JSON).content(login)).andExpect(status().isOk())
                 .andReturn().getResponse();
@@ -103,7 +111,16 @@ class AuthenticationFlowIntegrationTest {
         assertThat(refresh.isHttpOnly()).isTrue();
         assertThat(refresh.getSecure()).isTrue();
         mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
-        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, csrfCookie).header("X-XSRF-TOKEN", csrfToken))
+        Instant now = Instant.now();
+        var claims = JwtClaimsSet.builder().subject(Long.toString(owner)).claim("role", "USER")
+                .claim("sid", refresh.getValue().split("\\.")[1])
+                .issuedAt(now.minusSeconds(1800)).expiresAt(now.minusSeconds(900)).build();
+        String expired = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .getTokenValue();
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + expired))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, csrfCookie).header("X-XSRF-TOKEN", csrfToken)
+                        .header("Authorization", "Bearer " + expired))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, csrfCookie).header("X-XSRF-TOKEN", csrfToken))
                 .andExpect(status().isUnauthorized());
@@ -126,7 +143,9 @@ class AuthenticationFlowIntegrationTest {
         String token = json.readTree(csrf.getContentAsByteArray()).path("data").asText();
         loginFrom(ip, cookie, token).andExpect(status().isBadRequest());
         loginFrom(ip, cookie, token).andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.code").value("COMMON_002_RATE_LIMITED"));
+                .andExpect(jsonPath("$.code").value("LOGIN_RATE_LIMITED"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .exists("Retry-After"));
         loginFrom(secondIp, cookie, token).andExpect(status().isBadRequest());
     }
 

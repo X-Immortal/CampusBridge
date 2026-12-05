@@ -28,14 +28,14 @@ public class EscrowService {
 
     public void freeze(long taskId, long payerId, int amount) {
         if (amount <= 0) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "托管积分必须为正数");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "托管积分必须为正数");
         }
         try {
             if (mapper.insertOrder(UUID.randomUUID().toString(), taskId, payerId, amount) != 1) {
                 throw new IllegalStateException("创建托管支付单失败");
             }
         } catch (DuplicateKeyException duplicate) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "任务已有托管支付单");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "任务已有托管支付单");
         }
         PaymentOrder order = frozen(taskId);
         channels.get(order.channel()).freeze(order);
@@ -44,7 +44,7 @@ public class EscrowService {
     public void settle(long taskId, long payeeId) {
         PaymentOrder order = frozen(taskId);
         if (order.payerId() == payeeId || mapper.settle(order.id(), payeeId) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "无法结算该支付单");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "无法结算该支付单");
         }
         channels.get(order.channel()).settle(order, payeeId);
     }
@@ -52,7 +52,7 @@ public class EscrowService {
     public void refund(long taskId) {
         PaymentOrder order = frozen(taskId);
         if (mapper.refund(order.id()) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "无法退回该支付单");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "无法退回该支付单");
         }
         channels.get(order.channel()).refund(order);
     }
@@ -60,7 +60,7 @@ public class EscrowService {
     private PaymentOrder frozen(long taskId) {
         PaymentOrder order = mapper.lockOrder(taskId);
         if (order == null || order.status() != PaymentOrder.State.FROZEN) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "任务没有待结算的托管积分");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "任务没有待结算的托管积分");
         }
         return order;
     }

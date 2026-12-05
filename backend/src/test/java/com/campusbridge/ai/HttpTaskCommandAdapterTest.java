@@ -85,16 +85,17 @@ class HttpTaskCommandAdapterTest {
 
         server.expect(requestTo("http://127.0.0.1:8081/api/v1/tasks"))
                 .andExpect(method(HttpMethod.POST))
-                .andRespond(withStatus(HttpStatus.FORBIDDEN)
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
                         .contentType(MediaType.APPLICATION_JSON)
                         .body("""
-                                {"code":"AUTH_003","message":"请先完成校园认证","details":["unverified"]}
+                                {"code":"VALIDATION_FAILED","message":"请检查填写内容",
+                                 "errors":[{"field":"title","message":"请填写标题"}]}
                                 """));
 
         assertThatThrownBy(() -> adapter.createTask(AiFixture.completeDraft(), "Bearer jwt-u", "tr-2"))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("请先完成校园认证")
-                .hasMessageContaining("unverified");
+                .hasMessageContaining("请检查填写内容")
+                .hasMessageContaining("title: 请填写标题");
         server.verify();
     }
 }

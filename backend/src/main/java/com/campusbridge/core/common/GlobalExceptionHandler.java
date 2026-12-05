@@ -1,114 +1,124 @@
 package com.campusbridge.core.common;
 
-import com.campusbridge.core.account.dto.request.CreateVerificationRequest;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.DisabledException;
-import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
+import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import org.springframework.web.multipart.support.MissingServletRequestPartException;
-
-import java.util.List;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
 @Slf4j
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(LoginRateLimitException.class)
+    public ResponseEntity<ErrorResponse> handleLoginRateLimit(LoginRateLimitException ex) {
+        return ResponseEntity.status(ex.getErrorCode().getHttpStatus())
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSeconds()))
+                .body(ErrorResponse.of(ex.getErrorCode(), ex.getMessage(), null));
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException ex) {
-        ErrorResponse body = ErrorResponse.of(
-                ex.getErrorCode(),
-                ex.getMessage(),
-                ex.getDetails()
-        );
-        return ResponseEntity.status(ex.getErrorCode().getHttpStatus()).body(body);
-    }
-
-    @ExceptionHandler(BadCredentialsException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidCredentials(BadCredentialsException ex) {
-        ErrorCode code = ErrorCode.AUTH_002_INVALID_CREDENTIALS;
-        return ResponseEntity.status(code.getHttpStatus())
-                .body(ErrorResponse.of(code, code.getDefaultMessage(), null));
-    }
-
-    @ExceptionHandler(DisabledException.class)
-    public ResponseEntity<ErrorResponse> handleDisabledAccount(DisabledException ex) {
-        ErrorCode code = ErrorCode.AUTH_001_UNAUTHORIZED;
-        return ResponseEntity.status(code.getHttpStatus())
-                .body(ErrorResponse.of(code, "账号已被禁用", null));
-    }
-
-    @ExceptionHandler({
-            org.springframework.web.HttpMediaTypeNotSupportedException.class,
-            IllegalArgumentException.class,
-            HttpMessageNotReadableException.class,
-            MethodArgumentNotValidException.class,
-            HandlerMethodValidationException.class,
-            ServletRequestBindingException.class,
-            MethodArgumentTypeMismatchException.class,
-            MissingServletRequestPartException.class
-    })
-    public ResponseEntity<ErrorResponse> handleBadRequest(Exception ex) {
-        ErrorCode code = ErrorCode.COMMON_001_VALIDATION_ERROR;
-        if (ex instanceof MethodArgumentNotValidException validationException) {
-            Object request = validationException.getBindingResult().getTarget();
-            if (request instanceof CreateVerificationRequest) {
-                code = ErrorCode.VERIFY_001_INVALID_INPUT;
-            }
+        if (ex.getErrorCode().getHttpStatus().is5xxServerError()) {
+            log.warn("Request failed with {}", ex.getErrorCode(), ex);
         }
-        ErrorResponse body = ErrorResponse.of(code, code.getDefaultMessage(), detailsOf(ex));
-        return ResponseEntity.status(code.getHttpStatus()).body(body);
+        return error(ex.getErrorCode(), ex.getMessage());
     }
 
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ErrorResponse> handleOversizedUpload(MaxUploadSizeExceededException ex) {
-        ErrorCode code = ErrorCode.FILE_001_TOO_LARGE;
-        return ResponseEntity.status(code.getHttpStatus())
-                .body(ErrorResponse.of(code, code.getDefaultMessage(), null));
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidRequest() {
+        return error(ErrorCode.INVALID_REQUEST, ErrorCode.INVALID_REQUEST.getDefaultMessage());
     }
 
     @ExceptionHandler(DuplicateKeyException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateKey(DuplicateKeyException ex) {
-        ErrorCode code = ErrorCode.COMMON_003_CONFLICT;
-        return ResponseEntity.status(code.getHttpStatus())
-                .body(ErrorResponse.of(code, code.getDefaultMessage(), null));
+    public ResponseEntity<ErrorResponse> handleDuplicateKey() {
+        return error(ErrorCode.RESOURCE_CONFLICT, ErrorCode.RESOURCE_CONFLICT.getDefaultMessage());
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpectedException(Exception ex) {
         log.error("Unhandled request failure", ex);
-        ErrorResponse body = ErrorResponse.of(
-                ErrorCode.COMMON_999_INTERNAL_ERROR,
-                ErrorCode.COMMON_999_INTERNAL_ERROR.getDefaultMessage(),
-                null
-        );
-        return ResponseEntity.status(ErrorCode.COMMON_999_INTERNAL_ERROR.getHttpStatus()).body(body);
+        return error(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getDefaultMessage());
     }
 
-    private List<String> detailsOf(Exception ex) {
-        if (ex instanceof MethodArgumentNotValidException validationException) {
-            return validationException.getBindingResult()
-                    .getFieldErrors()
-                    .stream()
-                    .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                    .toList();
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        var errors = ex.getAllErrors().stream().map(this::validationDetail).toList();
+        return validation(ex, errors, headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (ex.isForReturnValue()) {
+            return handleExceptionInternal(ex, null, headers, status, request);
         }
-        if (ex instanceof HandlerMethodValidationException validationException) {
-            return validationException.getAllErrors().stream()
-                    .map(org.springframework.context.MessageSourceResolvable::getDefaultMessage)
-                    .toList();
+        List<ValidationError> errors = new ArrayList<>();
+        for (var result : ex.getParameterValidationResults()) {
+            if (result instanceof ParameterErrors binding) {
+                binding.getAllErrors().stream().map(this::validationDetail).forEach(errors::add);
+            } else {
+                String field = result.getMethodParameter().getParameterName();
+                result.getResolvableErrors().forEach(error ->
+                        errors.add(new ValidationError(field, error.getDefaultMessage())));
+            }
         }
-        if (!(ex instanceof IllegalArgumentException)
-                || ex.getMessage() == null || ex.getMessage().isBlank()) {
-            return null;
+        ex.getCrossParameterValidationResults().forEach(error ->
+                errors.add(new ValidationError(null, error.getDefaultMessage())));
+        return validation(ex, errors, headers, status, request);
+    }
+
+    private ResponseEntity<Object> validation(Exception ex, List<ValidationError> errors,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ErrorCode code = ErrorCode.VALIDATION_FAILED;
+        return handleExceptionInternal(ex,
+                ErrorResponse.of(code, code.getDefaultMessage(), errors.stream().distinct().toList()),
+                headers, status, request);
+    }
+
+    private ValidationError validationDetail(ObjectError error) {
+        if (error instanceof FieldError fieldError) {
+            String message = fieldError.isBindingFailure() ? "字段类型不正确" : fieldError.getDefaultMessage();
+            return new ValidationError(fieldError.getField(), message);
         }
-        return List.of(ex.getMessage());
+        return new ValidationError(null, error.getDefaultMessage());
+    }
+
+    @Override
+    protected ResponseEntity<Object> createResponseEntity(Object body, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        ErrorCode code = ErrorCode.fromHttpStatus(status);
+        Object error = body instanceof ErrorResponse ? body : ErrorResponse.of(code, code.getDefaultMessage(), null);
+        HttpHeaders json = new HttpHeaders();
+        json.putAll(headers);
+        json.setContentType(MediaType.APPLICATION_JSON);
+        return super.createResponseEntity(error, json, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        if (status.is5xxServerError()) {
+            log.error("Request failed", ex);
+        }
+        return super.handleExceptionInternal(ex, body, headers, status, request);
+    }
+
+    private ResponseEntity<ErrorResponse> error(ErrorCode code, String message) {
+        return ResponseEntity.status(code.getHttpStatus()).contentType(MediaType.APPLICATION_JSON)
+                .body(ErrorResponse.of(code, message, null));
     }
 }

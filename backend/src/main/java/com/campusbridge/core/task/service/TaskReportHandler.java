@@ -32,7 +32,7 @@ public class TaskReportHandler implements ReportTargetHandler {
     public Evidence snapshot(long targetId, long reporterId) {
         var task = tasks.selectVisibleDetail(targetId, reporterId);
         if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         var fields = new LinkedHashMap<String, Object>();
         fields.put("taskId", targetId);

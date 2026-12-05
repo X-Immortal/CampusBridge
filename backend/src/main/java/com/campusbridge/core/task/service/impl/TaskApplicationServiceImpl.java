@@ -121,7 +121,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     public List<TaskApplicationCandidateView> listApplications(Long owner, Long taskId) {
         var task = tasks.selectById(taskId);
         if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         TaskWorkflow.owner(owner, task.getRequesterId());
         var candidates = queries.candidates(taskId);
@@ -132,15 +132,17 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     private TaskApplication application(long id) {
         TaskApplication row = applications.selectById(id);
         if (row == null) {
-            throw new BusinessException(ErrorCode.TASK_004_APPLICATION_NOT_FOUND);
+            throw new BusinessException(ErrorCode.APPLICATION_NOT_FOUND);
         }
         return row;
     }
 
     private Task recruiting(long id, MatchingMode mode) {
         Task task = workflow.lock(id);
-        TaskWorkflow.require(task.getStatus() == TaskStatus.OPEN && task.getMatchingMode() == mode
-                && task.getDeadline().isAfter(LocalDateTime.now()));
+        TaskWorkflow.require(task.getStatus() == TaskStatus.OPEN && task.getMatchingMode() == mode);
+        if (!task.getDeadline().isAfter(LocalDateTime.now())) {
+            throw new BusinessException(ErrorCode.TASK_DEADLINE_EXPIRED);
+        }
         return task;
     }
 

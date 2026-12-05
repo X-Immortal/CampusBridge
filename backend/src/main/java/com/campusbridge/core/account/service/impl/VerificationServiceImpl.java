@@ -49,15 +49,15 @@ public class VerificationServiceImpl implements VerificationService {
     public VerificationSubmissionView submitImage(
             Long userId, CreateVerificationRequest request, List<MultipartFile> files) {
         if (userId == null || request == null || files == null || files.size() != 1) {
-            throw new BusinessException(ErrorCode.VERIFY_001_INVALID_INPUT, "Submit exactly one verification image");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "Submit exactly one verification image");
         }
         if (userMapper.selectByIdForUpdate(userId) == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
         CampusVerification latest = campusVerificationMapper.selectLatestByUserId(userId);
         if (latest != null && (latest.getStatus() == VerificationStatus.PENDING
                 || latest.getStatus() == VerificationStatus.VERIFIED)) {
-            throw new BusinessException(ErrorCode.VERIFY_002_ALREADY_PENDING_OR_VERIFIED);
+            throw new BusinessException(ErrorCode.VERIFICATION_SUBMISSION_NOT_ALLOWED);
         }
         CampusVerification entity = new CampusVerification();
         entity.setUserId(userId);
@@ -70,7 +70,7 @@ public class VerificationServiceImpl implements VerificationService {
         entity.setStatus(VerificationStatus.PENDING);
         entity.setEvidenceFileId(fileService.save(userId, FilePurpose.VERIFICATION, files.get(0)).getId());
         if (campusVerificationMapper.insert(entity) != 1) {
-            throw new BusinessException(ErrorCode.VERIFY_003_SUBMIT_FAILED);
+            throw new BusinessException(ErrorCode.VERIFICATION_SAVE_FAILED);
         }
         return new VerificationSubmissionView(entity.getId(), entity.getStatus(), userId, entity.getCreatedAt(), null);
     }
@@ -79,13 +79,13 @@ public class VerificationServiceImpl implements VerificationService {
     public FileContent readImage(Long userId, UserRole role, Long verificationId) {
         CampusVerification entity = campusVerificationMapper.selectById(verificationId);
         if (entity == null) {
-            throw new BusinessException(ErrorCode.VERIFY_004_NOT_FOUND);
+            throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND);
         }
         if (userId == null || (!userId.equals(entity.getUserId()) && role != UserRole.ADMIN)) {
-            throw new BusinessException(ErrorCode.MOD_001_PERMISSION_DENIED);
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         if (entity.getEvidenceFileId() == null) {
-            throw new BusinessException(ErrorCode.VERIFY_004_NOT_FOUND, "Verification image not found");
+            throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND, "Verification image not found");
         }
         return fileService.read(entity.getEvidenceFileId());
     }
@@ -94,20 +94,20 @@ public class VerificationServiceImpl implements VerificationService {
     @Transactional
     public VerificationCancelledView cancelLatestPending(Long userId) {
         if (userId == null) {
-            throw new BusinessException(ErrorCode.VERIFY_001_INVALID_INPUT);
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
 
         CampusVerification latest = campusVerificationMapper.selectLatestByUserId(userId);
         if (latest == null) {
-            throw new BusinessException(ErrorCode.VERIFY_004_NOT_FOUND);
+            throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND);
         }
         if (latest.getStatus() != VerificationStatus.PENDING) {
-            throw new BusinessException(ErrorCode.VERIFY_009_CANNOT_CANCEL);
+            throw new BusinessException(ErrorCode.VERIFICATION_CANCELLATION_NOT_ALLOWED);
         }
 
         int affected = campusVerificationMapper.deletePendingById(latest.getId());
         if (affected <= 0) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
 
         return new VerificationCancelledView(true, latest.getId());
@@ -141,15 +141,15 @@ public class VerificationServiceImpl implements VerificationService {
     @Transactional
     public VerificationReviewView review(Long adminUserId, Long verificationId, boolean approved, String rejectReason) {
         if (adminUserId == null || verificationId == null) {
-            throw new BusinessException(ErrorCode.VERIFY_001_INVALID_INPUT);
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
 
         CampusVerification entity = campusVerificationMapper.selectById(verificationId);
         if (entity == null) {
-            throw new BusinessException(ErrorCode.VERIFY_004_NOT_FOUND);
+            throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND);
         }
         if (entity.getStatus() != VerificationStatus.PENDING) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
 
         entity.setReviewerId(adminUserId);
@@ -160,7 +160,7 @@ public class VerificationServiceImpl implements VerificationService {
         } else {
             entity.setStatus(VerificationStatus.REJECTED);
             if (rejectReason == null || rejectReason.isBlank() || rejectReason.length() > 200) {
-                throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "请输入至多 200 字的驳回原因");
+                throw new BusinessException(ErrorCode.INVALID_REQUEST, "请输入至多 200 字的驳回原因");
             }
             entity.setRejectReason(rejectReason);
         }
@@ -169,10 +169,10 @@ public class VerificationServiceImpl implements VerificationService {
         try {
             affected = campusVerificationMapper.updatePending(entity);
         } catch (DuplicateKeyException duplicate) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "学号或账号已有通过的认证");
+            throw new BusinessException(ErrorCode.STUDENT_NUMBER_ALREADY_VERIFIED);
         }
         if (affected <= 0) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
 
         if (approved) {

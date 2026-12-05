@@ -40,32 +40,32 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request) {
         if (reviewerId == null || taskId == null || request == null || request.getRating() == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR);
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
         var fulfillment = reviews.forReview(taskId, request.getFulfillmentId());
         if (fulfillment == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         boolean requester = fulfillment.requesterId() == reviewerId;
         if (!requester && fulfillment.providerId() != reviewerId) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         long recipient = requester ? fulfillment.providerId() : fulfillment.requesterId();
         if (request.getRevieweeId() == null || request.getRevieweeId() != recipient) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED, "仅可评价本次履约的对方");
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "仅可评价本次履约的对方");
         }
         if (fulfillment.status() != FulfillmentStatus.COMPLETED
                 && fulfillment.status() != FulfillmentStatus.DISPUTE_COMPLETED) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION, "履约尚未完成");
+            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "履约尚未完成");
         }
         int rating = request.getRating();
         String comment = request.getComment();
         if (rating < 1 || rating > 5 || (rating <= 2 && (comment == null || comment.isBlank()))) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "评分须为 1～5 星，低分评价须填写原因");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "评分须为 1～5 星，低分评价须填写原因");
         }
         var result = checker.check(ContentChecker.Mode.IMMEDIATE, comment);
         if (result.verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED, result.reason());
+            throw new BusinessException(ErrorCode.CONTENT_BLOCKED, result.reason());
         }
         Review review = new Review();
         review.setTaskId(taskId);
@@ -78,10 +78,10 @@ public class ReviewServiceImpl implements ReviewService {
         review.setCreatedAt(LocalDateTime.now());
         try {
             if (reviews.insert(review) != 1) {
-                throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "评价保存失败");
+                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "评价保存失败");
             }
         } catch (DuplicateKeyException ex) {
-            throw new BusinessException(ErrorCode.REVIEW_001_DUPLICATE_REVIEW);
+            throw new BusinessException(ErrorCode.DUPLICATE_REVIEW);
         }
         var adjustment = switch (rating) {
             case 5 -> CreditEvent.REVIEW_POSITIVE_5;
@@ -102,7 +102,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional(readOnly = true)
     public List<Review> listReviews(Long taskId, Long viewer) {
         if (taskId == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR);
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
         return reviews.selectReadableForTask(taskId, viewer);
     }

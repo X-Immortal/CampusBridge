@@ -180,7 +180,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
     void adminEndpointRejectsMissingToken() throws Exception {
         mockMvc.perform(get("/api/v1/admin/dashboard/summary"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
 
     @Test

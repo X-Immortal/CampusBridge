@@ -126,7 +126,7 @@ public class ConversationServiceImpl implements ConversationService {
         }
         Conversation conversation = conversations.ownedForRead(id, userId);
         if (conversation == null) {
-            throw new BusinessException(ErrorCode.CONV_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
         }
         List<Message> rows = afterId == null ? messages.before(id, beforeId, size + 1)
                 : messages.after(id, afterId, size + 1);
@@ -142,7 +142,7 @@ public class ConversationServiceImpl implements ConversationService {
     public FileContent readImage(Long userId, Long id, Long messageId) {
         Message message = messages.selectOwnedById(messageId, userId);
         if (message == null || !id.equals(message.getConversationId()) || message.getFileId() == null) {
-            throw new BusinessException(ErrorCode.CONV_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
         }
         return files.read(message.getFileId());
     }
@@ -185,6 +185,6 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     private BusinessException invalid(String message) {
-        return new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, message);
+        return new BusinessException(ErrorCode.INVALID_REQUEST, message);
     }
 }

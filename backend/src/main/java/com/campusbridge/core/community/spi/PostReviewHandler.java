@@ -33,7 +33,7 @@ public class PostReviewHandler implements ContentReviewHandler {
 
     private void decide(long targetId, PostStatus next) {
         if (posts.transition(targetId, PostStatus.PENDING_REVIEW, next) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "帖子已不在待审状态");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "帖子已不在待审状态");
         }
     }
 }

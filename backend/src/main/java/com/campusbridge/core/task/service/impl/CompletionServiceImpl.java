@@ -85,7 +85,7 @@ public class CompletionServiceImpl implements CompletionService {
     @Override
     public FileContent readImage(Long user, Long id, Long proofId, Long fileId) {
         if (!images.canRead(id, proofId, fileId, user)) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         return files.read(fileId);
     }

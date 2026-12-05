@@ -171,21 +171,21 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
                         .contentType("application/json")
                         .content("{\"title\":\"test\"}"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
 
     @Test
     void guestCannotAccessMyAccount() throws Exception {
         mockMvc.perform(get("/api/v1/users/me"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
     @ParameterizedTest
     @ValueSource(strings = {"/api/v1/posts/replied", "/api/v1/posts/marked", "/api/v1/users/me/profile"})
     void personalReadEndpointsRequireAuthentication(String path) throws Exception {
         mockMvc.perform(get(path))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("AUTH_001_UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
 
 }

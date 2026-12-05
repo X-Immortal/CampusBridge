@@ -4,21 +4,19 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class ErrorResponse {
-    private String code;
+    private ErrorCode code;
     private String message;
-    private List<String> details;
+    private List<ValidationError> errors;
     private ResponseMeta meta;
 
-    public static ErrorResponse of(ErrorCode errorCode, String message, List<String> details) {
-        ResponseMeta meta = new ResponseMeta(UUID.randomUUID().toString(), LocalDateTime.now());
-        return new ErrorResponse(errorCode.getCode(), message, details, meta);
+    public static ErrorResponse of(ErrorCode errorCode, String message, List<ValidationError> errors) {
+        ResponseMeta meta = ResponseMeta.current();
+        return new ErrorResponse(errorCode, message, errors == null ? List.of() : List.copyOf(errors), meta);
     }
 }

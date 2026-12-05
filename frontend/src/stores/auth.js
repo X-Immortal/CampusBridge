@@ -125,7 +125,7 @@ async function refreshSession() {
     if (user.status === 'fulfilled' && user.value) authState.user = user.value
     if (profile.status === 'fulfilled' && profile.value) authState.profile = profile.value
     if (verification.status === 'fulfilled' && verification.value) authState.verification = verification.value
-    if (verification.status === 'rejected' && verification.reason?.code === 'VERIFY_004_NOT_FOUND') {
+    if (verification.status === 'rejected' && verification.reason?.code === 'VERIFICATION_NOT_FOUND') {
       authState.verification = null
     }
     persistAuth()

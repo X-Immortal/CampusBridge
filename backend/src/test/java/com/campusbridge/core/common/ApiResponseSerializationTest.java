@@ -10,6 +10,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 
 import java.util.List;
 
@@ -20,27 +21,32 @@ class ApiResponseSerializationTest {
 
     @Test
     void emptySuccessPreservesEnvelopeAndExplicitNullData() {
-        JsonNode json = mapper.valueToTree(ApiResponse.success());
+        try (var scope = MDC.putCloseable("traceId", "test-success")) {
+            assertSuccessEnvelope(mapper.valueToTree(ApiResponse.success()));
+        }
+    }
+
+    private void assertSuccessEnvelope(JsonNode json) {
 
         assertThat(json.properties()).extracting(java.util.Map.Entry::getKey)
                 .containsExactlyInAnyOrder("code", "message", "data", "meta");
         assertThat(json.get("code").asText()).isEqualTo("SUCCESS");
         assertThat(json.get("message").asText()).isEqualTo("OK");
         assertThat(json.get("data").isNull()).isTrue();
-        assertThat(json.at("/meta/requestId").asText()).isNotBlank();
+        assertThat(json.at("/meta/requestId").asText()).isEqualTo("test-success");
         assertThat(json.at("/meta/timestamp").isMissingNode()).isFalse();
     }
 
     @Test
     void businessErrorUsesSeparateEnvelope() {
-        JsonNode json = mapper.valueToTree(ErrorResponse.of(ErrorCode.VERIFY_004_NOT_FOUND,
-                "Verification record not found", null));
+        JsonNode json = mapper.valueToTree(ErrorResponse.of(ErrorCode.VERIFICATION_NOT_FOUND,
+                "认证记录不存在", null));
 
-        assertThat(json.get("code").asText()).isEqualTo("VERIFY_004_NOT_FOUND");
-        assertThat(json.get("message").asText()).isEqualTo("Verification record not found");
+        assertThat(json.get("code").asText()).isEqualTo("VERIFICATION_NOT_FOUND");
+        assertThat(json.get("message").asText()).isEqualTo("认证记录不存在");
         assertThat(json.has("data")).isFalse();
-        assertThat(json.has("details")).isTrue();
-        assertThat(json.at("/meta/requestId").asText()).isNotBlank();
+        assertThat(json.has("errors")).isTrue();
+        assertThat(json.at("/meta/requestId").isNull()).isTrue();
     }
 
     @Test

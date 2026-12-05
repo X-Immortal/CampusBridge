@@ -62,8 +62,8 @@ public class RefreshSessions implements SessionAccess {
     public Credential open(long userId) {
         String sid = UUID.randomUUID().toString();
         String secret = secret();
-        redis.execute(OPEN, keys(userId, sid), AccountDigest.sha256(secret),
-                String.valueOf(LIFETIME.toSeconds()), sid);
+        AuthRedis.execute(() -> redis.execute(OPEN, keys(userId, sid), AccountDigest.sha256(secret),
+                String.valueOf(LIFETIME.toSeconds()), sid));
         return new Credential(userId, sid, secret, LIFETIME.toSeconds());
     }
 
@@ -79,13 +79,13 @@ public class RefreshSessions implements SessionAccess {
         String[] fields = raw == null ? new String[0] : raw.split("\\.", -1);
         if (fields.length != 3 || !fields[0].matches("[1-9][0-9]{0,17}") || !fields[1].matches("[0-9a-f-]{36}")
                 || !fields[2].matches("[A-Za-z0-9_-]{43}")) {
-            throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
+            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
         long userId = Long.parseLong(fields[0]);
         String sid = fields[1];
         String replacement = secret();
-        Long ttl = redis.execute(USE, keys(userId, sid), AccountDigest.sha256(fields[2]),
-                AccountDigest.sha256(replacement), logout ? "logout" : "rotate", sid);
+        Long ttl = AuthRedis.execute(() -> redis.execute(USE, keys(userId, sid), AccountDigest.sha256(fields[2]),
+                AccountDigest.sha256(replacement), logout ? "logout" : "rotate", sid));
         if (Long.valueOf(-1).equals(ttl)) {
             events.publishEvent(new SessionRevoked(userId, sid));
             if (logout) {
@@ -93,15 +93,15 @@ public class RefreshSessions implements SessionAccess {
             }
         }
         if (ttl == null || ttl <= 0) {
-            throw new BusinessException(ErrorCode.AUTH_001_UNAUTHORIZED);
+            throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
         return new Credential(userId, sid, replacement, ttl);
     }
 
     public void revokeOthers(long userId, String preserveSid) {
         String prefix = prefix(userId);
-        List<?> revoked = redis.execute(REVOKE, List.of(prefix + "index"),
-                preserveSid == null ? "" : preserveSid, prefix);
+        List<?> revoked = AuthRedis.execute(() -> redis.execute(REVOKE, List.of(prefix + "index"),
+                preserveSid == null ? "" : preserveSid, prefix));
         if (revoked != null) {
             for (Object sid : revoked) {
                 events.publishEvent(new SessionRevoked(userId, sid.toString()));
@@ -111,7 +111,8 @@ public class RefreshSessions implements SessionAccess {
 
     @Override
     public boolean active(long userId, String sid) {
-        return sid != null && sid.matches("[0-9a-f-]{36}") && redis.hasKey(prefix(userId) + sid);
+        return sid != null && sid.matches("[0-9a-f-]{36}")
+                && AuthRedis.execute(() -> redis.hasKey(prefix(userId) + sid));
     }
 
     private static List<String> keys(long userId, String sid) {

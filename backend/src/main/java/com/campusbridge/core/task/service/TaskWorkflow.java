@@ -30,7 +30,7 @@ public class TaskWorkflow {
     public Task lock(long id) {
         Task task = tasks.selectByIdForUpdate(id);
         if (task == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         return task;
     }
@@ -44,7 +44,7 @@ public class TaskWorkflow {
 
     public void verified(long id) {
         if (!workflow.verified(id)) {
-            throw new BusinessException(ErrorCode.USER_002_NOT_VERIFIED);
+            throw new BusinessException(ErrorCode.VERIFICATION_REQUIRED);
         }
     }
 
@@ -79,19 +79,19 @@ public class TaskWorkflow {
 
     public static void owner(long actual, long expected) {
         if (actual != expected) {
-            throw new BusinessException(ErrorCode.TASK_003_PERMISSION_DENIED);
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
     }
 
     public static void require(boolean valid) {
         if (!valid) {
-            throw new BusinessException(ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
+            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT);
         }
     }
 
     public static void validate(boolean valid, String message) {
         if (!valid) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, message);
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, message);
         }
     }
 }

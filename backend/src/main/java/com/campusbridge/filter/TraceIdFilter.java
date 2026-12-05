@@ -13,32 +13,41 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.UUID;
 
-/**
- * 每个请求一个 trace_id：客户端传了就透传，没传就生成。
- *
- * <p>M1 只做到「响应头 + 日志 MDC + 事件里带」；M3 会把它贯通到模型调用与工具调用。</p>
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class TraceIdFilter extends OncePerRequestFilter {
 
+    private static final String MDC_KEY = "traceId";
     public static final String HEADER = "X-Trace-Id";
     private static final int MAX_LENGTH = 64;
+
+    public static String currentId() {
+        return MDC.get(MDC_KEY);
+    }
+
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
 
     @Override
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String traceId = request.getHeader(HEADER);
-        if (traceId == null || traceId.isBlank() || traceId.length() > MAX_LENGTH) {
+        String traceId = (String) request.getAttribute(HEADER);
+        if (traceId == null) {
+            traceId = request.getHeader(HEADER);
+        }
+        if (traceId == null || !traceId.matches("[A-Za-z0-9._-]{1," + MAX_LENGTH + "}")) {
             traceId = "tr-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         }
-        MDC.put("traceId", traceId);
+        request.setAttribute(HEADER, traceId);
+        MDC.put(MDC_KEY, traceId);
         response.setHeader(HEADER, traceId);
         try {
             chain.doFilter(request, response);
         } finally {
-            MDC.remove("traceId");
+            MDC.remove(MDC_KEY);
         }
     }
 }

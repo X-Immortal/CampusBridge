@@ -63,7 +63,7 @@ class ViewSerializationTest {
         JsonNode node = json.valueToTree(task);
         assertThat(node.get("status").asText()).isEqualTo("OPEN");
         assertThat(node.get("category").asText()).isEqualTo("ERRAND");
-        assertThat(ErrorCode.COMMON_001_VALIDATION_ERROR.getCode()).isEqualTo("COMMON_001_VALIDATION_ERROR");
+        assertThat(ErrorCode.INVALID_REQUEST.getCode()).isEqualTo("INVALID_REQUEST");
         assertThat(json.readValue("{\"action\":\"DISMISSED\"}", ResolveReports.class).action())
                 .isEqualTo(DecisionAction.DISMISSED);
     }

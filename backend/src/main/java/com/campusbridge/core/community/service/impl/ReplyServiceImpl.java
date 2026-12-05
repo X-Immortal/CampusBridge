@@ -32,11 +32,11 @@ public class ReplyServiceImpl implements ReplyService {
     public ReplyView createReply(Long userId, Long postId, CreateReplyRequest request) {
         var check = checker.check(ContentChecker.Mode.IMMEDIATE, request.getContent());
         if (check.verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED, check.reason());
+            throw new BusinessException(ErrorCode.CONTENT_BLOCKED, check.reason());
         }
         Post post = postMapper.lock(postId);
         if (post == null || post.getStatus() != PostStatus.PUBLISHED) {
-            throw new BusinessException(ErrorCode.POST_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
 
         Reply parentReply = null;
@@ -45,7 +45,7 @@ public class ReplyServiceImpl implements ReplyService {
             if (parentReply == null || !postId.equals(parentReply.getPostId())
                     || parentReply.getStatus() != ReplyStatus.PUBLISHED) {
                 throw new BusinessException(
-                        ErrorCode.COMMON_001_VALIDATION_ERROR,
+                        ErrorCode.INVALID_REQUEST,
                         "parent reply does not belong to this post");
             }
         }
@@ -62,11 +62,11 @@ public class ReplyServiceImpl implements ReplyService {
 
         // Lock the parent before the child insert acquires its foreign-key shared lock.
         if (postMapper.incrementReplyCount(postId) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "Post no longer accepts replies");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "Post no longer accepts replies");
         }
 
         if (replyMapper.insert(reply) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR,
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR,
                     "Failed to create reply");
         }
 

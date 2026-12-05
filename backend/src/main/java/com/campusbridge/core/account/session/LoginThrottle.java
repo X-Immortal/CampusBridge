@@ -1,7 +1,6 @@
 package com.campusbridge.core.account.session;
 
-import com.campusbridge.core.common.BusinessException;
-import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.LoginRateLimitException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -34,19 +33,20 @@ public class LoginThrottle {
     private final StringRedisTemplate redis;
 
     public void checkIp(String ip) {
-        enforce(redis.execute(SOURCE_WINDOW, List.of("cb:login:ip:" + AccountDigest.sha256(ip))));
+        String key = "cb:login:ip:" + AccountDigest.sha256(ip);
+        enforce(AuthRedis.execute(() -> redis.execute(SOURCE_WINDOW, List.of(key))));
     }
 
     public void checkAccount(String accountKey) {
-        enforce(redis.execute(ACCOUNT_COOLDOWN, List.of(block(accountKey))));
+        enforce(AuthRedis.execute(() -> redis.execute(ACCOUNT_COOLDOWN, List.of(block(accountKey)))));
     }
 
     public void failed(String accountKey) {
-        enforce(redis.execute(FAILED, List.of(failures(accountKey), block(accountKey))));
+        enforce(AuthRedis.execute(() -> redis.execute(FAILED, List.of(failures(accountKey), block(accountKey)))));
     }
 
     public void succeeded(String accountKey) {
-        redis.delete(List.of(failures(accountKey), block(accountKey)));
+        AuthRedis.execute(() -> redis.delete(List.of(failures(accountKey), block(accountKey))));
     }
 
     private static String failures(String accountKey) {
@@ -59,7 +59,7 @@ public class LoginThrottle {
 
     private static void enforce(Long seconds) {
         if (seconds != null && seconds > 0) {
-            throw new BusinessException(ErrorCode.COMMON_002_RATE_LIMITED, seconds + " 秒后重试");
+            throw new LoginRateLimitException(seconds);
         }
     }
 }

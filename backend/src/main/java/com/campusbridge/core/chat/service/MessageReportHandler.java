@@ -28,7 +28,7 @@ public class MessageReportHandler implements ReportTargetHandler {
     public Evidence snapshot(long targetId, long reporterId) {
         Message target = messages.selectOwnedById(targetId, reporterId);
         if (target == null) {
-            throw new BusinessException(ErrorCode.CONV_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
         }
         long conversationId = target.getConversationId();
         List<Message> window = new ArrayList<>(messages.before(conversationId, targetId, 4));

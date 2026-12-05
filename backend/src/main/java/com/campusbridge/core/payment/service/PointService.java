@@ -51,7 +51,7 @@ public class PointService {
                 throw new IllegalStateException("签到记录写入失败");
             }
         } catch (DuplicateKeyException duplicate) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "今日已签到");
+            throw new BusinessException(ErrorCode.ALREADY_CHECKED_IN_TODAY);
         }
         return points.change(account, 5, 0, PointTransaction.Type.DAILY_CHECK_IN, null, "CHECK_IN",
                 null, "每日签到 " + today);
@@ -60,7 +60,7 @@ public class PointService {
     public PointAccount account(long userId) {
         PointAccount account = mapper.account(userId);
         if (account == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND, "积分账户不存在");
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND, "积分账户不存在");
         }
         return account;
     }

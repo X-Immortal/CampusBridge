@@ -35,7 +35,7 @@ public class ReplyReportHandler implements ReportTargetHandler {
         Reply reply = requireReply(targetId);
         if (post == null || (post.getStatus() != PostStatus.PUBLISHED && post.getStatus() != PostStatus.CLOSED)
                 || reply.getStatus() != ReplyStatus.PUBLISHED) {
-            throw new BusinessException(ErrorCode.POST_003_REPLY_NOT_FOUND);
+            throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
         }
         return new Evidence(reply.getAuthorId(), Map.of("content", reply.getContent(), "postId", post.getId(),
                 "postTitle", post.getTitle()), List.of());
@@ -46,14 +46,14 @@ public class ReplyReportHandler implements ReportTargetHandler {
         Reply reply = requireReply(targetId);
         posts.lock(reply.getPostId());
         if (replies.hide(targetId) == 1 && posts.hideReply(reply.getPostId(), targetId) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
     }
 
     private Reply requireReply(long id) {
         Reply reply = replies.selectById(id);
         if (reply == null) {
-            throw new BusinessException(ErrorCode.POST_003_REPLY_NOT_FOUND);
+            throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
         }
         return reply;
     }

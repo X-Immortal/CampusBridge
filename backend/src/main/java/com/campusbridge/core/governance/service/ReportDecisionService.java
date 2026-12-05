@@ -73,7 +73,7 @@ public class ReportDecisionService {
         row.setStatus(ReportState.PENDING);
         row.setCreatedAt(LocalDateTime.now());
         if (reports.insert(row) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         return MyReport.from(row);
     }
@@ -83,14 +83,14 @@ public class ReportDecisionService {
         var report = get(reportId);
         List<Long> pending = reports.lockPending(report.getTargetType(), report.getTargetId());
         if (!pending.contains(reportId)) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT, "举报已经结案");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "举报已经结案");
         }
         boolean punish = body.action() == DecisionAction.PUNISHED;
         if (punish != (body.severity() != null) || (body.disableAccount() && body.severity() != Severity.SEVERE)) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "裁决结果、处分等级与禁用选项不匹配");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "裁决结果、处分等级与禁用选项不匹配");
         }
         if (punish && (body.decisionNote() == null || body.decisionNote().isBlank())) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "处分须填写处理说明");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "处分须填写处理说明");
         }
         var decision = new ModerationDecision();
         decision.setTargetType(report.getTargetType());
@@ -111,7 +111,7 @@ public class ReportDecisionService {
             }
         }
         if (decisions.insert(decision) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         if (punish) {
             int deducted = -credit.apply(report.getTargetOwnerId(), null, body.severity().getCreditEvent(),
@@ -119,7 +119,7 @@ public class ReportDecisionService {
             if (deducted != decision.getCreditDeducted()) {
                 decision.setCreditDeducted(deducted);
                 if (decisions.updateById(decision) != 1) {
-                    throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+                    throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
                 }
             }
         }
@@ -130,7 +130,7 @@ public class ReportDecisionService {
                 .set(ContentReport::getModerationDecisionId, decision.getId())
                 .set(ContentReport::getHandledAt, decision.getHandledAt()));
         if (changed != pending.size()) {
-            throw new BusinessException(ErrorCode.COMMON_003_CONFLICT);
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         var notified = new HashSet<Long>();
         for (var row : group) {
@@ -152,7 +152,7 @@ public class ReportDecisionService {
     private ReportTargetHandler handler(ReportTarget type) {
         var result = handlers.get(type);
         if (result == null) {
-            throw new BusinessException(ErrorCode.COMMON_001_VALIDATION_ERROR, "不支持的举报对象");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "不支持的举报对象");
         }
         return result;
     }
@@ -160,7 +160,7 @@ public class ReportDecisionService {
     public ContentReport get(long id) {
         var row = reports.selectById(id);
         if (row == null) {
-            throw new BusinessException(ErrorCode.REPORT_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.REPORT_NOT_FOUND);
         }
         return row;
     }
@@ -168,7 +168,7 @@ public class ReportDecisionService {
     public FileContent image(long id, long fileId) {
         var ids = get(id).getEvidenceFileIds();
         if (ids == null || !ids.contains(fileId)) {
-            throw new BusinessException(ErrorCode.FILE_003_NOT_FOUND);
+            throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
         }
         return files.read(fileId);
     }
@@ -202,7 +202,7 @@ public class ReportDecisionService {
         var report = get(reportId);
         boolean responsible = report.getStatus() == ReportState.PUNISHED && report.getTargetOwnerId() == viewer;
         if (report.getModerationDecisionId() == null || (report.getReporterId() != viewer && !responsible)) {
-            throw new BusinessException(ErrorCode.REPORT_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.REPORT_NOT_FOUND);
         }
         return decision(report.getModerationDecisionId());
     }
@@ -210,7 +210,7 @@ public class ReportDecisionService {
     public ModerationDecision decision(long id) {
         var row = decisions.selectById(id);
         if (row == null) {
-            throw new BusinessException(ErrorCode.REPORT_001_NOT_FOUND, "治理决定不存在");
+            throw new BusinessException(ErrorCode.REPORT_NOT_FOUND, "治理决定不存在");
         }
         return row;
     }

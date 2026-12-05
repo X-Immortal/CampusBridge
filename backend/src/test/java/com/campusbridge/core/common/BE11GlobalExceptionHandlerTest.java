@@ -16,7 +16,7 @@ class BE11GlobalExceptionHandlerTest {
     @Test
     void handleBusinessExceptionReturnsConfiguredStatusAndCode() {
         BusinessException exception = new BusinessException(
-                ErrorCode.TASK_002_INVALID_STATUS_TRANSITION);
+                ErrorCode.TASK_STATE_CONFLICT);
 
         ResponseEntity<ErrorResponse> response =
                 handler.handleBusinessException(exception);
@@ -24,7 +24,7 @@ class BE11GlobalExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().getCode())
-                .isEqualTo("TASK_002_INVALID_STATUS_TRANSITION");
+                .isEqualTo(ErrorCode.TASK_STATE_CONFLICT);
     }
 
     @Test
@@ -35,6 +35,6 @@ class BE11GlobalExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().getCode())
-                .isEqualTo("COMMON_999_INTERNAL_ERROR");
+                .isEqualTo(ErrorCode.INTERNAL_ERROR);
     }
 }

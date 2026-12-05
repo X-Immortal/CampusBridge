@@ -42,7 +42,7 @@ public class CreditLedger {
     public CreditProfile profile(long userId) {
         CreditProfile result = mapper.profile(userId);
         if (result == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND, "信用档案不存在");
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND, "信用档案不存在");
         }
         return result;
     }
@@ -98,7 +98,7 @@ public class CreditLedger {
     private int lock(long userId) {
         Integer score = mapper.lock(userId);
         if (score == null) {
-            throw new BusinessException(ErrorCode.USER_001_NOT_FOUND, "信用档案不存在");
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND, "信用档案不存在");
         }
         return score;
     }
@@ -115,7 +115,7 @@ public class CreditLedger {
 
     private void requireWrite(int count) {
         if (count != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "信用记账失败");
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "信用记账失败");
         }
     }
 

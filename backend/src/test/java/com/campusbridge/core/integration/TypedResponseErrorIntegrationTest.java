@@ -58,7 +58,8 @@ class TypedResponseErrorIntegrationTest {
 
         mvc = MockMvcBuilders.standaloneSetup(verificationController)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
-                .setControllerAdvice(new GlobalExceptionHandler()).build();
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .addFilters(new com.campusbridge.filter.TraceIdFilter()).build();
     }
 
     @Test
@@ -66,7 +67,7 @@ class TypedResponseErrorIntegrationTest {
         mvc.perform(multipart("/api/v1/verifications").file(new MockMultipartFile(
                         "data", "", "application/json", "{}".getBytes())))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VERIFY_001_INVALID_INPUT"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.data").doesNotExist())
                 .andExpect(jsonPath("$.meta.requestId").isNotEmpty());
     }
@@ -81,14 +82,14 @@ class TypedResponseErrorIntegrationTest {
                         "data", "", "application/json", EMAIL_REQUEST.getBytes()))
                         .file(new MockMultipartFile("files", new byte[]{1})))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("VERIFY_002_ALREADY_PENDING_OR_VERIFIED"));
+                .andExpect(jsonPath("$.code").value("VERIFICATION_SUBMISSION_NOT_ALLOWED"));
     }
 
     @Test
     void absentVerificationReturns404() throws Exception {
         mvc.perform(get("/api/v1/verifications"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("VERIFY_004_NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("VERIFICATION_NOT_FOUND"));
     }
 
     @AfterEach

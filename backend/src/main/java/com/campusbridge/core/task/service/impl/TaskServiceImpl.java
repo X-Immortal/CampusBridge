@@ -63,7 +63,7 @@ public class TaskServiceImpl implements TaskService {
     public TaskView getTaskDetail(Long id, Long user) {
         var view = tasks.selectVisibleDetail(id, user);
         if (view == null) {
-            throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         reputations.attach(List.of(view));
         return view;
@@ -170,7 +170,7 @@ public class TaskServiceImpl implements TaskService {
         fields.add(task.getRouteHint());
         var checked = checker.check(ContentChecker.Mode.MODERATED, fields.toArray(String[]::new));
         if (checked.verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_001_BLOCKED, checked.reason());
+            throw new BusinessException(ErrorCode.CONTENT_BLOCKED, checked.reason());
         }
         boolean review = checked.verdict() == ContentChecker.Verdict.REVIEW;
         task.setStatus(review ? TaskStatus.PENDING_REVIEW : TaskStatus.OPEN);
