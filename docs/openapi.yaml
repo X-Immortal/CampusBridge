@@ -21,14 +21,32 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseEmailChangeCodeSentView"
+                $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 业务请求失败
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 业务请求失败
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 业务请求失败
       security:
       - bearerAuth: []
       tags:
@@ -85,37 +103,29 @@ paths:
       - bearerAuth: []
       tags:
       - account-controller
-  /api/v1/account/phone:
-    put:
-      operationId: updatePhone
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdatePhoneRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
-      tags:
-      - account-controller
-  /api/v1/admin/appeals:
+  /api/v1/admin/content-reviews:
     get:
       description: 需要当前账号具有 ADMIN 角色。
-      operationId: listAppeals
+      operationId: tickets
       parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+      - in: query
+        name: targetType
+        required: false
+        schema:
+          type: string
+          enum:
+          - POST
+          - TASK
       - in: query
         name: page
         required: false
@@ -135,7 +145,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultTaskView"
+                $ref: "#/components/schemas/ApiResponsePagedResultReviewTicket"
           description: OK
         "401":
           content:
@@ -152,14 +162,14 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-task-controller
-  /api/v1/admin/appeals/{taskId}/dismiss:
-    post:
+      - governance-admin-controller
+  /api/v1/admin/content-reviews/{id}:
+    get:
       description: 需要当前账号具有 ADMIN 角色。
-      operationId: dismissAppeal
+      operationId: ticket
       parameters:
       - in: path
-        name: taskId
+        name: id
         required: true
         schema:
           type: integer
@@ -169,7 +179,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
+                $ref: "#/components/schemas/ApiResponseReviewTicket"
           description: OK
         "401":
           content:
@@ -186,14 +196,14 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-task-controller
-  /api/v1/admin/appeals/{taskId}/punish:
+      - governance-admin-controller
+  /api/v1/admin/content-reviews/{id}/approve:
     post:
       description: 需要当前账号具有 ADMIN 角色。
-      operationId: punishAppeal
+      operationId: approve
       parameters:
       - in: path
-        name: taskId
+        name: id
         required: true
         schema:
           type: integer
@@ -203,7 +213,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
+                $ref: "#/components/schemas/ApiResponseReviewTicket"
           description: OK
         "401":
           content:
@@ -220,7 +230,88 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-task-controller
+      - governance-admin-controller
+  /api/v1/admin/content-reviews/{id}/images/{fileId}:
+    get:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: ticketImage
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: fileId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      tags:
+      - governance-admin-controller
+  /api/v1/admin/content-reviews/{id}/reject:
+    post:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: reject
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewReason"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseReviewTicket"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      tags:
+      - governance-admin-controller
   /api/v1/admin/dashboard/report-status:
     get:
       description: 需要当前账号具有 ADMIN 角色。
@@ -278,7 +369,7 @@ paths:
   /api/v1/admin/dashboard/summary:
     get:
       description: 需要当前账号具有 ADMIN 角色。
-      operationId: summary
+      operationId: summary_1
       responses:
         "200":
           content:
@@ -391,11 +482,20 @@ paths:
       - bearerAuth: []
       tags:
       - admin-dashboard-controller
-  /api/v1/admin/moderation/tasks/pending:
+  /api/v1/admin/disputes:
     get:
       description: 需要当前账号具有 ADMIN 角色。
-      operationId: listPendingTasks
+      operationId: list_2
       parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: OPEN
+          enum:
+          - OPEN
+          - RESOLVED
       - in: query
         name: page
         required: false
@@ -415,7 +515,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListTaskView"
+                $ref: "#/components/schemas/ApiResponsePagedResultTaskDispute"
           description: OK
         "401":
           content:
@@ -432,14 +532,14 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-task-controller
-  /api/v1/admin/moderation/tasks/{taskId}/approve:
+      - dispute-controller
+  /api/v1/admin/disputes/{id}/claim:
     post:
       description: 需要当前账号具有 ADMIN 角色。
-      operationId: approveTask
+      operationId: claim
       parameters:
       - in: path
-        name: taskId
+        name: id
         required: true
         schema:
           type: integer
@@ -449,7 +549,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTask"
+                $ref: "#/components/schemas/ApiResponseTaskDispute"
           description: OK
         "401":
           content:
@@ -466,14 +566,14 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-task-controller
-  /api/v1/admin/moderation/tasks/{taskId}/reject:
+      - dispute-controller
+  /api/v1/admin/disputes/{id}/ruling:
     post:
       description: 需要当前账号具有 ADMIN 角色。
-      operationId: rejectTask
+      operationId: resolve_1
       parameters:
       - in: path
-        name: taskId
+        name: id
         required: true
         schema:
           type: integer
@@ -482,13 +582,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TaskReasonRequest"
+              $ref: "#/components/schemas/Decision"
+        required: true
       responses:
         "200":
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTask"
+                $ref: "#/components/schemas/ApiResponseTaskDispute"
           description: OK
         "401":
           content:
@@ -505,11 +606,79 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-task-controller
+      - dispute-controller
+  /api/v1/admin/moderation-decisions/{id}:
+    get:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: decision
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseModerationDecision"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      tags:
+      - governance-admin-controller
+  /api/v1/admin/posts/{id}:
+    get:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: archive
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePostDetailView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      tags:
+      - admin-post-controller
   /api/v1/admin/reports:
     get:
       description: 需要当前账号具有 ADMIN 角色。
-      operationId: listReports_1
+      operationId: reports
       parameters:
       - in: query
         name: status
@@ -518,11 +687,25 @@ paths:
           type: string
           enum:
           - PENDING
-          - PROCESSING
-          - APPROVED
-          - REJECTED
-          - RESOLVED
+          - DISMISSED
           - PUNISHED
+      - in: query
+        name: targetType
+        required: false
+        schema:
+          type: string
+          enum:
+          - POST
+          - REPLY
+          - TASK
+          - USER
+          - MESSAGE
+      - in: query
+        name: targetId
+        required: false
+        schema:
+          type: integer
+          format: int64
       - in: query
         name: page
         required: false
@@ -542,7 +725,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultReport"
+                $ref: "#/components/schemas/ApiResponsePagedResultContentReport"
           description: OK
         "401":
           content:
@@ -559,14 +742,152 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-report-controller
-  /api/v1/admin/reports/{reportId}/resolve:
-    post:
+      - governance-admin-controller
+  /api/v1/admin/reports/targets:
+    get:
       description: 需要当前账号具有 ADMIN 角色。
-      operationId: resolveReport
+      operationId: groups
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: PENDING
+          enum:
+          - PENDING
+          - DISMISSED
+          - PUNISHED
+      - in: query
+        name: targetType
+        required: false
+        schema:
+          type: string
+          enum:
+          - POST
+          - REPLY
+          - TASK
+          - USER
+          - MESSAGE
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultReportGroup"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      tags:
+      - governance-admin-controller
+  /api/v1/admin/reports/{id}:
+    get:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: report
       parameters:
       - in: path
-        name: reportId
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseContentReport"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      tags:
+      - governance-admin-controller
+  /api/v1/admin/reports/{id}/images/{fileId}:
+    get:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: reportImage
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: fileId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      tags:
+      - governance-admin-controller
+  /api/v1/admin/reports/{id}/resolve:
+    post:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: resolve
+      parameters:
+      - in: path
+        name: id
         required: true
         schema:
           type: integer
@@ -575,14 +896,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ResolveReportRequest"
+              $ref: "#/components/schemas/ResolveReports"
         required: true
       responses:
         "200":
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseModerationRecord"
+                $ref: "#/components/schemas/ApiResponseModerationDecision"
           description: OK
         "401":
           content:
@@ -599,7 +920,7 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - admin-report-controller
+      - governance-admin-controller
   /api/v1/admin/verifications/pending:
     get:
       description: 需要当前账号具有 ADMIN 角色。
@@ -624,7 +945,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultCampusVerification"
+                $ref: "#/components/schemas/ApiResponsePagedResultVerificationDetail"
           description: OK
         "401":
           content:
@@ -764,6 +1085,18 @@ paths:
       - bearerAuth: []
       tags:
       - admin-verification-controller
+  /api/v1/auth/csrf:
+    get:
+      operationId: csrf
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseString"
+          description: OK
+      tags:
+      - auth-controller
   /api/v1/auth/login:
     post:
       operationId: login
@@ -792,12 +1125,143 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 业务请求失败
-        "500":
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: CSRF 验证失败
+        "429":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 业务请求失败
+      security:
+      - csrfCookie: []
+        csrfHeader: []
+      tags:
+      - auth-controller
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      parameters:
+      - in: cookie
+        name: CB-REFRESH
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 业务请求失败
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: CSRF 验证失败
+      security:
+      - csrfCookie: []
+        csrfHeader: []
+        refreshCookie: []
+      tags:
+      - auth-controller
+  /api/v1/auth/password/reset:
+    post:
+      operationId: reset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+      tags:
+      - auth-controller
+  /api/v1/auth/password/send-code:
+    post:
+      operationId: resetCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 业务请求失败
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 业务请求失败
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 业务请求失败
+      tags:
+      - auth-controller
+  /api/v1/auth/refresh:
+    post:
+      operationId: refresh
+      parameters:
+      - in: cookie
+        name: CB-REFRESH
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseLoginView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 业务请求失败
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: CSRF 验证失败
+      security:
+      - csrfCookie: []
+        csrfHeader: []
+        refreshCookie: []
       tags:
       - auth-controller
   /api/v1/auth/register:
@@ -838,7 +1302,7 @@ paths:
       - auth-controller
   /api/v1/auth/register/send-code:
     post:
-      operationId: sendRegistrationCode
+      operationId: registrationCode
       requestBody:
         content:
           application/json:
@@ -850,7 +1314,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseEmailCodeSentView"
+                $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
         "400":
           content:
@@ -858,7 +1322,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 业务请求失败
-        "500":
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 业务请求失败
+        "502":
           content:
             application/json:
               schema:
@@ -966,6 +1436,26 @@ paths:
       - bearerAuth: []
       tags:
       - block-controller
+  /api/v1/chat/ws-ticket:
+    post:
+      operationId: issue
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTicket"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - chat-ticket-controller
   /api/v1/content:
     get:
       operationId: listContent
@@ -1014,8 +1504,6 @@ paths:
           enum:
           - FREE
           - POINTS
-          - CASH
-          - NEGOTIABLE
           - OFFLINE
       - in: query
         name: sortBy
@@ -1160,12 +1648,17 @@ paths:
           type: integer
           format: int64
       - in: query
-        name: page
+        name: beforeId
         required: false
         schema:
           type: integer
-          format: int32
-          default: 1
+          format: int64
+      - in: query
+        name: afterId
+        required: false
+        schema:
+          type: integer
+          format: int64
       - in: query
         name: size
         required: false
@@ -1178,7 +1671,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultMessage"
+                $ref: "#/components/schemas/ApiResponseMessagePage"
           description: OK
         "401":
           content:
@@ -1296,6 +1789,113 @@ paths:
       - bearerAuth: []
       tags:
       - conversation-controller
+  /api/v1/disputes/{id}:
+    get:
+      operationId: detail
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseDisputeView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - dispute-controller
+  /api/v1/disputes/{id}/evidence:
+    post:
+      operationId: evidenceWithImages
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Evidence"
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/Evidence"
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - dispute-controller
+  /api/v1/disputes/{id}/images/{fileId}:
+    get:
+      operationId: image
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: fileId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - dispute-controller
   /api/v1/home/recommendations:
     get:
       operationId: getRecommendations
@@ -1310,7 +1910,7 @@ paths:
       - home-controller
   /api/v1/notifications:
     get:
-      operationId: list
+      operationId: list_1
       parameters:
       - in: query
         name: page
@@ -1339,24 +1939,7 @@ paths:
           type: array
           items:
             type: string
-            enum:
-            - POST_REPLY
-            - TASK_APPLICATION_CREATED
-            - TASK_APPLICATION_ACCEPTED
-            - TASK_APPLICATION_REJECTED
-            - TASK_APPLICATION_WITHDRAWN
-            - TASK_PUBLISHED
-            - TASK_PENDING_REVIEW
-            - TASK_ACCEPTED
-            - TASK_STARTED
-            - TASK_PENDING_CONFIRMATION
-            - TASK_COMPLETED
-            - TASK_REVIEWED
-            - TASK_CANCELLED
-            - TASK_DISPUTED
-            - TASK_REJECTED
-            - TASK_OPEN_TIMEOUT
-            - TASK_CONFIRMATION_REMINDER
+            pattern: "[A-Z][A-Z0-9_]{0,63}"
           uniqueItems: true
       - in: query
         name: keyword
@@ -1408,6 +1991,26 @@ paths:
       - bearerAuth: []
       tags:
       - notification-controller
+  /api/v1/notifications/stream:
+    get:
+      operationId: stream
+      responses:
+        "200":
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/SseEmitter"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - notification-stream-controller
   /api/v1/notifications/unread-count:
     get:
       operationId: unreadCount
@@ -1467,6 +2070,83 @@ paths:
       - bearerAuth: []
       tags:
       - notification-controller
+  /api/v1/points:
+    get:
+      operationId: account
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePointAccount"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - point-controller
+  /api/v1/points/check-ins:
+    post:
+      operationId: checkIn
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePointAccount"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - point-controller
+  /api/v1/points/transactions:
+    get:
+      operationId: transactions
+      parameters:
+      - in: query
+        name: before
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListPointTransaction"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - point-controller
   /api/v1/posts:
     get:
       operationId: listPosts
@@ -1492,7 +2172,6 @@ paths:
         schema:
           type: string
           enum:
-          - DRAFT
           - PUBLISHED
           - PENDING_REVIEW
           - HIDDEN
@@ -1605,7 +2284,6 @@ paths:
         schema:
           type: string
           enum:
-          - DRAFT
           - PUBLISHED
           - PENDING_REVIEW
           - HIDDEN
@@ -1740,14 +2418,6 @@ paths:
                 type: string
                 format: binary
           description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
       tags:
       - post-controller
   /api/v1/posts/{postId}/interactions:
@@ -1881,7 +2551,7 @@ paths:
       - interaction-controller
   /api/v1/reports:
     get:
-      operationId: listReports
+      operationId: mine
       parameters:
       - in: query
         name: status
@@ -1890,10 +2560,7 @@ paths:
           type: string
           enum:
           - PENDING
-          - PROCESSING
-          - APPROVED
-          - REJECTED
-          - RESOLVED
+          - DISMISSED
           - PUNISHED
       - in: query
         name: page
@@ -1914,7 +2581,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultReport"
+                $ref: "#/components/schemas/ApiResponsePagedResultMyReport"
           description: OK
         "401":
           content:
@@ -1925,21 +2592,21 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - report-controller
+      - governance-report-controller
     post:
-      operationId: createReport
+      operationId: submit
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateReportRequest"
+              $ref: "#/components/schemas/CreateReport"
         required: true
       responses:
         "201":
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseReport"
+                $ref: "#/components/schemas/ApiResponseMyReport"
           description: Created
         "401":
           content:
@@ -1950,7 +2617,34 @@ paths:
       security:
       - bearerAuth: []
       tags:
-      - report-controller
+      - governance-report-controller
+  /api/v1/reports/{id}/decision:
+    get:
+      operationId: result
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseModerationDecision"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - governance-report-controller
   /api/v1/task-applications/mine:
     get:
       operationId: listMyApplications
@@ -2028,17 +2722,13 @@ paths:
           type: string
           enum:
           - DRAFT
-          - OPEN
           - PENDING_REVIEW
-          - ACCEPTED
+          - OPEN
           - IN_PROGRESS
-          - PENDING_CONFIRMATION
           - COMPLETED
-          - REVIEWED
           - CANCELLED
-          - DISPUTED
-          - REJECTED
           - TERMINATED
+          - REJECTED
       - in: query
         name: rewardType
         required: false
@@ -2047,8 +2737,6 @@ paths:
           enum:
           - FREE
           - POINTS
-          - CASH
-          - NEGOTIABLE
           - OFFLINE
       - in: query
         name: requiresProof
@@ -2151,6 +2839,52 @@ paths:
       - bearerAuth: []
       tags:
       - task-controller
+  /api/v1/tasks/{id}/disputes:
+    post:
+      operationId: openWithImages
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Open"
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/Open"
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskDispute"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - dispute-controller
   /api/v1/tasks/{taskId}:
     delete:
       operationId: cancelTask
@@ -2226,6 +2960,33 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - task-controller
+  /api/v1/tasks/{taskId}/accept:
+    post:
+      operationId: acceptDirect
+      parameters:
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskFulfillment"
           description: OK
         "401":
           content:
@@ -2385,39 +3146,6 @@ paths:
         schema:
           type: integer
           format: int64
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
-      tags:
-      - task-controller
-  /api/v1/tasks/{taskId}/completion/dispute:
-    post:
-      operationId: disputeCompletion
-      parameters:
-      - in: path
-        name: taskId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CompletionReasonRequest"
-        required: true
       responses:
         "200":
           content:
@@ -2596,6 +3324,39 @@ paths:
       - bearerAuth: []
       tags:
       - task-controller
+  /api/v1/tasks/{taskId}/publish:
+    post:
+      operationId: publishDraft
+      parameters:
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      tags:
+      - task-controller
   /api/v1/tasks/{taskId}/resend:
     post:
       operationId: resendTask
@@ -2610,8 +3371,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateTaskRequest"
-        required: true
+              $ref: "#/components/schemas/ResendTaskRequest"
       responses:
         "200":
           content:
@@ -2688,39 +3448,6 @@ paths:
       - bearerAuth: []
       tags:
       - review-controller
-  /api/v1/tasks/{taskId}/status-transitions:
-    post:
-      operationId: transitionTaskStatus
-      parameters:
-      - in: path
-        name: taskId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TaskStatusTransitionRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseTaskView"
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
-      tags:
-      - task-controller
   /api/v1/users/me:
     get:
       operationId: getCurrentUser
@@ -2837,14 +3564,6 @@ paths:
                 type: string
                 format: binary
           description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
       tags:
       - user-controller
   /api/v1/users/{userId}/profile:
@@ -2866,9 +3585,9 @@ paths:
           description: OK
       tags:
       - user-controller
-  /api/v1/users/{userId}/reviews:
+  /api/v1/users/{userId}/review-summary:
     get:
-      operationId: getUserReviews
+      operationId: summary
       parameters:
       - in: path
         name: userId
@@ -2881,7 +3600,76 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListReview"
+                $ref: "#/components/schemas/ApiResponseReviewSummary"
+          description: OK
+      tags:
+      - public-review-controller
+  /api/v1/users/{userId}/reviews:
+    get:
+      operationId: list
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          minimum: 1
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultPublicReviewView"
+          description: OK
+      tags:
+      - public-review-controller
+  /api/v1/users/{userId}/tasks:
+    get:
+      operationId: publicTasks
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultPublicTaskSummary"
           description: OK
       tags:
       - user-controller
@@ -2893,7 +3681,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseCampusVerification"
+                $ref: "#/components/schemas/ApiResponseVerificationDetail"
           description: OK
         "401":
           content:
@@ -2915,9 +3703,6 @@ paths:
       operationId: submitVerificationImage
       requestBody:
         content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateVerificationRequest"
           multipart/form-data:
             schema:
               type: object
@@ -2931,7 +3716,6 @@ paths:
                     format: binary
               required:
               - data
-        required: true
       responses:
         "202":
           content:
@@ -2982,106 +3766,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseVerificationCancelledView"
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-      security:
-      - bearerAuth: []
-      tags:
-      - verification-controller
-  /api/v1/verifications/email/code:
-    post:
-      operationId: resendEmailVerificationCode
-      responses:
-        "202":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVerificationSubmissionView"
-          description: Accepted
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-        "502":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 业务请求失败
-      security:
-      - bearerAuth: []
-      tags:
-      - verification-controller
-  /api/v1/verifications/email/confirm:
-    post:
-      operationId: confirmEmailVerification
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ConfirmEmailVerificationRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVerificationSubmissionView"
           description: OK
         "400":
           content:
@@ -3189,17 +3873,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseCampusVerification:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/CampusVerification"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseCompletionProof:
       type: object
       properties:
@@ -3207,6 +3880,17 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/CompletionProof"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseContentReport:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/ContentReport"
         message:
           type: string
         meta:
@@ -3244,24 +3928,13 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseEmailChangeCodeSentView:
+    ApiResponseDisputeView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/EmailChangeCodeSentView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseEmailCodeSentView:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/EmailCodeSentView"
+          $ref: "#/components/schemas/DisputeView"
         message:
           type: string
         meta:
@@ -3316,6 +3989,19 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseListPointTransaction:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PointTransaction"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseListPostView:
       type: object
       properties:
@@ -3351,19 +4037,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaskApplicationCandidateView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseListTaskView:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/TaskView"
         message:
           type: string
         meta:
@@ -3415,13 +4088,35 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseModerationRecord:
+    ApiResponseMessagePage:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/ModerationRecord"
+          $ref: "#/components/schemas/MessagePage"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseModerationDecision:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/ModerationDecision"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseMyReport:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/MyReport"
         message:
           type: string
         meta:
@@ -3437,17 +4132,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePagedResultCampusVerification:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/PagedResultCampusVerification"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponsePagedResultContentItemView:
       type: object
       properties:
@@ -3455,6 +4139,17 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PagedResultContentItemView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultContentReport:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultContentReport"
         message:
           type: string
         meta:
@@ -3470,17 +4165,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePagedResultMessage:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/PagedResultMessage"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponsePagedResultMyReplyPostView:
       type: object
       properties:
@@ -3488,6 +4172,17 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PagedResultMyReplyPostView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultMyReport:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultMyReport"
         message:
           type: string
         meta:
@@ -3514,24 +4209,79 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePagedResultReport:
+    ApiResponsePagedResultPublicReviewView:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/PagedResultReport"
+          $ref: "#/components/schemas/PagedResultPublicReviewView"
         message:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePagedResultTaskView:
+    ApiResponsePagedResultPublicTaskSummary:
       type: object
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/PagedResultTaskView"
+          $ref: "#/components/schemas/PagedResultPublicTaskSummary"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultReportGroup:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultReportGroup"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultReviewTicket:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultReviewTicket"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultTaskDispute:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultTaskDispute"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultVerificationDetail:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultVerificationDetail"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePointAccount:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PointAccount"
         message:
           type: string
         meta:
@@ -3602,17 +4352,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseReport:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/Report"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseReview:
       type: object
       properties:
@@ -3624,6 +4363,28 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseReviewSummary:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/ReviewSummary"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseReviewTicket:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/ReviewTicket"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseString:
       type: object
       properties:
@@ -3631,17 +4392,6 @@ components:
           type: string
         data:
           type: string
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseTask:
-      type: object
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/Task"
         message:
           type: string
         meta:
@@ -3668,6 +4418,28 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseTaskDispute:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/TaskDispute"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseTaskFulfillment:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/TaskFulfillment"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseTaskPageView:
       type: object
       properties:
@@ -3686,6 +4458,17 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/TaskView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseTicket:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/Ticket"
         message:
           type: string
         meta:
@@ -3745,6 +4528,17 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseVerificationDetail:
+      type: object
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/VerificationDetail"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseVerificationReviewView:
       type: object
       properties:
@@ -3787,62 +4581,16 @@ components:
       properties:
         blocked:
           type: boolean
-    CampusVerification:
-      type: object
-      properties:
-        createdAt:
-          type: string
-          format: date-time
-        department:
-          type: string
-        evidenceUrl:
-          type: string
-        id:
-          type: integer
-          format: int64
-        method:
-          type: string
-          enum:
-          - STUDENT_CARD_IMAGE
-          - CAMPUS_EMAIL
-          - MANUAL_REVIEW
-        realNameCipher:
-          type: string
-        rejectReason:
-          type: string
-        reviewedAt:
-          type: string
-          format: date-time
-        reviewerId:
-          type: integer
-          format: int64
-        school:
-          type: string
-        status:
-          type: string
-          enum:
-          - UNVERIFIED
-          - PENDING
-          - VERIFIED
-          - REJECTED
-        studentNumberCipher:
-          type: string
-        studentNumberHash:
-          type: string
-        userId:
-          type: integer
-          format: int64
     ChangePasswordRequest:
       type: object
       properties:
         newPassword:
           type: string
-          maxLength: 2147483647
-          minLength: 6
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
+          pattern: "^(?=.*[a-zA-Z])(?=.*[0-9]).{8,32}$"
         oldPassword:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
       required:
       - newPassword
       - oldPassword
@@ -3890,14 +4638,6 @@ components:
             $ref: "#/components/schemas/FileView"
         proof:
           $ref: "#/components/schemas/CompletionProof"
-    ConfirmEmailVerificationRequest:
-      type: object
-      properties:
-        code:
-          type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
-      required:
-      - code
     ContentItemView:
       type: object
       properties:
@@ -3926,8 +4666,6 @@ components:
           enum:
           - FREE
           - POINTS
-          - CASH
-          - NEGOTIABLE
           - OFFLINE
         sortTime:
           type: string
@@ -3941,6 +4679,56 @@ components:
           type: string
         title:
           type: string
+    ContentReport:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        description:
+          type: string
+        evidenceFileIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        evidenceSnapshot:
+          type: object
+          additionalProperties: {}
+        handledAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        moderationDecisionId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        reporterId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PENDING
+          - DISMISSED
+          - PUNISHED
+        targetId:
+          type: integer
+          format: int64
+        targetOwnerId:
+          type: integer
+          format: int64
+        targetType:
+          type: string
+          enum:
+          - POST
+          - REPLY
+          - TASK
+          - USER
+          - MESSAGE
     ConversationView:
       type: object
       properties:
@@ -3953,60 +4741,47 @@ components:
         lastMessageAt:
           type: string
           format: date-time
+        lastMessageId:
+          type: integer
+          format: int64
         lastMessagePreview:
           type: string
         lastReadAt:
           type: string
           format: date-time
-        ownerId:
+        lastReadMessageId:
           type: integer
           format: int64
+        peerNickname:
+          type: string
         peerUserId:
           type: integer
           format: int64
-        relatedId:
-          type: integer
-          format: int64
-        relatedType:
-          type: string
-          enum:
-          - POST
-          - TASK
-        replyable:
-          type: integer
-          format: int32
-        title:
-          type: string
-        type:
-          type: string
-          enum:
-          - PRIVATE
-          - TASK
         unreadCount:
           type: integer
           format: int32
     CreateConversationRequest:
       type: object
       properties:
-        initialMessage:
-          type: string
-          maxLength: 1000
-          minLength: 0
-        peerUserId:
+        contextId:
           type: integer
           format: int64
-        relatedId:
-          type: integer
-          format: int64
-        relatedType:
+          exclusiveMinimum: 0
+        contextType:
           type: string
           enum:
           - POST
           - TASK
+        initialMessage:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        peerUserId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
       required:
       - peerUserId
-      - relatedId
-      - relatedType
     CreatePostInteractionRequest:
       type: object
       properties:
@@ -4050,7 +4825,7 @@ components:
           format: int64
       required:
       - content
-    CreateReportRequest:
+    CreateReport:
       type: object
       properties:
         description:
@@ -4061,10 +4836,10 @@ components:
           type: string
           maxLength: 100
           minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
         targetId:
           type: integer
           format: int64
+          exclusiveMinimum: 0
         targetType:
           type: string
           enum:
@@ -4074,8 +4849,8 @@ components:
           - USER
           - MESSAGE
       required:
+      - description
       - reason
-      - targetId
       - targetType
     CreateReviewRequest:
       type: object
@@ -4084,6 +4859,10 @@ components:
           type: string
           maxLength: 500
           minLength: 0
+        fulfillmentId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
         rating:
           type: integer
           format: int32
@@ -4108,13 +4887,10 @@ components:
     CreateTaskRequest:
       type: object
       properties:
-        allowOfflineContact:
-          type: boolean
         campus:
           type: string
           maxLength: 50
-          minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
         category:
           type: string
           enum:
@@ -4124,8 +4900,7 @@ components:
         completionStandard:
           type: string
           maxLength: 500
-          minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
         deadline:
           type: string
           format: date-time
@@ -4136,25 +4911,32 @@ components:
         description:
           type: string
           maxLength: 2000
-          minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
-        isInstantTask:
-          type: boolean
+          minLength: 1
         location:
           type: string
           maxLength: 120
-          minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
-        onlyInAppContact:
-          type: boolean
+          minLength: 1
+        matchingMode:
+          type: string
+          description: 省略时沿用品类默认；编辑已发布任务时沿用原模式
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
         requiresProof:
           type: boolean
         rewardAmount:
-          type: integer
+          type:
+          - "null"
+          - integer
           format: int32
+          description: 积分任务正式提交时须填正整数，编辑须传原金额；其他类型留空
           exclusiveMinimum: 0
+          minimum: 1
         rewardDescription:
-          type: string
+          type:
+          - "null"
+          - string
+          description: 线下报酬正式提交时须填写说明，其他类型可省略或清空
           maxLength: 200
           minLength: 0
         rewardType:
@@ -4162,24 +4944,15 @@ components:
           enum:
           - FREE
           - POINTS
-          - CASH
-          - NEGOTIABLE
           - OFFLINE
-        riskDisclosureConfirmed:
-          type: boolean
         routeHint:
-          type: string
-          maxLength: 300
-          minLength: 0
-        sensitiveReason:
           type: string
           maxLength: 300
           minLength: 0
         title:
           type: string
           maxLength: 100
-          minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
       required:
       - campus
       - category
@@ -4193,27 +4966,24 @@ components:
     CreateVerificationRequest:
       type: object
       properties:
-        campusEmail:
-          type: string
         department:
           type: string
-        method:
-          type: string
-          enum:
-          - STUDENT_CARD_IMAGE
-          - CAMPUS_EMAIL
-          - MANUAL_REVIEW
+          maxLength: 100
+          minLength: 0
         realName:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          maxLength: 20
+          minLength: 2
+          pattern: "(?U)^(?!\\s)(?!.*\\s$)[^\\p{Cc}]+$"
         school:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          maxLength: 100
+          minLength: 0
         studentNumber:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
+          pattern: "[0-9]{6,20}"
       required:
-      - method
       - realName
       - school
       - studentNumber
@@ -4235,6 +5005,9 @@ components:
           type: integer
           format: int64
         disputedTaskTotal:
+          type: integer
+          format: int64
+        pendingContentReviewTotal:
           type: integer
           format: int64
         pendingReportTotal:
@@ -4274,6 +5047,7 @@ components:
           - VERIFICATION
           - REPORT
           - DISPUTED_TASK
+          - CONTENT_REVIEW
     DashboardTrend:
       type: object
       properties:
@@ -4296,36 +5070,63 @@ components:
           items:
             type: integer
             format: int64
-    EmailChangeCodeSentView:
+    Decision:
       type: object
       properties:
-        debugCode:
+        note:
           type: string
-        email:
+          maxLength: 500
+          minLength: 0
+        ruling:
           type: string
-        sent:
-          type: boolean
+          enum:
+          - FAVOR_PROVIDER
+          - PROVIDER_BREACH
+          - REQUESTER_BREACH_SETTLED
+          - REQUESTER_BREACH_REFUNDED
+      required:
+      - note
+      - ruling
+    DisputeView:
+      type: object
+      properties:
+        dispute:
+          $ref: "#/components/schemas/TaskDispute"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskHistory"
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/Evidence"
+        submissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompletionSubmissionView"
     EmailCodeRequest:
       type: object
       properties:
         code:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
+          pattern: "[0-9]{6}"
+        email:
+          type: string
+          format: email
+          maxLength: 120
+          minLength: 0
       required:
       - code
-    EmailCodeSentView:
-      type: object
-      properties:
-        debugCode:
-          type: string
-        sent:
-          type: boolean
+      - email
     EmailRequest:
       type: object
       properties:
         email:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          format: email
+          maxLength: 120
+          minLength: 0
       required:
       - email
     ErrorResponse:
@@ -4340,6 +5141,13 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    Evidence:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 300
+          minLength: 0
     FileView:
       type: object
       properties:
@@ -4443,9 +5251,19 @@ components:
           format: int64
         location:
           type: string
+        matchingMode:
+          type: string
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
         requesterId:
           type: integer
           format: int64
+        requesterReputation:
+          $ref: "#/components/schemas/PublicReputation"
+        rewardAmount:
+          type: integer
+          format: int32
         rewardDescription:
           type: string
         rewardType:
@@ -4453,57 +5271,68 @@ components:
           enum:
           - FREE
           - POINTS
-          - CASH
-          - NEGOTIABLE
           - OFFLINE
         title:
           type: string
     LoginRequest:
       type: object
       properties:
+        email:
+          type: string
+          format: email
+          maxLength: 120
+          minLength: 0
         password:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
-        username:
-          type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          maxLength: 72
+          minLength: 0
       required:
+      - email
       - password
-      - username
     LoginView:
       type: object
       properties:
-        refreshToken:
+        accessToken:
+          type: string
+        nickname:
           type: string
         role:
           type: string
           enum:
           - USER
           - ADMIN
-        token:
-          type: string
         userId:
           type: integer
           format: int64
-        username:
-          type: string
+        verified:
+          type: boolean
     Message:
       type: object
       properties:
         content:
           type: string
+        contextId:
+          type: integer
+          format: int64
+        contextType:
+          type: string
+          enum:
+          - POST
+          - TASK
         conversationId:
           type: integer
           format: int64
         createdAt:
           type: string
           format: date-time
+        fileId:
+          type: integer
+          format: int64
         id:
           type: integer
           format: int64
-        readAt:
+        imageUrl:
           type: string
-          format: date-time
         senderId:
           type: integer
           format: int64
@@ -4512,10 +5341,29 @@ components:
           enum:
           - TEXT
           - IMAGE
-    ModerationRecord:
+    MessagePage:
       type: object
       properties:
-        decision:
+        hasMore:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+    ModerationDecision:
+      type: object
+      properties:
+        accountDisabled:
+          type: boolean
+        action:
+          type: string
+          enum:
+          - DISMISSED
+          - PUNISHED
+        creditDeducted:
+          type: integer
+          format: int32
+        decisionNote:
           type: string
         handledAt:
           type: string
@@ -4526,18 +5374,12 @@ components:
         id:
           type: integer
           format: int64
-        reportId:
-          type: integer
-          format: int64
-        status:
+        severity:
           type: string
           enum:
-          - PENDING
-          - PROCESSING
-          - APPROVED
-          - REJECTED
-          - RESOLVED
-          - PUNISHED
+          - MINOR
+          - MODERATE
+          - SEVERE
         targetId:
           type: integer
           format: int64
@@ -4549,6 +5391,9 @@ components:
           - TASK
           - USER
           - MESSAGE
+        targetUserId:
+          type: integer
+          format: int64
     MyReplyPostView:
       type: object
       properties:
@@ -4564,6 +5409,42 @@ components:
         replyTotal:
           type: integer
           format: int64
+    MyReport:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        description:
+          type: string
+        handledAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        moderationDecisionId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - DISMISSED
+          - PUNISHED
+        targetId:
+          type: integer
+          format: int64
+        targetType:
+          type: string
+          enum:
+          - POST
+          - REPLY
+          - TASK
+          - USER
+          - MESSAGE
     MyTaskApplicationView:
       type: object
       properties:
@@ -4591,24 +5472,7 @@ components:
           type: array
           items:
             type: string
-            enum:
-            - POST_REPLY
-            - TASK_APPLICATION_CREATED
-            - TASK_APPLICATION_ACCEPTED
-            - TASK_APPLICATION_REJECTED
-            - TASK_APPLICATION_WITHDRAWN
-            - TASK_PUBLISHED
-            - TASK_PENDING_REVIEW
-            - TASK_ACCEPTED
-            - TASK_STARTED
-            - TASK_PENDING_CONFIRMATION
-            - TASK_COMPLETED
-            - TASK_REVIEWED
-            - TASK_CANCELLED
-            - TASK_DISPUTED
-            - TASK_REJECTED
-            - TASK_OPEN_TIMEOUT
-            - TASK_CONFIRMATION_REMINDER
+            pattern: "[A-Z][A-Z0-9_]{0,63}"
           uniqueItems: true
         unreadOnly:
           type: boolean
@@ -4625,8 +5489,8 @@ components:
           format: int64
         readAt:
           type:
-          - string
           - "null"
+          - string
           format: date-time
         relatedId:
           type: integer
@@ -4634,37 +5498,36 @@ components:
         relatedType:
           type: string
           enum:
+          - USER
+          - VERIFICATION
           - POST
           - TASK
+          - FULFILLMENT
+          - DISPUTE
+          - REVIEW
+          - PAYMENT
+          - REPORT
+          - CONTENT_REVIEW
         title:
           type: string
         type:
           type: string
-          enum:
-          - POST_REPLY
-          - TASK_APPLICATION_CREATED
-          - TASK_APPLICATION_ACCEPTED
-          - TASK_APPLICATION_REJECTED
-          - TASK_APPLICATION_WITHDRAWN
-          - TASK_PUBLISHED
-          - TASK_PENDING_REVIEW
-          - TASK_ACCEPTED
-          - TASK_STARTED
-          - TASK_PENDING_CONFIRMATION
-          - TASK_COMPLETED
-          - TASK_REVIEWED
-          - TASK_CANCELLED
-          - TASK_DISPUTED
-          - TASK_REJECTED
-          - TASK_OPEN_TIMEOUT
-          - TASK_CONFIRMATION_REMINDER
-    PagedResultCampusVerification:
+    Open:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
+    PagedResultContentItemView:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/CampusVerification"
+            $ref: "#/components/schemas/ContentItemView"
         page:
           type: integer
           format: int32
@@ -4674,13 +5537,13 @@ components:
         total:
           type: integer
           format: int64
-    PagedResultContentItemView:
+    PagedResultContentReport:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/ContentItemView"
+            $ref: "#/components/schemas/ContentReport"
         page:
           type: integer
           format: int32
@@ -4706,13 +5569,13 @@ components:
         total:
           type: integer
           format: int64
-    PagedResultMessage:
+    PagedResultMyReplyPostView:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Message"
+            $ref: "#/components/schemas/MyReplyPostView"
         page:
           type: integer
           format: int32
@@ -4722,13 +5585,13 @@ components:
         total:
           type: integer
           format: int64
-    PagedResultMyReplyPostView:
+    PagedResultMyReport:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/MyReplyPostView"
+            $ref: "#/components/schemas/MyReport"
         page:
           type: integer
           format: int32
@@ -4770,13 +5633,13 @@ components:
         total:
           type: integer
           format: int64
-    PagedResultReport:
+    PagedResultPublicReviewView:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Report"
+            $ref: "#/components/schemas/PublicReviewView"
         page:
           type: integer
           format: int32
@@ -4786,13 +5649,13 @@ components:
         total:
           type: integer
           format: int64
-    PagedResultTaskView:
+    PagedResultPublicTaskSummary:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/TaskView"
+            $ref: "#/components/schemas/PublicTaskSummary"
         page:
           type: integer
           format: int32
@@ -4802,6 +5665,119 @@ components:
         total:
           type: integer
           format: int64
+    PagedResultReportGroup:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportGroup"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultReviewTicket:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewTicket"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultTaskDispute:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskDispute"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultVerificationDetail:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VerificationDetail"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PointAccount:
+      type: object
+      properties:
+        balance:
+          type: integer
+          format: int32
+        frozenBalance:
+          type: integer
+          format: int32
+        userId:
+          type: integer
+          format: int64
+    PointTransaction:
+      type: object
+      properties:
+        balanceAfter:
+          type: integer
+          format: int32
+        balanceDelta:
+          type: integer
+          format: int32
+        bizId:
+          type: integer
+          format: int64
+        bizType:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        frozenAfter:
+          type: integer
+          format: int32
+        frozenDelta:
+          type: integer
+          format: int32
+        id:
+          type: integer
+          format: int64
+        paymentOrderId:
+          type: integer
+          format: int64
+        type:
+          type: string
+          enum:
+          - INITIAL_VERIFICATION
+          - DAILY_CHECK_IN
+          - ESCROW_FREEZE
+          - ESCROW_SETTLE
+          - ESCROW_REFUND
     PostDetailView:
       type: object
       properties:
@@ -4885,7 +5861,6 @@ components:
         status:
           type: string
           enum:
-          - DRAFT
           - PUBLISHED
           - PENDING_REVIEW
           - HIDDEN
@@ -4897,6 +5872,77 @@ components:
         updatedAt:
           type: string
           format: date-time
+    PublicReputation:
+      type: object
+      properties:
+        creditLevel:
+          type: string
+          enum:
+          - EXCELLENT
+          - GREAT
+          - GOOD
+          - FAIR
+          - POOR
+        creditScore:
+          type: integer
+          format: int32
+        reviewSummary:
+          $ref: "#/components/schemas/ReviewSummary"
+        userId:
+          type: integer
+          format: int64
+        verified:
+          type: boolean
+    PublicReviewView:
+      type: object
+      properties:
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        rating:
+          type: integer
+          format: int32
+        revieweeRole:
+          type: string
+          enum:
+          - REQUESTER
+          - PROVIDER
+        reviewerAvatarUrl:
+          type: string
+        reviewerId:
+          type: integer
+          format: int64
+        reviewerNickname:
+          type: string
+        reviewerVerified:
+          type: boolean
+        taskId:
+          type: integer
+          format: int64
+        taskTitle:
+          type: string
+    PublicTaskSummary:
+      type: object
+      properties:
+        category:
+          type: string
+        deadline:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        rewardType:
+          type: string
+        status:
+          type: string
+        title:
+          type: string
     ReadAllConversationsView:
       type: object
       properties:
@@ -4922,25 +5968,26 @@ components:
       properties:
         code:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
+          pattern: "[0-9]{6}"
         email:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          format: email
+          maxLength: 120
+          minLength: 0
+        nickname:
+          type: string
+          maxLength: 20
+          minLength: 1
+          pattern: "(?U)^(?!\\s)(?!.*\\s$)[^\\p{Cc}]+$"
         password:
           type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
-        phone:
-          type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
-        username:
-          type: string
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
+          pattern: "^(?=.*[a-zA-Z])(?=.*[0-9]).{8,32}$"
       required:
       - code
       - email
       - password
-      - phone
-      - username
     ReplyView:
       type: object
       properties:
@@ -4969,38 +6016,21 @@ components:
         status:
           type: string
           enum:
-          - DRAFT
           - PUBLISHED
-          - PENDING_REVIEW
           - HIDDEN
-          - CLOSED
           - DELETED
-          - REJECTED
-    Report:
+    ReportGroup:
       type: object
       properties:
-        createdAt:
+        lastReportedAt:
           type: string
           format: date-time
-        description:
-          type: string
-        id:
+        latestReportId:
           type: integer
           format: int64
-        reason:
-          type: string
-        reporterId:
+        reportCount:
           type: integer
           format: int64
-        status:
-          type: string
-          enum:
-          - PENDING
-          - PROCESSING
-          - APPROVED
-          - REJECTED
-          - RESOLVED
-          - PUNISHED
         targetId:
           type: integer
           format: int64
@@ -5012,34 +6042,55 @@ components:
           - TASK
           - USER
           - MESSAGE
-    ResolveReportRequest:
+    ResendTaskRequest:
       type: object
       properties:
-        creditChange:
-          type: integer
-          format: int32
-        decision:
+        deadline:
+          type: string
+          format: date-time
+          description: 省略时沿用原截止时间；原时间已过，须提供新的未来时间
+    ResetPasswordRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          pattern: "[0-9]{6}"
+        email:
+          type: string
+          format: email
+          maxLength: 120
+          minLength: 0
+        newPassword:
+          type: string
+          minLength: 1
+          pattern: "^(?=.*[a-zA-Z])(?=.*[0-9]).{8,32}$"
+      required:
+      - code
+      - email
+      - newPassword
+    ResolveReports:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - DISMISSED
+          - PUNISHED
+        decisionNote:
           type: string
           maxLength: 500
           minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
-        markTaskDisputed:
+        disableAccount:
           type: boolean
-        punishedUserId:
-          type: integer
-          format: int64
-        status:
+        severity:
           type: string
           enum:
-          - PENDING
-          - PROCESSING
-          - APPROVED
-          - REJECTED
-          - RESOLVED
-          - PUNISHED
+          - MINOR
+          - MODERATE
+          - SEVERE
       required:
-      - decision
-      - status
+      - action
     ResponseMeta:
       type: object
       properties:
@@ -5068,17 +6119,93 @@ components:
         revieweeId:
           type: integer
           format: int64
+        revieweeRole:
+          type: string
+          enum:
+          - REQUESTER
+          - PROVIDER
         reviewerId:
           type: integer
           format: int64
         taskId:
           type: integer
           format: int64
+    ReviewReason:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - reason
+    ReviewSummary:
+      type: object
+      properties:
+        averageRating:
+          type: number
+          format: double
+        providerCompletedCount:
+          type: integer
+          format: int64
+        providerPositiveRate:
+          type: number
+          format: double
+        requesterCompletedCount:
+          type: integer
+          format: int64
+        requesterPositiveRate:
+          type: number
+          format: double
+    ReviewTicket:
+      type: object
+      properties:
+        authorId:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        decisionNote:
+          type: string
+        fileIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        handledAt:
+          type: string
+          format: date-time
+        handlerId:
+          type: integer
+          format: int64
+        hitReason:
+          type: string
+        id:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+        targetId:
+          type: integer
+          format: int64
+        targetType:
+          type: string
+          enum:
+          - POST
+          - TASK
+        textSnapshot:
+          type: object
+          additionalProperties:
+            type: string
     SaveTaskDraftRequest:
       type: object
       properties:
-        allowOfflineContact:
-          type: boolean
         campus:
           type: string
           maxLength: 50
@@ -5104,22 +6231,31 @@ components:
           type: string
           maxLength: 2000
           minLength: 0
-        isInstantTask:
-          type: boolean
         location:
           type: string
           maxLength: 120
           minLength: 0
-        onlyInAppContact:
-          type: boolean
+        matchingMode:
+          type: string
+          description: 省略时沿用品类默认；编辑已发布任务时沿用原模式
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
         requiresProof:
           type: boolean
         rewardAmount:
-          type: integer
+          type:
+          - "null"
+          - integer
           format: int32
+          description: 积分任务正式提交时须填正整数，编辑须传原金额；其他类型留空
           exclusiveMinimum: 0
+          minimum: 1
         rewardDescription:
-          type: string
+          type:
+          - "null"
+          - string
+          description: 线下报酬正式提交时须填写说明，其他类型可省略或清空
           maxLength: 200
           minLength: 0
         rewardType:
@@ -5127,16 +6263,8 @@ components:
           enum:
           - FREE
           - POINTS
-          - CASH
-          - NEGOTIABLE
           - OFFLINE
-        riskDisclosureConfirmed:
-          type: boolean
         routeHint:
-          type: string
-          maxLength: 300
-          minLength: 0
-        sensitiveReason:
           type: string
           maxLength: 300
           minLength: 0
@@ -5151,6 +6279,15 @@ components:
           type: string
           maxLength: 2000
           minLength: 0
+        contextId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        contextType:
+          type: string
+          enum:
+          - POST
+          - TASK
         type:
           type: string
           enum:
@@ -5158,6 +6295,14 @@ components:
           - IMAGE
       required:
       - type
+    SseEmitter:
+      type: object
+      properties:
+        timeout:
+          type:
+          - integer
+          - "null"
+          format: int64
     SubmitCompletionRequest:
       type: object
       properties:
@@ -5168,92 +6313,6 @@ components:
           pattern: "(?s).*\\P{javaWhitespace}.*"
       required:
       - description
-    Task:
-      type: object
-      properties:
-        allowOfflineContact:
-          type: integer
-          format: int32
-        campus:
-          type: string
-        category:
-          type: string
-          enum:
-          - ERRAND
-          - AGENCY
-          - TUTORING
-        completionStandard:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        deadline:
-          type: string
-          format: date-time
-        deliveryLocation:
-          type: string
-        description:
-          type: string
-        id:
-          type: integer
-          format: int64
-        isInstantTask:
-          type: integer
-          format: int32
-        location:
-          type: string
-        onlyInAppContact:
-          type: integer
-          format: int32
-        providerId:
-          type: integer
-          format: int64
-        requesterId:
-          type: integer
-          format: int64
-        requiresProof:
-          type: integer
-          format: int32
-        rewardAmount:
-          type: integer
-          format: int32
-        rewardDescription:
-          type: string
-        rewardType:
-          type: string
-          enum:
-          - FREE
-          - POINTS
-          - CASH
-          - NEGOTIABLE
-          - OFFLINE
-        riskDisclosureConfirmed:
-          type: integer
-          format: int32
-        routeHint:
-          type: string
-        sensitiveReason:
-          type: string
-        status:
-          type: string
-          enum:
-          - DRAFT
-          - OPEN
-          - PENDING_REVIEW
-          - ACCEPTED
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - COMPLETED
-          - REVIEWED
-          - CANCELLED
-          - DISPUTED
-          - REJECTED
-          - TERMINATED
-        title:
-          type: string
-        updatedAt:
-          type: string
-          format: date-time
     TaskApplication:
       type: object
       properties:
@@ -5302,15 +6361,16 @@ components:
           type: string
           format: date-time
         creditLevel:
+          type: string
+        creditScore:
           type: integer
           format: int32
         message:
           type: string
         nickname:
           type: string
-        points:
-          type: integer
-          format: int32
+        reviewSummary:
+          $ref: "#/components/schemas/ReviewSummary"
         status:
           type: string
           enum:
@@ -5318,8 +6378,6 @@ components:
           - ACCEPTED
           - REJECTED
           - WITHDRAWN
-        username:
-          type: string
         verified:
           type: boolean
     TaskDetailView:
@@ -5356,6 +6414,94 @@ components:
             $ref: "#/components/schemas/CompletionSubmissionView"
         task:
           $ref: "#/components/schemas/TaskView"
+    TaskDispute:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        fulfillmentId:
+          type: integer
+          format: int64
+        handledAt:
+          type: string
+          format: date-time
+        handlerId:
+          type: integer
+          format: int64
+        id:
+          type: integer
+          format: int64
+        initiatorId:
+          type: integer
+          format: int64
+        initiatorRole:
+          type: string
+          enum:
+          - REQUESTER
+          - PROVIDER
+        reason:
+          type: string
+        ruling:
+          type: string
+          enum:
+          - FAVOR_PROVIDER
+          - PROVIDER_BREACH
+          - REQUESTER_BREACH_SETTLED
+          - REQUESTER_BREACH_REFUNDED
+        rulingNote:
+          type: string
+        status:
+          type: string
+          enum:
+          - OPEN
+          - RESOLVED
+        taskId:
+          type: integer
+          format: int64
+    TaskFulfillment:
+      type: object
+      properties:
+        acceptedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        providerId:
+          type: integer
+          format: int64
+        requesterId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - DISPUTE_COMPLETED
+          - WITHDRAWN
+          - TERMINATED_PROVIDER_BREACH
+          - TERMINATED_REQUESTER_BREACH
+        submittedAt:
+          type: string
+          format: date-time
+        taskId:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+        withdrawReason:
+          type: string
     TaskHistory:
       type: object
       properties:
@@ -5365,38 +6511,28 @@ components:
         eventType:
           type: string
           enum:
+          - DRAFT_SAVED
           - CREATED
           - UPDATED
-          - DRAFT_SAVED
-          - REPOSTED
           - REPOSTED_FROM
           - SUBMITTED_FOR_REVIEW
+          - MODERATION_APPROVED
+          - MODERATION_REJECTED
           - WITHDRAWN_FROM_REVIEW
           - DIRECT_ACCEPTED
+          - APPLICATION_ACCEPTED
           - PROOF_SUBMITTED
+          - COMPLETION_REJECTED
+          - COMPLETION_CONFIRMED
+          - PROVIDER_WITHDRAWN
           - TASK_CANCELLED
           - DISPUTE_OPENED
           - DISPUTE_RESOLVED
           - REPORT_TAKEDOWN
-          - APPLICATION_ACCEPTED
-          - STARTED
-          - COMPLETION_PROOF_SUBMITTED
-          - COMPLETION_CONFIRMED
-          - COMPLETION_REJECTED
-          - DISPUTED
-          - CANCELLED
-          - PROVIDER_WITHDRAWN
-          - MODERATION_APPROVED
-          - MODERATION_REJECTED
-          - APPEAL_DISMISSED
-          - APPEAL_PUNISHED
-          - REPORT_CREATED
-          - REPORT_RESOLVED
           - OPEN_TIMEOUT_REMINDER
           - OPEN_TIMEOUT_CANCELLED
           - CONFIRMATION_TIMEOUT_REMINDER
           - CONFIRMATION_TIMEOUT_COMPLETED
-          - REVIEWED
         fromStatus:
           type: string
         fulfillmentId:
@@ -5407,8 +6543,8 @@ components:
           format: int64
         note:
           type:
-          - string
           - "null"
+          - string
           maxLength: 300
         operatorId:
           type: integer
@@ -5443,29 +6579,9 @@ components:
           type: string
           maxLength: 300
           minLength: 0
-    TaskStatusTransitionRequest:
-      type: object
-      properties:
-        action:
-          type: string
-          enum:
-          - START
-          - CONFIRM_COMPLETION
-          - REJECT_COMPLETION
-          - DISPUTE
-          - CANCEL
-        reason:
-          type: string
-          maxLength: 300
-          minLength: 0
-      required:
-      - action
     TaskView:
       type: object
       properties:
-        allowOfflineContact:
-          type: integer
-          format: int32
         campus:
           type: string
         category:
@@ -5479,6 +6595,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        currentFulfillmentId:
+          type: integer
+          format: int64
         deadline:
           type: string
           format: date-time
@@ -5489,9 +6608,6 @@ components:
         id:
           type: integer
           format: int64
-        isInstantTask:
-          type: integer
-          format: int32
         location:
           type: string
         matchingMode:
@@ -5499,22 +6615,22 @@ components:
           enum:
           - DIRECT_ACCEPT
           - APPLICATION
-        onlyInAppContact:
-          type: integer
-          format: int32
         providerId:
           type: integer
           format: int64
         providerName:
           type: string
+        providerReputation:
+          $ref: "#/components/schemas/PublicReputation"
         requesterId:
           type: integer
           format: int64
         requesterName:
           type: string
+        requesterReputation:
+          $ref: "#/components/schemas/PublicReputation"
         requiresProof:
-          type: integer
-          format: int32
+          type: boolean
         rewardAmount:
           type: integer
           format: int32
@@ -5525,48 +6641,39 @@ components:
           enum:
           - FREE
           - POINTS
-          - CASH
-          - NEGOTIABLE
           - OFFLINE
-        riskDisclosureConfirmed:
-          type: integer
-          format: int32
         routeHint:
           type: string
-        sensitiveReason:
-          type: string
+        sourceTaskId:
+          type: integer
+          format: int64
         status:
           type: string
           enum:
           - DRAFT
-          - OPEN
           - PENDING_REVIEW
-          - ACCEPTED
+          - OPEN
           - IN_PROGRESS
-          - PENDING_CONFIRMATION
           - COMPLETED
-          - REVIEWED
           - CANCELLED
-          - DISPUTED
-          - REJECTED
           - TERMINATED
+          - REJECTED
         title:
           type: string
         updatedAt:
           type: string
           format: date-time
+    Ticket:
+      type: object
+      properties:
+        ticket:
+          type: string
     UnreadCountView:
       type: object
       properties:
         unreadCount:
           type: integer
           format: int64
-    UpdatePhoneRequest:
-      type: object
-      properties:
-        phone:
-          type: string
-          pattern: "(?:\\p{javaWhitespace}*|1[3-9]\\d{9})"
     UpdatePostRequest:
       type: object
       properties:
@@ -5576,7 +6683,6 @@ components:
         status:
           type: string
           enum:
-          - DRAFT
           - PUBLISHED
           - PENDING_REVIEW
           - HIDDEN
@@ -5594,38 +6700,56 @@ components:
     UpdateTaskRequest:
       type: object
       properties:
-        allowOfflineContact:
-          type: boolean
+        campus:
+          type: string
+          maxLength: 50
+          minLength: 1
+        category:
+          type: string
+          enum:
+          - ERRAND
+          - AGENCY
+          - TUTORING
         completionStandard:
           type: string
           maxLength: 500
-          minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
         deadline:
           type: string
           format: date-time
+        deliveryLocation:
+          type: string
+          maxLength: 120
+          minLength: 0
         description:
           type: string
           maxLength: 2000
-          minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
-        onlyInAppContact:
-          type: boolean
+          minLength: 1
+        location:
+          type: string
+          maxLength: 120
+          minLength: 1
+        matchingMode:
+          type: string
+          description: 省略时沿用品类默认；编辑已发布任务时沿用原模式
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
         requiresProof:
           type: boolean
         rewardAmount:
           type:
-          - integer
           - "null"
+          - integer
           format: int32
-          description: 正整数；传 null 或省略时清除原金额
+          description: 积分任务正式提交时须填正整数，编辑须传原金额；其他类型留空
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
           type:
-          - string
           - "null"
-          description: 传 null 或省略时清除原奖励说明
+          - string
+          description: 线下报酬正式提交时须填写说明，其他类型可省略或清空
           maxLength: 200
           minLength: 0
         rewardType:
@@ -5633,20 +6757,22 @@ components:
           enum:
           - FREE
           - POINTS
-          - CASH
-          - NEGOTIABLE
           - OFFLINE
+        routeHint:
+          type: string
+          maxLength: 300
+          minLength: 0
         title:
           type: string
           maxLength: 100
-          minLength: 0
-          pattern: "(?s).*\\P{javaWhitespace}.*"
+          minLength: 1
       required:
-      - allowOfflineContact
+      - campus
+      - category
       - completionStandard
       - deadline
       - description
-      - onlyInAppContact
+      - location
       - requiresProof
       - rewardType
       - title
@@ -5665,10 +6791,6 @@ components:
           type: string
           maxLength: 100
           minLength: 0
-        contactInfo:
-          type: string
-          maxLength: 255
-          minLength: 0
         interestTags:
           type: array
           items:
@@ -5679,8 +6801,9 @@ components:
           minItems: 0
         nickname:
           type: string
-          maxLength: 50
+          maxLength: 20
           minLength: 0
+          pattern: "(?U)^(?!\\s)(?!.*\\s$)[^\\p{Cc}]+$"
         skillTags:
           type: array
           items:
@@ -5689,6 +6812,8 @@ components:
             minLength: 0
           maxItems: 20
           minItems: 0
+      required:
+      - nickname
     UserBlock:
       type: object
       properties:
@@ -5716,6 +6841,14 @@ components:
         college:
           type: string
         creditLevel:
+          type: string
+          enum:
+          - EXCELLENT
+          - GREAT
+          - GOOD
+          - FAIR
+          - POOR
+        creditScore:
           type: integer
           format: int32
         interestTags:
@@ -5724,9 +6857,8 @@ components:
             type: string
         nickname:
           type: string
-        points:
-          type: integer
-          format: int32
+        reviewSummary:
+          $ref: "#/components/schemas/ReviewSummary"
         skillTags:
           type: array
           items:
@@ -5747,20 +6879,25 @@ components:
           type: string
         college:
           type: string
-        contactInfo:
-          type: string
         creditLevel:
+          type: string
+          enum:
+          - EXCELLENT
+          - GREAT
+          - GOOD
+          - FAIR
+          - POOR
+        creditScore:
           type: integer
           format: int32
         interestTags:
           type: array
           items:
             type: string
+        maskedStudentNumber:
+          type: string
         nickname:
           type: string
-        points:
-          type: integer
-          format: int32
         skillTags:
           type: array
           items:
@@ -5776,6 +6913,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        email:
+          type: string
         enabled:
           type: boolean
         id:
@@ -5786,14 +6925,49 @@ components:
           enum:
           - USER
           - ADMIN
-        username:
-          type: string
     VerificationCancelledView:
       type: object
       properties:
         cancelled:
           type: boolean
         id:
+          type: integer
+          format: int64
+    VerificationDetail:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        department:
+          type: string
+        evidenceUrl:
+          type: string
+        id:
+          type: integer
+          format: int64
+        realName:
+          type: string
+        rejectReason:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
+        reviewerId:
+          type: integer
+          format: int64
+        school:
+          type: string
+        status:
+          type: string
+          enum:
+          - UNVERIFIED
+          - PENDING
+          - VERIFIED
+          - REJECTED
+        studentNumber:
+          type: string
+        userId:
           type: integer
           format: int64
     VerificationReviewView:
@@ -5818,27 +6992,12 @@ components:
     VerificationSubmissionView:
       type: object
       properties:
-        campusEmail:
-          type: string
         createdAt:
           type: string
           format: date-time
-        debugCode:
-          type: string
-        emailDelivery:
-          type: string
-          enum:
-          - SENT
-          - DEV_FALLBACK
         id:
           type: integer
           format: int64
-        method:
-          type: string
-          enum:
-          - STUDENT_CARD_IMAGE
-          - CAMPUS_EMAIL
-          - MANUAL_REVIEW
         reviewedAt:
           type: string
           format: date-time
@@ -5857,3 +7016,15 @@ components:
       bearerFormat: JWT
       scheme: bearer
       type: http
+    csrfCookie:
+      in: cookie
+      name: XSRF-TOKEN
+      type: apiKey
+    csrfHeader:
+      in: header
+      name: X-XSRF-TOKEN
+      type: apiKey
+    refreshCookie:
+      in: cookie
+      name: CB-REFRESH
+      type: apiKey

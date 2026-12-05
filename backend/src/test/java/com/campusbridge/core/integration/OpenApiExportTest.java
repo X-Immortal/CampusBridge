@@ -45,6 +45,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @EnabledIfSystemProperty(named = "exportOpenApi", matches = "true")
 class OpenApiExportTest {
+    private static final List<String> SUBMISSION_FIELDS = List.of("category", "title", "description", "campus",
+            "location", "deadline", "rewardType", "completionStandard", "requiresProof");
+    private static final Set<String> PUBLIC_READS = Set.of("/api/v1/tasks", "/api/v1/tasks/{taskId}",
+            "/api/v1/posts", "/api/v1/posts/{postId}", "/api/v1/posts/{postId}/images/{fileId}",
+            "/api/v1/users/{userId}/profile", "/api/v1/users/{userId}/avatar", "/api/v1/users/{userId}/tasks",
+            "/api/v1/users/{userId}/reviews", "/api/v1/users/{userId}/review-summary");
     @Autowired
     private MockMvc mockMvc;
 
@@ -66,6 +72,7 @@ class OpenApiExportTest {
         api.getPaths().forEach((path, item) -> item.readOperationsMap()
                 .forEach((verb, operation) -> actual.add(verb.name() + " " + path)));
         assertEquals(expected, actual, "OpenAPI must contain every application route and no invented route");
+        assertEquals(null, api.getPaths().get("/api/v1/auth/csrf").getGet().getParameters());
         String taskResponseRef = api.getPaths().get("/api/v1/tasks").getGet()
                 .getResponses().get("200").getContent().get("*/*").getSchema().get$ref();
         Schema<?> taskResponse = api.getComponents().getSchemas()
@@ -84,9 +91,9 @@ class OpenApiExportTest {
         assertEquals("#/components/schemas/PostView", postPage.getProperties().get("items").getItems().get$ref(),
                 "Nested generic pagination must retain its item schema");
         Schema<?> update = api.getComponents().getSchemas().get("UpdateTaskRequest");
-        assertEquals(Set.of("title", "description", "deadline", "rewardType", "completionStandard",
-                        "requiresProof", "onlyInAppContact", "allowOfflineContact"),
-                Set.copyOf(update.getRequired()));
+        assertEquals(Set.copyOf(SUBMISSION_FIELDS), Set.copyOf(update.getRequired()));
+        assertEquals(false, update.getProperties().containsKey("onlyInAppContact"));
+        assertEquals(false, api.getComponents().getSchemas().get("LoginView").getProperties().containsKey("email"));
         assertEquals(Set.of("string", "null"),
                 update.getProperties().get("rewardDescription").getTypes());
         Schema<?> draft = api.getComponents().getSchemas().get("SaveTaskDraftRequest");
@@ -95,7 +102,7 @@ class OpenApiExportTest {
                         .getRequestBody().getContent().get("application/json").getSchema().get$ref());
         assertEquals(null, draft.getRequired());
         assertEquals(null, draft.getProperties().get("title").getPattern());
-        assertEquals("#/components/schemas/CreateTaskRequest",
+        assertEquals("#/components/schemas/ResendTaskRequest",
                 api.getPaths().get("/api/v1/tasks/{taskId}/resend").getPost()
                         .getRequestBody().getContent().get("application/json").getSchema().get$ref());
         assertEquals(null, api.getPaths().get("/api/v1/posts/{postId}").getPatch());
@@ -125,25 +132,34 @@ class OpenApiExportTest {
                                     + "业务必填与跨字段规则见 docs/core/srs.md，字段结构见各接口 Schema。"))
                     .servers(List.of(new Server().url("/")))
                     .components(new Components().addSecuritySchemes("bearerAuth", new SecurityScheme()
-                            .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")));
+                            .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT"))
+                            .addSecuritySchemes("csrfHeader", apiKey(SecurityScheme.In.HEADER, "X-XSRF-TOKEN"))
+                            .addSecuritySchemes("csrfCookie", apiKey(SecurityScheme.In.COOKIE, "XSRF-TOKEN"))
+                            .addSecuritySchemes("refreshCookie", apiKey(SecurityScheme.In.COOKIE, "CB-REFRESH")));
         }
 
         @Bean
         OpenApiCustomizer securityAndErrors() {
             return api -> {
+                api.getPaths().get("/api/v1/auth/csrf").getGet().setParameters(null);
+                api.getComponents().getSchemas().remove("CsrfToken");
                 ModelConverters.getInstance().read(ErrorResponse.class)
                         .forEach(api.getComponents()::addSchemas);
                 api.getPaths().forEach((path, item) -> item.readOperationsMap().forEach((verb, operation) -> {
-                    boolean publicRead = verb.name().equals("GET") && (
-                            path.equals("/api/v1/tasks") || path.equals("/api/v1/tasks/{taskId}")
-                            || path.equals("/api/v1/posts") || path.equals("/api/v1/posts/{postId}")
-                            || path.equals("/api/v1/users/{userId}/profile")
-                            || path.equals("/api/v1/users/{userId}/reviews"));
+                    boolean publicRead = verb.name().equals("GET") && PUBLIC_READS.contains(path);
                     boolean publicRoute = publicRead || path.startsWith("/api/v1/auth/")
                             || path.startsWith("/api/v1/home/") || path.equals("/api/v1/content");
                     if (!publicRoute) {
                         operation.addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
                         operation.getResponses().addApiResponse("401", error("未认证或访问令牌无效"));
+                    }
+                    if (Set.of("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").contains(path)) {
+                        var cookies = new SecurityRequirement().addList("csrfCookie").addList("csrfHeader");
+                        if (!path.endsWith("/login")) {
+                            cookies.addList("refreshCookie");
+                        }
+                        operation.addSecurityItem(cookies);
+                        operation.getResponses().addApiResponse("403", error("CSRF 验证失败"));
                     }
                     if (path.startsWith("/api/v1/admin/")) {
                         operation.setDescription("需要当前账号具有 ADMIN 角色。");
@@ -163,16 +179,29 @@ class OpenApiExportTest {
         OpenApiCustomizer taskUpdateSchema() {
             return api -> {
                 var schemas = api.getComponents().getSchemas();
-                Schema<?> update = schemas.get("UpdateTaskRequest");
-                Schema<?> description = update.getProperties().get("rewardDescription");
-                description.setType(null);
-                description.setTypes(Set.of("string", "null"));
-                Schema<?> amount = update.getProperties().get("rewardAmount");
-                amount.setType(null);
-                amount.setTypes(Set.of("integer", "null"));
-                amount.setMinimum(java.math.BigDecimal.ONE);
-                amount.setDescription("正整数；传 null 或省略时清除原金额");
-                description.setDescription("传 null 或省略时清除原奖励说明");
+                for (String name : List.of("CreateTaskRequest", "UpdateTaskRequest", "SaveTaskDraftRequest")) {
+                    Schema<?> model = schemas.get(name);
+                    var fields = model.getProperties();
+                    fields.get("matchingMode").setDescription("省略时沿用品类默认；编辑已发布任务时沿用原模式");
+                    var amount = fields.get("rewardAmount");
+                    amount.setType(null);
+                    amount.setTypes(Set.of("integer", "null"));
+                    amount.setMinimum(java.math.BigDecimal.ONE);
+                    amount.setDescription("积分任务正式提交时须填正整数，编辑须传原金额；其他类型留空");
+                    var description = fields.get("rewardDescription");
+                    description.setType(null);
+                    description.setTypes(Set.of("string", "null"));
+                    description.setDescription("线下报酬正式提交时须填写说明，其他类型可省略或清空");
+                    if (!name.equals("SaveTaskDraftRequest")) {
+                        var text = List.of("title", "description", "campus", "location", "completionStandard");
+                        for (String field : text) {
+                            fields.get(field).setMinLength(1);
+                        }
+                    }
+                }
+                Schema<?> resend = schemas.get("ResendTaskRequest");
+                resend.getProperties().get("deadline")
+                        .setDescription("省略时沿用原截止时间；原时间已过，须提供新的未来时间");
             };
         }
 
@@ -203,17 +232,22 @@ class OpenApiExportTest {
             return switch (path) {
                 case "/api/v1/notifications" -> List.of(400);
                 case "/api/v1/notifications/{notificationId}/read" -> List.of(400, 404);
-                case "/api/v1/auth/login" -> List.of(400, 401, 500);
+                case "/api/v1/auth/login" -> List.of(400, 401, 429);
+                case "/api/v1/auth/refresh", "/api/v1/auth/logout" -> List.of(401);
                 case "/api/v1/auth/register" -> List.of(400, 409, 500);
-                case "/api/v1/auth/register/send-code" -> List.of(400, 500);
+                case "/api/v1/auth/register/send-code", "/api/v1/auth/password/send-code",
+                        "/api/v1/account/email" -> List.of(400, 429, 502);
                 case "/api/v1/verifications" -> method.equals("GET")
                         ? List.of(404) : List.of(400, 409, 500, 502);
-                case "/api/v1/verifications/email/code" -> List.of(400, 404, 409, 500, 502);
-                case "/api/v1/verifications/email/confirm", "/api/v1/verifications/current",
+                case "/api/v1/verifications/current",
                         "/api/v1/admin/verifications/{id}/approve",
                         "/api/v1/admin/verifications/{id}/reject" -> List.of(400, 404, 409, 500);
                 default -> List.of();
             };
+        }
+
+        private SecurityScheme apiKey(SecurityScheme.In in, String name) {
+            return new SecurityScheme().type(SecurityScheme.Type.APIKEY).in(in).name(name);
         }
 
         private ApiResponse error(String description) {
