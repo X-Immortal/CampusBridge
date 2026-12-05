@@ -286,10 +286,10 @@ INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(29,30);
 
 INSERT INTO moderation_decisions(id,target_type,target_id,handler_id,action,decision_note,target_user_id)
 VALUES(1,'POST',1,1,'DISMISSED','内容符合社区规则',2);
-INSERT INTO reports(reporter_id,target_type,target_id,target_owner_id,reason,evidence_snapshot,
+INSERT INTO reports(reporter_id,target_type,target_id,target_owner_id,reason,description,evidence_snapshot,
                     evidence_file_ids,status,moderation_decision_id,handled_at)
-VALUES(5,'POST',1,2,'请核对图片',JSON_OBJECT('title','仙林校医院周末能开过敏药吗'),JSON_ARRAY(29),'DISMISSED',1,NOW()),
-      (2,'MESSAGE',2,3,'核对材料来源',JSON_OBJECT('messages',JSON_ARRAY(
+VALUES(5,'POST',1,2,'请核对图片','请确认配图是否与校园问诊有关。',JSON_OBJECT('title','仙林校医院周末能开过敏药吗'),JSON_ARRAY(29),'DISMISSED',1,NOW()),
+      (2,'MESSAGE',2,3,'核对材料来源','对方在对话中发送了待核实的材料图片。',JSON_OBJECT('messages',JSON_ARRAY(
        JSON_OBJECT('id',1,'senderId',2,'content','材料放在图书馆服务台，请核对。'),
        JSON_OBJECT('id',2,'senderId',3,'content','办理回执'))),JSON_ARRAY(32),'PENDING',NULL,NULL);
 
