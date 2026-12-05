@@ -70,6 +70,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mybatis.spring.annotation.MapperScan;
@@ -1007,8 +1008,8 @@ class TaskConsistencyMySqlTest {
         }
 
         @Bean
-        NotificationService notificationStorage(NotificationMapper mapper) {
-            return new NotificationServiceImpl(mapper);
+        NotificationService notificationStorage(NotificationMapper mapper, ApplicationEventPublisher events) {
+            return new NotificationServiceImpl(mapper, events);
         }
 
         @Bean

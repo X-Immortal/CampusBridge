@@ -4,8 +4,7 @@ import com.campusbridge.core.notification.dto.query.NotificationQuery;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.notification.dto.view.NotificationView;
 import com.campusbridge.core.account.entity.User;
-import com.campusbridge.core.notification.enums.NotificationType;
-import com.campusbridge.core.common.enums.ContentItemType;
+import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.notification.service.NotificationService;
@@ -53,10 +52,10 @@ class NotificationControllerIntegrationTest {
     @Test
     void listBindsTypedFiltersAndReturnsIndependentRecords() throws Exception {
         String token = token();
-        var first = new NotificationView(11L, NotificationType.TASK_APPLICATION_CREATED, "申请", "正文",
-                ContentItemType.TASK, 9L, null, LocalDateTime.now());
-        var second = new NotificationView(12L, NotificationType.TASK_COMPLETED, "完成", "正文",
-                ContentItemType.TASK, 9L, null, LocalDateTime.now());
+        var first = new NotificationView(11L, "TASK_APPLICATION_CREATED", "申请", "正文",
+                RelatedType.TASK, 9L, null, LocalDateTime.now());
+        var second = new NotificationView(12L, "TASK_COMPLETED", "完成", "正文",
+                RelatedType.TASK, 9L, null, LocalDateTime.now());
         when(notifications.list(eq(1L), any(NotificationQuery.class)))
                 .thenReturn(new PagedResult<>(List.of(first, second), 1, 20, 2L));
         mvc.perform(get("/api/v1/notifications").header("Authorization", token)
@@ -71,7 +70,7 @@ class NotificationControllerIntegrationTest {
     @Test
     void invalidFilterAndPaginationAreRejectedBeforeQuerying() throws Exception {
         String token = token();
-        mvc.perform(get("/api/v1/notifications").header("Authorization", token).param("types", "UNKNOWN"))
+        mvc.perform(get("/api/v1/notifications").header("Authorization", token).param("types", "invalid-type"))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/notifications").header("Authorization", token).param("size", "101"))
                 .andExpect(status().isBadRequest());
@@ -81,7 +80,7 @@ class NotificationControllerIntegrationTest {
     private String token() {
         User user = new User();
         user.setId(1L);
-        user.setUsername("notification-test");
+        user.setEmail("notification@example.test");
         user.setRole(UserRole.USER);
         user.setEnabled(1);
         when(users.selectSessionIdentity(1L)).thenReturn(user);

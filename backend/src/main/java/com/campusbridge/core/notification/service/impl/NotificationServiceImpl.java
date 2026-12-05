@@ -12,7 +12,11 @@ import com.campusbridge.core.notification.entity.Notification;
 import com.campusbridge.core.notification.enums.NotificationType;
 import com.campusbridge.core.notification.mapper.NotificationMapper;
 import com.campusbridge.core.notification.service.NotificationService;
+import com.campusbridge.core.common.event.NotificationRequested;
+import com.campusbridge.core.common.spi.RelatedType;
+import com.campusbridge.core.notification.event.NotificationChanged;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
@@ -23,20 +27,13 @@ import java.time.LocalDateTime;
 public class NotificationServiceImpl implements NotificationService {
     private final NotificationMapper notificationMapper;
 
+    private final ApplicationEventPublisher events;
+
     @Override
     public void create(Long receiverId, NotificationType type, String title, String content,
                        Long relatedId) {
-        Notification notification = new Notification();
-        notification.setReceiverId(receiverId);
-        notification.setType(type);
-        notification.setTitle(title);
-        notification.setContent(content);
-        notification.setRelatedType(type.getRelatedType());
-        notification.setRelatedId(relatedId);
-        notification.setCreatedAt(LocalDateTime.now());
-        if (notificationMapper.insert(notification) != 1) {
-            throw new BusinessException(ErrorCode.COMMON_999_INTERNAL_ERROR, "Failed to create notification");
-        }
+        events.publishEvent(new NotificationRequested(receiverId, type.name(), title, content,
+                RelatedType.valueOf(type.getRelatedType().name()), relatedId));
     }
 
     @Override
@@ -63,7 +60,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public NotificationView markRead(Long userId, Long notificationId) {
-        notificationMapper.update(null, Wrappers.<Notification>lambdaUpdate()
+        int updated = notificationMapper.update(null, Wrappers.<Notification>lambdaUpdate()
                 .eq(Notification::getId, notificationId).eq(Notification::getReceiverId, userId)
                 .isNull(Notification::getReadAt).set(Notification::getReadAt, LocalDateTime.now()));
         Notification notification = notificationMapper.selectOne(Wrappers.<Notification>lambdaQuery()
@@ -71,7 +68,11 @@ public class NotificationServiceImpl implements NotificationService {
         if (notification == null) {
             throw new BusinessException(ErrorCode.NOTICE_001_NOT_FOUND);
         }
-        return NotificationView.from(notification);
+        NotificationView view = NotificationView.from(notification);
+        if (updated == 1) {
+            events.publishEvent(new NotificationChanged(userId, "notification.read", view));
+        }
+        return view;
     }
 
     @Override
@@ -79,6 +80,10 @@ public class NotificationServiceImpl implements NotificationService {
         int updated = notificationMapper.update(null, Wrappers.<Notification>lambdaUpdate()
                 .eq(Notification::getReceiverId, userId).isNull(Notification::getReadAt)
                 .set(Notification::getReadAt, LocalDateTime.now()));
-        return new ReadAllNotificationsView(updated);
+        ReadAllNotificationsView result = new ReadAllNotificationsView(updated);
+        if (updated > 0) {
+            events.publishEvent(new NotificationChanged(userId, "notification.read-all", result));
+        }
+        return result;
     }
 }

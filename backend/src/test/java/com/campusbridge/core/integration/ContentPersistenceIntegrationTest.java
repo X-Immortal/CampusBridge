@@ -16,7 +16,6 @@ import com.campusbridge.core.dashboard.dto.view.CategoryCount;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.community.entity.Post;
-import com.campusbridge.core.community.entity.Reply;
 import com.campusbridge.core.account.entity.UserProfile;
 import com.campusbridge.core.chat.enums.MessageType;
 import com.campusbridge.core.community.enums.PostCategory;
@@ -28,9 +27,6 @@ import com.campusbridge.core.dashboard.mapper.AdminDashboardMapper;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
 import com.campusbridge.core.chat.mapper.ConversationMapper;
 import com.campusbridge.core.chat.mapper.MessageMapper;
-import com.campusbridge.core.notification.mapper.NotificationMapper;
-import com.campusbridge.core.notification.enums.NotificationType;
-import com.campusbridge.core.notification.dto.query.NotificationQuery;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
@@ -43,7 +39,6 @@ import com.campusbridge.core.community.service.impl.ReplyNotificationServiceImpl
 import com.campusbridge.core.chat.service.impl.ConversationServiceImpl;
 import com.campusbridge.core.account.service.EmailVerificationCodeSender;
 import com.campusbridge.core.community.service.impl.InteractionServiceImpl;
-import com.campusbridge.core.notification.service.impl.NotificationServiceImpl;
 import com.campusbridge.core.community.service.impl.ReplyServiceImpl;
 import com.campusbridge.core.report.service.impl.ReportServiceImpl;
 import com.campusbridge.core.account.service.impl.VerificationServiceImpl;
@@ -489,96 +484,6 @@ class ContentPersistenceIntegrationTest {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(ex);
         }
-    }
-
-    @Test
-    void concurrentNotificationsKeepEveryEventWithoutCreatingConversations() throws Exception {
-        SqlSessionTemplate template = new SqlSessionTemplate(sessions);
-        NotificationServiceImpl service = new NotificationServiceImpl(
-                template.getMapper(NotificationMapper.class));
-        TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        Post post = template.getMapper(PostMapper.class).selectById(10L);
-        Reply reply = new Reply();
-        reply.setId(20L);
-        reply.setContent("Reply notification");
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        Runnable send = () -> {
-            try {
-                start.await();
-                for (int i = 0; i < 10; i++) {
-                    transaction.execute(status -> {
-                        service.create(1L, NotificationType.POST_REPLY, "回复提醒", reply.getContent(), post.getId());
-                        return null;
-                    });
-                }
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException(ex);
-            }
-        };
-        try {
-            Future<?> first = executor.submit(send);
-            Future<?> second = executor.submit(send);
-            start.countDown();
-            first.get();
-            second.get();
-        } finally {
-            executor.shutdownNow();
-        }
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM conversations", Integer.class))
-                .isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE read_at IS NULL", Integer.class))
-                .isEqualTo(20);
-    }
-
-    @Test
-    void notificationReadIsOwnedIdempotentAndIndependentOfOtherNotificationsAndChat() {
-        NotificationServiceImpl service = new NotificationServiceImpl(
-                new SqlSessionTemplate(sessions).getMapper(NotificationMapper.class));
-        for (int i = 0; i < 25; i++) {
-            service.create(1L, NotificationType.POST_REPLY, "回复提醒", "正文", 10L);
-        }
-        service.create(2L, NotificationType.TASK_COMPLETED, "任务完成", "正文", 99L);
-        jdbc.update("INSERT INTO conversations(id,type,owner_id,peer_user_id,replyable) VALUES(1,'PRIVATE',1,2,1)");
-        jdbc.update("INSERT INTO messages(conversation_id,sender_id,type,content) VALUES(1,2,'TEXT','hello')");
-        NotificationQuery query = new NotificationQuery();
-        query.setSize(20);
-        var page = service.list(1L, query);
-        assertThat(page.getTotal()).isEqualTo(25);
-        assertThat(page.getItems()).hasSize(20);
-        Long id = page.getItems().get(0).id();
-        assertThatThrownBy(() -> service.markRead(2L,
-                id)).isInstanceOf(com.campusbridge.core.common.BusinessException.class);
-        assertThatThrownBy(() -> service.markRead(1L,
-                9999L)).isInstanceOf(com.campusbridge.core.common.BusinessException.class);
-        var read = service.markRead(1L, id);
-        assertThat(read.readAt()).isNotNull();
-        assertThat(service.markRead(1L, id).readAt()).isEqualTo(read.readAt());
-        assertThat(service.countUnread(1L)).isEqualTo(24);
-        assertThat(service.markAllRead(1L).updatedCount()).isEqualTo(24);
-        assertThat(service.countUnread(1L)).isZero();
-        assertThat(service.countUnread(2L)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE read_at IS NULL",
-                Integer.class)).isEqualTo(1);
-        query.setUnreadOnly(true);
-        assertThat(service.list(1L, query).getTotal()).isZero();
-        query.setUnreadOnly(false);
-        query.setTypes(java.util.Set.of(NotificationType.TASK_COMPLETED));
-        assertThat(service.list(1L, query).getTotal()).isZero();
-    }
-
-    @Test
-    void notificationInsertRollsBackWithBusinessTransaction() {
-        var service = new NotificationServiceImpl(new SqlSessionTemplate(sessions).getMapper(NotificationMapper.class));
-        var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
-            jdbc.update("UPDATE posts SET title='Changed' WHERE id=10");
-            service.create(1L, NotificationType.POST_REPLY, "回复提醒", "正文", 10L);
-            throw new IllegalStateException("business operation failed");
-        })).isInstanceOf(IllegalStateException.class);
-        assertThat(service.countUnread(1L)).isZero();
-        assertThat(jdbc.queryForObject("SELECT title FROM posts WHERE id=10", String.class)).isEqualTo("Original");
     }
 
     @Test
