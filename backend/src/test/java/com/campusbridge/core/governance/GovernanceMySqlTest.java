@@ -22,6 +22,7 @@ import com.campusbridge.core.governance.service.ReportDecisionService;
 import com.campusbridge.core.governance.service.ReviewTicketService;
 import com.campusbridge.core.integration.AuthenticatedSessionFixture;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -46,9 +47,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static org.awaitility.Awaitility.await;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -114,6 +117,11 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
         assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).getTotal()).isOne();
         assertThat(reports.visibleDecision(first, reporter).getId()).isEqualTo(decision);
         assertThatThrownBy(() -> reports.visibleDecision(first, secondReporter)).isInstanceOf(BusinessException.class);
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            var recipients = db.queryForList("SELECT receiver_id FROM notifications WHERE type='REPORT_RESOLVED'"
+                    + " AND related_type='REPORT' AND related_id IN (?,?)", Long.class, first, second);
+            assertThat(recipients).containsExactlyInAnyOrder(reporter, secondReporter, owner);
+        });
         String url = "/api/v1/admin/reports/" + first + "/images/";
         mvc.perform(get(url + image).header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isOk()).andExpect(content().bytes(png));
@@ -124,8 +132,16 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
+    void reportDescriptionMustBeProvided() throws Exception {
+        mvc.perform(post("/api/v1/reports").header("Authorization", bearer(reporter, UserRole.USER))
+                        .contentType("application/json")
+                        .content("{\"targetType\":\"USER\",\"targetId\":" + owner + ",\"reason\":\"资料疑问\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void dismissingAReportDoesNotPunishTheOwner() {
-        var body = new CreateReport(ReportTarget.USER, owner, "资料疑问", null);
+        var body = new CreateReport(ReportTarget.USER, owner, "资料疑问", "请核对资料");
         long id = reports.submit(reporter, body).id();
         var result = reports.resolve(id, admin, new ResolveReports(DecisionAction.DISMISSED, null, false, null));
         assertThat(result.getCreditDeducted()).isZero();
