@@ -4,14 +4,18 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.review.dto.view.PublicReviewView;
 import com.campusbridge.core.review.dto.view.ReviewFulfillment;
-import com.campusbridge.core.review.dto.view.ReviewSummary;
+import com.campusbridge.core.review.dto.view.PublicReputation;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.campusbridge.core.review.entity.Review;
 import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
+import org.apache.ibatis.annotations.MapKey;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Mapper
 public interface ReviewMapper extends BaseMapper<Review> {
@@ -48,19 +52,6 @@ public interface ReviewMapper extends BaseMapper<Review> {
             """)
     Page<PublicReviewView> publicReviews(Page<PublicReviewView> page, long userId);
 
-    @Select("""
-            SELECT r.average_rating, f.requester_completed_count,r.requester_positive_rate,
-                   f.provider_completed_count,r.provider_positive_rate FROM
-              (SELECT COALESCE(AVG(rating),0) AS average_rating,
-                      COALESCE(AVG(CASE WHEN reviewee_role='REQUESTER' THEN rating>=4 END),0)
-                        AS requester_positive_rate,
-                      COALESCE(AVG(CASE WHEN reviewee_role='PROVIDER' THEN rating>=4 END),0) AS provider_positive_rate
-               FROM reviews WHERE reviewee_id=#{userId}) r
-              CROSS JOIN
-              (SELECT COUNT(CASE WHEN requester_id=#{userId} THEN 1 END) AS requester_completed_count,
-                      COUNT(CASE WHEN provider_id=#{userId} THEN 1 END) AS provider_completed_count
-               FROM task_fulfillments WHERE (requester_id=#{userId} OR provider_id=#{userId})
-                 AND status IN ('COMPLETED','DISPUTE_COMPLETED')) f
-            """)
-    ReviewSummary publicSummary(long userId);
+    @MapKey("userId")
+    Map<Long, PublicReputation> publicReputations(@Param("userIds") Set<Long> userIds);
 }

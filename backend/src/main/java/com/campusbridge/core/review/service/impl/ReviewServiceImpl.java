@@ -10,6 +10,7 @@ import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.credit.enums.CreditEvent;
 import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.review.dto.request.CreateReviewRequest;
+import com.campusbridge.core.review.dto.view.PublicReputation;
 import com.campusbridge.core.review.dto.view.PublicReviewView;
 import com.campusbridge.core.review.dto.view.ReviewSummary;
 import com.campusbridge.core.review.entity.Review;
@@ -19,6 +20,8 @@ import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -114,6 +117,13 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional(readOnly = true)
     public ReviewSummary publicSummary(long userId) {
-        return reviews.publicSummary(userId);
+        PublicReputation reputation = publicReputations(Set.of(userId)).get(userId);
+        return reputation == null ? new ReviewSummary(0, 0, 0, 0, 0) : reputation.reviewSummary();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, PublicReputation> publicReputations(Set<Long> userIds) {
+        return userIds.isEmpty() ? Map.of() : reviews.publicReputations(userIds);
     }
 }

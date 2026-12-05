@@ -1,10 +1,13 @@
 package com.campusbridge.core.review;
 
 import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.credit.enums.CreditLevel;
 import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.review.dto.request.CreateReviewRequest;
+import com.campusbridge.core.review.dto.view.ReviewSummary;
 import com.campusbridge.core.review.enums.RevieweeRole;
 import com.campusbridge.core.review.service.ReviewService;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,6 +82,11 @@ class FulfillmentReviewMySqlTest {
         assertThat(credits.profile(provider).score()).isEqualTo(73);
         reviews.createReview(provider, task, new CreateReviewRequest(requester, 2, "未按约出现"));
         assertThat(credits.profile(requester).score()).isEqualTo(66);
+        var profiles = reviews.publicReputations(Set.of(provider, requester));
+        assertThat(profiles.get(requester).verified()).isTrue();
+        assertThat(profiles.get(provider).verified()).isFalse();
+        assertThat(profiles.get(provider).creditScore()).isEqualTo(73);
+        assertThat(profiles.get(provider).creditLevel()).isEqualTo(CreditLevel.GOOD);
         var providerSummary = reviews.publicSummary(provider);
         assertThat(providerSummary.averageRating()).isEqualTo(5);
         assertThat(providerSummary.providerPositiveRate()).isOne();
@@ -96,6 +104,42 @@ class FulfillmentReviewMySqlTest {
             assertThat(row.revieweeRole()).isEqualTo(RevieweeRole.PROVIDER);
         });
         assertThatThrownBy(() -> reviews.createReview(requester, task, request)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void batchCountsSeparateRolesAndIncludesUsersWithoutReviews() {
+        long unrated = user("尚无评价");
+        reviews.createReview(provider, task, new CreateReviewRequest(requester, 5, "配合及时"));
+        complete(provider, requester, 2);
+        complete(provider, requester, 4);
+        complete(unrated, requester, null);
+
+        var profiles = reviews.publicReputations(Set.of(provider, requester, unrated, -1L));
+        assertThat(profiles).containsOnlyKeys(requester, provider, unrated);
+        var summary = profiles.get(requester).reviewSummary();
+        assertThat(summary.averageRating()).isCloseTo(11.0 / 3, org.assertj.core.data.Offset.offset(0.0001));
+        assertThat(summary.requesterPositiveRate()).isOne();
+        assertThat(summary.providerPositiveRate()).isEqualTo(0.5);
+        assertThat(summary.requesterCompletedCount()).isOne();
+        assertThat(summary.providerCompletedCount()).isEqualTo(3);
+        assertThat(reviews.publicSummary(requester)).isEqualTo(summary);
+        assertThat(profiles.get(provider).reviewSummary()).isEqualTo(new ReviewSummary(0, 2, 0, 1, 0));
+        assertThat(profiles.get(unrated).reviewSummary()).isEqualTo(new ReviewSummary(0, 1, 0, 0, 0));
+        assertThat(reviews.publicReputations(Set.of())).isEmpty();
+    }
+
+    private void complete(long publisher, long worker, Integer rating) {
+        String title = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO tasks(requester_id,title,status) VALUES(?,?,'COMPLETED')", publisher, title);
+        long id = jdbc.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
+        jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status) VALUES(?,?,?,'COMPLETED')",
+                id, publisher, worker);
+        if (rating != null) {
+            var request = new CreateReviewRequest(worker, rating, "履约记录");
+            request.setFulfillmentId(jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=?",
+                    Long.class, id));
+            reviews.createReview(publisher, id, request);
+        }
     }
 
     private long image(String purpose) {
