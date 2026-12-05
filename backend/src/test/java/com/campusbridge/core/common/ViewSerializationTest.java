@@ -78,7 +78,7 @@ class ViewSerializationTest {
                         "deadline", "rewardType",
                         "rewardDescription", "rewardAmount", "completionStandard", "requiresProof",
                         "sourceTaskId", "currentFulfillmentId", "routeHint",
-                        "status", "createdAt", "updatedAt")),
+                        "requesterReputation", "providerReputation", "status", "createdAt", "updatedAt")),
                 Arguments.of(new PostView(), List.of(
                         "id", "authorId", "authorName", "category", "title", "content", "status", "replyCount",
                         "likeCount", "markCount", "acceptedReplyId", "createdAt", "updatedAt")),

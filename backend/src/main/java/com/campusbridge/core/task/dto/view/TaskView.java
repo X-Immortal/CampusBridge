@@ -5,6 +5,7 @@ import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.review.dto.view.PublicReputation;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -18,6 +19,8 @@ public class TaskView {
     private Long providerId;
     private Long currentFulfillmentId;
     private Long sourceTaskId;
+    private PublicReputation requesterReputation;
+    private PublicReputation providerReputation;
     private String requesterName;
     private String providerName;
     private TaskCategory category;

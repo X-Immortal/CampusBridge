@@ -8,6 +8,7 @@ import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
+import com.campusbridge.core.task.service.TaskReputations;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +20,7 @@ public class HomeService {
     private final PostMapper postMapper;
     private final TaskMapper taskMapper;
     private final RecommendationService recommendationService;
+    private final TaskReputations reputations;
 
     public HomeRecommendationsView getRecommendations(Long userId) {
         List<PostView> posts;
@@ -32,6 +34,7 @@ public class HomeService {
             tasks = taskMapper.selectRecommendedTasks(TaskStatus.OPEN, 6);
         }
 
+        reputations.attach(tasks);
         return new HomeRecommendationsView(
                 posts.stream().map(this::toPublicPost).toList(),
                 tasks.stream().map(this::toPublicTask).toList());
@@ -46,6 +49,7 @@ public class HomeService {
     private HomeTaskView toPublicTask(TaskView task) {
         return new HomeTaskView(task.getId(), task.getRequesterId(), task.getCategory(),
                 task.getTitle(), task.getDescription(), task.getCampus(), task.getLocation(),
-                task.getDeliveryLocation(), task.getDeadline(), task.getRewardType(), task.getRewardDescription());
+                task.getDeliveryLocation(), task.getDeadline(), task.getRewardType(), task.getRewardDescription(),
+                task.getRewardAmount(), task.getMatchingMode(), task.getRequesterReputation());
     }
 }

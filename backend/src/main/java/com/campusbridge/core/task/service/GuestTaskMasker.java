@@ -21,6 +21,7 @@ public final class GuestTaskMasker {
             return task;
         }
         task.setProviderId(null);
+        task.setProviderReputation(null);
         task.setProviderName(null);
         task.setRouteHint(null);
         return task;

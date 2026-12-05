@@ -30,6 +30,9 @@ class HomeControllerTest {
     private TaskMapper taskMapper;
 
     @Mock
+    private com.campusbridge.core.task.service.TaskReputations reputations;
+
+    @Mock
     private RecommendationService recommendationService;
 
     @Test
@@ -51,7 +54,7 @@ class HomeControllerTest {
         when(taskMapper.selectRecommendedTasks(TaskStatus.OPEN, 6)).thenReturn(List.of(task));
 
         ApiResponse<HomeRecommendationsView> result = new HomeController(new HomeService(postMapper, taskMapper,
-                recommendationService)).getRecommendations(null);
+                recommendationService, reputations)).getRecommendations(null);
         HomeRecommendationsView data = result.getData();
         var json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().valueToTree(data);
         assertThat(json.at("/hotPosts/0/authorName").asText()).isEqualTo("同学甲");

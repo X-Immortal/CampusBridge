@@ -27,8 +27,8 @@
             <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         ), ratings AS (
             SELECT r.reviewee_id, AVG(r.rating) AS average_rating,
-                   AVG(CASE WHEN r.reviewee_role = 'REQUESTER' THEN r.rating >= 4 END) AS requester_positive_rate,
-                   AVG(CASE WHEN r.reviewee_role = 'PROVIDER' THEN r.rating >= 4 END) AS provider_positive_rate
+                   AVG(CASE WHEN r.reviewee_role = 'REQUESTER' THEN CASE WHEN r.rating >= 4 THEN 1 ELSE 0 END END) AS requester_positive_rate,
+                   AVG(CASE WHEN r.reviewee_role = 'PROVIDER' THEN CASE WHEN r.rating >= 4 THEN 1 ELSE 0 END END) AS provider_positive_rate
               FROM reviews r JOIN selected u ON u.user_id = r.reviewee_id
              GROUP BY r.reviewee_id
         ), requested AS (

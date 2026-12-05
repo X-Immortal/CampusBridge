@@ -20,6 +20,7 @@ import com.campusbridge.core.task.mapper.TaskMapper;
 import com.campusbridge.core.task.mapper.TaskWorkflowMapper;
 import com.campusbridge.core.task.service.TaskApplicationService;
 import com.campusbridge.core.task.service.TaskWorkflow;
+import com.campusbridge.core.task.service.TaskReputations;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     private final TaskApplicationMapper applications;
     private final TaskFulfillmentMapper fulfillments;
     private final TaskMapper tasks;
+    private final TaskReputations reputations;
 
     @Override
     public TaskFulfillment acceptDirect(long user, long id) {
@@ -106,9 +108,13 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
 
     @Override
     public List<MyTaskApplicationView> listMyApplications(Long user) {
-        return applications.selectByApplicantId(user).stream().map(application -> new MyTaskApplicationView(application,
-                tasks.selectVisibleDetail(application.getTaskId(), user))).filter(view -> view.getTask() != null)
+        var list = applications.selectByApplicantId(user).stream()
+                .map(application -> new MyTaskApplicationView(application,
+                        tasks.selectVisibleDetail(application.getTaskId(), user)))
+                .filter(view -> view.getTask() != null)
                 .toList();
+        reputations.attach(list.stream().map(MyTaskApplicationView::getTask).toList());
+        return list;
     }
 
     @Override
@@ -118,7 +124,9 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
         TaskWorkflow.owner(owner, task.getRequesterId());
-        return queries.candidates(taskId);
+        var candidates = queries.candidates(taskId);
+        reputations.attachCandidates(candidates);
+        return candidates;
     }
 
     private TaskApplication application(long id) {

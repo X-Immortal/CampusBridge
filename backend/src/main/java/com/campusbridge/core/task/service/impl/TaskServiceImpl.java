@@ -25,6 +25,7 @@ import com.campusbridge.core.task.mapper.TaskHistoryMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.task.service.TaskWorkflow;
+import com.campusbridge.core.task.service.TaskReputations;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
+    private final TaskReputations reputations;
     private final TaskMapper tasks;
     private final TaskHistoryMapper histories;
     private final TaskWorkflow workflow;
@@ -53,6 +55,7 @@ public class TaskServiceImpl implements TaskService {
         TaskWorkflow.validate(page > 0 && size > 0 && size <= 100, "分页参数无效");
         query.setIncludePrivate(false);
         var rows = tasks.selectWithFilters(new Page<>(page, size), query);
+        reputations.attach(rows.getRecords());
         return new TaskPageView(rows.getRecords(), rows.getTotal(), page, size);
     }
 
@@ -62,6 +65,7 @@ public class TaskServiceImpl implements TaskService {
         if (view == null) {
             throw new BusinessException(ErrorCode.TASK_001_NOT_FOUND);
         }
+        reputations.attach(List.of(view));
         return view;
     }
 
