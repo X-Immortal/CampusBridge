@@ -52,6 +52,7 @@ services:
       MYSQL_USERNAME: campusbridge
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 中填写 MYSQL_PASSWORD}
       SPRING_DATA_REDIS_HOST: redis
+      CAMPUSBRIDGE_IDENTITY_SECRET: ${CAMPUSBRIDGE_IDENTITY_SECRET:-campusbridge-demo-identity-key-for-fixtures-only}
       FILE_STORAGE_ROOT: /app/uploads
       FORWARD_HEADERS_STRATEGY: framework
       JWT_SECRET: ${JWT_SECRET:?请在 .env 中填写至少 32 字节的 JWT_SECRET}
@@ -64,6 +65,7 @@ services:
       VERIFICATION_EMAIL_CODE_SECRET: ${VERIFICATION_EMAIL_CODE_SECRET:-${JWT_SECRET}}
     volumes:
       - uploads:/app/uploads
+      - ../demo-files:/app/uploads/demo:ro
     depends_on:
       redis:
         condition: service_healthy
