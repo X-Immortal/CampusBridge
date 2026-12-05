@@ -14,6 +14,7 @@
 
 | 目录或文件 | 用途 |
 | --- | --- |
+| [1.0 架构图册](core/architecture-diagrams.md) | 核心数据总 ER 图、治理与事件订阅、登录会话、私聊与文件生命周期 |
 | [reviews/](reviews/README.md) | 工程评审、实现差距及验证记录，按任务查阅 |
 | [coursework/](coursework/README.md) | 2.0 设计、M1～M4 阶段交付、协作与答辩材料 |
 | [archive/](archive/README.md) | 原 P0～P4 课程材料及完整性清单，只供历史追溯 |

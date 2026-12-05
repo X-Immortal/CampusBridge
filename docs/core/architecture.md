@@ -109,6 +109,8 @@ flowchart TB
 2. **主事务提交后旁路衍生动作**（站内通知写入与 SSE 推送、私聊 WebSocket 新消息与已读回执推送、旧文件异步删除）：通过 `@TransactionalEventListener(phase = AFTER_COMMIT)` 搭配有界 `@Async` 执行器执行。主事务回滚时事件自动作废，旁路异常不破坏已提交的业务结果。
 3. **会话撤销与同步断连**：Redis 会话撤销完成后（或账号禁用、改密踢出、忘密重置对应的数据库事务提交后），`SessionRevoked` 监听器在当前请求流程内**同步关闭**本机内存连接表中关联该会话的 SSE 与 WebSocket 连接（不持有数据库行锁；关闭前先从推送与信令路由中移除该连接，单连接关闭异常记录日志并继续处理其余连接）。接口返回时，该会话的旧连接均已失去实时收发资格。
 
+[查看送审、通知与会话撤销的订阅时序](architecture-diagrams.md#事件订阅与事务边界)。
+
 ## 4. 核心业务与模块解耦设计
 
 ### 4.1 支付托管策略模式（`payment`）
@@ -139,16 +141,7 @@ flowchart TB
 
 **两种接单方式如何汇入同一次履约流程。** 抢单和选人都须在任务锁内复核招募状态与截止时间。只有确定接单者才创建履约，申请与履约分别留档。
 
-```mermaid
-flowchart TB
-    Direct[先到先得] --> Claim[已实名用户抢单]
-    Apply[申请挑人] --> Pending[已实名用户提交申请]
-    Pending --> Select[发布者选定待处理申请]
-    Claim --> Lock{锁定任务并复核}
-    Select --> Lock
-    Lock -->|已到期或已被接单| Deny[拒绝本次抢单或选人]
-    Lock -->|未到期且仍在招募| Create["创建履约，任务进入执行<br/>选人时同步更新入选及其余待处理申请"]
-```
+[查看抢单与选人的流程图](architecture-diagrams.md#抢单与选人)。
 
 ### 4.3 内容检查与内容治理双通道解耦（`common.contentcheck` + `governance`）
 
@@ -173,6 +166,8 @@ flowchart TB
     Decision --> Act[处分目标并统一扣分]
 ```
 
+[查看治理 SPI 的接口与实现关系](architecture-diagrams.md#治理-spi-与业务模块)。
+
 ### 4.4 信用与评价解耦（`credit` + `review`）
 
 - `credit` 为纯单向记账底座，不反向读取任务、帖子或评价表。对外暴露按事件类型或显式分值的记账方法，接收操作者、关联对方与来源对象，按 `[0, 100]` 夹逼分数并计算五档位（`EXCELLENT` / `GREAT` / `GOOD` / `FAIR` / `POOR`）。对同一对用户的正向加分按“每日履约完成加分至多 1 次 + 每日好评加分至多 1 次”分别执行防刷频控。
@@ -184,21 +179,7 @@ flowchart TB
 - **HTTP 写库 + WebSocket 实时推送**：所有消息发送（含图片上传）、标记已读与历史分页统一走 HTTP REST 接口，直接复用 Spring Security 鉴权、拉黑拦截、本地文件事务清理与公共错误契约。登录用户先调用认证 HTTP 接口换取短效一次性 Redis WS Ticket 建连；主事务提交后，异步向接收方在线 `WebSocketSession` 集合推送新消息与已读回执，同时支持不落库的在线状态判断与正在输入（typing）瞬态信令转发。断线重连后通过 HTTP 游标增量补拉对齐。
 - **站内通知与 SSE**：业务提交后发布 `NotificationRequested`，由 `notification` 异步独立事务写入 `notifications`，入库及已读变更随后推送至该用户关联登录会话的 `SseEmitter`（配单连接有界队列与 20 秒心跳）。登录会话退出、改密踢出、忘密重置或账号禁用时发布 `SessionRevoked`，`notification` 与 `chat` 在当前请求流程内同步关闭对应会话的 SSE 与 WebSocket 连接。
 
-```mermaid
-sequenceDiagram
-    participant Client as 客户端
-    participant Chat as 私聊
-    participant Notice as 站内通知
-    participant Account as 账号
-    Client->>Chat: 凭一次性票据建立 WebSocket
-    Client->>Notice: 建立通知 SSE
-    Chat-->>Client: WebSocket：新消息或已读回执
-    Notice-->>Client: SSE：新通知或已读变更
-    Client->>Account: 退出当前登录会话
-    Account->>Chat: 按 sid 关闭 WebSocket
-    Account->>Notice: 按 sid 关闭 SSE
-    Account-->>Client: 返回退出结果
-```
+[查看实时通道建连、消息送达与断线补拉时序](architecture-diagrams.md#实时通道与私聊重连)。
 
 ### 4.6 列表与公开主页查询边界（`task` + `discovery` + `review`）
 
@@ -207,63 +188,7 @@ sequenceDiagram
 
 ## 5. 关键数据关系
 
-**账号、积分与信用。** 注册建立公开资料、积分账户和信用档案。签到与托管改变积分余额；履约表现与评价改变信用分。下图表示业务归属，各表以用户编号关联。
-
-```mermaid
-erDiagram
-    direction LR
-    users ||--|| user_profiles : "公开资料"
-    users ||--o{ campus_verifications : "实名申请"
-    users ||--|| point_accounts : "积分账户"
-    point_accounts ||--o{ point_check_ins : "每日签到"
-    point_accounts ||--o{ point_transactions : "积分流水"
-    users ||--|| user_credits : "信用档案"
-    user_credits ||--o{ credit_records : "信用流水"
-```
-
-**任务与单次履约。** 支付单随任务保留，凭证、争议与互评则随每次履约分别留存。历史中的招募事件只关联任务，履约事件同时关联当次履约。
-
-```mermaid
-erDiagram
-    direction LR
-    users ||--o{ tasks : "发布"
-    tasks ||--o| payment_orders : "积分托管"
-    tasks ||--o{ task_applications : "申请"
-    tasks ||--o{ task_fulfillments : "历次履约"
-    tasks ||--o{ task_histories : "任务事件"
-    task_fulfillments o|--o{ task_histories : "履约事件"
-    task_fulfillments ||--o{ completion_proofs : "历次交付"
-    task_fulfillments ||--o| task_disputes : "争议"
-    task_fulfillments ||--o{ reviews : "双方互评"
-```
-
-**社区与治理证据。** 待审工单标识送审对象和作者。举报另存证据快照，尚待处理时没有裁决，多条举报可共用一次结案决定。图中的帖子送审和举报关系通过对象类型与编号关联。
-
-```mermaid
-erDiagram
-    direction LR
-    users ||--o{ posts : "发帖"
-    posts ||--o{ replies : "回复"
-    posts ||--o{ post_files : "帖子配图"
-    files ||--o{ post_files : "文件引用"
-    posts o|--o{ content_review_tickets : "帖子送审"
-    posts o|--o{ reports : "举报帖子"
-    moderation_decisions o|--o{ reports : "合并结案"
-```
-
-**私聊、通知与文件。** 每个双人会话各为双方保留一条已读水位。图片消息引用受控文件，站内通知按接收人保存。
-
-```mermaid
-erDiagram
-    direction LR
-    users ||--o{ conversation_participants : "本人水位"
-    conversations ||--|{ conversation_participants : "双方水位"
-    conversations ||--o{ messages : "会话消息"
-    files o|--o{ messages : "图片消息引用"
-    users ||--o{ files : "上传"
-    users ||--o{ notifications : "接收"
-    users ||--o{ user_blocks : "发起拉黑"
-```
+[查看核心数据总 ER 图](architecture-diagrams.md#核心数据总-er-图)，按业务关系查阅账号、任务与单次履约、社区与治理、私聊及文件的关联。
 
 关键数据库约束与物理不变量：
 
@@ -345,8 +270,12 @@ Spring `@Scheduled` 仅作为触发器调用 `task` 超时服务，不直接操�
 - **登录双限流**：来源 IP 60 秒固定窗口限流（120 次）在 MVC 拦截器层执行；账号维度的 10 分钟 5 次失败触发 60 秒冷却由账号认证服务借助 Redis Lua 脚本执行。
 - **验证码与发信抽象**：注册、忘记密码、换绑邮箱三类验证码按用途前缀隔离存放在 Redis（10 分钟过期、单次消费、60 秒冷却、单邮箱与单 IP 每日上限）。`EmailSender` 抽象屏蔽底层渠道差异：生产默认对接 HTTP 邮件 API（`RestClient`），配置支持切换 SMTP，自动化测试与本地调试使用日志输出实现。
 
+[查看登录、续期和会话撤销范围](architecture-diagrams.md#登录会话与凭据轮换)。
+
 ### 8.2 WebSocket、SSE 与本地文件生命周期
 
 - **WebSocket（私聊实时通道）**：客户端凭有效访问令牌向 `POST /api/v1/chat/ws-ticket` 申请短效一次性票据（存 Redis，单次消费即删），携带票据建立 `/ws/chat` 连接。单实例内存维护 `userId -> Set<SessionWrapper>`（记录 `sid` 与会话连接），支持多标签页与 `SessionRevoked` 按 `sid` 同步精准断连。主事务提交后仅推送新消息与已读回执；在线状态查询内存表，typing 瞬态信令经服务端鉴权转发不落库。
 - **SSE（站内通知实时通道）**：客户端建立 `/api/v1/notifications/stream` 连接，登记 `userId` 与 `sid`，使用 `SseEmitter` 配合单连接有界异步发送队列与 20 秒定时心跳。`NotificationRequested` 提交后异步入库并同步推向在线接收人；收到 `SessionRevoked` 时在当前请求流程内同步关闭对应连接。
 - **本地文件事务协调**：文件服务按业务用途与日期生成服务端相对路径并校验真实图像内容。单张失败或外层数据库事务回滚时，通过 Spring 事务同步回调立即删除本次新增的磁盘文件。头像替换等旧文件引用解除后，在事务提交后由有界异步执行器删除旧元数据与磁盘内容；每日定时任务扫描清理超过 24 小时无业务引用的孤立元数据及磁盘残留文件。
+
+[查看文件写入、回滚与清理流程](architecture-diagrams.md#本地文件与业务事务)。
