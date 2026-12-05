@@ -21,8 +21,15 @@ import com.campusbridge.core.governance.mapper.ReviewTicketMapper;
 import com.campusbridge.core.governance.service.ReportDecisionService;
 import com.campusbridge.core.governance.service.ReviewTicketService;
 import com.campusbridge.core.integration.AuthenticatedSessionFixture;
+import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
+import com.campusbridge.core.task.enums.RewardType;
+import com.campusbridge.core.task.enums.TaskCategory;
+import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.task.service.TaskService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +60,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -62,6 +70,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class GovernanceMySqlTest extends AuthenticatedSessionFixture {
     @TempDir static Path uploads;
     @Autowired private ReportDecisionService reports;
+    @Autowired private TaskService tasks;
+    @Autowired private ObjectMapper json;
     @Autowired private ReviewTicketService tickets;
     @Autowired private ApplicationEventPublisher events;
     @Autowired private ReviewTicketMapper ticketRows;
@@ -116,6 +126,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
                 Integer.class, owner, decision)).isOne();
         assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).getTotal()).isOne();
         assertThat(reports.visibleDecision(first, reporter).getId()).isEqualTo(decision);
+        assertThat(reports.decision(decision).getAccountDisabled()).isFalse();
+        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         assertThatThrownBy(() -> reports.visibleDecision(first, secondReporter)).isInstanceOf(BusinessException.class);
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             var recipients = db.queryForList("SELECT receiver_id FROM notifications WHERE type='REPORT_RESOLVED'"
@@ -129,6 +141,116 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
                 .andExpect(status().isForbidden());
         mvc.perform(get(url + (image + 1)).header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void messageReportPersistsAnImmutableConversationSnapshot() throws Exception {
+        db.update("INSERT INTO conversations(user_a_id,user_b_id) VALUES(?,?)", owner, reporter);
+        long conversation = db.queryForObject(
+                "SELECT id FROM conversations WHERE user_a_id=? AND user_b_id=?", Long.class, owner, reporter);
+        db.update("INSERT INTO conversation_participants(conversation_id,user_id) VALUES(?,?),(?,?)",
+                conversation, owner, conversation, reporter);
+        db.update("INSERT INTO messages(conversation_id,sender_id,content,created_at) VALUES"
+                + " (?,?,'前一条','2026-01-01 08:09:00'), (?,?,'原文','2026-01-01 08:10:00'),"
+                + " (?,?,'后一条','2026-01-01 08:11:00')",
+                conversation, reporter, conversation, owner, conversation, reporter);
+        long message = db.queryForObject(
+                "SELECT id FROM messages WHERE conversation_id=? AND content='原文'", Long.class, conversation);
+
+        var request = new CreateReport(ReportTarget.MESSAGE, message, "不当私聊", "核对上下文");
+        var response = mvc.perform(post("/api/v1/reports").header("Authorization", bearer(reporter, UserRole.USER))
+                        .contentType("application/json").content(json.writeValueAsString(request)))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        long report = json.readTree(response.getContentAsByteArray()).path("data").path("id").asLong();
+        assertThat(reports.get(report).getTargetOwnerId()).isEqualTo(owner);
+
+        db.update("UPDATE messages SET content='已编辑' WHERE id=?", message);
+        mvc.perform(get("/api/v1/admin/reports/" + report).header("Authorization", bearer(admin, UserRole.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.evidenceSnapshot.targetMessageId").value(message))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages.length()").value(3))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[0].content").value("前一条"))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].content").value("原文"))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].createdAt").value("2026-01-01T08:10:00"))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[2].content").value("后一条"));
+    }
+
+    @Test
+    void minorUserReportDeductsCreditAndLeavesAccountEnabled() {
+        long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "违规资料", "请核对")).id();
+        var result = reports.resolve(id, admin, new ResolveReports(DecisionAction.PUNISHED,
+                Severity.MINOR, false, "核实资料违规"));
+        assertThat(result.getAccountDisabled()).isFalse();
+        assertThat(result.getCreditDeducted()).isEqualTo(10);
+        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+    }
+
+    @Test
+    void taskReportRejectsDraftRejectedAndOwnTasks() {
+        for (String status : List.of("DRAFT", "REJECTED", "OPEN")) {
+            String title = UUID.randomUUID().toString();
+            db.update("INSERT INTO tasks(requester_id,title,status) VALUES(?,?,?)", owner, title, status);
+            long task = db.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
+            var request = new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对");
+            long actor = status.equals("REJECTED") ? admin : owner;
+            assertThatThrownBy(() -> reports.submit(actor, request)).isInstanceOfSatisfying(BusinessException.class,
+                    ex -> assertThat(ex.getErrorCode()).isEqualTo(
+                            status.equals("OPEN") ? ErrorCode.ACCESS_DENIED : ErrorCode.TASK_NOT_FOUND));
+        }
+    }
+
+    @Test
+    void taskReportClosesResubmittedReviewAndRefundsOriginalEscrow() throws Exception {
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
+        long avatar = tx.execute(s -> files.save(owner, FilePurpose.AVATAR,
+                new MockMultipartFile("file", "fixture.png", "image/png", png)).getId());
+        db.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
+                        + "student_number_hash,school,evidence_file_id,status) VALUES"
+                        + "(?,'fixture','fixture',SHA2(?,256),'测试学校',?,'VERIFIED')",
+                owner, "fixture-" + owner, avatar);
+        db.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,100)", owner);
+
+        var form = new UpdateTaskRequest();
+        form.category = TaskCategory.ERRAND;
+        form.title = "取物";
+        form.description = "领取寄存物";
+        form.campus = "测试校区";
+        form.location = "一号楼";
+        form.completionStandard = "送达";
+        form.deadline = LocalDateTime.now().plusDays(2);
+        form.requiresProof = false;
+        form.rewardType = RewardType.POINTS;
+        form.rewardAmount = 20;
+        long task = tasks.createTask(owner, form).getId();
+        long report = reports.submit(reporter, new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对")).id();
+
+        String privateText = "取物要签到后走侧门";
+        form.routeHint = privateText;
+        assertThat(tasks.updateTask(owner, task, form).getStatus()).isEqualTo(TaskStatus.PENDING_REVIEW);
+        long ticket = db.queryForObject(
+                "SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?", Long.class, task);
+        mvc.perform(get("/api/v1/admin/content-reviews/" + ticket)
+                        .header("Authorization", bearer(admin, UserRole.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.textSnapshot.routeHint").value(privateText));
+        mvc.perform(get("/api/v1/admin/content-reviews/" + ticket)
+                        .header("Authorization", bearer(reporter, UserRole.USER)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/tasks/" + task).header("Authorization", bearer(reporter, UserRole.USER)))
+                .andExpect(status().isNotFound());
+
+        String reason = "审核发现违规。".repeat(60);
+        reports.resolve(report, admin, new ResolveReports(DecisionAction.PUNISHED, Severity.MINOR, false, reason));
+        assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
+        assertThat(db.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
+                .isEqualTo("CANCELLED");
+        assertThat(db.queryForObject("SELECT status FROM payment_orders WHERE biz_type='TASK_ESCROW' AND biz_id=?",
+                String.class, task)).isEqualTo("REFUNDED");
+        assertThat(db.queryForMap("SELECT balance, frozen_balance FROM point_accounts WHERE user_id=?", owner))
+                .containsEntry("balance", 100).containsEntry("frozen_balance", 0);
+        assertThat(db.queryForObject("SELECT note FROM task_histories WHERE task_id=? AND event_type='REPORT_TAKEDOWN'",
+                String.class, task)).isEqualTo(reason);
     }
 
     @Test

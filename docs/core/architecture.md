@@ -146,11 +146,12 @@ flowchart TB
 ### 4.3 内容检查与内容治理双通道解耦（`common.contentcheck` + `governance`）
 
 - **轻量内容检查工具**：`common.contentcheck` 位于公共基础层，不持数据库表、不依赖业务实体。对外接收纯文本列表与检查模式（三档检测或即时拦截），内部封装 `sensitive-word`（关闭内置大词库，按绝对红线词、联系方式词与手机号、疑似待审词拆分自定义词库实例与白名单），全站所有公开文本区域（任务、帖子、回复、用户昵称与简介、评价评语）统一强制拦截绝对红线词与联系方式，输出 `PASS` / `REVIEW` / `REJECT` 及命中原因。业务模块自主决定送检字段与状态推进。
-- **事前人工审核工单**：业务模块提交命中 `REVIEW` 保存为 `PENDING_REVIEW` 时，同事务发布 `ContentReviewRequested` 事件，由 `governance` 同步写入 `content_review_tickets`（固化标题正文文本快照、图片 `file_id` 列表与命中词原因）。`governance` 通过 `ContentReviewHandler` SPI 接口按目标类型路由回调 `community` 或 `task` 完成审批公开（`approve`）或拒绝退单（`reject`，如 `task` 同步调用 `payment` 退款）；待审任务被发布者主动撤回时同步关闭工单。
+- **事前人工审核工单**：业务模块提交命中 `REVIEW` 保存为 `PENDING_REVIEW` 时，同事务发布 `ContentReviewRequested` 事件，由 `governance` 同步写入 `content_review_tickets`（固化标题正文文本快照、图片 `file_id` 列表与命中词原因）。`governance` 通过 `ContentReviewHandler` SPI 接口按目标类型路由回调 `community` 或 `task` 完成审批公开（`approve`）或拒绝退单（`reject`，如 `task` 同步调用 `payment` 退款）；任务审核文本包括私密路线提示，由管理端工单提供给审核员。发布者撤回或举报处置取消待审任务时，同事务关闭工单。
 - **事后全站举报与合并结案**：全站举报统一写入 `reports`。管理员按目标处置时，将指向同一目标的多条 `PENDING` 举报合并关联至同一条 `moderation_decisions`，杜绝重复处罚。`governance` 通过 `ReportTargetHandler` SPI 接口委托各业务模块（`community`、`task`、`chat`、`account`）完成：
   1. 举报前合法性校验、默认责任人确定及即时不可变证据快照提取（其中 `chat` 在举报私聊消息时一并截取目标消息前后 3～5 条同会话消息打包固化，不开全局查私聊库权限）；
-  2. 裁决处罚时同事务执行对应处分（帖子/回复设为 `HIDDEN`、招募中 `OPEN` 任务下架为 `CANCELLED` 并退款、账号禁用、私聊消息留档不删）。
-  - 事后举报不干涉 `IN_PROGRESS` / `PENDING_CONFIRMATION` 履约状态，也不参与资金结算。
+  2. 裁决处罚时同事务执行对应处分（帖子/回复设为 `HIDDEN`、招募中或待审任务转为 `CANCELLED`、记录处理说明并退款、私聊消息留档）。
+  - 治理服务统一执行账号处分，选择 `SEVERE` 且勾选禁用时禁用目标责任人账号。
+  - 履约进行中或待确认时，举报处置仅影响信用与账号，履约状态与资金结算由任务模块管理。
 - **隐私分级上下文查看**：工单列表零跨表直接读取 `governance` 自身快照；需要查看更多业务上下文时，公开或半公开对象（帖子、回复、任务、用户）由管理员经各业务模块受权详情接口查看（对 `ADMIN` 放行非公开状态），私聊消息仅依赖建单时固化的结构化上下文快照与图片授权读取入口。
 
 **事前审核与事后举报。** 两种入口采用不同的证据和决定。任务执行中的交付纠纷走任务域的履约争议流程。

@@ -92,6 +92,7 @@ public class ReportDecisionService {
         if (punish && (body.decisionNote() == null || body.decisionNote().isBlank())) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "处分须填写处理说明");
         }
+        boolean disableAccount = body.severity() == Severity.SEVERE && body.disableAccount();
         var decision = new ModerationDecision();
         decision.setTargetType(report.getTargetType());
         decision.setTargetId(report.getTargetId());
@@ -101,12 +102,12 @@ public class ReportDecisionService {
                 ? "举报未成立" : body.decisionNote());
         decision.setSeverity(body.severity());
         decision.setTargetUserId(report.getTargetOwnerId());
-        decision.setAccountDisabled(punish && (body.disableAccount() || report.getTargetType() == ReportTarget.USER));
+        decision.setAccountDisabled(disableAccount);
         decision.setCreditDeducted(punish ? -body.severity().getCreditEvent().getDelta() : 0);
         decision.setHandledAt(LocalDateTime.now());
         if (punish) {
             handler(report.getTargetType()).punish(report.getTargetId(), admin, body.decisionNote());
-            if (body.disableAccount() && report.getTargetType() != ReportTarget.USER) {
+            if (disableAccount) {
                 accounts.disable(report.getTargetOwnerId());
             }
         }

@@ -2,6 +2,8 @@ package com.campusbridge.core.task.service;
 
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.event.ContentReviewWithdrawn;
+import com.campusbridge.core.common.spi.ContentTarget;
 import com.campusbridge.core.common.spi.ReportTarget;
 import com.campusbridge.core.common.spi.ReportTargetHandler;
 import com.campusbridge.core.payment.service.EscrowService;
@@ -13,6 +15,7 @@ import com.campusbridge.core.task.mapper.TaskMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +25,7 @@ public class TaskReportHandler implements ReportTargetHandler {
     private final TaskMapper tasks;
     private final TaskWorkflow workflow;
     private final EscrowService escrow;
+    private final ApplicationEventPublisher events;
 
     @Override
     public ReportTarget targetType() {
@@ -31,8 +35,11 @@ public class TaskReportHandler implements ReportTargetHandler {
     @Override
     public Evidence snapshot(long targetId, long reporterId) {
         var task = tasks.selectVisibleDetail(targetId, reporterId);
-        if (task == null) {
+        if (task == null || task.getStatus() == TaskStatus.DRAFT || task.getStatus() == TaskStatus.REJECTED) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
+        }
+        if (task.getRequesterId() == reporterId) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "不能举报自己发布的任务");
         }
         var fields = new LinkedHashMap<String, Object>();
         fields.put("taskId", targetId);
@@ -52,14 +59,18 @@ public class TaskReportHandler implements ReportTargetHandler {
     @Transactional
     public void punish(long targetId, long adminId, String reason) {
         Task task = workflow.lock(targetId);
-        if (task.getStatus() == TaskStatus.OPEN) {
-            task.setStatus(TaskStatus.CANCELLED);
-            workflow.save(task, TaskStatus.OPEN);
-            if (task.getRewardType() == RewardType.POINTS) {
-                escrow.refund(targetId);
-            }
-            workflow.record(task, null, TaskStatus.OPEN, task.getStatus(), adminId,
-                    TaskHistoryEventType.REPORT_TAKEDOWN, null);
+        TaskStatus previous = task.getStatus();
+        if (previous != TaskStatus.OPEN && previous != TaskStatus.PENDING_REVIEW) {
+            return;
         }
+        task.setStatus(TaskStatus.CANCELLED);
+        workflow.save(task, previous);
+        if (previous == TaskStatus.PENDING_REVIEW) {
+            events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, targetId, task.getRequesterId()));
+        }
+        if (task.getRewardType() == RewardType.POINTS) {
+            escrow.refund(targetId);
+        }
+        workflow.record(task, null, previous, task.getStatus(), adminId, TaskHistoryEventType.REPORT_TAKEDOWN, reason);
     }
 }

@@ -165,10 +165,8 @@ public class TaskServiceImpl implements TaskService {
                 && nonblank(form.title) && nonblank(form.description) && nonblank(form.campus)
                 && nonblank(form.location) && nonblank(form.completionStandard), "正式提交需要完整任务信息和未来招募截止时间");
         apply(task, form);
-        Map<String, String> text = publicText(task);
-        var fields = new java.util.ArrayList<>(text.values());
-        fields.add(task.getRouteHint());
-        var checked = checker.check(ContentChecker.Mode.MODERATED, fields.toArray(String[]::new));
+        Map<String, String> text = reviewText(task);
+        var checked = checker.check(ContentChecker.Mode.MODERATED, text.values().toArray(String[]::new));
         if (checked.verdict() == ContentChecker.Verdict.REJECT) {
             throw new BusinessException(ErrorCode.CONTENT_BLOCKED, checked.reason());
         }
@@ -192,7 +190,7 @@ public class TaskServiceImpl implements TaskService {
         return TaskView.from(task);
     }
 
-    private static Map<String, String> publicText(Task task) {
+    private static Map<String, String> reviewText(Task task) {
         Map<String, String> text = new LinkedHashMap<>();
         text.put("title", task.getTitle());
         text.put("description", task.getDescription());
@@ -201,6 +199,7 @@ public class TaskServiceImpl implements TaskService {
         text.put("deliveryLocation", task.getDeliveryLocation());
         text.put("rewardDescription", task.getRewardDescription());
         text.put("completionStandard", task.getCompletionStandard());
+        text.put("routeHint", task.getRouteHint());
         text.values().removeIf(Objects::isNull);
         return text;
     }

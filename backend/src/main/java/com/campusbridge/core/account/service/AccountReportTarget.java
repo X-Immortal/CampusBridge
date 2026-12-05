@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AccountReportTarget implements ReportTargetHandler {
     private final UserProfileMapper profiles;
-    private final AccountAdminService accounts;
 
     @Override
     public ReportTarget targetType() {
@@ -34,6 +33,6 @@ public class AccountReportTarget implements ReportTargetHandler {
 
     @Override
     public void punish(long targetId, long adminId, String reason) {
-        accounts.disable(targetId);
+        // 治理服务根据裁决等级与禁用选项执行账号处分。
     }
 }
