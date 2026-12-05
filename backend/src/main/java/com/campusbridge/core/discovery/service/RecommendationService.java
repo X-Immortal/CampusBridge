@@ -9,7 +9,7 @@ import java.util.List;
 public interface RecommendationService {
     UserPreferences getUserPreferences(Long userId);
 
-    List<TaskView> getRecommendedTasks(Long userId, int limit);
+    List<TaskView> getRecommendedTasks(UserPreferences preferences, int limit);
 
-    List<PostView> getRecommendedPosts(Long userId, int limit);
+    List<PostView> getRecommendedPosts(UserPreferences preferences, int limit);
 }

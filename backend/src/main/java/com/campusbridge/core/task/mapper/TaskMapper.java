@@ -33,5 +33,4 @@ public interface TaskMapper extends BaseMapper<Task> {
             @Param("userId") Long userId,
             @Param("limit") int limit);
 
-    List<TaskView> selectOpenTasksWithDeadline();
 }

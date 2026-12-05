@@ -89,5 +89,5 @@ public interface PostMapper extends BaseMapper<Post> {
 
     List<PostView> selectPublishedByIds(@Param("ids") List<Long> ids);
 
-    List<PostView> selectAllPublishedPosts();
+    List<PostView> selectRecentPublishedPosts(@Param("limit") int limit);
 }

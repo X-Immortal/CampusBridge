@@ -2,7 +2,10 @@ package com.campusbridge.core.integration;
 
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
+import com.campusbridge.core.discovery.service.RecommendationService;
 import com.campusbridge.core.file.enums.FilePurpose;
+import com.campusbridge.core.task.enums.RewardType;
+import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.file.service.FileService;
 import java.util.Base64;
 import java.util.UUID;
@@ -36,6 +39,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtTokenIssuer tokens;
     @Autowired private FileService files;
+    @Autowired private RecommendationService recommendations;
     private final String prefix = UUID.randomUUID().toString();
     private long owner;
     private long provider;
@@ -61,6 +65,15 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("UPDATE tasks SET current_fulfillment_id=(SELECT id FROM task_fulfillments WHERE task_id=?)"
                 + " WHERE id=?", active, active);
         task(owner, "draft", "DRAFT", 24);
+    }
+
+    @Test
+    void taskPreferencesUseDirectFulfillmentWithoutAnApplication() {
+        jdbc.update("UPDATE tasks SET matching_mode='DIRECT_ACCEPT' WHERE requester_id=? AND status='IN_PROGRESS'",
+                owner);
+        var preferences = recommendations.getUserPreferences(provider);
+        assertThat(preferences.preferredTaskCategories()).containsExactly(TaskCategory.TUTORING);
+        assertThat(preferences.preferredRewardTypes()).containsExactly(RewardType.OFFLINE);
     }
 
     @Test

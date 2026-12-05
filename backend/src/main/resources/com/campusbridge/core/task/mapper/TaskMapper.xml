@@ -128,12 +128,5 @@
     LIMIT #{limit}
   </select>
 
-  <select id="selectOpenTasksWithDeadline" resultType="com.campusbridge.core.task.dto.view.TaskView">
-    SELECT <include refid="listColumns"/>, req.nickname AS requester_name
-    FROM tasks t
-    LEFT JOIN user_profiles req ON req.user_id = t.requester_id
-    WHERE <include refid="recruiting"/>
-    ORDER BY t.created_at DESC, t.id DESC
-  </select>
 
 </mapper>

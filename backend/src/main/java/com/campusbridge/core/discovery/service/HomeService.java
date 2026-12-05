@@ -27,8 +27,9 @@ public class HomeService {
         List<TaskView> tasks;
 
         if (userId != null) {
-            posts = recommendationService.getRecommendedPosts(userId, 8);
-            tasks = recommendationService.getRecommendedTasks(userId, 6);
+            var preferences = recommendationService.getUserPreferences(userId);
+            posts = recommendationService.getRecommendedPosts(preferences, 8);
+            tasks = recommendationService.getRecommendedTasks(preferences, 6);
         } else {
             posts = postMapper.selectHotPosts(8);
             tasks = taskMapper.selectRecommendedTasks(TaskStatus.OPEN, 6);

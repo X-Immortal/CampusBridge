@@ -22,8 +22,8 @@ class CorePackageBoundaryTest {
     private static final Pattern FOREIGN_MAPPER = Pattern.compile(
             "import com\\.campusbridge\\.core\\.(\\w+)\\.mapper\\.(\\w+);");
     private static final Set<String> CROSS_MODULE_READS = Set.of("selectByFulfillmentId", "selectHotPosts",
-            "selectRecommendedTasks", "selectPreferredPostCategories", "selectAllPublishedPosts",
-            "selectPreferredCategories", "selectPreferredRewardTypes", "selectOpenTasksWithDeadline",
+            "selectRecommendedTasks", "selectPreferredPostCategories", "selectRecentPublishedPosts",
+            "selectPreferredCategories", "selectPreferredRewardTypes",
             "selectPreferredCampuses");
 
     @Test

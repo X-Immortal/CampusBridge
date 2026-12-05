@@ -81,12 +81,13 @@
     ORDER BY p.created_at DESC
   </select>
 
-  <select id="selectAllPublishedPosts" resultType="com.campusbridge.core.community.dto.view.PostView">
+  <select id="selectRecentPublishedPosts" resultType="com.campusbridge.core.community.dto.view.PostView">
     SELECT p.*, up.nickname AS author_name
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     WHERE p.status = 'PUBLISHED'
-    ORDER BY p.created_at DESC
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT #{limit}
   </select>
 
   <update id="adjustInteractionCount">

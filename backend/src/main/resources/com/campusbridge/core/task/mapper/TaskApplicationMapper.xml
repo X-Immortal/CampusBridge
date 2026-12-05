@@ -4,25 +4,23 @@
 
   <select id="selectPreferredCategories" resultType="com.campusbridge.core.task.enums.TaskCategory">
     SELECT t.category
-    FROM task_applications ta
-    JOIN tasks t ON t.id = ta.task_id
-    WHERE ta.applicant_id = #{userId}
-      AND ta.status = 'ACCEPTED'
+    FROM task_fulfillments f
+    JOIN tasks t ON t.id = f.task_id
+    WHERE f.provider_id = #{userId}
       AND t.category IS NOT NULL
     GROUP BY t.category
-    ORDER BY COUNT(*) DESC
+    ORDER BY COUNT(*) DESC, t.category
     LIMIT #{limit}
   </select>
 
   <select id="selectPreferredRewardTypes" resultType="com.campusbridge.core.task.enums.RewardType">
     SELECT t.reward_type
-    FROM task_applications ta
-    JOIN tasks t ON t.id = ta.task_id
-    WHERE ta.applicant_id = #{userId}
-      AND ta.status = 'ACCEPTED'
+    FROM task_fulfillments f
+    JOIN tasks t ON t.id = f.task_id
+    WHERE f.provider_id = #{userId}
       AND t.reward_type IS NOT NULL
     GROUP BY t.reward_type
-    ORDER BY COUNT(*) DESC
+    ORDER BY COUNT(*) DESC, t.reward_type
     LIMIT #{limit}
   </select>
 

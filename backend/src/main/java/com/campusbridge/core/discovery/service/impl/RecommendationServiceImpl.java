@@ -6,6 +6,7 @@ import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
+import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.task.mapper.TaskApplicationMapper;
@@ -25,6 +26,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class RecommendationServiceImpl implements RecommendationService {
+    private static final int CANDIDATE_LIMIT = 200;
+
     private final TaskMapper taskMapper;
     private final PostMapper postMapper;
     private final TaskApplicationMapper taskApplicationMapper;
@@ -53,19 +56,16 @@ public class RecommendationServiceImpl implements RecommendationService {
     }
 
     @Override
-    public List<TaskView> getRecommendedTasks(Long userId, int limit) {
-        if (userId == null || limit <= 0) {
+    public List<TaskView> getRecommendedTasks(UserPreferences preferences, int limit) {
+        if (limit <= 0) {
             return Collections.emptyList();
         }
 
-        // 获取用户偏好
-        UserPreferences preferences = getUserPreferences(userId);
         List<TaskCategory> preferredCategories = preferences.preferredTaskCategories();
         List<String> preferredCampuses = preferences.preferredCampuses();
         List<RewardType> preferredRewards = preferences.preferredRewardTypes();
 
-        // 获取所有 OPEN 状态且未截止的任务
-        List<TaskView> candidates = taskMapper.selectOpenTasksWithDeadline();
+        List<TaskView> candidates = taskMapper.selectRecommendedTasks(TaskStatus.OPEN, CANDIDATE_LIMIT);
         if (candidates.isEmpty()) {
             return Collections.emptyList();
         }
@@ -83,17 +83,14 @@ public class RecommendationServiceImpl implements RecommendationService {
     }
 
     @Override
-    public List<PostView> getRecommendedPosts(Long userId, int limit) {
-        if (userId == null || limit <= 0) {
+    public List<PostView> getRecommendedPosts(UserPreferences preferences, int limit) {
+        if (limit <= 0) {
             return Collections.emptyList();
         }
 
-        // 获取用户偏好
-        UserPreferences preferences = getUserPreferences(userId);
         List<PostCategory> interactionCategories = preferences.interactionCategories();
 
-        // 获取所有已发布的帖子
-        List<PostView> candidates = postMapper.selectAllPublishedPosts();
+        List<PostView> candidates = postMapper.selectRecentPublishedPosts(CANDIDATE_LIMIT);
         if (candidates.isEmpty()) {
             return Collections.emptyList();
         }
@@ -172,7 +169,7 @@ public class RecommendationServiceImpl implements RecommendationService {
             int interactions = (post.getReplyCount() != null ? post.getReplyCount() : 0) +
                     (post.getLikeCount() != null ? post.getLikeCount() : 0) +
                     (post.getMarkCount() != null ? post.getMarkCount() : 0);
-            double heatScore = (interactions + 1) / Math.max(hoursSinceCreated + 2, 2);
+            double heatScore = (interactions + 1.0) / Math.max(hoursSinceCreated + 2, 2);
             score += (int) (heatScore * 10);
         }
 
