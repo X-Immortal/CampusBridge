@@ -1,5 +1,8 @@
 package com.campusbridge.core.community.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.community.dto.query.PostQuery;
@@ -35,6 +38,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "校园社区")
 @RestController
 @RequestMapping("/api/v1/posts")
 @RequiredArgsConstructor
@@ -44,8 +48,9 @@ public class PostController {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "发布纯文字帖子")
     public ApiResponse<PostView> createPost(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CreatePostRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(postService.createPost(currentUserId, request));
@@ -53,8 +58,9 @@ public class PostController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "发布图文帖子")
     public ApiResponse<PostView> createPostWithImages(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestPart("data") CreatePostRequest request,
             @RequestPart(value = "files", required = false) List<MultipartFile> files) {
         return ApiResponse.success(postService.createPost(
@@ -62,14 +68,16 @@ public class PostController {
     }
 
     @GetMapping("/{postId}/images/{fileId}")
+    @Operation(summary = "读取帖子图片")
     public ResponseEntity<Resource> readImage(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
             @PathVariable @Positive Long fileId) {
         return postService.readImage(postId, fileId, principal == null ? null : principal.getUserId()).toResponse();
     }
 
     @GetMapping
+    @Operation(summary = "分页查询公开帖子")
     public ApiResponse<PagedResult<PostView>> listPosts(
             @Valid @ModelAttribute PostQuery query) {
         return ApiResponse.success(postService.listPosts(
@@ -77,8 +85,9 @@ public class PostController {
     }
 
     @GetMapping("/replied")
+    @Operation(summary = "查询本人回复过的帖子")
     public ApiResponse<PagedResult<MyReplyPostView>> listMyRepliedPosts(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute PostQuery query) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(postService.listPostsRepliedByUser(
@@ -87,16 +96,18 @@ public class PostController {
     }
 
     @GetMapping("/{postId}")
+    @Operation(summary = "读取帖子与回复")
     public ApiResponse<PostDetailView> getPostDetail(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId) {
         Long currentUserId = principal == null ? null : principal.getUserId();
         return ApiResponse.success(postService.getPostDetail(postId, currentUserId));
     }
 
     @PutMapping("/{postId}")
+    @Operation(summary = "编辑帖子标题和正文")
     public ApiResponse<PostView> updatePost(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
             @Valid @RequestBody UpdatePostRequest request) {
         Long currentUserId = principal.getUserId();
@@ -104,21 +115,24 @@ public class PostController {
     }
 
     @PostMapping("/{postId}/close")
-    public ApiResponse<PostView> closePost(@AuthenticationPrincipal UserPrincipal principal,
+    @Operation(summary = "关闭帖子")
+    public ApiResponse<PostView> closePost(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
                                            @PathVariable @Positive Long postId) {
         return ApiResponse.success(postService.closePost(principal.getUserId(), postId));
     }
 
     @PostMapping("/{postId}/reopen")
-    public ApiResponse<PostView> reopenPost(@AuthenticationPrincipal UserPrincipal principal,
+    @Operation(summary = "重新开放帖子")
+    public ApiResponse<PostView> reopenPost(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
                                             @PathVariable @Positive Long postId) {
         return ApiResponse.success(postService.reopenPost(principal.getUserId(), postId));
     }
 
     @DeleteMapping("/{postId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "删除本人帖子")
     public ApiResponse<Void> deletePost(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId) {
         Long currentUserId = principal.getUserId();
         postService.deletePost(currentUserId, postId);
@@ -127,8 +141,9 @@ public class PostController {
 
     @PostMapping("/{postId}/replies")
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "提交帖子回复")
     public ApiResponse<ReplyView> createReply(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
             @Valid @RequestBody CreateReplyRequest request) {
         Long currentUserId = principal.getUserId();

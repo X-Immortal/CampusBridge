@@ -1,10 +1,12 @@
 package com.campusbridge.core.notification.dto.view;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.notification.entity.Notification;
 import com.campusbridge.core.common.spi.RelatedType;
 import java.time.LocalDateTime;
 
+@Schema(description = "站内通知")
 public record NotificationView(Long id, NotificationType type, String title, String content,
                                RelatedType relatedType, Long relatedId,
                                LocalDateTime readAt, LocalDateTime createdAt) {

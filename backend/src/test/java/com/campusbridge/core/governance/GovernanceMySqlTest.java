@@ -114,7 +114,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
         long second = reports.submit(secondReporter, input).id();
         db.update("UPDATE user_profiles SET avatar_file_id=NULL,nickname='Renamed' WHERE user_id=?", owner);
         assertThat(reports.get(first).getEvidenceSnapshot()).containsEntry("nickname", "Owner");
-        assertThat(reports.groups(ReportState.PENDING, ReportTarget.USER, 1, 100).getItems())
+        assertThat(reports.groups(ReportState.PENDING, ReportTarget.USER, 1, 100).items())
                 .anyMatch(group -> group.targetId() == owner && group.reportCount() == 2);
         race(() -> reports.punish(first, admin, Severity.MODERATE, "确认违规", false),
                 () -> reports.punish(second, admin, Severity.MODERATE, "确认违规", false));
@@ -124,7 +124,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
                 .isEqualTo(50);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM credit_records WHERE user_id=? AND source_id=?",
                 Integer.class, owner, decision)).isOne();
-        assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).getTotal()).isOne();
+        assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).total()).isOne();
         assertThat(reports.visibleDecision(first, reporter).getId()).isEqualTo(decision);
         assertThat(reports.decision(decision).getAccountDisabled()).isFalse();
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();

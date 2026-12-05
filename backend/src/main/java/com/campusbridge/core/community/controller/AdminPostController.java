@@ -1,5 +1,8 @@
 package com.campusbridge.core.community.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.account.security.UserPrincipal;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.community.dto.view.PostDetailView;
@@ -11,14 +14,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "内容治理")
 @RestController
 @RequiredArgsConstructor
 public class AdminPostController {
     private final PostService posts;
 
     @GetMapping("/api/v1/admin/posts/{id}")
+    @Operation(summary = "读取管理员可见的帖子留档")
     public ApiResponse<PostDetailView> archive(@PathVariable @Positive long id,
-            @AuthenticationPrincipal UserPrincipal principal) {
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(posts.getAdminDetail(id, principal.getUserId()));
     }
 }

@@ -1,5 +1,8 @@
 package com.campusbridge.core.task.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.core.task.dto.view.TaskApplicationCandidateView;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@Tag(name = "任务申请")
 @RestController
 @RequestMapping("/api/v1/tasks/{taskId}/applications")
 @RequiredArgsConstructor
@@ -29,8 +33,9 @@ public class TaskApplicationController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "提交接单申请")
     public ApiResponse<TaskApplicationView> createApplication(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
             @Valid @RequestBody CreateTaskApplicationRequest request) {
         Long currentUserId = principal.getUserId();
@@ -39,16 +44,18 @@ public class TaskApplicationController {
     }
 
     @GetMapping
+    @Operation(summary = "查询任务接单申请")
     public ApiResponse<List<TaskApplicationCandidateView>> listApplications(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(taskApplicationService.listApplications(currentUserId, taskId));
     }
 
     @PostMapping("/{applicationId}/accept")
+    @Operation(summary = "选定任务接单者")
     public ApiResponse<TaskApplicationView> acceptApplication(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
             @PathVariable @Positive Long applicationId) {
         Long currentUserId = principal.getUserId();

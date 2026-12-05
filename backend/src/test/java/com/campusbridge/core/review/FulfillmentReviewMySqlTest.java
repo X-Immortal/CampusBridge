@@ -94,8 +94,8 @@ class FulfillmentReviewMySqlTest {
         assertThat(reviews.publicSummary(requester).requesterCompletedCount()).isOne();
         assertThat(reviews.publicSummary(requester).requesterPositiveRate()).isZero();
         var result = reviews.publicReviews(provider, 1, 10);
-        assertThat(result.getTotal()).isOne();
-        assertThat(result.getItems()).singleElement().satisfies(row -> {
+        assertThat(result.total()).isOne();
+        assertThat(result.items()).singleElement().satisfies(row -> {
             assertThat(row.reviewerNickname()).isEqualTo("发布同学");
             assertThat(row.reviewerVerified()).isTrue();
             assertThat(row.reviewerAvatarUrl()).isEqualTo("/api/v1/users/" + requester + "/avatar");

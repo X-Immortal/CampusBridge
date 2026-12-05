@@ -1,5 +1,6 @@
 package com.campusbridge.core.common;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -9,6 +10,7 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(description = "接口错误响应")
 public class ErrorResponse {
     private ErrorCode code;
     private String message;

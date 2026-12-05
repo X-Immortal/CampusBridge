@@ -17,6 +17,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.net.http.WebSocket;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -128,10 +129,12 @@ class ChatSocketIntegrationTest {
             var delivery = json.readTree(bob.next());
             assertThat(delivery.path("type").asText()).isEqualTo("MESSAGE");
             assertThat(delivery.path("messageId").asLong()).isEqualTo(msg);
-            chats.markConversationRead(b, id);
-            var receipt = json.readTree(alice.next());
-            assertThat(receipt.path("type").asText()).isEqualTo("READ");
-            assertThat(receipt.path("messageId").asLong()).isEqualTo(msg);
+            long reply = send(b, id, "reply");
+            var frames = List.of(json.readTree(alice.next()), json.readTree(alice.next()));
+            assertThat(frames).extracting(frame -> frame.path("type").asText())
+                    .containsExactlyInAnyOrder("READ", "MESSAGE");
+            assertThat(frames).allSatisfy(frame -> assertThat(frame.path("messageId").asLong()).isEqualTo(reply));
+            assertThat(chats.markAllConversationsRead(b).updatedCount()).isZero();
             var remaining = CompletableFuture.supplyAsync(() -> {
                 try {
                     return new String(body.readAllBytes(), StandardCharsets.UTF_8);
@@ -151,7 +154,7 @@ class ChatSocketIntegrationTest {
             bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + id + "}", true).join();
             assertThat(json.readTree(bob.next()).path("online").asBoolean()).isFalse();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
-                    .isOne();
+                    .isEqualTo(2);
         } finally {
             aliceSocket.abort();
             bobSocket.abort();

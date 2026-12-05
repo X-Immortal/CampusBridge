@@ -35,6 +35,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -58,6 +60,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -79,6 +82,7 @@ class AuthenticationFlowIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EmailCodes codes;
     @MockitoSpyBean private RefreshSessions sessions;
+    @MockitoSpyBean private StringRedisTemplate redis;
     @MockitoSpyBean private PasswordEncoder passwords;
     @Autowired private LoginThrottle throttle;
     @Autowired private AccountAdminService accounts;
@@ -221,6 +225,38 @@ class AuthenticationFlowIntegrationTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .exists("Retry-After"));
         loginFrom(secondIp, cookie, token).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void repeatedEmailRequestReturnsRetryAfterFromTheCooldown() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        String body = json.writeValueAsString(Map.of("email", email));
+        String path = "/api/v1/auth/register/send-code";
+
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        var response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("EMAIL_CODE_RATE_LIMITED"))
+                .andExpect(header().exists("Retry-After")).andReturn().getResponse();
+        assertThat(Integer.parseInt(response.getHeader("Retry-After"))).isBetween(1, 60);
+    }
+
+    @Test
+    void redisOutageAllowsOrdinaryBearerRequestsButRejectsNewNotificationStreams() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long user = register(email);
+        var login = auth.login(email, "passwordTest1");
+        var failure = new RedisConnectionFailureException("simulated disconnect");
+        String sessionKey = "cb:auth:{" + user + "}:session:" + login.credential().sid();
+        doThrow(failure).when(redis).hasKey(sessionKey);
+        doThrow(failure).when(redis).getExpire(sessionKey, TimeUnit.MILLISECONDS);
+
+        String authorization = "Bearer " + login.view().accessToken();
+        mvc.perform(get("/api/v1/users/me").header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(user));
+        mvc.perform(get("/api/v1/notifications/stream").header("Authorization", authorization))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AUTH_SERVICE_UNAVAILABLE"));
     }
 
     private ResultActions loginFrom(String ip, Cookie cookie, String token) throws Exception {

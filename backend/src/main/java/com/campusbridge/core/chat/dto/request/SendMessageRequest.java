@@ -1,8 +1,10 @@
 package com.campusbridge.core.chat.dto.request;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+@Schema(description = "文字消息正文与来源")
 public record SendMessageRequest(@NotBlank @Size(max = 2000) String content, @Valid MessageContext context) {
 }

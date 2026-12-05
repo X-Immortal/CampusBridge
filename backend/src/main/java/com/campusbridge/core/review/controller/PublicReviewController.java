@@ -1,5 +1,7 @@
 package com.campusbridge.core.review.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PageQuery;
 import com.campusbridge.core.common.PagedResult;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "公开评价")
 @RestController
 @RequestMapping("/api/v1/users/{userId}")
 @RequiredArgsConstructor
@@ -22,12 +25,14 @@ public class PublicReviewController {
     private final ReviewService reviews;
 
     @GetMapping("/reviews")
+    @Operation(summary = "分页查询用户收到的评价")
     public ApiResponse<PagedResult<PublicReviewView>> list(@PathVariable @Positive long userId,
             @Valid @ModelAttribute PageQuery query) {
         return ApiResponse.success(reviews.publicReviews(userId, query.getPage(), query.getSize()));
     }
 
     @GetMapping("/review-summary")
+    @Operation(summary = "查询用户履约评价摘要")
     public ApiResponse<ReviewSummary> summary(@PathVariable @Positive long userId) {
         return ApiResponse.success(reviews.publicSummary(userId));
     }

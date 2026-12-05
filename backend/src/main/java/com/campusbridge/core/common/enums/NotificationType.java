@@ -1,5 +1,8 @@
 package com.campusbridge.core.common.enums;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(description = "站内通知的业务类型")
 public enum NotificationType {
     APPLICATION_ACCEPTED,
     APPLICATION_CREATED,

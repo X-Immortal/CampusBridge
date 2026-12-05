@@ -1,30 +1,14 @@
 package com.campusbridge.core.common;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class ApiResponse<T> {
-    private String code;
-    private String message;
-    private T data;
-    private ResponseMeta meta;
-
+@Schema(description = "接口成功响应")
+public record ApiResponse<T>(String code, String message, T data, ResponseMeta meta) {
     public static ApiResponse<Void> success() {
         return success(null);
     }
 
     public static <T> ApiResponse<T> success(T data) {
-        ApiResponse<T> result = new ApiResponse<>();
-        result.code = "SUCCESS";
-        result.message = "OK";
-        result.data = data;
-        result.meta = ResponseMeta.current();
-        return result;
+        return new ApiResponse<>("SUCCESS", "OK", data, ResponseMeta.current());
     }
-
 }

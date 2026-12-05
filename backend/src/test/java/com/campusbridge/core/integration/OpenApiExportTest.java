@@ -1,6 +1,7 @@
 package com.campusbridge.core.integration;
 
 import com.campusbridge.core.common.ErrorResponse;
+import com.campusbridge.core.account.security.UserPrincipal;
 import com.campusbridge.core.common.ErrorCode;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.core.util.Yaml31;
@@ -24,6 +25,8 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.ActiveProfiles;
@@ -45,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "springdoc.paths-to-match=/api/v1/**",
         "springdoc.override-with-generic-response=false",
+        "springdoc.default-flat-param-object=true",
         "springdoc.writer-with-order-by-keys=true"
 })
 @AutoConfigureMockMvc(addFilters = false)
@@ -78,6 +82,11 @@ class OpenApiExportTest {
         api.getPaths().forEach((path, item) -> item.readOperationsMap()
                 .forEach((verb, operation) -> actual.add(verb.name() + " " + path)));
         assertEquals(expected, actual, "OpenAPI must contain every application route and no invented route");
+        api.getPaths().forEach((path, item) -> item.readOperations().forEach(operation -> {
+            assertEquals(false, operation.getSummary() == null || operation.getSummary().isBlank(), path);
+            assertEquals(false, operation.getTags() == null || operation.getTags().isEmpty(), path);
+        }));
+        assertSplitContracts(api);
         assertEquals(null, api.getPaths().get("/api/v1/auth/csrf").getGet().getParameters());
         assertPagedItems(api, "/api/v1/tasks", "TaskView");
         assertPagedItems(api, "/api/v1/users/me/tasks", "TaskView");
@@ -86,7 +95,7 @@ class OpenApiExportTest {
         var schemas = api.getComponents().getSchemas();
         Set<String> entities = Set.of("Message", "UserBlock", "TaskApplication", "TaskFulfillment", "CompletionProof",
                 "TaskDispute", "TaskHistory", "Review", "PointAccount", "PointTransaction", "PostInteraction",
-                "ContentReport", "ModerationDecision", "ReviewTicket", "TaskPageView");
+                "ContentReport", "ModerationDecision", "ReviewTicket", "TaskPageView", "UserPrincipal");
         assertEquals(Set.of(), schemas.keySet().stream().filter(entities::contains)
                 .collect(java.util.stream.Collectors.toSet()));
         assertEquals(Set.of("code", "message", "errors", "meta"),
@@ -139,6 +148,41 @@ class OpenApiExportTest {
         Files.writeString(output, Yaml31.pretty(api));
     }
 
+    private void assertSplitContracts(OpenAPI api) {
+        var paths = api.getPaths();
+        assertEquals(Set.of("keyword", "itemTypes", "sortBy", "page", "size"),
+                queryParameters(paths.get("/api/v1/content").getGet()));
+        assertEquals(Set.of("keyword", "category", "campus", "rewardType", "requiresProof", "sortBy", "page", "size"),
+                queryParameters(paths.get("/api/v1/tasks").getGet()));
+        var workbench = paths.get("/api/v1/users/me/tasks").getGet();
+        assertEquals(Set.of("keyword", "category", "campus", "rewardType", "requiresProof", "sortBy", "page", "size",
+                "status"), queryParameters(workbench));
+        assertEquals(true, workbench.getSecurity().get(0).containsKey("bearerAuth"));
+        assertEquals(Set.of("application/json"), requestMedia(api, "/api/v1/tasks/{taskId}/cancel"));
+        assertEquals(false, Boolean.TRUE.equals(paths.get("/api/v1/tasks/{taskId}/cancel").getPost()
+                .getRequestBody().getRequired()));
+        assertEquals(Set.of("application/json"), requestMedia(api, "/api/v1/conversations/{conversationId}/messages"));
+        assertEquals(Set.of("multipart/form-data"),
+                requestMedia(api, "/api/v1/conversations/{conversationId}/messages/image"));
+        assertEquals(Set.of("application/json"), requestMedia(api, "/api/v1/disputes/{id}/evidence"));
+        assertEquals(Set.of("multipart/form-data"), requestMedia(api, "/api/v1/disputes/{id}/evidence/images"));
+        assertEquals(Set.of("application/json"), requestMedia(api, "/api/v1/admin/reports/{id}/dismiss"));
+        assertEquals(Set.of("application/json"), requestMedia(api, "/api/v1/admin/reports/{id}/punish"));
+        assertEquals(null, paths.get("/api/v1/admin/reports/{id}/resolve"));
+        assertEquals(null, paths.get("/api/v1/posts/{postId}/close").getPost().getRequestBody());
+        assertEquals(null, paths.get("/api/v1/posts/{postId}/reopen").getPost().getRequestBody());
+    }
+
+    private Set<String> queryParameters(io.swagger.v3.oas.models.Operation operation) {
+        return operation.getParameters().stream().filter(parameter -> "query".equals(parameter.getIn()))
+                .map(io.swagger.v3.oas.models.parameters.Parameter::getName)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    private Set<String> requestMedia(OpenAPI api, String path) {
+        return api.getPaths().get(path).getPost().getRequestBody().getContent().keySet();
+    }
+
     private void assertPagedItems(OpenAPI api, String path, String item) {
         var schemas = api.getComponents().getSchemas();
         String response = api.getPaths().get(path).getGet().getResponses()
@@ -154,6 +198,8 @@ class OpenApiExportTest {
     static class ExportConfiguration {
         @Bean
         OpenAPI apiDefinition() {
+            SpringDocUtils.getConfig().addRequestWrapperToIgnore(UserPrincipal.class)
+                    .addAnnotationsToIgnore(AuthenticationPrincipal.class);
             return new OpenAPI()
                     .info(new Info().title("CampusBridge HTTP API").version("1.0")
                             .description("由当前 Controller 与 DTO 导出。请求与响应使用具体 DTO；"
@@ -190,7 +236,9 @@ class OpenApiExportTest {
                         operation.getResponses().addApiResponse("403", error("CSRF 验证失败"));
                     }
                     if (path.startsWith("/api/v1/admin/")) {
-                        operation.setDescription("需要当前账号具有 ADMIN 角色。");
+                        operation.setDescription(operation.getDescription() == null
+                                ? "需要当前账号具有 ADMIN 角色。"
+                                : operation.getDescription() + "\n\n需要当前账号具有 ADMIN 角色。");
                         operation.getResponses().addApiResponse("403", error("账号无管理权限"));
                     }
                     for (int status : businessErrorStatuses(path, verb.name())) {
@@ -263,12 +311,6 @@ class OpenApiExportTest {
         OpenApiCustomizer notificationSchema() {
             return api -> {
                 var schemas = api.getComponents().getSchemas();
-                Schema<?> query = schemas.get("NotificationQuery");
-                var parameters = new java.util.ArrayList<io.swagger.v3.oas.models.parameters.Parameter>();
-                query.getProperties().forEach((name, schema) -> parameters.add(
-                        new io.swagger.v3.oas.models.parameters.QueryParameter()
-                                .name(name).required(false).schema(schema)));
-                api.getPaths().get("/api/v1/notifications").getGet().setParameters(parameters);
                 Schema<?> view = schemas.get("NotificationView");
                 Schema<?> readAt = view.getProperties().get("readAt");
                 readAt.setType(null);
@@ -284,7 +326,15 @@ class OpenApiExportTest {
 
         private List<Integer> businessErrorStatuses(String path, String method) {
             return switch (path) {
-                case "/api/v1/notifications" -> List.of(400);
+                case "/api/v1/notifications", "/api/v1/content", "/api/v1/users/me/tasks" -> List.of(400);
+                case "/api/v1/notifications/stream", "/api/v1/chat/ws-ticket" -> List.of(503);
+                case "/api/v1/tasks/{taskId}/cancel", "/api/v1/tasks/{taskId}/resend" -> List.of(400, 403, 404, 409);
+                case "/api/v1/posts/{postId}/close", "/api/v1/posts/{postId}/reopen" -> List.of(400, 403, 404, 409);
+                case "/api/v1/disputes/{id}/evidence", "/api/v1/disputes/{id}/evidence/images",
+                        "/api/v1/admin/reports/{id}/dismiss", "/api/v1/admin/reports/{id}/punish" ->
+                        List.of(400, 403, 404, 409);
+                case "/api/v1/conversations/{conversationId}/messages",
+                        "/api/v1/conversations/{conversationId}/messages/image" -> List.of(400, 403, 404);
                 case "/api/v1/notifications/{notificationId}/read" -> List.of(400, 404);
                 case "/api/v1/auth/login" -> List.of(400, 401, 429, 503);
                 case "/api/v1/auth/refresh" -> List.of(401, 503);

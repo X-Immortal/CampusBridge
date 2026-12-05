@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -178,11 +180,8 @@ class StreamControllerIntegrationTest extends AuthenticatedSessionFixture {
 
         try {
             controller.stream(req, s1, 0L);
-            long deadline = System.currentTimeMillis() + 2_000L;
-            while (controller.activeStreamCount() == 0 && System.currentTimeMillis() < deadline) {
-                Thread.sleep(10L);
-            }
-            assertThat(controller.activeStreamCount()).isEqualTo(1);
+            await().atMost(Duration.ofSeconds(2)).untilAsserted(() ->
+                    assertThat(controller.activeStreamCount()).isEqualTo(1));
 
             assertThatThrownBy(() -> controller.stream(req, s2, 0L))
                     .isInstanceOf(AssistantException.class)
@@ -195,11 +194,8 @@ class StreamControllerIntegrationTest extends AuthenticatedSessionFixture {
             assertThat(completionCallback.get()).isNotNull();
             completionCallback.get().run();
 
-            deadline = System.currentTimeMillis() + 2_000L;
-            while (controller.activeStreamCount() > 0 && System.currentTimeMillis() < deadline) {
-                Thread.sleep(20L);
-            }
-            assertThat(controller.activeStreamCount()).isZero();
+            await().during(Duration.ofMillis(200)).atMost(Duration.ofSeconds(3))
+                    .untilAsserted(() -> assertThat(controller.activeStreamCount()).isZero());
         } finally {
             controller.shutdown();
         }

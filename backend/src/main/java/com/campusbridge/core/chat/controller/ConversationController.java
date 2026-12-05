@@ -1,5 +1,8 @@
 package com.campusbridge.core.chat.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PageQuery;
 import com.campusbridge.core.common.PagedResult;
@@ -34,6 +37,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "私聊")
 @RestController
 @RequestMapping("/api/v1/conversations")
 @RequiredArgsConstructor
@@ -41,8 +45,9 @@ public class ConversationController {
     private final ConversationService conversationService;
 
     @GetMapping
+    @Operation(summary = "分页查询本人会话")
     public ApiResponse<PagedResult<ConversationView>> listConversations(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute PageQuery query) {
         return ApiResponse.success(conversationService.listConversations(
                 principal.getUserId(), query.getPage(), query.getSize()));
@@ -50,16 +55,18 @@ public class ConversationController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "创建或打开私聊")
     public ApiResponse<ConversationView> createConversation(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CreateConversationRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(conversationService.createConversation(currentUserId, request));
     }
 
     @GetMapping("/{conversationId}/messages")
+    @Operation(summary = "按游标查询会话消息")
     public ApiResponse<MessagePage> listMessages(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long conversationId,
             @Valid @ModelAttribute MessageQuery query) {
         if (query.getBeforeId() != null && query.getAfterId() != null) {
@@ -71,8 +78,9 @@ public class ConversationController {
 
     @PostMapping(value = "/{conversationId}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "发送文字消息")
     public ApiResponse<MessageView> sendMessage(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long conversationId,
             @Valid @RequestBody SendMessageRequest request) {
         Long currentUserId = principal.getUserId();
@@ -82,8 +90,9 @@ public class ConversationController {
 
     @PostMapping(value = "/{conversationId}/messages/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "发送图片消息")
     public ApiResponse<MessageView> sendImageMessage(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long conversationId,
             @RequestPart("file") MultipartFile file,
             @Valid @RequestPart(value = "context", required = false) MessageContext context) {
@@ -92,29 +101,34 @@ public class ConversationController {
     }
 
     @GetMapping("/{conversationId}/messages/{messageId}/image")
+    @Operation(summary = "读取私聊图片")
     public ResponseEntity<Resource> readMessageImage(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long conversationId,
             @PathVariable @Positive Long messageId) {
         return conversationService.readImage(principal.getUserId(), conversationId, messageId).toResponse();
     }
 
     @PostMapping("/read-all")
+    @Operation(summary = "标记全部会话已读")
     public ApiResponse<ReadAllConversationsView> markAllConversationsRead(
-            @AuthenticationPrincipal UserPrincipal principal) {
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(conversationService.markAllConversationsRead(currentUserId));
     }
 
     @GetMapping("/unread-count")
-    public ApiResponse<UnreadCountView> getUnreadSummary(@AuthenticationPrincipal UserPrincipal principal) {
+    @Operation(summary = "查询私聊未读消息数")
+    public ApiResponse<UnreadCountView> getUnreadSummary(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(conversationService.getUnreadSummary(currentUserId));
     }
 
     @PostMapping("/{conversationId}/read")
+    @Operation(summary = "标记指定会话已读")
     public ApiResponse<ConversationView> markConversationRead(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long conversationId) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(

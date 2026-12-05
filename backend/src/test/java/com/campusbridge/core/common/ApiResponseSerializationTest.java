@@ -67,8 +67,8 @@ class ApiResponseSerializationTest {
         ApiResponse<PagedResult<PostView>> decoded = mapper.readValue(
                 mapper.writeValueAsString(response), new TypeReference<ApiResponse<PagedResult<PostView>>>() {});
 
-        assertThat(decoded.getData().getItems().get(0).title()).isEqualTo("校园活动");
-        assertThat(decoded.getData().getTotal()).isEqualTo(1L);
-        assertThat(decoded.getData().getPage()).isEqualTo(1);
+        assertThat(decoded.data().items().get(0).title()).isEqualTo("校园活动");
+        assertThat(decoded.data().total()).isEqualTo(1L);
+        assertThat(decoded.data().page()).isEqualTo(1);
     }
 }

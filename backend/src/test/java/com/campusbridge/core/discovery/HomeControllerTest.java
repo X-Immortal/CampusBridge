@@ -53,7 +53,7 @@ class HomeControllerTest {
 
         ApiResponse<HomeRecommendationsView> result = new HomeController(new HomeServiceImpl(postService, taskService,
                 recommendationService, reputations)).getRecommendations(null);
-        HomeRecommendationsView data = result.getData();
+        HomeRecommendationsView data = result.data();
         var json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().valueToTree(data);
         assertThat(json.at("/hotPosts/0/authorName").asText()).isEqualTo("同学甲");
         assertThat(json.at("/latestTasks/0/deliveryLocation").asText()).isEqualTo("5号宿舍楼");

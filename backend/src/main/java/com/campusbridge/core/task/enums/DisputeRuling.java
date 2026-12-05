@@ -1,5 +1,8 @@
 package com.campusbridge.core.task.enums;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(description = "履约争议裁决结果")
 public enum DisputeRuling {
     FAVOR_PROVIDER(FulfillmentStatus.DISPUTE_COMPLETED, null),
     PROVIDER_BREACH(FulfillmentStatus.TERMINATED_PROVIDER_BREACH, FulfillmentRole.PROVIDER),

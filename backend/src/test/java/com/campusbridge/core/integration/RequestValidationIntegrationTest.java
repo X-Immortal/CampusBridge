@@ -12,6 +12,13 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import com.campusbridge.core.common.GlobalExceptionHandler;
 import com.campusbridge.core.account.controller.AccountController;
 import com.campusbridge.config.SessionProperties;
+import com.campusbridge.core.chat.controller.ConversationController;
+import com.campusbridge.core.chat.dto.request.MessageContext;
+import com.campusbridge.core.chat.dto.request.SendMessageRequest;
+import com.campusbridge.core.chat.service.ConversationService;
+import com.campusbridge.core.common.enums.ContentItemType;
+import com.campusbridge.core.task.controller.DisputeController;
+import com.campusbridge.core.task.service.DisputeService;
 import com.campusbridge.core.account.controller.AuthController;
 import com.campusbridge.core.account.security.SessionCookie;
 import com.campusbridge.core.community.controller.PostController;
@@ -43,6 +50,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -72,6 +80,8 @@ class RequestValidationIntegrationTest {
     private final TaskApplicationService applications = mock(TaskApplicationService.class);
     private final VerificationService verifications = mock(VerificationService.class);
     private final CompletionService completions = mock(CompletionService.class);
+    private final ConversationService conversations = mock(ConversationService.class);
+    private final DisputeService disputes = mock(DisputeService.class);
     private MockMvc mvc;
 
     @BeforeEach
@@ -79,6 +89,7 @@ class RequestValidationIntegrationTest {
         authenticate(7L);
         mvc = MockMvcBuilders.standaloneSetup(
                         new PostController(posts, mock(ReplyService.class)),
+                        new ConversationController(conversations), new DisputeController(disputes),
                         new ReviewController(reviews),
                         new TaskApplicationController(applications),
                         new VerificationController(verifications),
@@ -185,6 +196,45 @@ class RequestValidationIntegrationTest {
                         .content("{\"title\":\"Updated title\",\"content\":\"Updated content\"}"))
                 .andExpect(status().isOk());
         verify(posts).updatePost(eq(7L), eq(1L), any(UpdatePostRequest.class));
+    }
+
+    @Test
+    void postStateActionsUseDedicatedEndpoints() throws Exception {
+        mvc.perform(post("/api/v1/posts/1/close")).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/posts/1/reopen")).andExpect(status().isOk());
+        verify(posts).closePost(7L, 1L);
+        verify(posts).reopenPost(7L, 1L);
+    }
+
+    @Test
+    void textAndImageMessagesBindOnlyTheirOwnPayloads() throws Exception {
+        String path = "/api/v1/conversations/8/messages";
+        var context = new MessageContext(ContentItemType.POST, 2L);
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content":"约在校门口","context":{"type":"POST","id":2}}
+                                """))
+                .andExpect(status().isCreated());
+        var image = new MockMultipartFile("file", "fixture.png", "image/png", new byte[]{1});
+        var part = new MockMultipartFile("context", "", "application/json", json.writeValueAsBytes(context));
+        mvc.perform(multipart(path + "/image").file(image).file(part)).andExpect(status().isCreated());
+        mvc.perform(multipart(path).file(image)).andExpect(status().isUnsupportedMediaType());
+        verify(conversations).sendMessage(7L, 8L, new SendMessageRequest("约在校门口", context));
+        verify(conversations).sendImageMessage(7L, 8L, image, context);
+    }
+
+    @Test
+    void disputeEvidenceUsesTextOrAtLeastOneImage() throws Exception {
+        String path = "/api/v1/disputes/8/evidence";
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{\"note\":\" \"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[*].field", hasItem("note")));
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"已补提交付说明\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(multipart(path + "/images")).andExpect(status().isBadRequest());
+        var image = new MockMultipartFile("files", "fixture.png", "image/png", new byte[]{1});
+        mvc.perform(multipart(path + "/images").file(image)).andExpect(status().isOk());
+        verify(disputes).supplement(7L, 8L, "已补提交付说明", List.of());
+        verify(disputes).supplement(7L, 8L, null, List.of(image));
     }
 
     @Test

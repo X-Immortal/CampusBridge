@@ -1,5 +1,8 @@
 package com.campusbridge.core.account.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "校园实名认证")
 @RestController
 @RequestMapping("/api/v1/verifications")
 @RequiredArgsConstructor
@@ -36,29 +40,34 @@ public class VerificationController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "提交实名认证材料")
     public ApiResponse<VerificationSubmissionView> submitVerificationImage(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestPart("data") CreateVerificationRequest request,
             @RequestPart("file") MultipartFile file) {
         return ApiResponse.success(verificationService.submitImage(principal.getUserId(), request, file));
     }
 
     @GetMapping("/{verificationId}/image")
+    @Operation(summary = "读取实名认证证明图片")
     public ResponseEntity<Resource> readImage(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long verificationId) {
         return verificationService.readImage(principal.getUserId(), principal.getRole(), verificationId).toResponse();
     }
 
     @DeleteMapping("/current")
+    @Operation(summary = "撤回本人待审材料")
     public ApiResponse<VerificationCancelledView> cancelCurrentVerification(
-            @AuthenticationPrincipal UserPrincipal principal) {
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         Long userId = principal.getUserId();
         return ApiResponse.success(verificationService.cancelLatestPending(userId));
     }
 
     @GetMapping
-    public ApiResponse<VerificationDetail> getMyVerification(@AuthenticationPrincipal UserPrincipal principal) {
+    @Operation(summary = "查询本人实名认证记录")
+    public ApiResponse<VerificationDetail> getMyVerification(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         Long userId = principal.getUserId();
         VerificationDetail verification = verificationService.getMyLatest(userId);
         if (verification == null) {

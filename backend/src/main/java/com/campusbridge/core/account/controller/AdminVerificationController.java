@@ -1,5 +1,8 @@
 package com.campusbridge.core.account.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PageQuery;
 import com.campusbridge.core.common.PagedResult;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "实名审核")
 @RestController
 @RequestMapping("/api/v1/admin")
 @RequiredArgsConstructor
@@ -27,14 +31,16 @@ public class AdminVerificationController {
     private final VerificationService verificationService;
 
     @GetMapping("/verifications/pending")
+    @Operation(summary = "分页查询待审核实名认证")
     public ApiResponse<PagedResult<VerificationDetail>> listPendingVerifications(
             @Valid @ModelAttribute PageQuery query) {
         return ApiResponse.success(verificationService.listPending(query.getPage(), query.getSize()));
     }
 
     @PostMapping("/verifications/{id}/approve")
+    @Operation(summary = "通过实名认证")
     public ApiResponse<VerificationReviewView> approveVerification(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long id) {
         Long adminUserId = principal.getUserId();
         VerificationReviewView result = verificationService.review(adminUserId, id, true, null);
@@ -42,8 +48,9 @@ public class AdminVerificationController {
     }
 
     @PostMapping("/verifications/{id}/reject")
+    @Operation(summary = "驳回实名认证")
     public ApiResponse<VerificationReviewView> rejectVerification(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long id,
             @Valid @RequestBody ReasonRequest body) {
         Long adminUserId = principal.getUserId();

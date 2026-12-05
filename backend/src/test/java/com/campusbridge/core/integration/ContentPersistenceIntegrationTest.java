@@ -431,11 +431,11 @@ class ContentPersistenceIntegrationTest {
                     session.getMapper(CampusVerificationMapper.class), session.getMapper(UserMapper.class),
                     mock(FileService.class), cipher, mock(ApplicationEventPublisher.class));
             var page = service.listPending(2, 1);
-            assertThat(page.getTotal()).isEqualTo(2);
-            assertThat(page.getItems()).extracting(VerificationDetail::realName).containsExactly("row1");
+            assertThat(page.total()).isEqualTo(2);
+            assertThat(page.items()).extracting(VerificationDetail::realName).containsExactly("row1");
             var beyondEnd = service.listPending(3, 1);
-            assertThat(beyondEnd.getItems()).isEmpty();
-            assertThat(beyondEnd.getTotal()).isEqualTo(2);
+            assertThat(beyondEnd.items()).isEmpty();
+            assertThat(beyondEnd.total()).isEqualTo(2);
         }
     }
 

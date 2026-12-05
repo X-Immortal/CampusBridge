@@ -94,7 +94,7 @@ class ChatMySqlTest {
         var newest = chat.listMessages(peer, id, null, oldest.items().get(0).id(), 2);
         assertThat(newest.hasMore()).isFalse();
         assertThat(chat.getUnreadSummary(peer).unreadCount()).isZero();
-        assertThat(chat.listConversations(peer, 1, 2).getItems().get(0).peerUserId()).isEqualTo(lastSender);
+        assertThat(chat.listConversations(peer, 1, 2).items().get(0).peerUserId()).isEqualTo(lastSender);
         assertThat(chat.markConversationRead(peer, id).lastReadMessageId()).isEqualTo(newest.items().get(0).id());
         assertThatThrownBy(() -> chat.listMessages(outsider, id, null, null, 1))
                 .isInstanceOf(BusinessException.class);
@@ -105,6 +105,23 @@ class ChatMySqlTest {
         long id = open(a, b);
         send(a, id, "only outgoing");
         assertThat(chat.markAllConversationsRead(a).updatedCount()).isZero();
+        assertThat(chat.markAllConversationsRead(b).updatedCount()).isOne();
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isZero();
+    }
+
+    @Test
+    void sendingClearsPeerUnreadAndReadAllIncludesEarlierIncomingMessages() {
+        long id = open(a, b);
+        send(a, id, "incoming");
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
+        send(b, id, "reply");
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isZero();
+        assertThat(chat.markAllConversationsRead(b).updatedCount()).isZero();
+
+        // Older conversation rows may still have a watermark preceding their own latest message.
+        jdbc.update("UPDATE conversation_participants SET last_read_message_id=0 WHERE conversation_id=? AND user_id=?",
+                id, b);
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
         assertThat(chat.markAllConversationsRead(b).updatedCount()).isOne();
         assertThat(chat.getUnreadSummary(b).unreadCount()).isZero();
     }
@@ -128,8 +145,8 @@ class ChatMySqlTest {
         assertThat(blocks.blockUser(a, b).blocked()).isTrue();
         long reserved = jdbc.queryForObject("SELECT id FROM conversations WHERE user_a_id=? AND user_b_id=?",
                 Long.class, Math.min(a, b), Math.max(a, b));
-        assertThat(chat.listConversations(a, 1, 20).getItems()).isEmpty();
-        assertThat(chat.listConversations(b, 1, 20).getItems()).isEmpty();
+        assertThat(chat.listConversations(a, 1, 20).items()).isEmpty();
+        assertThat(chat.listConversations(b, 1, 20).items()).isEmpty();
         assertThatThrownBy(() -> chat.listMessages(a, reserved, null, null, 10))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> open(b, a))
@@ -138,8 +155,8 @@ class ChatMySqlTest {
 
         blocks.unblockUser(a, b);
         assertThat(open(b, a)).isEqualTo(reserved);
-        assertThat(chat.listConversations(a, 1, 20).getItems()).hasSize(1);
-        assertThat(chat.listConversations(b, 1, 20).getItems()).hasSize(1);
+        assertThat(chat.listConversations(a, 1, 20).items()).hasSize(1);
+        assertThat(chat.listConversations(b, 1, 20).items()).hasSize(1);
     }
 
     @Test

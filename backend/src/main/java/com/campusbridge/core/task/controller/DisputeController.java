@@ -1,5 +1,8 @@
 package com.campusbridge.core.task.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.account.security.UserPrincipal;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
@@ -28,13 +31,15 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+@Tag(name = "履约争议")
 @RestController
 @RequiredArgsConstructor
 public class DisputeController {
     private final DisputeService service;
 
     @PostMapping(value = "/api/v1/tasks/{taskId}/disputes", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ApiResponse<TaskDisputeView> open(@AuthenticationPrincipal UserPrincipal user,
+    @Operation(summary = "发起履约争议")
+    public ApiResponse<TaskDisputeView> open(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long taskId,
             @Valid @RequestBody OpenDisputeRequest data) {
         return ApiResponse.success(TaskDisputeView.from(
@@ -42,7 +47,9 @@ public class DisputeController {
     }
 
     @PostMapping(value = "/api/v1/tasks/{taskId}/disputes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<TaskDisputeView> openWithImages(@AuthenticationPrincipal UserPrincipal user,
+    @Operation(summary = "附图片发起履约争议")
+    public ApiResponse<TaskDisputeView> openWithImages(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long taskId,
             @Valid @RequestPart OpenDisputeRequest data, @RequestPart(required = false) List<MultipartFile> files) {
         return ApiResponse.success(TaskDisputeView.from(service.open(user.getUserId(), taskId, data.reason(),
@@ -50,13 +57,15 @@ public class DisputeController {
     }
 
     @GetMapping("/api/v1/disputes/{id}")
-    public ApiResponse<DisputeView> detail(@AuthenticationPrincipal UserPrincipal user,
+    @Operation(summary = "读取履约争议详情")
+    public ApiResponse<DisputeView> detail(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id) {
         return ApiResponse.success(service.read(user.getUserId(), id));
     }
 
     @PostMapping(value = "/api/v1/disputes/{id}/evidence", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ApiResponse<Void> evidence(@AuthenticationPrincipal UserPrincipal user,
+    @Operation(summary = "提交文字举证")
+    public ApiResponse<Void> evidence(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id,
             @Valid @RequestBody DisputeEvidenceRequest data) {
         service.supplement(user.getUserId(), id, data.note(), List.of());
@@ -64,7 +73,8 @@ public class DisputeController {
     }
 
     @PostMapping(value = "/api/v1/disputes/{id}/evidence/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<Void> evidenceWithImages(@AuthenticationPrincipal UserPrincipal user,
+    @Operation(summary = "提交图片举证")
+    public ApiResponse<Void> evidenceWithImages(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id,
             @RequestPart @Size(min = 1, max = 9) List<MultipartFile> files,
             @RequestPart(required = false) @Size(max = 300) String note) {
@@ -73,25 +83,29 @@ public class DisputeController {
     }
 
     @GetMapping("/api/v1/disputes/{id}/images/{fileId}")
-    public ResponseEntity<Resource> image(@AuthenticationPrincipal UserPrincipal user,
+    @Operation(summary = "读取争议举证图片")
+    public ResponseEntity<Resource> image(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
                                           @PathVariable @Positive long id, @PathVariable @Positive long fileId) {
         return service.image(user.getUserId(), id, fileId).toResponse();
     }
 
     @GetMapping("/api/v1/admin/disputes")
+    @Operation(summary = "分页查询履约争议")
     public ApiResponse<PagedResult<TaskDisputeView>> list(@Valid @ModelAttribute DisputeQuery query) {
         return ApiResponse.success(service.list(query.getStatus(), query.getPage(), query.getSize())
                 .map(TaskDisputeView::from));
     }
 
     @PostMapping("/api/v1/admin/disputes/{id}/claim")
-    public ApiResponse<TaskDisputeView> claim(@AuthenticationPrincipal UserPrincipal user,
+    @Operation(summary = "认领待裁决争议")
+    public ApiResponse<TaskDisputeView> claim(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id) {
         return ApiResponse.success(TaskDisputeView.from(service.claim(user.getUserId(), id)));
     }
 
     @PostMapping("/api/v1/admin/disputes/{id}/ruling")
-    public ApiResponse<TaskDisputeView> resolve(@AuthenticationPrincipal UserPrincipal user,
+    @Operation(summary = "裁决履约争议")
+    public ApiResponse<TaskDisputeView> resolve(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id, @Valid @RequestBody ResolveDisputeRequest decision) {
         return ApiResponse.success(TaskDisputeView.from(
                 service.resolve(user.getUserId(), id, decision.ruling(), decision.note())));

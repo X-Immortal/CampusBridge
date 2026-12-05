@@ -1,5 +1,8 @@
 package com.campusbridge.core.review.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.review.dto.request.CreateReviewRequest;
 import com.campusbridge.core.review.dto.view.ReviewView;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@Tag(name = "履约评价")
 @RestController
 @RequestMapping("/api/v1/tasks/{taskId}/reviews")
 @RequiredArgsConstructor
@@ -29,8 +33,9 @@ public class ReviewController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "提交履约评价")
     public ApiResponse<ReviewView> createReview(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
             @Valid @RequestBody CreateReviewRequest request) {
         Long currentUserId = principal.getUserId();
@@ -38,8 +43,10 @@ public class ReviewController {
     }
 
     @GetMapping
+    @Operation(summary = "查询任务履约评价")
     public ApiResponse<List<ReviewView>> listReviews(
-            @PathVariable @Positive Long taskId, @AuthenticationPrincipal UserPrincipal principal) {
+            @PathVariable @Positive Long taskId,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(reviewService.listReviews(taskId, principal.getUserId()));
     }
 }

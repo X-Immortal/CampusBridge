@@ -1,5 +1,6 @@
 package com.campusbridge.core.task.dto.request;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
@@ -11,6 +12,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 
+@Schema(description = "任务发布字段")
 public record CreateTaskRequest(
         @NotNull TaskCategory category,
         MatchingMode matchingMode,

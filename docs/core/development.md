@@ -37,9 +37,9 @@ cp deploy/demo-files/*.png backend/runtime/uploads/demo/
 
 | 配置 | 用途 |
 | --- | --- |
-| `MYSQL_URL`、`MYSQL_USERNAME`、`MYSQL_PASSWORD` | JDBC 地址、应用账号与密码。默认库为 `campusbridge`，服务按北京时间运行，数据库连接使用 READ COMMITTED |
-| `SPRING_DATA_REDIS_HOST`、`SPRING_DATA_REDIS_PORT` | Redis 主机和端口，默认本机 6379。邮箱验证码、限流、刷新会话与聊天握手票据依赖 Redis |
-| `CAMPUSBRIDGE_SESSION_COOKIE_SECURE` | 控制 `campusbridge.session.cookie-secure`。默认 `true`，为 `CB-REFRESH` 和 `XSRF-TOKEN` 设置 `Secure`。仅本地 HTTP 联调或测试设为 `false` |
+| `MYSQL_URL`、`MYSQL_USERNAME`、`MYSQL_PASSWORD` | JDBC 地址、应用账号与密码。默认库为 `campusbridge`，服务按北京时间运行，HikariCP 连接使用 READ COMMITTED |
+| `SPRING_DATA_REDIS_HOST`、`SPRING_DATA_REDIS_PORT` | Redis 主机和端口，默认本机 6379。邮箱验证码、限流、刷新会话与聊天握手票据依赖 Redis。两套 Compose 使用 `noeviction` 策略 |
+| `CAMPUSBRIDGE_SESSION_COOKIE_SECURE` | 控制 `campusbridge.session.cookie-secure`。默认 `true`，为 `CB-REFRESH` 和 `XSRF-TOKEN` 设置 `Secure`。仅本地 HTTP 联调或测试设为 `false`，测试 Compose 从同名环境变量传入后端 |
 | `JWT_SECRET` | 至少 32 字节的签名密钥。访问令牌有效 15 分钟，刷新会话绝对有效期 7 天 |
 | `CAMPUSBRIDGE_IDENTITY_SECRET` | 实名材料加密和学号查重密钥，须持久保存。开发模板和测试 Compose 的固定值仅配套公开演示数据；单独部署使用独立密钥 |
 | `CAMPUSBRIDGE_MAIL_CHANNEL` | `http`（默认）、`smtp` 或 `log`。开发模板及测试 Compose 使用 `log`，从后端日志读取本地验证邮件 |
@@ -58,7 +58,7 @@ bash backend/test-mysql.sh
 (cd backend && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)
 ```
 
-第一条运行常规门禁。第二条需要 Docker、OpenSSL、JDK 17 和 Maven，临时启动 MySQL 与 Redis，导入正式结构及演示数据，为事务、权限和并发测试建立隔离库，然后运行 `mvn -B -ntp clean checkstyle:check verify`。端口由 Docker 自动分配，结束时删除本次容器及临时数据。第三条从实际 Spring MVC 映射及 DTO 重新生成 [OpenAPI](../openapi.yaml)，公共契约变更时执行。
+第一条运行常规门禁。第二条需要 Docker、OpenSSL、JDK 17 和 Maven，临时启动 MySQL 与 Redis，导入正式结构及演示数据，为事务、权限和并发测试建立隔离库，然后运行 `mvn -B -ntp clean checkstyle:check verify`。端口由 Docker 自动分配，结束时删除本次容器及临时数据。第三条从 Spring MVC 映射、Swagger 注解与 DTO 重新生成 [OpenAPI](../openapi.yaml)，公共契约变更时执行。
 
 手动定向验证时仅使用可重建的专用数据库。部分用例会重建整个测试库。
 
@@ -68,4 +68,4 @@ bash backend/test-mysql.sh
 | `CAMPUSBRIDGE_MYSQL_TEST_URL`、`CAMPUSBRIDGE_MYSQL_TEST_USER`、`CAMPUSBRIDGE_MYSQL_TEST_PASSWORD` | 内容持久化测试专用库 `campusbridge_content_test` |
 | `SPRING_DATA_REDIS_PORT`、`CAMPUSBRIDGE_TEST_REDIS_PORT` | 本机独立测试 Redis 的映射端口 |
 
-按环境变量启用的 MySQL 和 Redis 测试在依赖缺失时会跳过；查看 Surefire 的具体用例及跳过数。助手的 `demo` profile 使用内存 H2 的 `db/demo-schema.sql` 与 `db/demo-data.sql`，登录和刷新会话仍使用 Redis。
+按环境变量启用的 MySQL 和 Redis 测试在依赖缺失时会跳过；查看 Surefire 的具体用例及跳过数。助手的 `demo` profile 使用随 JAR 提供的内存 H2 驱动及 `db/demo-schema.sql` 与 `db/demo-data.sql`，登录和刷新会话仍使用 Redis。

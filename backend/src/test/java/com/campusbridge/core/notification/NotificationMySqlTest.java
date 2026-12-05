@@ -90,16 +90,16 @@ class NotificationMySqlTest {
         query.setUnreadOnly(true);
         query.setSize(3);
         var page = notifications.list(receiver, query);
-        assertThat(page.getTotal()).isEqualTo(25);
-        assertThat(page.getItems()).hasSize(3);
-        long id = page.getItems().get(0).id();
+        assertThat(page.total()).isEqualTo(25);
+        assertThat(page.items()).hasSize(3);
+        long id = page.items().get(0).id();
         assertThatThrownBy(() -> notifications.markRead(other, id)).isInstanceOf(BusinessException.class);
         var read = notifications.markRead(receiver, id);
         assertThat(notifications.markRead(receiver, id)).isEqualTo(read);
         assertThat(notifications.countUnread(receiver)).isEqualTo(24);
         assertThat(notifications.markAllRead(receiver).updatedCount()).isEqualTo(24);
         assertThat(notifications.markAllRead(receiver).updatedCount()).isZero();
-        assertThat(notifications.list(receiver, query).getTotal()).isZero();
+        assertThat(notifications.list(receiver, query).total()).isZero();
         assertThat(notifications.countUnread(other)).isOne();
     }
 

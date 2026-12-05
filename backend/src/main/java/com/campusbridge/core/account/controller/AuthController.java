@@ -1,5 +1,7 @@
 package com.campusbridge.core.account.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.account.channel.CodePurpose;
 import com.campusbridge.core.account.dto.request.EmailRequest;
 import com.campusbridge.core.account.dto.request.LoginRequest;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "登录与注册")
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -34,12 +37,14 @@ public class AuthController {
     private final SessionCookie sessionCookie;
 
     @GetMapping("/csrf")
+    @Operation(summary = "获取认证请求所需的 CSRF 凭据")
     public ApiResponse<String> csrf(CsrfToken token, HttpServletResponse response) {
         noStore(response);
         return ApiResponse.success(token.getToken());
     }
 
     @PostMapping("/register/send-code")
+    @Operation(summary = "发送注册验证码")
     public ApiResponse<Void> registrationCode(@Valid @RequestBody EmailRequest body, HttpServletRequest request) {
         auth.sendCode(CodePurpose.REGISTER, 0, body.email(), request.getRemoteAddr());
         return ApiResponse.success();
@@ -47,11 +52,13 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "注册账号")
     public ApiResponse<Long> register(@Valid @RequestBody RegisterRequest body) {
         return ApiResponse.success(auth.register(body));
     }
 
     @PostMapping("/login")
+    @Operation(summary = "登录并建立刷新会话")
     public ApiResponse<LoginView> login(@Valid @RequestBody LoginRequest body,
                                         @CookieValue(name = SessionCookie.NAME, required = false) String raw,
                                         HttpServletRequest request, HttpServletResponse response) {
@@ -62,6 +69,7 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
+    @Operation(summary = "轮换刷新凭据并签发访问令牌")
     public ApiResponse<LoginView> refresh(@CookieValue(name = SessionCookie.NAME, required = false) String raw,
                                           HttpServletResponse response) {
         noStore(response);
@@ -74,6 +82,7 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
+    @Operation(summary = "退出登录并撤销刷新会话")
     public ApiResponse<Void> logout(@CookieValue(name = SessionCookie.NAME, required = false) String raw,
                                     HttpServletRequest request, HttpServletResponse response) {
         noStore(response);
@@ -88,12 +97,14 @@ public class AuthController {
     }
 
     @PostMapping("/password/send-code")
+    @Operation(summary = "发送密码重置验证码")
     public ApiResponse<Void> resetCode(@Valid @RequestBody EmailRequest body, HttpServletRequest request) {
         auth.sendCode(CodePurpose.RESET_PASSWORD, 0, body.email(), request.getRemoteAddr());
         return ApiResponse.success();
     }
 
     @PostMapping("/password/reset")
+    @Operation(summary = "重置密码")
     public ApiResponse<Void> reset(@Valid @RequestBody ResetPasswordRequest body) {
         auth.resetPassword(body.email(), body.code(), body.newPassword());
         return ApiResponse.success();

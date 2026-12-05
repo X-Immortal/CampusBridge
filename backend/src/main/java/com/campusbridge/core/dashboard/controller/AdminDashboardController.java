@@ -1,5 +1,7 @@
 package com.campusbridge.core.dashboard.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.dashboard.dto.view.DashboardDistributionItem;
 import com.campusbridge.core.dashboard.dto.view.DashboardSummary;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@Tag(name = "运营看板")
 @RestController
 @RequestMapping("/api/v1/admin/dashboard")
 @RequiredArgsConstructor
@@ -26,31 +29,37 @@ public class AdminDashboardController {
     private final AdminDashboardService adminDashboardService;
 
     @GetMapping("/summary")
+    @Operation(summary = "查询全站运营汇总")
     public ApiResponse<DashboardSummary> summary() {
         return ApiResponse.success(adminDashboardService.getSummary());
     }
 
     @GetMapping("/trends")
+    @Operation(summary = "查询近期用户与内容趋势")
     public ApiResponse<DashboardTrend> trends(@RequestParam(defaultValue = "7") Integer days) {
         return ApiResponse.success(adminDashboardService.getTrends(normalizeDays(days)));
     }
 
     @GetMapping("/task-status")
+    @Operation(summary = "查询任务状态分布")
     public ApiResponse<List<DashboardDistributionItem>> taskStatus() {
         return ApiResponse.success(adminDashboardService.getTaskStatusStats());
     }
 
     @GetMapping("/report-status")
+    @Operation(summary = "查询举报状态分布")
     public ApiResponse<List<DashboardDistributionItem>> reportStatus() {
         return ApiResponse.success(adminDashboardService.getReportStatusStats());
     }
 
     @GetMapping("/report-target-type")
+    @Operation(summary = "查询举报目标分布")
     public ApiResponse<List<DashboardDistributionItem>> reportTargetType() {
         return ApiResponse.success(adminDashboardService.getReportTargetTypeStats());
     }
 
     @GetMapping("/todos")
+    @Operation(summary = "查询管理员待办")
     public ApiResponse<List<DashboardTodo>> todos() {
         return ApiResponse.success(adminDashboardService.getTodos());
     }

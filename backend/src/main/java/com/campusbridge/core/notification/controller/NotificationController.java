@@ -1,5 +1,8 @@
 package com.campusbridge.core.notification.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.notification.dto.query.NotificationQuery;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "站内通知")
 @RestController
 @RequestMapping("/api/v1/notifications")
 @RequiredArgsConstructor
@@ -26,28 +30,35 @@ public class NotificationController {
     private final NotificationService notificationService;
 
     @GetMapping
-    public ApiResponse<PagedResult<NotificationView>> list(@AuthenticationPrincipal UserPrincipal principal,
+    @Operation(summary = "分页查询本人通知")
+    public ApiResponse<PagedResult<NotificationView>> list(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute NotificationQuery query) {
         return ApiResponse.success(notificationService.list(
                 principal.getUserId(), query));
     }
 
     @GetMapping("/unread-count")
-    public ApiResponse<UnreadCountView> unreadCount(@AuthenticationPrincipal UserPrincipal principal) {
+    @Operation(summary = "查询未读通知数")
+    public ApiResponse<UnreadCountView> unreadCount(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(new UnreadCountView(notificationService.countUnread(
                 principal.getUserId())));
     }
 
     @PostMapping("/{notificationId}/read")
+    @Operation(summary = "标记指定通知已读")
     public ApiResponse<NotificationView> markRead(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long notificationId) {
         return ApiResponse.success(notificationService.markRead(
                 principal.getUserId(), notificationId));
     }
 
     @PostMapping("/read-all")
-    public ApiResponse<ReadAllNotificationsView> markAllRead(@AuthenticationPrincipal UserPrincipal principal) {
+    @Operation(summary = "标记全部通知已读")
+    public ApiResponse<ReadAllNotificationsView> markAllRead(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(notificationService.markAllRead(
                 principal.getUserId()));
     }

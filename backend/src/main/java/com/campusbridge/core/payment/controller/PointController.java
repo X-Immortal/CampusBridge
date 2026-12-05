@@ -1,5 +1,8 @@
 package com.campusbridge.core.payment.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.account.security.UserPrincipal;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "站内积分")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/points")
@@ -23,17 +27,23 @@ public class PointController {
     private final PointService service;
 
     @GetMapping
-    public ApiResponse<PointAccountView> account(@AuthenticationPrincipal UserPrincipal principal) {
+    @Operation(summary = "查询本人积分账户")
+    public ApiResponse<PointAccountView> account(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(PointAccountView.from(service.account(principal.getUserId())));
     }
 
     @PostMapping("/check-ins")
-    public ApiResponse<PointAccountView> checkIn(@AuthenticationPrincipal UserPrincipal principal) {
+    @Operation(summary = "每日签到领取积分")
+    public ApiResponse<PointAccountView> checkIn(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(PointAccountView.from(service.checkIn(principal.getUserId())));
     }
 
     @GetMapping("/transactions")
-    public ApiResponse<PagedResult<PointTransactionView>> transactions(@AuthenticationPrincipal UserPrincipal principal,
+    @Operation(summary = "分页查询本人积分流水")
+    public ApiResponse<PagedResult<PointTransactionView>> transactions(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute PointTransactionQuery query) {
         return ApiResponse.success(service.transactions(
                 principal.getUserId(), query.getBefore(), query.getPage(), query.getSize()));

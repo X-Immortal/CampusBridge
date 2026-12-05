@@ -1,5 +1,8 @@
 package com.campusbridge.core.task.enums;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(description = "任务发布与招募状态")
 public enum TaskStatus {
     DRAFT, PENDING_REVIEW, OPEN, IN_PROGRESS, COMPLETED, CANCELLED, TERMINATED, REJECTED;
 

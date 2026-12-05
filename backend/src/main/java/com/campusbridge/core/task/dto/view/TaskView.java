@@ -1,5 +1,6 @@
 package com.campusbridge.core.task.dto.view;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.MatchingMode;
@@ -9,6 +10,7 @@ import com.campusbridge.core.review.dto.view.PublicReputation;
 
 import java.time.LocalDateTime;
 
+@Schema(description = "任务摘要及当前履约信息")
 public record TaskView(
         Long id,
         Long requesterId,

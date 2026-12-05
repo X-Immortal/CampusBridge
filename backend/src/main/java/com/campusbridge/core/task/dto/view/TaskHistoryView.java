@@ -1,9 +1,11 @@
 package com.campusbridge.core.task.dto.view;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.core.task.entity.TaskHistory;
 import com.campusbridge.core.task.enums.TaskHistoryEventType;
 import java.time.LocalDateTime;
 
+@Schema(description = "任务或履约的状态流转记录")
 public record TaskHistoryView(Long id, Long taskId, Long fulfillmentId, String fromStatus, String toStatus,
         Long operatorId, TaskHistoryEventType eventType, String note, LocalDateTime createdAt) {
     public static TaskHistoryView from(TaskHistory row) {

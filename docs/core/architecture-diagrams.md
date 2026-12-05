@@ -1,5 +1,7 @@
 # CampusBridge 1.0 架构图册
 
+**版本：** 2.3 · **更新日期：** 2026-12-05
+
 ## 核心数据总 ER 图
 
 从任务沿两条线读：积分托管单随任务保留，交付凭证、争议和互评随**当次履约**留存。接单者退出后，同一任务可以有下一次履约，同一时刻至多有一次正在执行、待确认或处于争议中的履约。
@@ -167,16 +169,19 @@ sequenceDiagram
 
 ## 登录会话与凭据轮换
 
-访问令牌有效期为 15 分钟，客户端只在内存中保存，刷新凭据通过 HttpOnly Cookie 传输。每次续期使用同一登录会话标识 `sid`，7 天绝对期限从登录时起算。业务请求按账号当前启用状态与角色鉴权。
+访问令牌有效期为 15 分钟，客户端只在内存中保存，刷新凭据通过 HttpOnly Cookie 传输。每次续期使用同一登录会话标识 `sid`，7 天绝对期限从登录时起算。业务请求验签后查询 MySQL 中的账号启用状态与角色。
 
 ```mermaid
 sequenceDiagram
     participant B as 浏览器
     participant A as 账号
     participant R as Redis
+    participant D as MySQL
     B->>A: 邮箱和密码登录
     A->>R: 建立刷新会话
     A-->>B: 返回访问令牌，设置刷新 Cookie
+    B->>A: 使用访问令牌调用普通接口
+    A->>D: 查询账号实时启用状态与角色
     B->>A: 携刷新 Cookie 续期
     A->>R: 原子检查并轮换凭据
     alt 当前凭据有效
@@ -196,7 +201,7 @@ sequenceDiagram
 
 ## 实时通道与私聊重连
 
-通知通过 SSE 推送。私聊通过 HTTP 写入和查询，通过 WebSocket 送达在线事件。两个通道在建连时都登记登录会话标识；撤销时的断连时机见[事件订阅与事务边界](#事件订阅与事务边界)。
+通知通过 SSE 推送。私聊通过 HTTP 写入和查询，通过 WebSocket 送达在线事件。两个通道在建连时读取一次刷新会话的到期时间。SSE 以剩余时长设置超时，20 秒心跳仅发送注释。WebSocket 的 20 秒心跳按连接内存中的到期时间关闭连接。撤销时的断连时机见[事件订阅与事务边界](#事件订阅与事务边界)。
 
 ```mermaid
 sequenceDiagram
@@ -205,13 +210,16 @@ sequenceDiagram
     participant R as 接收方
     participant N as 通知
     R->>C: 以访问令牌申请一次性 WS 票据
-    R->>C: 凭票据建立 WebSocket，登记 sid
-    R->>N: 建立 SSE，登记 sid
+    R->>C: 凭票据建立 WebSocket，核验会话并缓存到期时间
+    R->>N: 建立 SSE，按会话剩余时长设置超时
     N-->>R: SSE 推送新通知或已读变更
     S->>C: HTTP 发送消息
-    C->>C: 校验双方关系，写消息并提交
+    C->>C: 校验双方关系，写消息并推进发送方已读位置
     opt 接收方在线
         C-->>R: WebSocket 推送新消息
+    end
+    opt 发送方还有未读的对方消息
+        C-->>R: WebSocket 推送发送方已读回执
     end
     Note over C,R: 私聊断线后
     R->>C: 申请新票据，重新连接

@@ -1,5 +1,8 @@
 package com.campusbridge.core.community.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.community.dto.request.CreatePostInteractionRequest;
 import com.campusbridge.core.community.dto.view.AcceptedReplyView;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@Tag(name = "校园社区")
 @RestController
 @RequestMapping("/api/v1/posts")
 @RequiredArgsConstructor
@@ -33,8 +37,9 @@ public class InteractionController {
 
     @PostMapping("/{postId}/interactions")
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "添加帖子点赞或收藏")
     public ApiResponse<PostInteractionView> createInteraction(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
             @Valid @RequestBody CreatePostInteractionRequest request) {
         Long currentUserId = principal.getUserId();
@@ -43,8 +48,9 @@ public class InteractionController {
 
     @DeleteMapping("/{postId}/interactions")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "取消帖子点赞或收藏")
     public void cancelInteraction(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
             @RequestParam PostInteractionType type) {
         Long currentUserId = principal.getUserId();
@@ -52,8 +58,9 @@ public class InteractionController {
     }
 
     @PostMapping("/{postId}/replies/{replyId}/accept")
+    @Operation(summary = "采纳帖子回复")
     public ApiResponse<AcceptedReplyView> acceptReply(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
             @PathVariable @Positive Long replyId) {
         Long currentUserId = principal.getUserId();
@@ -61,7 +68,9 @@ public class InteractionController {
     }
 
     @GetMapping("/marked")
-    public ApiResponse<List<PostView>> getMarkedPosts(@AuthenticationPrincipal UserPrincipal principal) {
+    @Operation(summary = "查询本人收藏的帖子")
+    public ApiResponse<List<PostView>> getMarkedPosts(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(interactionService.getMarkedPosts(currentUserId));
     }

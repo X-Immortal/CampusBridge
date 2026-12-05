@@ -1,5 +1,8 @@
 package com.campusbridge.core.governance.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.account.security.UserPrincipal;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "用户举报")
 @RestController
 @RequestMapping("/api/v1/reports")
 @RequiredArgsConstructor
@@ -30,20 +34,25 @@ public class GovernanceReportController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<MyReport> submit(@AuthenticationPrincipal UserPrincipal viewer,
+    @Operation(summary = "提交用户举报")
+    public ApiResponse<MyReport> submit(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal viewer,
                                         @Valid @RequestBody CreateReport request) {
         return ApiResponse.success(reports.submit(viewer.getUserId(), request));
     }
 
     @GetMapping
-    public ApiResponse<PagedResult<MyReport>> mine(@AuthenticationPrincipal UserPrincipal viewer,
+    @Operation(summary = "分页查询本人举报")
+    public ApiResponse<PagedResult<MyReport>> mine(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal viewer,
             @Valid @ModelAttribute ReportQuery query) {
         return ApiResponse.success(reports.mine(viewer.getUserId(), query.getStatus(),
                 query.getPage(), query.getSize()));
     }
 
     @GetMapping("/{id}/decision")
-    public ApiResponse<ReportDecisionView> result(@AuthenticationPrincipal UserPrincipal viewer,
+    @Operation(summary = "查询本人举报的结案结果")
+    public ApiResponse<ReportDecisionView> result(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal viewer,
             @PathVariable @Positive long id) {
         return ApiResponse.success(ReportDecisionView.from(reports.visibleDecision(id, viewer.getUserId())));
     }
