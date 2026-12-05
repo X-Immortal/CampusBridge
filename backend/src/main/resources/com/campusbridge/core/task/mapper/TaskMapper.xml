@@ -99,7 +99,7 @@
   <select id="selectRecommendedTasks" resultType="com.campusbridge.core.task.dto.view.TaskView">
     SELECT <include refid="listColumns"/>, NULL AS route_hint, t.status, t.created_at, t.updated_at
     <include refid="detailFrom"/>
-    WHERE <include refid="recruiting"/> AND t.status = #{status}
+    WHERE <include refid="recruiting"/>
     ORDER BY t.created_at DESC, t.id DESC
     LIMIT #{size}
   </select>

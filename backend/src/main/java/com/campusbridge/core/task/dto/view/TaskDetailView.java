@@ -1,6 +1,6 @@
 package com.campusbridge.core.task.dto.view;
 
-import com.campusbridge.core.file.dto.FileView;
+import com.campusbridge.core.file.dto.view.FileView;
 import com.campusbridge.core.review.dto.view.ReviewView;
 
 import java.util.List;

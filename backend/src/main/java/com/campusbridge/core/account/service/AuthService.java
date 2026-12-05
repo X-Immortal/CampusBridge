@@ -3,7 +3,7 @@ package com.campusbridge.core.account.service;
 import com.campusbridge.core.account.channel.CodePurpose;
 import com.campusbridge.core.account.dto.request.RegisterRequest;
 import com.campusbridge.core.account.dto.view.LoginView;
-import com.campusbridge.core.account.session.RefreshSessions.Credential;
+import com.campusbridge.core.account.service.RefreshSessions.Credential;
 import java.time.Instant;
 
 public interface AuthService {

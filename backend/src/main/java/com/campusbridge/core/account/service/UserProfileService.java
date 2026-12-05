@@ -1,7 +1,7 @@
 package com.campusbridge.core.account.service;
 
 import com.campusbridge.core.account.dto.request.UpdateUserProfileRequest;
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import com.campusbridge.core.account.dto.view.UserHomepageView;
 import com.campusbridge.core.account.dto.view.UserProfileView;
 import com.campusbridge.core.account.dto.view.UserView;

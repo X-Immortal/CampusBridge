@@ -1,6 +1,6 @@
 package com.campusbridge.core.task;
 
-import com.campusbridge.core.task.service.GuestTaskMasker;
+import com.campusbridge.core.task.support.GuestTaskMasker;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.enums.TaskStatus;
 import org.junit.jupiter.api.Test;

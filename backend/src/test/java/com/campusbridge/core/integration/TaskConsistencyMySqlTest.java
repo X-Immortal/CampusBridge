@@ -16,7 +16,7 @@ import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.service.CompletionService;
 import com.campusbridge.core.task.service.DisputeService;
 import com.campusbridge.core.task.service.TaskApplicationService;
-import com.campusbridge.core.task.service.TaskReportHandler;
+import com.campusbridge.core.task.spi.TaskReportHandler;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.task.service.TaskTimeoutService;
 import java.time.LocalDateTime;

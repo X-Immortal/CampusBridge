@@ -1,6 +1,6 @@
 package com.campusbridge.core.file;
 
-import com.campusbridge.core.file.service.FileCleanup;
+import com.campusbridge.core.file.task.FileCleanup;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;

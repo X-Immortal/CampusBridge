@@ -17,7 +17,7 @@ class CorePackageBoundaryTest {
             "payment", "governance", "discovery", "dashboard", "file", "common");
     private static final Set<String> LAYERS = Set.of(
             "controller", "service", "mapper", "entity", "dto", "enums", "security", "event", "spi",
-            "store", "session", "stream", "ws", "channel", "task");
+            "store", "session", "stream", "ws", "channel", "task", "validation", "support");
 
     private static final Set<String> AGGREGATORS = Set.of("discovery", "dashboard");
     private static final Pattern CORE_REFERENCE = Pattern.compile(

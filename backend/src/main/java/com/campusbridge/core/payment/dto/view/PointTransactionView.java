@@ -7,8 +7,8 @@ public record PointTransactionView(long id, Long paymentOrderId, PointTransactio
                                    int frozenDelta, int balanceAfter, int frozenAfter, String bizType, Long bizId,
                                    String remark, LocalDateTime createdAt) {
     public static PointTransactionView from(PointTransaction row) {
-        return new PointTransactionView(row.id(), row.paymentOrderId(), row.type(), row.balanceDelta(),
-                row.frozenDelta(), row.balanceAfter(), row.frozenAfter(), row.bizType(), row.bizId(), row.remark(),
-                row.createdAt());
+        return new PointTransactionView(row.getId(), row.getPaymentOrderId(), row.getType(),
+                row.getBalanceDelta(), row.getFrozenDelta(), row.getBalanceAfter(), row.getFrozenAfter(),
+                row.getBizType(), row.getBizId(), row.getRemark(), row.getCreatedAt());
     }
 }

@@ -1,45 +1,11 @@
 package com.campusbridge.core.task.service;
 
-import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.core.task.dto.view.TaskView;
-import java.util.HashSet;
 import java.util.List;
-import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
-@Service
-@RequiredArgsConstructor
-public class TaskReputations {
-    private final ReviewService reviews;
+public interface TaskReputations {
+    List<TaskView> attach(List<TaskView> tasks);
 
-    public List<TaskView> attach(List<TaskView> tasks) {
-        if (tasks.isEmpty()) {
-            return tasks;
-        }
-        var users = new HashSet<Long>();
-        for (TaskView task : tasks) {
-            users.add(task.requesterId());
-            if (task.providerId() != null) {
-                users.add(task.providerId());
-            }
-        }
-        var profiles = reviews.publicReputations(users);
-        return tasks.stream().map(task -> task.withReputations(profiles.get(task.requesterId()),
-                task.providerId() == null ? null : profiles.get(task.providerId()))).toList();
-    }
-
-    public List<TaskApplicationCandidateView> attachCandidates(List<TaskApplicationCandidateView> candidates) {
-        if (candidates.isEmpty()) {
-            return candidates;
-        }
-        var users = candidates.stream().map(TaskApplicationCandidateView::applicantId).collect(Collectors.toSet());
-        var profiles = reviews.publicReputations(users);
-        return candidates.stream().map(candidate -> {
-            var profile = profiles.get(candidate.applicantId());
-            return candidate.withReputation(profile != null && profile.verified(),
-                    profile == null ? null : profile.reviewSummary());
-        }).toList();
-    }
+    List<TaskApplicationCandidateView> attachCandidates(List<TaskApplicationCandidateView> candidates);
 }

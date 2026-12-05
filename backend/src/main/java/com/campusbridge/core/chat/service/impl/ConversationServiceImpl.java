@@ -21,7 +21,7 @@ import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.common.dto.view.UnreadCountView;
 import com.campusbridge.core.common.enums.ContentItemType;
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
 import java.util.ArrayList;

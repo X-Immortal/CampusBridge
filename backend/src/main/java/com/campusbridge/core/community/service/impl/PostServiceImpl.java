@@ -26,7 +26,7 @@ import com.campusbridge.core.common.event.ContentReviewWithdrawn;
 import com.campusbridge.core.common.spi.ContentTarget;
 import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.community.service.PostService;
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.community.mapper.PostFileMapper;
@@ -155,7 +155,7 @@ public class PostServiceImpl implements PostService {
         if (post == null || !readable(post.status(), post.authorId(), currentUserId, archive)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
-        List<ReplyView> replies = replyMapper.selectByPostId(postId, 0, 50);
+        List<ReplyView> replies = replyMapper.selectByPostId(Page.of(1, 50, false), postId).getRecords();
         boolean likedByCurrentUser = false;
         boolean markedByCurrentUser = false;
         if (currentUserId != null) {

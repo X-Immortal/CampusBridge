@@ -6,6 +6,7 @@ import com.campusbridge.core.credit.enums.CreditEvent;
 import com.campusbridge.core.credit.enums.CreditLevel;
 import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.credit.mapper.CreditLedgerMapper;
+import com.campusbridge.core.credit.mapper.UserCreditMapper;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
@@ -37,6 +38,7 @@ class CreditLedgerMySqlTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PlatformTransactionManager manager;
     @Autowired private CreditLedgerMapper mapper;
+    @Autowired private UserCreditMapper credits;
     private long first;
     private long second;
 
@@ -128,8 +130,8 @@ class CreditLedgerMySqlTest {
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         tx.executeWithoutResult(status -> {
             var day = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).atStartOfDay();
-            mapper.lock(requester);
-            mapper.lock(provider);
+            credits.lock(requester);
+            credits.lock(provider);
             mapper.dailyCompletion(requester, provider, List.of(CreditEvent.FULFILLMENT_COMPLETED_PROVIDER),
                     day, day.plusDays(1));
             try {

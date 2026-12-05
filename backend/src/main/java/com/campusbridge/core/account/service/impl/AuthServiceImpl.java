@@ -1,21 +1,22 @@
 package com.campusbridge.core.account.service.impl;
 
 import com.campusbridge.core.account.channel.CodePurpose;
-import com.campusbridge.core.account.channel.EmailCodes;
 import com.campusbridge.core.account.dto.request.RegisterRequest;
 import com.campusbridge.core.account.dto.view.LoginView;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.entity.UserProfile;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.enums.VerificationStatus;
+import com.campusbridge.core.account.event.AccountSessionsInvalidated;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.account.service.AuthService;
+import com.campusbridge.core.account.service.EmailCodes;
+import com.campusbridge.core.account.service.LoginThrottle;
+import com.campusbridge.core.account.service.RefreshSessions;
 import com.campusbridge.core.account.session.AccountDigest;
-import com.campusbridge.core.account.session.LoginThrottle;
-import com.campusbridge.core.account.session.RefreshSessions;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.contentcheck.ContentChecker;

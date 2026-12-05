@@ -1,5 +1,6 @@
 package com.campusbridge.core.chat.ws;
 
+import com.campusbridge.core.chat.service.ChatTicketService;
 import com.campusbridge.core.chat.store.ChatTicketStore.Identity;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +15,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 @Component
 @RequiredArgsConstructor
 public class ChatHandshake implements HandshakeInterceptor {
-    private final ChatTickets tickets;
+    private final ChatTicketService tickets;
 
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,

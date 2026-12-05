@@ -21,6 +21,20 @@
         </constructor>
     </resultMap>
 
+    <select id="publicReviews" resultType="com.campusbridge.core.review.dto.view.PublicReviewView">
+        SELECT r.id, r.task_id, t.title AS task_title, r.reviewer_id,
+               COALESCE(p.nickname, '校园用户') AS reviewer_nickname,
+               CASE WHEN p.avatar_file_id IS NOT NULL THEN CONCAT('/api/v1/users/',r.reviewer_id,'/avatar')
+               END AS reviewer_avatar_url,
+               EXISTS(SELECT 1 FROM campus_verifications cv
+                      WHERE cv.verified_user_id = r.reviewer_id) AS reviewer_verified,
+               r.reviewee_role, r.rating, r.comment, r.created_at
+        FROM reviews r JOIN tasks t ON t.id = r.task_id
+        LEFT JOIN user_profiles p ON p.user_id = r.reviewer_id
+        WHERE r.reviewee_id = #{userId}
+        ORDER BY r.created_at DESC, r.id DESC
+    </select>
+
     <select id="publicReputations" resultMap="publicReputation">
         WITH selected AS (
             SELECT user_id, level, score FROM user_credits WHERE user_id IN

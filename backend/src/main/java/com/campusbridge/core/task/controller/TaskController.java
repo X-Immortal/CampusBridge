@@ -1,7 +1,7 @@
 package com.campusbridge.core.task.controller;
 
 import com.campusbridge.core.common.ApiResponse;
-import com.campusbridge.core.task.service.GuestTaskMasker;
+import com.campusbridge.core.task.support.GuestTaskMasker;
 import com.campusbridge.core.task.dto.query.MyTaskQuery;
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.request.CancelTaskRequest;

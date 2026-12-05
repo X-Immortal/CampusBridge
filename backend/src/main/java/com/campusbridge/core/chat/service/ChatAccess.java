@@ -1,61 +1,17 @@
 package com.campusbridge.core.chat.service;
 
-import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.chat.entity.Conversation;
-import com.campusbridge.core.chat.mapper.ConversationMapper;
-import com.campusbridge.core.chat.mapper.UserBlockMapper;
-import com.campusbridge.core.common.BusinessException;
-import com.campusbridge.core.common.ErrorCode;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
-@Service
-@RequiredArgsConstructor
-public class ChatAccess {
-    private final ConversationMapper conversations;
-    private final UserBlockMapper blocks;
-    private final AccountReadService accounts;
+public interface ChatAccess {
+    Conversation owned(long id, long userId);
 
-    public Conversation owned(long id, long userId) {
-        return requireConversation(conversations.owned(id, userId));
-    }
+    Conversation lockOwned(long id, long userId);
 
-    public Conversation lockOwned(long id, long userId) {
-        return requireConversation(conversations.ownedForUpdate(id, userId));
-    }
+    Conversation lockPair(long a, long b);
 
-    private Conversation requireConversation(Conversation row) {
-        if (row == null) {
-            throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
-        }
-        return row;
-    }
+    void lockExistingPair(long a, long b);
 
-    public Conversation lockPair(long a, long b) {
-        if (a == b) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "请选择其他用户");
-        }
-        requireEnabled(a, b);
-        long first = Math.min(a, b);
-        long second = Math.max(a, b);
-        // 拉黑可以先登记用户对。首次正式创建私聊时才加入会话参与者。
-        conversations.ensurePair(first, second);
-        return requireConversation(conversations.lockPair(first, second));
-    }
+    void requireEnabled(long a, long b);
 
-    public void lockExistingPair(long a, long b) {
-        conversations.lockPair(Math.min(a, b), Math.max(a, b));
-    }
-
-    public void requireEnabled(long a, long b) {
-        if (!accounts.enabled(a) || !accounts.enabled(b)) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
-        }
-    }
-
-    public void checkBlocks(long a, long b) {
-        if (blocks.existsEitherDirection(a, b)) {
-            throw new BusinessException(ErrorCode.CONVERSATION_BLOCKED);
-        }
-    }
+    void checkBlocks(long a, long b);
 }

@@ -5,6 +5,7 @@ import com.campusbridge.core.chat.entity.Conversation;
 import com.campusbridge.core.chat.mapper.ConversationMapper;
 import com.campusbridge.core.chat.mapper.UserBlockMapper;
 import com.campusbridge.core.chat.service.ChatAccess;
+import com.campusbridge.core.chat.service.impl.ChatAccessImpl;
 import com.campusbridge.core.common.BusinessException;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -18,7 +19,7 @@ import static org.mockito.Mockito.when;
 class BlockServiceTest {
     private final ConversationMapper conversations = mock(ConversationMapper.class);
     private final AccountReadService accounts = mock(AccountReadService.class);
-    private final ChatAccess access = new ChatAccess(conversations, mock(UserBlockMapper.class), accounts);
+    private final ChatAccess access = new ChatAccessImpl(conversations, mock(UserBlockMapper.class), accounts);
 
     @Test
     void bothDirectionsUseTheSameConversationPairLock() {

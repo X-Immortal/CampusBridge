@@ -2,7 +2,8 @@ package com.campusbridge.core.chat.ws;
 
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
-import com.campusbridge.core.account.session.RefreshSessions;
+import com.campusbridge.core.account.service.RefreshSessions;
+import com.campusbridge.core.chat.service.ChatTicketService;
 import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.core.chat.dto.request.SendMessageRequest;
 import com.campusbridge.core.chat.service.ConversationService;
@@ -47,7 +48,7 @@ import static org.awaitility.Awaitility.await;
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = ".+")
 class ChatSocketIntegrationTest {
     @LocalServerPort int port;
-    @Autowired private ChatTickets tickets;
+    @Autowired private ChatTicketService tickets;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ConversationService chats;
     @Autowired private JwtTokenIssuer tokens;

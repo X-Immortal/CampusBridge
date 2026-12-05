@@ -446,7 +446,7 @@ class ContentPersistenceIntegrationTest {
                 + "VALUES(20,10,2,'Reply','PUBLISHED')");
         try (SqlSession session = sessions.openSession(true)) {
             ReplyMapper replies = session.getMapper(ReplyMapper.class);
-            assertThat(replies.selectByPostId(10L, 0, 20))
+            assertThat(replies.selectByPostId(new Page<>(1, 20, false), 10L).getRecords())
                     .extracting(com.campusbridge.core.community.dto.view.ReplyView::authorName)
                     .containsExactly("Reader");
             assertThat(replies.selectById(20L).getAuthorId()).isEqualTo(2L);

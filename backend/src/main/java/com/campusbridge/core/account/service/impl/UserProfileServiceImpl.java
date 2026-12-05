@@ -24,7 +24,7 @@ import com.campusbridge.core.account.mapper.UserProfileMapper;
 import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.file.enums.FilePurpose;
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

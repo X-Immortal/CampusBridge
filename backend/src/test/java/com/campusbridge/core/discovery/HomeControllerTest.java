@@ -1,13 +1,12 @@
 package com.campusbridge.core.discovery;
 
-import com.campusbridge.core.discovery.service.HomeService;
+import com.campusbridge.core.discovery.service.impl.HomeServiceImpl;
 
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.discovery.controller.HomeController;
 import com.campusbridge.core.discovery.dto.view.HomeRecommendationsView;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.task.dto.view.TaskView;
-import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
@@ -49,10 +48,10 @@ class HomeControllerTest {
 
         when(postMapper.selectHotPosts(8)).thenReturn(List.of(post));
         var candidates = List.of(TaskView.from(task));
-        when(taskMapper.selectRecommendedTasks(TaskStatus.OPEN, 6)).thenReturn(candidates);
+        when(taskMapper.selectRecommendedTasks(6)).thenReturn(candidates);
         when(reputations.attach(candidates)).thenReturn(candidates);
 
-        ApiResponse<HomeRecommendationsView> result = new HomeController(new HomeService(postMapper, taskMapper,
+        ApiResponse<HomeRecommendationsView> result = new HomeController(new HomeServiceImpl(postMapper, taskMapper,
                 recommendationService, reputations)).getRecommendations(null);
         HomeRecommendationsView data = result.getData();
         var json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().valueToTree(data);

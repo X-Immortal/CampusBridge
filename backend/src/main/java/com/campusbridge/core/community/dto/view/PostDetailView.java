@@ -1,6 +1,6 @@
 package com.campusbridge.core.community.dto.view;
 
-import com.campusbridge.core.file.dto.FileView;
+import com.campusbridge.core.file.dto.view.FileView;
 import java.util.List;
 
 public record PostDetailView(PostView post, List<ReplyView> replies, Boolean likedByCurrentUser,

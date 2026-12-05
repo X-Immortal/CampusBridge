@@ -9,7 +9,7 @@ import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostStatus;
 
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 

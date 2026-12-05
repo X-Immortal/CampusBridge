@@ -11,13 +11,14 @@ import com.campusbridge.core.common.spi.ContentTarget;
 import com.campusbridge.core.common.spi.ReportTarget;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
-import com.campusbridge.core.governance.dto.CreateReport;
+import com.campusbridge.core.governance.dto.request.CreateReport;
 import com.campusbridge.core.governance.enums.ReportState;
 import com.campusbridge.core.governance.enums.Severity;
 import com.campusbridge.core.governance.enums.TicketStatus;
 import com.campusbridge.core.governance.mapper.ReviewTicketMapper;
 import com.campusbridge.core.governance.service.ReportDecisionService;
 import com.campusbridge.core.governance.service.ReviewTicketService;
+import com.campusbridge.core.governance.service.impl.ReviewTicketServiceImpl;
 import com.campusbridge.core.integration.AuthenticatedSessionFixture;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
@@ -351,7 +352,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture {
                 change(targetId, "REJECTED");
             }
         };
-        var service = new ReviewTicketService(ticketRows, List.of(handler), files, events);
+        var service = new ReviewTicketServiceImpl(ticketRows, List.of(handler), files, events);
         race(() -> tx.execute(s -> service.decide(id, admin, true, null)), () -> tx.execute(s -> {
             change(task, "CANCELLED");
             events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, task, owner));

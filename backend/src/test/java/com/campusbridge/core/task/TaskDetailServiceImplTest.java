@@ -13,7 +13,7 @@ import com.campusbridge.core.task.mapper.TaskHistoryMapper;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.task.service.impl.TaskDetailServiceImpl;
 import com.campusbridge.core.file.service.FileService;
-import com.campusbridge.core.file.dto.FileView;
+import com.campusbridge.core.file.dto.view.FileView;
 import com.campusbridge.core.task.mapper.CompletionProofFileMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

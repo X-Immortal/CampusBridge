@@ -1,6 +1,6 @@
 package com.campusbridge.core.integration;
 
-import com.campusbridge.core.account.session.RefreshSessions;
+import com.campusbridge.core.account.service.RefreshSessions;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;

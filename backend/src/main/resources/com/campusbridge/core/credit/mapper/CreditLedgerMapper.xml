@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbridge.core.credit.mapper.CreditLedgerMapper">
+  <sql id="eventWindow">
+      AND event_type IN
+      <foreach collection="events" item="event" open="(" separator="," close=")">#{event}</foreach>
+      AND created_at &gt;= #{start} AND created_at &lt; #{end}
+  </sql>
+
+  <select id="dailyCompletion" resultType="long">
+    SELECT id FROM credit_records
+    WHERE ((user_id=#{left} AND counterparty_id=#{right}) OR (user_id=#{right} AND counterparty_id=#{left}))
+    <include refid="eventWindow"/>
+    LIMIT 1 FOR UPDATE
+  </select>
+
+  <select id="dailyRecord" resultType="long">
+    SELECT id FROM credit_records
+    WHERE user_id=#{userId} AND counterparty_id=#{counterpartyId}
+    <include refid="eventWindow"/>
+    LIMIT 1 FOR UPDATE
+  </select>
+</mapper>

@@ -9,7 +9,7 @@ import com.campusbridge.core.chat.dto.view.ReadAllConversationsView;
 import com.campusbridge.core.chat.dto.view.MessageView;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.common.dto.view.UnreadCountView;
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface ConversationService {

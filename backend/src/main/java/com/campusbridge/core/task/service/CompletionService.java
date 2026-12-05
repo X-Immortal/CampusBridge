@@ -4,7 +4,7 @@ import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
 import com.campusbridge.core.task.entity.CompletionProof;
 import com.campusbridge.core.task.dto.view.TaskView;
 
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 

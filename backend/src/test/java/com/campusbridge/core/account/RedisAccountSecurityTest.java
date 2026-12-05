@@ -1,9 +1,9 @@
 package com.campusbridge.core.account;
 
 import com.campusbridge.core.account.channel.CodePurpose;
-import com.campusbridge.core.account.channel.EmailCodes;
-import com.campusbridge.core.account.session.LoginThrottle;
-import com.campusbridge.core.account.session.RefreshSessions;
+import com.campusbridge.core.account.service.impl.EmailCodesImpl;
+import com.campusbridge.core.account.service.impl.LoginThrottleImpl;
+import com.campusbridge.core.account.service.impl.RefreshSessionsImpl;
 import com.campusbridge.core.account.store.impl.EmailCodeStoreImpl;
 import com.campusbridge.core.account.store.impl.LoginAttemptStoreImpl;
 import com.campusbridge.core.account.store.impl.RefreshSessionStoreImpl;
@@ -49,7 +49,7 @@ class RedisAccountSecurityTest {
     @Test
     void racingRotationsRevokeOnlyTheReplayedDevice() throws Exception {
         List<Object> events = new CopyOnWriteArrayList<>();
-        var sessions = new RefreshSessions(new RefreshSessionStoreImpl(redis), events::add);
+        var sessions = new RefreshSessionsImpl(new RefreshSessionStoreImpl(redis), events::add);
         long account = System.nanoTime();
         var initial = sessions.open(account);
         var other = sessions.open(account);
@@ -78,7 +78,7 @@ class RedisAccountSecurityTest {
     @Test
     void codesArePurposeBoundSingleUseAndHaveCooldown() {
         AtomicReference<String> delivered = new AtomicReference<>();
-        var codes = new EmailCodes(new EmailCodeStoreImpl(redis),
+        var codes = new EmailCodesImpl(new EmailCodeStoreImpl(redis),
                 (address, subject, text) -> delivered.set(text.substring(4, 10)),
                 "a private test secret", 10, 100);
         String email = UUID.randomUUID() + "@example.test";
@@ -98,7 +98,7 @@ class RedisAccountSecurityTest {
     @Test
     void failedEmailRestoresCooldownAndBothDailyQuotas() {
         var attempts = new java.util.concurrent.atomic.AtomicInteger();
-        var codes = new EmailCodes(new EmailCodeStoreImpl(redis), (address, subject, text) -> {
+        var codes = new EmailCodesImpl(new EmailCodeStoreImpl(redis), (address, subject, text) -> {
             if (attempts.incrementAndGet() == 1) {
                 throw new IllegalStateException("mail unavailable");
             }
@@ -119,7 +119,7 @@ class RedisAccountSecurityTest {
 
     @Test
     void fifthPasswordFailureStartsCooldown() {
-        var throttle = new LoginThrottle(new LoginAttemptStoreImpl(redis));
+        var throttle = new LoginThrottleImpl(new LoginAttemptStoreImpl(redis));
         String account = UUID.randomUUID().toString();
         for (int i = 0; i < 4; i++) {
             throttle.failed(account);

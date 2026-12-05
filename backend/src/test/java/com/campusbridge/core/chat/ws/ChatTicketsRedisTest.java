@@ -1,6 +1,7 @@
 package com.campusbridge.core.chat.ws;
 
-import com.campusbridge.core.account.session.RefreshSessions;
+import com.campusbridge.core.account.service.RefreshSessions;
+import com.campusbridge.core.chat.service.ChatTicketService;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import java.util.concurrent.Executors;
@@ -18,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = ".+")
 class ChatTicketsRedisTest {
-    @Autowired private ChatTickets tickets;
+    @Autowired private ChatTicketService tickets;
     @Autowired private RefreshSessions sessions;
 
     @Test

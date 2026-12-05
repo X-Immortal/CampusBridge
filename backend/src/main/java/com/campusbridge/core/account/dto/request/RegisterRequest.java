@@ -1,5 +1,7 @@
 package com.campusbridge.core.account.dto.request;
 
+import com.campusbridge.core.account.validation.Nicknames;
+import com.campusbridge.core.account.validation.PasswordPolicy;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

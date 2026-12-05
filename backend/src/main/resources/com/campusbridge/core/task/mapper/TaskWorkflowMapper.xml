@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbridge.core.task.mapper.TaskWorkflowMapper">
+
+  <select id="due" resultType="long">
+    SELECT t.id FROM tasks t LEFT JOIN task_fulfillments f ON f.id=t.current_fulfillment_id
+    WHERE t.id&gt;#{after} AND ((t.status='OPEN' AND t.deadline&lt;=#{now}) OR
+        (t.status='IN_PROGRESS' AND f.status='PENDING_CONFIRMATION' AND f.submitted_at&lt;=#{pendingBefore}))
+    ORDER BY t.id LIMIT 100
+  </select>
+
+  <select id="candidates" resultType="com.campusbridge.core.task.dto.view.TaskApplicationCandidateView">
+    SELECT a.id AS application_id,a.applicant_id,p.nickname,
+        CASE WHEN p.avatar_file_id IS NOT NULL
+             THEN CONCAT('/api/v1/users/',a.applicant_id,'/avatar') END AS avatar_url,
+        p.bio,p.campus,p.college,NULL AS verified,c.level AS credit_level,c.score AS credit_score,
+        NULL AS review_summary,a.message,a.status,a.created_at
+    FROM task_applications a LEFT JOIN user_profiles p ON p.user_id=a.applicant_id
+    LEFT JOIN user_credits c ON c.user_id=a.applicant_id
+    WHERE a.task_id=#{taskId} ORDER BY a.created_at DESC,a.id DESC
+  </select>
+
+  <select id="reminder" resultType="java.time.LocalDateTime">
+    SELECT MAX(created_at) FROM task_histories WHERE task_id=#{taskId} AND event_type=#{event}
+      AND (fulfillment_id=#{fid} OR (#{fid} IS NULL AND fulfillment_id IS NULL))
+      AND id &gt; COALESCE((SELECT MAX(id) FROM task_histories WHERE task_id=#{taskId}
+          AND (fulfillment_id=#{fid} OR (#{fid} IS NULL AND fulfillment_id IS NULL))
+          AND event_type IN ('UPDATED','PROOF_SUBMITTED','CREATED',
+              'MODERATION_APPROVED')),0)
+  </select>
+
+</mapper>

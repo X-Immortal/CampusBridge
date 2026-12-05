@@ -13,7 +13,6 @@ import com.campusbridge.core.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -36,12 +35,6 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
         this.outcome = outcome;
         single = new TransactionTemplate(manager);
         single.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-    }
-
-    @Scheduled(fixedDelayString = "${task.timeout.scan-delay-ms:60000}",
-            initialDelayString = "${task.timeout.scan-initial-delay-ms:60000}")
-    public void scan() {
-        processTimeouts(LocalDateTime.now());
     }
 
     @Override

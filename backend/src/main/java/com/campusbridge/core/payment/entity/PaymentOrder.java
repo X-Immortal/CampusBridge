@@ -1,7 +1,35 @@
 package com.campusbridge.core.payment.entity;
 
-public record PaymentOrder(long id, long taskId, long payerId, Long payeeId, int amount,
-                           State status, Channel channel) {
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+@TableName("payment_orders")
+public class PaymentOrder {
+    @TableId(type = IdType.AUTO)
+    private Long id;
+    private String orderNo;
+    private String bizType;
+    private long bizId;
+    private long payerId;
+    private Long payeeId;
+    private int amount;
+    private State status;
+    private Channel channel;
+    private LocalDateTime settledAt;
+    private LocalDateTime refundedAt;
+    @TableField(fill = FieldFill.INSERT)
+    private LocalDateTime createdAt;
+    @TableField(fill = FieldFill.INSERT_UPDATE)
+    private LocalDateTime updatedAt;
+
     public enum State { FROZEN, SETTLED, REFUNDED }
     public enum Channel { POINT }
 }

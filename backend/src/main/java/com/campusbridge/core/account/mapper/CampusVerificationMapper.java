@@ -2,6 +2,7 @@ package com.campusbridge.core.account.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.account.enums.VerificationStatus;
 import org.apache.ibatis.annotations.Mapper;
@@ -13,6 +14,18 @@ public interface CampusVerificationMapper extends BaseMapper<CampusVerification>
         return selectOne(Wrappers.<CampusVerification>lambdaQuery()
                 .eq(CampusVerification::getUserId, userId)
                 .orderByDesc(CampusVerification::getCreatedAt, CampusVerification::getId).last("LIMIT 1"));
+    }
+
+    default boolean hasVerifiedSubmission(long userId) {
+        return exists(Wrappers.<CampusVerification>lambdaQuery()
+                .eq(CampusVerification::getUserId, userId)
+                .eq(CampusVerification::getStatus, VerificationStatus.VERIFIED));
+    }
+
+    default Page<CampusVerification> selectPending(Page<CampusVerification> page) {
+        return selectPage(page, Wrappers.<CampusVerification>lambdaQuery()
+                .eq(CampusVerification::getStatus, VerificationStatus.PENDING)
+                .orderByDesc(CampusVerification::getCreatedAt, CampusVerification::getId));
     }
 
     default int updatePending(CampusVerification entity) {

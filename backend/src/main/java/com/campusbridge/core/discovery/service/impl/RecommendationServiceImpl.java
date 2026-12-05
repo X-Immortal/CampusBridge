@@ -6,7 +6,6 @@ import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
-import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.task.mapper.TaskApplicationMapper;
@@ -65,7 +64,7 @@ public class RecommendationServiceImpl implements RecommendationService {
         List<String> preferredCampuses = preferences.preferredCampuses();
         List<RewardType> preferredRewards = preferences.preferredRewardTypes();
 
-        List<TaskView> candidates = taskMapper.selectRecommendedTasks(TaskStatus.OPEN, CANDIDATE_LIMIT);
+        List<TaskView> candidates = taskMapper.selectRecommendedTasks(CANDIDATE_LIMIT);
         if (candidates.isEmpty()) {
             return Collections.emptyList();
         }

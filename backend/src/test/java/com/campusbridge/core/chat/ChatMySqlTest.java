@@ -4,7 +4,7 @@ import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.core.chat.dto.request.SendMessageRequest;
 import com.campusbridge.core.chat.service.BlockService;
 import com.campusbridge.core.chat.service.ConversationService;
-import com.campusbridge.core.chat.service.MessageReportHandler;
+import com.campusbridge.core.chat.spi.MessageReportHandler;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import java.util.Base64;

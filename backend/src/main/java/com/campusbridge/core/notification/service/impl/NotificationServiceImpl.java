@@ -1,7 +1,5 @@
 package com.campusbridge.core.notification.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -28,33 +26,20 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public PagedResult<NotificationView> list(Long userId, NotificationQuery query) {
-        var filters = Wrappers.<Notification>lambdaQuery().eq(Notification::getReceiverId, userId)
-                .isNull(query.isUnreadOnly(), Notification::getReadAt)
-                .in(query.getTypes() != null && !query.getTypes().isEmpty(), Notification::getType, query.getTypes());
-        if (query.getKeyword() != null && !query.getKeyword().isBlank()) {
-            String keyword = query.getKeyword().trim();
-            filters.and(group -> group.like(Notification::getTitle, keyword)
-                    .or().like(Notification::getContent, keyword));
-        }
-        Page<Notification> result = notificationMapper.selectPage(new Page<>(query.getPage(), query.getSize()),
-                filters.orderByDesc(Notification::getCreatedAt, Notification::getId));
+        var result = notificationMapper.listForReceiver(userId, query);
         return new PagedResult<>(result.getRecords().stream().map(NotificationView::from).toList(),
                 query.getPage(), query.getSize(), result.getTotal());
     }
 
     @Override
     public long countUnread(Long userId) {
-        return notificationMapper.selectCount(Wrappers.<Notification>lambdaQuery()
-                .eq(Notification::getReceiverId, userId).isNull(Notification::getReadAt));
+        return notificationMapper.countUnread(userId);
     }
 
     @Override
     public NotificationView markRead(Long userId, Long notificationId) {
-        int updated = notificationMapper.update(null, Wrappers.<Notification>lambdaUpdate()
-                .eq(Notification::getId, notificationId).eq(Notification::getReceiverId, userId)
-                .isNull(Notification::getReadAt).set(Notification::getReadAt, LocalDateTime.now()));
-        Notification notification = notificationMapper.selectOne(Wrappers.<Notification>lambdaQuery()
-                .eq(Notification::getId, notificationId).eq(Notification::getReceiverId, userId));
+        int updated = notificationMapper.markRead(userId, notificationId, LocalDateTime.now());
+        Notification notification = notificationMapper.findForReceiver(userId, notificationId);
         if (notification == null) {
             throw new BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND);
         }
@@ -67,9 +52,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public ReadAllNotificationsView markAllRead(Long userId) {
-        int updated = notificationMapper.update(null, Wrappers.<Notification>lambdaUpdate()
-                .eq(Notification::getReceiverId, userId).isNull(Notification::getReadAt)
-                .set(Notification::getReadAt, LocalDateTime.now()));
+        int updated = notificationMapper.markAllRead(userId, LocalDateTime.now());
         ReadAllNotificationsView result = new ReadAllNotificationsView(updated);
         if (updated > 0) {
             events.publishEvent(new NotificationChanged(userId, "notification.read-all", result));

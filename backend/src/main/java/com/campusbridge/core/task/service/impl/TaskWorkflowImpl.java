@@ -1,0 +1,79 @@
+package com.campusbridge.core.task.service.impl;
+
+import com.campusbridge.core.account.service.AccountReadService;
+import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.event.NotificationRequested;
+import com.campusbridge.core.common.spi.RelatedType;
+import com.campusbridge.core.task.entity.Task;
+import com.campusbridge.core.task.entity.TaskFulfillment;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
+import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.TaskStatus;
+import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
+import com.campusbridge.core.task.mapper.TaskMapper;
+import com.campusbridge.core.task.mapper.TaskHistoryMapper;
+import com.campusbridge.core.task.service.TaskWorkflow;
+import java.time.LocalDateTime;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class TaskWorkflowImpl implements TaskWorkflow {
+    private final TaskMapper tasks;
+    private final AccountReadService accounts;
+    private final TaskFulfillmentMapper fulfillments;
+    private final TaskHistoryMapper histories;
+    private final ApplicationEventPublisher events;
+
+    @Override
+    public Task lock(long id) {
+        Task task = tasks.selectByIdForUpdate(id);
+        if (task == null) {
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
+        }
+        return task;
+    }
+
+    @Override
+    public TaskFulfillment current(Task task) {
+        TaskWorkflow.require(task.getStatus() == TaskStatus.IN_PROGRESS && task.getCurrentFulfillmentId() != null);
+        TaskFulfillment row = fulfillments.lock(task.getId(), task.getCurrentFulfillmentId());
+        TaskWorkflow.require(row != null);
+        return row;
+    }
+
+    @Override
+    public void verified(long id) {
+        if (!accounts.verified(id)) {
+            throw new BusinessException(ErrorCode.VERIFICATION_REQUIRED);
+        }
+    }
+
+    @Override
+    public void save(Task task, TaskStatus expected) {
+        TaskWorkflow.require(tasks.updateFromStatus(task, expected) == 1);
+    }
+
+    @Override
+    public void save(TaskFulfillment attempt, FulfillmentStatus expected) {
+        TaskWorkflow.require(fulfillments.updateFromStatus(attempt, expected) == 1);
+    }
+
+    @Override
+    public void record(Task task, Long fid, Enum<?> before, Enum<?> after, Long actor, TaskHistoryEventType event,
+                       String note, LocalDateTime now) {
+        TaskWorkflow.require(histories.record(task.getId(), fid, before == null ? null : before.name(), after.name(),
+                actor, event, note, now) == 1);
+    }
+
+    @Override
+    public void notify(Long actor, long recipient, String event, String title, RelatedType type, long id) {
+        if (!Objects.equals(actor, recipient)) {
+            events.publishEvent(new NotificationRequested(recipient, event, title, title, type, id));
+        }
+    }
+}

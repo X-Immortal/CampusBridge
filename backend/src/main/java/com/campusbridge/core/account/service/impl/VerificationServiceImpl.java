@@ -1,7 +1,6 @@
 package com.campusbridge.core.account.service.impl;
 
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -18,7 +17,7 @@ import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.file.enums.FilePurpose;
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import org.springframework.web.multipart.MultipartFile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -117,9 +116,7 @@ public class VerificationServiceImpl implements VerificationService {
 
     @Override
     public PagedResult<VerificationDetail> listPending(int page, int size) {
-        var result = campusVerificationMapper.selectPage(new Page<>(page, size),
-                Wrappers.<CampusVerification>lambdaQuery().eq(CampusVerification::getStatus, VerificationStatus.PENDING)
-                        .orderByDesc(CampusVerification::getCreatedAt, CampusVerification::getId));
+        var result = campusVerificationMapper.selectPending(new Page<>(page, size));
         return new PagedResult<>(result.getRecords().stream().map(this::detail).toList(),
                 page, size, result.getTotal());
     }

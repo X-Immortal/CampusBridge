@@ -1,5 +1,6 @@
 package com.campusbridge.core.community;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.common.BusinessException;
@@ -91,6 +92,7 @@ class PostIntegrityTest {
     @Test
     void ownerCanReadHiddenPost() {
         when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN)));
+        when(replies.selectByPostId(any(), anyLong())).thenReturn(Page.of(1, 50, false));
         assertThat(service.getPostDetail(10L, 1L).post().id()).isEqualTo(10L);
     }
 

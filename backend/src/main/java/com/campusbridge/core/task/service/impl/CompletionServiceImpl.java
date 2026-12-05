@@ -6,7 +6,7 @@ import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.credit.enums.CreditEvent;
 import com.campusbridge.core.credit.service.CreditLedger;
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.payment.service.EscrowService;

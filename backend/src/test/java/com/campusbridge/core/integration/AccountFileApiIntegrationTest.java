@@ -7,7 +7,7 @@ import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.IdentityCipher;
 import com.campusbridge.core.account.enums.VerificationStatus;
-import com.campusbridge.core.file.dto.FileContent;
+import com.campusbridge.core.file.dto.view.FileContent;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.file.entity.StoredFile;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
