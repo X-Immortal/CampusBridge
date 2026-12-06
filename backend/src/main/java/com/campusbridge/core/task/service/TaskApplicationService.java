@@ -1,7 +1,7 @@
 package com.campusbridge.core.task.service;
 
 import com.campusbridge.core.task.dto.request.CreateTaskApplicationRequest;
-import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
+import com.campusbridge.core.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.core.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.core.task.entity.TaskApplication;
 import com.campusbridge.core.task.entity.TaskFulfillment;
@@ -20,7 +20,7 @@ public interface TaskApplicationService {
             Long requesterId,
             Long taskId);
 
-    List<MyTaskApplicationView> listMyApplications(Long applicantId);
+    List<TaskApplicationWithTask> listMyApplications(Long applicantId);
 
     TaskApplication withdrawApplication(Long applicantId, Long applicationId);
 

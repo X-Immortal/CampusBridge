@@ -14,7 +14,7 @@
     </constructor>
   </resultMap>
 
-  <resultMap id="myApplication" type="com.campusbridge.core.task.dto.view.MyTaskApplicationView">
+  <resultMap id="myApplication" type="com.campusbridge.core.task.dto.view.TaskApplicationWithTask">
     <constructor>
       <arg javaType="com.campusbridge.core.task.dto.view.TaskApplicationView" resultMap="application"
            columnPrefix="application_"/>

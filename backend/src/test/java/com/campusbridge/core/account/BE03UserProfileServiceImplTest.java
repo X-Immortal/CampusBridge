@@ -26,9 +26,9 @@ class BE03UserProfileServiceImplTest {
     private final UserMapper users = mock(UserMapper.class);
     private final UserProfileMapper profiles = mock(UserProfileMapper.class);
     private final CreditLedger credit = mock(CreditLedger.class);
-    private final UserProfileServiceImpl service = new UserProfileServiceImpl(users, null, profiles,
+    private final UserProfileServiceImpl service = new UserProfileServiceImpl(users, profiles,
             credit, new ContentChecker(), new IdentityCipher("test"), null,
-            mock(CampusVerificationMapper.class), null, null);
+            mock(CampusVerificationMapper.class), null);
 
     @Test
     void profileUpdatesCheckPublicTextAndStoreTags() {

@@ -2,7 +2,7 @@ package com.campusbridge.core.task.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
+import com.campusbridge.core.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.core.task.entity.TaskApplication;
 import com.campusbridge.core.task.enums.ApplicationStatus;
 import com.campusbridge.core.task.enums.RewardType;
@@ -35,7 +35,7 @@ public interface TaskApplicationMapper extends BaseMapper<TaskApplication> {
                 .orderByDesc(TaskApplication::getCreatedAt, TaskApplication::getId));
     }
 
-    List<MyTaskApplicationView> selectMyApplications(@Param("applicantId") long applicantId);
+    List<TaskApplicationWithTask> selectMyApplications(@Param("applicantId") long applicantId);
 
     @Update("""
             UPDATE task_applications SET status='CANCELLED', handled_at=CURRENT_TIMESTAMP

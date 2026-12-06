@@ -113,9 +113,9 @@ class AccountFilePersistenceIntegrationTest {
         files = new FileServiceImpl(session.getMapper(FileMapper.class), root.toString());
         files.initialize();
         profiles = new UserProfileServiceImpl(session.getMapper(UserMapper.class),
-                null, session.getMapper(UserProfileMapper.class),
+                session.getMapper(UserProfileMapper.class),
                 mock(CreditLedger.class), new ContentChecker(), new IdentityCipher("test-only"),
-                mock(ApplicationEventPublisher.class), session.getMapper(CampusVerificationMapper.class), files, null);
+                mock(ApplicationEventPublisher.class), session.getMapper(CampusVerificationMapper.class), files);
         verification = new VerificationServiceImpl(session.getMapper(CampusVerificationMapper.class),
                 session.getMapper(UserMapper.class), files, new IdentityCipher("test-only"),
                 mock(ApplicationEventPublisher.class));

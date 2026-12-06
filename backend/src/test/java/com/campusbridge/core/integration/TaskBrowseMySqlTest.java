@@ -2,6 +2,7 @@ package com.campusbridge.core.integration;
 
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.campusbridge.core.discovery.service.RecommendationService;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.task.enums.RewardType;
@@ -36,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     @Autowired private MockMvc mvc;
+    @Autowired private ObjectMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtTokenIssuer tokens;
     @Autowired private FileService files;
@@ -65,6 +67,46 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("UPDATE tasks SET current_fulfillment_id=(SELECT id FROM task_fulfillments WHERE task_id=?)"
                 + " WHERE id=?", active, active);
         task(owner, "draft", "DRAFT", 24);
+    }
+
+    @Test
+    void discoveryComposesThePublicProfileAndPublishedTasks() throws Exception {
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname,interest_tags) VALUES(?, '路人', JSON_ARRAY('看书'))",
+                owner);
+        jdbc.update("INSERT INTO user_credits(user_id) VALUES(?)", owner);
+        mvc.perform(get("/api/v1/users/{id}/profile", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nickname").value("路人"))
+                .andExpect(jsonPath("$.data.interestTags[0]").value("看书"))
+                .andExpect(jsonPath("$.data.creditScore").value(70))
+                .andExpect(jsonPath("$.data.reviewSummary").isMap())
+                .andExpect(jsonPath("$.data.email").doesNotExist());
+        mvc.perform(get("/api/v1/users/{id}/tasks", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
+    }
+
+    @Test
+    void candidateListIncludesReputationAndCancelledApplicationOmitsTheRouteHint() throws Exception {
+        long taskId = task(owner, "application", "OPEN", 12);
+        jdbc.update("INSERT INTO user_credits(user_id) VALUES (?)", provider);
+        jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'可以协助')",
+                taskId, provider);
+        mvc.perform(get("/api/v1/tasks/{id}/applications", taskId).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].applicantId").value(provider))
+                .andExpect(jsonPath("$.data[0].reviewSummary").isMap());
+        mvc.perform(get("/api/v1/tasks/{id}/applications", taskId).header("Authorization", bearer(provider)))
+                .andExpect(status().isForbidden());
+        jdbc.update("UPDATE tasks SET status='CANCELLED' WHERE id=?", taskId);
+        jdbc.update("UPDATE task_applications SET status='CANCELLED',handled_at=NOW() WHERE task_id=?", taskId);
+        byte[] body = mvc.perform(get("/api/v1/task-applications/mine").header("Authorization", bearer(provider)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].application.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data[0].task.status").value("CANCELLED"))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(json.readTree(body).at("/data/0/task").has("routeHint")).isFalse();
     }
 
     @Test
@@ -219,7 +261,8 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         }
         mvc.perform(get(path).header("Authorization", bearer(handler)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.task.routeHint").value("private"))
-                .andExpect(jsonPath("$.data.attachments[0].fileUrl").value(path + image));
+                .andExpect(jsonPath("$.data.attachments[0].fileUrl").value(path + image))
+                .andExpect(jsonPath("$.data.reviews[0].rating").value(5));
         mvc.perform(get(disputeImage).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + image).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + "/reviews").header("Authorization", bearer(otherAdmin)))

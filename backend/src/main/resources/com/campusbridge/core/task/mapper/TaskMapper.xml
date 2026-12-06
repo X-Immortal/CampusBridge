@@ -9,8 +9,6 @@
       <arg column="provider_id" javaType="java.lang.Long"/>
       <arg column="current_fulfillment_id" javaType="java.lang.Long"/>
       <arg column="source_task_id" javaType="java.lang.Long"/>
-      <arg column="requester_reputation" javaType="com.campusbridge.core.review.dto.view.PublicReputation" typeHandler="org.apache.ibatis.type.UnknownTypeHandler"/>
-      <arg column="provider_reputation" javaType="com.campusbridge.core.review.dto.view.PublicReputation" typeHandler="org.apache.ibatis.type.UnknownTypeHandler"/>
       <arg column="requester_name" javaType="java.lang.String"/>
       <arg column="provider_name" javaType="java.lang.String"/>
       <arg column="category" javaType="com.campusbridge.core.task.enums.TaskCategory"/>
@@ -35,7 +33,7 @@
 
   <sql id="listColumns">
     t.id, t.requester_id, f.provider_id, t.current_fulfillment_id, t.source_task_id,
-    NULL AS requester_reputation, NULL AS provider_reputation, req.nickname AS requester_name,
+    req.nickname AS requester_name,
     prov.nickname AS provider_name,
     t.category, t.matching_mode, t.title, t.description, t.campus, t.location, t.delivery_location,
     t.deadline, t.reward_type, t.reward_description, t.reward_amount, t.completion_standard, t.requires_proof

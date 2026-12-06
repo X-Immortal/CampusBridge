@@ -1,6 +1,8 @@
-package com.campusbridge.core.task.service.impl;
+package com.campusbridge.core.discovery.service.impl;
 
-import com.campusbridge.core.task.service.TaskReputations;
+import com.campusbridge.core.discovery.service.TaskReputations;
+import com.campusbridge.core.discovery.dto.view.TaskCandidateView;
+import com.campusbridge.core.discovery.dto.view.TaskListItemView;
 import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.core.task.dto.view.TaskView;
@@ -16,9 +18,9 @@ public class TaskReputationsImpl implements TaskReputations {
     private final ReviewService reviews;
 
     @Override
-    public List<TaskView> attach(List<TaskView> tasks) {
+    public List<TaskListItemView> attach(List<TaskView> tasks) {
         if (tasks.isEmpty()) {
-            return tasks;
+            return List.of();
         }
         var users = new HashSet<Long>();
         for (TaskView task : tasks) {
@@ -28,20 +30,20 @@ public class TaskReputationsImpl implements TaskReputations {
             }
         }
         var profiles = reviews.publicReputations(users);
-        return tasks.stream().map(task -> task.withReputations(profiles.get(task.requesterId()),
+        return tasks.stream().map(task -> new TaskListItemView(task, profiles.get(task.requesterId()),
                 task.providerId() == null ? null : profiles.get(task.providerId()))).toList();
     }
 
     @Override
-    public List<TaskApplicationCandidateView> attachCandidates(List<TaskApplicationCandidateView> candidates) {
+    public List<TaskCandidateView> attachCandidates(List<TaskApplicationCandidateView> candidates) {
         if (candidates.isEmpty()) {
-            return candidates;
+            return List.of();
         }
         var users = candidates.stream().map(TaskApplicationCandidateView::applicantId).collect(Collectors.toSet());
         var profiles = reviews.publicReputations(users);
         return candidates.stream().map(candidate -> {
             var profile = profiles.get(candidate.applicantId());
-            return candidate.withReputation(profile != null && profile.verified(),
+            return new TaskCandidateView(candidate, profile != null && profile.verified(),
                     profile == null ? null : profile.reviewSummary());
         }).toList();
     }

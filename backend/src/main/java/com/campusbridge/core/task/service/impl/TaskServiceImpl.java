@@ -29,7 +29,6 @@ import com.campusbridge.core.task.mapper.TaskApplicationMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.task.service.TaskWorkflow;
-import com.campusbridge.core.task.service.TaskReputations;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +43,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
-    private final TaskReputations reputations;
     private final TaskMapper tasks;
     private final TaskApplicationMapper applications;
     private final TaskHistoryMapper histories;
@@ -91,7 +89,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private PagedResult<TaskView> page(Page<TaskView> rows) {
-        return new PagedResult<>(reputations.attach(rows.getRecords()), Math.toIntExact(rows.getCurrent()),
+        return new PagedResult<>(rows.getRecords(), Math.toIntExact(rows.getCurrent()),
                 Math.toIntExact(rows.getSize()), rows.getTotal());
     }
 
@@ -101,8 +99,7 @@ public class TaskServiceImpl implements TaskService {
         if (view == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
-        var result = reputations.attach(List.of(view)).get(0);
-        return user == null ? result.withoutPrivateDeliveryDetails() : result;
+        return user == null ? view.withoutPrivateDeliveryDetails() : view;
     }
 
     @Override

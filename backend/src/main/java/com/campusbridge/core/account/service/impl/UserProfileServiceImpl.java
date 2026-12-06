@@ -3,12 +3,9 @@ package com.campusbridge.core.account.service.impl;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.account.dto.request.UpdateUserProfileRequest;
-import com.campusbridge.core.account.dto.view.UserHomepageView;
+import com.campusbridge.core.account.dto.view.PublicUserProfile;
 import com.campusbridge.core.account.dto.view.UserProfileView;
 import com.campusbridge.core.account.dto.view.UserView;
-import com.campusbridge.core.task.dto.view.PublicTaskSummary;
-import com.campusbridge.core.task.service.PublicTaskSummaryService;
-import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.security.IdentityCipher;
@@ -31,14 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Set;
-import com.campusbridge.core.review.service.ReviewService;
 
 @Service
 @RequiredArgsConstructor
 public class UserProfileServiceImpl implements UserProfileService {
     private final UserMapper userMapper;
-    private final PublicTaskSummaryService publicTasks;
     private final UserProfileMapper userProfileMapper;
     private final CreditLedger creditLedger;
     private final ContentChecker checker;
@@ -46,7 +40,6 @@ public class UserProfileServiceImpl implements UserProfileService {
     private final ApplicationEventPublisher events;
     private final CampusVerificationMapper campusVerificationMapper;
     private final FileService fileService;
-    private final ReviewService reviews;
 
     @Override
     public UserView getCurrentUser(Long currentUserId) {
@@ -91,23 +84,13 @@ public class UserProfileServiceImpl implements UserProfileService {
     }
 
     @Override
-    public UserHomepageView getUserHomepage(Long userId) {
-        User user = requireUser(userId);
-        UserProfile profile = requireProfile(user.getId());
-        var reputation = reviews.publicReputations(Set.of(userId)).get(userId);
-        return new UserHomepageView(
-                profile.getUserId(),
-                profile.getNickname(),
-                profile.getAvatarUrl(),
-                profile.getBio(),
-                profile.getCampus(),
-                profile.getCollege(),
-                reputation.verified(),
-                reputation.creditLevel(),
-                reputation.creditScore(),
-                tagsOrEmpty(profile.getInterestTags()),
-                tagsOrEmpty(profile.getSkillTags()),
-                reputation.reviewSummary());
+    @Transactional(readOnly = true)
+    public PublicUserProfile getPublicProfile(long userId) {
+        requireUser(userId);
+        UserProfile profile = requireProfile(userId);
+        return new PublicUserProfile(profile.getUserId(), profile.getNickname(), profile.getAvatarUrl(),
+                profile.getBio(), profile.getCampus(), profile.getCollege(),
+                tagsOrEmpty(profile.getInterestTags()), tagsOrEmpty(profile.getSkillTags()));
     }
 
     @Override
@@ -125,12 +108,6 @@ public class UserProfileServiceImpl implements UserProfileService {
             events.publishEvent(new AvatarReplaced(previous));
         }
         return profile.getAvatarUrl();
-    }
-
-    @Override
-    public PagedResult<PublicTaskSummary> publicTasks(long userId, int page, int size) {
-        requireUser(userId);
-        return publicTasks.list(userId, page, size);
     }
 
     @Override

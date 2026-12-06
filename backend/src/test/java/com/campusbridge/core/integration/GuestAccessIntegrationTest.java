@@ -9,6 +9,7 @@ import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.task.service.TaskDetailService;
+import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -71,23 +72,22 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     @MockitoBean
     private PostService postService;
 
+    @MockitoBean
+    private ReviewService reviews;
+
     private String userToken() {
         return "Bearer " + tokens.issueAccessToken(USER_ID, UserRole.USER, true, SESSION);
     }
 
     private TaskView publicTask() {
-        return new TaskView(TASK_ID, REQUESTER_ID, 999L, null, null, null, null, null, "已选帮助者", null, null,
+        return new TaskView(TASK_ID, REQUESTER_ID, 999L, null, null, null, "已选帮助者", null, null,
                 "帮取快递", "从快递点取一个包裹", "仙林校区", "南门", null, null, RewardType.POINTS, null, 10, null,
                 true, "请走西门", TaskStatus.OPEN, null, LocalDateTime.now());
     }
 
-    private TaskDetailView publicTaskDetail() {
+    private TaskDetailView publicTaskDetail(TaskView task) {
         return new TaskDetailView(
-                publicTask(),
-                null,
-                List.of(),
-                List.of(),
-                List.of(), List.of(), null, List.of());
+                task, null, List.of(), List.of(), List.of(), null, List.of());
     }
 
     @Test
@@ -109,7 +109,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     @Test
     void guestCanReadTaskDetailButSensitiveFieldsAreMasked() throws Exception {
         when(taskDetailService.getTaskDetail(eq(TASK_ID), isNull(), isNull()))
-                .thenReturn(publicTaskDetail().withTask(publicTask().withoutPrivateDeliveryDetails()));
+                .thenReturn(publicTaskDetail(publicTask().withoutPrivateDeliveryDetails()));
 
         mockMvc.perform(get("/api/v1/tasks/" + TASK_ID))
                 .andExpect(status().isOk())
@@ -124,7 +124,8 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void authenticatedUserSeesSensitiveFields() throws Exception {
-        when(taskDetailService.getTaskDetail(eq(TASK_ID), eq(USER_ID), isNull())).thenReturn(publicTaskDetail());
+        when(taskDetailService.getTaskDetail(eq(TASK_ID), eq(USER_ID), isNull()))
+                .thenReturn(publicTaskDetail(publicTask()));
 
         mockMvc.perform(get("/api/v1/tasks/" + TASK_ID)
                         .header("Authorization", userToken()))

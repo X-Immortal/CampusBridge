@@ -37,7 +37,6 @@ import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.community.service.ReplyService;
 import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.service.TaskApplicationService;
-import com.campusbridge.core.task.service.TaskDetailService;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.account.service.VerificationService;
@@ -100,8 +99,7 @@ class RequestValidationIntegrationTest {
                         new AuthController(auth, CookieCsrfTokenRepository.withHttpOnlyFalse(),
                                 new SessionCookie(new SessionProperties())),
                         new AccountController(auth),
-                        new TaskController(tasks,
-                                mock(TaskDetailService.class), completions, applications),
+                        new TaskController(tasks, completions, applications),
                         new UserController(profiles))
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(jsonBuilder.build()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())

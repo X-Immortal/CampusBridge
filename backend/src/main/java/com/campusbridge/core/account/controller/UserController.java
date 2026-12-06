@@ -6,12 +6,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.core.account.dto.view.AvatarView;
-import com.campusbridge.core.account.dto.view.UserHomepageView;
 import com.campusbridge.core.account.dto.view.UserProfileView;
 import com.campusbridge.core.account.dto.view.UserView;
-import com.campusbridge.core.task.dto.view.PublicTaskSummary;
-import com.campusbridge.core.common.PageQuery;
-import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -27,7 +23,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -64,12 +59,6 @@ public class UserController {
         return ApiResponse.success(userProfileService.updateMyProfile(currentUserId, requestBody));
     }
 
-    @GetMapping("/{userId}/profile")
-    @Operation(summary = "读取用户公开主页")
-    public ApiResponse<UserHomepageView> getUserHomepage(@PathVariable @Positive Long userId) {
-        return ApiResponse.success(userProfileService.getUserHomepage(userId));
-    }
-
     @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "上传本人头像")
     public ApiResponse<AvatarView> uploadAvatar(
@@ -86,11 +75,5 @@ public class UserController {
         return userProfileService.readAvatar(userId).toResponse();
     }
 
-    @GetMapping("/{userId}/tasks")
-    @Operation(summary = "分页查询用户公开发单记录")
-    public ApiResponse<PagedResult<PublicTaskSummary>> publicTasks(@PathVariable @Positive long userId,
-            @Valid @ModelAttribute PageQuery query) {
-        return ApiResponse.success(userProfileService.publicTasks(userId, query.getPage(), query.getSize()));
-    }
 
 }

@@ -93,7 +93,7 @@ public class DisputeServiceImpl implements DisputeService {
     @Override
     public DisputeView read(long user, long id) {
         var row = find(id);
-        var detail = details.getTaskDetail(row.getTaskId(), user, row.getFulfillmentId());
+        var detail = details.readFulfillmentRecord(row.getTaskId(), user, row.getFulfillmentId());
         var images = disputes.files(id).stream().map(f -> new DisputeView.Evidence(f.uploaderId(), f.note(),
                 f.createdAt(), files.view(f.fileId(), "/api/v1/disputes/" + id + "/images/" + f.fileId()))).toList();
         return new DisputeView(TaskDisputeView.from(row), images, detail.history(), detail.submissions());

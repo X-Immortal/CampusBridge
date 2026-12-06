@@ -5,6 +5,11 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -26,6 +31,70 @@ class CorePackageBoundaryTest {
 
     private static final Pattern CORE_REFERENCE = Pattern.compile(
             "com\\.campusbridge\\.core\\.(\\w+)\\.(\\w+)\\.(\\w+|\\*)");
+
+    private static final Pattern MODULE_REFERENCE = Pattern.compile("com\\.campusbridge\\.core\\.(\\w+)\\b");
+    private static final List<Set<String>> DEPENDENCY_LEVELS = List.of(
+            Set.of("common"), Set.of("credit", "file"), Set.of("account"),
+            Set.of("payment", "chat", "community", "notification", "governance"),
+            Set.of("task"), Set.of("review"), Set.of("discovery", "dashboard"));
+
+    @Test
+    void coreModulesFormAStrictlyLayeredAcyclicGraph() throws Exception {
+        var dependencies = new TreeMap<String, Set<String>>();
+        MODULES.forEach(module -> dependencies.put(module, new TreeSet<>()));
+        for (Path root : List.of(Path.of("src/main/java/com/campusbridge/core"),
+                Path.of("src/main/resources/com/campusbridge/core"))) {
+            try (var paths = Files.walk(root)) {
+                for (Path path : paths.filter(Files::isRegularFile).toList()) {
+                    String owner = root.relativize(path).getName(0).toString();
+                    var references = MODULE_REFERENCE.matcher(Files.readString(path));
+                    while (references.find()) {
+                        String target = references.group(1);
+                        if (MODULES.contains(owner) && MODULES.contains(target) && !owner.equals(target)) {
+                            dependencies.get(owner).add(target);
+                        }
+                    }
+                }
+            }
+        }
+
+        var violations = new ArrayList<String>();
+        var visited = new HashSet<String>();
+        var active = new LinkedHashSet<String>();
+        dependencies.keySet().forEach(module -> checkCycles(module, dependencies, visited, active, violations));
+
+        assertThat(dependencies.get("account")).doesNotContain("task", "review");
+        assertThat(dependencies.get("task")).doesNotContain("review");
+        var levels = new TreeMap<String, Integer>();
+        for (int level = 0; level < DEPENDENCY_LEVELS.size(); level++) {
+            for (String module : DEPENDENCY_LEVELS.get(level)) {
+                levels.put(module, level);
+            }
+        }
+        assertThat(levels.keySet()).isEqualTo(MODULES);
+        dependencies.forEach((owner, targets) -> targets.forEach(target -> {
+            if (levels.get(owner) <= levels.get(target)) {
+                violations.add(owner + " must depend only on a lower layer: " + target);
+            }
+        }));
+        assertThat(violations).isEmpty();
+    }
+
+    private void checkCycles(String module, Map<String, Set<String>> graph, Set<String> visited,
+                             Set<String> active, List<String> violations) {
+        if (active.contains(module)) {
+            violations.add("Module dependency cycle: " + String.join(" -> ", active) + " -> " + module);
+            return;
+        }
+        if (!visited.add(module)) {
+            return;
+        }
+        active.add(module);
+        for (String dependency : graph.get(module)) {
+            checkCycles(dependency, graph, visited, active, violations);
+        }
+        active.remove(module);
+    }
 
     @Test
     void businessPackagesContainTheirLayersAndControllersUseServices() throws Exception {

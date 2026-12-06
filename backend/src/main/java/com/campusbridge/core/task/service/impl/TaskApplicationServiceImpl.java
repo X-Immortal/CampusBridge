@@ -6,7 +6,7 @@ import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.task.dto.request.CreateTaskApplicationRequest;
-import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
+import com.campusbridge.core.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.core.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskApplication;
@@ -22,10 +22,8 @@ import com.campusbridge.core.task.mapper.TaskMapper;
 import com.campusbridge.core.task.mapper.TaskWorkflowMapper;
 import com.campusbridge.core.task.service.TaskApplicationService;
 import com.campusbridge.core.task.service.TaskWorkflow;
-import com.campusbridge.core.task.service.TaskReputations;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -40,7 +38,6 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     private final TaskApplicationMapper applications;
     private final TaskFulfillmentMapper fulfillments;
     private final TaskMapper tasks;
-    private final TaskReputations reputations;
 
     @Override
     @VerifiedAccount
@@ -115,22 +112,19 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<MyTaskApplicationView> listMyApplications(Long user) {
-        var list = applications.selectMyApplications(user);
-        var enriched = reputations.attach(list.stream().map(MyTaskApplicationView::task).toList());
-        return IntStream.range(0, list.size())
-                .mapToObj(index -> new MyTaskApplicationView(list.get(index).application(), enriched.get(index)))
-                .toList();
+    public List<TaskApplicationWithTask> listMyApplications(Long user) {
+        return applications.selectMyApplications(user);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TaskApplicationCandidateView> listApplications(Long owner, Long taskId) {
         var task = tasks.selectById(taskId);
         if (task == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         TaskWorkflow.owner(owner, task.getRequesterId());
-        return reputations.attachCandidates(queries.candidates(taskId));
+        return queries.candidates(taskId);
     }
 
     private TaskApplication application(long id) {

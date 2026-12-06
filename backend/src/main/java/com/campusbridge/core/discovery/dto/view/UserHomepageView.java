@@ -1,4 +1,4 @@
-package com.campusbridge.core.account.dto.view;
+package com.campusbridge.core.discovery.dto.view;
 
 import com.campusbridge.core.credit.enums.CreditLevel;
 import com.campusbridge.core.review.dto.view.ReviewSummary;

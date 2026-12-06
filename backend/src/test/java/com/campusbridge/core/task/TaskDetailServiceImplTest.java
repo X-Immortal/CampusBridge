@@ -8,7 +8,6 @@ import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.dto.view.FulfillmentView;
 import com.campusbridge.core.task.service.TaskFulfillmentReadService;
 import com.campusbridge.core.task.mapper.CompletionProofMapper;
-import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.mapper.TaskHistoryMapper;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.task.service.impl.TaskDetailServiceImpl;
@@ -47,9 +46,6 @@ class TaskDetailServiceImplTest {
     @Mock
     private TaskHistoryMapper taskHistoryMapper;
 
-    @Mock
-    private ReviewService reviews;
-
     @Mock private TaskFulfillmentReadService fulfillments;
     private TaskDetailServiceImpl taskDetailService;
 
@@ -61,7 +57,7 @@ class TaskDetailServiceImplTest {
                 fileService,
                 proofFiles,
                 taskHistoryMapper,
-                reviews, fulfillments);
+                fulfillments);
     }
 
     @Test
@@ -112,7 +108,7 @@ class TaskDetailServiceImplTest {
     }
 
     private TaskView task() {
-        return new TaskView(TASK_ID, REQUESTER_ID, PROVIDER_ID, null, null, null, null, null, null, null, null,
+        return new TaskView(TASK_ID, REQUESTER_ID, PROVIDER_ID, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, null,
                 null, TaskStatus.IN_PROGRESS, null, null);
     }

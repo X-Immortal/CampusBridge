@@ -6,7 +6,6 @@ import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.task.enums.TaskStatus;
-import com.campusbridge.core.review.dto.view.PublicReputation;
 
 import java.time.LocalDateTime;
 
@@ -17,8 +16,6 @@ public record TaskView(
         Long providerId,
         Long currentFulfillmentId,
         Long sourceTaskId,
-        PublicReputation requesterReputation,
-        PublicReputation providerReputation,
         String requesterName,
         String providerName,
         TaskCategory category,
@@ -44,7 +41,7 @@ public record TaskView(
             return null;
         }
         return new TaskView(entity.getId(), entity.getRequesterId(), null, entity.getCurrentFulfillmentId(),
-                entity.getSourceTaskId(), null, null, null, null, entity.getCategory(), entity.getMatchingMode(),
+                entity.getSourceTaskId(), null, null, entity.getCategory(), entity.getMatchingMode(),
                 entity.getTitle(), entity.getDescription(), entity.getCampus(), entity.getLocation(),
                 entity.getDeliveryLocation(), entity.getDeadline(), entity.getRewardType(),
                 entity.getRewardDescription(),
@@ -53,16 +50,8 @@ public record TaskView(
                 entity.getCreatedAt(), entity.getUpdatedAt());
     }
 
-    public TaskView withReputations(PublicReputation requester, PublicReputation provider) {
-        return new TaskView(id, requesterId, providerId, currentFulfillmentId, sourceTaskId, requester, provider,
-                requesterName, providerName, category, matchingMode, title, description, campus, location,
-                deliveryLocation, deadline, rewardType, rewardDescription, rewardAmount, completionStandard,
-                requiresProof, routeHint,
-                status, createdAt, updatedAt);
-    }
-
     public TaskView withoutPrivateDeliveryDetails() {
-        return new TaskView(id, requesterId, null, currentFulfillmentId, sourceTaskId, requesterReputation, null,
+        return new TaskView(id, requesterId, null, currentFulfillmentId, sourceTaskId,
                 requesterName, null, category, matchingMode, title, description, campus, location, deliveryLocation,
                 deadline, rewardType, rewardDescription, rewardAmount, completionStandard, requiresProof, null,
                 status, createdAt, updatedAt);

@@ -10,7 +10,8 @@ import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.task.service.TaskService;
-import com.campusbridge.core.task.service.TaskReputations;
+import com.campusbridge.core.discovery.service.TaskReputations;
+import com.campusbridge.core.discovery.dto.view.TaskListItemView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -49,10 +50,11 @@ public class HomeServiceImpl implements HomeService {
                 post.replyCount(), post.likeCount(), post.createdAt());
     }
 
-    private HomeTaskView toPublicTask(TaskView task) {
+    private HomeTaskView toPublicTask(TaskListItemView item) {
+        var task = item.task();
         return new HomeTaskView(task.id(), task.requesterId(), task.category(),
                 task.title(), task.description(), task.campus(), task.location(),
                 task.deliveryLocation(), task.deadline(), task.rewardType(), task.rewardDescription(),
-                task.rewardAmount(), task.matchingMode(), task.requesterReputation());
+                task.rewardAmount(), task.matchingMode(), item.requesterReputation());
     }
 }

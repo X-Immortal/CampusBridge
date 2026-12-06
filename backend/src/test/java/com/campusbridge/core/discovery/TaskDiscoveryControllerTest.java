@@ -1,4 +1,4 @@
-package com.campusbridge.core.task;
+package com.campusbridge.core.discovery;
 
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.UserPrincipal;
@@ -8,16 +8,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 
 import com.campusbridge.core.task.enums.TaskSort;
-import com.campusbridge.core.task.controller.TaskController;
+import com.campusbridge.core.discovery.controller.TaskDiscoveryController;
+import com.campusbridge.core.discovery.dto.view.TaskListItemView;
+import com.campusbridge.core.discovery.service.TaskDiscoveryService;
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.task.enums.TaskStatus;
-import com.campusbridge.core.task.service.CompletionService;
-import com.campusbridge.core.task.service.TaskDetailService;
-import com.campusbridge.core.task.service.TaskService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -35,24 +34,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class TaskControllerGuestListTest {
+class TaskDiscoveryControllerTest {
     private MockMvc mvc;
-    private TaskService tasks;
+    private TaskDiscoveryService tasks;
 
     @BeforeEach
     void setUp() {
         SecurityContextHolder.clearContext();
-        tasks = mock(TaskService.class);
-        var task = new TaskView(1L, 10L, 2L, null, null, null, null, null, "Provider", null, null,
+        tasks = mock(TaskDiscoveryService.class);
+        var task = new TaskView(1L, 10L, 2L, null, null, null, "Provider", null, null,
                 null, null, null, "Public campus gate", null, null, null, null, null, null, null,
                 "Internal route", TaskStatus.OPEN, null, null);
+        var publicItem = new TaskListItemView(task.withoutPrivateDeliveryDetails(), null, null);
         when(tasks.listTasks(any(TaskQuery.class), org.mockito.ArgumentMatchers.isNull()))
-                .thenReturn(new PagedResult<>(List.of(task.withoutPrivateDeliveryDetails()), 1, 20, 1L));
+                .thenReturn(new PagedResult<>(List.of(publicItem), 1, 20, 1L));
         when(tasks.listTasks(any(TaskQuery.class), org.mockito.ArgumentMatchers.anyLong()))
-                .thenReturn(new PagedResult<>(List.of(task), 1, 20, 1L));
-        mvc = MockMvcBuilders.standaloneSetup(new TaskController(
-                tasks, mock(TaskDetailService.class), mock(CompletionService.class),
-                mock(com.campusbridge.core.task.service.TaskApplicationService.class)))
+                .thenReturn(new PagedResult<>(List.of(new TaskListItemView(task, null, null)), 1, 20, 1L));
+        mvc = MockMvcBuilders.standaloneSetup(new TaskDiscoveryController(tasks))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }
 
