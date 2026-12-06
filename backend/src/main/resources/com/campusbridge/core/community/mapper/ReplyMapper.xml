@@ -15,6 +15,13 @@
     ORDER BY r.created_at ASC, r.id ASC
   </select>
 
+  <select id="selectPublishedReply" resultType="com.campusbridge.core.community.dto.view.ReplyView">
+    SELECT <include refid="viewColumns"/>
+    FROM replies r
+    LEFT JOIN user_profiles up ON r.author_id = up.user_id
+    WHERE r.post_id = #{postId} AND r.id = #{replyId} AND r.status = 'PUBLISHED'
+  </select>
+
   <select id="selectByAuthorAndPostIds" resultType="com.campusbridge.core.community.dto.view.ReplyView">
     SELECT <include refid="viewColumns"/>
     FROM replies r

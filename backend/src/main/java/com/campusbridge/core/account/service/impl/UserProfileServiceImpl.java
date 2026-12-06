@@ -25,15 +25,11 @@ import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.dto.view.FileContent;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import com.campusbridge.core.review.service.ReviewService;
@@ -44,7 +40,6 @@ public class UserProfileServiceImpl implements UserProfileService {
     private final UserMapper userMapper;
     private final PublicTaskSummaryService publicTasks;
     private final UserProfileMapper userProfileMapper;
-    private final ObjectMapper objectMapper;
     private final CreditLedger creditLedger;
     private final ContentChecker checker;
     private final IdentityCipher cipher;
@@ -82,8 +77,8 @@ public class UserProfileServiceImpl implements UserProfileService {
         profile.setBio(request.bio());
         profile.setCampus(request.campus());
         profile.setCollege(request.college());
-        profile.setInterestTags(toJson(request.interestTags()));
-        profile.setSkillTags(toJson(request.skillTags()));
+        profile.setInterestTags(tagsOrEmpty(request.interestTags()));
+        profile.setSkillTags(tagsOrEmpty(request.skillTags()));
 
         int affectedRows = userProfileMapper.updateById(profile);
         if (affectedRows != 1) {
@@ -110,8 +105,8 @@ public class UserProfileServiceImpl implements UserProfileService {
                 reputation.verified(),
                 reputation.creditLevel(),
                 reputation.creditScore(),
-                parseTags(profile.getInterestTags()),
-                parseTags(profile.getSkillTags()),
+                tagsOrEmpty(profile.getInterestTags()),
+                tagsOrEmpty(profile.getSkillTags()),
                 reputation.reviewSummary());
     }
 
@@ -201,8 +196,8 @@ public class UserProfileServiceImpl implements UserProfileService {
                 profile.getCollege(),
                 profile.getAvatarUrl(),
                 maskedNumber(verification),
-                parseTags(profile.getInterestTags()),
-                parseTags(profile.getSkillTags()),
+                tagsOrEmpty(profile.getInterestTags()),
+                tagsOrEmpty(profile.getSkillTags()),
                 verified,
                 credit.level(),
                 credit.score());
@@ -216,27 +211,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         return "*".repeat(number.length() - 4) + number.substring(number.length() - 4);
     }
 
-    private String toJson(List<String> tags) {
-        try {
-            return objectMapper.writeValueAsString(
-                    tags == null ? List.of() : tags);
-        } catch (JsonProcessingException ex) {
-            throw new BusinessException(
-                    ErrorCode.INTERNAL_ERROR,
-                    "Failed to serialize tags");
-        }
-    }
-
-    private List<String> parseTags(String json) {
-        if (json == null || json.isBlank()) {
-            return new ArrayList<>();
-        }
-        try {
-            return objectMapper.readValue(
-                    json,
-                    new TypeReference<List<String>>() {});
-        } catch (JsonProcessingException ex) {
-            return new ArrayList<>();
-        }
+    private static List<String> tagsOrEmpty(List<String> tags) {
+        return tags == null ? List.of() : tags;
     }
 }

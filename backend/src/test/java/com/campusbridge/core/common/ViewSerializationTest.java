@@ -1,6 +1,5 @@
 package com.campusbridge.core.common;
 
-import com.campusbridge.core.task.support.GuestTaskMasker;
 import com.campusbridge.core.community.dto.view.AcceptedReplyView;
 import com.campusbridge.core.chat.dto.view.ConversationView;
 import com.campusbridge.core.community.dto.view.PostView;
@@ -44,7 +43,7 @@ class ViewSerializationTest {
         entity.setCurrentFulfillmentId(2L);
         entity.setRouteHint("Internal route");
         TaskView view = TaskView.from(entity);
-        TaskView guestView = GuestTaskMasker.maskForGuest(view, null);
+        TaskView guestView = view.withoutPrivateDeliveryDetails();
 
         assertThat(guestView.currentFulfillmentId()).isEqualTo(2L);
         assertThat(guestView.routeHint()).isNull();

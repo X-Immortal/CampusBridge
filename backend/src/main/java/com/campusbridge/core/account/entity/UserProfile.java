@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -15,7 +17,7 @@ import java.time.LocalDateTime;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@TableName("user_profiles")
+@TableName(value = "user_profiles", autoResultMap = true)
 public class UserProfile {
     @TableId(type = IdType.AUTO)
     private Long id;
@@ -26,8 +28,10 @@ public class UserProfile {
     private String college;
     @JsonIgnore
     private Long avatarFileId;
-    private String interestTags;
-    private String skillTags;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<String> interestTags;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<String> skillTags;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
     @TableField(fill = FieldFill.INSERT_UPDATE)

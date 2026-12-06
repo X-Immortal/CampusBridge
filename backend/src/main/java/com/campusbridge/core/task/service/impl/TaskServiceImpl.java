@@ -55,8 +55,9 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(readOnly = true)
-    public PagedResult<TaskView> listTasks(TaskQuery query) {
-        return page(tasks.selectRecruiting(new Page<>(query.getPage(), query.getSize()), query));
+    public PagedResult<TaskView> listTasks(TaskQuery query, Long viewer) {
+        var result = page(tasks.selectRecruiting(new Page<>(query.getPage(), query.getSize()), query));
+        return viewer == null ? result.map(TaskView::withoutPrivateDeliveryDetails) : result;
     }
 
     @Override
@@ -100,7 +101,8 @@ public class TaskServiceImpl implements TaskService {
         if (view == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
-        return reputations.attach(List.of(view)).get(0);
+        var result = reputations.attach(List.of(view)).get(0);
+        return user == null ? result.withoutPrivateDeliveryDetails() : result;
     }
 
     @Override
@@ -122,7 +124,10 @@ public class TaskServiceImpl implements TaskService {
     @Override
     @VerifiedAccount
     public TaskView updateTask(Long user, Long id, UpdateTaskRequest form) {
-        Task task = owned(id, user, TaskStatus.OPEN);
+        Task task = workflow.lock(id);
+        TaskWorkflow.owner(user, task.getRequesterId());
+        TaskStatus previous = task.getStatus();
+        TaskWorkflow.require(previous == TaskStatus.OPEN || previous == TaskStatus.REJECTED);
         task.setTitle(form.title());
         task.setDescription(form.description());
         task.setCampus(form.campus());
@@ -133,7 +138,7 @@ public class TaskServiceImpl implements TaskService {
         task.setRewardDescription(form.rewardDescription());
         task.setCompletionStandard(form.completionStandard());
         task.setRequiresProof(Boolean.TRUE.equals(form.requiresProof()) ? 1 : 0);
-        return submit(task, TaskStatus.OPEN);
+        return submit(task, previous);
     }
 
     @Override
@@ -220,7 +225,8 @@ public class TaskServiceImpl implements TaskService {
         if (previous != TaskStatus.OPEN && task.getRewardType() == RewardType.POINTS) {
             escrow.freeze(task.getId(), task.getRequesterId(), task.getRewardAmount());
         }
-        var cause = previous == TaskStatus.OPEN ? TaskHistoryEventType.UPDATED : TaskHistoryEventType.CREATED;
+        var cause = previous == TaskStatus.OPEN || previous == TaskStatus.REJECTED
+                ? TaskHistoryEventType.UPDATED : TaskHistoryEventType.CREATED;
         if (task.getSourceTaskId() != null && previous == null) {
             cause = TaskHistoryEventType.REPOSTED_FROM;
         }

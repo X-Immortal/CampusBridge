@@ -2,6 +2,37 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.task.mapper.TaskMapper">
 
+  <resultMap id="taskView" type="com.campusbridge.core.task.dto.view.TaskView">
+    <constructor>
+      <idArg column="id" javaType="java.lang.Long"/>
+      <arg column="requester_id" javaType="java.lang.Long"/>
+      <arg column="provider_id" javaType="java.lang.Long"/>
+      <arg column="current_fulfillment_id" javaType="java.lang.Long"/>
+      <arg column="source_task_id" javaType="java.lang.Long"/>
+      <arg column="requester_reputation" javaType="com.campusbridge.core.review.dto.view.PublicReputation" typeHandler="org.apache.ibatis.type.UnknownTypeHandler"/>
+      <arg column="provider_reputation" javaType="com.campusbridge.core.review.dto.view.PublicReputation" typeHandler="org.apache.ibatis.type.UnknownTypeHandler"/>
+      <arg column="requester_name" javaType="java.lang.String"/>
+      <arg column="provider_name" javaType="java.lang.String"/>
+      <arg column="category" javaType="com.campusbridge.core.task.enums.TaskCategory"/>
+      <arg column="matching_mode" javaType="com.campusbridge.core.task.enums.MatchingMode"/>
+      <arg column="title" javaType="java.lang.String"/>
+      <arg column="description" javaType="java.lang.String"/>
+      <arg column="campus" javaType="java.lang.String"/>
+      <arg column="location" javaType="java.lang.String"/>
+      <arg column="delivery_location" javaType="java.lang.String"/>
+      <arg column="deadline" javaType="java.time.LocalDateTime"/>
+      <arg column="reward_type" javaType="com.campusbridge.core.task.enums.RewardType"/>
+      <arg column="reward_description" javaType="java.lang.String"/>
+      <arg column="reward_amount" javaType="java.lang.Integer"/>
+      <arg column="completion_standard" javaType="java.lang.String"/>
+      <arg column="requires_proof" javaType="java.lang.Boolean"/>
+      <arg column="route_hint" javaType="java.lang.String"/>
+      <arg column="status" javaType="com.campusbridge.core.task.enums.TaskStatus"/>
+      <arg column="created_at" javaType="java.time.LocalDateTime"/>
+      <arg column="updated_at" javaType="java.time.LocalDateTime"/>
+    </constructor>
+  </resultMap>
+
   <sql id="listColumns">
     t.id, t.requester_id, f.provider_id, t.current_fulfillment_id, t.source_task_id,
     NULL AS requester_reputation, NULL AS provider_reputation, req.nickname AS requester_name,

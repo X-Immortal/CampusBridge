@@ -13,7 +13,6 @@ import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.credit.dto.view.CreditProfile;
 import com.campusbridge.core.credit.enums.CreditLevel;
 import com.campusbridge.core.credit.service.CreditLedger;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +26,7 @@ class BE03UserProfileServiceImplTest {
     private final UserMapper users = mock(UserMapper.class);
     private final UserProfileMapper profiles = mock(UserProfileMapper.class);
     private final CreditLedger credit = mock(CreditLedger.class);
-    private final UserProfileServiceImpl service = new UserProfileServiceImpl(users, null, profiles, new ObjectMapper(),
+    private final UserProfileServiceImpl service = new UserProfileServiceImpl(users, null, profiles,
             credit, new ContentChecker(), new IdentityCipher("test"), null,
             mock(CampusVerificationMapper.class), null, null);
 

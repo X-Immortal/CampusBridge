@@ -2,12 +2,14 @@ package com.campusbridge.core.task.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
 import com.campusbridge.core.task.entity.TaskApplication;
 import com.campusbridge.core.task.enums.ApplicationStatus;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,7 +17,7 @@ import java.util.List;
 @Mapper
 public interface TaskApplicationMapper extends BaseMapper<TaskApplication> {
 
-    @org.apache.ibatis.annotations.Update("""
+    @Update("""
             UPDATE task_applications SET status='PENDING',message=#{message},created_at=#{now},handled_at=NULL
             WHERE id=#{id} AND status=#{previous}
             """)
@@ -33,10 +35,13 @@ public interface TaskApplicationMapper extends BaseMapper<TaskApplication> {
                 .orderByDesc(TaskApplication::getCreatedAt, TaskApplication::getId));
     }
 
-    default List<TaskApplication> selectByApplicantId(Long applicantId) {
-        return selectList(Wrappers.<TaskApplication>lambdaQuery().eq(TaskApplication::getApplicantId, applicantId)
-                .orderByDesc(TaskApplication::getCreatedAt, TaskApplication::getId));
-    }
+    List<MyTaskApplicationView> selectMyApplications(@Param("applicantId") long applicantId);
+
+    @Update("""
+            UPDATE task_applications SET status='CANCELLED', handled_at=CURRENT_TIMESTAMP
+            WHERE task_id=#{taskId} AND status='PENDING'
+            """)
+    int cancelPending(long taskId);
 
     default int updateStatusById(Long id, ApplicationStatus fromStatus, ApplicationStatus toStatus,
             LocalDateTime handledAt) {

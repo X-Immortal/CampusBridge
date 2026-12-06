@@ -18,6 +18,8 @@ public interface ReplyMapper extends BaseMapper<Reply> {
 
     Page<ReplyView> selectByPostId(Page<ReplyView> page, @Param("postId") Long postId);
 
+    ReplyView selectPublishedReply(@Param("postId") long postId, @Param("replyId") long replyId);
+
     List<ReplyView> selectByAuthorAndPostIds(
             @Param("authorId") Long authorId,
             @Param("postIds") List<Long> postIds);

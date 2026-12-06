@@ -120,17 +120,6 @@ class BE17AdminDashboardServiceImplTest {
     }
 
     @Test
-    void trendsClampToMaxRange() {
-        when(adminDashboardMapper.countNewUsersByDay(any())).thenReturn(new ArrayList<>());
-        when(adminDashboardMapper.countNewTasksByDay(any())).thenReturn(new ArrayList<>());
-        when(adminDashboardMapper.countNewPostsByDay(any())).thenReturn(new ArrayList<>());
-
-        DashboardTrend trend = service.getTrends(365);
-
-        assertThat(trend.days()).hasSize(30);
-    }
-
-    @Test
     void distributionsReturnRawCodesAndCountsForEachDomain() {
         when(adminDashboardMapper.countTasksByStatus()).thenReturn(List.of(row("OPEN", 48L)));
         when(adminDashboardMapper.countReportsByStatus()).thenReturn(List.of(row("REJECTED", 2L)));

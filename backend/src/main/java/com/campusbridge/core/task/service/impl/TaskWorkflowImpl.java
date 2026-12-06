@@ -13,6 +13,7 @@ import com.campusbridge.core.task.enums.TaskHistoryEventType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
+import com.campusbridge.core.task.mapper.TaskApplicationMapper;
 import com.campusbridge.core.task.mapper.TaskHistoryMapper;
 import com.campusbridge.core.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class TaskWorkflowImpl implements TaskWorkflow {
     private final TaskMapper tasks;
+    private final TaskApplicationMapper applications;
     private final AccountReadService accounts;
     private final TaskFulfillmentMapper fulfillments;
     private final TaskHistoryMapper histories;
@@ -57,6 +59,10 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     @Override
     public void save(Task task, TaskStatus expected) {
         TaskWorkflow.require(tasks.updateFromStatus(task, expected) == 1);
+        if (task.getStatus() == TaskStatus.CANCELLED || task.getStatus() == TaskStatus.REJECTED) {
+            // Application creation and withdrawal take the same task lock.
+            applications.cancelPending(task.getId());
+        }
     }
 
     @Override

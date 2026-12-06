@@ -10,6 +10,8 @@ import com.campusbridge.core.dashboard.service.AdminDashboardService;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -70,7 +72,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
     }
 
     @Test
-    void trendsRespectsDaysParameterAndClampsRange() throws Exception {
+    void trendsRespectsDaysParameter() throws Exception {
         DashboardTrend trend = new DashboardTrend(
                 List.of("06-25", "06-26", "06-27"),
                 List.of(3L, 5L, 2L),
@@ -86,6 +88,15 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
                 .andExpect(jsonPath("$.data.days[0]").value("06-25"))
                 .andExpect(jsonPath("$.data.newUsers[2]").value(2))
                 .andExpect(jsonPath("$.data.newTasks[0]").value(9));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "31"})
+    void trendsRejectsDaysOutsideTheRange(String days) throws Exception {
+        mockMvc.perform(get("/api/v1/admin/dashboard/trends").param("days", days)
+                        .header("Authorization", adminAuthHeader))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("days"));
     }
 
     @Test

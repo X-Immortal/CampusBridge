@@ -10,6 +10,8 @@ import com.campusbridge.core.dashboard.dto.view.DashboardTodo;
 import com.campusbridge.core.dashboard.dto.view.DashboardTrend;
 import com.campusbridge.core.dashboard.service.AdminDashboardService;
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,10 +26,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AdminDashboardController {
 
-    private static final int MIN_DAYS = 1;
-    private static final int MAX_DAYS = 30;
-    private static final int DEFAULT_DAYS = 7;
-
     private final AdminDashboardService adminDashboardService;
 
     @GetMapping("/summary")
@@ -38,8 +36,8 @@ public class AdminDashboardController {
 
     @GetMapping("/trends")
     @Operation(summary = "查询近期用户与内容趋势")
-    public ApiResponse<DashboardTrend> trends(@RequestParam(defaultValue = "7") Integer days) {
-        return ApiResponse.success(adminDashboardService.getTrends(normalizeDays(days)));
+    public ApiResponse<DashboardTrend> trends(@RequestParam(defaultValue = "7") @Min(1) @Max(30) int days) {
+        return ApiResponse.success(adminDashboardService.getTrends(days));
     }
 
     @GetMapping("/task-status")
@@ -64,18 +62,5 @@ public class AdminDashboardController {
     @Operation(summary = "查询管理员待办")
     public ApiResponse<List<DashboardTodo>> todos() {
         return ApiResponse.success(adminDashboardService.getTodos());
-    }
-
-    private int normalizeDays(Integer days) {
-        if (days == null) {
-            return DEFAULT_DAYS;
-        }
-        if (days < MIN_DAYS) {
-            return MIN_DAYS;
-        }
-        if (days > MAX_DAYS) {
-            return MAX_DAYS;
-        }
-        return days;
     }
 }

@@ -6,6 +6,7 @@ import com.campusbridge.core.community.dto.request.UpdatePostRequest;
 import com.campusbridge.core.community.dto.view.MyReplyPostView;
 import com.campusbridge.core.community.dto.view.PostDetailView;
 import com.campusbridge.core.community.dto.view.PostView;
+import com.campusbridge.core.community.dto.view.ReplyView;
 import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostStatus;
 
@@ -33,6 +34,8 @@ public interface PostService {
     List<PostCategory> preferredCategories(long userId, int limit);
 
     PostDetailView getPostDetail(Long postId, Long currentUserId);
+
+    PagedResult<ReplyView> listReplies(long postId, Long currentUserId, int page, int size);
 
     PostDetailView getAdminDetail(Long postId, Long adminId);
 

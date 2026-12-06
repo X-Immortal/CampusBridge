@@ -26,9 +26,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AdminDashboardServiceImpl implements AdminDashboardService {
 
-    private static final int DEFAULT_DAYS = 7;
-    private static final int MIN_DAYS = 1;
-    private static final int MAX_DAYS = 30;
     private static final DateTimeFormatter DAY_FORMATTER = DateTimeFormatter.ofPattern("MM-dd");
 
     private final AdminDashboardMapper adminDashboardMapper;
@@ -51,9 +48,8 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 
     @Override
     public DashboardTrend getTrends(int days) {
-        int safeDays = normalizeDays(days, DEFAULT_DAYS);
         LocalDate today = LocalDate.now();
-        LocalDate startDate = today.minusDays(safeDays - 1L);
+        LocalDate startDate = today.minusDays(days - 1L);
         LocalDateTime from = startDate.atStartOfDay();
 
         List<String> daysList = new ArrayList<>();
@@ -65,7 +61,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         List<Long> newTasks = new ArrayList<>();
         List<Long> newPosts = new ArrayList<>();
 
-        for (int i = 0; i < safeDays; i++) {
+        for (int i = 0; i < days; i++) {
             LocalDate day = startDate.plusDays(i);
             daysList.add(day.format(DAY_FORMATTER));
             newUsers.add(userMap.getOrDefault(day, 0L));
@@ -120,16 +116,6 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 
     private long safeCount(Long value) {
         return value == null ? 0L : value;
-    }
-
-    private int normalizeDays(Integer days, int defaultValue) {
-        if (days == null) {
-            return defaultValue;
-        }
-        if (days < MIN_DAYS) {
-            return MIN_DAYS;
-        }
-        return Math.min(days, MAX_DAYS);
     }
 
     private Map<LocalDate, Long> aggregateByDay(List<DailyCount> rows) {

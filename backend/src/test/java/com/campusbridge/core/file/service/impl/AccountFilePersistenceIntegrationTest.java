@@ -20,7 +20,6 @@ import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.account.service.impl.UserProfileServiceImpl;
 import com.campusbridge.core.account.service.impl.VerificationServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,7 +113,7 @@ class AccountFilePersistenceIntegrationTest {
         files = new FileServiceImpl(session.getMapper(FileMapper.class), root.toString());
         files.initialize();
         profiles = new UserProfileServiceImpl(session.getMapper(UserMapper.class),
-                null, session.getMapper(UserProfileMapper.class), new ObjectMapper(),
+                null, session.getMapper(UserProfileMapper.class),
                 mock(CreditLedger.class), new ContentChecker(), new IdentityCipher("test-only"),
                 mock(ApplicationEventPublisher.class), session.getMapper(CampusVerificationMapper.class), files, null);
         verification = new VerificationServiceImpl(session.getMapper(CampusVerificationMapper.class),

@@ -100,7 +100,6 @@ public class CompletionServiceImpl implements CompletionService {
 
     @Override
     public void rejectCompletion(Long user, Long id, String reason) {
-        TaskWorkflow.validate(reason != null && !reason.isBlank() && reason.length() <= 300, "请填写 1 至 300 字驳回原因");
         Task task = workflow.lock(id);
         TaskWorkflow.owner(user, task.getRequesterId());
         var row = workflow.current(task);
@@ -116,7 +115,6 @@ public class CompletionServiceImpl implements CompletionService {
 
     @Override
     public TaskView withdrawFromTask(Long user, Long id, String reason) {
-        TaskWorkflow.validate(reason != null && !reason.isBlank() && reason.length() <= 300, "请填写 1 至 300 字退出原因");
         Task task = workflow.lock(id);
         var row = workflow.current(task);
         TaskWorkflow.owner(user, row.getProviderId());
@@ -145,6 +143,6 @@ public class CompletionServiceImpl implements CompletionService {
                 TaskHistoryEventType.PROVIDER_WITHDRAWN, reason);
         workflow.notify(user, task.getRequesterId(), TaskHistoryEventType.PROVIDER_WITHDRAWN, "接单者已退出履约",
                 RelatedType.FULFILLMENT, row.getId());
-        return TaskView.from(task).forGuest();
+        return TaskView.from(task).withoutPrivateDeliveryDetails();
     }
 }

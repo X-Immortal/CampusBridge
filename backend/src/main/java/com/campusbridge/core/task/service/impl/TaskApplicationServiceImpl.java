@@ -1,6 +1,5 @@
 package com.campusbridge.core.task.service.impl;
 
-import com.campusbridge.core.account.security.CurrentCaller;
 import com.campusbridge.core.account.security.VerifiedAccount;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.BusinessException;
@@ -8,7 +7,6 @@ import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.core.task.dto.view.MyTaskApplicationView;
-import com.campusbridge.core.task.dto.view.TaskApplicationView;
 import com.campusbridge.core.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskApplication;
@@ -116,13 +114,9 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<MyTaskApplicationView> listMyApplications(Long user) {
-        boolean admin = CurrentCaller.isAdmin(user);
-        var list = applications.selectByApplicantId(user).stream()
-                .map(application -> new MyTaskApplicationView(TaskApplicationView.from(application),
-                        tasks.selectVisibleDetail(application.getTaskId(), user, admin)))
-                .filter(view -> view.task() != null)
-                .toList();
+        var list = applications.selectMyApplications(user);
         var enriched = reputations.attach(list.stream().map(MyTaskApplicationView::task).toList());
         return IntStream.range(0, list.size())
                 .mapToObj(index -> new MyTaskApplicationView(list.get(index).application(), enriched.get(index)))

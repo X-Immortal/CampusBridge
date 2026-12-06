@@ -61,7 +61,7 @@ public record TaskView(
                 status, createdAt, updatedAt);
     }
 
-    public TaskView forGuest() {
+    public TaskView withoutPrivateDeliveryDetails() {
         return new TaskView(id, requesterId, null, currentFulfillmentId, sourceTaskId, requesterReputation, null,
                 requesterName, null, category, matchingMode, title, description, campus, location, deliveryLocation,
                 deadline, rewardType, rewardDescription, rewardAmount, completionStandard, requiresProof, null,

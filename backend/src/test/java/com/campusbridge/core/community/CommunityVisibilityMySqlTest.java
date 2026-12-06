@@ -22,6 +22,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -32,8 +34,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 @RecordApplicationEvents
 @Transactional
@@ -47,6 +53,7 @@ class CommunityVisibilityMySqlTest implements TestCaller {
     @Autowired private ReplyReportHandler replyReport;
     @Autowired private ApplicationEvents events;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private MockMvc mvc;
     private long owner;
     private long peer;
     private long admin;
@@ -119,6 +126,37 @@ class CommunityVisibilityMySqlTest implements TestCaller {
                 SELECT id FROM content_review_tickets
                  WHERE target_type='POST' AND target_id=? AND status='PENDING'
                 """, Long.class, postId);
+    }
+
+    @Test
+    void replyPagesAndAcceptedReplyIncludeTheLastOfFiftyOneReplies() throws Exception {
+        var post = posts.createPost(owner, new CreatePostRequest(PostCategory.INQUIRY_HELP, "求助", "课程资料"));
+        long postId = post.id();
+        for (int number = 1; number <= 51; number++) {
+            replies.createReply(peer, postId, new CreateReplyRequest(null, "回复 " + number));
+        }
+        var page = posts.listReplies(postId, null, 2, 50);
+        assertThat(page.items()).singleElement().satisfies(reply -> {
+            assertThat(reply.content()).isEqualTo("回复 51");
+            interactions.acceptReply(owner, postId, reply.id());
+        });
+
+        String path = "/api/v1/posts/" + postId;
+        mvc.perform(get(path + "/replies").param("page", "1").param("size", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(51))
+                .andExpect(jsonPath("$.data.items.length()").value(50))
+                .andExpect(jsonPath("$.data.items[49].content").value("回复 50"));
+        mvc.perform(get(path + "/replies").param("page", "2").param("size", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].content").value("回复 51"));
+        mvc.perform(get(path))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.replies.length()").value(50))
+                .andExpect(jsonPath("$.data.acceptedReply.content").value("回复 51"));
+        postReport.punish(postId, admin, "违规");
+        mvc.perform(get(path + "/replies")).andExpect(status().isNotFound());
     }
 
     @Test

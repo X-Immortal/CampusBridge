@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
+import com.campusbridge.core.common.PageQuery;
 import com.campusbridge.core.community.dto.query.PostQuery;
 import com.campusbridge.core.community.dto.request.CreatePostRequest;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
@@ -137,6 +138,16 @@ public class PostController {
         Long currentUserId = principal.getUserId();
         postService.deletePost(currentUserId, postId);
         return ApiResponse.success();
+    }
+
+    @GetMapping("/{postId}/replies")
+    @Operation(summary = "分页读取帖子回复")
+    public ApiResponse<PagedResult<ReplyView>> listReplies(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive Long postId,
+            @Valid @ModelAttribute PageQuery query) {
+        Long viewer = principal == null ? null : principal.getUserId();
+        return ApiResponse.success(postService.listReplies(postId, viewer, query.getPage(), query.getSize()));
     }
 
     @PostMapping("/{postId}/replies")

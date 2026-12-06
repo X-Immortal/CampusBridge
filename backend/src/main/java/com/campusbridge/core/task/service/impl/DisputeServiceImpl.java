@@ -80,7 +80,7 @@ public class DisputeServiceImpl implements DisputeService {
         requireParticipant(locked.attempt(), user);
         attach(id, user, note, images);
         workflow.record(locked.task(), locked.attempt().getId(), FulfillmentStatus.DISPUTED, FulfillmentStatus.DISPUTED,
-                user, TaskHistoryEventType.UPDATED, note);
+                user, TaskHistoryEventType.DISPUTE_EVIDENCE_ADDED, note);
     }
 
     @Override
@@ -120,6 +120,10 @@ public class DisputeServiceImpl implements DisputeService {
         TaskWorkflow.require(disputes.resolveOpen(row) == 1);
         outcome.finish(locked.task(), attempt, ruling.terminalStatus(), ruling.rewardsRequester(), admin,
                 TaskHistoryEventType.DISPUTE_RESOLVED);
+        for (long participant : new long[]{attempt.getRequesterId(), attempt.getProviderId()}) {
+            workflow.notify(admin, participant, TaskHistoryEventType.DISPUTE_RESOLVED, "履约争议已裁决",
+                    RelatedType.DISPUTE, row.getId());
+        }
         if (ruling.liableRole() != null) {
             boolean providerLiable = ruling.liableRole() == FulfillmentRole.PROVIDER;
             long penalized = providerLiable ? attempt.getProviderId() : attempt.getRequesterId();

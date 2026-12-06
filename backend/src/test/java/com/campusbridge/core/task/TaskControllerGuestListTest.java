@@ -46,7 +46,9 @@ class TaskControllerGuestListTest {
         var task = new TaskView(1L, 10L, 2L, null, null, null, null, null, "Provider", null, null,
                 null, null, null, "Public campus gate", null, null, null, null, null, null, null,
                 "Internal route", TaskStatus.OPEN, null, null);
-        when(tasks.listTasks(any(TaskQuery.class)))
+        when(tasks.listTasks(any(TaskQuery.class), org.mockito.ArgumentMatchers.isNull()))
+                .thenReturn(new PagedResult<>(List.of(task.withoutPrivateDeliveryDetails()), 1, 20, 1L));
+        when(tasks.listTasks(any(TaskQuery.class), org.mockito.ArgumentMatchers.anyLong()))
                 .thenReturn(new PagedResult<>(List.of(task), 1, 20, 1L));
         mvc = MockMvcBuilders.standaloneSetup(new TaskController(
                 tasks, mock(TaskDetailService.class), mock(CompletionService.class),
@@ -92,7 +94,7 @@ class TaskControllerGuestListTest {
                 .andExpect(status().isOk());
 
         ArgumentCaptor<TaskQuery> query = ArgumentCaptor.forClass(TaskQuery.class);
-        verify(tasks).listTasks(query.capture());
+        verify(tasks).listTasks(query.capture(), org.mockito.ArgumentMatchers.isNull());
         assertThat(query.getValue()).extracting(TaskQuery::getKeyword, TaskQuery::getCategory, TaskQuery::getCampus,
                 TaskQuery::getRewardType, TaskQuery::getRequiresProof, TaskQuery::getSortBy, TaskQuery::getPage,
                 TaskQuery::getSize)

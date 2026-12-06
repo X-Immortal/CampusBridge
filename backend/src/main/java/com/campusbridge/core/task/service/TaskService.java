@@ -15,7 +15,7 @@ import java.util.List;
 public interface TaskService {
     TaskView createTask(Long requesterId, CreateTaskRequest request);
 
-    PagedResult<TaskView> listTasks(TaskQuery query);
+    PagedResult<TaskView> listTasks(TaskQuery query, Long viewer);
 
     List<TaskView> recruitingCandidates(int limit);
 

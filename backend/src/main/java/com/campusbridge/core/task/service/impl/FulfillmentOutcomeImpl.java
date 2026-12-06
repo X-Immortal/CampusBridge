@@ -46,9 +46,11 @@ public class FulfillmentOutcomeImpl implements FulfillmentOutcome {
             credit.complete(task.getRequesterId(), attempt.getProviderId(), attempt.getId(), rewardRequester);
         }
         workflow.record(task, attempt.getId(), previous, next, actor, event, null, now);
-        for (long user : new long[]{attempt.getRequesterId(), attempt.getProviderId()}) {
-            workflow.notify(actor, user, event, completed ? "履约已完成" : "履约已终止",
-                    RelatedType.FULFILLMENT, attempt.getId());
+        if (event != TaskHistoryEventType.DISPUTE_RESOLVED) {
+            for (long user : new long[]{attempt.getRequesterId(), attempt.getProviderId()}) {
+                workflow.notify(actor, user, event, completed ? "履约已完成" : "履约已终止",
+                        RelatedType.FULFILLMENT, attempt.getId());
+            }
         }
     }
 }

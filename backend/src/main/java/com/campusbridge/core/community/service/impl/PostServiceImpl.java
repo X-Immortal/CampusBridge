@@ -155,20 +155,37 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PostDetailView getPostDetail(Long postId, Long currentUserId) {
         return detail(postId, currentUserId, false);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PostDetailView getAdminDetail(Long postId, Long adminId) {
         return detail(postId, adminId, true);
     }
 
-    private PostDetailView detail(Long postId, Long currentUserId, boolean archive) {
+    @Override
+    @Transactional(readOnly = true)
+    public PagedResult<ReplyView> listReplies(long postId, Long currentUserId, int page, int size) {
+        requireReadablePost(postId, currentUserId, false);
+        var result = replyMapper.selectByPostId(Page.of(page, size), postId);
+        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+    }
+
+    private PostView requireReadablePost(long postId, Long currentUserId, boolean archive) {
         PostView post = postMapper.selectDetailById(postId);
         if (post == null || !readable(post.status(), post.authorId(), currentUserId, archive)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
+        return post;
+    }
+
+    private PostDetailView detail(long postId, Long currentUserId, boolean archive) {
+        var post = requireReadablePost(postId, currentUserId, archive);
+        var accepted = post.acceptedReplyId() == null
+                ? null : replyMapper.selectPublishedReply(postId, post.acceptedReplyId());
         List<ReplyView> replies = replyMapper.selectByPostId(Page.of(1, 50, false), postId).getRecords();
         boolean likedByCurrentUser = false;
         boolean markedByCurrentUser = false;
@@ -182,7 +199,7 @@ public class PostServiceImpl implements PostService {
         }
         return new PostDetailView(
                 post, replies, likedByCurrentUser, markedByCurrentUser,
-                post.acceptedReplyId(), postFileMapper.selectFileIds(postId).stream()
+                post.acceptedReplyId(), accepted, postFileMapper.selectFileIds(postId).stream()
                         .map(id -> fileService.view(id, imageUrl(postId, id))).toList());
     }
 

@@ -10,6 +10,7 @@ import com.campusbridge.core.task.dto.request.ResendTaskRequest;
 import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
 import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
+import com.campusbridge.core.task.enums.ApplicationStatus;
 import com.campusbridge.core.task.enums.DisputeRuling;
 import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.RewardType;
@@ -22,6 +23,7 @@ import com.campusbridge.core.task.spi.TaskReportHandler;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.task.service.TaskTimeoutService;
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -41,6 +43,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -135,6 +138,66 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(order(id)).isEqualTo("REFUNDED");
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", id)).isOne();
         assertThat(count("SELECT balance FROM point_accounts WHERE user_id=?", owner)).isEqualTo(100);
+    }
+
+    @Test
+    void rejectedEditCancelsApplicationsAndReopeningAllowsResubmissionOnTheSameTask() {
+        long admin = user(false, true);
+        long id = tasks.createTask(asVerified(owner), form("帮忙取书", MatchingMode.APPLICATION)).id();
+        var original = matching.createApplication(asVerified(provider), id,
+                new CreateTaskApplicationRequest("可以协助"));
+        long other = user(true, false);
+        var withdrawn = matching.createApplication(asVerified(other), id,
+                new CreateTaskApplicationRequest("顺路"));
+        matching.withdrawApplication(other, withdrawn.getId());
+        tasks.updateTask(asVerified(owner), id, editForm("签到", null));
+        assertThat(matching.listMyApplications(provider)).singleElement().satisfies(view -> {
+            assertThat(view.application().status()).isEqualTo(ApplicationStatus.PENDING);
+            assertThat(view.task().status()).isEqualTo(TaskStatus.PENDING_REVIEW);
+        });
+        tickets.decide(pendingTicket(id), admin, false, "请修改后提交");
+        assertCancelledApplication(provider, original.getId(), TaskStatus.REJECTED);
+        assertThat(matching.listMyApplications(other).get(0).application().status())
+                .isEqualTo(ApplicationStatus.WITHDRAWN);
+        assertThat(order(id)).isEqualTo("REFUNDED");
+
+        assertThat(tasks.updateTask(asVerified(owner), id, editForm("帮忙取书", "请从北门取书")).status())
+                .isEqualTo(TaskStatus.OPEN);
+        assertThat(jdbc.queryForList("SELECT status FROM payment_orders WHERE biz_id=? ORDER BY id", String.class, id))
+                .containsExactly("REFUNDED", "FROZEN");
+        assertThat(count("SELECT frozen_balance FROM point_accounts WHERE user_id=?", owner)).isEqualTo(12);
+        var resubmitted = matching.createApplication(asVerified(provider), id,
+                new CreateTaskApplicationRequest("仍可协助"));
+        assertThat(resubmitted.getId()).isEqualTo(original.getId());
+        assertThat(resubmitted.getHandledAt()).isNull();
+        assertThat(resubmitted.getStatus()).isEqualTo(ApplicationStatus.PENDING);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void cancellingRecruitmentKeepsTheApplicationVisibleToItsApplicant(boolean report) {
+        long id = tasks.createTask(asVerified(owner), form("帮忙取书", MatchingMode.APPLICATION)).id();
+        var original = matching.createApplication(asVerified(provider), id,
+                new CreateTaskApplicationRequest("可以协助"));
+        if (report) {
+            reports.punish(id, user(false, true), "举报成立");
+        } else {
+            tasks.cancelTask(owner, id, "无需再取");
+        }
+        assertCancelledApplication(provider, original.getId(), TaskStatus.CANCELLED);
+        assertThatThrownBy(() -> tasks.getTaskDetail(id, provider)).isInstanceOf(BusinessException.class);
+    }
+
+    private void assertCancelledApplication(long applicant, long applicationId, TaskStatus status) {
+        assertThat(matching.listMyApplications(applicant)).singleElement().satisfies(view -> {
+            assertThat(view.application().id()).isEqualTo(applicationId);
+            assertThat(view.application().status()).isEqualTo(ApplicationStatus.CANCELLED);
+            assertThat(view.application().handledAt()).isNotNull();
+            assertThat(view.task().status()).isEqualTo(status);
+            assertThat(view.task().campus()).isEqualTo("东校区");
+            assertThat(view.task().rewardAmount()).isEqualTo(12);
+            assertThat(view.task().routeHint()).isNull();
+        });
     }
 
     @Test
@@ -244,6 +307,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThatThrownBy(() -> disputes.open(provider, id, "重复", List.of())).isInstanceOf(BusinessException.class);
         disputes.supplement(provider, d, "接收记录", List.of());
         disputes.supplement(owner, d, "交付记录", List.of());
+        assertThat(eventCount(id, "DISPUTE_EVIDENCE_ADDED")).isEqualTo(2);
         assertThatThrownBy(() -> disputes.read(asCaller(admin, UserRole.ADMIN, false), d))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> disputes.supplement(admin, d, "无关", List.of())).isInstanceOf(BusinessException.class);
@@ -257,6 +321,16 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(order(id)).isEqualTo(paymentState);
         assertThat(credit(owner)).isEqualTo(requesterCredit);
         assertThat(credit(provider)).isEqualTo(providerCredit);
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            assertThat(count("""
+                    SELECT COUNT(*) FROM notifications
+                    WHERE type='DISPUTE_RESOLVED' AND receiver_id IN (?, ?)
+                    """, owner, provider)).isEqualTo(2);
+            assertThat(count("""
+                    SELECT COUNT(DISTINCT receiver_id) FROM notifications
+                    WHERE type='DISPUTE_RESOLVED' AND receiver_id IN (?, ?) AND related_type='DISPUTE' AND related_id=?
+                    """, owner, provider, d)).isEqualTo(2);
+        });
     }
 
     @Test
@@ -282,6 +356,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(state(id)).isEqualTo("CANCELLED");
         assertThat(order(id)).isEqualTo("REFUNDED");
+        assertCancelledApplication(provider, application.getId(), TaskStatus.CANCELLED);
     }
 
     @Test

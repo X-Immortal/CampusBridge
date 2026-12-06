@@ -98,7 +98,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void guestCanListTasksWithoutToken() throws Exception {
-        when(taskService.listTasks(any(TaskQuery.class)))
+        when(taskService.listTasks(any(TaskQuery.class), isNull()))
                 .thenReturn(new PagedResult<>(List.of(), 1, 20, 0L));
 
         mockMvc.perform(get("/api/v1/tasks"))
@@ -108,7 +108,8 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void guestCanReadTaskDetailButSensitiveFieldsAreMasked() throws Exception {
-        when(taskDetailService.getTaskDetail(eq(TASK_ID), isNull(), isNull())).thenReturn(publicTaskDetail());
+        when(taskDetailService.getTaskDetail(eq(TASK_ID), isNull(), isNull()))
+                .thenReturn(publicTaskDetail().withTask(publicTask().withoutPrivateDeliveryDetails()));
 
         mockMvc.perform(get("/api/v1/tasks/" + TASK_ID))
                 .andExpect(status().isOk())

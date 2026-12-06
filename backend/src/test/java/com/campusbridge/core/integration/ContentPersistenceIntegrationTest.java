@@ -369,13 +369,16 @@ class ContentPersistenceIntegrationTest {
             profile.setUserId(1L);
             profile.setNickname("Student");
             profile.setBio("Old bio");
-            profile.setInterestTags("[\"reading\"]");
+            profile.setInterestTags(List.of("reading"));
+            profile.setSkillTags(List.of("writing"));
             profile.setCreatedAt(LocalDateTime.now());
             profile.setUpdatedAt(LocalDateTime.now());
             assertThat(profiles.insert(profile)).isEqualTo(1);
             assertThat(profile.getId()).isPositive();
 
             UserProfile current = profiles.selectByUserId(1L);
+            assertThat(current.getInterestTags()).containsExactly("reading");
+            assertThat(current.getSkillTags()).containsExactly("writing");
             current.setBio(null);
             current.setInterestTags(null);
             assertThat(profiles.updateById(current)).isEqualTo(1);

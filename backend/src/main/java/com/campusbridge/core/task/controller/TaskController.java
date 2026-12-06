@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
-import com.campusbridge.core.task.support.GuestTaskMasker;
 import com.campusbridge.core.task.dto.query.MyTaskQuery;
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.request.CancelTaskRequest;
@@ -109,8 +108,7 @@ public class TaskController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute TaskQuery query) {
         Long viewer = principal == null ? null : principal.getUserId();
-        return ApiResponse.success(taskService.listTasks(query)
-                .map(task -> GuestTaskMasker.maskForGuest(task, viewer)));
+        return ApiResponse.success(taskService.listTasks(query, viewer));
     }
 
     @GetMapping("/api/v1/users/me/tasks")
@@ -128,12 +126,11 @@ public class TaskController {
             @PathVariable @Positive Long taskId,
             @RequestParam(required = false) @Positive Long fulfillmentId) {
         Long currentUserId = principal == null ? null : principal.getUserId();
-        var detail = taskDetailService.getTaskDetail(taskId, currentUserId, fulfillmentId);
-        return ApiResponse.success(detail.withTask(GuestTaskMasker.maskForGuest(detail.task(), currentUserId)));
+        return ApiResponse.success(taskDetailService.getTaskDetail(taskId, currentUserId, fulfillmentId));
     }
 
     @PutMapping(value = "/api/v1/tasks/{taskId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "编辑招募中的任务")
+    @Operation(summary = "编辑招募中或审核驳回的任务")
     public ApiResponse<TaskView> updateTask(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
