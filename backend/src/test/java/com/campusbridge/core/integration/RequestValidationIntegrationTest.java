@@ -11,6 +11,7 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import com.campusbridge.core.common.GlobalExceptionHandler;
 import com.campusbridge.core.account.controller.AccountController;
 import com.campusbridge.config.SessionProperties;
+import com.campusbridge.config.JsonConfig;
 import com.campusbridge.core.chat.controller.ConversationController;
 import com.campusbridge.core.chat.dto.request.MessageContext;
 import com.campusbridge.core.chat.dto.request.SendMessageRequest;
@@ -49,6 +50,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -86,6 +89,8 @@ class RequestValidationIntegrationTest {
     @BeforeEach
     void setUp() {
         authenticate(7L);
+        var jsonBuilder = Jackson2ObjectMapperBuilder.json();
+        new JsonConfig().strictScalarTypes().customize(jsonBuilder);
         mvc = MockMvcBuilders.standaloneSetup(
                         new PostController(posts, mock(ReplyService.class)),
                         new ConversationController(conversations), new DisputeController(disputes),
@@ -98,6 +103,7 @@ class RequestValidationIntegrationTest {
                         new TaskController(tasks,
                                 mock(TaskDetailService.class), completions, applications),
                         new UserController(profiles))
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(jsonBuilder.build()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new com.campusbridge.filter.TraceIdFilter())
@@ -274,6 +280,22 @@ class RequestValidationIntegrationTest {
                         .content(body.formatted("x".repeat(101))))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(tasks);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"rewardAmount\":10.9}", "{\"rewardType\":1}"})
+    void draftRejectsInvalidJsonScalarTypes(String body) throws Exception {
+        mvc.perform(post("/api/v1/tasks/drafts").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(tasks);
+    }
+
+    @Test
+    void reviewRejectsFractionalRating() throws Exception {
+        mvc.perform(post("/api/v1/tasks/1/reviews").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":4.8}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(reviews);
     }
 
     @Test

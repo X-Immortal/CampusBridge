@@ -34,9 +34,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import io.lettuce.core.RedisCommandTimeoutException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
@@ -61,7 +65,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -302,12 +308,13 @@ class AuthenticationFlowIntegrationTest {
         assertThat(Integer.parseInt(response.getHeader("Retry-After"))).isBetween(1, 60);
     }
 
-    @Test
-    void redisOutageAllowsOrdinaryBearerRequestsButRejectsNewNotificationStreams() throws Exception {
+    @ParameterizedTest
+    @MethodSource("redisFailures")
+    void redisOutageAllowsOrdinaryBearerRequestsButRejectsNewNotificationStreams(RuntimeException failure)
+            throws Exception {
         String email = UUID.randomUUID() + "@example.test";
         long user = register(email);
         var login = auth.login(email, "passwordTest1");
-        var failure = new RedisConnectionFailureException("simulated disconnect");
         String sessionKey = "cb:auth:{" + user + "}:session:" + login.credential().sid();
         doThrow(failure).when(redis).hasKey(sessionKey);
         doThrow(failure).when(redis).getExpire(sessionKey, TimeUnit.MILLISECONDS);
@@ -318,6 +325,12 @@ class AuthenticationFlowIntegrationTest {
         mvc.perform(get("/api/v1/notifications/stream").header("Authorization", authorization))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("AUTH_SERVICE_UNAVAILABLE"));
+    }
+
+    private static Stream<RuntimeException> redisFailures() {
+        return Stream.of(new RedisConnectionFailureException("simulated disconnect"),
+                new QueryTimeoutException("simulated Spring Redis timeout"),
+                new RedisCommandTimeoutException("simulated Lettuce Redis timeout"));
     }
 
     private ResultActions loginFrom(String ip, Cookie cookie, String token) throws Exception {
@@ -354,13 +367,15 @@ class AuthenticationFlowIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void loginInProgressCannotOutlivePasswordResetOrAccountDisable(boolean resetPassword) throws Exception {
+    void accountChangeDuringLoginPreservesThePreviousBrowserSession(boolean resetPassword) throws Exception {
+        String previousEmail = UUID.randomUUID() + "@example.test";
+        register(previousEmail);
+        var previous = auth.login(previousEmail, "passwordTest1").credential();
         String email = UUID.randomUUID() + "@example.test";
         long owner = register(email);
         String code = resetPassword ? captureCode(CodePurpose.RESET_PASSWORD, 0, email) : null;
         var verifiedPassword = new CountDownLatch(1);
         var continueLogin = new CountDownLatch(1);
-        var opened = new AtomicReference<RefreshSessions.Credential>();
         doAnswer(call -> {
             boolean matched = (boolean) call.callRealMethod();
             verifiedPassword.countDown();
@@ -369,15 +384,9 @@ class AuthenticationFlowIntegrationTest {
             }
             return matched;
         }).when(passwords).matches(eq("passwordTest1"), anyString());
-        doAnswer(call -> {
-            var credential = (RefreshSessions.Credential) call.callRealMethod();
-            opened.set(credential);
-            return credential;
-        }).when(sessions).open(eq(owner), isNull());
-
         var pool = Executors.newSingleThreadExecutor();
         try {
-            var login = pool.submit(() -> auth.login(email, "passwordTest1"));
+            var login = pool.submit(() -> auth.login(email, "passwordTest1", previous.cookie()));
             assertThat(verifiedPassword.await(8, TimeUnit.SECONDS)).isTrue();
             if (resetPassword) {
                 auth.resetPassword(email, code, "replacement9");
@@ -387,8 +396,8 @@ class AuthenticationFlowIntegrationTest {
             continueLogin.countDown();
             assertThatThrownBy(() -> login.get(8, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
                     .hasCauseInstanceOf(BusinessException.class);
-            assertThat(opened.get()).isNotNull();
-            assertThat(sessions.active(owner, opened.get().sid())).isFalse();
+            verify(sessions, never()).open(any(RefreshSessions.Credential.class), eq(previous.cookie()));
+            assertThat(sessions.validate(previous.cookie()).sid()).isEqualTo(previous.sid());
         } finally {
             continueLogin.countDown();
             pool.shutdownNow();

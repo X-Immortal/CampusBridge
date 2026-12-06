@@ -121,15 +121,16 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
         throttle.succeeded(key);
-        var credential = sessions.open(user.getId(), previousCookie);
         User current = users.selectById(user.getId());
         // A password change may have revoked existing sessions while BCrypt was running.
-        if (!enabled(current) || !Objects.equals(user.getPasswordHash(), current.getPasswordHash())) {
-            sessions.logout(credential.cookie());
-            requireEnabled(current);
+        requireEnabled(current);
+        if (!Objects.equals(user.getPasswordHash(), current.getPasswordHash())) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
-        return new Session(accessToken(current, credential.sid()), credential);
+        var credential = sessions.prepare(current.getId());
+        var access = accessToken(current, credential.sid());
+        sessions.open(credential, previousCookie);
+        return new Session(access, credential);
     }
 
     @Override

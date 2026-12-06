@@ -2,6 +2,7 @@ package com.campusbridge.core.account.store.impl;
 
 import com.campusbridge.core.account.session.AccountDigest;
 import com.campusbridge.core.account.store.LoginAttemptStore;
+import com.campusbridge.core.common.RedisCommand;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
@@ -22,23 +23,23 @@ public class LoginAttemptStoreImpl implements LoginAttemptStore {
     @Override
     public long consumeSourceAttempt(String ip) {
         String key = "cb:login:ip:" + AccountDigest.sha256(ip);
-        return redis.execute(SOURCE_WINDOW, List.of(key));
+        return RedisCommand.execute(() -> redis.execute(SOURCE_WINDOW, List.of(key)));
     }
 
     @Override
     public long accountCooldown(String accountKey) {
-        long millis = redis.getExpire(block(accountKey), TimeUnit.MILLISECONDS);
+        long millis = RedisCommand.execute(() -> redis.getExpire(block(accountKey), TimeUnit.MILLISECONDS));
         return (Math.max(0, millis) + 999) / 1000;
     }
 
     @Override
     public long recordFailure(String accountKey) {
-        return redis.execute(FAILED, List.of(failures(accountKey), block(accountKey)));
+        return RedisCommand.execute(() -> redis.execute(FAILED, List.of(failures(accountKey), block(accountKey))));
     }
 
     @Override
     public void clearFailures(String accountKey) {
-        redis.delete(List.of(failures(accountKey), block(accountKey)));
+        RedisCommand.execute(() -> redis.delete(List.of(failures(accountKey), block(accountKey))));
     }
 
     private static String failures(String accountKey) {

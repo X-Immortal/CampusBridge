@@ -3,6 +3,7 @@ package com.campusbridge.core.account.store.impl;
 import com.campusbridge.core.account.channel.CodePurpose;
 import com.campusbridge.core.account.session.AccountDigest;
 import com.campusbridge.core.account.store.EmailCodeStore;
+import com.campusbridge.core.common.RedisCommand;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
@@ -24,19 +25,19 @@ public class EmailCodeStoreImpl implements EmailCodeStore {
 
     @Override
     public long reserve(Reservation reservation, int mailboxLimit, int ipLimit) {
-        return redis.execute(ISSUE, keys(reservation), reservation.value(),
-                reservation.id(), String.valueOf(mailboxLimit), String.valueOf(ipLimit));
+        return RedisCommand.execute(() -> redis.execute(ISSUE, keys(reservation), reservation.value(),
+                reservation.id(), String.valueOf(mailboxLimit), String.valueOf(ipLimit)));
     }
 
     @Override
     public void release(Reservation reservation) {
-        redis.execute(RELEASE, keys(reservation), reservation.value(), reservation.id());
+        RedisCommand.execute(() -> redis.execute(RELEASE, keys(reservation), reservation.value(), reservation.id()));
     }
 
     @Override
     public boolean consume(CodePurpose purpose, String email, String digest) {
-        Long used = redis.execute(CONSUME,
-                List.of(codeKey(purpose, AccountDigest.sha256(email))), digest);
+        Long used = RedisCommand.execute(() -> redis.execute(CONSUME,
+                List.of(codeKey(purpose, AccountDigest.sha256(email))), digest));
         return Long.valueOf(1).equals(used);
     }
 

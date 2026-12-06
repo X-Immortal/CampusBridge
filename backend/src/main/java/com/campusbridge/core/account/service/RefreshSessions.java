@@ -11,10 +11,13 @@ public interface RefreshSessions {
     }
 
     default Credential open(long userId) {
-        return open(userId, null);
+        var credential = prepare(userId);
+        open(credential, null);
+        return credential;
     }
 
-    Credential open(long userId, String previousCookie);
+    Credential prepare(long userId);
+    void open(Credential credential, String previousCookie);
     RefreshSessionKey validate(String raw);
     Credential rotate(RefreshSessionKey cookie);
     void logout(String raw);

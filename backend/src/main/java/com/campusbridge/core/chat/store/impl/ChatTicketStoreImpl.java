@@ -1,6 +1,7 @@
 package com.campusbridge.core.chat.store.impl;
 
 import com.campusbridge.core.chat.store.ChatTicketStore;
+import com.campusbridge.core.common.RedisCommand;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -15,12 +16,15 @@ public class ChatTicketStoreImpl implements ChatTicketStore {
 
     @Override
     public void save(String ticket, Identity identity) {
-        redis.opsForValue().set(PREFIX + ticket, identity.userId() + ":" + identity.sid(), LIFETIME);
+        RedisCommand.execute(() -> {
+            redis.opsForValue().set(PREFIX + ticket, identity.userId() + ":" + identity.sid(), LIFETIME);
+            return null;
+        });
     }
 
     @Override
     public Identity consume(String ticket) {
-        String payload = redis.opsForValue().getAndDelete(PREFIX + ticket);
+        String payload = RedisCommand.execute(() -> redis.opsForValue().getAndDelete(PREFIX + ticket));
         if (payload == null) {
             return null;
         }

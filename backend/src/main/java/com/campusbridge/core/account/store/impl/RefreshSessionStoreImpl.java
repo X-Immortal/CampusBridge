@@ -2,6 +2,7 @@ package com.campusbridge.core.account.store.impl;
 
 import com.campusbridge.core.account.session.RefreshSessionKey;
 import com.campusbridge.core.account.store.RefreshSessionStore;
+import com.campusbridge.core.common.RedisCommand;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,36 +33,36 @@ public class RefreshSessionStoreImpl implements RefreshSessionStore {
         if (previous != null) {
             keys.addAll(keys(previous));
         }
-        Long revoked = redis.execute(OPEN, keys, session.digest(),
+        Long revoked = RedisCommand.execute(() -> redis.execute(OPEN, keys, session.digest(),
                 String.valueOf(lifetime.toSeconds()), session.sid(),
-                previous == null ? "" : previous.digest(), previous == null ? "" : previous.sid());
+                previous == null ? "" : previous.digest(), previous == null ? "" : previous.sid()));
         return Long.valueOf(1).equals(revoked);
     }
 
     @Override
     public long use(RefreshSessionKey session, Operation operation, String replacementDigest) {
-        Long ttl = redis.execute(USE, keys(session), session.digest(),
-                replacementDigest, operation.name().toLowerCase(Locale.ROOT), session.sid());
+        Long ttl = RedisCommand.execute(() -> redis.execute(USE, keys(session), session.digest(),
+                replacementDigest, operation.name().toLowerCase(Locale.ROOT), session.sid()));
         return ttl == null ? 0 : ttl;
     }
 
     @Override
     public List<String> revokeOthers(long userId, String preserveSid) {
         String prefix = prefix(userId);
-        List<?> revoked = redis.execute(REVOKE, List.of(prefix + "index"),
-                preserveSid == null ? "" : preserveSid, prefix);
+        List<?> revoked = RedisCommand.execute(() -> redis.execute(REVOKE, List.of(prefix + "index"),
+                preserveSid == null ? "" : preserveSid, prefix));
         return revoked == null ? List.of() : revoked.stream().map(Object::toString).toList();
     }
 
     @Override
     public boolean active(long userId, String sid) {
-        return Boolean.TRUE.equals(redis.hasKey(prefix(userId) + sid));
+        return Boolean.TRUE.equals(RedisCommand.execute(() -> redis.hasKey(prefix(userId) + sid)));
     }
 
     @Override
     public Instant expiresAt(long userId, String sid) {
         Instant now = Instant.now();
-        Long millis = redis.getExpire(prefix(userId) + sid, TimeUnit.MILLISECONDS);
+        Long millis = RedisCommand.execute(() -> redis.getExpire(prefix(userId) + sid, TimeUnit.MILLISECONDS));
         return millis == null || millis <= 0 ? null : now.plusMillis(millis);
     }
 

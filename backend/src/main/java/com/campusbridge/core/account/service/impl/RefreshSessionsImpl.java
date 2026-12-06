@@ -26,14 +26,18 @@ public class RefreshSessionsImpl implements RefreshSessions {
     private final ApplicationEventPublisher events;
 
     @Override
-    public Credential open(long userId, String previousCookie) {
-        String sid = UUID.randomUUID().toString();
-        String secret = secret();
+    public Credential prepare(long userId) {
+        return new Credential(userId, UUID.randomUUID().toString(), secret(), LIFETIME.toSeconds());
+    }
+
+    @Override
+    public void open(Credential credential, String previousCookie) {
         var previous = parse(previousCookie);
-        if (store.open(new RefreshSessionKey(userId, sid, AccountDigest.sha256(secret)), LIFETIME, previous)) {
+        var key = new RefreshSessionKey(credential.userId(), credential.sid(),
+                AccountDigest.sha256(credential.secret()));
+        if (store.open(key, LIFETIME, previous)) {
             events.publishEvent(new SessionRevoked(previous.userId(), previous.sid()));
         }
-        return new Credential(userId, sid, secret, LIFETIME.toSeconds());
     }
 
     @Override
