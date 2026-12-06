@@ -36,6 +36,8 @@ public class AdminDashboardController {
 
     @GetMapping("/trends")
     @Operation(summary = "查询近期用户与内容趋势")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     public ApiResponse<DashboardTrend> trends(@RequestParam(defaultValue = "7") @Min(1) @Max(30) int days) {
         return ApiResponse.success(adminDashboardService.getTrends(days));
     }

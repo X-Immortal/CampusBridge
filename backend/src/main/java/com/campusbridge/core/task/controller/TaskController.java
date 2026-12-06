@@ -98,6 +98,12 @@ public class TaskController {
 
     @PutMapping(value = "/api/v1/tasks/{taskId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "编辑招募中或审核驳回的任务")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
     public ApiResponse<TaskWriteView> updateTask(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
@@ -109,6 +115,10 @@ public class TaskController {
     @PostMapping("/api/v1/tasks/{taskId}/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "取消待审或招募中的任务")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public void cancelTask(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
@@ -140,6 +150,11 @@ public class TaskController {
 
     @PostMapping(value = "/api/v1/tasks/{taskId}/resend", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "复制任务并重新发布")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<TaskWriteView> resendTask(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,

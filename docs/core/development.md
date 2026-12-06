@@ -1,5 +1,7 @@
 # 开发、配置与验证
 
+**版本：** 1.1 · **更新日期：** 2026-12-07
+
 ## 本地运行
 
 后端使用 Java 17、Maven、MySQL 9.7.4 和 Redis 8.2。以下命令从仓库根目录执行。WSL 可用 `export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` 选择 JDK，然后用 `mvn -version` 核对 Java 版本。
@@ -58,7 +60,7 @@ bash backend/test-mysql.sh
 (cd backend && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)
 ```
 
-第一条运行常规门禁。第二条需要 Docker、OpenSSL、JDK 17 和 Maven，临时启动 MySQL 与 Redis，导入正式结构及演示数据，为事务、权限和并发测试建立隔离库，然后运行 `mvn -B -ntp clean checkstyle:check verify`。端口由 Docker 自动分配，结束时删除本次容器及临时数据。第三条从 Spring MVC 映射、Swagger 注解与 DTO 重新生成 [OpenAPI](../openapi.yaml)，公共契约变更时执行。
+第一条运行常规门禁。第二条需要 Docker、OpenSSL、JDK 17 和 Maven，临时启动 MySQL 与 Redis，导入正式结构及演示数据，为事务、权限和并发测试建立隔离库，然后运行 `mvn -B -ntp clean checkstyle:check verify`。端口由 Docker 自动分配，结束时删除本次容器及临时数据。第三条核对后端 `GET /v3/api-docs` 与 `GET /v3/api-docs.yaml` 描述的契约一致，并逐字节比对 YAML 与 [仓库契约](../openapi.yaml)。公共契约变更后，给第三条命令追加 Maven 参数 `-DupdateOpenApi=true` 重新导出，再运行原命令核对结果。
 
 手动定向验证时仅使用可重建的专用数据库。部分用例会重建整个测试库。
 

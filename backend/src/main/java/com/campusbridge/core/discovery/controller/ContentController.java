@@ -23,6 +23,8 @@ public class ContentController {
 
     @GetMapping
     @Operation(summary = "查询公开帖子与招募任务")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     public ApiResponse<PagedResult<ContentItemView>> listContent(@Valid @ModelAttribute ContentQuery query) {
         return ApiResponse.success(contentService.listContent(query));
     }

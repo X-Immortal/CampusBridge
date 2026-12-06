@@ -34,6 +34,11 @@ public class ReviewController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "提交履约评价")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
     public ApiResponse<ReviewView> createReview(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
@@ -44,6 +49,9 @@ public class ReviewController {
 
     @GetMapping
     @Operation(summary = "查询任务履约评价")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<List<ReviewView>> listReviews(
             @PathVariable @Positive Long taskId,
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {

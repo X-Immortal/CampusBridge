@@ -22,6 +22,8 @@ public class ChatTicketController {
 
     @PostMapping("/api/v1/chat/ws-ticket")
     @Operation(summary = "签发一次性私聊连接票据")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
     public ResponseEntity<ApiResponse<ChatTicketView>> issue(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         var ticket = new ChatTicketView(tickets.issue(principal.getUserId(), principal.getSid()));

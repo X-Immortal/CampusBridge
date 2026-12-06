@@ -42,6 +42,8 @@ public class TaskDiscoveryController {
     @Tag(name = "任务与履约")
     @GetMapping("/api/v1/users/me/tasks")
     @Operation(summary = "查询个人任务工作台")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     public ApiResponse<PagedResult<TaskListItemView>> listMyTasks(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute MyTaskQuery query) {
@@ -51,6 +53,9 @@ public class TaskDiscoveryController {
     @Tag(name = "任务与履约")
     @GetMapping("/api/v1/tasks/{taskId}")
     @Operation(summary = "读取任务及有权查看的履约")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<TaskDiscoveryDetailView> getTaskDetail(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
@@ -62,6 +67,10 @@ public class TaskDiscoveryController {
     @Tag(name = "任务申请")
     @GetMapping("/api/v1/tasks/{taskId}/applications")
     @Operation(summary = "查询任务接单申请")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<List<TaskCandidateView>> listApplications(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId) {

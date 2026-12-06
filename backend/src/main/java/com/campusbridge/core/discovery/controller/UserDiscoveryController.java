@@ -26,12 +26,18 @@ public class UserDiscoveryController {
 
     @GetMapping("/{userId}/profile")
     @Operation(summary = "读取用户公开主页")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<UserHomepageView> getUserHomepage(@PathVariable @Positive Long userId) {
         return ApiResponse.success(users.getUserHomepage(userId));
     }
 
     @GetMapping("/{userId}/tasks")
     @Operation(summary = "分页查询用户公开发单记录")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<PagedResult<PublicTaskSummary>> publicTasks(@PathVariable @Positive long userId,
             @Valid @ModelAttribute PageQuery query) {
         return ApiResponse.success(users.publicTasks(userId, query.getPage(), query.getSize()));

@@ -1,8 +1,8 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.3 · **更新日期：** 2026-12-05
+**版本：** 2.4 · **更新日期：** 2026-12-07
 
-本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、四层模块结构、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
+本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、模块依赖、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
 
 ## 1. 架构目标与技术选择
 
@@ -19,7 +19,7 @@ CampusBridge 采用前后端分离的模块化单体架构。任务招募、单�
 | 文件存储 | 本地文件系统持久卷 + MySQL 元数据 | 文件模块统一校验图片、生成存储路径并处理事务回滚清理 |
 | 邮件投递 | `EmailSender` 通道抽象（HTTP 邮件 API / SMTP / 本地日志） | 注册、忘密、换绑邮箱验证码投递，通过配置切换具体渠道 |
 | 调度与实时通道 | Spring `@Scheduled`、SSE（通知）、WebSocket（私聊） | 定时扫描招募与确认超时；提交后异步写入通知并 SSE 推送；私聊 HTTP 写库 + WS 实时送达 |
-| 接口描述 | Springdoc OpenAPI 从 Controller/DTO 导出 | 契约随代码维护，消除手写接口文档漂移 |
+| 接口描述 | Springdoc OpenAPI 从 Controller、DTO 和 `config.OpenApiConfig` 生成 | 控制器声明响应与权限语义，DTO 声明字段约束，正式配置维护认证方案和统一错误响应。运行时 JSON 与仓库 YAML 来自同一契约 |
 
 部署规模按单应用实例、单 MySQL、单 Redis 及本地上传持久卷组织。
 
@@ -49,60 +49,53 @@ HTTP 与 WebSocket 入口均由独立 Nginx 承担。Nginx 将静态页面路由
 | --- | --- |
 | `core` | 1.0 业务与基础模块；模块内部统一按 `controller`、`service`、`service.impl`、`mapper`、`entity`、`dto`、`enums` 分层，接口类型与实现分离 |
 | `ai` | 2.0 助手编排、模型网关与工具适配；通过 HTTP 客户端调用 1.0 业务接口，经身份适配器读取当前认证主体 |
-| `config` | 应用级 Security、JWT、Redis、WebSocket、MVC、异步执行器与 MyBatis-Plus 配置 |
+| `config` | 应用级 Security、JWT、Redis、WebSocket、MVC、OpenAPI、异步执行器与 MyBatis-Plus 配置 |
 | `filter` | 全链路请求追踪过滤器（生成 `X-Request-Id`） |
 
 `core` 不依赖 `ai`，且模块架构约束测试（`CorePackageBoundaryTest`、`AgentBoundaryTest`）保证包边界与单向依赖不被破坏。
 
-## 3. 1.0 模块四层结构与依赖流向
+## 3. 1.0 模块职责与单向依赖
 
-1.0 后端划分为**四层**：公共基础层、通用能力底座、横切治理域、上层业务域（另设无写入所有权的只读聚合查询层）。
-
-| 层级 | 模块（`core` 下包名） | 公开业务能力 | 写入归属的数据表 |
+| 依赖层级 | 模块（`core` 下包名） | 公开业务能力 | 写入归属的数据表 |
 | --- | --- | --- | --- |
-| 公共基础层 | `common` | 公共响应结构、分页包装、全局异常映射、公共事件契约 | 无 |
-| 公共基础层 | `common.contentcheck` | 纯文本三档与即时检查（`PASS` / `REVIEW` / `REJECT`），全站公开文本强制启用联系方式拦截 | 无 |
-| 通用底座 | `account` | 邮箱注册、登录与双限流、Redis 刷新会话、验证码与发信、资料维护、校园实名认证 | `users`、`user_profiles`、`campus_verifications`（及 Redis 会话/限流/验证码） |
-| 通用底座 | `payment` | 统一托管支付（冻结/结算/退款）、策略渠道（1.0 站内积分账户、每日签到） | `payment_orders`、`point_accounts`、`point_check_ins`、`point_transactions` |
-| 通用底座 | `credit` | 平台信用分（0～100）与五档信用等级、单向记账与互刷频控 | `user_credits`、`credit_records` |
-| 通用底座 | `review` | 针对已完成履约的双向评价与分角色好评率/星级聚合 | `reviews` |
-| 通用底座 | `chat` | 全平台共享私聊、拉黑、HTTP 写库与原生 WebSocket 实时通道 | `conversations`、`conversation_participants`、`messages`、`user_blocks` |
-| 通用底座 | `notification` | 订阅提交后异步事件持久化、分页筛选、已读管理与 SSE 实时推送 | `notifications` |
-| 通用底座 | `file` | 图片解码校验、相对路径生成、磁盘读写与事务回滚/孤立清理 | `files`（及本地持久卷） |
-| 横切治理域 | `governance` | 事前敏感内容人工审核工单、事后全站举报合并结案与不可变证据快照 | `content_review_tickets`、`reports`、`moderation_decisions` |
-| 上层业务域 | `task` | 1 对 1 协作任务、双接单模式、单次履约状态机、超时处理与内嵌履约争议 | `tasks`、`task_applications`、`task_fulfillments`、`completion_proofs`、`completion_proof_files`、`task_disputes`、`task_dispute_files`、`task_histories` |
-| 上层业务域 | `community` | 校园求助问答与轻量信息交流（帖子、回复、点赞收藏、采纳） | `posts`、`post_files`、`replies`、`post_interactions` |
-| 只读聚合层 | `discovery`、`dashboard` | 首页统一内容流推荐组合；管理端总览、趋势与待办统计 | 无（仅只读查询） |
+| 公共基础 | `common` | 公共响应、分页、异常映射、事件与 SPI 契约、文本检查 | 无 |
+| 数据基础 | `credit` | 平台信用分与信用等级、记账及互刷频控 | `user_credits`、`credit_records` |
+| 数据基础 | `file` | 图片校验、关联文件读写与清理 | `files` 及本地上传卷 |
+| 账号 | `account` | 邮箱注册、认证会话、公开资料维护和校园实名认证 | `users`、`user_profiles`、`campus_verifications` 及 Redis 会话、限流和验证码 |
+| 通用业务 | `payment` | 托管支付、站内积分、每日签到 | `payment_orders`、`point_accounts`、`point_check_ins`、`point_transactions` |
+| 通用业务 | `chat` | 私聊、拉黑与实时通道 | `conversations`、`conversation_participants`、`messages`、`user_blocks` 及 Redis 握手票据 |
+| 通用业务 | `community` | 帖子、回复、点赞、收藏与采纳 | `posts`、`post_files`、`replies`、`post_interactions` |
+| 通用业务 | `notification` | 通知持久化、已读管理与 SSE 推送 | `notifications` |
+| 通用业务 | `governance` | 事前审核、事后举报、合并裁决与证据快照 | `content_review_tickets`、`reports`、`moderation_decisions` |
+| 履约 | `task` | 任务发布、申请、履约、超时与争议 | `tasks`、`task_applications`、`task_fulfillments`、`completion_proofs`、`completion_proof_files`、`task_disputes`、`task_dispute_files`、`task_histories` |
+| 评价 | `review` | 履约互评、分角色好评率与星级查询 | `reviews` |
+| 只读查询 | `discovery` | 公开主页、任务大厅和工作台、履约详情与候选人画像、首页推荐与综合内容流 | 无 |
+| 只读查询 | `dashboard` | 管理汇总、趋势、状态分布与待办 | 无 |
 
 ### 3.1 模块依赖与协作方向
 
-下图按职责定位模块，箭头表示协作方向。治理回调、同事务记账和提交后通知的调用方与接收方见下表。
+箭头由引用模块指向可依赖的下一层，各模块可引用任意更低层的公开契约。`CorePackageBoundaryTest` 扫描 Java 与 Mapper XML 的模块引用，验证依赖方向与完整有向图无环。
 
 ```mermaid
 flowchart TB
-    Query["只读查询 · discovery / dashboard"]
-    Biz["上层业务 · task / community"]
-    Gov["横切治理 · governance"]
-    Base["通用底座<br/>account · payment · credit · review<br/>chat · notification · file"]
-    Common["公共基础 · common / contentcheck"]
-    Query -.->|读取业务数据| Biz
-    Query -.->|统计待办| Gov
-    Query -.->|统计账号| Base
-    Biz <-->|送审与处置回调| Gov
-    Biz -->|调用业务能力| Base
-    Gov -->|处分与证据| Base
-    Base --> Common
-    Biz --> Common
+    Query["discovery · dashboard"] --> Review["review"]
+    Review --> Task["task"]
+    Task --> Business["payment · chat · community · notification · governance"]
+    Business --> Account["account"]
+    Account --> Data["credit · file"]
+    Data --> Common["common"]
 ```
+
+`discovery` 的控制器将参数交给只读聚合服务。服务复用账号公开资料、任务与履约投影和批量评价画像，组合后按各入口返回 View。`task` 独立解析任务可见性和履约证据，`review` 通过任务模块的只读服务校验评价资格。治理回调和提交后通知通过 `common` 定义的 SPI 与事件跨域协作。
 
 | 协作 | 调用方与接收方 | 边界 |
 | --- | --- | --- |
-| 业务能力 | 任务调用账号、支付、信用、文件与文本检查；社区调用账号、文件与文本检查；账号调用支付、信用、文件与文本检查；私聊调用账号与文件 | 各模块通过公开接口协作，各自写入所属表 |
+| 业务能力 | 任务调用账号、支付、信用、文件与文本检查；社区调用账号、文件与文本检查；账号调用信用、文件与文本检查；私聊调用账号与文件 | 各模块通过公开接口协作，各自写入所属表 |
 | 履约互评 | 评价向任务查询终态和双方身份，检查评语后调用信用记账 | 任务提供只读接口，评价与信用流水同事务写入 |
 | 事前审核 | 任务、社区向治理发出送审事件；治理通过审核接口回调对应模块 | 建单随送审提交，审批随业务状态迁移提交 |
 | 事后举报 | 治理向任务、社区、私聊或账号取得证据并回调处分；调用信用与文件能力 | 处分与扣分同事务，证据按举报授权读取 |
 | 通知与断连 | 任务、社区、治理、评价、账号向通知模块发出业务事件；账号向通知与私聊模块发出会话撤销事件 | 业务通知提交后异步写入；会话撤销按登录会话同步移除实时连接 |
-| 聚合查询 | 内容发现读取任务与社区；管理统计读取账号、任务、社区与治理 | 仅查询，各业务模块保留写入所有权 |
+| 聚合查询 | 发现模块组装账号、任务、评价与社区视图；管理看板执行汇总统计 | 查询服务维护读取模型，业务模块维护各自的数据写入 |
 
 全站严格遵守**两类核心协作边界**（另设会话撤销同步断连）：
 1. **强一致核心写动作**（状态迁移、托管资金冻结/结算/退款、信用加减分、事前待审工单生成、事后处分执行）：通过同事务同步 Service 调用、同事务 Spring 事件（`ContentReviewRequested`）或 SPI 同步接口回调（`ContentReviewHandler`、`ReportTargetHandler`）在同一个本地事务内完成。
@@ -118,11 +111,11 @@ flowchart TB
 - `payment` 对业务域仅暴露统一的托管接口：`freeze`（冻结）、`settle`（结算给接单者）、`refund`（退回发布者），维护 `payment_orders` 托管状态机（`FROZEN` → `SETTLED` / `REFUNDED`）。
 - 内部按支付渠道接口（`PaymentChannel`）采用策略模式隔离资金账务实现；1.0 唯一启用渠道为 `POINT`（基于 `point_accounts`、`point_check_ins` 与 `point_transactions` 维护可用与冻结余额非负约束及完整流水）。后续接入独立外部钱包服务时，仅需新增渠道策略实现并在网关或钱包边界对接，无需修改上层 `task` 业务流程。
 
-**一笔积分托管单的去向。** 托管单绑定任务。接单者更换和任务二次送审均沿用原单，最终接单者在履约完成时确定收款归属。
+**一笔积分托管单的去向。** 托管单绑定任务和当次冻结。接单者更换和任务二次送审沿用已冻结的单据。审核驳回后重新提交时创建新的冻结单，原退款单及对应流水留档。最终接单者在履约完成时确定收款归属。
 
 ```mermaid
 flowchart TB
-    Submit[积分任务首次正式提交] -->|余额足额| Hold["冻结 FROZEN<br/>发布者可用 → 冻结"]
+    Submit[积分任务正式提交] -->|余额足额| Hold["冻结 FROZEN<br/>发布者可用 → 冻结"]
     Hold --- Carry["二次送审、换人续招<br/>维持原单冻结"]
     Hold -->|确认、超时或裁决完成| Paid["结算 SETTLED<br/>发布者冻结 → 接单者可用"]
     Hold -->|撤回、拒绝、取消或裁决退款| Back["退款 REFUNDED<br/>发布者冻结 → 本人可用"]
@@ -197,9 +190,10 @@ flowchart TB
 | --- | --- |
 | `users` & `user_profiles` | `users.email` 全局唯一且严格私有；`password_hash` 存 BCrypt；`user_profiles` 维护昵称、简介、日常活动校区、院系、头像与标签，不存手机号或公开联系方式 |
 | `campus_verifications` | 生成列 `verified_student_number_hash` 与 `verified_user_id` 分别建唯一索引，确保已认证学号全局唯一且每人仅一次有效认证 |
-| `point_accounts` & `payment_orders` | 积分账户 `balance >= 0`、`frozen_balance >= 0` 检查约束；支付单 `(biz_type, biz_id)` 唯一键防止同一任务重复建单 |
+| `point_accounts` & `payment_orders` | 积分账户 `balance >= 0`、`frozen_balance >= 0` 检查约束；支付单函数唯一索引约束同一 `(biz_type, biz_id)` 至多存在一条 `FROZEN` 或 `SETTLED` 单据，已退款单据独立留档 |
 | `point_check_ins` | `(user_id, check_in_date)` 联合主键保证同一北京时间自然日仅签到一次 |
 | `user_credits` & `credit_records` | `score` 限制 `0～100`；流水含 `counterparty_id` 与 `(user_id, counterparty_id, event_type, created_at)` 索引支撑同对用户每日正向加分频控 |
+| `task_applications` | `(task_id, applicant_id)` 唯一索引约束每人每任务一条申请。任务结束招募时用任务行锁串行化状态迁移与申请取消 |
 | `task_fulfillments` | 生成列 `active_task_id` 仅在活跃状态取 `task_id` 并建唯一索引，保证一条任务至多有一条在途履约；并发接单或退出换人不会产生双在途履约 |
 | `task_disputes` | `fulfillment_id` 唯一索引确保单次履约至多一条争议单 |
 | `reviews` | `(fulfillment_id, reviewer_id)` 唯一索引确保单次履约每人至多互评一次；`rating` 限制 `1～5` |
@@ -217,12 +211,13 @@ flowchart TB
 | 每日签到 | 插入当日签到主键、积分可用余额 `+5` 与流水 | 无 |
 | 发布/提交任务 | 文本检查通过；写任务与创建历史；命中 `REVIEW` 同步建待审工单；`POINTS` 冻结可用积分建支付单 | 若直接进入 `OPEN` 发通知 |
 | `OPEN` 任务编辑与二次送审 | 文本检查通过并更新内容与历史；若命中 `REVIEW` 置 `PENDING_REVIEW` 并建待审工单，沿用原 `FROZEN` 支付单不重复冻结 | 无 |
-| 事前审核通过/拒绝 | 锁定工单并条件更新；回调任务/帖子公开（恢复 `OPEN`），或置 `REJECTED` 并在任务场景对原支付单退款 | 审核结论通知 |
+| 事前审核通过/拒绝 | 锁定工单并条件更新；回调任务/帖子公开（恢复 `OPEN`），或置 `REJECTED`。任务驳回同时取消待处理申请并退回原托管积分 | 审核结论通知 |
+| 招募结束 | 在任务行锁下迁移至 `CANCELLED` 或 `REJECTED`，批量取消 `PENDING` 申请并设置处理时间 | 按状态迁移发送通知 |
 | 抢单或申请选人 | 锁定任务校验未到期 `OPEN`、更新申请状态、新建 `IN_PROGRESS` 履约、更新任务当前履约指向、写历史 | 接单/选人通知 |
 | 提交完成凭证 | 锁定任务与履约校验接单者与状态、写入凭证与文件元数据、履约迁移 `PENDING_CONFIRMATION`、写历史 | 待确认通知（失败清理新文件） |
 | 确认或超时完成 | 锁定任务与履约、更新双终态 `COMPLETED`、托管积分结算给接单者、信用加分（含每日防刷检查）、写历史 | 完成与到账通知 |
 | 接单者退出 | 锁定任务与履约、校验冷静期（超 5 分钟扣信用 `-6`）、履约置 `WITHDRAWN`；未过期重开 `OPEN`，已过期置 `CANCELLED` 并退款 | 退出通知 |
-| 争议发起与裁决 | 发起：锁定履约建唯一争议单置 `DISPUTED`；裁决：锁定争议与履约，按 4 种结论之一同步结算或退款、扣违约信用 `-15`（或正常加分） | 争议与裁决通知 |
+| 争议发起、补证与裁决 | 发起时建唯一争议单并将履约置为 `DISPUTED`。补证写入 `DISPUTE_EVIDENCE_ADDED` 历史。裁决按结论结算或退款、更新信用及状态 | 争议发起与裁决通知关联该争议单 |
 | 举报合并结案 | 锁定目标待处理举报并批量关联同一决定、调用目标模块处分（隐藏内容/下架退款/禁账号）、统一扣减一次信用分 | 举报结果通知 |
 | 发送私聊消息 | 按 `conversations` 锁行校验非拉黑，写消息及文件元数据，更新会话最新消息与发送者已读位置 | WebSocket 推送新消息和读完此前来信的回执。事务回滚时清理本次新图片 |
 

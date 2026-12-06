@@ -41,6 +41,10 @@ public class VerificationController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(summary = "提交实名认证材料")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502")
     public ApiResponse<VerificationSubmissionView> submitVerificationImage(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestPart("data") CreateVerificationRequest request,
@@ -58,6 +62,11 @@ public class VerificationController {
 
     @DeleteMapping("/current")
     @Operation(summary = "撤回本人待审材料")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
     public ApiResponse<VerificationCancelledView> cancelCurrentVerification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         Long userId = principal.getUserId();
@@ -66,6 +75,8 @@ public class VerificationController {
 
     @GetMapping
     @Operation(summary = "查询本人实名认证记录")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<VerificationDetail> getMyVerification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         Long userId = principal.getUserId();

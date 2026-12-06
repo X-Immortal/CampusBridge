@@ -70,6 +70,11 @@ public class GovernanceAdminController {
 
     @PostMapping("/reports/{id}/dismiss")
     @Operation(summary = "驳回同一目标的待处理举报")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<ModerationDecisionView> dismiss(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal admin,
             @PathVariable @Positive long id, @Valid @RequestBody(required = false) DismissReportRequest request) {
@@ -79,6 +84,11 @@ public class GovernanceAdminController {
 
     @PostMapping("/reports/{id}/punish")
     @Operation(summary = "合并裁决同一目标的待处理举报")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<ModerationDecisionView> punish(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal admin,
             @PathVariable @Positive long id, @Valid @RequestBody PunishReportRequest request) {

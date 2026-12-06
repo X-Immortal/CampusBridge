@@ -41,6 +41,11 @@ public class AdminVerificationController {
 
     @PostMapping("/verifications/{id}/approve")
     @Operation(summary = "通过实名认证")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
     public ApiResponse<VerificationReviewView> approveVerification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long id) {
@@ -51,6 +56,11 @@ public class AdminVerificationController {
 
     @PostMapping("/verifications/{id}/reject")
     @Operation(summary = "驳回实名认证")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
     public ApiResponse<VerificationReviewView> rejectVerification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long id,

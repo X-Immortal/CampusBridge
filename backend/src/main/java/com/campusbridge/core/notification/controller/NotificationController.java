@@ -31,6 +31,8 @@ public class NotificationController {
 
     @GetMapping
     @Operation(summary = "分页查询本人通知")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     public ApiResponse<PagedResult<NotificationView>> list(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute NotificationQuery query) {
@@ -48,6 +50,9 @@ public class NotificationController {
 
     @PostMapping("/{notificationId}/read")
     @Operation(summary = "标记指定通知已读")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<NotificationView> markRead(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long notificationId) {

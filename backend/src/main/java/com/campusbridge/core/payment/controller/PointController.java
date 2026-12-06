@@ -42,6 +42,8 @@ public class PointController {
 
     @GetMapping("/transactions")
     @Operation(summary = "分页查询本人积分流水")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     public ApiResponse<PagedResult<PointTransactionView>> transactions(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute PointTransactionQuery query) {

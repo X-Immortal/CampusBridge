@@ -6,5 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 
 @Schema(description = "复制重发所需的招募截止时间")
-public record ResendTaskRequest(@NotNull @Future LocalDateTime deadline) {
+public record ResendTaskRequest(
+        @Schema(description = "新的招募截止时间，须晚于当前时间")
+        @NotNull @Future LocalDateTime deadline) {
 }

@@ -56,7 +56,7 @@ public class TaskDiscoveryService {
         var enriched = reputations.attach(rows.stream().map(TaskApplicationWithTask::task).toList());
         return IntStream.range(0, rows.size())
                 .mapToObj(i -> new MyTaskApplicationView(rows.get(i).application(),
-                        new MyTaskApplicationView.AppliedTaskView(enriched.get(i))))
+                        MyTaskApplicationView.AppliedTaskView.from(enriched.get(i))))
                 .toList();
     }
 

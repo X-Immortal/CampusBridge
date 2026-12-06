@@ -60,6 +60,13 @@ campusbridge:
 server:
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
 
+
+springdoc:
+  paths-to-match: /api/v1/**
+  override-with-generic-response: false
+  default-flat-param-object: true
+  writer-with-order-by-keys: true
+
 ---
 spring:
   config:

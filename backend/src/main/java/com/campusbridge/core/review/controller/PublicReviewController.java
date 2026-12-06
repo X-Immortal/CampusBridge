@@ -26,6 +26,9 @@ public class PublicReviewController {
 
     @GetMapping("/reviews")
     @Operation(summary = "分页查询用户收到的评价")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<PagedResult<PublicReviewView>> list(@PathVariable @Positive long userId,
             @Valid @ModelAttribute PageQuery query) {
         return ApiResponse.success(reviews.publicReviews(userId, query.getPage(), query.getSize()));
@@ -33,6 +36,8 @@ public class PublicReviewController {
 
     @GetMapping("/review-summary")
     @Operation(summary = "查询用户履约评价摘要")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<ReviewSummary> summary(@PathVariable @Positive long userId) {
         return ApiResponse.success(reviews.publicSummary(userId));
     }

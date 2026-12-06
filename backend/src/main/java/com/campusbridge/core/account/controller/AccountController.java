@@ -36,6 +36,11 @@ public class AccountController {
 
     @PutMapping("/email")
     @Operation(summary = "发送邮箱换绑验证码")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "429")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
     public ApiResponse<Void> sendEmailChangeCode(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody EmailRequest body, HttpServletRequest request) {
@@ -45,6 +50,9 @@ public class AccountController {
 
     @PutMapping("/email/confirm")
     @Operation(summary = "确认换绑邮箱")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
     public ApiResponse<Void> confirmEmailChange(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
                                                @Valid @RequestBody EmailCodeRequest body) {

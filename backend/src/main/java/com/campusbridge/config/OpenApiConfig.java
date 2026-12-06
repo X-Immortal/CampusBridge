@@ -1,0 +1,123 @@
+package com.campusbridge.config;
+
+import com.campusbridge.core.account.security.UserPrincipal;
+import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.ErrorResponse;
+import io.swagger.v3.core.converter.ModelConverters;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.headers.Header;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.servers.Server;
+import java.util.List;
+import java.util.Set;
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.utils.SpringDocUtils;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.csrf.CsrfToken;
+
+@Configuration(proxyBeanMethods = false)
+public class OpenApiConfig {
+    private static final Set<String> PUBLIC_READS = Set.of(
+            "/api/v1/tasks", "/api/v1/tasks/{taskId}", "/api/v1/posts", "/api/v1/posts/{postId}",
+            "/api/v1/posts/{postId}/replies", "/api/v1/posts/{postId}/images/{fileId}",
+            "/api/v1/users/{userId}/profile", "/api/v1/users/{userId}/avatar", "/api/v1/users/{userId}/tasks",
+            "/api/v1/users/{userId}/reviews", "/api/v1/users/{userId}/review-summary",
+            "/api/v1/home/recommendations", "/api/v1/content");
+    private static final Set<String> CSRF_WRITES = Set.of(
+            "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout");
+
+    @Bean
+    OpenAPI campusBridgeOpenApi() {
+        SpringDocUtils.getConfig().addRequestWrapperToIgnore(UserPrincipal.class, CsrfToken.class)
+                .addAnnotationsToIgnore(AuthenticationPrincipal.class);
+        var components = new Components().addSecuritySchemes("bearerAuth", new SecurityScheme()
+                .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT"))
+                .addSecuritySchemes("csrfHeader", apiKey(SecurityScheme.In.HEADER, "X-XSRF-TOKEN"))
+                .addSecuritySchemes("csrfCookie", apiKey(SecurityScheme.In.COOKIE, "XSRF-TOKEN"))
+                .addSecuritySchemes("refreshCookie", apiKey(SecurityScheme.In.COOKIE, "CB-REFRESH"));
+        return new OpenAPI()
+                .info(new Info().title("CampusBridge HTTP API").version("1.0")
+                        .description("由 Controller 与 DTO 生成。业务规则见 docs/core/srs.md。"))
+                .servers(List.of(new Server().url("/")))
+                .components(components);
+    }
+
+    @Bean
+    OpenApiCustomizer securityAndErrors() {
+        return api -> {
+            ModelConverters.getInstance(true).readAll(ErrorResponse.class).forEach(api.getComponents()::addSchemas);
+            api.getComponents().getSchemas().remove("SseEmitter");
+            api.getPaths().forEach((path, item) -> item.readOperationsMap().forEach((verb, operation) ->
+                    applySharedContract(path, verb.name(), operation)));
+        };
+    }
+
+    private static void applySharedContract(String path, String verb, Operation operation) {
+        var responses = operation.getResponses();
+        boolean publicRead = verb.equals("GET") && PUBLIC_READS.contains(path);
+        if (!publicRead && !path.startsWith("/api/v1/auth/")) {
+            operation.addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
+            responses.putIfAbsent("401", new ApiResponse().description("未认证或访问令牌无效"));
+        }
+        if (CSRF_WRITES.contains(path)) {
+            var cookies = new SecurityRequirement().addList("csrfCookie").addList("csrfHeader");
+            if (path.endsWith("/refresh")) {
+                cookies.addList("refreshCookie");
+            }
+            operation.addSecurityItem(cookies);
+            responses.putIfAbsent("403", new ApiResponse().description("CSRF 验证失败"));
+        }
+        if (path.startsWith("/api/v1/admin/")) {
+            String requirement = "需要当前账号具有 ADMIN 角色。";
+            operation.setDescription(operation.getDescription() == null
+                    ? requirement : operation.getDescription() + "\n\n" + requirement);
+            responses.putIfAbsent("403", new ApiResponse().description("账号无管理权限"));
+        }
+
+        responses.forEach((status, response) -> {
+            if (status.matches("[45]\\d{2}")) {
+                documentError(Integer.parseInt(status), response);
+            }
+        });
+        var noContent = responses.get("204");
+        if (noContent != null) {
+            noContent.setContent(null);
+        }
+    }
+
+    private static SecurityScheme apiKey(SecurityScheme.In in, String name) {
+        return new SecurityScheme().type(SecurityScheme.Type.APIKEY).in(in).name(name);
+    }
+
+    private static void documentError(int status, ApiResponse response) {
+        String description = response.getDescription();
+        if (description == null || description.isBlank() || description.equals(HttpStatus.valueOf(status)
+                .getReasonPhrase())) {
+            var code = switch (status) {
+                case 422 -> ErrorCode.CONTENT_BLOCKED;
+                case 502 -> ErrorCode.EMAIL_SEND_FAILED;
+                case 503 -> ErrorCode.AUTH_SERVICE_UNAVAILABLE;
+                default -> ErrorCode.fromHttpStatus(HttpStatusCode.valueOf(status));
+            };
+            response.setDescription(code.getDefaultMessage());
+        }
+        response.setContent(new Content().addMediaType("application/json", new MediaType()
+                .schema(new Schema<>().$ref("#/components/schemas/ErrorResponse"))));
+        if (status == 429) {
+            response.addHeaderObject("Retry-After", new Header().description("等待秒数").schema(new IntegerSchema()));
+        }
+    }
+}

@@ -15,17 +15,19 @@ import java.time.LocalDateTime;
 @Schema(description = "任务发布字段")
 public record CreateTaskRequest(
         @NotNull TaskCategory category,
-        MatchingMode matchingMode,
-        @NotBlank @Size(max = 100) String title,
-        @NotBlank @Size(max = 2000) String description,
-        @NotBlank @Size(max = 50) String campus,
-        @NotBlank @Size(max = 120) String location,
+        @Schema(description = "省略时沿用品类默认模式") MatchingMode matchingMode,
+        @NotBlank @Size(min = 1, max = 100) String title,
+        @NotBlank @Size(min = 1, max = 2000) String description,
+        @NotBlank @Size(min = 1, max = 50) String campus,
+        @NotBlank @Size(min = 1, max = 120) String location,
         @Size(max = 120) String deliveryLocation,
         @NotNull @Future LocalDateTime deadline,
         @NotNull RewardType rewardType,
+        @Schema(types = {"string", "null"}, description = "线下报酬正式提交时须填写说明，其他类型可留空")
         @Size(max = 200) String rewardDescription,
-        @NotBlank @Size(max = 500) String completionStandard,
+        @NotBlank @Size(min = 1, max = 500) String completionStandard,
         @NotNull Boolean requiresProof,
         @Size(max = 300) String routeHint,
+        @Schema(types = {"integer", "null"}, minimum = "1", description = "积分任务正式提交时须填正整数")
         @Positive Integer rewardAmount) {
 }

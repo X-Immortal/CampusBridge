@@ -117,6 +117,11 @@ public class PostController {
 
     @PostMapping("/{postId}/close")
     @Operation(summary = "关闭帖子")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<PostView> closePost(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
                                            @PathVariable @Positive Long postId) {
         return ApiResponse.success(postService.closePost(principal.getUserId(), postId));
@@ -124,6 +129,11 @@ public class PostController {
 
     @PostMapping("/{postId}/reopen")
     @Operation(summary = "重新开放帖子")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<PostView> reopenPost(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
                                             @PathVariable @Positive Long postId) {
         return ApiResponse.success(postService.reopenPost(principal.getUserId(), postId));
@@ -142,6 +152,9 @@ public class PostController {
 
     @GetMapping("/{postId}/replies")
     @Operation(summary = "分页读取帖子回复")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<PagedResult<ReplyView>> listReplies(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
