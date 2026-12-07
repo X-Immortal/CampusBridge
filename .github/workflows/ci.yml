@@ -78,14 +78,14 @@ jobs:
       - name: Validate workflow and test script
         run: |
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          shellcheck backend/test-mysql.sh
+          shellcheck backend/test-mysql.sh deploy/prod/init-database.sh
       - name: Validate Compose files
         env:
           MYSQL_ROOT_PASSWORD: ci-example-root-password
           MYSQL_PASSWORD: ci-example-app-password
           JWT_SECRET: ci-example-jwt-secret-at-least-32-bytes
         run: |
-          for environment in dev test; do
+          for environment in dev test prod; do
             docker compose --env-file "deploy/$environment/.env.example" \
               -f "deploy/$environment/docker-compose.yml" config --no-env-resolution --quiet
           done
