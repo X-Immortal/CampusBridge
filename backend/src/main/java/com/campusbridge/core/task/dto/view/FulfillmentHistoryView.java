@@ -8,7 +8,8 @@ import java.time.LocalDateTime;
 
 @Schema(description = "单次履约的状态流转记录")
 public record FulfillmentHistoryView(Long id, Long fulfillmentId,
-        FulfillmentStatus fromStatus, FulfillmentStatus toStatus,
+        @Schema(description = "首次接单时为空") FulfillmentStatus fromStatus,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) FulfillmentStatus toStatus,
         Long operatorId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) FulfillmentEventType eventType,
         @Schema(types = {"string", "null"}, maxLength = 500) String note, LocalDateTime createdAt) {

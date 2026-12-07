@@ -29,6 +29,9 @@ public class AdminPostController {
 
     @GetMapping("/api/v1/admin/posts/{id}")
     @Operation(summary = "读取管理员可见的帖子留档")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<PostDetailView> archive(@PathVariable @Positive long id,
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(posts.detail(id, principal.getUserId(), true));
@@ -36,6 +39,9 @@ public class AdminPostController {
 
     @GetMapping("/api/v1/admin/posts/{id}/replies")
     @Operation(summary = "分页读取管理员可见的帖子回复")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<PagedResult<ReplyView>> replies(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive long id,

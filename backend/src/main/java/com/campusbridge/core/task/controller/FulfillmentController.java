@@ -31,7 +31,9 @@ public class FulfillmentController {
 
     @GetMapping("/api/v1/users/me/fulfillments")
     @Operation(summary = "查询本人参与的履约")
-    public ApiResponse<PagedResult<MyFulfillmentView>> mine(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    public ApiResponse<PagedResult<MyFulfillmentView>> listMyFulfillments(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) FulfillmentRole role,
             @Valid @ModelAttribute PageQuery query) {
@@ -40,7 +42,10 @@ public class FulfillmentController {
 
     @GetMapping("/api/v1/tasks/{taskId}/fulfillments")
     @Operation(summary = "查询有权查看的任务履约")
-    public ApiResponse<List<FulfillmentView>> list(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    public ApiResponse<List<FulfillmentView>> listTaskFulfillments(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive long taskId) {
         return ApiResponse.success(fulfillments.readable(taskId, principal.getUserId()));
@@ -48,7 +53,10 @@ public class FulfillmentController {
 
     @GetMapping("/api/v1/fulfillments/{fulfillmentId}")
     @Operation(summary = "读取单次履约详情")
-    public ApiResponse<FulfillmentDetailView> detail(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    public ApiResponse<FulfillmentDetailView> getFulfillmentDetail(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive long fulfillmentId) {
         return ApiResponse.success(fulfillments.detail(fulfillmentId, principal.getUserId()));

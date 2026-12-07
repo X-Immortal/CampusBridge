@@ -87,6 +87,13 @@ public class OpenApiConfig {
             responses.putIfAbsent("403", new ApiResponse().description("账号无管理权限"));
         }
 
+        var request = operation.getRequestBody();
+        if (request != null && request.getContent() != null
+                && request.getContent().containsKey(org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)) {
+            responses.putIfAbsent("413", new ApiResponse()
+                    .description(ErrorCode.REQUEST_TOO_LARGE.getDefaultMessage()));
+        }
+
         responses.forEach((status, response) -> {
             if (status.matches("[45]\\d{2}")) {
                 documentError(Integer.parseInt(status), response);

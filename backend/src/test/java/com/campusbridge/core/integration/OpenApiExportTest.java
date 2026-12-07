@@ -1,9 +1,11 @@
 package com.campusbridge.core.integration;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.core.util.Yaml31;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +16,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,13 +35,53 @@ class OpenApiExportTest {
     void exportMatchesTheRunningContract() throws Exception {
         byte[] liveJson = load("/v3/api-docs");
         byte[] liveYaml = load("/v3/api-docs.yaml");
-        assertEquals(json.readTree(liveJson), Yaml31.mapper().readTree(liveYaml));
+        JsonNode contract = json.readTree(liveJson);
+        assertEquals(contract, Yaml31.mapper().readTree(liveYaml));
+        assertUploadErrors(contract);
+        assertNewSuccessResponses(contract);
 
         if (Boolean.getBoolean("updateOpenApi")) {
             Files.write(CONTRACT, liveYaml);
         }
         assertArrayEquals(Files.readAllBytes(CONTRACT), liveYaml,
                 "Run OpenApiExportTest with -DupdateOpenApi=true to regenerate docs/openapi.yaml");
+    }
+
+    private void assertUploadErrors(JsonNode contract) {
+        int multipartOperations = 0;
+        for (JsonNode path : contract.path("paths")) {
+            for (JsonNode operation : path) {
+                if (operation.at("/requestBody/content").has("multipart/form-data")) {
+                    multipartOperations++;
+                    assertEquals("#/components/schemas/ErrorResponse",
+                            operation.at("/responses/413/content/application~1json/schema/$ref").asText(),
+                            operation.path("operationId").asText());
+                }
+            }
+        }
+        assertTrue(multipartOperations > 0);
+        assertFalse(contract.at("/paths/~1api~1v1~1verifications/post/responses").has("502"));
+    }
+
+    private void assertNewSuccessResponses(JsonNode contract) {
+        List<String> reads = List.of("/task-drafts", "/task-drafts/{draftId}", "/tasks/{taskId}/fulfillments",
+                "/users/me/fulfillments", "/fulfillments/{fulfillmentId}", "/admin/posts/{id}",
+                "/admin/posts/{id}/replies");
+        for (String path : reads) {
+            assertSuccessSchema(contract, path, "get", "200");
+        }
+        assertSuccessSchema(contract, "/task-drafts", "post", "201");
+        assertSuccessSchema(contract, "/task-drafts/{draftId}", "put", "200");
+        assertSuccessSchema(contract, "/task-drafts/{draftId}/publish", "post", "200");
+        assertTrue(contract.path("paths").path("/api/v1/task-drafts/{draftId}")
+                .at("/delete/responses").has("204"));
+    }
+
+    private void assertSuccessSchema(JsonNode contract, String path, String method, String status) {
+        var response = contract.path("paths").path("/api/v1" + path).path(method).path("responses").path(status);
+        var mediaTypes = response.path("content").elements();
+        assertTrue(mediaTypes.hasNext(), method + " " + path);
+        assertTrue(mediaTypes.next().path("schema").has("$ref"), method + " " + path);
     }
 
     private byte[] load(String path) throws Exception {

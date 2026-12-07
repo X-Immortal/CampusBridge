@@ -10,6 +10,9 @@ import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
 import com.campusbridge.core.task.enums.ApplicationStatus;
 import com.campusbridge.core.task.enums.DisputeRuling;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
+import com.campusbridge.core.task.entity.FulfillmentHistory;
+import com.campusbridge.core.task.mapper.FulfillmentHistoryMapper;
 import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
@@ -55,6 +58,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
     @Autowired private CompletionService completion;
     @Autowired private DisputeService disputes;
     @Autowired private TaskTimeoutService timeouts;
+    @Autowired private FulfillmentHistoryMapper histories;
     @Autowired private TaskReportHandler reports;
     @Autowired private ReviewTicketService tickets;
     private long owner;
@@ -371,6 +375,10 @@ class TaskConsistencyMySqlTest implements TestCaller {
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(state(id)).isEqualTo("COMPLETED");
         assertThat(order(id)).isEqualTo("SETTLED");
+        assertThat(histories.selectForFulfillment(fid)).extracting(FulfillmentHistory::getToStatus)
+                .containsExactly(FulfillmentStatus.IN_PROGRESS, FulfillmentStatus.PENDING_CONFIRMATION,
+                        FulfillmentStatus.IN_PROGRESS, FulfillmentStatus.PENDING_CONFIRMATION,
+                        FulfillmentStatus.COMPLETED);
     }
 
     private void race(Runnable a, Runnable b) throws Exception {

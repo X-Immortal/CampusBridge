@@ -260,6 +260,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id IN (?,?)", handler, otherAdmin);
         long taskId = task(owner, "disputed", "COMPLETED", 24);
         long attempt = fulfillment(taskId, provider, "DISPUTE_COMPLETED");
+        long former = fulfillment(taskId, user("former"), "WITHDRAWN");
         jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", attempt, taskId);
         jdbc.update("INSERT INTO task_disputes(fulfillment_id,task_id,initiator_id,initiator_role,reason,"
                 + "status,ruling,ruling_note,handler_id,handled_at) "
@@ -315,6 +316,11 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].rating").value(5));
         mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(attempt))
                         .header("Authorization", bearer(otherAdmin))).andExpect(status().isForbidden());
+        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(former))
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(former))
+                        .header("Authorization", bearer(handler))).andExpect(status().isForbidden());
         mvc.perform(get(path + "/reviews").param("fulfillmentId", "0")
                         .header("Authorization", bearer(owner))).andExpect(status().isBadRequest());
         mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(Long.MAX_VALUE))

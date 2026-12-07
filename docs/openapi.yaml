@@ -730,6 +730,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostDetailView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -742,9 +748,84 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 账号无管理权限
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       security:
       - bearerAuth: []
       summary: 读取管理员可见的帖子留档
+      tags:
+      - 内容治理
+  /api/v1/admin/posts/{id}/replies:
+    get:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: replies
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultReplyView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+      security:
+      - bearerAuth: []
+      summary: 分页读取管理员可见的帖子回复
       tags:
       - 内容治理
   /api/v1/admin/reports:
@@ -2077,6 +2158,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 请求的资源不存在
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求内容过大
       security:
       - bearerAuth: []
       summary: 发送图片消息
@@ -2301,6 +2388,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 资源状态冲突
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求内容过大
       security:
       - bearerAuth: []
       summary: 提交图片举证
@@ -2343,6 +2436,47 @@ paths:
       summary: 读取争议举证图片
       tags:
       - 履约争议
+  /api/v1/fulfillments/{fulfillmentId}:
+    get:
+      operationId: getFulfillmentDetail
+      parameters:
+      - in: path
+        name: fulfillmentId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseFulfillmentDetailView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+      security:
+      - bearerAuth: []
+      summary: 读取单次履约详情
+      tags:
+      - 任务与履约
   /api/v1/home/recommendations:
     get:
       operationId: getRecommendations
@@ -2760,6 +2894,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求内容过大
       security:
       - bearerAuth: []
       summary: 发布纯文字帖子
@@ -2899,7 +3039,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostDetailView"
           description: OK
-      summary: 读取帖子与回复
+      summary: 读取帖子详情
       tags:
       - 校园社区
     put:
@@ -3420,6 +3560,277 @@ paths:
       summary: 撤回本人接单申请
       tags:
       - 任务申请
+  /api/v1/task-drafts:
+    get:
+      operationId: listTaskDrafts
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListTaskDraftView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 需要完成校园实名认证
+      security:
+      - bearerAuth: []
+      summary: 列出本人任务草稿
+      tags:
+      - 任务与履约
+    post:
+      operationId: createTaskDraft
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveTaskDraftRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskDraftView"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 需要完成校园实名认证
+      security:
+      - bearerAuth: []
+      summary: 保存新任务草稿
+      tags:
+      - 任务与履约
+  /api/v1/task-drafts/{draftId}:
+    delete:
+      operationId: deleteTaskDraft
+      parameters:
+      - in: path
+        name: draftId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 需要完成校园实名认证
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+      security:
+      - bearerAuth: []
+      summary: 删除本人任务草稿
+      tags:
+      - 任务与履约
+    get:
+      operationId: getTaskDraft
+      parameters:
+      - in: path
+        name: draftId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskDraftView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 需要完成校园实名认证
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+      security:
+      - bearerAuth: []
+      summary: 读取本人任务草稿
+      tags:
+      - 任务与履约
+    put:
+      operationId: updateTaskDraft
+      parameters:
+      - in: path
+        name: draftId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveTaskDraftRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskDraftView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 需要完成校园实名认证
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+      security:
+      - bearerAuth: []
+      summary: 更新本人任务草稿
+      tags:
+      - 任务与履约
+  /api/v1/task-drafts/{draftId}/publish:
+    post:
+      operationId: publishTaskDraft
+      parameters:
+      - in: path
+        name: draftId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 需要完成校园实名认证
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 内容命中平台规则，已拦截
+      security:
+      - bearerAuth: []
+      summary: 发布本人任务草稿
+      tags:
+      - 任务与履约
   /api/v1/tasks:
     get:
       operationId: listTasks
@@ -3512,7 +3923,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskWriteView"
+                $ref: "#/components/schemas/ApiResponseTaskView"
           description: Created
         "401":
           content:
@@ -3523,33 +3934,6 @@ paths:
       security:
       - bearerAuth: []
       summary: 发布任务
-      tags:
-      - 任务与履约
-  /api/v1/tasks/drafts:
-    post:
-      operationId: saveDraft
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SaveTaskDraftRequest"
-        required: true
-      responses:
-        "201":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseTaskWriteView"
-          description: Created
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
-      summary: 保存新任务草稿
       tags:
       - 任务与履约
   /api/v1/tasks/{taskId}:
@@ -3563,19 +3947,12 @@ paths:
           type: integer
           format: int64
           exclusiveMinimum: 0
-      - in: query
-        name: fulfillmentId
-        required: false
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
       responses:
         "200":
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskDiscoveryDetailView"
+                $ref: "#/components/schemas/ApiResponseTaskListItemView"
           description: OK
         "400":
           content:
@@ -3589,71 +3966,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 请求的资源不存在
-      summary: 读取任务及有权查看的履约
-      tags:
-      - 任务与履约
-    put:
-      operationId: updateTask
-      parameters:
-      - in: path
-        name: taskId
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateTaskRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseTaskWriteView"
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求参数错误
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 无权执行此操作
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求的资源不存在
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 内容命中平台规则，已拦截
-      security:
-      - bearerAuth: []
-      summary: 编辑招募中或审核驳回的任务
+      summary: 读取任务详情
       tags:
       - 任务与履约
   /api/v1/tasks/{taskId}/accept:
@@ -3899,6 +4212,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求内容过大
       security:
       - bearerAuth: []
       summary: 提交文字完成凭证
@@ -4055,14 +4374,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求内容过大
       security:
       - bearerAuth: []
       summary: 发起履约争议
       tags:
       - 履约争议
-  /api/v1/tasks/{taskId}/draft:
-    delete:
-      operationId: deleteDraft
+  /api/v1/tasks/{taskId}/fulfillments:
+    get:
+      operationId: listTaskFulfillments
       parameters:
       - in: path
         name: taskId
@@ -4071,52 +4396,34 @@ paths:
           type: integer
           format: int64
           exclusiveMinimum: 0
-      responses:
-        "204":
-          description: No Content
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
-      summary: 删除任务草稿
-      tags:
-      - 任务与履约
-    put:
-      operationId: updateDraft
-      parameters:
-      - in: path
-        name: taskId
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SaveTaskDraftRequest"
-        required: true
       responses:
         "200":
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskWriteView"
+                $ref: "#/components/schemas/ApiResponseListFulfillmentView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       security:
       - bearerAuth: []
-      summary: 修改任务草稿
+      summary: 查询有权查看的任务履约
       tags:
       - 任务与履约
   /api/v1/tasks/{taskId}/provider-withdrawal:
@@ -4141,7 +4448,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskWriteView"
+                $ref: "#/components/schemas/ApiResponseTaskView"
           description: OK
         "401":
           content:
@@ -4152,100 +4459,6 @@ paths:
       security:
       - bearerAuth: []
       summary: 接单者退出履约
-      tags:
-      - 任务与履约
-  /api/v1/tasks/{taskId}/publish:
-    post:
-      operationId: publishDraft
-      parameters:
-      - in: path
-        name: taskId
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateTaskRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseTaskWriteView"
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
-      summary: 正式发布任务草稿
-      tags:
-      - 任务与履约
-  /api/v1/tasks/{taskId}/resend:
-    post:
-      operationId: resendTask
-      parameters:
-      - in: path
-        name: taskId
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ResendTaskRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseTaskWriteView"
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求参数错误
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 无权执行此操作
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求的资源不存在
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
-      security:
-      - bearerAuth: []
-      summary: 复制任务并重新发布
       tags:
       - 任务与履约
   /api/v1/tasks/{taskId}/reviews:
@@ -4259,6 +4472,13 @@ paths:
           type: integer
           format: int64
           exclusiveMinimum: 0
+      - in: query
+        name: fulfillmentId
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
       responses:
         "200":
           content:
@@ -4266,6 +4486,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseListReviewView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -4401,11 +4627,74 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求内容过大
       security:
       - bearerAuth: []
       summary: 上传本人头像
       tags:
       - 用户资料
+  /api/v1/users/me/fulfillments:
+    get:
+      operationId: listMyFulfillments
+      parameters:
+      - in: query
+        name: role
+        required: false
+        schema:
+          type: string
+          enum:
+          - REQUESTER
+          - PROVIDER
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultMyFulfillmentView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 查询本人参与的履约
+      tags:
+      - 任务与履约
   /api/v1/users/me/profile:
     get:
       operationId: getMyProfile
@@ -4464,7 +4753,6 @@ paths:
           type: string
           description: 任务发布与招募状态
           enum:
-          - DRAFT
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
@@ -4819,18 +5107,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 资源状态冲突
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求内容过大
         "500":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 服务器内部错误
-        "502":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 验证码邮件发送失败
       security:
       - bearerAuth: []
       summary: 提交实名认证材料
@@ -5030,6 +5318,18 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseFulfillmentDetailView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/FulfillmentDetailView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseHomeRecommendationsView:
       type: object
       description: 接口成功响应
@@ -5066,6 +5366,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DashboardTodo"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseListFulfillmentView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/FulfillmentView"
         message:
           type: string
         meta:
@@ -5122,6 +5436,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaskCandidateView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseListTaskDraftView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskDraftView"
         message:
           type: string
         meta:
@@ -5245,6 +5573,18 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PagedResultConversationView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultMyFulfillmentView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultMyFulfillmentView"
         message:
           type: string
         meta:
@@ -5585,18 +5925,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseTaskDiscoveryDetailView:
-      type: object
-      description: 接口成功响应
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/TaskDiscoveryDetailView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseTaskDisputeView:
       type: object
       description: 接口成功响应
@@ -5605,6 +5933,18 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/TaskDisputeView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseTaskDraftView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/TaskDraftView"
         message:
           type: string
         meta:
@@ -5621,14 +5961,26 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseTaskWriteView:
+    ApiResponseTaskListItemView:
       type: object
       description: 接口成功响应
       properties:
         code:
           type: string
         data:
-          $ref: "#/components/schemas/TaskWriteView"
+          $ref: "#/components/schemas/TaskListItemView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseTaskView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/TaskView"
         message:
           type: string
         meta:
@@ -5806,14 +6158,10 @@ components:
           - FREE
           - POINTS
           - OFFLINE
-        sourceTaskId:
-          type: integer
-          format: int64
         status:
           type: string
           description: 任务发布与招募状态
           enum:
-          - DRAFT
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
@@ -6314,7 +6662,7 @@ components:
         history:
           type: array
           items:
-            $ref: "#/components/schemas/TaskHistoryView"
+            $ref: "#/components/schemas/FulfillmentHistoryView"
         images:
           type: array
           items:
@@ -6437,6 +6785,90 @@ components:
         size:
           type: integer
           format: int64
+    FulfillmentDetailView:
+      type: object
+      properties:
+        dispute:
+          $ref: "#/components/schemas/TaskDisputeView"
+          description: 无关联争议时为空
+        fulfillment:
+          $ref: "#/components/schemas/TaskFulfillmentView"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/FulfillmentHistoryView"
+        routeHint:
+          type:
+          - string
+          - "null"
+          description: 按本次履约参与关系和状态展示
+        submissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompletionSubmissionView"
+        task:
+          $ref: "#/components/schemas/PublicTaskSummary"
+    FulfillmentHistoryView:
+      type: object
+      description: 单次履约的状态流转记录
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        eventType:
+          type: string
+          enum:
+          - DIRECT_ACCEPTED
+          - APPLICATION_ACCEPTED
+          - PROOF_SUBMITTED
+          - COMPLETION_REJECTED
+          - COMPLETION_CONFIRMED
+          - CONFIRMATION_TIMEOUT_COMPLETED
+          - PROVIDER_WITHDRAWN
+          - DISPUTE_OPENED
+          - DISPUTE_EVIDENCE_ADDED
+          - DISPUTE_RESOLVED
+        fromStatus:
+          type: string
+          description: 首次接单时为空
+          enum:
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - DISPUTE_COMPLETED
+          - WITHDRAWN
+          - TERMINATED_PROVIDER_BREACH
+          - TERMINATED_REQUESTER_BREACH
+        fulfillmentId:
+          type: integer
+          format: int64
+        id:
+          type: integer
+          format: int64
+        note:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+        operatorId:
+          type: integer
+          format: int64
+        toStatus:
+          type: string
+          description: 单次履约状态
+          enum:
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - DISPUTE_COMPLETED
+          - WITHDRAWN
+          - TERMINATED_PROVIDER_BREACH
+          - TERMINATED_REQUESTER_BREACH
+      required:
+      - eventType
+      - toStatus
     FulfillmentView:
       type: object
       properties:
@@ -6682,6 +7114,13 @@ components:
         targetUserId:
           type: integer
           format: int64
+    MyFulfillmentView:
+      type: object
+      properties:
+        fulfillment:
+          $ref: "#/components/schemas/FulfillmentView"
+        task:
+          $ref: "#/components/schemas/PublicTaskSummary"
     MyReplyPostView:
       type: object
       properties:
@@ -6836,6 +7275,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ConversationView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultMyFulfillmentView:
+      type: object
+      description: 按页返回的查询结果
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyFulfillmentView"
         page:
           type: integer
           format: int32
@@ -7147,7 +7603,7 @@ components:
         acceptedReplyId:
           type: integer
           format: int64
-        attachments:
+        images:
           type: array
           items:
             $ref: "#/components/schemas/FileView"
@@ -7157,10 +7613,6 @@ components:
           type: boolean
         post:
           $ref: "#/components/schemas/PostView"
-        replies:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReplyView"
     PostInteractionView:
       type: object
       properties:
@@ -7318,7 +7770,6 @@ components:
           type: string
           description: 任务发布与招募状态
           enum:
-          - DRAFT
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
@@ -7546,16 +7997,6 @@ components:
           - TASK
           - USER
           - MESSAGE
-    ResendTaskRequest:
-      type: object
-      description: 复制重发所需的招募截止时间
-      properties:
-        deadline:
-          type: string
-          format: date-time
-          description: 新的招募截止时间，须晚于当前时间
-      required:
-      - deadline
     ResetPasswordRequest:
       type: object
       properties:
@@ -7877,37 +8318,6 @@ components:
           - CANCELLED
         verified:
           type: boolean
-    TaskDiscoveryDetailView:
-      type: object
-      description: 任务与当前用户可读取的履约详情
-      properties:
-        attachments:
-          type: array
-          items:
-            $ref: "#/components/schemas/FileView"
-        completionProof:
-          $ref: "#/components/schemas/CompletionProofView"
-        fulfillments:
-          type: array
-          items:
-            $ref: "#/components/schemas/FulfillmentView"
-        history:
-          type: array
-          items:
-            $ref: "#/components/schemas/TaskHistoryView"
-        reviews:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReviewView"
-        selectedFulfillmentId:
-          type: integer
-          format: int64
-        submissions:
-          type: array
-          items:
-            $ref: "#/components/schemas/CompletionSubmissionView"
-        task:
-          $ref: "#/components/schemas/TaskListItemView"
     TaskDisputeView:
       type: object
       properties:
@@ -7954,6 +8364,65 @@ components:
         taskId:
           type: integer
           format: int64
+    TaskDraftView:
+      type: object
+      properties:
+        campus:
+          type: string
+        category:
+          type: string
+          description: 任务品类
+          enum:
+          - ERRAND
+          - AGENCY
+          - TUTORING
+        completionStandard:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
+        deliveryLocation:
+          type: string
+        description:
+          type: string
+        id:
+          type: integer
+          format: int64
+        location:
+          type: string
+        matchingMode:
+          type: string
+          description: 接单模式
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
+        requesterId:
+          type: integer
+          format: int64
+        requiresProof:
+          type: boolean
+        rewardAmount:
+          type: integer
+          format: int32
+        rewardDescription:
+          type: string
+        rewardType:
+          type: string
+          description: 任务报酬方式
+          enum:
+          - FREE
+          - POINTS
+          - OFFLINE
+        routeHint:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
     TaskFulfillmentView:
       type: object
       properties:
@@ -7998,62 +8467,6 @@ components:
           format: date-time
         withdrawReason:
           type: string
-    TaskHistoryView:
-      type: object
-      description: 任务或履约的状态流转记录
-      properties:
-        createdAt:
-          type: string
-          format: date-time
-        eventType:
-          type: string
-          enum:
-          - DRAFT_SAVED
-          - CREATED
-          - UPDATED
-          - REPOSTED_FROM
-          - SUBMITTED_FOR_REVIEW
-          - MODERATION_APPROVED
-          - MODERATION_REJECTED
-          - WITHDRAWN_FROM_REVIEW
-          - DIRECT_ACCEPTED
-          - APPLICATION_ACCEPTED
-          - PROOF_SUBMITTED
-          - COMPLETION_REJECTED
-          - COMPLETION_CONFIRMED
-          - PROVIDER_WITHDRAWN
-          - TASK_CANCELLED
-          - DISPUTE_OPENED
-          - DISPUTE_EVIDENCE_ADDED
-          - DISPUTE_RESOLVED
-          - REPORT_TAKEDOWN
-          - OPEN_TIMEOUT_REMINDER
-          - OPEN_TIMEOUT_CANCELLED
-          - CONFIRMATION_TIMEOUT_REMINDER
-          - CONFIRMATION_TIMEOUT_COMPLETED
-        fromStatus:
-          type: string
-        fulfillmentId:
-          type: integer
-          format: int64
-        id:
-          type: integer
-          format: int64
-        note:
-          type:
-          - string
-          - "null"
-          maxLength: 500
-        operatorId:
-          type: integer
-          format: int64
-        taskId:
-          type: integer
-          format: int64
-        toStatus:
-          type: string
-      required:
-      - eventType
     TaskListItemView:
       type: object
       description: 任务摘要、当前履约及参与者画像
@@ -8123,14 +8536,10 @@ components:
           - OFFLINE
         routeHint:
           type: string
-        sourceTaskId:
-          type: integer
-          format: int64
         status:
           type: string
           description: 任务发布与招募状态
           enum:
-          - DRAFT
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
@@ -8152,8 +8561,9 @@ components:
           minLength: 0
       required:
       - reason
-    TaskWriteView:
+    TaskView:
       type: object
+      description: 任务摘要及当前履约信息
       properties:
         campus:
           type: string
@@ -8195,15 +8605,11 @@ components:
           format: int64
         providerName:
           type: string
-        providerReputation:
-          $ref: "#/components/schemas/PublicReputation"
         requesterId:
           type: integer
           format: int64
         requesterName:
           type: string
-        requesterReputation:
-          $ref: "#/components/schemas/PublicReputation"
         requiresProof:
           type: boolean
         rewardAmount:
@@ -8220,14 +8626,10 @@ components:
           - OFFLINE
         routeHint:
           type: string
-        sourceTaskId:
-          type: integer
-          format: int64
         status:
           type: string
           description: 任务发布与招募状态
           enum:
-          - DRAFT
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
@@ -8260,58 +8662,6 @@ components:
           minLength: 0
       required:
       - content
-      - title
-    UpdateTaskRequest:
-      type: object
-      description: 招募中或审核驳回的任务可编辑字段
-      properties:
-        campus:
-          type: string
-          maxLength: 50
-          minLength: 1
-        completionStandard:
-          type: string
-          maxLength: 500
-          minLength: 1
-        deadline:
-          type: string
-          format: date-time
-        deliveryLocation:
-          type: string
-          maxLength: 120
-          minLength: 0
-        description:
-          type: string
-          maxLength: 2000
-          minLength: 1
-        location:
-          type: string
-          maxLength: 120
-          minLength: 1
-        requiresProof:
-          type: boolean
-        rewardDescription:
-          type:
-          - string
-          - "null"
-          description: 线下报酬正式提交时须填写说明，其他类型可留空
-          maxLength: 200
-          minLength: 0
-        routeHint:
-          type: string
-          maxLength: 300
-          minLength: 0
-        title:
-          type: string
-          maxLength: 100
-          minLength: 1
-      required:
-      - campus
-      - completionStandard
-      - deadline
-      - description
-      - location
-      - requiresProof
       - title
     UpdateUserProfileRequest:
       type: object

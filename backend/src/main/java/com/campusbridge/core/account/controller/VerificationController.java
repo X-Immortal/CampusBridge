@@ -44,7 +44,6 @@ public class VerificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502")
     public ApiResponse<VerificationSubmissionView> submitVerificationImage(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestPart("data") CreateVerificationRequest request,

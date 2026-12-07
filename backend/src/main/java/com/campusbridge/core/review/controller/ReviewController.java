@@ -50,6 +50,7 @@ public class ReviewController {
 
     @GetMapping
     @Operation(summary = "查询任务履约评价")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")

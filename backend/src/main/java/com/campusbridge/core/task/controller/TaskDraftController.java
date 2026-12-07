@@ -9,6 +9,7 @@ import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.service.TaskDraftService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
@@ -26,6 +27,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "任务与履约")
+@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "需要完成校园实名认证")
 @RestController
 @RequestMapping("/api/v1/task-drafts")
 @RequiredArgsConstructor
@@ -34,14 +37,18 @@ public class TaskDraftController {
 
     @GetMapping
     @Operation(summary = "列出本人任务草稿")
-    public ApiResponse<List<TaskDraftView>> list(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    public ApiResponse<List<TaskDraftView>> listTaskDrafts(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(drafts.list(principal.getUserId()));
     }
 
     @GetMapping("/{draftId}")
     @Operation(summary = "读取本人任务草稿")
-    public ApiResponse<TaskDraftView> get(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    public ApiResponse<TaskDraftView> getTaskDraft(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive long draftId) {
         return ApiResponse.success(drafts.get(principal.getUserId(), draftId));
@@ -50,7 +57,9 @@ public class TaskDraftController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "保存新任务草稿")
-    public ApiResponse<TaskDraftView> create(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    public ApiResponse<TaskDraftView> createTaskDraft(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody SaveTaskDraftRequest request) {
         return ApiResponse.success(drafts.create(principal.getUserId(), request));
@@ -58,7 +67,10 @@ public class TaskDraftController {
 
     @PutMapping(value = "/{draftId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "更新本人任务草稿")
-    public ApiResponse<TaskDraftView> update(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    public ApiResponse<TaskDraftView> updateTaskDraft(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive long draftId,
             @Valid @RequestBody SaveTaskDraftRequest request) {
@@ -68,14 +80,22 @@ public class TaskDraftController {
     @DeleteMapping("/{draftId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "删除本人任务草稿")
-    public void delete(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    public void deleteTaskDraft(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
                        @PathVariable @Positive long draftId) {
         drafts.delete(principal.getUserId(), draftId);
     }
 
     @PostMapping(value = "/{draftId}/publish", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "发布本人任务草稿")
-    public ApiResponse<TaskView> publish(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
+    public ApiResponse<TaskView> publishTaskDraft(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive long draftId,
             @Valid @RequestBody CreateTaskRequest request) {
