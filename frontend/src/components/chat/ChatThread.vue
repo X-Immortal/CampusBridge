@@ -151,9 +151,16 @@ void reload()
 <style scoped>
 .chat-history {
   align-content: start;
-  max-height: min(58vh, 640px);
-  min-height: 180px;
+  max-height: min(58vh, 620px);
+  min-height: 240px;
   overflow: auto;
-  padding: 4px;
+  padding: 14px;
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
 }
 </style>

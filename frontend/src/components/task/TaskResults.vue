@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatDateTime } from '@/composables/presentation'
 import { ref, shallowRef, watch } from 'vue'
+import { ArrowRight } from '@lucide/vue'
 import { listMyTasks } from '@/api/account'
 import { listTasks } from '@/api/task'
 import type { Query, Schema } from '@/api/types'
@@ -36,20 +37,32 @@ watch([criteria, page], reload, { immediate: true })
   </el-card>
   <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" @retry="reload">
     <div class="card-grid">
-      <el-card v-for="task in data?.items" :key="task.id" shadow="hover">
-        <div class="stack">
-          <div class="actions">
-            <DisplayLabel :value="task.category" :labels="taskCategories" />
-            <DisplayLabel v-if="props.mine" :value="task.status" :labels="taskStatuses" />
-            <DisplayLabel :value="task.matchingMode" :labels="matchingModes" />
-          </div>
-          <router-link :to="{ name: 'task-detail', params: { taskId: task.id } }">
-            <strong>{{ task.title }}</strong>
-          </router-link>
-          <div>{{ task.campus }} · {{ formatDateTime(task.deadline) }} 截止</div>
-          <div class="actions">
+      <el-card v-for="task in data?.items" :key="task.id" shadow="hover" body-class="task-card-body">
+        <div class="task-card">
+          <div class="task-card__top">
+            <div class="actions">
+              <span v-if="task.id" class="mono muted">#{{ task.id }}</span>
+              <DisplayLabel :value="task.category" :labels="taskCategories" />
+              <DisplayLabel v-if="props.mine" :value="task.status" :labels="taskStatuses" />
+              <DisplayLabel :value="task.matchingMode" :labels="matchingModes" />
+            </div>
             <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
-            <el-tag v-if="task.requiresProof" type="info" effect="plain">建议附图</el-tag>
+          </div>
+
+          <router-link class="link-title task-card__title" :to="{ name: 'task-detail', params: { taskId: task.id } }">
+            {{ task.title }}
+          </router-link>
+
+          <div class="task-card__footer">
+            <div class="actions muted mono">
+              <span>{{ task.campus }}</span>
+              <span>截止 {{ formatDateTime(task.deadline) }}</span>
+              <el-tag v-if="task.requiresProof" size="small" type="info" effect="plain">建议附图</el-tag>
+            </div>
+            <router-link class="task-card__more" :to="{ name: 'task-detail', params: { taskId: task.id } }">
+              详情
+              <ArrowRight :size="13" aria-hidden="true" />
+            </router-link>
           </div>
         </div>
       </el-card>
@@ -57,3 +70,49 @@ watch([criteria, page], reload, { immediate: true })
   </LoadState>
   <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
 </template>
+
+<style scoped>
+:deep(.task-card-body) {
+  height: 100%;
+}
+
+.task-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  height: 100%;
+}
+
+.task-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.task-card__title {
+  font-size: var(--font-size-lg);
+  line-height: 1.45;
+}
+
+.task-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.task-card__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-brand);
+}
+</style>

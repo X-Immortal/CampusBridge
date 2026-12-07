@@ -1,192 +1,104 @@
 @font-face {
   font-family: "CampusBridgeSans";
-  src: local("Fira Sans"), local("Segoe UI");
+  src: local("PingFang SC"), local("Microsoft YaHei"), local("Segoe UI");
   font-display: swap;
 }
 
 :root {
-  /* 背景层 */
-  --color-bg: #f8fafc;
-  --color-surface: #ffffff;
-  --color-surface-strong: #eef6fb;
-  --color-surface-elevated: #ffffff;
-  --color-surface-muted: #f5f3ff;
-  --color-surface-hover: #f6f4ff;
-  --color-surface-active: #e2e8f0;
+  /* 纸面与画布层级（方向 A2 · 纸面布告栏 · 南大印章紫） */
+  --color-shell: #e8e1cf;
+  --color-bg: #f5f1e6;
+  --color-surface: #fbf9f2;
+  --color-surface-subtle: #eae3d1;
+  --color-surface-elevated: #fffdf7;
+  --color-surface-muted: #efe7d5;
+  --color-surface-hover: #efe9d8;
+  --color-surface-active: #e2d9c3;
+  --color-grid-line: rgba(61, 54, 45, 0.055);
 
-  /* 文字 */
-  --color-text: #020617;
-  --color-text-secondary: #475569;
-  --color-text-muted: #64748b;
-  --color-text-on-primary: #ffffff;
-  --color-text-on-dark: #f8fafc;
+  /* 墨色文字层级（确保 ≥ 4.5:1 可读对比度） */
+  --color-text: #27221c;
+  --color-text-secondary: #574f45;
+  --color-text-muted: #70675b;
+  --color-text-on-primary: #fffbf5;
 
-  /* 品牌色（ CampusBridge 主紫色系） */
-  --color-brand: #4f46e5;
-  --color-brand-hover: #4338ca;
-  --color-brand-soft: #eef2ff;
-  --color-brand-soft-hover: #e0e7ff;
-  --color-brand-glow: rgba(79, 70, 229, 0.12);
-  --color-brand-text: #746dc3;
-  --color-brand-border: #c7d2fe;
-  --color-brand-border-hover: #93c5fd;
+  /* 品牌主色：复古印章绛紫 */
+  --color-brand: #6a3275;
+  --color-brand-hover: #53245c;
+  --color-brand-active: #421b49;
+  --color-brand-soft: #efe3f2;
+  --color-brand-soft-hover: #e5d2ea;
+  --color-brand-border: #b88fc1;
+  --color-brand-glow: rgba(106, 50, 117, 0.22);
 
-  /* 辅助色 */
-  --color-primary: #0f172a;
-  --color-secondary: #334155;
-  --color-action: #0369a1;
-  --color-action-hover: #075985;
+  /* 业务语义色（克制复古印刷色阶） */
+  --color-success: #3b8a63;
+  --color-success-bg: #d9efe2;
+  --color-success-text: #256144;
+  --color-success-border: #76b896;
 
-  /* 功能色 */
-  --color-success: #047857;
-  --color-warning: #b45309;
-  --color-danger: #b91c1c;
-  --color-accent: #0f766e;
-  --color-info: #0369a1;
+  --color-warning: #b45d1e;
+  --color-warning-bg: #fbebd4;
+  --color-warning-text: #8c4514;
+  --color-warning-border: #d99b58;
 
-  /* 功能色语义化变体（背景 + 文字） */
-  --color-success-bg: #dcfce7;
-  --color-success-text: #166534;
-  --color-success-soft: #bbf7d0;
-  --color-warning-bg: #fef3c7;
-  --color-warning-text: #92400e;
-  --color-warning-soft: #fde68a;
-  --color-danger-bg: #fee2e2;
-  --color-danger-text: #991b1b;
-  --color-danger-soft: #fecaca;
-  --color-info-bg: #e0f2fe;
-  --color-info-text: #075985;
-  --color-info-soft: #bfdbfe;
-  --color-accent-bg: #ccfbf1;
-  --color-accent-text: #0f766e;
-  --color-accent-soft: #99f6e4;
+  --color-danger: #b83a2d;
+  --color-danger-bg: #f9dfdc;
+  --color-danger-text: #8f291f;
+  --color-danger-border: #dc897f;
+
+  --color-info: #3d6380;
+  --color-info-bg: #dfecf5;
+  --color-info-text: #2b4960;
+  --color-info-border: #8eb2cc;
 
   /* 边框与分割线 */
-  --color-border: #e4e1ea;
-  --color-border-hover: #c7d2fe;
-  --color-divider: #dbe4ee;
-  --color-border-dashed: #bfccdc;
+  --color-border-ink: #3d362d;
+  --color-border: #c9bfa9;
+  --color-border-soft: #dcd3be;
+  --color-divider: #d6cdb8;
 
-  /* 阴影 */
-  --shadow-soft: 0 14px 32px rgba(15, 23, 42, 0.08);
-  --shadow-card: 0 18px 36px rgba(42, 38, 61, 0.045);
-  --shadow-elevated: 0 18px 40px rgba(42, 38, 61, 0.14);
-  --shadow-dropdown: 0 18px 40px rgba(42, 38, 61, 0.14);
-  --shadow-focus: 0 0 0 4px var(--color-brand-glow);
-  --shadow-button: 0 10px 18px rgba(3, 105, 161, 0.18);
-  --shadow-button-hover: 0 14px 26px rgba(116, 109, 195, 0.16);
+  /* 实体印刷阴影 */
+  --shadow-card: 3px 3px 0 #3d362d;
+  --shadow-btn: 2px 2px 0 #3d362d;
+  --shadow-sm: 2px 2px 0 rgba(61, 54, 45, 0.22);
+  --shadow-dropdown: 3px 3px 0 rgba(61, 54, 45, 0.3);
 
-  /* 圆角 */
-  --radius-card: 8px;
-  --radius-control: 8px;
+  /* 克制几何圆角 */
+  --radius-sm: 2px;
+  --radius-control: 3px;
+  --radius-card: 3px;
+  --radius-modal: 4px;
   --radius-pill: 999px;
-  --radius-modal: 16px;
 
-  /* 布局 */
-  --layout-max: 1180px;
+  /* 布局与排版 */
+  --layout-max: 1160px;
+  --font-sans:
+    "CampusBridgeSans",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  --font-mono:
+    ui-monospace,
+    "Cascadia Code",
+    "JetBrains Mono",
+    Menlo,
+    Consolas,
+    monospace;
 
-  /* 间距 */
-  --spacing-unit: 6px;
-  --density-page-padding-y: 36px;
-  --density-page-padding-x: 32px;
-  --density-page-padding-bottom: 72px;
-  --density-panel-padding: 28px;
-  --density-card-padding: 24px;
-  --density-section-gap: 24px;
-  --density-control-height: 46px;
-  --density-control-padding-x: 18px;
-  --density-field-padding-y: 14px;
-  --density-field-padding-x: 16px;
-
-  /* 字体 */
   --font-size-xs: 0.75rem;
-  --font-size-sm: 0.82rem;
-  --font-size-base: 1rem;
-  --font-size-md: 1rem;
-  --font-size-lg: 1.12rem;
-  --font-size-xl: 1.5rem;
-  --font-size-2xl: 1.8rem;
+  --font-size-sm: 0.84rem;
+  --font-size-base: 0.9375rem;
+  --font-size-lg: 1.0625rem;
+  --font-size-xl: 1.375rem;
+  --font-size-2xl: 1.625rem;
 
-  /* 过渡 */
-  --transition-fast: 150ms ease;
-  --transition-base: 180ms ease;
-  --transition-slow: 220ms ease;
+  --transition-fast: 110ms ease;
+  --transition-base: 160ms ease;
 }
-
-html[data-theme="dark"] {
-  /* 背景层 */
-  --color-bg: #0f172a;
-  --color-surface: #1e293b;
-  --color-surface-strong: #1e293b;
-  --color-surface-elevated: #334155;
-  --color-surface-muted: #1e293b;
-  --color-surface-hover: #334155;
-  --color-surface-active: #475569;
-
-  /* 文字 */
-  --color-text: #f8fafc;
-  --color-text-secondary: #cbd5e1;
-  --color-text-muted: #94a3b8;
-  --color-text-on-primary: #ffffff;
-  --color-text-on-dark: #f8fafc;
-
-  /* 品牌色 */
-  --color-brand: #6366f1;
-  --color-brand-hover: #818cf8;
-  --color-brand-soft: rgba(99, 102, 241, 0.15);
-  --color-brand-soft-hover: rgba(99, 102, 241, 0.25);
-  --color-brand-glow: rgba(99, 102, 241, 0.25);
-  --color-brand-text: #a5b4fc;
-  --color-brand-border: #475569;
-  --color-brand-border-hover: #6366f1;
-
-  /* 旧版兼容主色 */
-  --color-primary: #f8fafc;
-  --color-secondary: #cbd5e1;
-  --color-action: #38bdf8;
-  --color-action-hover: #7dd3fc;
-
-  /* 功能色 */
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
-  --color-danger: #ef4444;
-  --color-accent: #2dd4bf;
-  --color-info: #38bdf8;
-
-  /* 功能色变体 */
-  --color-success-bg: rgba(34, 197, 94, 0.15);
-  --color-success-text: #86efac;
-  --color-success-soft: rgba(34, 197, 94, 0.25);
-  --color-warning-bg: rgba(245, 158, 11, 0.15);
-  --color-warning-text: #fde047;
-  --color-warning-soft: rgba(245, 158, 11, 0.25);
-  --color-danger-bg: rgba(239, 68, 68, 0.15);
-  --color-danger-text: #fca5a5;
-  --color-danger-soft: rgba(239, 68, 68, 0.25);
-  --color-info-bg: rgba(56, 189, 248, 0.15);
-  --color-info-text: #bae6fd;
-  --color-info-soft: rgba(56, 189, 248, 0.25);
-  --color-accent-bg: rgba(45, 212, 191, 0.15);
-  --color-accent-text: #99f6e4;
-  --color-accent-soft: rgba(45, 212, 191, 0.25);
-
-  /* 边框与分割线 */
-  --color-border: #334155;
-  --color-border-hover: #475569;
-  --color-divider: #334155;
-  --color-border-dashed: #475569;
-
-  /* 阴影 */
-  --shadow-soft: 0 14px 32px rgba(0, 0, 0, 0.25);
-  --shadow-card: 0 18px 36px rgba(0, 0, 0, 0.25);
-  --shadow-elevated: 0 18px 40px rgba(0, 0, 0, 0.35);
-  --shadow-dropdown: 0 18px 40px rgba(0, 0, 0, 0.35);
-  --shadow-focus: 0 0 0 4px var(--color-brand-glow);
-  --shadow-button: 0 10px 18px rgba(56, 189, 248, 0.18);
-  --shadow-button-hover: 0 14px 26px rgba(99, 102, 241, 0.16);
-}
-
-/* 强调色（light） */
 
 * {
   box-sizing: border-box;
@@ -196,25 +108,35 @@ html[data-theme="dark"] {
 html {
   min-width: 320px;
   overflow-x: hidden;
-  background: var(--color-bg);
-  transition: background-color var(--transition-base);
+  background-color: var(--color-bg);
+  color-scheme: light;
 }
 
 body {
   margin: 0;
   min-width: 320px;
+  min-height: 100vh;
   overflow-x: hidden;
-  font-family:
-    "CampusBridgeSans",
-    "Fira Sans",
-    "Segoe UI",
-    "PingFang SC",
-    "Microsoft YaHei",
-    sans-serif;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: 1.6;
   color: var(--color-text);
-  background:
-    linear-gradient(180deg, var(--color-bg) 0%, var(--color-surface-strong) 38%, var(--color-bg) 100%);
-  transition: background-color var(--transition-base), color var(--transition-base);
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 button,
@@ -242,4 +164,35 @@ textarea:disabled {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* 温和自定义滚动条，贴合纸面色调 */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-shell);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b7ad97;
+  border: 2px solid var(--color-shell);
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8f8570;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

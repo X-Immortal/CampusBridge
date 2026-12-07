@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Plus } from '@lucide/vue'
 import { listPosts, getMarkedPosts, listMyRepliedPosts } from '@/api/community'
 import type { Query, Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
@@ -55,26 +56,36 @@ watch(tab, search)
 
 <template>
   <section class="stack">
-    <div class="actions">
-      <h1 class="section-title">社区广场</h1>
-      <el-button type="primary" @click="start">发布帖子</el-button>
-    </div>
-    <el-tabs v-if="session.identity" v-model="tab">
-      <el-tab-pane label="广场" name="square" />
-      <el-tab-pane label="我的收藏" name="marked" />
-      <el-tab-pane label="我回复的帖子" name="replied" />
-    </el-tabs>
-    <el-form v-if="tab !== 'marked'" class="actions" @submit.prevent="search">
-      <el-input v-model="keyword" aria-label="搜索帖子" placeholder="搜索帖子" clearable style="width: min(100%, 240px)" />
-      <el-select v-model="category" aria-label="帖子类别" placeholder="全部类别" clearable style="width: 150px">
-        <el-option v-for="(label, value) in postCategories" :key="value" :label="label" :value="value" />
-      </el-select>
-      <el-select v-model="status" aria-label="帖子状态" placeholder="全部状态" clearable style="width: 140px">
-        <el-option label="已发布" value="PUBLISHED" />
-        <el-option label="已关闭" value="CLOSED" />
-      </el-select>
-      <el-button native-type="submit">搜索</el-button>
-    </el-form>
+    <header class="page-head">
+      <div class="page-head__titles">
+        <h1 class="section-title">校园社区</h1>
+        <p class="page-subtitle">二手闲置、课程问答、组队搭子与校园日常交流</p>
+      </div>
+      <el-button type="primary" @click="start">
+        <Plus :size="15" style="margin-right: 4px" aria-hidden="true" />
+        发布帖子
+      </el-button>
+    </header>
+
+    <el-card v-if="session.identity || tab !== 'marked'">
+      <el-tabs v-if="session.identity" v-model="tab" class="community-tabs">
+        <el-tab-pane label="广场" name="square" />
+        <el-tab-pane label="我的收藏" name="marked" />
+        <el-tab-pane label="我回复的帖子" name="replied" />
+      </el-tabs>
+      <el-form v-if="tab !== 'marked'" class="actions" @submit.prevent="search">
+        <el-input v-model="keyword" aria-label="搜索帖子" placeholder="搜索帖子标题或正文" clearable style="width: min(100%, 240px)" />
+        <el-select v-model="category" aria-label="帖子类别" placeholder="全部类别" clearable style="width: 150px">
+          <el-option v-for="(label, value) in postCategories" :key="value" :label="label" :value="value" />
+        </el-select>
+        <el-select v-model="status" aria-label="帖子状态" placeholder="全部状态" clearable style="width: 140px">
+          <el-option label="已发布" value="PUBLISHED" />
+          <el-option label="已关闭" value="CLOSED" />
+        </el-select>
+        <el-button type="primary" native-type="submit">搜索</el-button>
+      </el-form>
+    </el-card>
+
     <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" @retry="reload">
       <div class="card-grid">
         <template v-for="item in data?.items" :key="item.post?.id">
@@ -92,3 +103,9 @@ watch(tab, search)
     <PostEditorDialog v-model="editing" @saved="post => { if (post.id) router.push({ name: 'post-detail', params: { postId: post.id } }) }" />
   </section>
 </template>
+
+<style scoped>
+.community-tabs {
+  margin-bottom: 12px;
+}
+</style>

@@ -10,7 +10,7 @@ const props = defineProps<{
 </script>
 
 <template>
-  <span v-if="props.type === 'POINTS'">{{ props.amount ?? '—' }} 积分</span>
-  <span v-else-if="props.type === 'OFFLINE'">{{ props.description || rewardTypes.OFFLINE }}</span>
-  <span v-else-if="props.type">{{ rewardTypes[props.type] }}</span>
+  <span v-if="props.type === 'POINTS'" class="reward-badge">{{ props.amount ?? '—' }} 积分</span>
+  <span v-else-if="props.type === 'OFFLINE'" class="reward-badge reward-badge--neutral">{{ props.description || rewardTypes.OFFLINE }}</span>
+  <span v-else-if="props.type" class="reward-badge reward-badge--neutral">{{ rewardTypes[props.type] }}</span>
 </template>

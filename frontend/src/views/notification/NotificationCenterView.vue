@@ -84,21 +84,37 @@ async function readAll() {
 
 <template>
   <section class="stack">
-    <div class="actions">
-      <h1 class="section-title">通知中心</h1>
-      <el-tag v-if="store.status === 'connecting'" type="info">实时通知连接中</el-tag>
-      <el-button v-if="store.status === 'disconnected'" link @click="store.connect()">重连实时通知</el-button>
-      <router-link :to="{ name: 'reports' }">我的举报</router-link>
-    </div>
-    <el-form class="actions" @submit.prevent="search">
-      <el-input v-model="keyword" aria-label="搜索通知" placeholder="搜索通知" clearable style="width: 220px" />
-      <el-select v-model="types" multiple collapse-tags aria-label="通知类型" placeholder="全部类型" clearable style="width: 200px">
-        <el-option v-for="(label, value) in notificationTypes" :key="value" :label="label" :value="value" />
-      </el-select>
-      <el-checkbox v-model="unreadOnly">仅未读</el-checkbox>
-      <el-button native-type="submit">筛选</el-button>
-      <el-button :disabled="!inbox.notifications" :loading="busy" @click="readAll">全部标为已读</el-button>
-    </el-form>
+    <header class="page-head">
+      <div class="page-head__titles">
+        <div class="actions muted mono" style="font-size: var(--font-size-xs)">
+          <span
+            class="status-dot"
+            :class="{
+              'status-dot--warn': store.status === 'connecting',
+              'status-dot--muted': store.status === 'disconnected'
+            }"
+            aria-hidden="true"
+          />
+          <span>{{ store.status === 'connected' ? '实时通知已连' : store.status === 'connecting' ? '实时通知连接中' : '实时通知已断开' }}</span>
+          <el-button v-if="store.status === 'disconnected'" link type="primary" @click="store.connect()">重连</el-button>
+        </div>
+        <h1 class="section-title">通知中心</h1>
+      </div>
+      <div class="actions">
+        <router-link :to="{ name: 'reports' }"><el-button>我的举报</el-button></router-link>
+        <el-button type="primary" :disabled="!inbox.notifications" :loading="busy" @click="readAll">全部标为已读</el-button>
+      </div>
+    </header>
+    <el-card>
+      <el-form class="actions" @submit.prevent="search">
+        <el-input v-model="keyword" aria-label="搜索通知" placeholder="搜索通知内容" clearable style="width: 220px" />
+        <el-select v-model="types" multiple collapse-tags aria-label="通知类型" placeholder="全部类型" clearable style="width: 200px">
+          <el-option v-for="(label, value) in notificationTypes" :key="value" :label="label" :value="value" />
+        </el-select>
+        <el-checkbox v-model="unreadOnly">仅未读</el-checkbox>
+        <el-button type="primary" native-type="submit">筛选</el-button>
+      </el-form>
+    </el-card>
     <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="暂无通知" @retry="reload">
       <el-card v-for="notice in data?.items" :key="notice.id" shadow="never">
         <div class="stack">

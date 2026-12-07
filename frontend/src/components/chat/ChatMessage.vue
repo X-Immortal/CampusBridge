@@ -35,13 +35,19 @@ const contextTarget = computed(() => {
 .chat-message {
   display: grid;
   justify-items: start;
-  gap: 8px;
+  gap: 6px;
   margin-inline-end: auto;
-  max-width: min(92%, 600px);
+  max-width: min(88%, 580px);
   padding: 10px 14px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border-ink);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
 }
-.chat-message--own { background: var(--color-surface-muted); margin-inline: auto 0; }
+.chat-message--own {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-ink);
+  box-shadow: 2px 2px 0 var(--color-border-ink);
+  margin-inline: auto 0;
+}
 </style>
