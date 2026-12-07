@@ -1,6 +1,7 @@
 package com.campusbridge.core.task.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -21,6 +22,8 @@ public class TaskFulfillment {
     private String withdrawReason;
     private LocalDateTime acceptedAt;
     private LocalDateTime submittedAt;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private LocalDateTime confirmationTimeoutRemindedAt;
     private LocalDateTime completedAt;
     private LocalDateTime closedAt;
     @TableField(fill = FieldFill.INSERT_UPDATE)

@@ -3,9 +3,6 @@ package com.campusbridge.core.task.service;
 import com.campusbridge.core.task.dto.query.MyTaskQuery;
 import com.campusbridge.core.task.dto.query.TaskQuery;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
-import com.campusbridge.core.task.dto.request.ResendTaskRequest;
-import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
-import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.enums.RewardType;
@@ -33,17 +30,5 @@ public interface TaskService {
 
     TaskView getTaskDetail(Long taskId, Long currentUserId);
 
-    TaskView updateTask(Long operatorId, Long taskId, UpdateTaskRequest request);
-
     TaskView cancelTask(Long operatorId, Long taskId, String reason);
-
-    TaskView publishDraft(Long userId, Long taskId, CreateTaskRequest request);
-
-    void deleteDraft(Long operatorId, Long taskId);
-
-    TaskView saveDraft(Long requesterId, SaveTaskDraftRequest request);
-
-    TaskView updateDraft(Long operatorId, Long taskId, SaveTaskDraftRequest request);
-
-    TaskView resendTask(Long operatorId, Long taskId, ResendTaskRequest request);
 }

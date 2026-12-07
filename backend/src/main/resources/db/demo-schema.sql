@@ -219,32 +219,59 @@ CREATE TABLE IF NOT EXISTS post_interactions (
   CONSTRAINT fk_post_interactions_user FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
-CREATE TABLE IF NOT EXISTS tasks (
+CREATE TABLE IF NOT EXISTS task_drafts (
   id BIGINT NOT NULL AUTO_INCREMENT,
   requester_id BIGINT NOT NULL,
-  source_task_id BIGINT NULL,
-  category VARCHAR(64) NULL,
-  matching_mode VARCHAR(64) NULL,
+  category ENUM('ERRAND','AGENCY','TUTORING') NULL,
+  matching_mode ENUM('DIRECT_ACCEPT','APPLICATION') NULL,
   title VARCHAR(100) NULL,
   description TEXT NULL,
   campus VARCHAR(50) NULL,
   location VARCHAR(120) NULL,
   delivery_location VARCHAR(120) NULL,
   deadline DATETIME NULL,
-  reward_type VARCHAR(64) NULL,
+  reward_type ENUM('FREE','POINTS','OFFLINE') NULL,
   reward_amount INT NULL,
   reward_description VARCHAR(200) NULL,
   completion_standard VARCHAR(500) NULL,
   requires_proof TINYINT NOT NULL DEFAULT 0,
   route_hint VARCHAR(300) NULL,
-  status VARCHAR(64) NOT NULL DEFAULT 'DRAFT',
-  current_fulfillment_id BIGINT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  CONSTRAINT fk_tasks_requester FOREIGN KEY (requester_id) REFERENCES users (id),
-  CONSTRAINT fk_tasks_source FOREIGN KEY (source_task_id) REFERENCES tasks (id)
+  CONSTRAINT fk_task_drafts_requester FOREIGN KEY (requester_id) REFERENCES users (id)
 );
+CREATE INDEX IF NOT EXISTS idx_task_drafts_requester_updated ON task_drafts (requester_id, updated_at, id);
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  requester_id BIGINT NOT NULL,
+  category ENUM('ERRAND','AGENCY','TUTORING') NOT NULL,
+  matching_mode ENUM('DIRECT_ACCEPT','APPLICATION') NOT NULL,
+  title VARCHAR(100) NOT NULL,
+  description TEXT NOT NULL,
+  campus VARCHAR(50) NOT NULL,
+  location VARCHAR(120) NOT NULL,
+  delivery_location VARCHAR(120) NULL,
+  deadline DATETIME NOT NULL,
+  reward_type ENUM('FREE','POINTS','OFFLINE') NOT NULL,
+  reward_amount INT NULL,
+  reward_description VARCHAR(200) NULL,
+  completion_standard VARCHAR(500) NOT NULL,
+  requires_proof TINYINT NOT NULL DEFAULT 0,
+  route_hint VARCHAR(300) NULL,
+  status ENUM('PENDING_REVIEW','OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED','REJECTED') NOT NULL DEFAULT 'OPEN',
+  current_fulfillment_id BIGINT NULL,
+  open_timeout_reminded_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  CONSTRAINT fk_tasks_requester FOREIGN KEY (requester_id) REFERENCES users (id)
+);
+CREATE INDEX IF NOT EXISTS idx_tasks_requester ON tasks (requester_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_category_status_created ON tasks (category, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_status_deadline ON tasks (status, deadline);
+CREATE INDEX IF NOT EXISTS idx_tasks_campus_status_created ON tasks (campus, status, created_at);
 
 CREATE TABLE IF NOT EXISTS task_applications (
   id BIGINT NOT NULL AUTO_INCREMENT,
@@ -265,7 +292,7 @@ CREATE TABLE IF NOT EXISTS task_fulfillments (
   task_id BIGINT NOT NULL,
   requester_id BIGINT NOT NULL,
   provider_id BIGINT NOT NULL,
-  status VARCHAR(64) NOT NULL DEFAULT 'IN_PROGRESS',
+  status ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED','WITHDRAWN','TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH') NOT NULL DEFAULT 'IN_PROGRESS',
   active_task_id BIGINT GENERATED ALWAYS AS (
     CASE
       WHEN status IN ('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED') THEN task_id
@@ -275,6 +302,7 @@ CREATE TABLE IF NOT EXISTS task_fulfillments (
   withdraw_reason VARCHAR(300) NULL,
   accepted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   submitted_at DATETIME NULL,
+  confirmation_timeout_reminded_at DATETIME NULL,
   completed_at DATETIME NULL,
   closed_at DATETIME NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -284,6 +312,10 @@ CREATE TABLE IF NOT EXISTS task_fulfillments (
   CONSTRAINT fk_task_fulfillments_requester FOREIGN KEY (requester_id) REFERENCES users (id),
   CONSTRAINT fk_task_fulfillments_provider FOREIGN KEY (provider_id) REFERENCES users (id)
 );
+CREATE INDEX IF NOT EXISTS idx_task_fulfillments_task_id ON task_fulfillments (task_id, id);
+CREATE INDEX IF NOT EXISTS idx_task_fulfillments_requester_status ON task_fulfillments (requester_id, status, accepted_at);
+CREATE INDEX IF NOT EXISTS idx_task_fulfillments_provider_status ON task_fulfillments (provider_id, status, accepted_at);
+CREATE INDEX IF NOT EXISTS idx_task_fulfillments_status_submitted ON task_fulfillments (status, submitted_at);
 
 CREATE TABLE IF NOT EXISTS completion_proofs (
   id BIGINT NOT NULL AUTO_INCREMENT,
@@ -341,21 +373,20 @@ CREATE TABLE IF NOT EXISTS task_dispute_files (
   CONSTRAINT fk_task_dispute_files_file FOREIGN KEY (file_id) REFERENCES files (id)
 );
 
-CREATE TABLE IF NOT EXISTS task_histories (
+CREATE TABLE IF NOT EXISTS fulfillment_histories (
   id BIGINT NOT NULL AUTO_INCREMENT,
-  task_id BIGINT NOT NULL,
-  fulfillment_id BIGINT NULL,
+  fulfillment_id BIGINT NOT NULL,
   operator_id BIGINT NULL,
-  event_type VARCHAR(64) NOT NULL,
-  from_status VARCHAR(40) NULL,
-  to_status VARCHAR(40) NOT NULL,
-  note VARCHAR(300) NULL,
+  event_type ENUM('DIRECT_ACCEPTED','APPLICATION_ACCEPTED','PROOF_SUBMITTED','COMPLETION_REJECTED','COMPLETION_CONFIRMED','CONFIRMATION_TIMEOUT_COMPLETED','PROVIDER_WITHDRAWN','DISPUTE_OPENED','DISPUTE_EVIDENCE_ADDED','DISPUTE_RESOLVED') NOT NULL,
+  from_status ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED','WITHDRAWN','TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH') NULL,
+  to_status ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED','WITHDRAWN','TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH') NOT NULL,
+  note VARCHAR(500) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  CONSTRAINT fk_task_histories_task FOREIGN KEY (task_id) REFERENCES tasks (id),
-  CONSTRAINT fk_task_histories_fulfillment FOREIGN KEY (fulfillment_id) REFERENCES task_fulfillments (id),
-  CONSTRAINT fk_task_histories_operator FOREIGN KEY (operator_id) REFERENCES users (id)
+  CONSTRAINT fk_fulfillment_histories_fulfillment FOREIGN KEY (fulfillment_id) REFERENCES task_fulfillments (id),
+  CONSTRAINT fk_fulfillment_histories_operator FOREIGN KEY (operator_id) REFERENCES users (id)
 );
+CREATE INDEX IF NOT EXISTS idx_fulfillment_histories_fulfillment_created ON fulfillment_histories (fulfillment_id, created_at, id);
 
 CREATE TABLE IF NOT EXISTS reviews (
   id BIGINT NOT NULL AUTO_INCREMENT,

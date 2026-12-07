@@ -10,10 +10,10 @@ import org.apache.ibatis.annotations.Update;
 public interface PaymentOrderMapper extends BaseMapper<PaymentOrder> {
     @Select("""
             SELECT * FROM payment_orders
-            WHERE biz_type='TASK_ESCROW' AND biz_id=#{taskId} AND status='FROZEN'
+            WHERE biz_type='TASK_ESCROW' AND biz_id=#{taskId}
             FOR UPDATE
             """)
-    PaymentOrder lockFrozenOrder(long taskId);
+    PaymentOrder lockTaskOrder(long taskId);
 
     @Update("""
             UPDATE payment_orders SET status='SETTLED',payee_id=#{payeeId},settled_at=CURRENT_TIMESTAMP

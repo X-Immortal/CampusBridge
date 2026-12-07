@@ -49,7 +49,12 @@ class FulfillmentReviewMySqlTest {
         assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
         requester = user("发布同学");
         provider = user("接单同学");
-        jdbc.update("INSERT INTO tasks(requester_id,title,status,route_hint) VALUES(?,'校内协作','COMPLETED','私密位置')",
+        jdbc.update("""
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                    completion_standard,requester_id,title,status,route_hint)
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE','Deliver',?,
+                    '校内协作','COMPLETED','私密位置')
+                """,
                 requester);
         task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, requester);
         jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status)"
@@ -129,7 +134,11 @@ class FulfillmentReviewMySqlTest {
 
     private void complete(long publisher, long worker, Integer rating) {
         String title = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO tasks(requester_id,title,status) VALUES(?,?,'COMPLETED')", publisher, title);
+        jdbc.update("""
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                    completion_standard,requester_id,title,status)
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE','Deliver',?,?,'COMPLETED')
+                """, publisher, title);
         long id = jdbc.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
         jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status) VALUES(?,?,?,'COMPLETED')",
                 id, publisher, worker);

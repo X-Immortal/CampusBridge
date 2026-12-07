@@ -22,10 +22,8 @@ import com.campusbridge.core.governance.service.impl.ReviewTicketServiceImpl;
 import com.campusbridge.core.integration.AuthenticatedSessionFixture;
 import com.campusbridge.core.integration.TestCaller;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
-import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
-import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.service.TaskService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
@@ -221,10 +219,14 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     @Test
-    void taskReportRejectsDraftRejectedAndOwnTasks() {
-        for (String status : List.of("DRAFT", "REJECTED", "OPEN")) {
+    void taskReportRejectsRejectedAndOwnTasks() {
+        for (String status : List.of("REJECTED", "OPEN")) {
             String title = UUID.randomUUID().toString();
-            db.update("INSERT INTO tasks(requester_id,title,status) VALUES(?,?,?)", owner, title, status);
+            db.update("""
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                    completion_standard,requester_id,title,status)
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE','Deliver',?,?,?)
+                """, owner, title, status);
             long task = db.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
             var request = new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对");
             long actor = status.equals("REJECTED") ? admin : owner;
@@ -235,7 +237,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     @Test
-    void taskReportClosesResubmittedReviewAndRefundsOriginalEscrow() throws Exception {
+    void taskReportClosesPendingReviewAndRefundsEscrow() throws Exception {
         byte[] png = Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
         long avatar = tx.execute(s -> files.save(owner, FilePurpose.AVATAR,
@@ -247,15 +249,13 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         db.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,100)", owner);
 
         var deadline = LocalDateTime.now().plusDays(2);
-        var creation = new CreateTaskRequest(TaskCategory.ERRAND, null, "取物", "领取寄存物",
-                "测试校区", "一号楼", null, deadline, RewardType.POINTS, null, "送达", false, null, 20);
-        long task = tasks.createTask(asVerified(owner), creation).id();
-        long report = reports.submit(reporter, new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对")).id();
-
         String privateText = "取物要签到后走侧门";
-        var edit = new UpdateTaskRequest("取物", "领取寄存物", "测试校区", "一号楼", null, privateText,
-                deadline, null, "送达", false);
-        assertThat(tasks.updateTask(asVerified(owner), task, edit).status()).isEqualTo(TaskStatus.PENDING_REVIEW);
+        var creation = new CreateTaskRequest(TaskCategory.ERRAND, null, "取物", "领取寄存物",
+                "测试校区", "一号楼", null, deadline, RewardType.POINTS, null, "送达", false, privateText, 20);
+        long task = tasks.createTask(asVerified(owner), creation).id();
+        long report = reports.submit(asCaller(admin, UserRole.ADMIN, false),
+                new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对")).id();
+
         long ticket = db.queryForObject(
                 "SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?", Long.class, task);
         mvc.perform(get("/api/v1/admin/content-reviews/" + ticket)
@@ -269,7 +269,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .andExpect(status().isNotFound());
 
         String reason = "审核发现违规。".repeat(60);
-        reports.punish(report, admin, Severity.MINOR, reason, false);
+        var decision = reports.punish(report, admin, Severity.MINOR, reason, false);
         assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
         assertThat(db.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
                 .isEqualTo("CANCELLED");
@@ -277,8 +277,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 String.class, task)).isEqualTo("REFUNDED");
         assertThat(db.queryForMap("SELECT balance, frozen_balance FROM point_accounts WHERE user_id=?", owner))
                 .containsEntry("balance", 100).containsEntry("frozen_balance", 0);
-        assertThat(db.queryForObject("SELECT note FROM task_histories WHERE task_id=? AND event_type='REPORT_TAKEDOWN'",
-                String.class, task)).isEqualTo(reason);
+        assertThat(db.queryForObject("SELECT decision_note FROM moderation_decisions WHERE id=?",
+                String.class, decision.getId())).isEqualTo(reason);
     }
 
     @Test
@@ -332,7 +332,11 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     @Test
     void reviewAndWithdrawalCommitOnlyOneBusinessTransition() throws Exception {
         String title = UUID.randomUUID().toString();
-        db.update("INSERT INTO tasks(requester_id,title,status) VALUES(?,?,'PENDING_REVIEW')", owner, title);
+        db.update("""
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                    completion_standard,requester_id,title,status)
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE','Deliver',?,?,'PENDING_REVIEW')
+                """, owner, title);
         long task = db.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
         var requested = new ContentReviewRequested(ContentTarget.TASK, task, owner, Map.of("title", title),
                 List.of(), "签到");

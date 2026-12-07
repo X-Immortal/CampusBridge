@@ -14,12 +14,13 @@ DELETE FROM reports;
 DELETE FROM moderation_decisions;
 DELETE FROM content_review_tickets;
 DELETE FROM reviews;
-DELETE FROM task_histories;
+DELETE FROM fulfillment_histories;
 DELETE FROM task_dispute_files;
 DELETE FROM task_disputes;
 DELETE FROM completion_proof_files;
 DELETE FROM completion_proofs;
 DELETE FROM task_fulfillments;
+DELETE FROM task_drafts;
 DELETE FROM task_applications;
 DELETE FROM tasks;
 DELETE FROM post_interactions;
@@ -238,9 +239,11 @@ SELECT id, MOD(id-1,25)+2, ELT(MOD(id-1,3)+1,'ERRAND','AGENCY','TUTORING'),
        IF(id > 4 AND MOD(id,3)=1,'线下当面支付材料费用',NULL),IF(id <= 4 OR MOD(id,3)=0,20,NULL),
        '完成后提交办理结果',1,'到服务台后出示站内取件说明',
        CASE id WHEN 1 THEN 'COMPLETED' WHEN 2 THEN 'IN_PROGRESS' WHEN 3 THEN 'PENDING_REVIEW'
-               WHEN 4 THEN 'TERMINATED' WHEN 5 THEN 'DRAFT' WHEN 6 THEN 'CANCELLED' WHEN 7 THEN 'REJECTED'
+               WHEN 4 THEN 'TERMINATED' WHEN 6 THEN 'CANCELLED' WHEN 7 THEN 'REJECTED'
                ELSE IF(MOD(id-1,5)=2,'PENDING_REVIEW','OPEN') END
-FROM posts ORDER BY id;
+FROM posts WHERE id <> 5 ORDER BY id;
+INSERT INTO task_drafts(id,requester_id,category,title,campus)
+VALUES(5,6,'AGENCY','帮交社团报名表','仙林');
 INSERT INTO task_applications(id,task_id,applicant_id,message,status,handled_at)
 VALUES(1,2,4,'下午可以办理','ACCEPTED',NOW()),(2,4,6,'可以协助','ACCEPTED',NOW()),
       (3,8,11,'可以在课后过去','PENDING',NULL);
@@ -256,11 +259,15 @@ INSERT INTO task_disputes(id,fulfillment_id,task_id,initiator_id,initiator_role,
 VALUES(1,2,2,3,'REQUESTER','请核对回执上的登记结果','OPEN',NULL,NULL,NULL,NULL),
       (2,3,4,5,'REQUESTER','约定期限内未履约','RESOLVED','PROVIDER_BREACH','已核对交付记录，款项退回',1,NOW());
 INSERT INTO task_dispute_files(dispute_id,file_id,uploader_id,note) VALUES(1,31,3,'现场交付记录');
-INSERT INTO task_histories(task_id,fulfillment_id,operator_id,event_type,from_status,to_status)
-VALUES(1,1,3,'DIRECT_ACCEPTED','OPEN','IN_PROGRESS'),(1,1,3,'PROOF_SUBMITTED','IN_PROGRESS','PENDING_CONFIRMATION'),
-      (1,1,2,'COMPLETION_CONFIRMED','PENDING_CONFIRMATION','COMPLETED'),
-      (2,2,3,'DISPUTE_OPENED','PENDING_CONFIRMATION','DISPUTED'),
-      (4,3,1,'DISPUTE_RESOLVED','DISPUTED','TERMINATED_PROVIDER_BREACH');
+INSERT INTO fulfillment_histories(fulfillment_id,operator_id,event_type,from_status,to_status)
+VALUES(1,3,'DIRECT_ACCEPTED',NULL,'IN_PROGRESS'),(1,3,'PROOF_SUBMITTED','IN_PROGRESS','PENDING_CONFIRMATION'),
+      (1,2,'COMPLETION_CONFIRMED','PENDING_CONFIRMATION','COMPLETED'),
+      (2,3,'APPLICATION_ACCEPTED',NULL,'IN_PROGRESS'),
+      (2,4,'PROOF_SUBMITTED','IN_PROGRESS','PENDING_CONFIRMATION'),
+      (2,3,'DISPUTE_OPENED','PENDING_CONFIRMATION','DISPUTED'),
+      (3,5,'APPLICATION_ACCEPTED',NULL,'IN_PROGRESS'),
+      (3,5,'DISPUTE_OPENED','IN_PROGRESS','DISPUTED'),
+      (3,1,'DISPUTE_RESOLVED','DISPUTED','TERMINATED_PROVIDER_BREACH');
 INSERT INTO reviews(id,fulfillment_id,task_id,reviewer_id,reviewee_id,reviewee_role,rating,comment)
 VALUES (1,1,1,2,3,'PROVIDER',5,'交接细致，准时送达');
 
@@ -296,7 +303,7 @@ INSERT INTO payment_orders(id,order_no,biz_type,biz_id,payer_id,payee_id,amount,
 SELECT id,CONCAT('DEMO-ESCROW-',id),'TASK_ESCROW',id,requester_id,IF(id=1,3,NULL),reward_amount,
        CASE WHEN id=1 THEN 'SETTLED' WHEN status IN ('TERMINATED','CANCELLED','REJECTED') THEN 'REFUNDED'
             ELSE 'FROZEN' END, IF(id=1,NOW(),NULL),IF(status IN ('TERMINATED','CANCELLED','REJECTED'),NOW(),NULL)
-FROM tasks WHERE reward_type='POINTS' AND status<>'DRAFT';
+FROM tasks WHERE reward_type='POINTS';
 
 DROP TEMPORARY TABLE IF EXISTS seed_ledger;
 CREATE TEMPORARY TABLE seed_ledger (

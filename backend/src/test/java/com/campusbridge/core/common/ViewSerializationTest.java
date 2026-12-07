@@ -7,7 +7,6 @@ import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.community.entity.Reply;
 import com.campusbridge.core.community.dto.view.ReplyView;
 import com.campusbridge.core.task.dto.view.TaskView;
-import com.campusbridge.core.task.dto.view.TaskWriteView;
 import com.campusbridge.core.discovery.dto.view.TaskListItemView;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.governance.enums.DecisionAction;
@@ -72,13 +71,14 @@ class ViewSerializationTest {
                         "matchingMode", "title", "description", "campus", "location", "deliveryLocation",
                         "deadline", "rewardType",
                         "rewardDescription", "rewardAmount", "completionStandard", "requiresProof",
-                        "sourceTaskId", "currentFulfillmentId", "routeHint",
+                        "currentFulfillmentId", "routeHint",
                         "requesterReputation", "providerReputation", "status", "createdAt", "updatedAt");
         var task = TaskView.from(new Task());
         return Stream.of(
                 Arguments.of(new AcceptedReplyView(1L, 2L), List.of(
                         "postId", "acceptedReplyId")),
-                Arguments.of(new TaskWriteView(task), taskFields),
+                Arguments.of(task, taskFields.stream()
+                        .filter(field -> !field.endsWith("Reputation")).toList()),
                 Arguments.of(new TaskListItemView(task, null, null), taskFields),
                 Arguments.of(PostView.from(new Post()), List.of(
                         "id", "authorId", "authorName", "category", "title", "content", "status", "replyCount",

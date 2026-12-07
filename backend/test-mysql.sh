@@ -54,7 +54,7 @@ mysql_test < "$project_root/deploy/mysql/schema.sql"
 for pass in 1 2; do
     mysql_test < "$project_root/deploy/mysql/reseed_demo_data.sql"
     valid="$(mysql_test --batch --skip-column-names campusbridge <<'SQL'
-SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) = 31
+SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) = 32
   AND (SELECT COUNT(*) FROM users) > 0
   AND NOT EXISTS (
     SELECT 1 FROM users u

@@ -8,7 +8,6 @@
       <arg column="requester_id" javaType="java.lang.Long"/>
       <arg column="provider_id" javaType="java.lang.Long"/>
       <arg column="current_fulfillment_id" javaType="java.lang.Long"/>
-      <arg column="source_task_id" javaType="java.lang.Long"/>
       <arg column="requester_name" javaType="java.lang.String"/>
       <arg column="provider_name" javaType="java.lang.String"/>
       <arg column="category" javaType="com.campusbridge.core.task.enums.TaskCategory"/>
@@ -32,7 +31,7 @@
   </resultMap>
 
   <sql id="listColumns">
-    t.id, t.requester_id, f.provider_id, t.current_fulfillment_id, t.source_task_id,
+    t.id, t.requester_id, f.provider_id, t.current_fulfillment_id,
     req.nickname AS requester_name,
     prov.nickname AS provider_name,
     t.category, t.matching_mode, t.title, t.description, t.campus, t.location, t.delivery_location,

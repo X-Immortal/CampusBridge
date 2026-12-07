@@ -24,7 +24,7 @@ import com.campusbridge.core.task.enums.DisputeRuling;
 import com.campusbridge.core.task.enums.DisputeStatus;
 import com.campusbridge.core.task.enums.FulfillmentRole;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.FulfillmentEventType;
 import com.campusbridge.core.task.mapper.TaskDisputeMapper;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -65,11 +65,12 @@ public class DisputeServiceImpl implements DisputeService {
         TaskWorkflow.require(disputes.insert(dispute) == 1);
         attach(dispute.getId(), user, null, images);
         attempt.setStatus(FulfillmentStatus.DISPUTED);
+        attempt.setConfirmationTimeoutRemindedAt(null);
         workflow.save(attempt, previous);
-        workflow.record(task, attempt.getId(), previous, attempt.getStatus(), user, TaskHistoryEventType.DISPUTE_OPENED,
+        workflow.record(attempt.getId(), previous, attempt.getStatus(), user, FulfillmentEventType.DISPUTE_OPENED,
                 null);
         long peer = user == task.getRequesterId() ? attempt.getProviderId() : task.getRequesterId();
-        workflow.notify(user, peer, TaskHistoryEventType.DISPUTE_OPENED, "履约争议已提交",
+        workflow.notify(user, peer, FulfillmentEventType.DISPUTE_OPENED, "履约争议已提交",
                 RelatedType.DISPUTE, dispute.getId());
         return dispute;
     }
@@ -79,8 +80,8 @@ public class DisputeServiceImpl implements DisputeService {
         Locked locked = lockOpen(id);
         requireParticipant(locked.attempt(), user);
         attach(id, user, note, images);
-        workflow.record(locked.task(), locked.attempt().getId(), FulfillmentStatus.DISPUTED, FulfillmentStatus.DISPUTED,
-                user, TaskHistoryEventType.DISPUTE_EVIDENCE_ADDED, note);
+        workflow.record(locked.attempt().getId(), FulfillmentStatus.DISPUTED, FulfillmentStatus.DISPUTED,
+                user, FulfillmentEventType.DISPUTE_EVIDENCE_ADDED, note);
     }
 
     @Override
@@ -119,9 +120,9 @@ public class DisputeServiceImpl implements DisputeService {
         row.setHandledAt(LocalDateTime.now());
         TaskWorkflow.require(disputes.resolveOpen(row) == 1);
         outcome.finish(locked.task(), attempt, ruling.terminalStatus(), ruling.rewardsRequester(), admin,
-                TaskHistoryEventType.DISPUTE_RESOLVED);
+                FulfillmentEventType.DISPUTE_RESOLVED);
         for (long participant : new long[]{attempt.getRequesterId(), attempt.getProviderId()}) {
-            workflow.notify(admin, participant, TaskHistoryEventType.DISPUTE_RESOLVED, "履约争议已裁决",
+            workflow.notify(admin, participant, FulfillmentEventType.DISPUTE_RESOLVED, "履约争议已裁决",
                     RelatedType.DISPUTE, row.getId());
         }
         if (ruling.liableRole() != null) {

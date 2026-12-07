@@ -9,7 +9,7 @@ import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskFulfillment;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.enums.RewardType;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.FulfillmentEventType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,7 @@ public class FulfillmentOutcomeImpl implements FulfillmentOutcome {
 
     @Override
     public void finish(Task task, TaskFulfillment attempt, FulfillmentStatus next, boolean rewardRequester,
-                       Long actor, TaskHistoryEventType event, LocalDateTime now) {
+                       Long actor, FulfillmentEventType event, LocalDateTime now) {
         FulfillmentStatus previous = attempt.getStatus();
         boolean completed = next.isCompleted();
         attempt.setClosedAt(now);
@@ -45,8 +45,8 @@ public class FulfillmentOutcomeImpl implements FulfillmentOutcome {
         if (completed) {
             credit.complete(task.getRequesterId(), attempt.getProviderId(), attempt.getId(), rewardRequester);
         }
-        workflow.record(task, attempt.getId(), previous, next, actor, event, null, now);
-        if (event != TaskHistoryEventType.DISPUTE_RESOLVED) {
+        workflow.record(attempt.getId(), previous, next, actor, event, null, now);
+        if (event != FulfillmentEventType.DISPUTE_RESOLVED) {
             for (long user : new long[]{attempt.getRequesterId(), attempt.getProviderId()}) {
                 workflow.notify(actor, user, event, completed ? "履约已完成" : "履约已终止",
                         RelatedType.FULFILLMENT, attempt.getId());

@@ -23,39 +23,41 @@ import java.time.LocalDateTime;
 public class Task {
     @TableId(type = IdType.AUTO)
     private Long id;
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Long requesterId;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long currentFulfillmentId;
-    private Long sourceTaskId;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private MatchingMode matchingMode;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private TaskCategory category;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String title;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String description;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String campus;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String location;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String deliveryLocation;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime deadline;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private RewardType rewardType;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String rewardDescription;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer rewardAmount;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String completionStandard;
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer requiresProof;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String routeHint;
     private TaskStatus status;
-    @TableField(fill = FieldFill.INSERT)
+    private LocalDateTime openTimeoutRemindedAt;
+    @TableField(fill = FieldFill.INSERT, updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime createdAt;
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;

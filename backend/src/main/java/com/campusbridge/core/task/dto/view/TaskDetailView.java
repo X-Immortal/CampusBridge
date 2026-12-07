@@ -10,7 +10,7 @@ public record TaskDetailView(
         TaskView task,
         CompletionProofView completionProof,
         List<FileView> attachments,
-        List<TaskHistoryView> history,
+        List<FulfillmentHistoryView> history,
         List<FulfillmentView> fulfillments,
         Long selectedFulfillmentId,
         List<CompletionSubmissionView> submissions) {

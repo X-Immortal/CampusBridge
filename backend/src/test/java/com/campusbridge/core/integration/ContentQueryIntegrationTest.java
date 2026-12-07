@@ -152,7 +152,7 @@ class ContentQueryIntegrationTest {
         post(6, "PENDING_REVIEW", baseTime);
         post(7, "REJECTED", baseTime);
         task(1, "OPEN", baseTime, baseTime.plusDays(1));
-        task(2, "DRAFT", baseTime, null);
+
         task(3, "PENDING_REVIEW", baseTime, null);
         task(4, "REJECTED", baseTime, null);
         task(5, "CANCELLED", baseTime, baseTime.plusDays(1));

@@ -25,12 +25,11 @@ import com.campusbridge.core.community.controller.PostController;
 import com.campusbridge.core.review.controller.ReviewController;
 import com.campusbridge.core.task.controller.TaskApplicationController;
 import com.campusbridge.core.task.controller.TaskController;
+import com.campusbridge.core.task.controller.TaskDraftController;
 import com.campusbridge.core.account.controller.UserController;
 import com.campusbridge.core.account.controller.VerificationController;
-import com.campusbridge.core.task.dto.request.ResendTaskRequest;
 import com.campusbridge.core.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.core.community.dto.request.UpdatePostRequest;
-import com.campusbridge.core.task.dto.request.UpdateTaskRequest;
 import com.campusbridge.core.account.service.AuthService;
 import com.campusbridge.core.task.service.CompletionService;
 import com.campusbridge.core.community.service.PostService;
@@ -38,6 +37,7 @@ import com.campusbridge.core.community.service.ReplyService;
 import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.service.TaskApplicationService;
 import com.campusbridge.core.task.service.TaskService;
+import com.campusbridge.core.task.service.TaskDraftService;
 import com.campusbridge.core.account.service.UserProfileService;
 import com.campusbridge.core.account.service.VerificationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -73,6 +73,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class RequestValidationIntegrationTest {
     private final ObjectMapper json = new ObjectMapper();
+    private final TaskDraftService drafts = mock(TaskDraftService.class);
     private final TaskService tasks = mock(TaskService.class);
     private final AuthService auth = mock(AuthService.class);
     private final UserProfileService profiles = mock(UserProfileService.class);
@@ -99,7 +100,7 @@ class RequestValidationIntegrationTest {
                         new AuthController(auth, CookieCsrfTokenRepository.withHttpOnlyFalse(),
                                 new SessionCookie(new SessionProperties())),
                         new AccountController(auth),
-                        new TaskController(tasks, completions, applications),
+                        new TaskController(tasks, completions, applications), new TaskDraftController(drafts),
                         new UserController(profiles))
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(jsonBuilder.build()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -119,14 +120,14 @@ class RequestValidationIntegrationTest {
 
     @Test
     void draftUpdateAllowsMissingPublicationFieldsButRejectsOverlongValues() throws Exception {
-        mvc.perform(put("/api/v1/tasks/11/draft").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(put("/api/v1/task-drafts/11").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isOk());
-        verify(tasks).updateDraft(eq(7L), eq(11L), any(SaveTaskDraftRequest.class));
-        org.mockito.Mockito.clearInvocations(tasks);
-        mvc.perform(put("/api/v1/tasks/11/draft").contentType(MediaType.APPLICATION_JSON)
+        verify(drafts).update(eq(7L), eq(11L), any(SaveTaskDraftRequest.class));
+        org.mockito.Mockito.clearInvocations(drafts);
+        mvc.perform(put("/api/v1/task-drafts/11").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("location", "x".repeat(121)))))
                 .andExpect(status().isBadRequest());
-        verifyNoInteractions(tasks);
+        verifyNoInteractions(tasks, drafts);
     }
 
     static Stream<Arguments> invalidPostBodies() {
@@ -255,10 +256,10 @@ class RequestValidationIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"{}", "{\"title\":\"草稿\",\"deadline\":\"2000-01-01T00:00:00\"}"})
     void incompleteTaskCanBeSavedAsDraftButCannotBePublished(String body) throws Exception {
-        mvc.perform(post("/api/v1/tasks/drafts")
+        mvc.perform(post("/api/v1/task-drafts")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
-        verify(tasks).saveDraft(eq(7L), any(SaveTaskDraftRequest.class));
+        verify(drafts).create(eq(7L), any(SaveTaskDraftRequest.class));
 
         mvc.perform(post("/api/v1/tasks")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -273,19 +274,19 @@ class RequestValidationIntegrationTest {
             "{\"title\":\"%s\"}"
     })
     void draftStillEnforcesFieldLimits(String body) throws Exception {
-        mvc.perform(post("/api/v1/tasks/drafts")
+        mvc.perform(post("/api/v1/task-drafts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body.formatted("x".repeat(101))))
                 .andExpect(status().isBadRequest());
-        verifyNoInteractions(tasks);
+        verifyNoInteractions(tasks, drafts);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"{\"rewardAmount\":10.9}", "{\"rewardType\":1}"})
     void draftRejectsInvalidJsonScalarTypes(String body) throws Exception {
-        mvc.perform(post("/api/v1/tasks/drafts").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/api/v1/task-drafts").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
-        verifyNoInteractions(tasks);
+        verifyNoInteractions(tasks, drafts);
     }
 
     @Test
@@ -296,43 +297,15 @@ class RequestValidationIntegrationTest {
         verifyNoInteractions(reviews);
     }
 
-    @Test
-    void resendRequiresJsonWithDeadline() throws Exception {
-        mvc.perform(post("/api/v1/tasks/1/resend").contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/v1/tasks/1/resend").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[*].field", hasItem("deadline")));
-        verifyNoInteractions(tasks);
-    }
-
-    @Test
-    void repostPassesOnlyTheNewDeadlineToTheService() throws Exception {
-        mvc.perform(post("/api/v1/tasks/1/resend").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"deadline\":\"2099-01-01T00:00:00\"}"))
-                .andExpect(status().isOk());
-        verify(tasks).resendTask(7L, 1L, new ResendTaskRequest(java.time.LocalDateTime.of(2099, 1, 1, 0, 0)));
-    }
-
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/tasks", "/api/v1/tasks/drafts", "/api/v1/tasks/1/resend"})
+    @ValueSource(strings = {"/api/v1/tasks", "/api/v1/task-drafts", "/api/v1/task-drafts/1/publish"})
     void taskPublicationRejectsUnsupportedAttachments(String path) throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
                         .file(new org.springframework.mock.web.MockMultipartFile(
                                 "files", "photo.png", "image/png", new byte[]{1})))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
-        verifyNoInteractions(tasks);
-    }
-
-    @Test
-    void repostRejectsExpiredDeadline() throws Exception {
-        String body = "{\"deadline\":\"2000-01-01T00:00:00\"}";
-        mvc.perform(post("/api/v1/tasks/1/resend")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[*].field", hasItem("deadline")));
-        verifyNoInteractions(tasks);
+        verifyNoInteractions(tasks, drafts);
     }
 
     @ParameterizedTest
@@ -341,12 +314,12 @@ class RequestValidationIntegrationTest {
     void createAndDraftPublicationRequireEveryFormalField(String field) throws Exception {
         var body = (ObjectNode) json.readTree(submissionBody("2099-01-01T00:00:00"));
         body.remove(field);
-        for (String path : List.of("/api/v1/tasks", "/api/v1/tasks/1/publish")) {
+        for (String path : List.of("/api/v1/tasks", "/api/v1/task-drafts/1/publish")) {
             mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors[*].field", hasItem(field)));
         }
-        verifyNoInteractions(tasks);
+        verifyNoInteractions(tasks, drafts);
     }
 
     @ParameterizedTest
@@ -354,41 +327,9 @@ class RequestValidationIntegrationTest {
             "{\"rewardType\":\"OFFLINE\",\"rewardDescription\":\" \"}",
             "{\"rewardType\":\"OFFLINE\",\"rewardAmount\":1}"})
     void draftsAcceptIncompleteRewardFields(String reward) throws Exception {
-        mvc.perform(post("/api/v1/tasks/drafts").contentType(MediaType.APPLICATION_JSON).content(reward))
+        mvc.perform(post("/api/v1/task-drafts").contentType(MediaType.APPLICATION_JSON).content(reward))
                 .andExpect(status().isCreated());
-        verify(tasks).saveDraft(eq(7L), any(SaveTaskDraftRequest.class));
-    }
-
-    @Test
-    void taskUpdateRequiresCompleteEditableFields() throws Exception {
-        mvc.perform(put("/api/v1/tasks/1")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"新标题\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[*].field", hasItem("deadline")));
-        verifyNoInteractions(tasks);
-    }
-
-    @Test
-    void completeTaskUpdateAcceptsClearedOptionalValues() throws Exception {
-        mvc.perform(put("/api/v1/tasks/1")
-                        .contentType(MediaType.APPLICATION_JSON).content(updateBody("2099-01-01T00:00:00")))
-                .andExpect(status().isOk());
-        verify(tasks).updateTask(eq(7L), eq(1L), any(UpdateTaskRequest.class));
-    }
-
-    @Test
-    void completeTaskUpdateRejectsPastDeadline() throws Exception {
-        mvc.perform(put("/api/v1/tasks/1")
-                        .contentType(MediaType.APPLICATION_JSON).content(updateBody("2000-01-01T00:00:00")))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[*].field", hasItem("deadline")));
-        verifyNoInteractions(tasks);
-    }
-
-    private String updateBody(String deadline) throws Exception {
-        var body = (ObjectNode) json.readTree(submissionBody(deadline));
-        body.remove(List.of("category", "rewardType", "rewardAmount"));
-        return body.toString();
+        verify(drafts).create(eq(7L), any(SaveTaskDraftRequest.class));
     }
 
     private String submissionBody(String deadline) {

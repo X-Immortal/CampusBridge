@@ -5,7 +5,7 @@ import com.campusbridge.core.review.dto.view.ReviewView;
 import com.campusbridge.core.task.dto.view.CompletionProofView;
 import com.campusbridge.core.task.dto.view.CompletionSubmissionView;
 import com.campusbridge.core.task.dto.view.FulfillmentView;
-import com.campusbridge.core.task.dto.view.TaskHistoryView;
+import com.campusbridge.core.task.dto.view.FulfillmentHistoryView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -14,7 +14,7 @@ public record TaskDiscoveryDetailView(
         TaskListItemView task,
         CompletionProofView completionProof,
         List<FileView> attachments,
-        List<TaskHistoryView> history,
+        List<FulfillmentHistoryView> history,
         List<ReviewView> reviews,
         List<FulfillmentView> fulfillments,
         Long selectedFulfillmentId,

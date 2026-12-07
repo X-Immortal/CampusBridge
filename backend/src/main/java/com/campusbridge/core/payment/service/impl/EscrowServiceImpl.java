@@ -70,8 +70,8 @@ public class EscrowServiceImpl implements EscrowService {
     }
 
     private PaymentOrder frozen(long taskId) {
-        PaymentOrder order = mapper.lockFrozenOrder(taskId);
-        if (order == null) {
+        PaymentOrder order = mapper.lockTaskOrder(taskId);
+        if (order == null || order.getStatus() != PaymentOrder.State.FROZEN) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "任务没有待结算的托管积分");
         }
         return order;

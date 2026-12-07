@@ -5,7 +5,6 @@ import com.campusbridge.core.common.spi.ContentTarget;
 import com.campusbridge.core.payment.service.EscrowService;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.enums.RewardType;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.service.TaskWorkflow;
 import lombok.RequiredArgsConstructor;
@@ -26,15 +25,15 @@ public class TaskContentReviewHandler implements ContentReviewHandler {
 
     @Override
     public void approve(long targetId, long adminId) {
-        decide(targetId, adminId, TaskStatus.OPEN, TaskHistoryEventType.MODERATION_APPROVED, null);
+        decide(targetId, TaskStatus.OPEN);
     }
 
     @Override
     public void reject(long targetId, long adminId, String reason) {
-        decide(targetId, adminId, TaskStatus.REJECTED, TaskHistoryEventType.MODERATION_REJECTED, reason);
+        decide(targetId, TaskStatus.REJECTED);
     }
 
-    private void decide(long id, long admin, TaskStatus next, TaskHistoryEventType event, String reason) {
+    private void decide(long id, TaskStatus next) {
         Task task = workflow.lock(id);
         TaskWorkflow.require(task.getStatus() == TaskStatus.PENDING_REVIEW);
         task.setStatus(next);
@@ -42,6 +41,5 @@ public class TaskContentReviewHandler implements ContentReviewHandler {
         if (next == TaskStatus.REJECTED && task.getRewardType() == RewardType.POINTS) {
             escrow.refund(id);
         }
-        workflow.record(task, null, TaskStatus.PENDING_REVIEW, next, admin, event, reason);
     }
 }

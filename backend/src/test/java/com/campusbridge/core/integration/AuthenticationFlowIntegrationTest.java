@@ -234,12 +234,12 @@ class AuthenticationFlowIntegrationTest {
                 String.valueOf(System.nanoTime()).substring(0, 10), "演示学校", null), image).id();
         verification.review(owner, submission, true, null);
 
-        mvc.perform(post("/api/v1/tasks/drafts").header("Authorization", "Bearer " + login.view().accessToken())
+        mvc.perform(post("/api/v1/task-drafts").header("Authorization", "Bearer " + login.view().accessToken())
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("VERIFICATION_REQUIRED"));
         String access = auth.refresh(login.credential().cookie()).view().accessToken();
         accounts.disable(owner);
-        mvc.perform(post("/api/v1/tasks/drafts").header("Authorization", "Bearer " + access)
+        mvc.perform(post("/api/v1/task-drafts").header("Authorization", "Bearer " + access)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isCreated());
         var renewed = decoder.decode(access);

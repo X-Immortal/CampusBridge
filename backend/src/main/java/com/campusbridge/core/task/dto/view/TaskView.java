@@ -15,7 +15,6 @@ public record TaskView(
         Long requesterId,
         Long providerId,
         Long currentFulfillmentId,
-        Long sourceTaskId,
         String requesterName,
         String providerName,
         TaskCategory category,
@@ -41,7 +40,7 @@ public record TaskView(
             return null;
         }
         return new TaskView(entity.getId(), entity.getRequesterId(), null, entity.getCurrentFulfillmentId(),
-                entity.getSourceTaskId(), null, null, entity.getCategory(), entity.getMatchingMode(),
+                null, null, entity.getCategory(), entity.getMatchingMode(),
                 entity.getTitle(), entity.getDescription(), entity.getCampus(), entity.getLocation(),
                 entity.getDeliveryLocation(), entity.getDeadline(), entity.getRewardType(),
                 entity.getRewardDescription(),
@@ -51,7 +50,7 @@ public record TaskView(
     }
 
     public TaskView withoutPrivateDeliveryDetails() {
-        return new TaskView(id, requesterId, null, currentFulfillmentId, sourceTaskId,
+        return new TaskView(id, requesterId, null, currentFulfillmentId,
                 requesterName, null, category, matchingMode, title, description, campus, location, deliveryLocation,
                 deadline, rewardType, rewardDescription, rewardAmount, completionStandard, requiresProof, null,
                 status, createdAt, updatedAt);

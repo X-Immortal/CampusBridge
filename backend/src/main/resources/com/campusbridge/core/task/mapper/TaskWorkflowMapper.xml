@@ -4,8 +4,10 @@
 
   <select id="due" resultType="long">
     SELECT t.id FROM tasks t LEFT JOIN task_fulfillments f ON f.id=t.current_fulfillment_id
-    WHERE t.id&gt;#{after} AND ((t.status='OPEN' AND t.deadline&lt;=#{now}) OR
-        (t.status='IN_PROGRESS' AND f.status='PENDING_CONFIRMATION' AND f.submitted_at&lt;=#{pendingBefore}))
+    WHERE t.id&gt;#{after} AND ((t.status='OPEN' AND t.deadline&lt;=#{now}
+         AND (t.open_timeout_reminded_at IS NULL OR t.open_timeout_reminded_at&lt;=#{pendingBefore})) OR
+        (t.status='IN_PROGRESS' AND f.status='PENDING_CONFIRMATION' AND f.submitted_at&lt;=#{pendingBefore}
+         AND (f.confirmation_timeout_reminded_at IS NULL OR f.confirmation_timeout_reminded_at&lt;=#{pendingBefore})))
     ORDER BY t.id LIMIT 100
   </select>
 
@@ -18,15 +20,6 @@
     FROM task_applications a LEFT JOIN user_profiles p ON p.user_id=a.applicant_id
     LEFT JOIN user_credits c ON c.user_id=a.applicant_id
     WHERE a.task_id=#{taskId} ORDER BY a.created_at DESC,a.id DESC
-  </select>
-
-  <select id="reminder" resultType="java.time.LocalDateTime">
-    SELECT MAX(created_at) FROM task_histories WHERE task_id=#{taskId} AND event_type=#{event}
-      AND (fulfillment_id=#{fid} OR (#{fid} IS NULL AND fulfillment_id IS NULL))
-      AND id &gt; COALESCE((SELECT MAX(id) FROM task_histories WHERE task_id=#{taskId}
-          AND (fulfillment_id=#{fid} OR (#{fid} IS NULL AND fulfillment_id IS NULL))
-          AND event_type IN ('UPDATED','PROOF_SUBMITTED','CREATED',
-              'MODERATION_APPROVED')),0)
   </select>
 
 </mapper>

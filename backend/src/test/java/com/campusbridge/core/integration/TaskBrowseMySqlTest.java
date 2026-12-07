@@ -66,7 +66,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 active, owner, provider);
         jdbc.update("UPDATE tasks SET current_fulfillment_id=(SELECT id FROM task_fulfillments WHERE task_id=?)"
                 + " WHERE id=?", active, active);
-        task(owner, "draft", "DRAFT", 24);
+        jdbc.update("INSERT INTO task_drafts(requester_id,title) VALUES(?,?)", owner, prefix + "draft");
     }
 
     @Test
@@ -167,7 +167,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get("/api/v1/users/me/tasks")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix)
                         .header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(4));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
         mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix)
                         .header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
@@ -186,9 +186,9 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", second, taskId);
         jdbc.update("INSERT INTO completion_proofs(fulfillment_id,submitter_id,description) VALUES(?,?,?),(?,?,?)",
                 first, former, "first proof", second, provider, "second proof");
-        jdbc.update("INSERT INTO task_histories(task_id,fulfillment_id,event_type,to_status) VALUES "
-                + "(?,NULL,'CREATED','OPEN'),(?,?,'PROVIDER_WITHDRAWN','WITHDRAWN'),(?,?,'PROOF_SUBMITTED',"
-                + "'PENDING_CONFIRMATION')", taskId, taskId, first, taskId, second);
+        jdbc.update("INSERT INTO fulfillment_histories(fulfillment_id,event_type,to_status) VALUES "
+                + "(?,'PROVIDER_WITHDRAWN','WITHDRAWN'),(?,'PROOF_SUBMITTED','PENDING_CONFIRMATION')",
+                first, second);
         jdbc.update("INSERT INTO completion_proofs(fulfillment_id,submitter_id,description,reject_reason,"
                 + "submitted_at,rejected_at) VALUES(?,?,?, ?,NOW() - INTERVAL 2 HOUR,NOW() - INTERVAL 1 HOUR)",
                 first, former, "earlier proof", "please add a photo");
@@ -213,7 +213,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 .andExpect(status().isNotFound());
         mvc.perform(get(path).param("fulfillmentId", Long.toString(first)).header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.fulfillments.length()").value(2))
-                .andExpect(jsonPath("$.data.history.length()").value(2))
+                .andExpect(jsonPath("$.data.history.length()").value(1))
                 .andExpect(jsonPath("$.data.completionProof.description").value("first proof"));
         mvc.perform(get(path).header("Authorization", bearer(user("reader"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.task.routeHint").doesNotExist())
@@ -287,8 +287,9 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     private long task(long author, String label, String state, int hours) {
         String title = prefix + label;
         jdbc.update("INSERT INTO tasks(requester_id,title,status,category,matching_mode,reward_type,"
-                + "deadline,route_hint)"
-                + " VALUES(?,?,?,'TUTORING','APPLICATION','OFFLINE',TIMESTAMPADD(HOUR,?,NOW()),'private')",
+                + "deadline,route_hint,description,campus,location,completion_standard)"
+                + " VALUES(?,?,?,'TUTORING','APPLICATION','OFFLINE',TIMESTAMPADD(HOUR,?,NOW()),"
+                + "'private','Description','Campus','Location','Standard')",
                 author, title, state, hours);
         return jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND title=?", Long.class, author, title);
     }

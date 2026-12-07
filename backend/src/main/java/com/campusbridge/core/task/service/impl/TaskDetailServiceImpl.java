@@ -5,7 +5,7 @@ import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.task.dto.view.CompletionProofView;
 import com.campusbridge.core.task.dto.view.CompletionSubmissionView;
-import com.campusbridge.core.task.dto.view.TaskHistoryView;
+import com.campusbridge.core.task.dto.view.FulfillmentHistoryView;
 import com.campusbridge.core.task.dto.view.FulfillmentView;
 import com.campusbridge.core.task.dto.view.FulfillmentRecordView;
 import com.campusbridge.core.task.dto.view.TaskDetailView;
@@ -13,7 +13,7 @@ import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.mapper.CompletionProofFileMapper;
 import com.campusbridge.core.task.mapper.CompletionProofMapper;
 import com.campusbridge.core.task.service.TaskFulfillmentReadService;
-import com.campusbridge.core.task.mapper.TaskHistoryMapper;
+import com.campusbridge.core.task.mapper.FulfillmentHistoryMapper;
 import com.campusbridge.core.task.service.TaskDetailService;
 import com.campusbridge.core.task.service.TaskService;
 import java.util.List;
@@ -29,7 +29,7 @@ public class TaskDetailServiceImpl implements TaskDetailService {
     private final CompletionProofMapper completionProofMapper;
     private final FileService fileService;
     private final CompletionProofFileMapper completionProofFileMapper;
-    private final TaskHistoryMapper taskHistoryMapper;
+    private final FulfillmentHistoryMapper taskHistoryMapper;
     private final TaskFulfillmentReadService fulfillments;
 
     @Override
@@ -50,7 +50,7 @@ public class TaskDetailServiceImpl implements TaskDetailService {
         if (selected == null && !visible.isEmpty()) {
             selected = visible.get(0).id();
         }
-        var record = readRecord(taskId, selected, task.requesterId().equals(currentUserId));
+        var record = readRecord(taskId, selected);
         var latest = record.submissions().isEmpty() ? null : record.submissions().get(0);
         return new TaskDetailView(task, latest == null ? null : latest.proof(),
                 latest == null ? List.of() : latest.attachments(),
@@ -60,9 +60,9 @@ public class TaskDetailServiceImpl implements TaskDetailService {
     @Override
     @Transactional(readOnly = true)
     public FulfillmentRecordView readFulfillmentRecord(long taskId, long viewer, long fulfillmentId) {
-        var task = taskService.getTaskDetail(taskId, viewer);
+        taskService.getTaskDetail(taskId, viewer);
         requireReadableFulfillment(fulfillmentId, fulfillments.readable(taskId, viewer));
-        return readRecord(taskId, fulfillmentId, task.requesterId().equals(viewer));
+        return readRecord(taskId, fulfillmentId);
     }
 
     private static void requireReadableFulfillment(Long fulfillmentId, List<FulfillmentView> visible) {
@@ -71,7 +71,7 @@ public class TaskDetailServiceImpl implements TaskDetailService {
         }
     }
 
-    private FulfillmentRecordView readRecord(long taskId, Long selected, boolean requester) {
+    private FulfillmentRecordView readRecord(long taskId, Long selected) {
         List<CompletionSubmissionView> submissions = selected == null ? List.of()
                 : completionProofMapper.selectForFulfillment(selected).stream().map(proof -> {
                     var images = completionProofFileMapper.selectFileIds(proof.getId()).stream()
@@ -79,8 +79,8 @@ public class TaskDetailServiceImpl implements TaskDetailService {
                                     + proof.getId() + "/images/" + id)).toList();
                     return new CompletionSubmissionView(CompletionProofView.from(proof), images);
                 }).toList();
-        var history = requester || selected != null ? taskHistoryMapper.selectForDetail(taskId, selected, requester)
-                .stream().map(TaskHistoryView::from).toList() : List.<TaskHistoryView>of();
+        var history = selected != null ? taskHistoryMapper.selectForFulfillment(selected)
+                .stream().map(FulfillmentHistoryView::from).toList() : List.<FulfillmentHistoryView>of();
         return new FulfillmentRecordView(history, submissions);
     }
 }

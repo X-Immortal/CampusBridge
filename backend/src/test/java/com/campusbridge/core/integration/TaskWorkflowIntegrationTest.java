@@ -8,8 +8,6 @@ import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.service.DisputeService;
 import com.campusbridge.core.task.service.TaskApplicationService;
 import com.campusbridge.core.task.service.TaskService;
-import com.campusbridge.core.task.dto.request.ResendTaskRequest;
-import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -29,11 +28,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:task_workflow;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.sql.init.mode=always",
+        "spring.sql.init.schema-locations=classpath:db/demo-schema.sql"
+})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
     @Autowired private MockMvc mvc;
+    @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtTokenIssuer tokens;
     @MockitoBean private TaskApplicationService matching;
     @MockitoBean private TaskService tasks;
@@ -42,6 +46,7 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
 
     @BeforeEach
     void session() {
+        jdbc.update("MERGE INTO users(id,email,password_hash) KEY(id) VALUES(51,'task-owner@example.test','fixture')");
         bearer = "Bearer " + tokens.issueAccessToken(51L, UserRole.USER, true, SESSION);
     }
 
@@ -59,16 +64,37 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void draftAndFormalPublishUseDifferentValidationRules() throws Exception {
-        mvc.perform(post("/api/v1/tasks/drafts").header("Authorization", bearer)
+        mvc.perform(post("/api/v1/task-drafts").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isCreated());
-        mvc.perform(post("/api/v1/tasks/25/publish").header("Authorization", bearer)
+        mvc.perform(post("/api/v1/task-drafts/25/publish").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void cancellationTakesAnOptionalReasonAndResendRequiresAFutureDeadline() throws Exception {
+    void draftsRequireAuthenticationAndVerification() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/task-drafts"))
+                .andExpect(status().isUnauthorized());
+        String unverified = "Bearer " + tokens.issueAccessToken(51L, UserRole.USER, false, SESSION);
+        mvc.perform(post("/api/v1/task-drafts").header("Authorization", unverified)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("VERIFICATION_REQUIRED"));
+    }
+
+    @Test
+    void formalTasksHaveNoEditOrResendMapping() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/tasks/25")
+                        .header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isMethodNotAllowed());
+        mvc.perform(post("/api/v1/tasks/25/resend").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void cancellationTakesAnOptionalReason() throws Exception {
         mvc.perform(post("/api/v1/tasks/25/cancel").header("Authorization", bearer))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
         verify(tasks).cancelTask(51L, 25L, null);
@@ -76,14 +102,6 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"计划取消\"}"))
                 .andExpect(status().isNoContent());
         verify(tasks).cancelTask(51L, 25L, "计划取消");
-        mvc.perform(post("/api/v1/tasks/25/resend").header("Authorization", bearer)
-                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest());
-        LocalDateTime deadline = LocalDateTime.now().plusDays(1).withNano(0);
-        mvc.perform(post("/api/v1/tasks/25/resend").header("Authorization", bearer)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"deadline\":\"" + deadline + "\"}"))
-                .andExpect(status().isOk());
-        verify(tasks).resendTask(51L, 25L, new ResendTaskRequest(deadline));
     }
 
     @Test

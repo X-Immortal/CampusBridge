@@ -18,7 +18,7 @@ import com.campusbridge.core.task.entity.TaskFulfillment;
 import com.campusbridge.core.task.enums.ApplicationStatus;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.enums.RewardType;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.FulfillmentEventType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.mapper.CompletionProofFileMapper;
 import com.campusbridge.core.task.mapper.CompletionProofMapper;
@@ -73,10 +73,11 @@ public class CompletionServiceImpl implements CompletionService {
         }
         row.setStatus(FulfillmentStatus.PENDING_CONFIRMATION);
         row.setSubmittedAt(proof.getSubmittedAt());
+        row.setConfirmationTimeoutRemindedAt(null);
         workflow.save(row, FulfillmentStatus.IN_PROGRESS);
-        workflow.record(task, row.getId(), FulfillmentStatus.IN_PROGRESS, row.getStatus(), user,
-                TaskHistoryEventType.PROOF_SUBMITTED, null);
-        workflow.notify(user, task.getRequesterId(), TaskHistoryEventType.PROOF_SUBMITTED, "完成凭证待确认",
+        workflow.record(row.getId(), FulfillmentStatus.IN_PROGRESS, row.getStatus(), user,
+                FulfillmentEventType.PROOF_SUBMITTED, null);
+        workflow.notify(user, task.getRequesterId(), FulfillmentEventType.PROOF_SUBMITTED, "完成凭证待确认",
                 RelatedType.FULFILLMENT, row.getId());
         return proof;
     }
@@ -95,7 +96,7 @@ public class CompletionServiceImpl implements CompletionService {
         TaskWorkflow.owner(user, task.getRequesterId());
         var row = workflow.current(task);
         TaskWorkflow.require(row.getStatus() == FulfillmentStatus.PENDING_CONFIRMATION);
-        outcome.finish(task, row, FulfillmentStatus.COMPLETED, true, user, TaskHistoryEventType.COMPLETION_CONFIRMED);
+        outcome.finish(task, row, FulfillmentStatus.COMPLETED, true, user, FulfillmentEventType.COMPLETION_CONFIRMED);
     }
 
     @Override
@@ -106,10 +107,11 @@ public class CompletionServiceImpl implements CompletionService {
         TaskWorkflow.require(row.getStatus() == FulfillmentStatus.PENDING_CONFIRMATION);
         TaskWorkflow.require(proofs.rejectLatest(row.getId(), reason) == 1);
         row.setStatus(FulfillmentStatus.IN_PROGRESS);
+        row.setConfirmationTimeoutRemindedAt(null);
         workflow.save(row, FulfillmentStatus.PENDING_CONFIRMATION);
-        workflow.record(task, row.getId(), FulfillmentStatus.PENDING_CONFIRMATION, row.getStatus(), user,
-                TaskHistoryEventType.COMPLETION_REJECTED, reason);
-        workflow.notify(user, row.getProviderId(), TaskHistoryEventType.COMPLETION_REJECTED, "完成凭证被驳回",
+        workflow.record(row.getId(), FulfillmentStatus.PENDING_CONFIRMATION, row.getStatus(), user,
+                FulfillmentEventType.COMPLETION_REJECTED, reason);
+        workflow.notify(user, row.getProviderId(), FulfillmentEventType.COMPLETION_REJECTED, "完成凭证被驳回",
                 RelatedType.FULFILLMENT, row.getId());
     }
 
@@ -139,9 +141,9 @@ public class CompletionServiceImpl implements CompletionService {
             TaskWorkflow.require(applications.updateStatusById(application.getId(), ApplicationStatus.ACCEPTED,
                     ApplicationStatus.WITHDRAWN, now) == 1);
         }
-        workflow.record(task, row.getId(), FulfillmentStatus.IN_PROGRESS, row.getStatus(), user,
-                TaskHistoryEventType.PROVIDER_WITHDRAWN, reason);
-        workflow.notify(user, task.getRequesterId(), TaskHistoryEventType.PROVIDER_WITHDRAWN, "接单者已退出履约",
+        workflow.record(row.getId(), FulfillmentStatus.IN_PROGRESS, row.getStatus(), user,
+                FulfillmentEventType.PROVIDER_WITHDRAWN, reason);
+        workflow.notify(user, task.getRequesterId(), FulfillmentEventType.PROVIDER_WITHDRAWN, "接单者已退出履约",
                 RelatedType.FULFILLMENT, row.getId());
         return TaskView.from(task).withoutPrivateDeliveryDetails();
     }

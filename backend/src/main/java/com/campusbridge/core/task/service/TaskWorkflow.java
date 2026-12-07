@@ -7,7 +7,7 @@ import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskFulfillment;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.FulfillmentEventType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import java.time.LocalDateTime;
 
@@ -22,15 +22,15 @@ public interface TaskWorkflow {
 
     void save(TaskFulfillment fulfillment, FulfillmentStatus expected);
 
-    default void record(Task task, Long fulfillmentId, Enum<?> before, Enum<?> after, Long actor,
-                        TaskHistoryEventType event, String note) {
-        record(task, fulfillmentId, before, after, actor, event, note, LocalDateTime.now());
+    default void record(long fulfillmentId, FulfillmentStatus before, FulfillmentStatus after, Long actor,
+                        FulfillmentEventType event, String note) {
+        record(fulfillmentId, before, after, actor, event, note, LocalDateTime.now());
     }
 
-    void record(Task task, Long fulfillmentId, Enum<?> before, Enum<?> after, Long actor,
-                TaskHistoryEventType event, String note, LocalDateTime now);
+    void record(long fulfillmentId, FulfillmentStatus before, FulfillmentStatus after, Long actor,
+                FulfillmentEventType event, String note, LocalDateTime now);
 
-    default void notify(Long actor, long recipient, TaskHistoryEventType event, String title,
+    default void notify(Long actor, long recipient, FulfillmentEventType event, String title,
                         RelatedType type, long id) {
         notify(actor, recipient, event.notificationType(), title, type, id);
     }

@@ -6,15 +6,16 @@ import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.event.NotificationRequested;
 import com.campusbridge.core.common.spi.RelatedType;
+import com.campusbridge.core.task.entity.FulfillmentHistory;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskFulfillment;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.FulfillmentEventType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
 import com.campusbridge.core.task.mapper.TaskMapper;
 import com.campusbridge.core.task.mapper.TaskApplicationMapper;
-import com.campusbridge.core.task.mapper.TaskHistoryMapper;
+import com.campusbridge.core.task.mapper.FulfillmentHistoryMapper;
 import com.campusbridge.core.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -29,7 +30,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     private final TaskApplicationMapper applications;
     private final AccountReadService accounts;
     private final TaskFulfillmentMapper fulfillments;
-    private final TaskHistoryMapper histories;
+    private final FulfillmentHistoryMapper histories;
     private final ApplicationEventPublisher events;
 
     @Override
@@ -71,10 +72,10 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     }
 
     @Override
-    public void record(Task task, Long fid, Enum<?> before, Enum<?> after, Long actor, TaskHistoryEventType event,
-                       String note, LocalDateTime now) {
-        TaskWorkflow.require(histories.record(task.getId(), fid, before == null ? null : before.name(), after.name(),
-                actor, event, note, now) == 1);
+    public void record(long fulfillmentId, FulfillmentStatus before, FulfillmentStatus after, Long actor,
+                       FulfillmentEventType event, String note, LocalDateTime now) {
+        TaskWorkflow.require(histories.insert(new FulfillmentHistory(null, fulfillmentId, before, after,
+                actor, event, note, now)) == 1);
     }
 
     @Override

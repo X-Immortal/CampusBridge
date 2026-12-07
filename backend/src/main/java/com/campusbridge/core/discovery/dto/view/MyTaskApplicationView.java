@@ -14,7 +14,6 @@ public record MyTaskApplicationView(TaskApplicationView application, AppliedTask
             Long requesterId,
             Long providerId,
             Long currentFulfillmentId,
-            Long sourceTaskId,
             String requesterName,
             String providerName,
             TaskCategory category,
@@ -39,7 +38,7 @@ public record MyTaskApplicationView(TaskApplicationView application, AppliedTask
         public static AppliedTaskView from(TaskListItemView item) {
             var task = item.task();
             return new AppliedTaskView(task.id(), task.requesterId(), task.providerId(), task.currentFulfillmentId(),
-                    task.sourceTaskId(), task.requesterName(), task.providerName(), task.category(),
+                    task.requesterName(), task.providerName(), task.category(),
                     task.matchingMode(),
                     task.title(), task.description(), task.campus(), task.location(), task.deliveryLocation(),
                     task.deadline(), task.rewardType(), task.rewardDescription(), task.rewardAmount(),

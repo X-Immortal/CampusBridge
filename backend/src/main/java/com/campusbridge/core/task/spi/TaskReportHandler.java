@@ -10,7 +10,6 @@ import com.campusbridge.core.common.spi.ReportTargetHandler;
 import com.campusbridge.core.payment.service.EscrowService;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.enums.RewardType;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.mapper.TaskMapper;
 import java.util.LinkedHashMap;
@@ -73,6 +72,5 @@ public class TaskReportHandler implements ReportTargetHandler {
         if (task.getRewardType() == RewardType.POINTS) {
             escrow.refund(targetId);
         }
-        workflow.record(task, null, previous, task.getStatus(), adminId, TaskHistoryEventType.REPORT_TAKEDOWN, reason);
     }
 }

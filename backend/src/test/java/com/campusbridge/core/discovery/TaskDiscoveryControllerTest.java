@@ -42,7 +42,7 @@ class TaskDiscoveryControllerTest {
     void setUp() {
         SecurityContextHolder.clearContext();
         tasks = mock(TaskDiscoveryService.class);
-        var task = new TaskView(1L, 10L, 2L, null, null, null, "Provider", null, null,
+        var task = new TaskView(1L, 10L, 2L, null, null, "Provider", null, null,
                 null, null, null, "Public campus gate", null, null, null, null, null, null, null,
                 "Internal route", TaskStatus.OPEN, null, null);
         var publicItem = new TaskListItemView(task.withoutPrivateDeliveryDetails(), null, null);

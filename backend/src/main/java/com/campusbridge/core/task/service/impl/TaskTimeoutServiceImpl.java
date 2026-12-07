@@ -1,10 +1,11 @@
 package com.campusbridge.core.task.service.impl;
 
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.payment.service.EscrowService;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.enums.RewardType;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.FulfillmentEventType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.mapper.TaskWorkflowMapper;
 import com.campusbridge.core.task.service.FulfillmentOutcome;
@@ -61,20 +62,19 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
     private boolean process(long id, LocalDateTime now) {
         var task = workflow.lock(id);
         if (task.getStatus() == TaskStatus.OPEN && !task.getDeadline().isAfter(now)) {
-            var event = TaskHistoryEventType.OPEN_TIMEOUT_REMINDER;
-            var last = queries.reminder(id, null, event);
+            var last = task.getOpenTimeoutRemindedAt();
             if (last == null) {
-                workflow.record(task, null, TaskStatus.OPEN, TaskStatus.OPEN, null, event, null, now);
-                workflow.notify(null, task.getRequesterId(), event, "任务已到招募截止时间", RelatedType.TASK, id);
+                task.setOpenTimeoutRemindedAt(now);
+                workflow.save(task, TaskStatus.OPEN);
+                workflow.notify(null, task.getRequesterId(), NotificationType.OPEN_TIMEOUT_REMINDER,
+                        "任务已到招募截止时间", RelatedType.TASK, id);
             } else if (!last.plusHours(24).isAfter(now)) {
                 task.setStatus(TaskStatus.CANCELLED);
                 workflow.save(task, TaskStatus.OPEN);
                 if (task.getRewardType() == RewardType.POINTS) {
                     escrow.refund(id);
                 }
-                workflow.record(task, null, TaskStatus.OPEN, task.getStatus(), null,
-                        TaskHistoryEventType.OPEN_TIMEOUT_CANCELLED, null, now);
-                workflow.notify(null, task.getRequesterId(), TaskHistoryEventType.OPEN_TIMEOUT_CANCELLED,
+                workflow.notify(null, task.getRequesterId(), NotificationType.OPEN_TIMEOUT_CANCELLED,
                         "任务招募超时已取消", RelatedType.TASK, id);
             } else {
                 return false;
@@ -89,15 +89,16 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
                 || row.getSubmittedAt().plusHours(24).isAfter(now)) {
             return false;
         }
-        var event = TaskHistoryEventType.CONFIRMATION_TIMEOUT_REMINDER;
-        var last = queries.reminder(id, row.getId(), event);
+        var last = row.getConfirmationTimeoutRemindedAt();
         if (last == null) {
-            workflow.record(task, row.getId(), row.getStatus(), row.getStatus(), null, event, null, now);
-            workflow.notify(null, task.getRequesterId(), event, "完成凭证已等待确认 24 小时",
+            row.setConfirmationTimeoutRemindedAt(now);
+            workflow.save(row, FulfillmentStatus.PENDING_CONFIRMATION);
+            workflow.notify(null, task.getRequesterId(), NotificationType.CONFIRMATION_TIMEOUT_REMINDER,
+                    "完成凭证已等待确认 24 小时",
                     RelatedType.FULFILLMENT, row.getId());
         } else if (!last.plusHours(24).isAfter(now)) {
             outcome.finish(task, row, FulfillmentStatus.COMPLETED, true, null,
-                    TaskHistoryEventType.CONFIRMATION_TIMEOUT_COMPLETED, now);
+                    FulfillmentEventType.CONFIRMATION_TIMEOUT_COMPLETED, now);
         } else {
             return false;
         }

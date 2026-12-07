@@ -14,7 +14,7 @@ import com.campusbridge.core.task.entity.TaskFulfillment;
 import com.campusbridge.core.task.enums.ApplicationStatus;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.enums.MatchingMode;
-import com.campusbridge.core.task.enums.TaskHistoryEventType;
+import com.campusbridge.core.task.enums.FulfillmentEventType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.task.mapper.TaskApplicationMapper;
 import com.campusbridge.core.task.mapper.TaskFulfillmentMapper;
@@ -43,7 +43,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     @VerifiedAccount
     public TaskFulfillment acceptDirect(long user, long id) {
         Task task = recruiting(id, MatchingMode.DIRECT_ACCEPT);
-        return accept(task, user, user, TaskHistoryEventType.DIRECT_ACCEPTED);
+        return accept(task, user, user, FulfillmentEventType.DIRECT_ACCEPTED);
     }
 
     @Override
@@ -83,7 +83,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         TaskApplication row = application(applicationId);
         TaskWorkflow.require(id.equals(row.getTaskId()) && row.getStatus() == ApplicationStatus.PENDING);
         workflow.verified(row.getApplicantId());
-        accept(task, row.getApplicantId(), owner, TaskHistoryEventType.APPLICATION_ACCEPTED);
+        accept(task, row.getApplicantId(), owner, FulfillmentEventType.APPLICATION_ACCEPTED);
         for (var contender : applications.selectByTaskId(id)) {
             if (contender.getStatus() != ApplicationStatus.PENDING) {
                 continue;
@@ -148,7 +148,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         TaskWorkflow.validate(task.getRequesterId() != user, "不能承接自己发布的任务");
     }
 
-    private TaskFulfillment accept(Task task, long provider, long actor, TaskHistoryEventType event) {
+    private TaskFulfillment accept(Task task, long provider, long actor, FulfillmentEventType event) {
         requireOtherParticipant(task, provider);
         TaskFulfillment row = new TaskFulfillment();
         row.setTaskId(task.getId());
@@ -161,7 +161,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         task.setCurrentFulfillmentId(row.getId());
         task.setStatus(TaskStatus.IN_PROGRESS);
         workflow.save(task, TaskStatus.OPEN);
-        workflow.record(task, row.getId(), TaskStatus.OPEN, row.getStatus(), actor, event, null);
+        workflow.record(row.getId(), null, row.getStatus(), actor, event, null);
         workflow.notify(actor, actor == provider ? task.getRequesterId() : provider, event, "任务已确定接单者",
                 RelatedType.FULFILLMENT, row.getId());
         return row;

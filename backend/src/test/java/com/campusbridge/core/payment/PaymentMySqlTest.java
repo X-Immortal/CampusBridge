@@ -133,7 +133,11 @@ class PaymentMySqlTest {
 
     private long task(long payer) {
         return tx.execute(status -> {
-            jdbc.update("INSERT INTO tasks(requester_id) VALUES(?)", payer);
+            jdbc.update("""
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                    completion_standard,title,requester_id)
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE','Deliver','Fixture',?)
+                """, payer);
             return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
         });
     }
