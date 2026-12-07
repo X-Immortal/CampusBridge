@@ -1,0 +1,50 @@
+import { ref, shallowRef } from 'vue'
+import { ElMessage } from 'element-plus'
+
+export function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : '操作失败，请稍后再试'
+}
+
+export function useRequest<T>() {
+  const data = shallowRef<T>()
+  const loading = ref(false)
+  const error = ref('')
+  let sequence = 0
+
+  async function load(request: () => Promise<T>) {
+    const current = ++sequence
+    loading.value = true
+    error.value = ''
+    try {
+      const value = await request()
+      if (current === sequence) data.value = value
+    } catch (cause) {
+      if (current === sequence) error.value = errorMessage(cause)
+    } finally {
+      if (current === sequence) loading.value = false
+    }
+  }
+
+  return { data, loading, error, load }
+}
+
+export function useAction() {
+  const busy = ref(false)
+
+  async function run(action: () => Promise<unknown>, message?: string) {
+    if (busy.value) return false
+    busy.value = true
+    try {
+      await action()
+      if (message) ElMessage.success(message)
+      return true
+    } catch (cause) {
+      ElMessage.error(errorMessage(cause))
+      return false
+    } finally {
+      busy.value = false
+    }
+  }
+
+  return { busy, run }
+}

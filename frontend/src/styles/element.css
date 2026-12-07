@@ -1,0 +1,50 @@
+:root, html.dark {
+  --el-color-primary: var(--color-brand);
+  --el-color-primary-dark-2: var(--color-brand-hover);
+  --el-color-primary-light-3: color-mix(in srgb, var(--color-brand) 70%, white);
+  --el-color-primary-light-5: color-mix(in srgb, var(--color-brand) 50%, white);
+  --el-color-primary-light-7: var(--color-brand-border);
+  --el-color-primary-light-8: var(--color-brand-soft-hover);
+  --el-color-primary-light-9: var(--color-brand-soft);
+  --el-color-success: var(--color-success);
+  --el-color-warning: var(--color-warning);
+  --el-color-danger: var(--color-danger);
+  --el-color-info: var(--color-info);
+  --el-bg-color: var(--color-surface);
+  --el-bg-color-page: var(--color-bg);
+  --el-text-color-primary: var(--color-text);
+  --el-text-color-regular: var(--color-text-secondary);
+  --el-border-color: var(--color-border);
+  --el-border-radius-base: var(--radius-control);
+  --el-border-radius-round: var(--radius-pill);
+}
+.el-card { --el-card-border-radius: var(--radius-card); }
+.el-dialog { --el-dialog-border-radius: var(--radius-modal); }
+.app-header {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.app-header-inner, .app-main {
+  width: min(100%, var(--layout-max));
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 32px);
+}
+.app-header-inner, .nav-links, .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.app-header-inner { min-height: 64px; padding-block: 12px; gap: 24px; }
+.app-main { padding-block: 24px; }
+.brand { font-weight: 700; color: var(--color-brand); }
+.nav-links .router-link-active { color: var(--color-brand); }
+.account-nav { margin-inline-start: auto; }
+.stack { display: grid; gap: 16px; min-width: 0; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.section-title { margin: 0 0 16px; font-size: var(--font-size-xl); }
+.muted { color: var(--color-text-muted); }
+.preserve-lines { white-space: pre-wrap; overflow-wrap: anywhere; }
+.actions .el-button + .el-button { margin-left: 0; }
+.business-thumbnail { width: 120px; height: 90px; border-radius: var(--radius-control); }
+.form-panel { max-width: 680px; }

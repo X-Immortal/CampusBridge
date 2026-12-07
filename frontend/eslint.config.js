@@ -1,24 +1,23 @@
 import js from '@eslint/js'
 import vue from 'eslint-plugin-vue'
 import globals from 'globals'
+import tseslint from 'typescript-eslint'
 
-export default [
-  {
-    ignores: ['dist/**', 'node_modules/**']
-  },
+export default tseslint.config(
+  { ignores: ['dist/**', 'src/api/generated/**'] },
   js.configs.recommended,
+  ...tseslint.configs.recommended.map(config => ({ ...config, files: ['**/*.ts', '**/*.vue'] })),
+  ...vue.configs['flat/essential'],
   {
-    files: ['verification/**/*.mjs'],
-    languageOptions: { globals: globals.node }
+    files: ['**/*.vue'],
+    languageOptions: { parserOptions: { parser: tseslint.parser } }
   },
-  ...vue.configs['flat/recommended'],
   {
-    files: ['**/*.js', '**/*.vue'],
-    languageOptions: {
-      globals: globals.browser
-    },
-    rules: {
-      'vue/multi-word-component-names': 'off'
-    }
+    files: ['src/**/*.{js,ts,vue}'],
+    languageOptions: { globals: globals.browser }
+  },
+  {
+    files: ['verification/**/*.mjs', '*.config.{js,ts}'],
+    languageOptions: { globals: globals.node }
   }
-]
+)
