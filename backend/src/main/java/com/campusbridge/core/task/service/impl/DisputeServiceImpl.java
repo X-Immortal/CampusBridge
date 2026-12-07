@@ -15,7 +15,7 @@ import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.task.dto.view.DisputeView;
 import com.campusbridge.core.task.dto.view.TaskDisputeView;
 import com.campusbridge.core.task.service.FulfillmentOutcome;
-import com.campusbridge.core.task.service.TaskDetailService;
+import com.campusbridge.core.task.service.TaskFulfillmentReadService;
 import com.campusbridge.core.task.service.TaskWorkflow;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskDispute;
@@ -40,7 +40,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class DisputeServiceImpl implements DisputeService {
     private final TaskWorkflow workflow;
     private final TaskDisputeMapper disputes;
-    private final TaskDetailService details;
+    private final TaskFulfillmentReadService details;
     private final FileService files;
     private final CreditLedger credit;
     private final FulfillmentOutcome outcome;
@@ -94,7 +94,7 @@ public class DisputeServiceImpl implements DisputeService {
     @Override
     public DisputeView read(long user, long id) {
         var row = find(id);
-        var detail = details.readFulfillmentRecord(row.getTaskId(), user, row.getFulfillmentId());
+        var detail = details.readRecord(row.getFulfillmentId(), user);
         var images = disputes.files(id).stream().map(f -> new DisputeView.Evidence(f.uploaderId(), f.note(),
                 f.createdAt(), files.view(f.fileId(), "/api/v1/disputes/" + id + "/images/" + f.fileId()))).toList();
         return new DisputeView(TaskDisputeView.from(row), images, detail.history(), detail.submissions());

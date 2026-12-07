@@ -10,6 +10,9 @@ public record TaskDisputeView(Long id, Long taskId, Long fulfillmentId, Long ini
         FulfillmentRole initiatorRole, String reason, DisputeStatus status, DisputeRuling ruling,
         String rulingNote, Long handlerId, LocalDateTime createdAt, LocalDateTime handledAt) {
     public static TaskDisputeView from(TaskDispute row) {
+        if (row == null) {
+            return null;
+        }
         return new TaskDisputeView(row.getId(), row.getTaskId(), row.getFulfillmentId(), row.getInitiatorId(),
                 row.getInitiatorRole(), row.getReason(), row.getStatus(), row.getRuling(), row.getRulingNote(),
                 row.getHandlerId(), row.getCreatedAt(), row.getHandledAt());

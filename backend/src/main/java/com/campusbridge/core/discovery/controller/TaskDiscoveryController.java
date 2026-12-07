@@ -5,7 +5,6 @@ import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.discovery.dto.view.MyTaskApplicationView;
 import com.campusbridge.core.discovery.dto.view.TaskCandidateView;
-import com.campusbridge.core.discovery.dto.view.TaskDiscoveryDetailView;
 import com.campusbridge.core.discovery.dto.view.TaskListItemView;
 import com.campusbridge.core.discovery.service.TaskDiscoveryService;
 import com.campusbridge.core.task.dto.query.MyTaskQuery;
@@ -21,7 +20,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -52,16 +50,15 @@ public class TaskDiscoveryController {
 
     @Tag(name = "任务与履约")
     @GetMapping("/api/v1/tasks/{taskId}")
-    @Operation(summary = "读取任务及有权查看的履约")
+    @Operation(summary = "读取任务详情")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public ApiResponse<TaskDiscoveryDetailView> getTaskDetail(
+    public ApiResponse<TaskListItemView> getTaskDetail(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
-            @RequestParam(required = false) @Positive Long fulfillmentId) {
+            @PathVariable @Positive Long taskId) {
         Long currentUserId = principal == null ? null : principal.getUserId();
-        return ApiResponse.success(tasks.getTaskDetail(taskId, currentUserId, fulfillmentId));
+        return ApiResponse.success(tasks.getTaskDetail(taskId, currentUserId));
     }
 
     @Tag(name = "任务申请")

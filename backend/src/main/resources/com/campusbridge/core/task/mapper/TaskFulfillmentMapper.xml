@@ -14,6 +14,10 @@
     ORDER BY f.id DESC
   </select>
 
+  <select id="selectReadable" resultType="com.campusbridge.core.task.entity.TaskFulfillment">
+    SELECT f.* FROM task_fulfillments f WHERE f.id = #{fulfillmentId} AND <include refid="readableByViewer"/>
+  </select>
+
   <select id="participants" resultType="com.campusbridge.core.task.dto.view.FulfillmentParticipants">
     SELECT f.id, f.requester_id, f.provider_id, f.status
     FROM tasks t JOIN task_fulfillments f ON f.task_id = t.id

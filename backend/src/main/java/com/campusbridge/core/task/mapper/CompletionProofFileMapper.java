@@ -2,7 +2,6 @@ package com.campusbridge.core.task.mapper;
 
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -14,6 +13,8 @@ public interface CompletionProofFileMapper {
             + "VALUES (#{proofId}, #{fileId}, #{sortOrder})")
     int insert(Long proofId, Long fileId, int sortOrder);
 
-    @Select("SELECT file_id FROM completion_proof_files WHERE proof_id = #{proofId} ORDER BY sort_order")
-    List<Long> selectFileIds(Long proofId);
+    List<ProofFile> selectForProofs(List<Long> proofIds);
+
+    record ProofFile(Long proofId, Long fileId) {
+    }
 }

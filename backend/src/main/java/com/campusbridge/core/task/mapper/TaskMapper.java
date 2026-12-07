@@ -42,8 +42,7 @@ public interface TaskMapper extends BaseMapper<Task> {
                 .eq(Task::getRequesterId, userId)
                 .in(Task::getStatus, TaskStatus.OPEN, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED)
                 .orderByDesc(Task::getCreatedAt, Task::getId));
-        return rows.convert(task -> new PublicTaskSummary(task.getId(), task.getTitle(),
-                task.getCategory(), task.getStatus(), task.getRewardType(), task.getDeadline()));
+        return rows.convert(PublicTaskSummary::from);
     }
 
     List<String> selectPreferredCampuses(

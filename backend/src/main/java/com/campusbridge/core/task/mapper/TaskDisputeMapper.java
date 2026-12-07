@@ -14,6 +14,9 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface TaskDisputeMapper extends BaseMapper<TaskDispute> {
+    @Select("SELECT * FROM task_disputes WHERE fulfillment_id=#{fulfillmentId}")
+    TaskDispute selectForFulfillment(long fulfillmentId);
+
     record EvidenceFile(long fileId, long uploaderId, String note, LocalDateTime createdAt) {
     }
 

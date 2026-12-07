@@ -91,15 +91,9 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReviewView> listReviews(long taskId, long viewer) {
-        return reviews.selectByFulfillmentIds(fulfillments.forReviews(taskId, viewer)).stream()
+    public List<ReviewView> listReviews(long taskId, long viewer, Long fulfillmentId) {
+        return reviews.selectByFulfillmentIds(fulfillments.forReviews(taskId, viewer, fulfillmentId)).stream()
                 .map(ReviewView::from).toList();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<ReviewView> forFulfillment(long fulfillmentId) {
-        return reviews.selectByFulfillmentIds(List.of(fulfillmentId)).stream().map(ReviewView::from).toList();
     }
 
     @Override

@@ -169,7 +169,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
             tasks.cancelTask(owner, id, "无需再取");
         }
         assertCancelledApplication(provider, original.getId(), TaskStatus.CANCELLED);
-        assertThatThrownBy(() -> tasks.getTaskDetail(id, provider)).isInstanceOf(BusinessException.class);
+        assertThat(tasks.getTaskDetail(id, provider).routeHint()).isNull();
     }
 
     private void assertCancelledApplication(long applicant, long applicationId, TaskStatus status) {

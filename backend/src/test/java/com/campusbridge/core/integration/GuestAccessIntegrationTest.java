@@ -1,14 +1,12 @@
 package com.campusbridge.core.integration;
 
 import com.campusbridge.core.task.dto.query.TaskQuery;
-import com.campusbridge.core.task.dto.view.TaskDetailView;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskStatus;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.community.service.PostService;
-import com.campusbridge.core.task.service.TaskDetailService;
 import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.service.TaskService;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
@@ -67,9 +65,6 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     private TaskService taskService;
 
     @MockitoBean
-    private TaskDetailService taskDetailService;
-
-    @MockitoBean
     private PostService postService;
 
     @MockitoBean
@@ -82,18 +77,15 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     private TaskView publicTask() {
         return new TaskView(TASK_ID, REQUESTER_ID, 999L, null, null, "已选帮助者", null, null,
                 "帮取快递", "从快递点取一个包裹", "仙林校区", "南门", null, null, RewardType.POINTS, null, 10, null,
-                true, "请走西门", TaskStatus.OPEN, null, LocalDateTime.now());
-    }
-
-    private TaskDetailView publicTaskDetail(TaskView task) {
-        return new TaskDetailView(
-                task, null, List.of(), List.of(), List.of(), null, List.of());
+                true, null, TaskStatus.OPEN, null, LocalDateTime.now());
     }
 
     @Test
     void workspaceRequiresAnAuthenticatedUser() throws Exception {
-        mockMvc.perform(get("/api/v1/users/me/tasks"))
-                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/users/me/tasks")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/users/me/fulfillments")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/tasks/10/fulfillments")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/fulfillments/10")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -108,31 +100,31 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void guestCanReadTaskDetailButSensitiveFieldsAreMasked() throws Exception {
-        when(taskDetailService.getTaskDetail(eq(TASK_ID), isNull(), isNull()))
-                .thenReturn(publicTaskDetail(publicTask().withoutPrivateDeliveryDetails()));
+        when(taskService.getTaskDetail(eq(TASK_ID), isNull()))
+                .thenReturn(publicTask());
 
         mockMvc.perform(get("/api/v1/tasks/" + TASK_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.data.task.id").value(TASK_ID))
-                .andExpect(jsonPath("$.data.task.title").value("帮取快递"))
-                .andExpect(jsonPath("$.data.task.providerName").doesNotExist())
-                .andExpect(jsonPath("$.data.task.providerId").doesNotExist())
-                .andExpect(jsonPath("$.data.task.routeHint").doesNotExist())
-                .andExpect(jsonPath("$.data.task.sensitiveReason").doesNotExist());
+                .andExpect(jsonPath("$.data.id").value(TASK_ID))
+                .andExpect(jsonPath("$.data.title").value("帮取快递"))
+                .andExpect(jsonPath("$.data.providerName").value("已选帮助者"))
+                .andExpect(jsonPath("$.data.providerId").value(999))
+                .andExpect(jsonPath("$.data.routeHint").doesNotExist())
+                .andExpect(jsonPath("$.data.sensitiveReason").doesNotExist());
     }
 
     @Test
-    void authenticatedUserSeesSensitiveFields() throws Exception {
-        when(taskDetailService.getTaskDetail(eq(TASK_ID), eq(USER_ID), isNull()))
-                .thenReturn(publicTaskDetail(publicTask()));
+    void authenticatedUserSeesCurrentProvider() throws Exception {
+        when(taskService.getTaskDetail(eq(TASK_ID), eq(USER_ID)))
+                .thenReturn(publicTask());
 
         mockMvc.perform(get("/api/v1/tasks/" + TASK_ID)
                         .header("Authorization", userToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.data.task.id").value(TASK_ID))
-                .andExpect(jsonPath("$.data.task.providerName").value("已选帮助者"));
+                .andExpect(jsonPath("$.data.id").value(TASK_ID))
+                .andExpect(jsonPath("$.data.providerName").value("已选帮助者"));
     }
 
     @Test

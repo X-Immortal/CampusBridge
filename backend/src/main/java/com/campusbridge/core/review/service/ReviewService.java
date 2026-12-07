@@ -15,9 +15,7 @@ import java.util.Set;
 public interface ReviewService {
     Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request);
 
-    List<ReviewView> listReviews(long taskId, long viewer);
-
-    List<ReviewView> forFulfillment(long fulfillmentId);
+    List<ReviewView> listReviews(long taskId, long viewer, Long fulfillmentId);
 
     PagedResult<PublicReviewView> publicReviews(long userId, int page, int size);
 

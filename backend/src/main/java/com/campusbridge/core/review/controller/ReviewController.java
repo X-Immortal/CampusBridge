@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -54,7 +55,8 @@ public class ReviewController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<List<ReviewView>> listReviews(
             @PathVariable @Positive Long taskId,
+            @RequestParam(required = false) @Positive Long fulfillmentId,
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        return ApiResponse.success(reviewService.listReviews(taskId, principal.getUserId()));
+        return ApiResponse.success(reviewService.listReviews(taskId, principal.getUserId(), fulfillmentId));
     }
 }

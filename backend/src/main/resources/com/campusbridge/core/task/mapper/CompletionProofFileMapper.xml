@@ -10,4 +10,11 @@
         AND <include refid="com.campusbridge.core.task.mapper.TaskFulfillmentMapper.readableByViewer"/>)
   </select>
 
+  <select id="selectForProofs"
+          resultType="com.campusbridge.core.task.mapper.CompletionProofFileMapper$ProofFile">
+    SELECT proof_id, file_id FROM completion_proof_files WHERE proof_id IN
+    <foreach collection="proofIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY proof_id, sort_order, file_id
+  </select>
+
 </mapper>

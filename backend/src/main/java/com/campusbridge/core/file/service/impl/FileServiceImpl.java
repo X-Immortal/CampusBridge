@@ -30,10 +30,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -137,7 +140,23 @@ public class FileServiceImpl implements FileService {
     @Override
     public FileView view(Long fileId, String businessUrl) {
         StoredFile file = metadata(fileId);
-        return new FileView(file.getId(), file.getFileName(), businessUrl, file.getContentType(), file.getSize());
+        return FileView.from(file, businessUrl);
+    }
+
+    @Override
+    public Map<Long, StoredFile> metadataByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        var uniqueIds = Set.copyOf(ids);
+        Map<Long, StoredFile> metadata = new HashMap<>();
+        for (StoredFile file : mapper.selectByIds(uniqueIds)) {
+            metadata.put(file.getId(), file);
+        }
+        if (metadata.size() != uniqueIds.size()) {
+            throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
+        }
+        return metadata;
     }
 
     /** Called only after the owning business has authorized access. */

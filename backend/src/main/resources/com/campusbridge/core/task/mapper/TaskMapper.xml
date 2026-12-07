@@ -62,9 +62,10 @@
     WHERE t.id = #{id} AND (
       t.status IN ('OPEN','IN_PROGRESS','COMPLETED') OR t.requester_id = #{viewer}
       OR (t.status IN ('PENDING_REVIEW','REJECTED') AND #{admin})
-      OR (t.status IN ('CANCELLED','TERMINATED') AND EXISTS
-          (SELECT 1 FROM task_fulfillments past WHERE past.task_id = t.id AND (past.provider_id = #{viewer}
-            OR <include refid="viewerHandlesDispute"><property name="fulfillment" value="past"/></include>)))
+      OR (t.status IN ('CANCELLED','TERMINATED') AND (
+          #{admin} OR EXISTS (SELECT 1 FROM task_applications a WHERE a.task_id = t.id AND a.applicant_id = #{viewer})
+          OR EXISTS (SELECT 1 FROM task_fulfillments past WHERE past.task_id = t.id
+                       AND past.provider_id = #{viewer})))
     )
   </select>
 

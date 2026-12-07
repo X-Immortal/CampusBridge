@@ -198,26 +198,59 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(taskId));
         mvc.perform(get(path).header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.selectedFulfillmentId").value(first))
-                .andExpect(jsonPath("$.data.task.routeHint").doesNotExist())
-                .andExpect(jsonPath("$.data.history.length()").value(1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(taskId))
+                .andExpect(jsonPath("$.data.routeHint").doesNotExist())
+                .andExpect(jsonPath("$.data.fulfillments").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.history").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.submissions").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.completionProof").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.attachments").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.reviews").doesNotHaveJsonPath());
+        mvc.perform(get(path).header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"));
+
+        String firstPath = "/api/v1/fulfillments/" + first;
+        mvc.perform(get(firstPath).header("Authorization", bearer(former)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.fulfillment.id").value(first))
+                .andExpect(jsonPath("$.data.task.id").value(taskId))
+                .andExpect(jsonPath("$.data.routeHint").doesNotExist())
                 .andExpect(jsonPath("$.data.history[0].toStatus").value("WITHDRAWN"))
                 .andExpect(jsonPath("$.data.submissions.length()").value(2))
+                .andExpect(jsonPath("$.data.submissions[0].proof.description").value("first proof"))
                 .andExpect(jsonPath("$.data.submissions[1].proof.rejectReason").value("please add a photo"))
-                .andExpect(jsonPath("$.data.completionProof.description").value("first proof"));
-        mvc.perform(get(path).header("Authorization", bearer(provider)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.selectedFulfillmentId").value(second))
-                .andExpect(jsonPath("$.data.task.routeHint").value("private"))
-                .andExpect(jsonPath("$.data.completionProof.description").value("second proof"));
-        mvc.perform(get(path).param("fulfillmentId", Long.toString(first)).header("Authorization", bearer(provider)))
+                .andExpect(jsonPath("$.data.dispute").isEmpty())
+                .andExpect(jsonPath("$.data.completionProof").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.attachments").doesNotHaveJsonPath());
+        mvc.perform(get(firstPath).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"));
+        mvc.perform(get(firstPath).header("Authorization", bearer(provider))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/fulfillments/" + second).header("Authorization", bearer(former)))
                 .andExpect(status().isNotFound());
-        mvc.perform(get(path).param("fulfillmentId", Long.toString(first)).header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.fulfillments.length()").value(2))
-                .andExpect(jsonPath("$.data.history.length()").value(1))
-                .andExpect(jsonPath("$.data.completionProof.description").value("first proof"));
-        mvc.perform(get(path).header("Authorization", bearer(user("reader"))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.task.routeHint").doesNotExist())
-                .andExpect(jsonPath("$.data.fulfillments").isEmpty());
+        mvc.perform(get("/api/v1/fulfillments/" + second).header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"))
+                .andExpect(jsonPath("$.data.submissions[0].proof.description").value("second proof"));
+
+        String listPath = path + "/fulfillments";
+        mvc.perform(get(listPath).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[*].id").value(
+                        org.hamcrest.Matchers.contains((int) second, (int) first)));
+        mvc.perform(get(listPath).header("Authorization", bearer(former)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(first));
+        mvc.perform(get(listPath).header("Authorization", bearer(user("reader"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+
+        String mine = "/api/v1/users/me/fulfillments";
+        mvc.perform(get(mine).param("role", "PROVIDER").header("Authorization", bearer(former)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].fulfillment.id").value(first))
+                .andExpect(jsonPath("$.data.items[0].task.id").value(taskId))
+                .andExpect(jsonPath("$.data.items[0].task.routeHint").doesNotHaveJsonPath());
+        mvc.perform(get(mine).param("role", "REQUESTER").header("Authorization", bearer(former)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get(mine).param("size", "1").param("page", "2").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items.length()").value(1));
     }
 
     @Test
@@ -242,7 +275,10 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
         long file = files.save(provider, FilePurpose.COMPLETION_PROOF,
                 new MockMultipartFile("files", "proof.png", "image/png", png)).getId();
-        jdbc.update("INSERT INTO completion_proof_files(proof_id,file_id,sort_order) VALUES(?,?,0)", proof, file);
+        long secondFile = files.save(provider, FilePurpose.COMPLETION_PROOF,
+                new MockMultipartFile("files", "second.png", "image/png", png)).getId();
+        jdbc.update("INSERT INTO completion_proof_files(proof_id,file_id,sort_order) VALUES(?,?,0),(?,?,1)",
+                proof, file, proof, secondFile);
         String path = "/api/v1/tasks/" + taskId;
         String image = "/completion/" + proof + "/images/" + file;
         long dispute = jdbc.queryForObject("SELECT id FROM task_disputes WHERE fulfillment_id=?", Long.class, attempt);
@@ -260,15 +296,67 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].rating").value(5));
         }
         mvc.perform(get(path).header("Authorization", bearer(handler)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.task.routeHint").value("private"))
-                .andExpect(jsonPath("$.data.attachments[0].fileUrl").value(path + image))
-                .andExpect(jsonPath("$.data.reviews[0].rating").value(5));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"));
+        String fulfillmentPath = "/api/v1/fulfillments/" + attempt;
+        mvc.perform(get(fulfillmentPath).header("Authorization", bearer(handler)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.dispute.id").value(dispute))
+                .andExpect(jsonPath("$.data.routeHint").value("private"))
+                .andExpect(jsonPath("$.data.submissions[0].attachments[0].fileUrl").value(path + image))
+                .andExpect(jsonPath("$.data.submissions[0].attachments[1].fileUrl")
+                        .value(path + "/completion/" + proof + "/images/" + secondFile));
+        mvc.perform(get("/api/v1/disputes/" + dispute).header("Authorization", bearer(handler)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.submissions[0].attachments.length()").value(2));
+        mvc.perform(get(path + "/fulfillments").header("Authorization", bearer(handler)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(get(fulfillmentPath).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(attempt))
+                        .header("Authorization", bearer(handler)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].rating").value(5));
+        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(attempt))
+                        .header("Authorization", bearer(otherAdmin))).andExpect(status().isForbidden());
+        mvc.perform(get(path + "/reviews").param("fulfillmentId", "0")
+                        .header("Authorization", bearer(owner))).andExpect(status().isBadRequest());
+        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(Long.MAX_VALUE))
+                        .header("Authorization", bearer(owner))).andExpect(status().isNotFound());
         mvc.perform(get(disputeImage).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + image).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + "/reviews").header("Authorization", bearer(otherAdmin)))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         mvc.perform(get("/api/v1/tasks/" + task(owner, "other-task", "OPEN", 24) + image)
                 .header("Authorization", bearer(owner))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void privateTaskStatesHonorPastApplicationsAndFulfillments() throws Exception {
+        long pastApplicant = user("applicant");
+        long former = user("former");
+        long admin = user("admin");
+        long outsider = user("outsider");
+        jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", admin);
+        for (String state : new String[]{"CANCELLED", "TERMINATED"}) {
+            long id = task(owner, state, state, 24);
+            long attempt = fulfillment(id, former, "TERMINATED_PROVIDER_BREACH");
+            jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", attempt, id);
+            jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message,status)"
+                    + " VALUES(?,?,'fixture','WITHDRAWN')", id, pastApplicant);
+            String path = "/api/v1/tasks/" + id;
+            for (long reader : new long[]{pastApplicant, former, admin}) {
+                mvc.perform(get(path).header("Authorization", bearer(reader)))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").doesNotExist());
+            }
+            mvc.perform(get(path)).andExpect(status().isNotFound());
+            mvc.perform(get(path).header("Authorization", bearer(outsider))).andExpect(status().isNotFound());
+            mvc.perform(get("/api/v1/fulfillments/" + attempt).header("Authorization", bearer(former)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").doesNotExist());
+        }
+        for (String state : new String[]{"PENDING_REVIEW", "REJECTED"}) {
+            long id = task(owner, state, state, 24);
+            String path = "/api/v1/tasks/" + id;
+            mvc.perform(get(path).header("Authorization", bearer(owner))).andExpect(status().isOk());
+            mvc.perform(get(path).header("Authorization", bearer(admin))).andExpect(status().isOk());
+            mvc.perform(get(path).header("Authorization", bearer(outsider))).andExpect(status().isNotFound());
+        }
     }
 
     private long fulfillment(long taskId, long worker, String state) {

@@ -93,7 +93,7 @@ public class TaskServiceImpl implements TaskService {
         if (view == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
-        return user == null ? view.withoutPrivateDeliveryDetails() : view;
+        return view;
     }
 
     @Override

@@ -6,7 +6,7 @@ import com.campusbridge.core.task.enums.FulfillmentEventType;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import java.time.LocalDateTime;
 
-@Schema(description = "任务或履约的状态流转记录")
+@Schema(description = "单次履约的状态流转记录")
 public record FulfillmentHistoryView(Long id, Long fulfillmentId,
         FulfillmentStatus fromStatus, FulfillmentStatus toStatus,
         Long operatorId,
