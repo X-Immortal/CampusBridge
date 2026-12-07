@@ -1,0 +1,75 @@
+name: campusbridge-prod
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  redis:
+    image: redis:8.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  backend:
+    image: ${BACKEND_IMAGE:-campusbridge-backend:demo}
+    build: ../../backend
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:18100:8080"
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_URL: jdbc:mysql://shared-mysql:3306/campusbridge?connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true
+      MYSQL_USERNAME: campusbridge
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请填写 MYSQL_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      JWT_SECRET: ${JWT_SECRET:?请填写至少 32 字节的 JWT_SECRET}
+      CAMPUSBRIDGE_SESSION_COOKIE_SECURE: "true"
+      CAMPUSBRIDGE_IDENTITY_SECRET: ${CAMPUSBRIDGE_IDENTITY_SECRET:?请填写与数据库配套的实名密钥}
+      CAMPUSBRIDGE_MAIL_CHANNEL: http
+      CAMPUSBRIDGE_MAIL_API_BASE: ${CAMPUSBRIDGE_MAIL_API_BASE:-}
+      CAMPUSBRIDGE_MAIL_API_KEY: ${CAMPUSBRIDGE_MAIL_API_KEY:-}
+      FILE_STORAGE_ROOT: /app/uploads
+      FORWARD_HEADERS_STRATEGY: framework
+    volumes:
+      - uploads:/app/uploads
+      - ../demo-files:/app/uploads/demo:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - default
+      - database
+    logging: *logging
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-campusbridge-frontend:demo}
+    build: ../../frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18101:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+
+volumes:
+  redis-data:
+  uploads:
+
+networks:
+  database:
+    name: shared-mysql
+    external: true

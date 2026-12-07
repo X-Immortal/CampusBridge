@@ -1,6 +1,6 @@
 # 开发、配置与验证
 
-**版本：** 1.1 · **更新日期：** 2026-12-07
+**版本：** 1.1 · **更新日期：** 2026-12-08
 
 ## 本地运行
 
@@ -27,7 +27,9 @@ cp deploy/demo-files/*.png backend/runtime/uploads/demo/
 (cd deploy/test && docker compose ps)
 ```
 
-默认入口为 `http://localhost:8080`。网关将 `/api/`、通知事件流与 `/ws/chat` 转发到后端，其他路径交给前端。MySQL 和 Redis 的宿主机调试端口分别为 3307 和 6380，仅绑定回环接口。Compose 内部使用 `mysql:3306`、`redis:6379`。部署到远程域名时在入口终止 TLS，以便浏览器发送带 `Secure` 的 Cookie。
+默认入口为 `http://localhost:8080`，测试 Compose 默认关闭 Cookie 的 `Secure` 属性以支持本机 HTTP 联调。网关将 `/api/`、通知事件流与 `/ws/chat` 转发到后端，其他路径交给前端。MySQL 和 Redis 的宿主机调试端口分别为 3307 和 6380，仅绑定回环接口。Compose 内部使用 `mysql:3306`、`redis:6379`。
+
+服务器课程演示使用 [服务器部署说明](../../deploy/prod/README.md) 中的 `deploy/prod` 编排，复用共享 MySQL，由宿主机 Nginx 终止 TLS，Cookie 固定启用 `Secure`。部署目录包含初始化脚本、配置模板和首次证书签发配置。
 
 ### 账号与数据
 
@@ -40,10 +42,10 @@ cp deploy/demo-files/*.png backend/runtime/uploads/demo/
 | 配置 | 用途 |
 | --- | --- |
 | `MYSQL_URL`、`MYSQL_USERNAME`、`MYSQL_PASSWORD` | JDBC 地址、应用账号与密码。默认库为 `campusbridge`，服务按北京时间运行，HikariCP 连接使用 READ COMMITTED |
-| `SPRING_DATA_REDIS_HOST`、`SPRING_DATA_REDIS_PORT` | Redis 主机和端口，默认本机 6379。邮箱验证码、限流、刷新会话与聊天握手票据依赖 Redis。两套 Compose 使用 `noeviction` 策略 |
+| `SPRING_DATA_REDIS_HOST`、`SPRING_DATA_REDIS_PORT` | Redis 主机和端口，默认本机 6379。邮箱验证码、限流、刷新会话与聊天握手票据依赖 Redis。各套 Compose 使用 `noeviction` 策略 |
 | `CAMPUSBRIDGE_SESSION_COOKIE_SECURE` | 控制 `campusbridge.session.cookie-secure`。默认 `true`，为 `CB-REFRESH` 和 `XSRF-TOKEN` 设置 `Secure`。仅本地 HTTP 联调或测试设为 `false`，测试 Compose 从同名环境变量传入后端 |
 | `JWT_SECRET` | 至少 32 字节的签名密钥。访问令牌有效 15 分钟，刷新会话绝对有效期 7 天 |
-| `CAMPUSBRIDGE_IDENTITY_SECRET` | 实名材料加密和学号查重密钥，须持久保存。开发模板和测试 Compose 的固定值仅配套公开演示数据；单独部署使用独立密钥 |
+| `CAMPUSBRIDGE_IDENTITY_SECRET` | 实名材料加密和学号查重密钥，须持久保存。使用仓库虚构演示数据时必须使用配套演示密钥；使用真实材料的独立数据集需使用独立密钥 |
 | `CAMPUSBRIDGE_MAIL_CHANNEL` | `http`（默认）、`smtp` 或 `log`。开发模板及测试 Compose 使用 `log`，从后端日志读取本地验证邮件 |
 | `CAMPUSBRIDGE_MAIL_API_BASE`、`CAMPUSBRIDGE_MAIL_API_KEY` | HTTP 投递服务的根地址与 Bearer 凭据，客户端请求 `POST /mail/send` |
 | `SMTP_HOST`、`SMTP_PORT`、`SMTP_USERNAME`、`SMTP_PASSWORD` | SMTP 主机、SSL 端口（默认 465）、发件账号及授权密码 |
