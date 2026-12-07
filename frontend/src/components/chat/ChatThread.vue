@@ -30,8 +30,8 @@ const threadPanel = ref<HTMLElement>()
 
 const context = computed<Schema<'MessageContext'> | undefined>(() => {
   const { contextType, contextId } = route.query
-  const id = Number(contextId)
-  if ((contextType === 'POST' || contextType === 'TASK') && Number.isSafeInteger(id) && id > 0) return { type: contextType, id }
+  const parsed = Number(contextId)
+  if ((contextType === 'POST' || contextType === 'TASK') && Number.isSafeInteger(parsed) && parsed > 0) return { type: contextType, id: parsed }
   return undefined
 })
 
@@ -114,53 +114,108 @@ void reload()
 
 <template>
   <LoadState :loading="loading" :error="error" :empty="!data" @retry="reload">
-    <el-card v-if="data" shadow="never">
-      <div class="stack">
-        <div class="actions">
-          <router-link v-if="data.peerUserId && router.hasRoute('user-profile')" :to="{ name: 'user-profile', params: { userId: data.peerUserId } }"><strong>{{ data.peerNickname || '同学' }}</strong></router-link>
+    <div v-if="data" class="thread-pane">
+      <header class="thread-header">
+        <div class="thread-header__peer">
+          <router-link
+            v-if="data.peerUserId && router.hasRoute('user-profile')"
+            class="link-title"
+            :to="{ name: 'user-profile', params: { userId: data.peerUserId } }"
+          >
+            {{ data.peerNickname || '同学' }}
+          </router-link>
           <strong v-else>{{ data.peerNickname || '同学' }}</strong>
           <span v-if="!blocked && typingLabel" class="muted">{{ typingLabel }}</span>
-          <el-button link :loading="busy" @click="markRead">标为已读</el-button>
-          <el-button link :loading="busy" @click="toggleBlock">{{ blocked ? '解除拉黑' : '拉黑' }}</el-button>
         </div>
-        <el-alert v-if="syncError" type="warning" :title="syncError" :closable="false">
-          <el-button link @click="catchUp">重试同步</el-button>
-        </el-alert>
-        <div ref="threadPanel" class="chat-history stack">
-          <div v-if="hasOlder || historyError" class="actions">
-            <el-button link type="primary" :loading="historyLoading" @click="older">{{ historyError ? '重试加载' : '加载更早的消息' }}</el-button>
-            <span v-if="historyError" class="muted">{{ historyError }}</span>
-          </div>
-          <el-skeleton v-if="historyLoading && !messages.length" :rows="2" animated />
-          <el-empty v-else-if="!messages.length && !historyError" description="暂无消息" />
-          <ChatMessage
-            v-for="message in messages"
-            :key="message.id"
-            :message="message"
-            :peer="data.peerNickname"
-            :own="message.senderId === session.identity?.id"
-            :read="!!message.id && message.id <= peerReadId"
-          />
+        <div class="actions">
+          <el-button link size="small" :loading="busy" @click="markRead">标为已读</el-button>
+          <el-button link size="small" :loading="busy" @click="toggleBlock">{{ blocked ? '解除拉黑' : '拉黑' }}</el-button>
         </div>
-        <MessageComposer :conversation-id="id" :context="context" :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-context="clearContext" />
+      </header>
+
+      <el-alert v-if="syncError" type="warning" :title="syncError" :closable="false" class="thread-alert">
+        <el-button link @click="catchUp">重试同步</el-button>
+      </el-alert>
+
+      <div ref="threadPanel" class="chat-history stack">
+        <div v-if="hasOlder || historyError" class="thread-older">
+          <el-button link type="primary" :loading="historyLoading" @click="older">
+            {{ historyError ? '重试加载' : '加载更早的消息' }}
+          </el-button>
+          <span v-if="historyError" class="muted">{{ historyError }}</span>
+        </div>
+        <el-skeleton v-if="historyLoading && !messages.length" :rows="2" animated />
+        <el-empty v-else-if="!messages.length && !historyError" description="暂无消息，发一句打个招呼吧" :image-size="60" />
+        <ChatMessage
+          v-for="message in messages"
+          :key="message.id"
+          :message="message"
+          :peer="data.peerNickname"
+          :own="message.senderId === session.identity?.id"
+          :read="!!message.id && message.id <= peerReadId"
+        />
       </div>
-    </el-card>
+
+      <footer class="thread-composer">
+        <MessageComposer :conversation-id="id" :context="context" :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-context="clearContext" />
+      </footer>
+    </div>
   </LoadState>
 </template>
 
 <style scoped>
+.thread-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 460px;
+}
+
+.thread-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.thread-header__peer {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.thread-alert {
+  border-radius: 0;
+  border-inline: none;
+}
+
 .chat-history {
+  flex: 1;
+  min-height: 0;
   align-content: start;
-  max-height: min(58vh, 620px);
-  min-height: 240px;
-  overflow: auto;
-  padding: 14px;
+  overflow-y: auto;
+  padding: 16px;
   background-color: var(--color-bg);
   background-image:
     linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
   background-size: 20px 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+}
+
+.thread-older {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.thread-composer {
+  padding: 12px 16px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
 }
 </style>

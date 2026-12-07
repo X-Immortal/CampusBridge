@@ -48,58 +48,54 @@ async function readAll() {
 </script>
 
 <template>
-  <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
-        <div class="chat-status-line mono">
-          <span
-            class="status-dot"
-            :class="{
-              'status-dot--warn': socket.state === 'connecting',
-              'status-dot--muted': socket.state === 'disconnected'
-            }"
-            aria-hidden="true"
-          />
-          <span>{{ socket.state === 'connected' ? '实时连接已就绪' : socket.state === 'connecting' ? '实时连接中' : '实时连接已断开' }}</span>
-          <el-button v-if="socket.state === 'disconnected'" link type="primary" @click="socket.connect()">重连</el-button>
-        </div>
-        <h1 class="section-title">私聊工作区</h1>
-      </div>
-      <div class="actions">
-        <el-button type="primary" @click="create = true">
-          <MessageSquarePlus :size="15" style="margin-right: 4px" aria-hidden="true" />
-          新建私聊
-        </el-button>
-        <el-button @click="blockDrawer = true">
-          <ShieldBan :size="15" style="margin-right: 4px" aria-hidden="true" />
-          拉黑管理
-        </el-button>
-        <el-button :disabled="!inbox.messages" :loading="busy" @click="readAll">
-          <CheckCheck :size="15" style="margin-right: 4px" aria-hidden="true" />
-          全部标为已读
-        </el-button>
-      </div>
-    </header>
-
-    <div class="chat-columns">
+  <section class="chat-workspace">
+    <div class="chat-frame">
       <aside class="chat-sidebar" aria-label="会话列表">
-        <div class="chat-sidebar__head">
-          <span>所有会话</span>
-          <span v-if="data?.total" class="mono muted">{{ data.total }}</span>
+        <div class="chat-sidebar__top">
+          <div class="chat-sidebar__title">
+            <span>私聊会话</span>
+            <span class="chat-conn mono">
+              <span
+                class="status-dot"
+                :class="{
+                  'status-dot--warn': socket.state === 'connecting',
+                  'status-dot--muted': socket.state === 'disconnected'
+                }"
+                aria-hidden="true"
+              />
+              {{ socket.state === 'connected' ? '在线' : socket.state === 'connecting' ? '连接中' : '已断开' }}
+              <el-button v-if="socket.state === 'disconnected'" link type="primary" size="small" @click="socket.connect()">重连</el-button>
+            </span>
+          </div>
+          <div class="chat-sidebar__tools">
+            <el-button type="primary" size="small" @click="create = true">
+              <MessageSquarePlus :size="14" style="margin-right: 4px" aria-hidden="true" />
+              新建
+            </el-button>
+            <el-button size="small" :disabled="!inbox.messages" :loading="busy" title="全部标为已读" @click="readAll">
+              <CheckCheck :size="14" aria-hidden="true" />
+            </el-button>
+            <el-button size="small" title="拉黑管理" @click="blockDrawer = true">
+              <ShieldBan :size="14" aria-hidden="true" />
+            </el-button>
+          </div>
         </div>
-        <div class="chat-sidebar__list">
+
+        <div class="chat-sidebar__scroll">
           <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="暂无会话" @retry="refresh">
-            <router-link
-              v-for="entry in data?.items"
-              :key="entry.id"
-              class="conversation-link"
-              :class="{ 'conversation-link--selected': entry.id === conversationId }"
-              :to="{ name: 'conversation-detail', params: { conversationId: entry.id } }"
-            >
-              <strong class="conversation-peer">{{ entry.peerNickname || '同学' }}</strong>
-              <span v-if="entry.unreadCount" class="conversation-unread mono">{{ entry.unreadCount }}</span>
-              <span class="muted conversation-preview">{{ entry.lastMessagePreview || '暂无消息' }}</span>
-            </router-link>
+            <div class="conversation-list">
+              <router-link
+                v-for="entry in data?.items"
+                :key="entry.id"
+                class="conversation-link"
+                :class="{ 'conversation-link--selected': entry.id === conversationId }"
+                :to="{ name: 'conversation-detail', params: { conversationId: entry.id } }"
+              >
+                <strong class="conversation-peer">{{ entry.peerNickname || '同学' }}</strong>
+                <span v-if="entry.unreadCount" class="conversation-unread mono">{{ entry.unreadCount }}</span>
+                <span class="muted conversation-preview">{{ entry.lastMessagePreview || '暂无消息' }}</span>
+              </router-link>
+            </div>
             <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
           </LoadState>
         </div>
@@ -113,9 +109,9 @@ async function readAll() {
           :block-revision="blockRevision"
           @changed="synchronize"
         />
-        <el-card v-else class="chat-empty-card">
-          <el-empty description="从左侧选择一个会话开始聊天" :image-size="72" />
-        </el-card>
+        <div v-else class="chat-empty">
+          <el-empty description="从左侧选择一个会话，或点击“新建”发起私聊" :image-size="72" />
+        </div>
       </div>
     </div>
 
@@ -125,44 +121,67 @@ async function readAll() {
 </template>
 
 <style scoped>
-.chat-status-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.chat-columns {
+.chat-frame {
   display: grid;
-  grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
-  align-items: start;
-  gap: 18px;
-}
-
-.chat-sidebar {
-  background: var(--color-surface-subtle);
+  grid-template-columns: 276px minmax(0, 1fr);
+  height: clamp(500px, calc(100vh - 150px), 780px);
+  background: var(--color-surface);
   border: 1.5px solid var(--color-border-ink);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
-.chat-sidebar__head {
+.chat-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-surface-subtle);
+  border-right: 1.5px solid var(--color-border-ink);
+}
+
+.chat-sidebar__top {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--color-shell);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chat-sidebar__title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 14px;
+  gap: 8px;
   font-size: var(--font-size-sm);
   font-weight: 700;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-shell);
 }
 
-.chat-sidebar__list {
+.chat-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.chat-sidebar__tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-sidebar__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.conversation-list {
   display: grid;
   gap: 8px;
-  padding: 10px;
 }
 
 .conversation-link {
@@ -214,17 +233,33 @@ async function readAll() {
 
 .chat-stage {
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.chat-empty-card {
-  min-height: 320px;
+.chat-empty {
+  flex: 1;
   display: grid;
   place-items: center;
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-@media (max-width: 760px) {
-  .chat-columns {
+@media (max-width: 780px) {
+  .chat-frame {
     grid-template-columns: 1fr;
+    height: auto;
+    min-height: 540px;
+  }
+
+  .chat-sidebar {
+    max-height: 240px;
+    border-right: none;
+    border-bottom: 1.5px solid var(--color-border-ink);
   }
 }
 </style>

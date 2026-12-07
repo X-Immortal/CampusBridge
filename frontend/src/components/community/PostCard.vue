@@ -7,49 +7,73 @@ defineProps<{ post: Schema<'PostView'> }>()
 </script>
 
 <template>
-  <el-card shadow="hover" body-class="post-card-body">
-    <div class="post-card">
-      <div class="post-card__main">
-        <div class="actions">
-          <DisplayLabel :value="post.category" :labels="postCategories" />
-          <DisplayLabel :value="post.status" :labels="postStatuses" />
-        </div>
-        <router-link v-if="post.id" class="link-title post-card__title" :to="{ name: 'post-detail', params: { postId: post.id } }">
-          {{ post.title }}
-        </router-link>
-        <strong v-else class="post-card__title">{{ post.title }}</strong>
-        <p class="preserve-lines post-excerpt">{{ post.content }}</p>
+  <article class="post-row">
+    <div class="post-row__top">
+      <div class="actions">
+        <DisplayLabel :value="post.category" :labels="postCategories" />
+        <DisplayLabel v-if="post.status && post.status !== 'PUBLISHED'" :value="post.status" :labels="postStatuses" />
       </div>
-      <div class="post-card__footer muted mono">
-        <span>{{ post.authorName || '同学' }}</span>
-        <span>{{ post.replyCount ?? 0 }} 回复 · {{ post.likeCount ?? 0 }} 赞</span>
-      </div>
+      <span class="mono muted">{{ post.replyCount ?? 0 }} 回复 · {{ post.likeCount ?? 0 }} 赞</span>
+    </div>
+
+    <h2 class="post-row__title">
+      <router-link v-if="post.id" class="link-title stretched-link" :to="{ name: 'post-detail', params: { postId: post.id } }">
+        {{ post.title }}
+      </router-link>
+      <span v-else>{{ post.title }}</span>
+    </h2>
+
+    <p v-if="post.content" class="preserve-lines post-excerpt">{{ post.content }}</p>
+
+    <div class="post-row__foot muted">
+      <span>{{ post.authorName || '同学' }}</span>
+      <span v-if="post.id" class="mono">#{{ post.id }}</span>
+    </div>
+
+    <div v-if="$slots.default" class="post-row__extra">
       <slot />
     </div>
-  </el-card>
+  </article>
 </template>
 
 <style scoped>
-:deep(.post-card-body) {
-  height: 100%;
-}
-
-.post-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  height: 100%;
-}
-
-.post-card__main {
+.post-row {
+  position: relative;
   display: grid;
+  gap: 8px;
+  padding: 15px 18px;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-ink);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.post-row:hover {
+  border-color: var(--color-brand);
+  box-shadow: 3px 3px 0 var(--color-brand);
+  background: var(--color-surface-elevated);
+}
+
+.post-row__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
-.post-card__title {
+.post-row__title {
+  margin: 0;
   font-size: var(--font-size-lg);
   line-height: 1.45;
+}
+
+.stretched-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
 .post-excerpt {
@@ -59,15 +83,21 @@ defineProps<{ post: Schema<'PostView'> }>()
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
-.post-card__footer {
+.post-row__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--color-border-soft);
+}
+
+.post-row__extra {
+  position: relative;
+  z-index: 2;
+  padding-top: 4px;
 }
 </style>

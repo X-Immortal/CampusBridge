@@ -35,56 +35,70 @@ watch([criteria, page], reload, { immediate: true })
   <el-card>
     <TaskFilters :mine="props.mine" @search="search" />
   </el-card>
-  <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" @retry="reload">
-    <div class="card-grid">
-      <el-card v-for="task in data?.items" :key="task.id" shadow="hover" body-class="task-card-body">
-        <div class="task-card">
-          <div class="task-card__top">
-            <div class="actions">
-              <span v-if="task.id" class="mono muted">#{{ task.id }}</span>
-              <DisplayLabel :value="task.category" :labels="taskCategories" />
-              <DisplayLabel v-if="props.mine" :value="task.status" :labels="taskStatuses" />
-              <DisplayLabel :value="task.matchingMode" :labels="matchingModes" />
-            </div>
-            <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
+  <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="当前筛选条件下暂无任务" @retry="reload">
+    <div class="task-grid">
+      <article v-for="task in data?.items" :key="task.id" class="task-tile">
+        <div class="task-tile__top">
+          <div class="actions">
+            <span v-if="task.id" class="mono muted">#{{ task.id }}</span>
+            <DisplayLabel :value="task.category" :labels="taskCategories" />
+            <DisplayLabel v-if="props.mine" :value="task.status" :labels="taskStatuses" />
+            <DisplayLabel :value="task.matchingMode" :labels="matchingModes" />
           </div>
+          <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
+        </div>
 
-          <router-link class="link-title task-card__title" :to="{ name: 'task-detail', params: { taskId: task.id } }">
+        <h2 class="task-tile__title">
+          <router-link class="link-title stretched-link" :to="{ name: 'task-detail', params: { taskId: task.id } }">
             {{ task.title }}
           </router-link>
+        </h2>
 
-          <div class="task-card__footer">
-            <div class="actions muted mono">
-              <span>{{ task.campus }}</span>
-              <span>截止 {{ formatDateTime(task.deadline) }}</span>
-              <el-tag v-if="task.requiresProof" size="small" type="info" effect="plain">建议附图</el-tag>
-            </div>
-            <router-link class="task-card__more" :to="{ name: 'task-detail', params: { taskId: task.id } }">
-              详情
-              <ArrowRight :size="13" aria-hidden="true" />
-            </router-link>
+        <div class="task-tile__footer">
+          <div class="actions muted mono">
+            <span>{{ task.campus }}</span>
+            <span>截止 {{ formatDateTime(task.deadline) }}</span>
+            <el-tag v-if="task.requiresProof" size="small" type="info" effect="plain">建议附图</el-tag>
           </div>
+          <span class="task-tile__more" aria-hidden="true">
+            详情
+            <ArrowRight :size="13" />
+          </span>
         </div>
-      </el-card>
+      </article>
     </div>
   </LoadState>
   <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
 </template>
 
 <style scoped>
-:deep(.task-card-body) {
-  height: 100%;
+.task-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
 }
 
-.task-card {
+.task-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
-  height: 100%;
+  padding: 16px 18px;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-ink);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
 }
 
-.task-card__top {
+.task-tile:hover {
+  border-color: var(--color-brand);
+  box-shadow: 3px 3px 0 var(--color-brand);
+  background: var(--color-surface-elevated);
+}
+
+.task-tile__top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -92,12 +106,20 @@ watch([criteria, page], reload, { immediate: true })
   gap: 8px;
 }
 
-.task-card__title {
+.task-tile__title {
+  margin: 0;
   font-size: var(--font-size-lg);
   line-height: 1.45;
 }
 
-.task-card__footer {
+.stretched-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.task-tile__footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -107,7 +129,7 @@ watch([criteria, page], reload, { immediate: true })
   border-top: 1px solid var(--color-border-soft);
 }
 
-.task-card__more {
+.task-tile__more {
   display: inline-flex;
   align-items: center;
   gap: 3px;
