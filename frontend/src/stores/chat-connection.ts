@@ -3,6 +3,7 @@ import { ref, shallowRef } from 'vue'
 import { createWsTicket } from '@/api/chat'
 import { openChatSocket, parseChatFrame } from '@/api/chat-socket'
 import type { ChatFrame, ChatSignal } from '@/api/chat-socket'
+import { ApiError } from '@/api/http'
 import { useInboxStore } from './inbox'
 import { useSessionStore } from './session'
 
@@ -81,7 +82,11 @@ export const useChatConnection = defineStore('chat-connection', () => {
         }
         scheduleReconnect()
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status && error.status >= 400 && error.status < 500 && error.status !== 429) {
+        state.value = 'disconnected'
+        return
+      }
       scheduleReconnect()
     }
   }

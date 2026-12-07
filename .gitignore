@@ -31,8 +31,13 @@ app/.idea/
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/dist-ssr/
+frontend/coverage/
 frontend/.vite/
 frontend/.npm/
+frontend/.eslintcache
+frontend/*.tsbuildinfo
+frontend/*.local
 
 # Backend
 backend/target/
