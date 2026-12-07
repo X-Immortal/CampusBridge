@@ -1,55 +1,28 @@
-# IDE
+# IDE and editors
 .idea/
 .vscode/
 *.iml
+*.code-workspace
 
 # OS
 .DS_Store
 Thumbs.db
+Desktop.ini
 
-# Logs
-*.log
-logs/
-
-# Local environment
+# Local environment and credentials
 .env
 .env.*
 !.env.example
+*.local
 
-# Contract / Node tooling
-contract/node_modules/
+# Local Docker Compose overrides
+docker-compose.override.yml
+docker-compose.override.yaml
 
-# HarmonyOS app（DevEco 构建产物）
-app/.hvigor/
-app/build/
-app/entry/build/
-app/oh_modules/
-app/entry/oh_modules/
-app/local.properties
-app/.idea/
-
-# Frontend
-frontend/node_modules/
-frontend/dist/
-frontend/dist-ssr/
-frontend/coverage/
-frontend/.vite/
-frontend/.npm/
-frontend/.eslintcache
-frontend/*.tsbuildinfo
-frontend/*.local
-
-# Backend
-backend/target/
-backend/.mvn/
-backend/src/main/resources/application.yml
-
-# Java
-*.class
-
-# Temporary files
+# Logs and temporary files
+*.log
+logs/
 *.tmp
 *.swp
-
-# Local uploaded files
-backend/runtime/
+*.swo
+*~

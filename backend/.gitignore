@@ -1,8 +1,15 @@
-# Build output
+# Maven and Java output
 /target/
+/.mvn/
 *.class
+
+# Test coverage
+/coverage/
 
 # Local Spring Boot configuration
 application-local.properties
 application-local.yml
 application-local.yaml
+
+# Local runtime uploads
+/runtime/
