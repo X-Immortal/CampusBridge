@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { getReportDecision, listMyReports } from '@/api/report'
+import type { Query } from '@/api/types'
+import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import LoadState from '@/components/shared/LoadState.vue'
+import PagePagination from '@/components/shared/PagePagination.vue'
+import { useRequest } from '@/composables/useRequest'
+import { moderationActions, reportSeverities, reportStatuses, reportTargets } from '@/constants/governance'
+import { useRoute, useRouter } from 'vue-router'
+
+const page = ref(1)
+const status = ref<Query<'mine'>['status']>()
+const route = useRoute()
+const router = useRouter()
+const selected = computed(() => Number(route.params.reportId))
+const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listMyReports>>>()
+const decision = useRequest<Awaited<ReturnType<typeof getReportDecision>>>()
+const reload = () => load(() => listMyReports({ status: status.value, page: page.value }))
+const loadDecision = () => decision.load(() => getReportDecision(selected.value))
+watch(page, reload, { immediate: true })
+watch(selected, (id) => { if (id > 0) void loadDecision() }, { immediate: true })
+
+function setStatus() {
+  if (page.value === 1) void reload()
+  else page.value = 1
+}
+</script>
+
+<template>
+  <section class="stack">
+    <h1 class="section-title">我的举报</h1>
+    <div class="actions">
+      <el-select v-model="status" aria-label="举报状态" placeholder="全部状态" clearable style="width: 160px" @change="setStatus">
+        <el-option v-for="(label, value) in reportStatuses" :key="value" :label="label" :value="value" />
+      </el-select>
+    </div>
+    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" @retry="reload">
+      <el-table :data="data?.items ?? []">
+        <el-table-column label="举报对象" min-width="125">
+          <template #default="{ row }">{{ reportTargets[row.targetType as keyof typeof reportTargets] }} #{{ row.targetId }}</template>
+        </el-table-column>
+        <el-table-column prop="reason" label="原因" min-width="150" />
+        <el-table-column prop="description" label="说明" min-width="180" show-overflow-tooltip />
+        <el-table-column label="状态" width="110">
+          <template #default="{ row }"><DisplayLabel :value="row.status" :labels="reportStatuses" /></template>
+        </el-table-column>
+        <el-table-column label="处理结果" width="110">
+          <template #default="{ row }">
+            <router-link v-if="row.id && row.status !== 'PENDING'" :to="{ name: 'report-decision', params: { reportId: row.id } }">查看决定</router-link>
+          </template>
+        </el-table-column>
+      </el-table>
+      <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
+    </LoadState>
+    <el-dialog
+      :model-value="selected > 0"
+      title="举报处理决定"
+      width="min(92vw, 580px)"
+      @update:model-value="open => { if (!open) router.replace({ name: 'reports' }) }"
+    >
+      <LoadState :loading="decision.loading.value" :error="decision.error.value" :empty="!decision.data.value" @retry="loadDecision">
+        <el-descriptions v-if="decision.data.value" :column="1" border>
+          <el-descriptions-item label="处理结果"><DisplayLabel :value="decision.data.value.action" :labels="moderationActions" /></el-descriptions-item>
+          <el-descriptions-item v-if="decision.data.value.severity" label="处分程度"><DisplayLabel :value="decision.data.value.severity" :labels="reportSeverities" /></el-descriptions-item>
+          <el-descriptions-item v-if="decision.data.value.creditDeducted" label="扣减信用">{{ decision.data.value.creditDeducted }}</el-descriptions-item>
+          <el-descriptions-item v-if="decision.data.value.accountDisabled" label="账户状态">已禁用</el-descriptions-item>
+          <el-descriptions-item label="处理说明">{{ decision.data.value.decisionNote || '—' }}</el-descriptions-item>
+        </el-descriptions>
+      </LoadState>
+    </el-dialog>
+  </section>
+</template>

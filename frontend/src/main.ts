@@ -32,14 +32,11 @@ configureSession({
   version: () => session.sessionVersion,
   isCurrent: session.isCurrent,
   renewSession: session.renewSession,
-  expire: () => {
-    session.clear()
-    promptLogin()
-  }
+  expire: session.expire
 })
 
-watch(() => [session.identity?.id, session.ready] as const, ([id, ready]) => {
-  if (ready && !id && router.currentRoute.value.meta.auth) promptLogin()
+watch(() => session.sessionVersion, (version) => {
+  if (version.startsWith('expired:')) promptLogin()
 })
 session.listenForSessionChanges(() => {
   const route = router.currentRoute.value

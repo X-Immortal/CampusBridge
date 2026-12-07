@@ -9,6 +9,7 @@ import { useRequest } from '@/composables/useRequest'
 import { formatDateTime } from '@/composables/presentation'
 import LoadState from '@/components/shared/LoadState.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
 const router = useRouter()
@@ -69,6 +70,7 @@ function itemRoute(item: Schema<'ContentItemView'>) {
           <p class="preserve-lines">{{ item.summary }}</p>
           <div class="actions muted">
             <router-link v-if="item.authorId" :to="{ name: 'user-profile', params: { userId: item.authorId } }">{{ item.authorName }}</router-link>
+            <ChatStartButton v-if="item.itemType && item.sourceId" :peer-id="item.authorId" :context="{ type: item.itemType, id: item.sourceId }" />
             <span v-if="item.createdAt">{{ formatDateTime(item.createdAt) }}</span>
             <span v-if="item.rewardType === 'POINTS'">{{ item.rewardAmount }} 积分</span>
             <span v-else-if="item.rewardType === 'OFFLINE'">{{ item.rewardDescription }}</span>

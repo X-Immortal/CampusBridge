@@ -53,7 +53,7 @@ export const useSessionStore = defineStore('session', () => {
     return data.accessToken
   }
 
-  function announce(action: 'login' | 'logout') {
+  function announce(action: 'login' | 'logout' | 'expired') {
     const nonce = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
     const version = `${action}:${nonce}`
     // Only a revision marker is stored. Credentials remain in memory and the HttpOnly cookie.
@@ -67,6 +67,11 @@ export const useSessionStore = defineStore('session', () => {
     announce('logout')
   }
 
+  function expire() {
+    accessToken.value = null
+    announce('expired')
+  }
+
   function renewSession(expected = sessionVersion.value, sentToken = accessToken.value) {
     if (refreshing?.version === expected) return refreshing.promise
     const promise = withSessionCookie(async () => {
@@ -77,12 +82,12 @@ export const useSessionStore = defineStore('session', () => {
         const data = await auth.refresh()
         requireCurrent(expected)
         if (previousSession && readIdentity(data.accessToken ?? null)?.sid !== previousSession) {
-          clear()
+          expire()
           throw new axios.CanceledError('登录会话已变化')
         }
         return remember(data)
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401 && isCurrent(expected) && accessToken.value) clear()
+        if (error instanceof ApiError && error.status === 401 && isCurrent(expected) && accessToken.value) expire()
         throw error
       }
     }).finally(() => {
@@ -137,6 +142,6 @@ export const useSessionStore = defineStore('session', () => {
 
   return {
     accessToken, ready, identity, isAdmin, sessionVersion, isCurrent,
-    renewSession, restore, login, logout, clear, listenForSessionChanges
+    renewSession, restore, login, logout, clear, expire, listenForSessionChanges
   }
 })

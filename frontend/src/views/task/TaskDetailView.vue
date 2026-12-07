@@ -6,6 +6,8 @@ import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
 import { deadlineInFuture } from '@/composables/task/taskState'
+import ChatStartButton from '@/components/chat/ChatStartButton.vue'
+import ReportButton from '@/components/report/ReportButton.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskSummary from '@/components/task/TaskSummary.vue'
 import TaskMatchingActions from '@/components/task/TaskMatchingActions.vue'
@@ -17,6 +19,8 @@ const session = useSessionStore()
 const id = computed(() => Number(route.params.taskId))
 const { data: task, loading, error, load } = useRequest<Schema<'TaskListItemView'>>()
 const owner = computed(() => !!session.identity && task.value?.requesterId === session.identity.id)
+
+const chatPeer = computed(() => owner.value ? task.value?.providerId : task.value?.requesterId)
 
 function reload() {
   return load(() => getTaskDetail(id.value))
@@ -35,6 +39,10 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
       <template v-if="task">
         <TaskSummary :task="task">
           <TaskMatchingActions :task="task" @updated="reload" />
+          <div class="actions">
+            <ChatStartButton :peer-id="chatPeer" :context="{ type: 'TASK', id }" />
+            <ReportButton v-if="!owner" target-type="TASK" :target-id="id" />
+          </div>
         </TaskSummary>
         <TaskCandidates
           v-if="owner && task.matchingMode === 'APPLICATION'"

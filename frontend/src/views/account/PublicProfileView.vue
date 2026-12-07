@@ -4,6 +4,9 @@ import { getUserHomepage } from '@/api/account'
 import type { Result } from '@/api/types'
 import { creditLevels } from '@/constants/account'
 import { formatPercent } from '@/composables/presentation'
+import ChatStartButton from '@/components/chat/ChatStartButton.vue'
+import ReportButton from '@/components/report/ReportButton.vue'
+import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -11,6 +14,7 @@ import LoadState from '@/components/shared/LoadState.vue'
 import PublicReviewList from '@/components/account/PublicReviewList.vue'
 import PublicTaskList from '@/components/account/PublicTaskList.vue'
 
+const session = useSessionStore()
 const props = defineProps<{ userId: number }>()
 const { data: profile, loading, error, load } = useRequest<Result<'getUserHomepage'>>()
 const reload = () => load(() => getUserHomepage(props.userId))
@@ -27,6 +31,8 @@ watch(() => props.userId, reload, { immediate: true })
           <el-tag v-if="profile.verified" type="success">已实名</el-tag>
           <DisplayLabel :value="profile.creditLevel" :labels="creditLevels" />
           <span v-if="profile.creditScore !== undefined">信用分 {{ profile.creditScore }}</span>
+          <ChatStartButton :peer-id="profile.userId" />
+          <ReportButton v-if="profile.userId !== session.identity?.id" target-type="USER" :target-id="profile.userId" />
         </div>
         <p v-if="profile.campus || profile.college" class="muted">{{ [profile.campus, profile.college].filter(Boolean).join(' · ') }}</p>
         <p v-if="profile.bio" class="preserve-lines">{{ profile.bio }}</p>

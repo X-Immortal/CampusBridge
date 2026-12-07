@@ -1,16 +1,30 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { useInboxStore } from '@/stores/inbox'
+import { useChatConnection } from '@/stores/chat-connection'
+import { useNotificationStore } from '@/stores/notification'
 import { useAction } from '@/composables/useRequest'
 
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 const inbox = useInboxStore()
+const notifications = useNotificationStore()
+const chat = useChatConnection()
+watch(() => session.identity ? session.sessionVersion : undefined, (version, _, onCleanup) => {
+  if (version === undefined) return
+  notifications.connect()
+  chat.connect()
+  onCleanup(() => {
+    notifications.stop()
+    chat.stop()
+  })
+}, { immediate: true })
 const { busy, run } = useAction()
 const publicLinks = [['home', '发现'], ['tasks', '任务大厅'], ['posts', '社区']]
-const memberLinks = [['my-tasks', '工作台'], ['notifications', '通知'], ['conversations', '私聊'], ['account', '账户']]
+const memberLinks = [['my-tasks', '工作台'], ['notifications', '通知'], ['conversations', '私聊'], ['reports', '举报'], ['account', '账户']]
 
 async function logout() {
   if (await run(session.logout, '已退出登录')) await router.push('/')
@@ -44,6 +58,6 @@ async function logout() {
         </nav>
       </div>
     </header>
-    <el-main class="app-main"><router-view /></el-main>
+    <el-main class="app-main"><router-view :key="route.meta.auth ? session.sessionVersion : undefined" /></el-main>
   </el-container>
 </template>
