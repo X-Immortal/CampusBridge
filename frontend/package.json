@@ -16,7 +16,8 @@
     "test:admin": "node verification/admin-workflows.test.mjs",
     "preview": "vite preview",
     "gen:api": "openapi-typescript ../docs/openapi.yaml -o src/api/generated/schema.d.ts",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "check:api": "npm run gen:api -- --check"
   },
   "dependencies": {
     "@lucide/vue": "^1.16.0",

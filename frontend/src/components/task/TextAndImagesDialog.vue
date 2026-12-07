@@ -1,0 +1,57 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import type { FormInstance, FormRules } from 'element-plus'
+import ImagePicker from '@/components/shared/ImagePicker.vue'
+
+const props = defineProps<{
+  title: string
+  label: string
+  limit: number
+  busy?: boolean
+  optionalTextWithImages?: boolean
+}>()
+const emit = defineEmits<{ submit: [text: string, files: File[]] }>()
+const visible = defineModel<boolean>({ required: true })
+const formRef = ref<FormInstance>()
+const form = ref({ text: '' })
+const files = ref<File[]>([])
+const rules = computed<FormRules>(() => ({
+  text: [{
+    required: !(props.optionalTextWithImages && files.value.length),
+    type: 'string',
+    whitespace: true,
+    message: `请填写${props.label}`
+  }]
+}))
+
+watch(visible, value => {
+  if (value) {
+    form.value = { text: '' }
+    files.value = []
+  }
+})
+
+async function submit() {
+  if (await formRef.value?.validate().catch(() => false)) emit('submit', form.value.text.trim(), [...files.value])
+}
+</script>
+
+<template>
+  <el-dialog
+    v-model="visible" :title="title" style="width: min(92vw, 560px)"
+    :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" destroy-on-close
+  >
+    <el-form ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="busy" @submit.prevent="submit">
+      <el-form-item prop="text" :label="label">
+        <el-input v-model="form.text" type="textarea" :rows="4" :maxlength="limit" show-word-limit />
+      </el-form-item>
+      <el-form-item label="图片（最多 9 张）">
+        <ImagePicker v-model="files" :limit="9" />
+      </el-form-item>
+      <div class="actions">
+        <el-button :disabled="busy" @click="visible = false">取消</el-button>
+        <el-button type="primary" native-type="submit" :loading="busy">提交</el-button>
+      </div>
+    </el-form>
+  </el-dialog>
+</template>

@@ -48,3 +48,4 @@
 .actions .el-button + .el-button { margin-left: 0; }
 .business-thumbnail { width: 120px; height: 90px; border-radius: var(--radius-control); }
 .form-panel { max-width: 680px; }
+.person-avatar { width: 48px; height: 48px; border-radius: 50%; }

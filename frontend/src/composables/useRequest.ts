@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { ref, shallowRef } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -19,7 +20,7 @@ export function useRequest<T>() {
       const value = await request()
       if (current === sequence) data.value = value
     } catch (cause) {
-      if (current === sequence) error.value = errorMessage(cause)
+      if (current === sequence && !axios.isCancel(cause)) error.value = errorMessage(cause)
     } finally {
       if (current === sequence) loading.value = false
     }
@@ -39,7 +40,7 @@ export function useAction() {
       if (message) ElMessage.success(message)
       return true
     } catch (cause) {
-      ElMessage.error(errorMessage(cause))
+      if (!axios.isCancel(cause)) ElMessage.error(errorMessage(cause))
       return false
     } finally {
       busy.value = false

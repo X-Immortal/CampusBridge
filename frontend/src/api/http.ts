@@ -7,7 +7,7 @@ declare module 'axios' {
     session?: boolean
     csrf?: boolean
     retried?: boolean
-    sessionId?: string
+    sessionVersion?: string
   }
 }
 
@@ -21,8 +21,9 @@ export const http = axios.create({
 
 type Session = {
   token: () => string | null
-  sessionId: () => string | undefined
-  refresh: () => Promise<string>
+  version: () => string
+  isCurrent: (version: string) => boolean
+  renewSession: (version: string, token: string) => Promise<string>
   expire: () => void
 }
 
@@ -72,32 +73,45 @@ async function csrfToken() {
 }
 
 http.interceptors.request.use(async (config) => {
-  if (config.session !== false) {
-    const token = session?.token()
-    if (token) {
-      config.headers.set('Authorization', `Bearer ${token}`)
-      config.sessionId = session?.sessionId()
-    }
+  if (config.session !== false && session) {
+    config.sessionVersion ??= session.version()
+    if (!session.isCurrent(config.sessionVersion)) throw new axios.CanceledError('登录会话已变化')
+    const token = session.token()
+    if (token) config.headers.set('Authorization', `Bearer ${token}`)
+    else config.headers.delete('Authorization')
   }
   if (config.csrf) config.headers.set('X-XSRF-TOKEN', await csrfToken())
   return config
 })
 
-http.interceptors.response.use(undefined, async (error: unknown) => {
-  if (axios.isAxiosError(error) && error.response?.status === 401 && error.config) {
+http.interceptors.response.use((response) => {
+  const version = response.config.sessionVersion
+  if (version !== undefined && session && !session.isCurrent(version)) {
+    throw new axios.CanceledError('登录会话已变化')
+  }
+  return response
+}, async (error: unknown) => {
+  if (axios.isCancel(error)) throw error
+  if (axios.isAxiosError(error) && error.config) {
     const config = error.config
     const active = session
+    const version = config.sessionVersion
     const sent = config.headers.get('Authorization')
-    if (active && sent && active.token() && active.sessionId() === config.sessionId
-      && config.session !== false && !config.retried && !config.signal?.aborted) {
-      config.retried = true
-      try {
-        if (sent === `Bearer ${active.token()}`) await active.refresh()
-      } catch (cause) {
-        if (sent === `Bearer ${active.token()}`) active.expire()
-        throw cause
+    if (version !== undefined && active && !active.isCurrent(version)) {
+      throw new axios.CanceledError('登录会话已变化')
+    }
+    if (error.response?.status === 401 && active && version !== undefined && typeof sent === 'string') {
+      if (config.retried) active.expire()
+      else if (!config.signal?.aborted) {
+        config.retried = true
+        try {
+          await active.renewSession(version, sent.replace(/^Bearer /, ''))
+        } catch (cause) {
+          if (!axios.isCancel(cause) && active.isCurrent(version)) active.expire()
+          throw cause
+        }
+        return http.request(config)
       }
-      if (active.token() && config.sessionId === active.sessionId()) return http.request(config)
     }
   }
   throw await apiError(error)

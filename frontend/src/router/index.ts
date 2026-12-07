@@ -29,7 +29,8 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
         path: '/',
         component: UserLayout,
         children: [
-          { path: '', name: 'home', component: () => import('@/views/system/HomeEntry.vue') },
+          { path: '', alias: '/discover', name: 'home', component: () => import('@/views/discovery/DiscoveryView.vue') },
+          { path: 'home', redirect: '/workspace' },
           ...accountRoutes, ...taskRoutes, ...communityRoutes, ...notificationRoutes, ...chatRoutes
         ]
       },
