@@ -9,7 +9,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   changes:
@@ -20,6 +21,9 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       config: ${{ steps.filter.outputs.config }}
+      backend_image: ${{ steps.filter.outputs.backend_image }}
+      frontend_image: ${{ steps.filter.outputs.frontend_image }}
+      deployment: ${{ steps.filter.outputs.deployment }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -77,15 +81,36 @@ jobs:
       - uses: actions/checkout@v7
       - name: Validate workflow and test script
         run: |
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          shellcheck backend/test-mysql.sh deploy/prod/init-database.sh
+          # actionlint 1.7.12 尚未识别 GitHub 已支持的 queue 属性。
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 \
+            -ignore '^unexpected key "queue" for "concurrency" section\.'
+          shellcheck backend/test-mysql.sh .github/scripts/deploy.sh
       - name: Validate Compose files
         env:
           MYSQL_ROOT_PASSWORD: ci-example-root-password
           MYSQL_PASSWORD: ci-example-app-password
           JWT_SECRET: ci-example-jwt-secret-at-least-32-bytes
         run: |
-          for environment in dev test prod; do
+          for environment in dev test prod database; do
             docker compose --env-file "deploy/$environment/.env.example" \
               -f "deploy/$environment/docker-compose.yml" config --no-env-resolution --quiet
           done
+
+  deploy:
+    name: Deploy affected services
+    needs: [changes, backend, frontend, config]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.changes.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      (needs.changes.outputs.backend_image == 'true' ||
+       needs.changes.outputs.frontend_image == 'true' ||
+       needs.changes.outputs.deployment == 'true')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      backend: ${{ needs.changes.outputs.backend_image == 'true' }}
+      frontend: ${{ needs.changes.outputs.frontend_image == 'true' }}
+    secrets: inherit
