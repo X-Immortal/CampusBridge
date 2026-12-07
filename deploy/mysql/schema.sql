@@ -124,8 +124,7 @@ CREATE TABLE `payment_orders` (
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_payment_orders_order_no` (`order_no`),
-  UNIQUE KEY uk_payment_orders_unrefunded (biz_type, (CASE WHEN status <> 'REFUNDED' THEN biz_id END)),
-  KEY idx_payment_orders_biz_status (biz_type, biz_id, status),
+  UNIQUE KEY `uk_payment_orders_biz` (`biz_type`, `biz_id`),
   KEY `idx_payment_orders_payer` (`payer_id`, `created_at`),
   KEY `idx_payment_orders_payee` (`payee_id`, `created_at`),
   CONSTRAINT `fk_payment_orders_payer` FOREIGN KEY (`payer_id`) REFERENCES `users` (`id`),
@@ -254,12 +253,11 @@ CREATE TABLE `post_interactions` (
   CONSTRAINT `fk_post_interactions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子点赞与收藏';
 
--- 5. 1 对 1 协作任务、单次履约、内嵌争议与互评
+-- 5. 1 对 1 协作任务、个人草稿箱、单次履约、内嵌争议与互评
 
-CREATE TABLE `tasks` (
+CREATE TABLE `task_drafts` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `requester_id` BIGINT UNSIGNED NOT NULL COMMENT '发布者用户ID',
-  `source_task_id` BIGINT UNSIGNED NULL COMMENT '复制重发时的源任务ID',
+  `requester_id` BIGINT UNSIGNED NOT NULL COMMENT '草稿作者用户ID',
   `category` ENUM('ERRAND','AGENCY','TUTORING') NULL COMMENT '任务品类（跑腿/代办/辅导）',
   `matching_mode` ENUM('DIRECT_ACCEPT','APPLICATION') NULL COMMENT '接单模式（先到先得/申请挑人）',
   `title` VARCHAR(100) NULL,
@@ -273,20 +271,43 @@ CREATE TABLE `tasks` (
   `reward_description` VARCHAR(200) NULL COMMENT '报酬说明（OFFLINE 时必填）',
   `completion_standard` VARCHAR(500) NULL COMMENT '完成标准',
   `requires_proof` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否提示提交凭证图片',
+  `route_hint` VARCHAR(300) NULL COMMENT '路线与交付提示',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_task_drafts_requester_updated` (`requester_id`, `updated_at`, `id`),
+  CONSTRAINT `fk_task_drafts_requester` FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务个人草稿箱';
+
+CREATE TABLE `tasks` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `requester_id` BIGINT UNSIGNED NOT NULL COMMENT '发布者用户ID',
+  `category` ENUM('ERRAND','AGENCY','TUTORING') NOT NULL COMMENT '任务品类（跑腿/代办/辅导）',
+  `matching_mode` ENUM('DIRECT_ACCEPT','APPLICATION') NOT NULL COMMENT '接单模式（先到先得/申请挑人）',
+  `title` VARCHAR(100) NOT NULL,
+  `description` TEXT NOT NULL,
+  `campus` VARCHAR(50) NOT NULL,
+  `location` VARCHAR(120) NOT NULL,
+  `delivery_location` VARCHAR(120) NULL COMMENT '送达地点（跑腿常用）',
+  `deadline` DATETIME NOT NULL COMMENT '招募截止时间',
+  `reward_type` ENUM('FREE','POINTS','OFFLINE') NOT NULL COMMENT '报酬类型',
+  `reward_amount` INT NULL COMMENT 'POINTS 托管积分数量',
+  `reward_description` VARCHAR(200) NULL COMMENT '报酬说明（OFFLINE 时必填）',
+  `completion_standard` VARCHAR(500) NOT NULL COMMENT '完成标准',
+  `requires_proof` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否提示提交凭证图片',
   `route_hint` VARCHAR(300) NULL COMMENT '路线与交付提示（仅履约参与者可见）',
-  `status` ENUM('DRAFT','PENDING_REVIEW','OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED','REJECTED') NOT NULL DEFAULT 'DRAFT' COMMENT '任务宏观招募与终态',
+  `status` ENUM('PENDING_REVIEW','OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED','REJECTED') NOT NULL DEFAULT 'OPEN' COMMENT '任务宏观招募与终态',
   `current_fulfillment_id` BIGINT UNSIGNED NULL COMMENT '当前活跃或最终关联的履约记录ID',
+  `open_timeout_reminded_at` DATETIME NULL COMMENT '招募到期提醒发送时间',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_tasks_requester` (`requester_id`, `created_at`),
-  KEY `idx_tasks_source` (`source_task_id`),
   KEY `idx_tasks_category_status_created` (`category`, `status`, `created_at`),
   KEY `idx_tasks_status_deadline` (`status`, `deadline`),
   KEY `idx_tasks_campus_status_created` (`campus`, `status`, `created_at`),
-  CONSTRAINT `fk_tasks_requester` FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`),
-  CONSTRAINT `fk_tasks_source` FOREIGN KEY (`source_task_id`) REFERENCES `tasks` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='1 对 1 协作任务需求主表';
+  CONSTRAINT `fk_tasks_requester` FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='1 对 1 协作任务需求主表（发布后内容不可变）';
 
 CREATE TABLE `task_applications` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -319,12 +340,14 @@ CREATE TABLE `task_fulfillments` (
   `withdraw_reason` VARCHAR(300) NULL COMMENT '接单者退出原因',
   `accepted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '接单时间（用于5分钟冷静期计算）',
   `submitted_at` DATETIME NULL COMMENT '最近一次提交完成凭证时间',
+  `confirmation_timeout_reminded_at` DATETIME NULL COMMENT '待确认超时提醒发送时间（驳回重交或进入争议后清空）',
   `completed_at` DATETIME NULL COMMENT '履约完成或裁决完成时间',
   `closed_at` DATETIME NULL COMMENT '履约退出或违约终止时间',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_task_fulfillments_active_task` (`active_task_id`),
   KEY `idx_task_fulfillments_task_id` (`task_id`, `id`),
+  KEY `idx_task_fulfillments_requester_status` (`requester_id`, `status`, `accepted_at`),
   KEY `idx_task_fulfillments_provider_status` (`provider_id`, `status`, `accepted_at`),
   KEY `idx_task_fulfillments_status_submitted` (`status`, `submitted_at`),
   CONSTRAINT `fk_task_fulfillments_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
@@ -393,24 +416,20 @@ CREATE TABLE `task_dispute_files` (
   CONSTRAINT `fk_task_dispute_files_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='争议双方补充举证截图';
 
-CREATE TABLE `task_histories` (
+CREATE TABLE `fulfillment_histories` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `task_id` BIGINT UNSIGNED NOT NULL,
-  `fulfillment_id` BIGINT UNSIGNED NULL COMMENT '履约阶段事件所属单次履约ID',
+  `fulfillment_id` BIGINT UNSIGNED NOT NULL COMMENT '所属单次履约ID',
   `operator_id` BIGINT UNSIGNED NULL,
-  `event_type` ENUM('DRAFT_SAVED','CREATED','UPDATED','REPOSTED_FROM','SUBMITTED_FOR_REVIEW','MODERATION_APPROVED','MODERATION_REJECTED','WITHDRAWN_FROM_REVIEW','DIRECT_ACCEPTED','APPLICATION_ACCEPTED','PROOF_SUBMITTED','COMPLETION_REJECTED','COMPLETION_CONFIRMED','PROVIDER_WITHDRAWN','TASK_CANCELLED','DISPUTE_OPENED','DISPUTE_EVIDENCE_ADDED','DISPUTE_RESOLVED','REPORT_TAKEDOWN','OPEN_TIMEOUT_REMINDER','OPEN_TIMEOUT_CANCELLED','CONFIRMATION_TIMEOUT_REMINDER','CONFIRMATION_TIMEOUT_COMPLETED') NOT NULL COMMENT '任务与履约流转事件类型',
-  `from_status` VARCHAR(40) NULL,
-  `to_status` VARCHAR(40) NOT NULL,
+  `event_type` ENUM('DIRECT_ACCEPTED','APPLICATION_ACCEPTED','PROOF_SUBMITTED','COMPLETION_REJECTED','COMPLETION_CONFIRMED','CONFIRMATION_TIMEOUT_COMPLETED','PROVIDER_WITHDRAWN','DISPUTE_OPENED','DISPUTE_EVIDENCE_ADDED','DISPUTE_RESOLVED') NOT NULL COMMENT '单次履约流转事件类型',
+  `from_status` ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED','WITHDRAWN','TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH') NULL COMMENT '变更前履约状态',
+  `to_status` ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED','WITHDRAWN','TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH') NOT NULL COMMENT '变更后履约状态',
   `note` VARCHAR(500) NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_task_histories_task_created` (`task_id`, `created_at`, `id`),
-  KEY `idx_task_histories_fulfillment` (`fulfillment_id`, `created_at`, `id`),
-  KEY `idx_task_histories_event` (`task_id`, `event_type`, `created_at`),
-  CONSTRAINT `fk_task_histories_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
-  CONSTRAINT `fk_task_histories_fulfillment` FOREIGN KEY (`fulfillment_id`) REFERENCES `task_fulfillments` (`id`),
-  CONSTRAINT `fk_task_histories_operator` FOREIGN KEY (`operator_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务与履约流转历史';
+  KEY `idx_fulfillment_histories_fulfillment_created` (`fulfillment_id`, `created_at`, `id`),
+  CONSTRAINT `fk_fulfillment_histories_fulfillment` FOREIGN KEY (`fulfillment_id`) REFERENCES `task_fulfillments` (`id`),
+  CONSTRAINT `fk_fulfillment_histories_operator` FOREIGN KEY (`operator_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='单次履约流转历史';
 
 CREATE TABLE `reviews` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

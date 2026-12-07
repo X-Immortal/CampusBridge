@@ -1,10 +1,10 @@
 # CampusBridge 1.0 架构图册
 
-**版本：** 2.3 · **更新日期：** 2026-12-05
+**版本：** 2.4 · **更新日期：** 2026-12-07
 
 ## 核心数据总 ER 图
 
-从任务沿两条线读：积分托管单随任务保留，交付凭证、争议和互评随**当次履约**留存。接单者退出后，同一任务可以有下一次履约，同一时刻至多有一次正在执行、待确认或处于争议中的履约。
+从任务沿三条线读：未发布草稿独立存放在草稿箱；正式任务发布后不可变，积分托管单随正式任务保留；交付凭证、履约历史、争议和互评随**当次履约**留存。接单者退出后，同一任务可以有下一次履约，同一时刻至多有一次正在执行、待确认或处于争议中的履约。
 
 绿色为任务域，蓝色为社区域，黄色为治理域，其余实体属于通用底座。连线表示业务关系。签到和流水按用户归入账户；送审、举报等按目标类型和编号关联，图中以帖子为例。字段、索引和外键见[数据库结构](../../deploy/mysql/schema.sql)。
 
@@ -28,10 +28,11 @@ erDiagram
     payment_orders["托管单"]
     user_credits["信用档案"]
     credit_records["信用流水"]
-    tasks["任务"]
+    task_drafts["任务草稿"]
+    tasks["正式任务"]
     task_applications["接单申请"]
     task_fulfillments["单次履约"]
-    task_histories["任务历史"]
+    fulfillment_histories["履约历史"]
     completion_proofs["完成凭证"]
     task_disputes["履约争议"]
     reviews["履约互评"]
@@ -60,12 +61,12 @@ erDiagram
     users ||--|| user_credits : 拥有
     user_credits ||--o{ credit_records : 记账
 
+    users ||--o{ task_drafts : 暂存
     users ||--o{ tasks : 发布
     tasks ||--o| payment_orders : 托管积分
     tasks ||--o{ task_applications : 招募
     tasks ||--o{ task_fulfillments : 历次接单
-    tasks ||--o{ task_histories : 记录
-    task_fulfillments o|--o{ task_histories : 履约事件
+    task_fulfillments ||--o{ fulfillment_histories : 履约事件
     task_fulfillments ||--o{ completion_proofs : 提交
     task_fulfillments ||--o| task_disputes : 发起
     task_fulfillments ||--o{ reviews : 评价
@@ -95,7 +96,7 @@ erDiagram
     classDef task fill:#e5f2ed,stroke:#54836d,color:#173f30
     classDef governance fill:#fbefd8,stroke:#99762d,color:#493713
     classDef community fill:#e5eff9,stroke:#577c9d,color:#203d56
-    class tasks,task_applications,task_fulfillments,completion_proofs,completion_proof_files,task_disputes,task_dispute_files,task_histories task
+    class task_drafts,tasks,task_applications,task_fulfillments,completion_proofs,completion_proof_files,task_disputes,task_dispute_files,fulfillment_histories task
     class content_review_tickets,reports,moderation_decisions governance
     class posts,replies,post_files,post_interactions community
 ```

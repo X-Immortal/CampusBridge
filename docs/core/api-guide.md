@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.1 · **更新日期：** 2026-12-07
+**版本：** 1.2 · **更新日期：** 2026-12-07
 
 下文的 HTTP 路径均以 `/api/v1` 为前缀。请求字段、查询参数、响应类型及全部管理入口见 [OpenAPI](../openapi.yaml)。任务与履约的状态图、争议裁决表见 [SRS 第 6 节](srs.md)。
 
@@ -40,30 +40,30 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ## 任务、积分与履约
 
-`GET /tasks` 和综合内容流 `GET /content` 的任务结果只含截止时间尚未到达的 `OPEN` 任务。使用 `GET /users/me/tasks` 查看本人发布和参与的任务。公开主页的发单记录还包括执行中和已完成的任务。内容流使用 `keyword`、`itemTypes`、`sortBy`、`page` 和 `size` 查询。积分账户、每日签到和积分流水分别使用 `GET /points`、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
+`GET /tasks` 和综合内容流 `GET /content` 的任务结果只含截止时间尚未到达的 `OPEN` 任务。使用 `GET /users/me/tasks` 查看本人发布和参与的正式任务，使用 `GET /users/me/fulfillments` 查看本人参与的单次履约列表，个人草稿箱独立使用 `/task-drafts`。公开主页的发单记录还包括执行中和已完成的任务。内容流使用 `keyword`、`itemTypes`、`sortBy`、`page` 和 `size` 查询。积分账户、每日签到和积分流水分别使用 `GET /points`、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
 
 | 操作 | 请求与结果 |
 | --- | --- |
-| 发布、保存草稿 | `POST /tasks` 完整提交；`POST /tasks/drafts` 可暂存不完整字段，用 `PUT /tasks/{id}/draft` 继续编辑，`POST /tasks/{id}/publish` 正式提交 |
+| 个人草稿箱 | `GET /task-drafts`、`GET /task-drafts/{draftId}`、`POST /task-drafts`、`PUT /task-drafts/{draftId}`、`DELETE /task-drafts/{draftId}` 维护本人可空草稿；`POST /task-drafts/{draftId}/publish` 提交完整 `CreateTaskRequest`，一步校验、创建正式任务并删除草稿，返回 `TaskView` |
+| 发布正式任务 | `POST /tasks` 完整提交并返回 `TaskView`。正式任务发布后内容不可修改，需调整需求时取消原任务并重新发布新任务 |
 | 品类与报酬 | `ERRAND` 默认 `DIRECT_ACCEPT`，`AGENCY`、`TUTORING` 默认 `APPLICATION`；发布人可选模式。`POINTS` 填正整数金额，`OFFLINE` 填报酬说明，`FREE` 表示无偿 |
-| 文本检查与冻结 | 合规则公开，疑似违规则进入 `PENDING_REVIEW` 并生成工单。两种结果均冻结积分报酬。编辑 `OPEN` 的 `PUT /tasks/{id}` 可重新送审，原托管单继续生效。编辑沿用原品类、接单模式、报酬类型和金额。编辑线下任务须提供报酬说明。拒审或待审撤回会退款。改正 `REJECTED` 任务后仍使用 `PUT /tasks/{id}`，任务编号沿用，积分报酬重新冻结 |
+| 文本检查与冻结 | 合规则公开，疑似违规则进入 `PENDING_REVIEW` 并生成工单。两种结果均冻结积分报酬。每条积分任务至多一笔托管支付单，拒审（`REJECTED` 终态）或待审撤回会退款 |
 | 确定接单人 | 直接接单调用 `POST /tasks/{id}/accept`。申请模式由申请人 `POST /tasks/{id}/applications`，发布人 `POST /tasks/{id}/applications/{applicationId}/accept` 选人。成功即创建一次履约，任务与当前履约进入 `IN_PROGRESS` |
 | 交付与验收 | 接单人 `POST /tasks/{id}/completion` 提交图文凭证。发布人调用 `/completion/confirm` 结算，或 `/completion/reject` 附原因退回，接单人可重新提交 |
 | 退出或取消 | 接单人用 `POST /tasks/{id}/provider-withdrawal` 附原因退出。超过五分钟扣 6 信用分；仍在招募期则继续招募、托管续冻，已到期则取消退款。发布人用 `POST /tasks/{id}/cancel` 取消待审或招募中任务，可在 JSON 请求体中提供 `reason` |
-| 复制重发 | 在已取消、已完成或已终止任务上调用 `POST /tasks/{id}/resend`，JSON 请求体须提供新的未来 `deadline`。新任务保留来源编号并重新执行发布校验与托管 |
-| 查询历史 | `GET /tasks/{id}?fulfillmentId=…` 选择本人有权读取的某一次履约。前任接单人可读自己那次的交付、驳回与历史。私有交付提示 `routeHint` 的权限单独判定 |
+| 任务与履约查询 | `GET /tasks/{id}` 仅返回任务本体（含发布者/当前接单者公开信息、评价画像及按权限投影的 `routeHint`）。`GET /tasks/{id}/fulfillments` 返回当前用户在该任务下有权查看的履约列表，`GET /users/me/fulfillments` 返回本人参与的履约列表，`GET /fulfillments/{fulfillmentId}` 按单次履约参与关系返回履约本体、关联任务摘要、按履约状态控制的 `routeHint`、凭证列表 `submissions`、履约历史 `history` 及关联争议摘要 |
 
-`GET /task-applications/mine` 返回本人申请与任务公开摘要。招募取消、超时取消、审核驳回或举报下架时，待处理申请转为 `CANCELLED` 并获得 `handledAt`。任务重开后，可通过原申请入口重新提交并复用申请编号。摘要包含任务当前状态。
+`GET /task-applications/mine` 返回本人申请与任务公开摘要。招募取消、超时取消或举报下架时，待处理申请转为 `CANCELLED` 并获得 `handledAt`。任务重开后，可通过原申请入口重新提交并复用申请编号。摘要包含任务当前状态。
 
 双方在执行或待确认时可调用 `POST /tasks/{taskId}/disputes` 发起争议。文字补证使用 `POST /disputes/{id}/evidence` 并填写 `note`，图片补证使用 `POST /disputes/{id}/evidence/images` 并上传 1～9 个 `files`，可附 `note`。管理员从 `GET /admin/disputes` 认领争议后读取材料，向 `POST /admin/disputes/{id}/ruling` 提交结论和说明。支持接单者或认定发布者违约且已履约时结算，并开放互评；接单者违约或发布者违约且未履约时退款并终止。争议中的履约暂停自动确认。补证记录为 `DISPUTE_EVIDENCE_ADDED`，裁决通知的 `relatedType` 为 `DISPUTE`，`relatedId` 为争议单编号。
 
-互评通过 `POST /tasks/{id}/reviews` 提交，提交 `rating`、可选 `fulfillmentId` 与 `comment`。系统从履约关系确定被评价方，每方在同一次完成的履约上限评一次。1～2 星须填原因。公开摘要中按发布者和接单者分别统计完成次数与收到评价的好评率，4～5 星计好评，好评率取 0～1。
+互评通过 `POST /tasks/{id}/reviews` 提交，提交 `rating`、可选 `fulfillmentId` 与 `comment`。查询任务履约评价使用 `GET /tasks/{id}/reviews`（支持可选 `fulfillmentId` 按单次履约筛选）。系统从履约关系确定被评价方，每方在同一次完成的履约上限评一次。1～2 星须填原因。公开摘要中按发布者和接单者分别统计完成次数与收到评价的好评率，4～5 星计好评，好评率取 0～1。
 
 ## 社区、审核与举报
 
 帖子支持 JSON 或图文 multipart 发布。编辑使用 `PUT /posts/{id}`，完整提交标题与正文。关闭和重新开放分别使用 `POST /posts/{id}/close` 和 `POST /posts/{id}/reopen`。帖子与任务采用直接拦截、送审、通过三种结果；回复、昵称、简介和评价评语即时检查。回复和采纳均使用帖子下的对应业务入口，待审、隐藏与删除内容按身份限制访问。
 
-`GET /posts/{id}/replies` 使用 `page` 和 `size` 按时间和编号升序读取已发布回复，访问规则与帖子详情一致。`GET /posts/{id}` 仍包含前 50 条回复，并以 `acceptedReply` 单独返回被采纳回复。
+普通端与管理端对帖子详情与回复列表保持对称拆分：`GET /posts/{id}` 与 `GET /admin/posts/{id}` 仅返回帖子本体、附件、点赞收藏态及 `acceptedReply`（不含回复列表）；已发布回复统一通过 `GET /posts/{id}/replies` 与 `GET /admin/posts/{id}/replies` 使用 `page` 和 `size` 按时间和编号升序分页读取，其中管理端入口允许查阅已删除帖子的留档内容与回复。
 
 | 业务 | 调用 |
 | --- | --- |
