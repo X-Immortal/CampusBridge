@@ -29,7 +29,7 @@ cp deploy/demo-files/*.png backend/runtime/uploads/demo/
 
 默认入口为 `http://localhost:8080`，测试 Compose 默认关闭 Cookie 的 `Secure` 属性以支持本机 HTTP 联调。网关将 `/api/`、通知事件流与 `/ws/chat` 转发到后端，其他路径交给前端。MySQL 和 Redis 的宿主机调试端口分别为 3307 和 6380，仅绑定回环接口。Compose 内部使用 `mysql:3306`、`redis:6379`。
 
-服务器课程演示使用 [服务器部署说明](../../deploy/prod/README.md) 中的 `deploy/prod` 编排，复用共享 MySQL，由宿主机 Nginx 终止 TLS，Cookie 固定启用 `Secure`。部署目录包含初始化脚本、配置模板和首次证书签发配置。
+服务器课程演示使用 [服务器部署说明](../../deploy/prod/README.md) 中的两套独立编排：`deploy/database` 管理 MySQL 及数据卷，`deploy/prod` 管理前后端和 Redis。后端通过独立数据库网络连接 MySQL，宿主机 Nginx 终止 TLS，Cookie 固定启用 `Secure`。CD 只更新应用，数据库单独管理。
 
 ### 账号与数据
 
