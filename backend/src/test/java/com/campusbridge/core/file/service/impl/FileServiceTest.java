@@ -4,6 +4,7 @@ import com.campusbridge.core.file.mapper.FileMapper;
 
 import com.campusbridge.core.file.enums.FilePurpose;
 
+import com.campusbridge.core.file.dto.view.FileView;
 import com.campusbridge.core.file.entity.StoredFile;
 
 
@@ -20,6 +21,8 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -61,7 +64,9 @@ class FileServiceTest {
         assertEquals("no-store", response.getHeaders().getCacheControl());
         assertEquals("image/png", response.getHeaders().getContentType().toString());
         assertTrue(response.getBody().contentLength() > 0);
-        assertEquals("/posts/1/images/1", restarted.view(saved.getId(), "/posts/1/images/1").fileUrl());
+        when(mapper.selectByIds(Set.of(saved.getId()))).thenReturn(List.of(saved));
+        StoredFile loaded = restarted.metadataByIds(List.of(saved.getId())).get(saved.getId());
+        assertEquals("/posts/1/images/1", FileView.from(loaded, "/posts/1/images/1").fileUrl());
         assertEquals(1, fileCount());
     }
 

@@ -3,7 +3,6 @@ package com.campusbridge.core.file.service.impl;
 import com.campusbridge.core.file.service.FileService;
 
 import com.campusbridge.core.file.entity.StoredFile;
-import com.campusbridge.core.file.dto.view.FileView;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.dto.view.FileContent;
 import com.campusbridge.core.file.mapper.FileMapper;
@@ -135,12 +134,6 @@ public class FileServiceImpl implements FileService {
                 throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
             }
         }
-    }
-
-    @Override
-    public FileView view(Long fileId, String businessUrl) {
-        StoredFile file = metadata(fileId);
-        return FileView.from(file, businessUrl);
     }
 
     @Override
