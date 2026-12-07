@@ -157,20 +157,17 @@ class RequestValidationIntegrationTest {
     }
 
     @Test
-    void cancellationReasonUsesRequestBodyValidation() throws Exception {
-        mvc.perform(post("/api/v1/tasks/1/cancel").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("reason", "x".repeat(301)))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[*].field", hasItem("reason")));
+    void cancellationRejectsNonPositiveTaskId() throws Exception {
+        mvc.perform(post("/api/v1/tasks/0/cancel"))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(tasks);
     }
 
     @Test
-    void cancellationAllowsOmittedReasonForServiceToCheckTaskState() throws Exception {
+    void cancellationWithoutRequestBodyReachesService() throws Exception {
         mvc.perform(post("/api/v1/tasks/1/cancel"))
                 .andExpect(status().isNoContent());
-        verify(tasks).cancelTask(7L, 1L, null);
+        verify(tasks).cancelTask(7L, 1L);
     }
 
     @ParameterizedTest

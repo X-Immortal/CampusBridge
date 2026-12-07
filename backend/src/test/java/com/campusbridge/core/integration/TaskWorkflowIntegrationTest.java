@@ -94,14 +94,11 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void cancellationTakesAnOptionalReason() throws Exception {
+    void authenticatedCancellationReturnsNoContent() throws Exception {
+        mvc.perform(post("/api/v1/tasks/25/cancel")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/tasks/25/cancel").header("Authorization", bearer))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
-        verify(tasks).cancelTask(51L, 25L, null);
-        mvc.perform(post("/api/v1/tasks/25/cancel").header("Authorization", bearer)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"计划取消\"}"))
-                .andExpect(status().isNoContent());
-        verify(tasks).cancelTask(51L, 25L, "计划取消");
+        verify(tasks).cancelTask(51L, 25L);
     }
 
     @Test

@@ -106,18 +106,18 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
-    public TaskView cancelTask(Long user, Long id, String reason) {
-        Task task = workflow.lock(id);
-        TaskWorkflow.owner(user, task.getRequesterId());
+    public TaskView cancelTask(Long operatorId, Long taskId) {
+        Task task = workflow.lock(taskId);
+        TaskWorkflow.owner(operatorId, task.getRequesterId());
         TaskStatus previous = task.getStatus();
         TaskWorkflow.require(previous.isCancellable());
         task.setStatus(TaskStatus.CANCELLED);
         workflow.save(task, previous);
         if (task.getRewardType() == RewardType.POINTS) {
-            escrow.refund(id);
+            escrow.refund(taskId);
         }
         if (previous == TaskStatus.PENDING_REVIEW) {
-            events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, id, user));
+            events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, taskId, operatorId));
         }
         return TaskView.from(task);
     }

@@ -10,6 +10,7 @@ import com.campusbridge.core.common.spi.RelatedType;
 import com.campusbridge.core.credit.enums.CreditEvent;
 import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.file.dto.view.FileContent;
+import com.campusbridge.core.file.dto.view.FileView;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.task.dto.view.DisputeView;
@@ -26,6 +27,7 @@ import com.campusbridge.core.task.enums.FulfillmentRole;
 import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.enums.FulfillmentEventType;
 import com.campusbridge.core.task.mapper.TaskDisputeMapper;
+import com.campusbridge.core.task.mapper.TaskDisputeMapper.EvidenceFile;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -95,8 +97,11 @@ public class DisputeServiceImpl implements DisputeService {
     public DisputeView read(long user, long id) {
         var row = find(id);
         var detail = details.readRecord(row.getFulfillmentId(), user);
-        var images = disputes.files(id).stream().map(f -> new DisputeView.Evidence(f.uploaderId(), f.note(),
-                f.createdAt(), files.view(f.fileId(), "/api/v1/disputes/" + id + "/images/" + f.fileId()))).toList();
+        var evidence = disputes.files(id);
+        var metadata = files.metadataByIds(evidence.stream().map(EvidenceFile::fileId).toList());
+        String imagesUrl = "/api/v1/disputes/" + id + "/images/";
+        var images = evidence.stream().map(file -> new DisputeView.Evidence(file.uploaderId(), file.note(),
+                file.createdAt(), FileView.from(metadata.get(file.fileId()), imagesUrl + file.fileId()))).toList();
         return new DisputeView(TaskDisputeView.from(row), images, detail.history(), detail.submissions());
     }
 

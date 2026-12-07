@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
-import com.campusbridge.core.task.dto.request.CancelTaskRequest;
 import com.campusbridge.core.task.dto.request.CompletionReasonRequest;
 import com.campusbridge.core.task.dto.request.CreateTaskRequest;
 import com.campusbridge.core.task.dto.request.SubmitCompletionRequest;
@@ -54,6 +53,11 @@ public class TaskController {
     @PostMapping(value = "/api/v1/tasks", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "发布任务")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "需要完成校园实名认证")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
     public ApiResponse<TaskView> createTask(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CreateTaskRequest request) {
@@ -70,10 +74,8 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public void cancelTask(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
-            @Valid @RequestBody(required = false) CancelTaskRequest request) {
-        Long currentUserId = principal.getUserId();
-        taskService.cancelTask(currentUserId, taskId, request == null ? null : request.reason());
+            @PathVariable @Positive Long taskId) {
+        taskService.cancelTask(principal.getUserId(), taskId);
     }
 
     @PostMapping("/api/v1/tasks/{taskId}/provider-withdrawal")

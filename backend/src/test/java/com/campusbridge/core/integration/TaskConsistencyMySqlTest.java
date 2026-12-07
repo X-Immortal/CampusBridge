@@ -141,7 +141,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", rejection)).isOne();
 
         long withdrawal = tasks.createTask(asVerified(owner), pending).id();
-        tasks.cancelTask(owner, withdrawal, "不再发布");
+        tasks.cancelTask(owner, withdrawal);
         assertThat(ticketState(withdrawal)).isEqualTo("CANCELLED");
         assertThat(order(withdrawal)).isEqualTo("REFUNDED");
     }
@@ -170,7 +170,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
         if (report) {
             reports.punish(id, user(false, true), "举报成立");
         } else {
-            tasks.cancelTask(owner, id, "无需再取");
+            tasks.cancelTask(owner, id);
         }
         assertCancelledApplication(provider, original.getId(), TaskStatus.CANCELLED);
         assertThat(tasks.getTaskDetail(id, provider).routeHint()).isNull();
@@ -220,7 +220,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
         race(() -> matching.acceptDirect(asVerified(provider), id), () -> matching.acceptDirect(asVerified(rival), id));
         assertThat(count("SELECT COUNT(*) FROM task_fulfillments WHERE task_id=?", id)).isOne();
         long winner = count("SELECT provider_id FROM task_fulfillments WHERE task_id=?", id);
-        assertThatThrownBy(() -> tasks.cancelTask(owner, id, "取消")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> tasks.cancelTask(owner, id)).isInstanceOf(BusinessException.class);
         reports.punish(id, owner, "下架");
         assertThat(state(id)).isEqualTo("IN_PROGRESS");
         var first = completion.submitCompletionProof(winner, id, new SubmitCompletionRequest("第一份交付"));

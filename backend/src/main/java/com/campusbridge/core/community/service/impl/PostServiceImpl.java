@@ -27,6 +27,7 @@ import com.campusbridge.core.common.spi.ContentTarget;
 import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.file.dto.view.FileContent;
+import com.campusbridge.core.file.dto.view.FileView;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.community.mapper.PostFileMapper;
@@ -186,10 +187,11 @@ public class PostServiceImpl implements PostService {
                     currentUserId, InteractionTargetType.POST, postId, PostInteractionType.MARK);
             markedByCurrentUser = markInteraction != null;
         }
-        return new PostDetailView(
-                post, likedByCurrentUser, markedByCurrentUser,
-                post.acceptedReplyId(), accepted, postFileMapper.selectFileIds(postId).stream()
-                        .map(id -> fileService.view(id, imageUrl(postId, id))).toList());
+        var fileIds = postFileMapper.selectFileIds(postId);
+        var metadata = fileService.metadataByIds(fileIds);
+        var images = fileIds.stream().map(id -> FileView.from(metadata.get(id), imageUrl(postId, id))).toList();
+        return new PostDetailView(post, likedByCurrentUser, markedByCurrentUser,
+                post.acceptedReplyId(), accepted, images);
     }
 
     @Override

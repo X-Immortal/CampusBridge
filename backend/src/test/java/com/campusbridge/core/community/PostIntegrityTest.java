@@ -19,6 +19,7 @@ import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.community.service.impl.InteractionServiceImpl;
 import com.campusbridge.core.community.service.impl.PostServiceImpl;
 import com.campusbridge.core.community.service.impl.ReplyServiceImpl;
+import com.campusbridge.core.file.dto.view.FileView;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.entity.StoredFile;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -115,6 +117,22 @@ class PostIntegrityTest {
         service.createPost(1L, request(), List.of(image));
 
         verify(postFiles).insert(10L, 3L, 0);
+    }
+
+    @Test
+    void postDetailLoadsImageMetadataInBatchAndKeepsSelectionOrder() {
+        var first = new StoredFile();
+        first.setId(4L);
+        var second = new StoredFile();
+        second.setId(3L);
+        var fileIds = List.of(4L, 3L);
+        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.PUBLISHED)));
+        when(postFiles.selectFileIds(10L)).thenReturn(fileIds);
+        when(files.metadataByIds(fileIds)).thenReturn(Map.of(3L, second, 4L, first));
+
+        assertThat(service.detail(10L, null, false).images()).extracting(FileView::fileUrl)
+                .containsExactly("/api/v1/posts/10/images/4", "/api/v1/posts/10/images/3");
+        verify(files).metadataByIds(fileIds);
     }
 
     @Test

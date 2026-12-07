@@ -285,9 +285,13 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         long dispute = jdbc.queryForObject("SELECT id FROM task_disputes WHERE fulfillment_id=?", Long.class, attempt);
         long evidence = files.save(provider, FilePurpose.DISPUTE_EVIDENCE,
                 new MockMultipartFile("files", "evidence.png", "image/png", png)).getId();
-        jdbc.update("INSERT INTO task_dispute_files(dispute_id,uploader_id,file_id,note) VALUES(?,?,?,'delivery')",
-                dispute, provider, evidence);
-        String disputeImage = "/api/v1/disputes/" + dispute + "/images/" + evidence;
+        long secondEvidence = files.save(owner, FilePurpose.DISPUTE_EVIDENCE,
+                new MockMultipartFile("files", "second-evidence.png", "image/png", png)).getId();
+        jdbc.update("INSERT INTO task_dispute_files(dispute_id,uploader_id,file_id,note) "
+                        + "VALUES(?,?,?,'response'),(?,?,?,'delivery')",
+                dispute, owner, secondEvidence, dispute, provider, evidence);
+        String disputePath = "/api/v1/disputes/" + dispute;
+        String disputeImage = disputePath + "/images/" + evidence;
         for (long reader : new long[]{owner, provider, handler}) {
             mvc.perform(get(disputeImage).header("Authorization", bearer(reader)))
                     .andExpect(status().isOk()).andExpect(content().bytes(png));
@@ -305,8 +309,11 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 .andExpect(jsonPath("$.data.submissions[0].attachments[0].fileUrl").value(path + image))
                 .andExpect(jsonPath("$.data.submissions[0].attachments[1].fileUrl")
                         .value(path + "/completion/" + proof + "/images/" + secondFile));
-        mvc.perform(get("/api/v1/disputes/" + dispute).header("Authorization", bearer(handler)))
+        mvc.perform(get(disputePath).header("Authorization", bearer(handler)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.images.length()").value(2))
+                .andExpect(jsonPath("$.data.images[0].file.fileUrl").value(disputeImage))
+                .andExpect(jsonPath("$.data.images[1].file.fileUrl").value(disputePath + "/images/" + secondEvidence))
                 .andExpect(jsonPath("$.data.submissions[0].attachments.length()").value(2));
         mvc.perform(get(path + "/fulfillments").header("Authorization", bearer(handler)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));

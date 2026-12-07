@@ -30,5 +30,5 @@ public interface TaskService {
 
     TaskView getTaskDetail(Long taskId, Long currentUserId);
 
-    TaskView cancelTask(Long operatorId, Long taskId, String reason);
+    TaskView cancelTask(Long operatorId, Long taskId);
 }
