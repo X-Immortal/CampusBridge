@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -105,7 +106,7 @@ async function readAll() {
             <strong>{{ notice.title }}</strong>
             <DisplayLabel :labels="notificationTypes" :value="notice.type" />
             <el-tag v-if="!notice.readAt" type="warning">未读</el-tag>
-            <time v-if="notice.createdAt" :datetime="notice.createdAt" class="muted">{{ notice.createdAt.replace('T', ' ').slice(0, 16) }}</time>
+            <time v-if="notice.createdAt" :datetime="notice.createdAt" class="muted">{{ formatDateTime(notice.createdAt) }}</time>
           </div>
           <div class="preserve-lines">{{ notice.content }}</div>
           <div class="actions">

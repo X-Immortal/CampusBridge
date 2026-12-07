@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
-import { taskTime } from '@/composables/task/taskState'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 defineProps<{ images?: Schema<'Evidence'>[] }>()
@@ -13,7 +13,7 @@ defineProps<{ images?: Schema<'Evidence'>[] }>()
     <div v-else class="card-grid">
       <article v-for="image in images" :key="image.file?.id" class="stack">
         <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" class="business-thumbnail" />
-        <small class="muted">用户 {{ image.uploaderId }} · {{ taskTime(image.createdAt) }}</small>
+        <small class="muted">用户 {{ image.uploaderId }} · {{ formatDateTime(image.createdAt) }}</small>
         <div v-if="image.note" class="preserve-lines">{{ image.note }}</div>
       </article>
     </div>

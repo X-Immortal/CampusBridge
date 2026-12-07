@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { computed, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { createReview, listReviews } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { taskTime } from '@/composables/task/taskState'
 import { fulfillmentRoles } from '@/constants/task'
 import LoadState from '@/components/shared/LoadState.vue'
 
@@ -59,7 +59,7 @@ watch(() => [props.taskId, props.fulfillmentId], reload, { immediate: true })
           <div class="actions">
             <span v-if="review.revieweeRole">对{{ fulfillmentRoles[review.revieweeRole] }}的评价</span>
             <el-rate :model-value="review.rating ?? 0" disabled />
-            <small class="muted">{{ taskTime(review.createdAt) }}</small>
+            <small class="muted">{{ formatDateTime(review.createdAt) }}</small>
           </div>
           <div v-if="review.comment" class="preserve-lines">{{ review.comment }}</div>
         </article>

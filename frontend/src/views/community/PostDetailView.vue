@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -76,7 +77,7 @@ async function remove() {
               <DisplayLabel :value="post.status" :labels="postStatuses" />
               <router-link v-if="post.authorId && router.hasRoute('user-profile')" :to="{ name: 'user-profile', params: { userId: post.authorId } }">{{ post.authorName || '同学' }}</router-link>
               <span v-else class="muted">{{ post.authorName }}</span>
-              <time v-if="post.createdAt" :datetime="post.createdAt" class="muted">{{ post.createdAt.replace('T', ' ').slice(0, 16) }}</time>
+              <time v-if="post.createdAt" :datetime="post.createdAt" class="muted">{{ formatDateTime(post.createdAt) }}</time>
             </div>
             <div class="preserve-lines">{{ post.content }}</div>
             <div v-if="data?.images?.length" class="actions">

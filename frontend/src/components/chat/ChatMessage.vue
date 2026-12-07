@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Schema } from '@/api/types'
@@ -20,7 +21,7 @@ const contextTarget = computed(() => {
   <article class="chat-message" :class="{ 'chat-message--own': own }">
     <div class="actions">
       <strong>{{ own ? '我' : peer || '对方' }}</strong>
-      <time v-if="message.createdAt" :datetime="message.createdAt" class="muted">{{ message.createdAt.replace('T', ' ').slice(0, 16) }}</time>
+      <time v-if="message.createdAt" :datetime="message.createdAt" class="muted">{{ formatDateTime(message.createdAt) }}</time>
       <el-tag v-if="own && read" size="small" type="info">已读</el-tag>
     </div>
     <router-link v-if="contextTarget" :to="contextTarget">关联{{ message.contextType === 'POST' ? '帖子' : '任务' }} #{{ message.contextId }}</router-link>

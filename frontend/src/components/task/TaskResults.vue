@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { ref, shallowRef, watch } from 'vue'
 import { listMyTasks } from '@/api/account'
 import { listTasks } from '@/api/task'
 import type { Query, Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
-import { taskTime } from '@/composables/task/taskState'
 import { matchingModes, taskCategories, taskStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -46,7 +46,7 @@ watch([criteria, page], reload, { immediate: true })
           <router-link :to="{ name: 'task-detail', params: { taskId: task.id } }">
             <strong>{{ task.title }}</strong>
           </router-link>
-          <div>{{ task.campus }} · {{ taskTime(task.deadline) }} 截止</div>
+          <div>{{ task.campus }} · {{ formatDateTime(task.deadline) }} 截止</div>
           <div class="actions">
             <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
             <el-tag v-if="task.requiresProof" type="info" effect="plain">建议附图</el-tag>

@@ -17,7 +17,7 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser }
   },
   {
-    files: ['verification/**/*.mjs', '*.config.{js,ts}'],
+    files: ['verification/**/*.ts', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node }
   }
 )

@@ -112,8 +112,8 @@ export const useSessionStore = defineStore('session', () => {
   function login(data: JsonBody<'login'>) {
     return withSessionCookie(async () => {
       const result = await auth.login(data)
-      announce('login')
       remember(result)
+      announce('login')
     })
   }
 

@@ -1,15 +1,10 @@
 import type { Schema } from '@/api/types'
+import { campusTimestamp } from '@/composables/presentation'
 
 type Fulfillment = Schema<'TaskFulfillmentView'>
 
 export function deadlineInFuture(value?: string) {
-  if (!value) return false
-  const hasOffset = /(?:Z|[+-]\d\d:\d\d)$/.test(value)
-  return Date.parse(hasOffset ? value : `${value}+08:00`) > Date.now()
-}
-
-export function taskTime(value?: string) {
-  return value?.replace('T', ' ').slice(0, 16) ?? '—'
+  return campusTimestamp(value) > Date.now()
 }
 
 export function isFulfillmentParticipant(fulfillment: Fulfillment, userId?: number) {

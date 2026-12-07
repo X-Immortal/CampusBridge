@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { addEvidence, addEvidenceImages, getDispute, getFulfillmentDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { isFulfillmentParticipant, taskTime } from '@/composables/task/taskState'
+import { isFulfillmentParticipant } from '@/composables/task/taskState'
 import { disputeRulings, disputeStatuses } from '@/constants/governance'
 import { fulfillmentRoles } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -69,10 +70,10 @@ watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
             </div>
             <el-descriptions :column="1" border>
               <el-descriptions-item v-if="dispute.initiatorRole" label="发起人">{{ fulfillmentRoles[dispute.initiatorRole] }}</el-descriptions-item>
-              <el-descriptions-item label="发起时间">{{ taskTime(dispute.createdAt) }}</el-descriptions-item>
+              <el-descriptions-item label="发起时间">{{ formatDateTime(dispute.createdAt) }}</el-descriptions-item>
               <el-descriptions-item label="争议说明"><div class="preserve-lines">{{ dispute.reason }}</div></el-descriptions-item>
               <el-descriptions-item v-if="dispute.rulingNote" label="裁决说明"><div class="preserve-lines">{{ dispute.rulingNote }}</div></el-descriptions-item>
-              <el-descriptions-item v-if="dispute.handledAt" label="处理时间">{{ taskTime(dispute.handledAt) }}</el-descriptions-item>
+              <el-descriptions-item v-if="dispute.handledAt" label="处理时间">{{ formatDateTime(dispute.handledAt) }}</el-descriptions-item>
             </el-descriptions>
             <div v-if="mayAddEvidence" class="actions">
               <el-button type="primary" @click="dialog = true">补充举证</el-button>

@@ -1,7 +1,6 @@
 import { createApp, watch } from 'vue'
 import { createPinia } from 'pinia'
-import 'element-plus/es/components/message/style/css'
-import 'element-plus/es/components/message-box/style/css'
+import 'element-plus/dist/index.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import '@/styles/base.css'
 import '@/styles/element.css'

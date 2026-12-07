@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { acceptApplication, listApplications } from '@/api/task'
 import { applicationStatuses } from '@/constants/task'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { taskTime } from '@/composables/task/taskState'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
@@ -49,7 +49,7 @@ watch(() => props.taskId, reload, { immediate: true })
             </el-button>
           </div>
           <div class="preserve-lines">{{ candidate.message }}</div>
-          <small class="muted">申请于 {{ taskTime(candidate.createdAt) }}</small>
+          <small class="muted">申请于 {{ formatDateTime(candidate.createdAt) }}</small>
           <el-divider />
         </article>
       </div>

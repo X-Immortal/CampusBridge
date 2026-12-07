@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { deleteTaskDraft, listTaskDrafts } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { taskTime } from '@/composables/task/taskState'
 import { taskCategories } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -49,7 +49,7 @@ watch(() => session.identity?.verified, reload, { immediate: true })
         <div class="actions">
           <strong>{{ draft.title || '未命名草稿' }}</strong>
           <DisplayLabel :value="draft.category" :labels="taskCategories" />
-          <span class="muted">更新于 {{ taskTime(draft.updatedAt) }}</span>
+          <span class="muted">更新于 {{ formatDateTime(draft.updatedAt) }}</span>
           <router-link :to="{ name: 'task-draft-edit', params: { draftId: draft.id } }">继续编辑</router-link>
           <el-button link type="danger" :disabled="busy" @click="remove(draft)">删除</el-button>
         </div>

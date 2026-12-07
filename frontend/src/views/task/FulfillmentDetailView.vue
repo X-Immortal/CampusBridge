@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getFulfillmentDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
-import { fulfillmentActions, taskTime } from '@/composables/task/taskState'
+import { fulfillmentActions } from '@/composables/task/taskState'
 import { disputeRulings, disputeStatuses } from '@/constants/governance'
 import { fulfillmentStatuses, taskStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -52,8 +53,8 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
             <el-descriptions :column="1" border>
               <el-descriptions-item label="发布者"><TaskParticipant :user-id="fulfillment.requesterId" /></el-descriptions-item>
               <el-descriptions-item label="接单者"><TaskParticipant :user-id="fulfillment.providerId" /></el-descriptions-item>
-              <el-descriptions-item label="接单时间">{{ taskTime(fulfillment.acceptedAt) }}</el-descriptions-item>
-              <el-descriptions-item v-if="fulfillment.completedAt" label="完成时间">{{ taskTime(fulfillment.completedAt) }}</el-descriptions-item>
+              <el-descriptions-item label="接单时间">{{ formatDateTime(fulfillment.acceptedAt) }}</el-descriptions-item>
+              <el-descriptions-item v-if="fulfillment.completedAt" label="完成时间">{{ formatDateTime(fulfillment.completedAt) }}</el-descriptions-item>
               <el-descriptions-item v-if="fulfillment.withdrawReason" label="退出原因">
                 <div class="preserve-lines">{{ fulfillment.withdrawReason }}</div>
               </el-descriptions-item>

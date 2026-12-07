@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import { matchingModes, taskCategories, taskStatuses } from '@/constants/task'
-import { taskTime } from '@/composables/task/taskState'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import TaskParticipant from './TaskParticipant.vue'
 import TaskReward from './TaskReward.vue'
@@ -24,7 +24,7 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
       <el-descriptions :column="1" border>
         <el-descriptions-item label="任务地点">{{ task.campus }} · {{ task.location }}</el-descriptions-item>
         <el-descriptions-item v-if="task.deliveryLocation" label="送达地点">{{ task.deliveryLocation }}</el-descriptions-item>
-        <el-descriptions-item label="招募截止">{{ taskTime(task.deadline) }}</el-descriptions-item>
+        <el-descriptions-item label="招募截止">{{ formatDateTime(task.deadline) }}</el-descriptions-item>
         <el-descriptions-item label="报酬">
           <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
           <template v-if="task.rewardDescription && task.rewardType !== 'OFFLINE'"> · {{ task.rewardDescription }}</template>

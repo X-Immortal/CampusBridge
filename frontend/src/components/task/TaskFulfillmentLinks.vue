@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { watch } from 'vue'
 import { listTaskFulfillments } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
-import { taskTime } from '@/composables/task/taskState'
 import { fulfillmentStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -29,7 +29,7 @@ watch(() => props.taskId, reload, { immediate: true })
           </router-link>
           <DisplayLabel :value="item.status" :labels="fulfillmentStatuses" />
           <el-tag v-if="item.id === activeId" type="info" effect="plain">当前履约</el-tag>
-          <span class="muted">接单于 {{ taskTime(item.acceptedAt) }}</span>
+          <span class="muted">接单于 {{ formatDateTime(item.acceptedAt) }}</span>
         </div>
       </div>
     </LoadState>

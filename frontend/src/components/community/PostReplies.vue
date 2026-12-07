@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '@/composables/presentation'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -67,7 +68,7 @@ async function accept(id?: number) {
             <strong v-else>{{ row.authorName || '同学' }}</strong>
             <el-tag v-if="row.id === acceptedReplyId" type="success">已采纳</el-tag>
             <span v-if="row.parentReplyId" class="muted">回复 #{{ row.parentReplyId }}</span>
-            <time v-if="row.createdAt" :datetime="row.createdAt" class="muted">{{ row.createdAt.replace('T', ' ').slice(0, 16) }}</time>
+            <time v-if="row.createdAt" :datetime="row.createdAt" class="muted">{{ formatDateTime(row.createdAt) }}</time>
           </div>
           <div class="preserve-lines">{{ row.content }}</div>
           <div v-if="publicPost" class="actions">

@@ -24,3 +24,9 @@ const links = [
     <el-main class="app-main"><router-view /></el-main>
   </el-container>
 </template>
+
+<style scoped>
+.app-main :deep(.admin-filter) {
+  width: 144px;
+}
+</style>
