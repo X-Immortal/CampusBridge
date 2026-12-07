@@ -33,11 +33,9 @@ public interface PostService {
 
     List<PostCategory> preferredCategories(long userId, int limit);
 
-    PostDetailView getPostDetail(Long postId, Long currentUserId);
+    PostDetailView detail(long postId, Long viewer, boolean archive);
 
-    PagedResult<ReplyView> listReplies(long postId, Long currentUserId, int page, int size);
-
-    PostDetailView getAdminDetail(Long postId, Long adminId);
+    PagedResult<ReplyView> listReplies(long postId, Long viewer, int page, int size, boolean archive);
 
     PostView updatePost(Long userId, Long postId, UpdatePostRequest request);
 

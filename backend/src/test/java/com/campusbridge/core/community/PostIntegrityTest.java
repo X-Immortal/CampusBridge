@@ -1,6 +1,5 @@
 package com.campusbridge.core.community;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.community.dto.request.CreatePostRequest;
@@ -84,21 +83,21 @@ class PostIntegrityTest {
     @Test
     void anonymousOrOtherUserCannotReadHiddenPost() {
         when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN)));
-        assertThatThrownBy(() -> service.getPostDetail(10L, null)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> service.getPostDetail(10L, 2L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.detail(10L, null, false)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.detail(10L, 2L, false)).isInstanceOf(BusinessException.class);
     }
 
     @Test
     void ownerCanReadHiddenPost() {
         when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN)));
-        when(replies.selectByPostId(any(), anyLong())).thenReturn(Page.of(1, 50, false));
-        assertThat(service.getPostDetail(10L, 1L).post().id()).isEqualTo(10L);
+        assertThat(service.detail(10L, 1L, false).post().id()).isEqualTo(10L);
+        verify(replies, never()).selectByPostId(any(), anyLong());
     }
 
     @Test
     void deletedPostIsNotReadableEvenByAuthor() {
         when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.DELETED)));
-        assertThatThrownBy(() -> service.getPostDetail(10L, 1L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.detail(10L, 1L, false)).isInstanceOf(BusinessException.class);
     }
 
     @Test

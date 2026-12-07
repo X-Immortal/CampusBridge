@@ -97,12 +97,12 @@ public class PostController {
     }
 
     @GetMapping("/{postId}")
-    @Operation(summary = "读取帖子与回复")
+    @Operation(summary = "读取帖子详情")
     public ApiResponse<PostDetailView> getPostDetail(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId) {
         Long currentUserId = principal == null ? null : principal.getUserId();
-        return ApiResponse.success(postService.getPostDetail(postId, currentUserId));
+        return ApiResponse.success(postService.detail(postId, currentUserId, false));
     }
 
     @PutMapping("/{postId}")
@@ -160,7 +160,7 @@ public class PostController {
             @PathVariable @Positive Long postId,
             @Valid @ModelAttribute PageQuery query) {
         Long viewer = principal == null ? null : principal.getUserId();
-        return ApiResponse.success(postService.listReplies(postId, viewer, query.getPage(), query.getSize()));
+        return ApiResponse.success(postService.listReplies(postId, viewer, query.getPage(), query.getSize(), false));
     }
 
     @PostMapping("/{postId}/replies")

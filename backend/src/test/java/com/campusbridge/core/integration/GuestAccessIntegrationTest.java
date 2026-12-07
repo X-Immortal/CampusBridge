@@ -129,7 +129,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void guestCanReadPostDetail() throws Exception {
-        when(postService.getPostDetail(eq(POST_ID), isNull())).thenReturn(null);
+        when(postService.detail(eq(POST_ID), isNull(), eq(false))).thenReturn(null);
 
         mockMvc.perform(get("/api/v1/posts/" + POST_ID))
                 .andExpect(status().isOk());

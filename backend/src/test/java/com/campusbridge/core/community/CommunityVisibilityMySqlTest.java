@@ -1,6 +1,8 @@
 package com.campusbridge.core.community;
 
 import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.account.security.JwtTokenIssuer;
+import com.campusbridge.core.integration.AuthenticatedSessionFixture;
 import com.campusbridge.core.integration.TestCaller;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.event.ContentReviewRequested;
@@ -44,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @RecordApplicationEvents
 @Transactional
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class CommunityVisibilityMySqlTest implements TestCaller {
+class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implements TestCaller {
     @Autowired private PostService posts;
     @Autowired private ReplyService replies;
     @Autowired private InteractionService interactions;
@@ -54,6 +56,7 @@ class CommunityVisibilityMySqlTest implements TestCaller {
     @Autowired private ApplicationEvents events;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mvc;
+    @Autowired private JwtTokenIssuer tokens;
     private long owner;
     private long peer;
     private long admin;
@@ -87,7 +90,7 @@ class CommunityVisibilityMySqlTest implements TestCaller {
 
         assertThatThrownBy(() -> posts.closePost(peer, postId)).isInstanceOf(BusinessException.class);
         assertThat(posts.closePost(owner, postId).status()).isEqualTo(PostStatus.CLOSED);
-        assertThat(posts.getPostDetail(postId, null).post().content()).isEqualTo(created.content());
+        assertThat(posts.detail(postId, null, false).post().content()).isEqualTo(created.content());
         assertThatThrownBy(() -> posts.reopenPost(peer, postId)).isInstanceOf(BusinessException.class);
 
         var reopened = posts.reopenPost(owner, postId);
@@ -104,8 +107,8 @@ class CommunityVisibilityMySqlTest implements TestCaller {
             assertThat(event.targetId()).isEqualTo(pending.id());
             assertThat(event.textSnapshot()).containsEntry("content", "签到怎么办");
         });
-        assertThatThrownBy(() -> posts.getPostDetail(pending.id(), peer)).isInstanceOf(BusinessException.class);
-        assertThat(posts.getPostDetail(pending.id(), asCaller(admin, UserRole.ADMIN, false)).post().status())
+        assertThatThrownBy(() -> posts.detail(pending.id(), peer, false)).isInstanceOf(BusinessException.class);
+        assertThat(posts.detail(pending.id(), asCaller(admin, UserRole.ADMIN, false), false).post().status())
                 .isEqualTo(PostStatus.PENDING_REVIEW);
         long firstTicket = pendingTicket(pending.id());
         assertThat(tickets.decide(firstTicket, admin, false, "需要修改").getStatus()).isEqualTo(TicketStatus.REJECTED);
@@ -117,8 +120,9 @@ class CommunityVisibilityMySqlTest implements TestCaller {
         assertThat(nextTicket).isNotEqualTo(firstTicket);
         assertThat(tickets.decide(nextTicket, admin, true, null).getStatus()).isEqualTo(TicketStatus.APPROVED);
         posts.deletePost(owner, pending.id());
-        assertThatThrownBy(() -> posts.getPostDetail(pending.id(), owner)).isInstanceOf(BusinessException.class);
-        assertThat(posts.getAdminDetail(pending.id(), admin).post().status()).isEqualTo(PostStatus.DELETED);
+        assertThatThrownBy(() -> posts.detail(pending.id(), owner, false)).isInstanceOf(BusinessException.class);
+        assertThat(posts.detail(pending.id(), asCaller(admin, UserRole.ADMIN, false), true).post().status())
+                .isEqualTo(PostStatus.DELETED);
     }
 
     private long pendingTicket(long postId) {
@@ -129,13 +133,13 @@ class CommunityVisibilityMySqlTest implements TestCaller {
     }
 
     @Test
-    void replyPagesAndAcceptedReplyIncludeTheLastOfFiftyOneReplies() throws Exception {
+    void detailAndReplyPaginationWorkForPublicAndDeletedPosts() throws Exception {
         var post = posts.createPost(owner, new CreatePostRequest(PostCategory.INQUIRY_HELP, "求助", "课程资料"));
         long postId = post.id();
         for (int number = 1; number <= 51; number++) {
             replies.createReply(peer, postId, new CreateReplyRequest(null, "回复 " + number));
         }
-        var page = posts.listReplies(postId, null, 2, 50);
+        var page = posts.listReplies(postId, null, 2, 50, false);
         assertThat(page.items()).singleElement().satisfies(reply -> {
             assertThat(reply.content()).isEqualTo("回复 51");
             interactions.acceptReply(owner, postId, reply.id());
@@ -153,10 +157,27 @@ class CommunityVisibilityMySqlTest implements TestCaller {
                 .andExpect(jsonPath("$.data.items[0].content").value("回复 51"));
         mvc.perform(get(path))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.replies.length()").value(50))
+                .andExpect(jsonPath("$.data.replies").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.acceptedReply.content").value("回复 51"));
-        postReport.punish(postId, admin, "违规");
+        posts.deletePost(owner, postId);
+        String archive = "/api/v1/admin/posts/" + postId;
+        String adminToken = "Bearer " + tokens.issueAccessToken(admin, UserRole.ADMIN, false, SESSION);
+        String ownerToken = "Bearer " + tokens.issueAccessToken(owner, UserRole.USER, false, SESSION);
+        mvc.perform(get(path).header("Authorization", ownerToken)).andExpect(status().isNotFound());
         mvc.perform(get(path + "/replies")).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/replies").header("Authorization", adminToken)).andExpect(status().isNotFound());
+        mvc.perform(get(archive).header("Authorization", adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.post.status").value("DELETED"))
+                .andExpect(jsonPath("$.data.replies").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.acceptedReply.content").value("回复 51"));
+        mvc.perform(get(archive + "/replies").header("Authorization", ownerToken)).andExpect(status().isForbidden());
+        mvc.perform(get(archive + "/replies").param("page", "0").header("Authorization", adminToken))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(archive + "/replies").param("page", "2").param("size", "50")
+                        .header("Authorization", adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(51))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].content").value("回复 51"));
     }
 
     @Test
@@ -169,11 +190,11 @@ class CommunityVisibilityMySqlTest implements TestCaller {
         interactions.acceptReply(owner, postId, reply.id());
         assertThat(replyReport.snapshot(reply.id(), owner).content()).containsEntry("content", "图书馆有参考书");
         replyReport.punish(reply.id(), admin, "违规");
-        assertThat(posts.getPostDetail(postId, owner).post().acceptedReplyId()).isNull();
-        assertThat(posts.getPostDetail(postId, owner).post().replyCount()).isZero();
+        assertThat(posts.detail(postId, owner, false).post().acceptedReplyId()).isNull();
+        assertThat(posts.detail(postId, owner, false).post().replyCount()).isZero();
         assertThat(postReport.snapshot(postId, peer).content()).containsEntry("title", "求助");
         postReport.punish(postId, admin, "违规");
-        assertThatThrownBy(() -> posts.getPostDetail(postId, peer)).isInstanceOf(BusinessException.class);
-        assertThat(posts.getPostDetail(postId, owner).post().status()).isEqualTo(PostStatus.HIDDEN);
+        assertThatThrownBy(() -> posts.detail(postId, peer, false)).isInstanceOf(BusinessException.class);
+        assertThat(posts.detail(postId, owner, false).post().status()).isEqualTo(PostStatus.HIDDEN);
     }
 }
