@@ -40,7 +40,6 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
         <ArrowLeft :size="15" aria-hidden="true" />
         返回任务大厅
       </router-link>
-      <router-link v-if="session.identity" class="crumb-link" :to="{ name: 'my-tasks' }">工作台</router-link>
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">

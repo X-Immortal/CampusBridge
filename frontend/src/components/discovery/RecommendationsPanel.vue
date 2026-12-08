@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ArrowUpRight } from '@lucide/vue'
 import { getRecommendations } from '@/api/discovery'
 import { listTasks } from '@/api/task'
 import type { Result } from '@/api/types'
+import { formatDeadlineStatus } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
 import TaskReward from '@/components/task/TaskReward.vue'
 
@@ -9,28 +11,39 @@ const props = defineProps<{ postsOnly?: boolean }>()
 const posts = useRequest<Result<'getRecommendations'>>()
 void posts.load(getRecommendations)
 const tasks = useRequest<Result<'listTasks'>>()
-if (!props.postsOnly) void tasks.load(() => listTasks({ size: 4, sortBy: 'CREATED_AT_DESC' }))
+if (!props.postsOnly) void tasks.load(() => listTasks({ size: 5, sortBy: 'CREATED_AT_DESC' }))
 </script>
 
 <template>
   <section v-if="!postsOnly" class="paper-surface ranking" aria-label="最新招募">
-    <div class="ranking__heading"><h2>最新招募</h2><router-link :to="{ name: 'tasks' }">任务大厅</router-link></div>
+    <div class="ranking__heading">
+      <h2>最新招募</h2>
+      <router-link :to="{ name: 'tasks' }">全部 <ArrowUpRight :size="13" aria-hidden="true" /></router-link>
+    </div>
     <ul v-if="tasks.data.value?.items?.length">
       <li v-for="item in tasks.data.value.items" :key="item.id">
-        <router-link v-if="item.id" :to="{ name: 'task-detail', params: { taskId: item.id } }">
-          <span>{{ item.title }}</span>
+        <router-link v-if="item.id" class="ranking__task" :to="{ name: 'task-detail', params: { taskId: item.id } }">
+          <div class="ranking__task-main">
+            <span class="ranking__title">{{ item.title }}</span>
+            <small class="ranking__sub">{{ item.campus || '校内' }} · {{ formatDeadlineStatus(item.deadline).text }}</small>
+          </div>
           <TaskReward :type="item.rewardType" :amount="item.rewardAmount" />
         </router-link>
       </li>
     </ul>
     <p v-else class="muted">{{ tasks.loading.value ? '正在读取' : '暂无招募' }}</p>
   </section>
+
   <section class="paper-surface ranking" aria-label="社区热议">
-    <div class="ranking__heading"><h2>社区热议</h2><router-link :to="{ name: 'posts' }">看帖子</router-link></div>
+    <div class="ranking__heading">
+      <h2>社区热议</h2>
+      <router-link v-if="!postsOnly" :to="{ name: 'posts' }">全部 <ArrowUpRight :size="13" aria-hidden="true" /></router-link>
+    </div>
     <ul v-if="posts.data.value?.hotPosts?.length">
-      <li v-for="item in posts.data.value.hotPosts.slice(0, 4)" :key="item.id">
-        <router-link v-if="item.id" :to="{ name: 'post-detail', params: { postId: item.id } }">
-          <span>{{ item.title }}</span>
+      <li v-for="(item, index) in posts.data.value.hotPosts.slice(0, 5)" :key="item.id">
+        <router-link v-if="item.id" class="ranking__post" :to="{ name: 'post-detail', params: { postId: item.id } }">
+          <span class="ranking__index tabular" :class="{ 'is-top': index < 3 }">{{ String(index + 1).padStart(2, '0') }}</span>
+          <span class="ranking__title">{{ item.title }}</span>
           <small class="tabular">{{ item.replyCount ?? 0 }} 回复</small>
         </router-link>
       </li>
@@ -40,15 +53,104 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 4, sortBy: 'CREATE
 </template>
 
 <style scoped>
-.ranking { padding: 14px 15px 7px; }
-.ranking__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.ranking__heading h2 { margin: 0; font-size: var(--font-size-base); }
-.ranking__heading a { white-space: nowrap; color: var(--color-brand); font-size: var(--font-size-xs); }
-.ranking ul { list-style: none; margin: 8px 0 0; padding: 0; }
-.ranking li + li { border-top: 1px solid var(--color-border-soft); }
-.ranking li a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding-block: 8px; font-size: var(--font-size-sm); }
-.ranking li a:hover > span:first-child { color: var(--color-brand); }
-.ranking li a > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ranking small { color: var(--color-text-muted); white-space: nowrap; }
-.ranking p { margin: 10px 0 7px; font-size: var(--font-size-sm); }
+.ranking {
+  padding: 15px 16px 8px;
+}
+
+.ranking__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.ranking__heading h2 {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+}
+
+.ranking__heading a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+}
+
+.ranking__heading a:hover {
+  color: var(--color-brand);
+}
+
+.ranking ul {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+
+.ranking li + li {
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.ranking__task {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 10px;
+}
+
+.ranking__task-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ranking__post {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 10px;
+}
+
+.ranking__index {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.ranking__index.is-top {
+  color: var(--color-brand);
+}
+
+.ranking__title {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ranking li a:hover .ranking__title {
+  color: var(--color-brand);
+}
+
+.ranking__sub,
+.ranking small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.ranking p {
+  margin: 10px 0 8px;
+  font-size: var(--font-size-sm);
+}
 </style>

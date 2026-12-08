@@ -30,7 +30,7 @@ function topic(next: string) {
 }
 
 function taskCategory(value?: string) {
-  return value && Object.hasOwn(taskCategories, value) ? taskCategories[value as keyof typeof taskCategories] : undefined
+  return value && Object.hasOwn(taskCategories, value) ? taskCategories[value as keyof typeof taskCategories] : '互助任务'
 }
 
 function postSummary(item: Schema<'ContentItemView'>) {
@@ -45,7 +45,18 @@ function postSummary(item: Schema<'ContentItemView'>) {
   <section class="paper-surface">
     <div class="browse-toolbar">
       <div class="browse-toolbar__filters">
-        <h2 v-if="!keyword && !tag" class="feed-heading">校园动态</h2>
+        <div class="feed-sort-tabs" role="group" aria-label="动态排序">
+          <button
+            v-for="(label, value) in contentSorts"
+            :key="value"
+            type="button"
+            class="feed-sort-tab"
+            :aria-pressed="sortBy === value"
+            @click="sortBy = value"
+          >
+            {{ label }}
+          </button>
+        </div>
         <router-link v-if="keyword" class="filter-token" :aria-label="'清除搜索 ' + keyword" :to="{ name: 'home', query: { ...route.query, q: undefined } }">
           {{ keyword }} <X :size="13" aria-hidden="true" />
         </router-link>
@@ -53,22 +64,21 @@ function postSummary(item: Schema<'ContentItemView'>) {
           #{{ tag }} <X :size="13" aria-hidden="true" />
         </button>
       </div>
-      <el-select v-model="sortBy" size="small" class="feed-sort" aria-label="动态排序">
-        <el-option v-for="(label, value) in contentSorts" :key="value" :label="label" :value="value" />
-      </el-select>
+      <span v-if="data?.total !== undefined" class="feed-total tabular">{{ data.total }} 条动态</span>
     </div>
     <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="没有找到相关动态" @retry="reload">
       <div class="mixed-feed">
         <template v-for="item in data?.items ?? []" :key="`${item.itemType}-${item.sourceId}`">
-          <PostCard v-if="item.itemType === 'POST'" :post="postSummary(item)" :active-tag="tag" :show-status="false" @topic="topic" />
+          <PostCard v-if="item.itemType === 'POST'" :post="postSummary(item)" :active-tag="tag" :show-status="false" badge="社区帖子" @topic="topic" />
           <FeedEntry
             v-else-if="item.itemType === 'TASK'"
             :title="item.title" :summary="item.summary" :author="item.authorName" :created-at="item.createdAt"
+            :badge="taskCategory(item.category)"
             :destination="item.sourceId ? { name: 'task-detail', params: { taskId: item.sourceId } } : undefined"
           >
             <template #footer>
-              <TaskReward :type="item.rewardType" :amount="item.rewardAmount" />
-              <span v-if="taskCategory(item.category)">{{ taskCategory(item.category) }}</span>
+              <TaskReward :type="item.rewardType" :amount="item.rewardAmount" :description="item.rewardDescription" />
+              <span v-if="item.rewardType === 'OFFLINE' && item.rewardDescription" class="feed-meta">{{ item.rewardDescription }}</span>
             </template>
           </FeedEntry>
         </template>
@@ -79,7 +89,54 @@ function postSummary(item: Schema<'ContentItemView'>) {
 </template>
 
 <style scoped>
-.feed-heading { margin: 0; font-size: var(--font-size-base); }
-.feed-sort { width: 112px; }
-.mixed-feed > * + * { border-top: 1px solid var(--color-border-soft); }
+.feed-sort-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.feed-sort-tab {
+  padding: 5px 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.feed-sort-tab:hover {
+  color: var(--color-text);
+  background: var(--color-surface-subtle);
+}
+
+.feed-sort-tab[aria-pressed='true'] {
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-border);
+  font-weight: 650;
+}
+
+.feed-total {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.feed-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.feed-meta.is-urgent {
+  color: var(--color-warning-text);
+  font-weight: 600;
+}
+
+.mixed-feed > * + * {
+  border-top: 1px solid var(--color-border-soft);
+}
 </style>

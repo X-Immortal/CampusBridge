@@ -111,6 +111,7 @@ function handleAccountCommand(command: string) {
             </span>
             <span class="site-brand__text">
               <span class="site-brand__name">CampusBridge</span>
+              <span class="site-brand__sub">CAMPUS AID</span>
             </span>
           </router-link>
 
@@ -289,7 +290,7 @@ function handleAccountCommand(command: string) {
   z-index: 40;
   background: var(--color-shell);
   backdrop-filter: var(--shell-blur);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--shell-border);
 }
 
 .site-header__inner {
@@ -298,17 +299,18 @@ function handleAccountCommand(command: string) {
   margin-inline: auto;
   padding: 0 clamp(16px, 3vw, 28px);
   display: grid;
-  grid-template-columns: auto minmax(130px, 1fr) auto;
+  grid-template-columns: auto minmax(140px, 1fr) auto;
   align-items: center;
-  gap: clamp(12px, 2.4vw, 34px);
+  gap: clamp(12px, 2.2vw, 30px);
 }
 
 .site-header__search { justify-self: center; }
 
 .site-header__left {
   display: flex;
-  align-items: center;
-  gap: clamp(12px, 2vw, 26px);
+  align-items: stretch;
+  gap: clamp(14px, 2vw, 28px);
+  min-height: var(--header-height);
   min-width: 0;
 }
 
@@ -356,21 +358,39 @@ function handleAccountCommand(command: string) {
   color: var(--color-text);
 }
 
+.site-brand__sub {
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--color-text-muted);
+}
+
+:root[data-style='retro'] .site-brand__sub {
+  display: block;
+}
+
 .main-nav {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
+:root[data-style='retro'] .main-nav {
+  align-items: flex-end;
+  gap: 2px;
+}
+
 .main-nav__link {
   position: relative;
-  padding: 8px clamp(6px, 0.8vw, 14px);
+  padding: 8px clamp(8px, 0.9vw, 14px);
   white-space: nowrap;
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
   border-radius: var(--radius-control);
-  transition: color var(--transition-fast), background-color var(--transition-fast);
+  transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .main-nav__link:hover {
@@ -400,7 +420,54 @@ function handleAccountCommand(command: string) {
 
 :root[data-style='retro'] .site-brand__stamp { display: inline-flex; }
 :root[data-style='retro'] .site-brand__svg { display: none; }
-.main-nav__link.is-active { background: var(--color-brand-soft); }
+
+:root[data-style='retro'] .main-nav__link {
+  padding: 10px clamp(10px, 1vw, 16px) 11px;
+  border: 1.5px solid transparent;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  margin-bottom: -1.5px;
+}
+
+:root[data-style='retro'] .main-nav__link:hover {
+  background: rgba(255, 254, 251, 0.55);
+  color: var(--color-text);
+}
+
+:root[data-style='retro'] .main-nav__link.is-active {
+  background: var(--color-bg);
+  border-color: var(--color-border-ink);
+  color: var(--color-brand);
+  padding-bottom: 12.5px;
+}
+
+.publish-cta {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  white-space: nowrap;
+  color: var(--color-brand);
+  border-color: var(--color-brand-border);
+  background: var(--color-brand-soft);
+  font-weight: 600;
+}
+
+.publish-cta:hover {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-text-on-primary);
+}
+
+:root[data-style='retro'] .publish-cta {
+  border-color: var(--color-border-ink);
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+}
+
+:root[data-style='retro'] .publish-cta:hover {
+  background: var(--color-brand);
+  color: var(--color-text-on-primary);
+}
 
 .site-header__right {
   display: flex;

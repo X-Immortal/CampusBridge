@@ -16,6 +16,7 @@ const props = withDefaults(defineProps<{
   post: PostCardData
   showStatus?: boolean
   activeTag?: string
+  badge?: string
 }>(), { showStatus: true })
 defineEmits<{ topic: [tag: string] }>()
 const visibleAnchor = ref<HTMLElement>()
@@ -45,6 +46,7 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
   <div ref="visibleAnchor" class="post-feed-card">
     <FeedEntry
       :title="post.title" :summary="post.content" :author="post.authorName" :created-at="post.createdAt"
+      :badge="badge"
       :destination="post.id ? { name: 'post-detail', params: { postId: post.id } } : undefined"
     >
       <template v-if="showStatus && post.status && post.status !== 'PUBLISHED'" #status>
@@ -55,15 +57,17 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
       </template>
       <template #footer>
         <span v-if="replies !== undefined" class="post-feed-card__metric">
-          <MessageSquare :size="15" aria-hidden="true" /> {{ replies }} <span class="sr-only">条回复</span>
+          <MessageSquare :size="14" aria-hidden="true" /> {{ replies }} <span class="sr-only">条回复</span>
         </span>
         <span v-if="likes !== undefined" class="post-feed-card__metric">
-          <ThumbsUp :size="15" aria-hidden="true" /> {{ likes }} <span class="sr-only">个赞</span>
+          <ThumbsUp :size="14" aria-hidden="true" /> {{ likes }} <span class="sr-only">个赞</span>
         </span>
-        <button
-          v-for="tag in post.tags" :key="tag" type="button" class="topic-pill card-control feed-topic"
-          :aria-pressed="activeTag === tag" @click="$emit('topic', tag)"
-        >#{{ tag }}</button>
+        <div v-if="post.tags?.length" class="post-feed-card__tags">
+          <button
+            v-for="tag in post.tags" :key="tag" type="button" class="topic-pill card-control feed-topic"
+            :aria-pressed="activeTag === tag" @click="$emit('topic', tag)"
+          >#{{ tag }}</button>
+        </div>
       </template>
       <template v-if="$slots.default" #default><slot /></template>
     </FeedEntry>
@@ -71,13 +75,32 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
 </template>
 
 <style scoped>
-.feed-topic { padding-inline: 5px; border-color: transparent; background: transparent; }
-.feed-topic:hover { text-decoration: underline; }
-.post-feed-card__metric { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.post-feed-card__tags {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.feed-topic {
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: var(--font-size-xs);
+}
+
+.post-feed-card__metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
 .post-feed-card__thumbnail {
-  flex: 0 0 clamp(82px, 22%, 148px);
+  flex: 0 0 clamp(92px, 22%, 152px);
   aspect-ratio: 3 / 2;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border-soft);
   background: var(--color-surface-subtle);
 }
 </style>

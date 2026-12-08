@@ -62,13 +62,19 @@ function clear() {
   width: 100%;
   min-width: 0;
   max-width: 480px;
-  min-height: 38px;
+  min-height: 36px;
   padding-inline: 4px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
-.global-search:focus-within { border-color: var(--color-brand); outline: 1px solid var(--color-brand); }
+:root[data-style='retro'] .global-search {
+  border: 1.5px solid var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
+}
+.global-search:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 2px var(--color-brand-glow); }
+:root[data-style='retro'] .global-search:focus-within { border-color: var(--color-brand); box-shadow: 2px 2px 0 var(--color-brand); }
 .global-search select {
   min-inline-size: 53px;
   margin-right: 8px;
