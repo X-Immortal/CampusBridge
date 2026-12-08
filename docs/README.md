@@ -10,6 +10,16 @@
 | [开发与运行](core/development.md) | 配置、启动、数据库重建及验证命令 |
 | [待决事项](core/open-questions.md) | 尚未确定的业务规则与部署选择 |
 
+## 2.0 Agent 需求与总体架构
+
+2.0 围绕独立 Python Agent Service 与生成式客户端交互建设，在 1.0 确定性业务契约之上演进。
+
+| Agent 核心文档 | 内容 |
+| --- | --- |
+| [2.0 需求规格](agent/srs.md) | 2.0 产品定位、校园互助场景、Agent 核心能力、生成式 UI 与安全边界 |
+| [2.0 总体架构](agent/architecture.md) | 双后端服务拓扑、Agent Harness 选型、工具与知识工程、记忆、上下文、模型管理及 ADR |
+| [2.0 待详细设计与待决事项](agent/open-questions.md) | 与 1.0 基线衔接的待核对事项及留待详细设计的模块策略 |
+
 ## 其他资料
 
 | 目录或文件 | 用途 |
