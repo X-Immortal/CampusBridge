@@ -1,16 +1,16 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.0 · **更新日期：** 2026-12-08
+**版本：** 1.1 · **更新日期：** 2026-12-09
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、双服务职责边界、Agent Harness 核心技术选型、业务工具工程、领域知识与本体定位、记忆与数据存储、上下文工程、模型管理、生成式 UI 协议链路、服务集成安全边界与关键架构决策（ADR）。
 
-**决策状态约定：** 本文区分三类内容——**已确定决策**（后续详细设计与实现须遵循）、**推荐方案**（当前优先采用，可在详细设计阶段结合框架版本与实测数据微调）、**待详细设计**（仅约定宏观边界，具体契约与运行策略维护于 [2.0 待详细设计与待决事项](open-questions.md)）。
+**详细设计专题：** 总体架构下按模块拆分为三份详细设计文档——[运行时、认证与业务工具设计](design/runtime-and-tools.md)、[记忆、存储与草稿同步设计](design/memory-and-data.md)、[交互协议、生成式 UI 与部署设计](design/interaction-and-ui.md)；远期演进与暂搁置的外部核对事项记录于 [待决与后续演进事项](open-questions.md)。
 
 ## 1. 系统整体架构与服务划分
 
 ### 1.1 双后端服务架构（已确定）
 
-CampusBridge 2.0 采用 **独立 Business Service + 独立 Agent Service** 的双后端架构，两者在代码仓库中分目录存放、独立构建与独立部署（业务后端沿用现有 `backend/` 目录，新建 Python Agent 服务独立存放于平级服务目录，如 `agent-service/`）。服务独立部署不意味着引入复杂微服务基础设施（如服务网格、注册中心或分布式事务框架）。
+CampusBridge 2.0 采用 **独立 Business Service + 独立 Agent Service** 的双后端架构，两者在代码仓库中分目录存放、独立构建与独立部署：业务后端沿用现有 `backend/` 目录，新建 Python Agent 服务存放于根目录 `agent/`（与 `backend/`、`frontend/`、`app/`、`docs/agent/` 保持对称）。服务独立部署不意味着引入复杂微服务基础设施（如服务网格、注册中心或分布式事务框架）。
 
 ```mermaid
 flowchart TB
@@ -31,7 +31,7 @@ flowchart TB
         Spring --> Uploads
     end
 
-    subgraph Agent["Agent Service（2.0 新建，独立目录）"]
+    subgraph Agent["Agent Service（2.0 新建，agent/）"]
         FastAPI["Python · FastAPI · AG-UI 端点"]
         Harness["Agent Harness<br/>LangChain · LangGraph · Middleware<br/>Tools · Skills · Context · A2UI"]
         SDK["OpenAPI 生成的 Python Business Client"]
@@ -84,17 +84,17 @@ flowchart TB
 | 交互协议与生成式 UI | AG-UI + A2UI + AGenUI | 交互事件协议、声明式 UI 协议与 HarmonyOS 原生渲染器分层解耦 |
 | 2.0 客户端与认证 | HarmonyOS（ArkTS / ArkUI）；复用 1.0 JWT + Redis 刷新会话体系 | 原生渲染确定性页面与生成式 UI；复用既有认证身份 |
 
-### 2.2 配套工程工具候选（推荐方案）
+### 2.2 配套工程工具选型（已确定）
 
-以下工具作为工程实现阶段优先评估的候选，不构成当前阶段的强制约束：
+首阶段 Agent Service（`agent/`）采用以下工程配套工具：
 
-- `uv`：Python 环境与依赖管理。
-- `httpx`：异步 HTTP 客户端与跨服务集成。
-- OpenAPI Python 客户端生成工具（如 OpenAPI Generator 或兼容 OpenAPI 3.1 的同类生成器）：从 `docs/openapi.yaml` 自动生成强类型 Python Client。
-- `psycopg`：PostgreSQL 连接驱动。
-- `SQLAlchemy`、`Alembic`：仅用于管理 Agent Service 自有的关系业务表与迁移；LangGraph Checkpointer / Store 等由框架管理的表遵循对应框架自身的初始化与演进机制，不强行并入自建 ORM。
-- `Ruff`、`pytest`：代码规范检查与自动化测试。
-- LangSmith 或 Langfuse：Agent 运行链路追踪、成本观测与行为评测。
+- `uv`：Python 环境、虚拟环境与依赖锁管理。
+- `httpx`：异步 HTTP 客户端与跨服务调用传输层。
+- `openapi-python-client`：面向 OpenAPI 3.1.0 自动生成强类型异步 Python Business Client（常规 JSON 端点自动生成，少量带图 `multipart/form-data` 端点手写薄封装）。
+- `psycopg`（v3）：PostgreSQL 异步连接驱动，适配 LangGraph Checkpointer / Store。
+- `SQLAlchemy`、`Alembic`：仅用于管理 Agent Service 自有的业务表与迁移；LangGraph Checkpointer / Store 等由框架管理的表遵循对应框架自身的初始化与演进机制，不强行并入自建 ORM。
+- `Ruff`、`pytest`：代码检查、格式化与自动化测试。
+- `Langfuse`：自托管（Docker Compose）运行链路追踪、Token 成本观测与行为评测，与 LangChain/LangGraph 回调原生集成。
 
 ## 3. Agent Service 逻辑模块划分与单向依赖
 
@@ -148,7 +148,7 @@ Java 业务实现（backend/） → OpenAPI 契约（docs/openapi.yaml） → �
 - **技能与工具的两种关联**：
   1. 在 `SKILL.md` 中通过工具名称说明用途、调用前置条件与组合用法；
   2. 可通过集中配置或 Skill 元数据声明 Skill 与工具集合的程序映射，实现知识与工具协同加载（该机制属于 CampusBridge 自身 Harness 策略，不假定为 Agent Skills 标准强制能力）。
-- **工具加载与缓存平衡（待详细设计）**：支持“常用基础工具常驻 + 领域工具按需加载 + 任务期间持续保留”的分层思路，但默认不在每次模型调用前重筛全部工具，以避免额外延迟并防止频繁变动工具定义破坏模型供应商的 Prompt Cache 前缀缓存。若精选后的用户侧工具总数保持在较小规模，全量暴露同样是合理方案；最终策略由详细设计与实测数据决定。
+- **首阶段全量暴露与缓存优先（已确定）**：首阶段面向普通用户精选 26 个核心业务工具并**全量暴露**给主 Agent，既保证工具选择准确率，又维持模型供应商 Prompt Cache 前缀稳定，避免每轮动态重筛带来额外延迟与缓存失效。待后续业务扩展使工具总数超过约 30 个或出现明显选择退化时，再开启按领域动态加载。完整工具清单见 [运行时、认证与业务工具设计](design/runtime-and-tools.md)。
 
 ### 4.3 MCP 的定位（已确定）
 
@@ -203,7 +203,7 @@ Agent Service 统一使用 PostgreSQL 搭配 `pgvector` 扩展完成关系存储
 
 2.0 将直接读取、摘要路由、结构化查询、字面文本搜索、全文检索、向量检索与混合检索视为互补的获取手段，而非割裂的子系统。RAG 的本质是按需获取外部相关信息并组织进模型上下文，因此直接复用 LangChain 检索生态与 PostgreSQL 原生能力，不额外引入独立 RAG 框架，也不默认将全部 Skills、领域参考文档或业务数据库全量向量化。
 
-对于向量检索与长文本切分：数据量较小时直接执行精确近邻查询，规模增长后再按需引入 HNSW 或 IVFFlat 索引；若引入长篇校园文档，采用 LangChain 现有切分器按标题与段落语义边界切分，并明确原文与派生索引的单一更新链路以防知识冲突。结构化过滤（如 `user_id`、记忆类别）可与向量相似度检索组合使用；如启用中文全文与向量混合检索（Hybrid Search + 可选 Reranking），中文分词策略在详细设计阶段确定。
+对于向量检索与长文本切分：首阶段用户级记忆规模较小，PostgreSQL + `pgvector` 直接采用**结构化过滤（`user_id`、记忆类别）+ 精确近邻查询**，暂不建立 HNSW/IVFFlat 向量索引，暂不引入中文全文检索分词扩展与 Reranking。后续引入大规模校园文档知识库或记忆规模显著增长后，再按需启用 LangChain 文档切分器、HNSW 索引、中文分词与混合重排，并保持原文与派生索引的单一更新链路。具体存储与记忆模型见 [记忆、存储与草稿同步设计](design/memory-and-data.md)。
 
 ### 6.4 各类知识与数据的默认组织方式
 
@@ -254,7 +254,7 @@ Agent Service 统一使用 PostgreSQL 搭配 `pgvector` 扩展完成关系存储
 | UI Generation | 专用声明式界面结构生成 | 可选 |
 | Reranking | 混合检索结果重排序 | 可选 |
 
-- **单主 Agent + 专用模型组件优先（已确定）**：多个模型调用不等同于 Multi-Agent 架构。摘要、记忆提取与工具筛选本质上是受控的模型函数组件。当前以单一主 Agent 为核心配合专用 LLM 组件；仅当未来出现需要独立上下文、并行多步工具探索或明确任务委派的复杂场景时，再按需引入子 Agent。重试、故障切换、限流与调用统计优先复用 LangChain 既有机制，当前不另建独立的通用模型网关微服务。
+- **单主 Agent + 专用模型组件优先（已确定）**：多个模型调用不等同于 Multi-Agent 架构。首阶段以单一主 Agent 为核心（直接承担声明式生成式 UI 构造），摘要（`summarization`）与记忆提取（`memory_extraction`）配置独立轻量快模型槽位，向量化（`embedding`）使用独立 Embedding 模型槽位，不提前拆分独立的 `ui_generation` 或 `tool_selection` 模型。仅当未来出现需要独立上下文、并行多步工具探索或明确任务委派的复杂场景时，再按需引入子 Agent。重试、故障切换、限流与调用统计优先复用 LangChain 既有机制，当前不另建独立的通用模型网关微服务。
 
 ## 8. 生成式 UI 与客户端交互架构
 
@@ -297,7 +297,7 @@ sequenceDiagram
   - **Model（状态层）**：严格区分四类状态——① 1.0 业务事实（MySQL 唯一权威）、② Agent 任务状态与已同步交互草稿（LangGraph State / Checkpointer 统一管理）、③ A2UI 界面数据模型（视图绑定投影）、④ 客户端未提交的临时输入态（ArkUI 本地维护）。
   - **View（视图层）**：A2UI 声明式描述与 AGenUI/ArkUI 原生渲染结果，业务组件与通用 UI 原语均通过受控组件目录组织。
   - **Controller（控制层）**：Agent 动态推理决策、确定性业务工具执行以及客户端确定性事件处理逻辑。
-  - 自然语言指令与生成式 UI 表单提交最终均汇聚并修改同一份服务端逻辑状态（如交互草稿），从而保证对话与界面无缝协同；对于需要用户确认的业务操作，确认态与最终执行参数保持确定性绑定，不依赖自由文本二次转译。
+  - 自然语言指令与生成式 UI 表单提交最终均汇聚并修改同一份逻辑任务状态。对于已实名用户的任务起草场景，交互草稿与 1.0 个人任务草稿箱（`task_drafts`）保持**全程实时双向同步**，每次字段修改同步写入 1.0 草稿箱，传统草稿页面与 Agent 会话随时保持一致。对于需要用户确认的高影响写操作，采用 LangGraph Interrupt 锁定结构化的 `action`、`state_version` 与待提交参数，恢复执行时直接使用已锁定参数调用 1.0 API，不依赖模型二次拼参。详细契约见 [交互协议、生成式 UI 与部署设计](design/interaction-and-ui.md)。
 
 ## 9. 跨服务认证、授权与一致性边界
 
@@ -305,12 +305,10 @@ sequenceDiagram
 
 1.0 业务后端采用 Spring Security + 15 分钟 JWT 访问令牌（`Authorization: Bearer <accessToken>`，载荷含 `sub`、`sid`、`role`、`verified`、`exp`）与 7 天 Redis 刷新会话（`CB-REFRESH` Cookie 轮换 + CSRF 双提交）。
 
-2.0 复用 1.0 现有认证体系，不新建独立认证服务：
+2.0 复用 1.0 现有认证体系，不新建独立认证服务，并在 1.0 认证边界补充轻量的原生客户端刷新适配：
 
-1. 客户端先通过 1.0 认证入口完成登录与续期，持有有效 Access Token；
-2. 客户端向 Agent Service 发起请求（含首次 Run 与 Interrupt Resume）时携带用户 Access Token；
-3. Agent Service 在接入层验证当前用户身份（具体采用共享密钥/公钥本地验签还是向 Business Service 校验在详细设计阶段确定），将解析出的用户身份与当次请求 Access Token 注入运行时上下文；
-4. 业务工具调用 1.0 Business API 时透传该用户凭据，确保 1.0 的角色、实名资格、对象归属、拉黑与可见性规则原样生效。
+1. **原生客户端刷新扩展（已确定）**：1.0 Web 端继续沿用现有的 `CB-REFRESH` Cookie + CSRF 双提交刷新链路；为避免 HarmonyOS 原生端手工模拟浏览器 Cookie/CSRF，在 1.0 Business Service 认证层新增轻量的原生客户端登录/刷新/退出入口，复用同一套 Redis 刷新会话、7 天有效期、原子轮换与防重放撤销逻辑，仅将刷新凭据改为请求体/Header 传递。详细契约见 [运行时、认证与业务工具设计](design/runtime-and-tools.md)。
+2. **Agent Service 本地验签与透传（已确定）**：客户端向 Agent Service 发起请求（含首次 Run 与 Interrupt Resume）时携带 `Authorization: Bearer <accessToken>`。Agent Service 共享 1.0 `JWT_SECRET` 在接入层本地验签，提取 `sub`、`sid`、`role`、`verified` 并连同原始 Bearer Token 注入运行时上下文；调用 1.0 Business API 时原样透传该 Bearer Token，由 1.0 强制执行角色、实名资格、对象归属、拉黑与可见性规则。
 
 **长时交互中的凭据边界**：用户 Access Token 有效期为 15 分钟，严禁将 Access Token 持久化写入 LangGraph Checkpoint、长期记忆或模型 Prompt。当 Agent 因等待用户输入或确认而暂停超过 15 分钟后，客户端在发起 Resume 请求前通过 1.0 刷新会话获取新的 Access Token 并随 Resume 请求传入运行时上下文。
 
@@ -330,3 +328,5 @@ sequenceDiagram
 | **ADR-05** | Agent 数据与向量存储 | Agent Service 独占 PostgreSQL + pgvector；1.0 保留 MySQL + Redis | 统一承载 Checkpointer、Store、JSONB 画像、全文与向量检索，数据所有权清晰；排除引入独立向量数据库，也排除跨服务直连业务库或迁移 1.0 业务数据 |
 | **ADR-06** | 生成式 UI 协议栈 | 采用 AG-UI + A2UI + AGenUI（HarmonyOS 原生渲染） | 清晰分离交互传输、声明式界面描述与原生组件渲染三层职责，支持受控业务组件与可组合界面共存；排除继续围绕既有自研协议/渲染器打补丁，也排除动态执行任意 HTML/JS |
 | **ADR-07** | 单主 Agent 与多模型分工 | 单一主 Agent + 按功能配置的专用 LLM 组件 | 满足成本、延迟与上下文隔离需求，避免为了多模型调用强行引入高复杂度的 Multi-Agent 编排；仅在确有并行自治需求时再按需引入子 Agent |
+| **ADR-08** | 交互草稿与 1.0 草稿箱同步 | 已实名用户采用全程实时双向同步（每次修改同步 1.0 `task_drafts`） | 确保用户在 Agent 对话与传统草稿箱页面之间切换时始终看到最新草稿，且发布时可直接复用 `POST /task-drafts/{draftId}/publish` 一步转正并天然防重 |
+| **ADR-09** | 原生端刷新与跨服务验签 | 1.0 新增原生客户端刷新入口；Agent Service 共享 `JWT_SECRET` 本地验签并透传 Bearer | 避免 HarmonyOS 原生端手工维护浏览器式 Cookie+CSRF；本地验签零额外网络跳数，同时完全保留 1.0 刷新会话轮换、撤销与业务权限最终裁决权 |
