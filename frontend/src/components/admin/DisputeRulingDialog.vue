@@ -42,20 +42,22 @@ async function submit() {
 <template>
   <el-button type="primary" @click="open">提交裁决</el-button>
   <el-dialog
-    v-model="visible" title="裁决履约争议" width="min(94vw, 560px)"
+    v-model="visible" append-to-body title="裁决履约争议" width="min(94vw, 560px)"
     destroy-on-close :close-on-click-modal="!busy" :show-close="!busy" :close-on-press-escape="!busy"
   >
     <el-form ref="form" :model="model" :rules="rules" label-position="top" @submit.prevent="submit">
       <el-form-item label="裁决结论" prop="ruling">
-        <el-select v-model="model.ruling" placeholder="请选择裁决结论">
+        <el-select v-model="model.ruling" placeholder="请选择裁决结论" style="width: 100%">
           <el-option v-for="(label, value) in disputeRulings" :key="value" :label="label" :value="value" />
         </el-select>
       </el-form-item>
       <el-form-item label="裁决说明" prop="note">
         <el-input v-model="model.note" type="textarea" :rows="4" maxlength="500" show-word-limit />
       </el-form-item>
-      <el-button :disabled="busy" @click="visible = false">取消</el-button>
-      <el-button type="primary" native-type="submit" :loading="busy">确认裁决</el-button>
+      <div class="actions">
+        <el-button type="primary" native-type="submit" :loading="busy">确认裁决</el-button>
+        <el-button :disabled="busy" @click="visible = false">取消</el-button>
+      </div>
     </el-form>
   </el-dialog>
 </template>

@@ -29,13 +29,11 @@ void load(props.fetchData)
 </script>
 
 <template>
-  <el-card>
-    <template #header>
-      <div class="dist-head">
-        <span>{{ header }}</span>
-        <span class="muted tabular">共 {{ total }}</span>
-      </div>
-    </template>
+  <section class="paper-surface task-subsection">
+    <header class="task-subsection__heading">
+      <h2>{{ header }}</h2>
+      <span class="muted tabular">共 {{ total }}</span>
+    </header>
     <LoadState :loading="loading" :error="error" @retry="load(fetchData)">
       <div class="dist-list">
         <div v-for="item in entries" :key="item.code" class="dist-row">
@@ -52,17 +50,10 @@ void load(props.fetchData)
         </div>
       </div>
     </LoadState>
-  </el-card>
+  </section>
 </template>
 
 <style scoped>
-.dist-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .dist-list {
   display: grid;
   gap: 12px;
@@ -97,26 +88,16 @@ void load(props.fetchData)
 }
 
 .dist-track {
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-subtle);
+  height: var(--track-height);
+  border-radius: var(--radius-track);
+  background: var(--color-surface-muted);
   overflow: hidden;
 }
 
 .dist-fill {
   height: 100%;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-track);
   background: var(--color-brand);
   transition: width 220ms ease;
-}
-
-:root[data-style='retro'] .dist-track {
-  height: 10px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--color-border-ink);
-}
-
-:root[data-style='retro'] .dist-fill {
-  border-radius: 0;
 }
 </style>

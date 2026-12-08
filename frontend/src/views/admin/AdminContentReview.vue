@@ -47,11 +47,22 @@ watch(id, reload, { immediate: true })
       >
         查看帖子留档
       </router-link>
+      <router-link
+        v-else-if="data?.targetType === 'TASK' && data.targetId"
+        class="action-link"
+        :to="{ name: 'task-detail', params: { taskId: data.targetId } }"
+      >
+        查看任务页面
+      </router-link>
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <template v-if="data">
-        <el-card :header="`内容审核工单 #${id}`">
+      <div v-if="data" class="stack">
+        <section class="paper-surface task-subsection">
+          <header class="task-subsection__heading">
+            <h2>内容审核工单 #{{ id }}</h2>
+            <DisplayLabel :value="data.status" :labels="contentReviewStatuses" />
+          </header>
           <div class="stack">
             <el-descriptions :column="2" border>
               <el-descriptions-item label="审核对象">
@@ -60,18 +71,26 @@ watch(id, reload, { immediate: true })
                   <span class="mono muted">#{{ data.targetId }}</span>
                 </div>
               </el-descriptions-item>
-              <el-descriptions-item label="状态"><DisplayLabel :value="data.status" :labels="contentReviewStatuses" /></el-descriptions-item>
-              <el-descriptions-item label="提交人"><span class="mono">#{{ data.authorId }}</span></el-descriptions-item>
+              <el-descriptions-item label="提交人">
+                <router-link v-if="data.authorId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: data.authorId } }">
+                  用户 #{{ data.authorId }}
+                </router-link>
+                <span v-else class="muted">—</span>
+              </el-descriptions-item>
               <el-descriptions-item label="提交时间"><span class="tabular">{{ formatDateTime(data.createdAt) }}</span></el-descriptions-item>
-              <el-descriptions-item label="送审原因" :span="2">{{ data.hitReason }}</el-descriptions-item>
+              <el-descriptions-item label="送审原因">{{ data.hitReason }}</el-descriptions-item>
               <el-descriptions-item v-if="data.handlerId" label="审核人"><span class="mono">#{{ data.handlerId }}</span></el-descriptions-item>
               <el-descriptions-item v-if="data.handledAt" label="审核时间"><span class="tabular">{{ formatDateTime(data.handledAt) }}</span></el-descriptions-item>
               <el-descriptions-item v-if="data.decisionNote" label="审核说明" :span="2">{{ data.decisionNote }}</el-descriptions-item>
             </el-descriptions>
             <ReviewActions v-if="data.status === 'PENDING'" :busy="busy" :reason-limit="300" @approve="review()" @reject="review" />
           </div>
-        </el-card>
-        <el-card header="送审内容快照">
+        </section>
+
+        <section class="paper-surface task-subsection">
+          <header class="task-subsection__heading">
+            <h2>送审内容快照</h2>
+          </header>
           <div class="stack">
             <AdminSnapshot :snapshot="data.textSnapshot" :target-type="data.targetType" />
             <div v-if="data.fileIds?.length" class="actions">
@@ -84,8 +103,8 @@ watch(id, reload, { immediate: true })
               />
             </div>
           </div>
-        </el-card>
-      </template>
+        </section>
+      </div>
     </LoadState>
   </article>
 </template>

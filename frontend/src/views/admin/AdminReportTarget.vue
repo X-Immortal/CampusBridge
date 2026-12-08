@@ -41,20 +41,22 @@ watch([targetType, targetId, queryStatus], () => {
       </router-link>
     </nav>
 
-    <header class="page-head">
-      <div class="page-head__titles">
+    <div class="view-toolbar">
+      <div class="view-toolbar__left">
         <h1 class="section-title">{{ reportTargets[targetType] }} #{{ targetId }} 的举报记录</h1>
       </div>
-    </header>
+      <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
+    </div>
 
     <div class="surface-bar">
-      <div class="actions" role="group" aria-label="举报状态">
-        <button type="button" class="filter-chip" :class="{ 'is-active': !status }" @click="status = undefined; reset()">全部状态</button>
+      <div class="tab-strip" role="tablist" aria-label="举报状态">
+        <button type="button" role="tab" class="tab-strip__btn" :class="{ 'is-active': !status }" @click="status = undefined; reset()">全部状态</button>
         <button
           v-for="(label, value) in reportStatuses"
           :key="value"
           type="button"
-          class="filter-chip"
+          role="tab"
+          class="tab-strip__btn"
           :class="{ 'is-active': status === value }"
           @click="status = value as Status; reset()"
         >
@@ -63,14 +65,19 @@ watch([targetType, targetId, queryStatus], () => {
       </div>
     </div>
 
-    <el-card>
+    <section class="paper-surface task-subsection">
       <LoadState :loading="loading" :error="error" @retry="reload">
         <el-table :data="data?.items ?? []" row-key="id" empty-text="暂无匹配的举报">
           <el-table-column label="举报编号" width="100">
             <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
           </el-table-column>
-          <el-table-column label="举报人" width="95">
-            <template #default="{ row }"><span class="mono">#{{ row.reporterId }}</span></template>
+          <el-table-column label="举报人" width="110">
+            <template #default="{ row }">
+              <router-link v-if="row.reporterId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: row.reporterId } }">
+                #{{ row.reporterId }}
+              </router-link>
+              <span v-else class="muted">—</span>
+            </template>
           </el-table-column>
           <el-table-column prop="reason" label="举报原因" min-width="180" show-overflow-tooltip />
           <el-table-column label="状态" width="110">
@@ -89,6 +96,6 @@ watch([targetType, targetId, queryStatus], () => {
         </el-table>
       </LoadState>
       <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
-    </el-card>
+    </section>
   </section>
 </template>

@@ -55,13 +55,13 @@ async function submit() {
     <el-button type="danger" plain @click="open('punish')">合并处分</el-button>
   </div>
   <el-dialog
-    v-model="visible" :title="mode === 'punish' ? '合并处分' : '合并驳回'" width="min(94vw, 560px)"
+    v-model="visible" append-to-body :title="mode === 'punish' ? '合并处分' : '合并驳回'" width="min(94vw, 560px)"
     destroy-on-close :show-close="!busy" :close-on-click-modal="!busy" :close-on-press-escape="!busy"
   >
     <p>本次决定会处理该目标的全部待处理举报。</p>
     <el-form ref="form" :model="fields" :rules="rules" label-position="top" @submit.prevent="submit">
       <el-form-item v-if="mode === 'punish'" label="处分等级" prop="severity">
-        <el-select v-model="fields.severity">
+        <el-select v-model="fields.severity" style="width: 100%">
           <el-option
             v-for="(label, value) in reportSeverities" :key="value" :value="value"
             :label="`${label}（扣 ${deductions[value]} 信用分）`"
@@ -74,8 +74,10 @@ async function submit() {
       <el-form-item label="处理说明" prop="decisionNote">
         <el-input v-model="fields.decisionNote" type="textarea" :rows="4" maxlength="500" show-word-limit />
       </el-form-item>
-      <el-button :disabled="busy" @click="mode = undefined">取消</el-button>
-      <el-button :type="mode === 'punish' ? 'danger' : 'primary'" native-type="submit" :loading="busy">确认提交</el-button>
+      <div class="actions">
+        <el-button :type="mode === 'punish' ? 'danger' : 'primary'" native-type="submit" :loading="busy">确认提交</el-button>
+        <el-button :disabled="busy" @click="mode = undefined">取消</el-button>
+      </div>
     </el-form>
   </el-dialog>
 </template>

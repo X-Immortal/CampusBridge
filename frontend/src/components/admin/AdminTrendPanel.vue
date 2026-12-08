@@ -6,9 +6,9 @@ const props = defineProps<{ trend: Schema<'DashboardTrend'> }>()
 const showTable = ref(false)
 
 const series = [
-  { key: 'newUsers', label: '新增用户', color: '#7a2887' },
-  { key: 'newTasks', label: '新增任务', color: '#23875b' },
-  { key: 'newPosts', label: '新增帖子', color: '#2a6a96' }
+  { key: 'newUsers', label: '新增用户', color: 'var(--color-brand)' },
+  { key: 'newTasks', label: '新增任务', color: 'var(--color-success)' },
+  { key: 'newPosts', label: '新增帖子', color: 'var(--color-info)' }
 ] as const
 
 const rows = computed(() => props.trend.days?.map((day, index) => ({
@@ -109,7 +109,7 @@ const xLabelStep = computed(() => Math.max(1, Math.ceil(rows.value.length / 8)))
             :cx="xAt(idx)"
             :cy="yAt(row[item.key])"
             r="3.2"
-            fill="#ffffff"
+            fill="var(--color-surface)"
             :stroke="item.color"
             stroke-width="2"
           >

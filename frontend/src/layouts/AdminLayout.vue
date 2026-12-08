@@ -127,7 +127,7 @@ function isActive(name: string) {
   justify-content: space-between;
   gap: 20px;
   padding: 18px 14px;
-  background: var(--color-shell);
+  background: var(--color-surface);
   border-right: var(--shell-border);
 }
 
@@ -156,11 +156,6 @@ function isActive(name: string) {
   color: var(--color-warning-text);
 }
 
-:root[data-style='retro'] .admin-summary-pill {
-  border: 1.5px solid var(--color-border-ink);
-  box-shadow: var(--shadow-xs);
-}
-
 .admin-nav {
   display: grid;
   gap: 4px;
@@ -175,7 +170,7 @@ function isActive(name: string) {
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
-  border: 1.5px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   transition: background-color var(--transition-fast), color var(--transition-fast),
     border-color var(--transition-fast), box-shadow var(--transition-fast);
@@ -193,17 +188,8 @@ function isActive(name: string) {
 }
 
 .admin-nav__item.is-active {
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  font-weight: 600;
-}
-
-:root[data-style='retro'] .admin-nav__item.is-active {
-  background: var(--color-surface);
   color: var(--color-brand);
   font-weight: 700;
-  border-color: var(--color-border-ink);
-  box-shadow: var(--shadow-xs);
 }
 
 .admin-nav__badge {
@@ -213,16 +199,11 @@ function isActive(name: string) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-badge);
   font-size: 0.7rem;
   font-weight: 700;
   background: var(--color-brand);
-  color: #fff;
-}
-
-:root[data-style='retro'] .admin-nav__badge {
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border-ink);
+  color: var(--color-text-on-primary);
 }
 
 .admin-rail__footer {
@@ -242,20 +223,15 @@ function isActive(name: string) {
   font-weight: 500;
   color: var(--color-text-secondary);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-
-:root[data-style='retro'] .admin-back-link {
-  border: 1.5px solid var(--color-border-ink);
-  box-shadow: var(--shadow-xs);
 }
 
 .admin-back-link:hover {
   background: var(--color-surface-hover);
   color: var(--color-brand);
-  border-color: var(--color-brand-border);
+  border-color: var(--control-border-hover);
 }
 
 .admin-content {
@@ -264,7 +240,7 @@ function isActive(name: string) {
 }
 
 .admin-content__inner {
-  width: min(100%, 1120px);
+  width: min(100%, 1200px);
   margin-inline: auto;
 }
 

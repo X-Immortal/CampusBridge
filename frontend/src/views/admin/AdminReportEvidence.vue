@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { formatDateTime } from '@/composables/presentation'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { ArrowLeft } from '@lucide/vue'
 import { getReport } from '@/api/admin'
 import type { Schema } from '@/api/types'
+import { formatDateTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
 import { reportStatuses, reportTargets } from '@/constants/governance'
 import AdminSnapshot from '@/components/admin/AdminSnapshot.vue'
@@ -30,36 +31,73 @@ watch(id, reload, { immediate: true })
 
 <template>
   <article class="stack">
-    <div class="actions">
+    <nav class="detail-crumb" aria-label="举报证据导航">
       <router-link
         v-if="data?.id === id && data?.targetType && data.targetId"
+        class="crumb-back"
         :to="{
           name: 'admin-report-target', params: { targetType: data.targetType, targetId: data.targetId },
           query: { status: route.query.status }
         }"
-      >返回该目标的举报</router-link>
-      <router-link v-else :to="{ name: 'admin-reports' }">返回举报目标</router-link>
-      <router-link v-if="data?.id === id && archiveId" :to="{ name: 'admin-archived-post', params: { id: archiveId } }">
+      >
+        <ArrowLeft :size="15" aria-hidden="true" />
+        返回该目标的举报
+      </router-link>
+      <router-link v-else class="crumb-back" :to="{ name: 'admin-reports' }">
+        <ArrowLeft :size="15" aria-hidden="true" />
+        返回举报列表
+      </router-link>
+      <router-link v-if="data?.id === id && archiveId" class="action-link" :to="{ name: 'admin-archived-post', params: { id: archiveId } }">
         查看帖子留档
       </router-link>
-    </div>
+      <router-link v-else-if="data?.id === id && data.targetType === 'TASK' && data.targetId" class="action-link" :to="{ name: 'task-detail', params: { taskId: data.targetId } }">
+        查看任务页面
+      </router-link>
+    </nav>
+
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <template v-if="data">
-        <el-card :header="`举报 #${id}`">
+      <div v-if="data" class="stack">
+        <section class="paper-surface task-subsection">
+          <header class="task-subsection__heading">
+            <h2>举报工单 #{{ id }}</h2>
+            <DisplayLabel :value="data.status" :labels="reportStatuses" />
+          </header>
           <div class="stack">
-            <el-descriptions :column="1" border>
-              <el-descriptions-item label="目标"><DisplayLabel :value="data.targetType" :labels="reportTargets" /> #{{ data.targetId }}</el-descriptions-item>
-              <el-descriptions-item label="状态"><DisplayLabel :value="data.status" :labels="reportStatuses" /></el-descriptions-item>
-              <el-descriptions-item label="举报人">{{ data.reporterId }}</el-descriptions-item>
-              <el-descriptions-item label="被举报人">{{ data.targetOwnerId }}</el-descriptions-item>
-              <el-descriptions-item label="举报时间">{{ formatDateTime(data.createdAt) }}</el-descriptions-item>
-              <el-descriptions-item label="举报原因">{{ data.reason }}</el-descriptions-item>
-              <el-descriptions-item label="补充描述"><span class="preserve-lines">{{ data.description }}</span></el-descriptions-item>
+            <el-descriptions :column="2" border>
+              <el-descriptions-item label="举报目标">
+                <div class="actions">
+                  <DisplayLabel :value="data.targetType" :labels="reportTargets" :dot="false" />
+                  <span class="mono muted">#{{ data.targetId }}</span>
+                </div>
+              </el-descriptions-item>
+              <el-descriptions-item label="举报时间">
+                <span class="tabular">{{ formatDateTime(data.createdAt) }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="举报人">
+                <router-link v-if="data.reporterId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: data.reporterId } }">
+                  用户 #{{ data.reporterId }}
+                </router-link>
+                <span v-else class="muted">—</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="被举报人">
+                <router-link v-if="data.targetOwnerId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: data.targetOwnerId } }">
+                  用户 #{{ data.targetOwnerId }}
+                </router-link>
+                <span v-else class="muted">—</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="举报原因" :span="2">{{ data.reason }}</el-descriptions-item>
+              <el-descriptions-item label="补充描述" :span="2">
+                <span class="preserve-lines">{{ data.description || '—' }}</span>
+              </el-descriptions-item>
             </el-descriptions>
             <ReportDecisionDialog v-if="data.status === 'PENDING'" :id="id" @decided="reload" />
           </div>
-        </el-card>
-        <el-card header="举报时的证据快照">
+        </section>
+
+        <section class="paper-surface task-subsection">
+          <header class="task-subsection__heading">
+            <h2>举报时的证据快照</h2>
+          </header>
           <div class="stack">
             <AdminSnapshot :snapshot="data.evidenceSnapshot" :target-type="data.targetType" />
             <ReportMessageSnapshot
@@ -73,9 +111,10 @@ watch(id, reload, { immediate: true })
               />
             </div>
           </div>
-        </el-card>
+        </section>
+
         <ModerationDecisionPanel v-if="data.moderationDecisionId" :id="data.moderationDecisionId" />
-      </template>
+      </div>
     </LoadState>
   </article>
 </template>

@@ -16,21 +16,22 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listC
 
 <template>
   <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
+    <div class="view-toolbar">
+      <div class="view-toolbar__left">
         <h1 class="section-title">事前内容审核</h1>
       </div>
       <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
-    </header>
+    </div>
 
     <div class="surface-bar">
-      <div class="actions" role="group" aria-label="工单状态">
-        <button type="button" class="filter-chip" :class="{ 'is-active': !filters.status }" @click="filters.status = undefined; reset()">全部状态</button>
+      <div class="tab-strip" role="tablist" aria-label="工单状态">
+        <button type="button" role="tab" class="tab-strip__btn" :class="{ 'is-active': !filters.status }" @click="filters.status = undefined; reset()">全部状态</button>
         <button
           v-for="(label, value) in contentReviewStatuses"
           :key="value"
           type="button"
-          class="filter-chip"
+          role="tab"
+          class="tab-strip__btn"
           :class="{ 'is-active': filters.status === value }"
           @click="filters.status = value as Query<'tickets'>['status']; reset()"
         >
@@ -42,7 +43,7 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listC
       </el-select>
     </div>
 
-    <el-card>
+    <section class="paper-surface task-subsection">
       <LoadState :loading="loading" :error="error" @retry="reload">
         <el-table :data="data?.items ?? []" row-key="id" empty-text="暂无匹配的审核工单">
           <el-table-column label="工单" width="90">
@@ -76,6 +77,6 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listC
         </el-table>
       </LoadState>
       <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
-    </el-card>
+    </section>
   </section>
 </template>

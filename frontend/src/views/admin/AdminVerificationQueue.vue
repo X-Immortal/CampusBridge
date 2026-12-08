@@ -38,14 +38,14 @@ async function review(reason?: string) {
 
 <template>
   <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
+    <div class="view-toolbar">
+      <div class="view-toolbar__left">
         <h1 class="section-title">实名认证审核</h1>
       </div>
       <span v-if="data?.total !== undefined" class="muted tabular">待审核 {{ data.total }} 条</span>
-    </header>
+    </div>
 
-    <el-card>
+    <section class="paper-surface task-subsection">
       <LoadState :loading="loading" :error="error" @retry="reload">
         <el-table :data="data?.items ?? []" row-key="id" empty-text="当前没有待审核的实名申请">
           <el-table-column prop="realName" label="申请人" min-width="110" />
@@ -65,10 +65,11 @@ async function review(reason?: string) {
         </el-table>
       </LoadState>
       <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
-    </el-card>
+    </section>
 
     <el-dialog
       v-model="showDetails"
+      append-to-body
       title="实名申请材料核验"
       width="min(94vw, 640px)"
       destroy-on-close
@@ -79,7 +80,12 @@ async function review(reason?: string) {
       <div v-if="selected" class="stack">
         <el-descriptions :column="2" border>
           <el-descriptions-item label="真实姓名">{{ selected.realName }}</el-descriptions-item>
-          <el-descriptions-item label="用户编号"><span class="mono">#{{ selected.userId }}</span></el-descriptions-item>
+          <el-descriptions-item label="用户主页">
+            <router-link v-if="selected.userId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: selected.userId } }">
+              用户 #{{ selected.userId }}
+            </router-link>
+            <span v-else class="muted">—</span>
+          </el-descriptions-item>
           <el-descriptions-item label="学号"><span class="mono">{{ selected.studentNumber }}</span></el-descriptions-item>
           <el-descriptions-item label="状态"><DisplayLabel :value="selected.status" :labels="verificationStatuses" /></el-descriptions-item>
           <el-descriptions-item label="学校">{{ selected.school }}</el-descriptions-item>

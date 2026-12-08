@@ -15,20 +15,21 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listR
 
 <template>
   <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
+    <div class="view-toolbar">
+      <div class="view-toolbar__left">
         <h1 class="section-title">全站举报处理</h1>
       </div>
       <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 个目标</span>
-    </header>
+    </div>
 
     <div class="surface-bar">
-      <div class="actions" role="group" aria-label="举报状态">
+      <div class="tab-strip" role="tablist" aria-label="举报状态">
         <button
           v-for="(label, value) in reportStatuses"
           :key="value"
           type="button"
-          class="filter-chip"
+          role="tab"
+          class="tab-strip__btn"
           :class="{ 'is-active': filters.status === value }"
           @click="filters.status = value as Query<'groups'>['status']; reset()"
         >
@@ -40,7 +41,7 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listR
       </el-select>
     </div>
 
-    <el-card>
+    <section class="paper-surface task-subsection">
       <LoadState :loading="loading" :error="error" @retry="reload">
         <el-table :data="data?.items ?? []" empty-text="暂无匹配的举报目标">
           <el-table-column label="举报对象" min-width="150">
@@ -72,6 +73,6 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listR
         </el-table>
       </LoadState>
       <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
-    </el-card>
+    </section>
   </section>
 </template>

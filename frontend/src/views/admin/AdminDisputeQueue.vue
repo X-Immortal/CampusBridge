@@ -34,20 +34,21 @@ async function claim(id: number) {
 
 <template>
   <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
+    <div class="view-toolbar">
+      <div class="view-toolbar__left">
         <h1 class="section-title">履约争议裁决</h1>
       </div>
       <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
-    </header>
+    </div>
 
     <div class="surface-bar">
-      <div class="actions" role="group" aria-label="争议状态">
+      <div class="tab-strip" role="tablist" aria-label="争议状态">
         <button
           v-for="(label, value) in disputeStatuses"
           :key="value"
           type="button"
-          class="filter-chip"
+          role="tab"
+          class="tab-strip__btn"
           :class="{ 'is-active': status === value }"
           @click="status = value as Query<'list_2'>['status']; reset()"
         >
@@ -56,14 +57,19 @@ async function claim(id: number) {
       </div>
     </div>
 
-    <el-card>
+    <section class="paper-surface task-subsection">
       <LoadState :loading="loading" :error="error" @retry="reload">
         <el-table :data="data?.items ?? []" row-key="id" empty-text="暂无匹配的履约争议">
           <el-table-column label="争议编号" width="100">
             <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
           </el-table-column>
-          <el-table-column label="关联任务" width="100">
-            <template #default="{ row }"><span class="mono">#{{ row.taskId }}</span></template>
+          <el-table-column label="关联任务" width="110">
+            <template #default="{ row }">
+              <router-link v-if="row.taskId" class="action-link mono" :to="{ name: 'task-detail', params: { taskId: row.taskId } }">
+                #{{ row.taskId }}
+              </router-link>
+              <span v-else class="muted">—</span>
+            </template>
           </el-table-column>
           <el-table-column prop="reason" label="发起原因" min-width="200" show-overflow-tooltip />
           <el-table-column label="状态" width="105">
@@ -78,7 +84,7 @@ async function claim(id: number) {
           <el-table-column label="发起时间" min-width="156">
             <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.createdAt) }}</span></template>
           </el-table-column>
-          <el-table-column label="操作" width="115" fixed="right">
+          <el-table-column label="操作" width="120" fixed="right">
             <template #default="{ row }">
               <router-link
                 v-if="row.handlerId && row.handlerId === session.identity?.id"
@@ -96,12 +102,18 @@ async function claim(id: number) {
               >
                 认领争议
               </el-button>
-              <span v-else class="muted">他人经办</span>
+              <router-link
+                v-else
+                class="crumb-link"
+                :to="{ name: 'admin-dispute', params: { id: row.id } }"
+              >
+                只读查看
+              </router-link>
             </template>
           </el-table-column>
         </el-table>
       </LoadState>
       <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
-    </el-card>
+    </section>
   </section>
 </template>
