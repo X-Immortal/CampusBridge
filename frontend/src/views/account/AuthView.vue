@@ -18,6 +18,18 @@ const values = reactive({ email: '', password: '', code: '', nickname: '' })
 const titles = { login: '登录 CampusBridge', register: '创建校园账号', reset: '重置登录密码' }
 const submitLabels = { login: '登录', register: '创建账号', reset: '重置密码' }
 const loginPasswordRules = [{ required: true, message: '请输入密码' }]
+const demoAccounts = [
+  { email: 'chenyue@campusbridge.test', label: '陈月 · 发布任务' },
+  { email: 'liangfan@campusbridge.test', label: '梁帆 · 接单履约' },
+  { email: 'yiran@campusbridge.test', label: '依然 · 等待认证' }
+]
+
+function fillDemoAccount(email: string) {
+  values.email = email
+  values.password = 'password'
+  form.value?.clearValidate()
+}
+
 const backToLogin = computed(() => ({ name: 'login', query: route.query }))
 const { busy, run } = useAction()
 
@@ -94,6 +106,16 @@ async function submit() {
         {{ submitLabels[mode] }}
       </el-button>
     </el-form>
+
+    <details v-if="mode === 'login'" class="demo-accounts">
+      <summary>使用演示账号</summary>
+      <div class="demo-accounts__options">
+        <el-button v-for="account in demoAccounts" :key="account.email" size="small" :disabled="busy"
+          @click="fillDemoAccount(account.email)">
+          {{ account.label }}
+        </el-button>
+      </div>
+    </details>
 
     <p class="auth-alternative">
       <template v-if="mode === 'login'">
@@ -192,6 +214,27 @@ async function submit() {
   width: 100%;
   height: 40px;
   margin-top: 8px;
+}
+
+.demo-accounts {
+  margin-top: 16px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.demo-accounts summary {
+  cursor: pointer;
+}
+
+.demo-accounts__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.demo-accounts__options .el-button {
+  margin: 0;
 }
 
 .auth-alternative {

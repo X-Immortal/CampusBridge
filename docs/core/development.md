@@ -33,7 +33,16 @@ cp deploy/demo-files/*.png backend/runtime/uploads/demo/
 
 ### 账号与数据
 
-首次使用空卷时，MySQL 按顺序执行 [建表脚本](../../deploy/mysql/schema.sql) 与[演示数据脚本](../../deploy/mysql/reseed_demo_data.sql)。管理员为 `admin@campusbridge.test`，普通用户示例为 `chenyue@campusbridge.test` 和 `liangfan@campusbridge.test`，演示密码均为 `password`。演示身份、邮箱与图片均为虚构数据。测试 Compose 只读挂载 `deploy/demo-files` 至上传卷的 `demo/` 子目录，新提交的材料写入上传卷。MySQL 演示数据与两种启动方式使用同一组图片。
+首次使用空卷时，MySQL 按顺序执行 [建表脚本](../../deploy/mysql/schema.sql) 与[演示数据脚本](../../deploy/mysql/reseed_demo_data.sql)。演示密码统一为 `password`。在登录页展开“使用演示账号”，选择学生身份即可填入邮箱和密码。
+
+| 账号 | 登录后可演示的场景 |
+| --- | --- |
+| 陈月 · `chenyue@campusbridge.test` | 在我的任务中比较海报试印的两份申请，或确认梁帆送达的三本预订书 |
+| 梁帆 · `liangfan@campusbridge.test` | 查看旧书交付说明、展签交接的五星评价，以及教室借用回执的争议 |
+| 依然 · `yiran@campusbridge.test` | 查看待审核的校园认证，体验认证前后的权限差异 |
+| 管理员 · `admin@campusbridge.test` | 在管理后台核对两间教室的申请联和交付说明，处理内容与实名审核 |
+
+演示身份、邮箱与图片均为虚构数据。测试 Compose 只读挂载 `deploy/demo-files` 至上传卷的 `demo/` 子目录。帖子配图、交接清单和聊天签收存根与演示库配套。
 
 `docker compose down` 保留数据卷。需要重建可丢弃的本地演示环境时，先核对当前 Compose 项目名及数据卷，再在对应目录执行 `docker compose down -v` 和 `docker compose up -d --build --wait`。此操作清空该项目的 MySQL、Redis 和容器上传卷。单独执行演示数据脚本也会清空目标库原有业务数据。
 

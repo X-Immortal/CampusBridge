@@ -56,7 +56,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 (cd deploy/test && docker compose up -d --build --wait)
 ```
 
-`test` 默认访问 `http://localhost:8080`；`dev` 的前后端启动方式见下文。两套环境使用独立数据库卷，首次启动自动导入表结构和演示数据。`admin`、`chenyue` 等演示账号的密码为 `password`。配置和数据重建见[运行说明](docs/core/development.md#docker-开发与测试环境)。
+`test` 默认访问 `http://localhost:8080`；`dev` 的前后端启动方式见下文。两套环境使用独立数据库卷，首次启动自动导入表结构和演示数据。`admin`、`chenyue` 等演示账号的密码为 `password`。完整登录邮箱、角色场景和数据重建步骤见[账号与数据](docs/core/development.md#账号与数据)。
 
 ## 本地启动
 

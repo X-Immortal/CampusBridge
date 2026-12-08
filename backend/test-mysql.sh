@@ -59,6 +59,18 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABA
   AND EXISTS (SELECT 1 FROM post_tags)
   AND EXISTS (SELECT 1 FROM posts p WHERE NOT EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id=p.id))
   AND NOT EXISTS (
+    SELECT 1 FROM posts p
+    WHERE p.reply_count<>(SELECT COUNT(*) FROM replies r WHERE r.post_id=p.id AND r.status='PUBLISHED')
+       OR p.like_count<>(SELECT COUNT(*) FROM post_interactions i WHERE i.target_id=p.id AND i.type='LIKE')
+       OR p.mark_count<>(SELECT COUNT(*) FROM post_interactions i WHERE i.target_id=p.id AND i.type='MARK'))
+  AND NOT EXISTS (
+    SELECT 1 FROM replies r JOIN replies parent ON parent.id=r.parent_reply_id
+    WHERE parent.post_id<>r.post_id OR parent.created_at>r.created_at)
+  AND NOT EXISTS (
+    SELECT 1 FROM conversations c JOIN messages m ON m.id=c.last_message_id
+    WHERE m.conversation_id<>c.id OR m.created_at<>c.last_message_at
+       OR m.id<>(SELECT MAX(t.id) FROM messages t WHERE t.conversation_id=c.id))
+  AND NOT EXISTS (
     SELECT 1 FROM tasks t LEFT JOIN payment_orders o ON o.biz_type='TASK_ESCROW' AND o.biz_id=t.id
     WHERE (t.reward_type='ONLINE' AND (o.id IS NULL OR o.amount<>t.reward_amount OR o.channel<>'POINT'))
        OR (t.reward_type<>'ONLINE' AND o.id IS NOT NULL))
