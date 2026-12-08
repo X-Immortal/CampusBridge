@@ -7,6 +7,7 @@ import { blockUser, checkBlock, markConversationRead, unblockUser } from '@/api/
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
+import ReportButton from '@/components/report/ReportButton.vue'
 import ChatMessage from './ChatMessage.vue'
 import MessageComposer from './MessageComposer.vue'
 import { useChatThread } from '@/composables/useChatThread'
@@ -137,6 +138,7 @@ void reload()
         </div>
         <div class="actions">
           <el-button link size="small" :loading="busy" @click="markRead">标为已读</el-button>
+          <ReportButton v-if="data.peerUserId" target-type="USER" :target-id="data.peerUserId" />
           <el-button link size="small" :type="blocked ? 'primary' : 'danger'" :loading="busy" @click="toggleBlock">
             {{ blocked ? '解除拉黑' : '拉黑' }}
           </el-button>
@@ -235,7 +237,7 @@ void reload()
   gap: 12px;
   overflow-y: auto;
   padding: 18px;
-  background: var(--color-bg);
+  background: var(--color-surface-subtle);
 }
 
 .thread-older {

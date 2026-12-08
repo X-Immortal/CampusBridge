@@ -115,7 +115,6 @@ async function readAll() {
         </div>
       </div>
       <div class="actions">
-        <router-link :to="{ name: 'reports' }"><el-button size="small">我的举报</el-button></router-link>
         <el-button type="primary" size="small" :disabled="!inbox.notifications" :loading="busy" @click="readAll">
           <CheckCheck :size="14" style="margin-right: 4px" aria-hidden="true" />
           全部已读
@@ -180,7 +179,7 @@ async function readAll() {
           </div>
           <p class="preserve-lines notice-row__content">{{ notice.content }}</p>
           <div class="notice-row__foot">
-            <router-link v-if="destination(notice)" class="action-link" :to="destination(notice)!">
+            <router-link v-if="destination(notice)" class="action-link" :to="destination(notice)!" @click="void read(notice)">
               查看相关记录
               <ArrowRight :size="13" aria-hidden="true" />
             </router-link>
@@ -223,7 +222,8 @@ async function readAll() {
 }
 
 .notice-row--unread {
-  background: var(--color-brand-soft);
+  background: var(--color-surface-subtle);
+  box-shadow: inset 3px 0 0 var(--color-brand);
 }
 
 .notice-row__top {
@@ -237,13 +237,9 @@ async function readAll() {
 .unread-dot {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
+  border-radius: var(--radius-dot);
   background: var(--color-brand);
   flex-shrink: 0;
-}
-
-:root[data-style='retro'] .unread-dot {
-  border-radius: 1px;
 }
 
 .notice-row__title {

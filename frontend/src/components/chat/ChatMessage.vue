@@ -57,24 +57,14 @@ const contextTarget = computed(() => {
   padding: 10px 14px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px 12px 12px 4px;
+  border-radius: var(--radius-bubble-in);
   box-shadow: var(--shadow-xs);
 }
 
 .msg-bubble--own {
   background: var(--color-brand-soft);
   border-color: var(--color-brand-border);
-  border-radius: 12px 12px 4px 12px;
-}
-
-:root[data-style='retro'] .msg-bubble {
-  border: 1.5px solid var(--color-border-ink);
-  border-radius: var(--radius-control);
-  box-shadow: var(--shadow-xs);
-}
-
-:root[data-style='retro'] .msg-bubble--own {
-  border-color: var(--color-border-ink);
+  border-radius: var(--radius-bubble-out);
 }
 
 .msg-context {
@@ -82,7 +72,7 @@ const contextTarget = computed(() => {
   align-items: center;
   gap: 5px;
   padding: 4px 8px;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--color-surface);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-xs);
@@ -122,12 +112,18 @@ const contextTarget = computed(() => {
 }
 
 .msg-report {
-  opacity: 0.35;
+  opacity: 0.72;
   transition: opacity var(--transition-fast);
 }
 
 .msg-bubble:hover .msg-report,
 .msg-report:focus-within {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .msg-report {
+    opacity: 1;
+  }
 }
 </style>

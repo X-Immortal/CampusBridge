@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CheckCheck, MessageSquarePlus, ShieldBan } from '@lucide/vue'
+import { CheckCheck, MessageSquare, ShieldBan } from '@lucide/vue'
 import { listConversations, markAllConversationsRead } from '@/api/chat'
 import { formatRelativeTime } from '@/composables/presentation'
 import ChatThread from '@/components/chat/ChatThread.vue'
-import ConversationStarter from '@/components/chat/ConversationStarter.vue'
 import BlockListDrawer from '@/components/chat/BlockListDrawer.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -21,7 +20,6 @@ const session = useSessionStore()
 const inbox = useInboxStore()
 const socket = useChatConnection()
 const page = ref(1)
-const create = ref(false)
 const blockDrawer = ref(false)
 const blockRevision = ref(0)
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listConversations>>>()
@@ -50,12 +48,12 @@ async function readAll() {
 </script>
 
 <template>
-  <section class="chat-workspace">
+  <section class="page-detail chat-workspace">
     <div class="chat-frame" :class="{ 'chat-frame--has-active': conversationId > 0 }">
       <aside class="chat-sidebar" aria-label="会话列表">
         <div class="chat-sidebar__top">
           <div class="chat-sidebar__title">
-            <span class="chat-sidebar__heading">站内私聊</span>
+            <h1 class="chat-sidebar__heading">站内私聊</h1>
             <span class="chat-conn">
               <span
                 class="status-dot"
@@ -70,16 +68,19 @@ async function readAll() {
             </span>
           </div>
           <div class="chat-sidebar__tools">
-            <el-button type="primary" size="small" @click="create = true">
-              <MessageSquarePlus :size="14" style="margin-right: 4px" aria-hidden="true" />
-              新建私聊
-            </el-button>
-            <el-button size="small" :disabled="!inbox.messages" :loading="busy" title="全部标为已读" @click="readAll">
+            <button
+              type="button"
+              class="quiet-control chat-tool-btn"
+              :disabled="!inbox.messages || busy"
+              @click="readAll"
+            >
               <CheckCheck :size="14" aria-hidden="true" />
-            </el-button>
-            <el-button size="small" title="拉黑名单" @click="blockDrawer = true">
+              全部已读
+            </button>
+            <button type="button" class="quiet-control chat-tool-btn" @click="blockDrawer = true">
               <ShieldBan :size="14" aria-hidden="true" />
-            </el-button>
+              拉黑名单
+            </button>
           </div>
         </div>
 
@@ -120,12 +121,23 @@ async function readAll() {
           @changed="synchronize"
         />
         <div v-else class="chat-empty">
-          <el-empty description="从左侧选择一个会话，或点击“新建私聊”联系同学" :image-size="76" />
+          <div class="chat-empty__card">
+            <span class="chat-empty__icon" aria-hidden="true">
+              <MessageSquare :size="24" />
+            </span>
+            <h2>选择左侧会话开始沟通</h2>
+            <p class="muted">
+              如需联系新同学，可在对方的任务详情、帖子详情或个人主页点击「发私信」直接发起会话。
+            </p>
+            <div class="actions">
+              <router-link class="quiet-control" :to="{ name: 'tasks' }">逛任务大厅</router-link>
+              <router-link class="quiet-control" :to="{ name: 'posts' }">逛校园社区</router-link>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <ConversationStarter v-model="create" />
     <BlockListDrawer v-model="blockDrawer" @changed="blockRevision++" />
   </section>
 </template>
@@ -133,8 +145,8 @@ async function readAll() {
 <style scoped>
 .chat-frame {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  height: clamp(540px, calc(100vh - 156px), 800px);
+  grid-template-columns: 316px minmax(0, 1fr);
+  height: clamp(560px, calc(100vh - 144px), 820px);
   background: var(--color-surface);
   border: var(--card-border);
   border-radius: var(--radius-card);
@@ -146,14 +158,14 @@ async function readAll() {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--color-surface-subtle);
-  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border-soft);
 }
 
 .chat-sidebar__top {
   display: grid;
   gap: 10px;
-  padding: 14px 16px;
+  padding: 16px;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border-soft);
 }
@@ -166,7 +178,8 @@ async function readAll() {
 }
 
 .chat-sidebar__heading {
-  font-size: var(--font-size-base);
+  margin: 0;
+  font-size: var(--font-size-lg);
   font-weight: 700;
   color: var(--color-text);
 }
@@ -182,7 +195,18 @@ async function readAll() {
 .chat-sidebar__tools {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.chat-tool-btn {
+  flex: 1;
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: var(--font-size-xs);
+}
+
+.chat-tool-btn:disabled {
+  opacity: 0.5;
 }
 
 .chat-sidebar__scroll {
@@ -208,7 +232,7 @@ async function readAll() {
 }
 
 .conversation-link:hover {
-  background: var(--color-surface-subtle);
+  background: var(--color-surface-hover);
 }
 
 .conversation-link--selected {
@@ -263,13 +287,9 @@ async function readAll() {
   font-size: 0.7rem;
   font-weight: 700;
   background: var(--color-brand);
-  color: #fff;
-  border-radius: var(--radius-pill);
+  color: var(--color-text-on-primary);
+  border-radius: var(--radius-badge);
   flex-shrink: 0;
-}
-
-:root[data-style='retro'] .conversation-unread {
-  border-radius: var(--radius-sm);
 }
 
 .chat-stage {
@@ -277,13 +297,45 @@ async function readAll() {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  background: var(--color-surface-subtle);
 }
 
 .chat-empty {
   flex: 1;
   display: grid;
   place-items: center;
-  background: var(--color-bg);
+  padding: 24px;
+}
+
+.chat-empty__card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 360px;
+  text-align: center;
+}
+
+.chat-empty__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-brand);
+}
+
+.chat-empty__card h2 {
+  margin: 0;
+  font-size: var(--font-size-base);
+  color: var(--color-text);
+}
+
+.chat-empty__card p {
+  margin: 0;
+  line-height: 1.6;
 }
 
 @media (max-width: 780px) {

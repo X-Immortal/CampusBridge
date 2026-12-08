@@ -7,7 +7,6 @@ import {
   ChevronDown,
   Coins,
   Flag,
-  LayoutGrid,
   LogOut,
   Menu,
   MessageSquare,
@@ -180,10 +179,6 @@ function handleAccountCommand(command: string) {
                     <UserRound :size="14" class="menu-icon" aria-hidden="true" />
                     个人主页
                   </el-dropdown-item>
-                  <el-dropdown-item v-if="router.hasRoute('my-tasks')" command="my-tasks">
-                    <LayoutGrid :size="14" class="menu-icon" aria-hidden="true" />
-                    任务工作台
-                  </el-dropdown-item>
                   <el-dropdown-item v-if="router.hasRoute('points')" command="points">
                     <Coins :size="14" class="menu-icon" aria-hidden="true" />
                     积分账户
@@ -228,31 +223,33 @@ function handleAccountCommand(command: string) {
 
       <div v-if="mobileOpen" class="mobile-nav-panel">
         <div class="mobile-nav-links">
-          <template v-for="item in primaryLinks" :key="item.name">
+          <div class="mobile-nav-primary">
+            <template v-for="item in primaryLinks" :key="item.name">
+              <router-link
+                v-if="router.hasRoute(item.name)"
+                :to="{ name: item.name }"
+                class="mobile-nav-link"
+                :class="{ 'is-active': isPrimaryActive(item.name) }"
+              >
+                {{ item.label }}
+              </router-link>
+            </template>
             <router-link
-              v-if="router.hasRoute(item.name)"
-              :to="{ name: item.name }"
+              v-if="router.hasRoute('my-tasks')"
+              :to="{ name: 'my-tasks' }"
               class="mobile-nav-link"
-              :class="{ 'is-active': isPrimaryActive(item.name) }"
+              :class="{ 'is-active': workspaceActive }"
             >
-              {{ item.label }}
+              工作台
             </router-link>
-          </template>
-          <router-link
-            v-if="router.hasRoute('my-tasks')"
-            :to="{ name: 'my-tasks' }"
-            class="mobile-nav-link"
-            :class="{ 'is-active': workspaceActive }"
-          >
-            工作台
-          </router-link>
-          <router-link
-            v-if="router.hasRoute('task-publish')"
-            :to="{ name: 'task-publish' }"
-            class="mobile-nav-link mobile-nav-link--primary"
-          >
-            发布互助任务
-          </router-link>
+            <router-link
+              v-if="router.hasRoute('task-publish')"
+              :to="{ name: 'task-publish' }"
+              class="mobile-nav-link mobile-nav-link--primary"
+            >
+              发布互助任务
+            </router-link>
+          </div>
           <div class="mobile-style-row">
             <span class="mobile-style-row__label">界面风格</span>
             <StyleSwitcher />
@@ -317,11 +314,6 @@ function handleAccountCommand(command: string) {
   gap: 4px;
 }
 
-:root[data-style='retro'] .main-nav {
-  align-items: flex-end;
-  gap: 2px;
-}
-
 .main-nav__link {
   position: relative;
   padding: 8px clamp(8px, 0.9vw, 14px);
@@ -335,47 +327,12 @@ function handleAccountCommand(command: string) {
 
 .main-nav__link:hover {
   color: var(--color-text);
-  background: var(--color-surface-subtle);
+  background: var(--color-surface-hover);
 }
 
 .main-nav__link.is-active {
   color: var(--color-brand);
   font-weight: 700;
-}
-
-:root[data-style='modern'] .main-nav__link.is-active {
-  background: transparent;
-}
-
-:root[data-style='modern'] .main-nav__link.is-active::after {
-  content: '';
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-brand);
-}
-
-:root[data-style='retro'] .main-nav__link {
-  padding: 10px clamp(10px, 1vw, 15px) 11px;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 5px 5px 0 0;
-  margin-bottom: -1px;
-}
-
-:root[data-style='retro'] .main-nav__link:hover {
-  background: rgba(255, 254, 251, 0.55);
-  color: var(--color-text);
-}
-
-:root[data-style='retro'] .main-nav__link.is-active {
-  background: var(--color-bg);
-  border-color: var(--color-border-paper);
-  color: var(--color-brand);
-  padding-bottom: 12px;
 }
 
 .publish-cta {
@@ -385,7 +342,7 @@ function handleAccountCommand(command: string) {
   white-space: nowrap;
   color: var(--color-brand);
   border-color: var(--color-brand-border);
-  background: var(--color-brand-soft);
+  background: var(--color-surface);
   font-weight: 600;
 }
 
@@ -393,19 +350,6 @@ function handleAccountCommand(command: string) {
   background: var(--color-brand);
   border-color: var(--color-brand);
   color: var(--color-text-on-primary);
-}
-
-:root[data-style='retro'] .publish-cta {
-  border-radius: 3px;
-  border: 1px solid #b8ab96;
-  background: var(--color-surface);
-  color: var(--color-brand);
-}
-
-:root[data-style='retro'] .publish-cta:hover {
-  background: #f5efe3;
-  border-color: var(--color-border-ink);
-  color: var(--color-brand);
 }
 
 .login-cta {
@@ -430,19 +374,6 @@ function handleAccountCommand(command: string) {
   color: var(--color-text-on-primary);
 }
 
-:root[data-style='retro'] .login-cta {
-  border-radius: 3px;
-  border-color: var(--color-brand);
-  background: var(--color-brand);
-  color: var(--color-text-on-primary);
-}
-
-:root[data-style='retro'] .login-cta:hover {
-  background: var(--color-brand-hover);
-  border-color: var(--color-brand-hover);
-  color: var(--color-text-on-primary);
-}
-
 .site-header__right {
   display: flex;
   align-items: center;
@@ -458,37 +389,22 @@ function handleAccountCommand(command: string) {
   width: 34px;
   height: 32px;
   color: var(--color-text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
+  background: var(--color-surface);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   transition: background-color var(--transition-fast), color var(--transition-fast),
     border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .icon-nav-btn:hover {
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
+  background: var(--color-surface-hover);
+  border-color: var(--control-border-hover);
+  color: var(--color-brand);
 }
 
 .icon-nav-btn.is-active {
   background: var(--color-brand-soft);
   color: var(--color-brand);
-  border-color: var(--color-brand-border);
-}
-
-:root[data-style='retro'] .icon-nav-btn {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-paper);
-  box-shadow: none;
-}
-
-:root[data-style='retro'] .icon-nav-btn:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-brand);
-}
-
-:root[data-style='retro'] .icon-nav-btn.is-active {
-  background: var(--color-brand-soft);
   border-color: var(--color-brand-border);
 }
 
@@ -505,14 +421,9 @@ function handleAccountCommand(command: string) {
   font-size: 0.65rem;
   font-weight: 700;
   background: var(--color-danger);
-  color: #fff;
-  border-radius: var(--radius-pill);
-  border: 1.5px solid #fff;
-}
-
-:root[data-style='retro'] .icon-nav-btn__badge {
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border-ink);
+  color: var(--color-text-on-primary);
+  border-radius: var(--radius-badge);
+  border: 1.5px solid var(--color-surface);
 }
 
 .account-trigger {
@@ -523,8 +434,8 @@ function handleAccountCommand(command: string) {
   padding: 0 10px 0 5px;
   background: var(--color-surface);
   color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-trigger);
   font-size: var(--font-size-sm);
   font-weight: 500;
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
@@ -532,13 +443,7 @@ function handleAccountCommand(command: string) {
 
 .account-trigger:hover {
   background: var(--color-surface-hover);
-  border-color: var(--color-border-ink);
-}
-
-:root[data-style='retro'] .account-trigger {
-  border-radius: var(--radius-control);
-  border: 1px solid var(--color-border-paper);
-  box-shadow: none;
+  border-color: var(--control-border-hover);
 }
 
 .account-trigger__name {
@@ -592,14 +497,9 @@ function handleAccountCommand(command: string) {
   width: 34px;
   height: 32px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   color: var(--color-text);
-}
-
-:root[data-style='retro'] .mobile-menu-btn {
-  border: 1.5px solid var(--color-border-ink);
-  box-shadow: var(--shadow-xs);
 }
 
 .mobile-nav-panel {
@@ -609,9 +509,14 @@ function handleAccountCommand(command: string) {
   padding: 10px 16px 14px;
 }
 
-.mobile-nav-links {
+.mobile-nav-links,
+.mobile-nav-primary {
   display: grid;
   gap: 4px;
+}
+
+.mobile-nav-primary {
+  display: none;
 }
 
 .mobile-nav-link {
@@ -641,9 +546,7 @@ function handleAccountCommand(command: string) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 8px;
-  padding: 10px 12px 2px;
-  border-top: 1px solid var(--color-border-soft);
+  padding: 4px 12px 2px;
 }
 
 .mobile-style-row__label {
@@ -660,6 +563,12 @@ function handleAccountCommand(command: string) {
 }
 @media (max-width: 900px) {
   .main-nav, .publish-cta { display: none; }
+  .mobile-nav-primary { display: grid; }
+  .mobile-style-row {
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border-soft);
+  }
 }
 @media (max-width: 540px) {
   .site-header__inner {

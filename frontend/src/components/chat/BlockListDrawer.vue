@@ -2,8 +2,10 @@
 import { watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getBlockedUsers, unblockUser } from '@/api/chat'
+import { formatDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import LoadState from '@/components/shared/LoadState.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const open = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ changed: [] }>()
@@ -24,19 +26,74 @@ async function remove(id?: number) {
 </script>
 
 <template>
-  <el-drawer v-model="open" title="拉黑管理" size="min(95vw, 440px)">
-    <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="没有拉黑的用户" @retry="reload">
-      <el-table :data="data ?? []">
-        <el-table-column label="用户" min-width="100">
-          <template #default="{ row }">
-            <router-link v-if="row.blockedId && router.hasRoute('user-profile')" :to="{ name: 'user-profile', params: { userId: row.blockedId } }">用户 #{{ row.blockedId }}</router-link>
-            <span v-else>用户 #{{ row.blockedId }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="110">
-          <template #default="{ row }"><el-button link type="primary" :loading="busy" @click="remove(row.blockedId)">解除拉黑</el-button></template>
-        </el-table-column>
-      </el-table>
+  <el-drawer v-model="open" title="拉黑名单" size="min(94vw, 420px)">
+    <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="当前没有拉黑的用户" @retry="reload">
+      <div class="block-list">
+        <article v-for="row in data" :key="row.id ?? row.blockedId" class="block-row">
+          <div class="block-row__user">
+            <UserAvatar name="屏" size="sm" />
+            <div class="block-row__meta">
+              <router-link
+                v-if="row.blockedId && router.hasRoute('user-profile')"
+                class="link-title"
+                :to="{ name: 'user-profile', params: { userId: row.blockedId } }"
+                @click="open = false"
+              >
+                查看已拉黑用户主页
+              </router-link>
+              <span v-else class="link-title">已拉黑用户</span>
+              <time v-if="row.createdAt" :datetime="row.createdAt" class="muted tabular">
+                拉黑于 {{ formatDateTime(row.createdAt) }}
+              </time>
+            </div>
+          </div>
+          <button type="button" class="quiet-control block-row__btn" :disabled="busy" @click="remove(row.blockedId)">
+            解除拉黑
+          </button>
+        </article>
+      </div>
     </LoadState>
   </el-drawer>
 </template>
+
+<style scoped>
+.block-list {
+  display: grid;
+  gap: 10px;
+}
+
+.block-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.block-row__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.block-row__meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.block-row__meta time {
+  font-size: var(--font-size-xs);
+}
+
+.block-row__btn {
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: var(--font-size-xs);
+}
+</style>
