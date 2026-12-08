@@ -7,7 +7,7 @@ export const matchingModes = {
   DIRECT_ACCEPT: '直接接单', APPLICATION: '申请选人'
 } satisfies Record<NonNullable<Schema<'CreateTaskRequest'>['matchingMode']>, string>
 export const rewardTypes = {
-  POINTS: '平台托管', OFFLINE: '线下协商', FREE: '无偿'
+  ONLINE: '线上悬赏', OFFLINE: '线下协商', FREE: '无偿互助'
 } satisfies Record<NonNullable<Schema<'CreateTaskRequest'>['rewardType']>, string>
 export const taskStatuses = {
   PENDING_REVIEW: '待审核', OPEN: '招募中', IN_PROGRESS: '履约中', COMPLETED: '已完成',

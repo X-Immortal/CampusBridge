@@ -9,8 +9,12 @@ export function createPost(data: Schema<'CreatePostRequest'>, files: readonly Fi
   return request<NonNullable<Schema<'ApiResponsePostView'>['data']>>({ method: 'POST', url: '/posts', data: files.length ? multipart({ data: jsonPart(data), files }) : data })
 }
 
-export function getMarkedPosts() {
-  return request<NonNullable<Schema<'ApiResponseListPostView'>['data']>>({ method: 'GET', url: '/posts/marked' })
+export function getMarkedPosts(params?: Query<'getMarkedPosts'>) {
+  return request<NonNullable<Schema<'ApiResponseListPostView'>['data']>>({ method: 'GET', url: '/posts/marked', params })
+}
+
+export function getRecommendedTags() {
+  return request<string[]>({ method: 'GET', url: '/posts/tags/recommended' })
 }
 
 export function listMyRepliedPosts(params?: Query<'listMyRepliedPosts'>) {

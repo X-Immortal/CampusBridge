@@ -8,14 +8,14 @@ import { applicationStatuses, fulfillmentStatuses, rewardTypes, taskCategories, 
 
 const baseDraft: Schema<'SaveTaskDraftRequest'> = {
   title: ' 代取材料 ', description: ' 在服务台领取 ', campus: '仙林', location: '图书馆',
-  completionStandard: '送到服务台', category: 'ERRAND', rewardType: 'POINTS', rewardAmount: 10,
+  completionStandard: '送到服务台', category: 'ERRAND', rewardType: 'ONLINE', rewardAmount: 10,
   deadline: '2098-08-24T21:35:00'
 }
 
 describe('1.0 任务契约', () => {
   it('枚举区分任务、履约和申请记录', () => {
     assert.deepEqual(Object.keys(taskCategories).sort(), ['AGENCY', 'ERRAND', 'TUTORING'])
-    assert.deepEqual(Object.keys(rewardTypes).sort(), ['FREE', 'OFFLINE', 'POINTS'])
+    assert.deepEqual(Object.keys(rewardTypes).sort(), ['FREE', 'OFFLINE', 'ONLINE'])
     assert.deepEqual(Object.keys(taskStatuses).sort(), [
       'CANCELLED', 'COMPLETED', 'IN_PROGRESS', 'OPEN', 'PENDING_REVIEW', 'REJECTED', 'TERMINATED'
     ])

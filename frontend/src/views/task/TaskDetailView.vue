@@ -34,7 +34,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
 </script>
 
 <template>
-  <section class="page-narrow stack">
+  <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="任务导航">
       <router-link class="crumb-back" :to="{ name: 'tasks' }">
         <ArrowLeft :size="15" aria-hidden="true" />
@@ -44,24 +44,15 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <div v-if="task" class="task-detail-grid">
-        <div class="detail-main stack">
-          <TaskSummary :task="task" />
-          <TaskCandidates
-            v-if="owner && task.matchingMode === 'APPLICATION'"
-            :task-id="id"
-            :recruiting="task.status === 'OPEN' && deadlineInFuture(task.deadline)"
-            @updated="reload"
-          />
-          <TaskFulfillmentLinks v-if="session.identity" :task-id="id" :active-id="task.currentFulfillmentId" />
-        </div>
+      <div v-if="task" class="detail-columns">
+        <TaskSummary class="detail-reading" :task="task" />
 
-        <aside class="task-side" aria-label="任务属性与操作">
-          <div class="paper-list side-panel">
+        <aside class="browse-rail task-side" aria-label="任务属性与操作">
+          <div class="paper-surface side-panel">
             <div class="side-panel__reward">
-              <span class="side-panel__eyebrow">任务报酬</span>
+              <h2 class="side-panel__label">任务报酬</h2>
               <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" large />
-              <p v-if="task.rewardDescription && task.rewardType !== 'OFFLINE'" class="side-panel__note">
+              <p v-if="task.rewardDescription" class="side-panel__note">
                 {{ task.rewardDescription }}
               </p>
             </div>
@@ -102,23 +93,22 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
             </div>
           </div>
         </aside>
+
+        <div v-if="session.identity" class="detail-follow stack">
+          <TaskCandidates
+            v-if="owner && task.matchingMode === 'APPLICATION'"
+            :task-id="id"
+            :recruiting="task.status === 'OPEN' && deadlineInFuture(task.deadline)"
+            @updated="reload"
+          />
+          <TaskFulfillmentLinks :task-id="id" :active-id="task.currentFulfillmentId" />
+        </div>
       </div>
     </LoadState>
   </section>
 </template>
 
 <style scoped>
-.task-detail-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 304px;
-  gap: 20px;
-  align-items: start;
-}
-
-.task-side {
-  min-width: 0;
-}
-
 .side-panel {
   display: grid;
 }
@@ -130,8 +120,9 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
   border-bottom: 1px solid var(--color-border-soft);
 }
 
-.side-panel__eyebrow {
-  font-size: var(--font-size-xs);
+.side-panel__label {
+  margin: 0;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-text-muted);
 }
@@ -193,17 +184,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
   justify-content: space-between;
   gap: 8px;
   padding: 10px 20px;
-  background: var(--color-surface-subtle);
   border-top: 1px solid var(--color-border-soft);
 }
 
-@media (max-width: 860px) {
-  .task-detail-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .task-side {
-    order: -1;
-  }
-}
 </style>

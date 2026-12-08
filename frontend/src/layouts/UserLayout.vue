@@ -21,6 +21,7 @@ import { useInboxStore } from '@/stores/inbox'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useNotificationStore } from '@/stores/notification'
 import { useAction } from '@/composables/useRequest'
+import GlobalSearch from '@/components/shared/GlobalSearch.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
 
@@ -68,7 +69,7 @@ function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
   if (name === 'home') return current === 'home'
   if (name === 'tasks') return ['tasks', 'task-detail', 'task-publish', 'task-draft-edit', 'task-repost'].includes(current)
-  if (name === 'posts') return ['posts', 'post-detail'].includes(current)
+  if (name === 'posts') return ['posts', 'post-detail', 'marked-posts', 'replied-posts'].includes(current)
   return current === name
 }
 
@@ -99,7 +100,7 @@ function handleAccountCommand(command: string) {
     <header class="site-header">
       <div class="site-header__inner">
         <div class="site-header__left">
-          <router-link class="site-brand" to="/">
+          <router-link class="site-brand" to="/" aria-label="CampusBridge">
             <span class="site-brand__mark" aria-hidden="true">
               <span class="site-brand__stamp mono">CB</span>
               <svg class="site-brand__svg" viewBox="0 0 28 28" width="28" height="28" fill="none">
@@ -110,7 +111,6 @@ function handleAccountCommand(command: string) {
             </span>
             <span class="site-brand__text">
               <span class="site-brand__name">CampusBridge</span>
-              <span class="site-brand__sub mono">CAMPUS AID</span>
             </span>
           </router-link>
 
@@ -126,7 +126,7 @@ function handleAccountCommand(command: string) {
               </router-link>
             </template>
             <router-link
-              v-if="session.identity && router.hasRoute('my-tasks')"
+              v-if="router.hasRoute('my-tasks')"
               :to="{ name: 'my-tasks' }"
               class="main-nav__link"
               :class="{ 'is-active': workspaceActive }"
@@ -136,22 +136,20 @@ function handleAccountCommand(command: string) {
           </nav>
         </div>
 
+        <GlobalSearch class="site-header__search" />
+
         <nav class="site-header__right" aria-label="个人导航">
           <StyleSwitcher class="header-style-switcher" />
+          <router-link v-if="router.hasRoute('task-publish')" :to="{ name: 'task-publish' }" class="publish-cta quiet-control">
+            <Plus :size="15" aria-hidden="true" /> 发布任务
+          </router-link>
           <template v-if="session.identity">
-            <router-link v-if="router.hasRoute('task-publish')" :to="{ name: 'task-publish' }" class="publish-cta">
-              <el-button type="primary" size="small">
-                <Plus :size="15" class="btn-icon" aria-hidden="true" />
-                发布任务
-              </el-button>
-            </router-link>
-
             <router-link
               v-if="router.hasRoute('conversations')"
               :to="{ name: 'conversations' }"
               class="icon-nav-btn"
               :class="{ 'is-active': String(route.name ?? '').startsWith('conversation') }"
-              aria-label="私聊"
+              :aria-label="inbox.messages ? '私聊，' + inbox.messages + ' 条未读' : '私聊'"
               title="私聊"
             >
               <MessageSquare :size="17" aria-hidden="true" />
@@ -163,7 +161,7 @@ function handleAccountCommand(command: string) {
               :to="{ name: 'notifications' }"
               class="icon-nav-btn"
               :class="{ 'is-active': route.name === 'notifications' }"
-              aria-label="通知"
+              :aria-label="inbox.notifications ? '通知，' + inbox.notifications + ' 条未读' : '通知'"
               title="通知"
             >
               <Bell :size="17" aria-hidden="true" />
@@ -221,12 +219,7 @@ function handleAccountCommand(command: string) {
           </template>
 
           <template v-else-if="router.hasRoute('login') && route.name !== 'login'">
-            <router-link v-if="router.hasRoute('register')" :to="{ name: 'register', query: { redirect: route.fullPath } }">
-              <el-button size="small">注册</el-button>
-            </router-link>
-            <router-link :to="{ name: 'login', query: { redirect: route.fullPath } }">
-              <el-button type="primary" size="small">登录</el-button>
-            </router-link>
+            <router-link class="quiet-control" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录</router-link>
           </template>
 
           <button
@@ -255,7 +248,7 @@ function handleAccountCommand(command: string) {
             </router-link>
           </template>
           <router-link
-            v-if="session.identity && router.hasRoute('my-tasks')"
+            v-if="router.hasRoute('my-tasks')"
             :to="{ name: 'my-tasks' }"
             class="mobile-nav-link"
             :class="{ 'is-active': workspaceActive }"
@@ -263,7 +256,7 @@ function handleAccountCommand(command: string) {
             工作台
           </router-link>
           <router-link
-            v-if="session.identity && router.hasRoute('task-publish')"
+            v-if="router.hasRoute('task-publish')"
             :to="{ name: 'task-publish' }"
             class="mobile-nav-link mobile-nav-link--primary"
           >
@@ -296,7 +289,7 @@ function handleAccountCommand(command: string) {
   z-index: 40;
   background: var(--color-shell);
   backdrop-filter: var(--shell-blur);
-  border-bottom: var(--shell-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .site-header__inner {
@@ -304,16 +297,18 @@ function handleAccountCommand(command: string) {
   min-height: var(--header-height);
   margin-inline: auto;
   padding: 0 clamp(16px, 3vw, 28px);
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(130px, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: clamp(12px, 2.4vw, 34px);
 }
+
+.site-header__search { justify-self: center; }
 
 .site-header__left {
   display: flex;
   align-items: center;
-  gap: 26px;
+  gap: clamp(12px, 2vw, 26px);
   min-width: 0;
 }
 
@@ -361,14 +356,6 @@ function handleAccountCommand(command: string) {
   color: var(--color-text);
 }
 
-.site-brand__sub {
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  color: var(--color-text-muted);
-  margin-top: 2px;
-}
-
 .main-nav {
   display: flex;
   align-items: center;
@@ -377,7 +364,8 @@ function handleAccountCommand(command: string) {
 
 .main-nav__link {
   position: relative;
-  padding: 7px 14px;
+  padding: 8px clamp(6px, 0.8vw, 14px);
+  white-space: nowrap;
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
@@ -410,68 +398,15 @@ function handleAccountCommand(command: string) {
   background: var(--color-brand);
 }
 
-/* 复古纸面模式：文件夹实体页签顶栏 */
-:root[data-style='retro'] .site-header__inner {
-  padding-top: 10px;
-  align-items: flex-end;
-}
-
-:root[data-style='retro'] .site-header__left {
-  align-items: flex-end;
-  gap: 24px;
-}
-
-:root[data-style='retro'] .site-brand {
-  padding-bottom: 10px;
-}
-
-:root[data-style='retro'] .site-brand__stamp {
-  display: inline-flex;
-}
-
-:root[data-style='retro'] .site-brand__svg {
-  display: none;
-}
-
-:root[data-style='retro'] .main-nav {
-  align-items: flex-end;
-  gap: 4px;
-}
-
-:root[data-style='retro'] .main-nav__link {
-  padding: 8px 16px 9px;
-  border: 1.5px solid transparent;
-  border-bottom: none;
-  border-radius: 3px 3px 0 0;
-}
-
-:root[data-style='retro'] .main-nav__link:hover {
-  background: rgba(255, 254, 251, 0.55);
-  color: var(--color-text);
-}
-
-:root[data-style='retro'] .main-nav__link.is-active {
-  background: var(--color-bg);
-  color: var(--color-brand);
-  font-weight: 700;
-  border-color: var(--color-border-ink);
-  margin-bottom: -1.5px;
-  padding-bottom: 10.5px;
-}
+:root[data-style='retro'] .site-brand__stamp { display: inline-flex; }
+:root[data-style='retro'] .site-brand__svg { display: none; }
+.main-nav__link.is-active { background: var(--color-brand-soft); }
 
 .site-header__right {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-
-:root[data-style='retro'] .site-header__right {
-  padding-bottom: 9px;
-}
-
-.btn-icon {
-  margin-right: 4px;
 }
 
 .icon-nav-btn {
@@ -676,36 +611,25 @@ function handleAccountCommand(command: string) {
   color: var(--color-text-muted);
 }
 
-@media (max-width: 820px) {
-  :root[data-style='retro'] .site-header__inner {
-    padding-top: 8px;
-    align-items: center;
+@media (max-width: 1120px) {
+  .account-trigger__name, .account-trigger__caret, .header-style-switcher { display: none; }
+  .account-trigger { padding: 4px; }
+  .mobile-menu-btn { display: inline-flex; }
+  .mobile-nav-panel { display: block; }
+}
+@media (max-width: 900px) {
+  .main-nav, .publish-cta { display: none; }
+}
+@media (max-width: 540px) {
+  .site-header__inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+    padding-block: 9px;
   }
-
-  :root[data-style='retro'] .site-brand,
-  :root[data-style='retro'] .site-header__right {
-    padding-bottom: 8px;
-  }
-
-  .site-brand__sub,
-  .main-nav,
-  .publish-cta,
-  .header-style-switcher,
-  .account-trigger__name,
-  .account-trigger__caret {
-    display: none;
-  }
-
-  .account-trigger {
-    padding: 4px;
-  }
-
-  .mobile-menu-btn {
-    display: inline-flex;
-  }
-
-  .mobile-nav-panel {
-    display: block;
-  }
+  .site-header__search { grid-row: 2; grid-column: 1 / -1; max-width: none; }
+  .site-header__right { grid-row: 1; grid-column: 2; gap: 6px; }
+}
+@media (max-width: 345px) {
+  .site-brand__text { display: none; }
 }
 </style>

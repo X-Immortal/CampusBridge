@@ -61,16 +61,16 @@ function formatDelta(delta?: number | null) {
             <span>可用积分余额</span>
           </div>
           <strong class="point-tile__value tabular">{{ account?.balance ?? 0 }}</strong>
-          <span class="point-tile__sub">可用于发布积分托管任务</span>
+          <span class="point-tile__sub">可用于支付线上报酬，1 积分 = ¥1</span>
         </div>
 
         <div class="point-tile">
           <div class="point-tile__head">
             <Lock :size="16" aria-hidden="true" />
-            <span>托管冻结积分</span>
+            <span>暂扣积分</span>
           </div>
           <strong class="point-tile__value tabular">{{ account?.frozenBalance ?? 0 }}</strong>
-          <span class="point-tile__sub">进行中或待审任务的托管资金，取消后原路退回</span>
+          <span class="point-tile__sub">已为发布的任务预留，取消后退回</span>
         </div>
       </div>
     </LoadState>

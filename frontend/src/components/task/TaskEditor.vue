@@ -19,7 +19,7 @@ const formRef = ref<FormInstance>()
 const campusPresets = ['仙林', '鼓楼', '浦口', '苏州']
 
 const insufficientPoints = computed(() => (
-  form.value.rewardType === 'POINTS'
+  form.value.rewardType === 'ONLINE'
   && props.availablePoints !== undefined
   && (form.value.rewardAmount ?? 0) > props.availablePoints
 ))
@@ -39,8 +39,8 @@ const rules = computed<FormRules<Draft>>(() => ({
     }
   }],
   rewardType: [{ required: true, message: '请选择报酬方式' }],
-  rewardAmount: form.value.rewardType === 'POINTS'
-    ? [{ required: true, type: 'integer', min: 1, max: 2_147_483_647, message: '请输入正整数积分' }]
+  rewardAmount: form.value.rewardType === 'ONLINE'
+    ? [{ required: true, type: 'integer', min: 1, max: 2_147_483_647, message: '请输入正整数金额（元）' }]
     : [],
   rewardDescription: form.value.rewardType === 'OFFLINE' ? [requiredText('请填写线下报酬说明')] : []
 }))
@@ -176,16 +176,19 @@ async function publish() {
         </el-radio-group>
       </el-form-item>
 
-      <div v-if="form.rewardType === 'POINTS'" class="points-row">
-        <el-form-item prop="rewardAmount" label="托管积分数量">
-          <el-input-number v-model="form.rewardAmount" :min="1" :max="2147483647" :precision="0" controls-position="right" />
+      <div v-if="form.rewardType === 'ONLINE'" class="points-row">
+        <el-form-item prop="rewardAmount" label="线上报酬金额（元）">
+          <div>
+            <el-input-number v-model="form.rewardAmount" :min="1" :max="2147483647" :precision="0" controls-position="right" />
+            <p class="reward-hint">当前支持站内积分支付（1 积分 = ¥1）。发布时暂扣对应积分，验收后转给接单同学，取消后原路退回。</p>
+          </div>
         </el-form-item>
         <el-alert
           v-if="insufficientPoints"
           type="warning"
           show-icon
           :closable="false"
-          :title="`当前可用积分 ${availablePoints} 不足，减少托管金额或每日签到后再发布`"
+          :title="`当前可用积分 ${availablePoints} 不足，请降低金额，或签到后再发布`"
         />
       </div>
 
@@ -225,6 +228,7 @@ async function publish() {
 </template>
 
 <style scoped>
+.reward-hint { margin: 6px 0 0; color: var(--color-text-secondary); line-height: 1.55; }
 .task-editor-form {
   display: grid;
   gap: 24px;

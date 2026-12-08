@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ref, shallowRef, watch } from 'vue'
-import { ChevronRight } from '@lucide/vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { Clock3, MapPin } from '@lucide/vue'
 import { listMyTasks } from '@/api/account'
 import { listTasks } from '@/api/task'
 import type { Query, Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
 import { formatDateTime, formatDeadlineStatus } from '@/composables/presentation'
-import { matchingModes, taskCategories, taskStatuses } from '@/constants/task'
+import { matchingModes, taskStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -15,176 +16,71 @@ import TaskFilters from './TaskFilters.vue'
 import TaskReward from './TaskReward.vue'
 
 const props = defineProps<{ mine?: boolean }>()
-const criteria = shallowRef<Query<'listMyTasks'>>({})
+const route = useRoute()
+const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
+const criteria = shallowRef<Query<'listMyTasks'>>({ sortBy: 'CREATED_AT_DESC' })
 const page = ref(1)
 const { data, loading, error, load } = useRequest<Schema<'PagedResultTaskListItemView'>>()
+const tasks = computed(() => (data.value?.items ?? []).map(task => ({ task, deadline: formatDeadlineStatus(task.deadline) })))
 
 function reload() {
-  const params = { ...criteria.value, page: page.value }
-  return load(() => props.mine ? listMyTasks(params) : listTasks(params))
+  const { status, ...common } = criteria.value
+  const params = { ...common, keyword: keyword.value, page: page.value, size: 12 }
+  return load(() => props.mine ? listMyTasks({ ...params, status }) : listTasks(params))
 }
 
-function search(params: Query<'listMyTasks'>) {
-  criteria.value = params
-  page.value = 1
-}
+function search(params: Query<'listMyTasks'>) { criteria.value = params }
 
-watch([criteria, page], reload, { immediate: true })
+watch([criteria, keyword], () => { page.value = 1 }, { flush: 'sync' })
+watch([criteria, page, keyword], reload, { immediate: true })
 </script>
 
 <template>
-  <section class="paper-list">
-    <TaskFilters :mine="props.mine" :total="data?.total" @search="search" />
-
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="当前筛选条件下暂无任务" @retry="reload">
-      <div class="task-rows">
-        <article v-for="task in data?.items ?? []" :key="task.id" class="paper-list__row task-row">
-          <div class="task-row__main">
-            <div class="task-row__headline">
-              <router-link class="task-row__title stretched-link" :to="{ name: 'task-detail', params: { taskId: task.id } }">
-                {{ task.title }}
-              </router-link>
-              <DisplayLabel v-if="props.mine" :value="task.status" :labels="taskStatuses" />
-            </div>
-
-            <p v-if="task.description" class="task-row__desc">{{ task.description }}</p>
-
-            <div class="task-row__meta tabular">
-              <span class="task-row__author">
-                <UserAvatar :name="task.requesterName" size="xs" />
-                <span>{{ task.requesterName || '同学' }}</span>
-              </span>
-              <span class="meta-sep">·</span>
-              <span v-if="task.category">{{ taskCategories[task.category] }}</span>
-              <span v-if="task.matchingMode" class="meta-sep">·</span>
-              <span v-if="task.matchingMode">{{ matchingModes[task.matchingMode] }}</span>
-              <span class="meta-sep">·</span>
-              <span>{{ [task.campus, task.location].filter(Boolean).join(' ') || '校内' }}</span>
-              <span class="meta-sep">·</span>
-              <span
-                :class="{ 'is-urgent': formatDeadlineStatus(task.deadline).urgent }"
-                :title="`招募截止：${formatDateTime(task.deadline)}`"
-              >
-                {{ formatDeadlineStatus(task.deadline).text }}
-              </span>
-              <template v-if="task.requiresProof">
-                <span class="meta-sep">·</span>
-                <span>需附图</span>
-              </template>
-            </div>
-          </div>
-
-          <div class="task-row__side">
-            <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
-            <ChevronRight :size="15" class="task-row__arrow" aria-hidden="true" />
-          </div>
-        </article>
-      </div>
-    </LoadState>
-  </section>
-
+  <TaskFilters :mine="props.mine" :total="data?.total" @search="search" />
+  <LoadState :loading="loading" :error="error" :empty="!tasks.length" empty-text="没有找到相关任务" @retry="reload">
+    <div class="task-grid">
+      <article v-for="{ task, deadline } in tasks" :key="task.id" class="paper-surface task-tile">
+        <div class="task-tile__heading">
+          <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />
+          <DisplayLabel v-if="props.mine" :value="task.status" :labels="taskStatuses" />
+        </div>
+        <h2>
+          <router-link v-if="task.id" class="card-link" :to="{ name: 'task-detail', params: { taskId: task.id } }">
+            {{ task.title || '查看任务' }}
+          </router-link>
+          <template v-else>{{ task.title }}</template>
+        </h2>
+        <p v-if="props.mine && task.description" class="task-tile__summary">{{ task.description }}</p>
+        <div class="task-tile__facts">
+          <span><MapPin :size="15" aria-hidden="true" /> {{ task.campus || '校内' }}</span>
+          <span :class="{ 'is-urgent': deadline.urgent }" :title="formatDateTime(task.deadline)">
+            <Clock3 :size="15" aria-hidden="true" /> {{ deadline.text }}
+          </span>
+        </div>
+        <div class="task-tile__foot">
+          <span class="task-tile__author"><UserAvatar :name="task.requesterName" size="xs" /> {{ task.requesterName || '同学' }}</span>
+          <span v-if="task.matchingMode">{{ matchingModes[task.matchingMode] }}</span>
+        </div>
+      </article>
+    </div>
+  </LoadState>
   <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
 </template>
 
 <style scoped>
-.task-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px 24px;
-}
-
-.task-row__main {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-
-.task-row__headline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.task-row__title {
-  font-size: 0.98rem;
-  font-weight: 600;
-  color: var(--color-text);
-  line-height: 1.4;
-  transition: color var(--transition-fast);
-}
-
-.task-row:hover .task-row__title {
-  color: var(--color-brand);
-}
-
-.stretched-link::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.task-row__desc {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.task-row__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.task-row__author {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-secondary);
-}
-
-.meta-sep {
-  opacity: 0.55;
-}
-
-.is-urgent {
-  color: var(--color-warning-text);
-  font-weight: 600;
-}
-
-.task-row__side {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.task-row__arrow {
-  color: var(--color-text-muted);
-  transition: transform var(--transition-fast), color var(--transition-fast);
-}
-
-.task-row:hover .task-row__arrow {
-  color: var(--color-brand);
-  transform: translateX(2px);
-}
-
-@media (max-width: 680px) {
-  .task-row {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .task-row__side {
-    justify-content: space-between;
-  }
-}
+.task-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.task-tile { position: relative; display: flex; flex-direction: column; gap: 11px; min-width: 0; padding: clamp(14px, 2vw, 22px); }
+.task-tile:hover { border-color: var(--color-brand-border); }
+.task-tile__heading, .task-tile__facts, .task-tile__foot { display: flex; align-items: center; gap: 8px 13px; flex-wrap: wrap; }
+.task-tile__heading { min-height: 25px; justify-content: space-between; }
+.task-tile h2 { margin: 0; font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.35; overflow-wrap: anywhere; }
+.task-tile h2 a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.task-tile:hover h2 a { color: var(--color-brand); }
+.task-tile__facts, .task-tile__foot { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.task-tile__facts > span, .task-tile__author { display: inline-flex; align-items: center; gap: 5px; }
+.task-tile__foot { justify-content: space-between; border-top: 1px solid var(--color-border-soft); padding-top: 9px; margin-top: auto; }
+.task-tile__summary { margin: 0; color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.is-urgent { color: var(--color-warning-text); }
+@media (max-width: 1070px) { .task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .task-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

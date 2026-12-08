@@ -107,17 +107,16 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
               <strong class="balance-card__val tabular">{{ points.balance ?? 0 }}</strong>
             </div>
             <div class="balance-card__sub tabular">
-              <span>托管冻结中 {{ points.frozenBalance ?? 0 }}</span>
+              <span>暂扣积分 {{ points.frozenBalance ?? 0 }}</span>
               <router-link class="action-link" :to="{ name: 'points' }">去签到 / 明细</router-link>
             </div>
           </el-card>
 
           <el-card header="发布须知">
             <ul class="guide-list">
-              <li>积分托管任务提交时自动冻结对应积分，验收完成后即时结算给接单者。</li>
               <li>请勿在标题、说明或交付标准中留下微信号、QQ、手机号等站外联系方式，确认接单后可使用站内私聊沟通。</li>
               <li>路线与取件码等私密信息请填写在“路线与交付提示”栏，仅发布者与当前接单者可见。</li>
-              <li>平台托管仅覆盖服务报酬，请勿发布需要接单者垫付大额本金的代购任务。</li>
+              <li>请勿发布需要接单同学垫付大额费用的任务。</li>
             </ul>
           </el-card>
         </aside>

@@ -299,8 +299,9 @@
 }
 
 :root[data-style='retro'] .el-pagination.is-background .el-pager li.is-active {
-  border-color: var(--color-border-ink);
-  box-shadow: var(--shadow-xs);
+  border-color: var(--color-brand-border);
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
 }
 
 /* ==================== 公共布局与排版工具类 ==================== */

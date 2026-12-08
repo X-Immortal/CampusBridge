@@ -31,7 +31,7 @@ async function cancel() {
   const id = props.task.id
   if (!id) return
   try {
-    await ElMessageBox.confirm('取消后将停止招募或审核，已冻结的积分将原路退回。', '取消任务', {
+    await ElMessageBox.confirm('取消后将停止招募或审核。', '取消任务', {
       type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '保留任务'
     })
   } catch {
@@ -97,14 +97,13 @@ watch(() => [props.task.id, session.identity?.id], reloadApplications, { immedia
 <template>
   <div class="matching-actions">
     <template v-if="owner">
-      <router-link :to="{ name: 'task-repost', params: { taskId: task.id } }" class="full-btn">
-        <el-button type="primary" class="full-btn">基于此任务再来一单</el-button>
+      <router-link :to="{ name: 'task-repost', params: { taskId: task.id } }" class="quiet-control">
+        再发一个类似任务
       </router-link>
       <el-button
         v-if="task.status === 'OPEN' || task.status === 'PENDING_REVIEW'"
         type="danger"
-        plain
-        class="full-btn"
+        link
         :disabled="busy"
         @click="cancel"
       >
@@ -114,22 +113,15 @@ watch(() => [props.task.id, session.identity?.id], reloadApplications, { immedia
 
     <template v-else>
       <template v-if="recruiting">
-        <router-link
-          v-if="!session.identity"
-          :to="{ name: 'login', query: { redirect: route.fullPath } }"
-          class="full-btn"
-        >
-          <el-button type="primary" class="full-btn">
-            登录后{{ task.matchingMode === 'APPLICATION' ? '申请接单' : '直接接单' }}
-          </el-button>
-        </router-link>
+        <p v-if="!session.identity" class="matching-prompt">
+          <router-link class="action-link" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录</router-link>
+          后可{{ task.matchingMode === 'APPLICATION' ? '申请接单' : '直接接单' }}
+        </p>
         <router-link
           v-else-if="!session.identity.verified"
           :to="{ name: 'account', query: { section: 'verification' } }"
-          class="full-btn"
-        >
-          <el-button type="primary" plain class="full-btn">完成校园实名后可接单</el-button>
-        </router-link>
+          class="quiet-control"
+        >完成校园实名后可接单</router-link>
         <el-button
           v-else-if="task.matchingMode === 'DIRECT_ACCEPT'"
           type="primary"
@@ -137,7 +129,7 @@ watch(() => [props.task.id, session.identity?.id], reloadApplications, { immedia
           :loading="busy"
           @click="take"
         >
-          立即直接接单
+          直接接单
         </el-button>
         <el-button
           v-else-if="task.matchingMode === 'APPLICATION' && mayApply"
@@ -181,8 +173,6 @@ watch(() => [props.task.id, session.identity?.id], reloadApplications, { immedia
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-control);
 }
+.matching-prompt { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 </style>

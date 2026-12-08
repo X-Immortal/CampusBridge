@@ -20,7 +20,8 @@ watch(() => props.taskId, reload, { immediate: true })
 </script>
 
 <template>
-  <el-card v-if="loading || error || data?.length" header="履约记录">
+  <section v-if="loading || error || data?.length" class="paper-surface task-subsection">
+    <header class="task-subsection__heading"><h2>履约记录</h2></header>
     <LoadState :loading="loading" :error="error" @retry="reload">
       <div class="fulfillment-links">
         <router-link
@@ -42,7 +43,7 @@ watch(() => props.taskId, reload, { immediate: true })
         </router-link>
       </div>
     </LoadState>
-  </el-card>
+  </section>
 </template>
 
 <style scoped>

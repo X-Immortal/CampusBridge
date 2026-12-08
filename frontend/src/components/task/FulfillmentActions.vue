@@ -32,7 +32,7 @@ async function confirm() {
   const taskId = props.fulfillment.taskId
   if (!taskId) return
   try {
-    await ElMessageBox.confirm('确认验收后将立即完成任务并结算托管积分。', '确认交付', {
+    await ElMessageBox.confirm('确认验收后将立即完成任务并发放任务报酬。', '确认交付', {
       type: 'info', confirmButtonText: '确认验收', cancelButtonText: '取消'
     })
   } catch {

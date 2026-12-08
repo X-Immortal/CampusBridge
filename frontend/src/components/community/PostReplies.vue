@@ -5,7 +5,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { Award, CornerUpLeft } from '@lucide/vue'
 import { acceptReply, createReply, listReplies } from '@/api/community'
 import type { Schema } from '@/api/types'
-import { formatDateTime } from '@/composables/presentation'
+import { formatDateTime, formatShortDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -60,13 +60,15 @@ async function accept(id?: number) {
 </script>
 
 <template>
-  <el-card>
-    <template #header>
-      <div class="replies-head">
-        <span>全部回复</span>
-        <span class="muted tabular">{{ data?.total ?? 0 }} 条</span>
-      </div>
-    </template>
+  <section id="post-replies" class="paper-surface replies" aria-labelledby="replies-heading">
+    <header class="replies-head">
+      <h2 id="replies-heading">全部回复</h2>
+      <span class="muted tabular">{{ data?.total ?? 0 }} 条</span>
+    </header>
+    <p v-if="post.status === 'PUBLISHED' && !session.identity" class="reply-login-prompt">
+      想参与讨论？
+      <router-link class="action-link" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录后回复</router-link>
+    </p>
 
     <div class="stack">
       <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="还没有回复，来写第一条讨论吧" @retry="reload">
@@ -97,27 +99,27 @@ async function accept(id?: number) {
                   回复 #{{ row.parentReplyId }}
                 </span>
               </div>
-              <time v-if="row.createdAt" :datetime="row.createdAt" class="muted tabular">{{ formatDateTime(row.createdAt) }}</time>
             </div>
 
             <div class="preserve-lines reply-item__content">{{ row.content }}</div>
 
-            <div v-if="publicPost" class="reply-item__actions">
-              <el-button v-if="session.identity && post.status === 'PUBLISHED'" link type="primary" size="small" @click="selectParent(row)">
-                回复
-              </el-button>
-              <el-button v-if="owner && row.id !== acceptedReplyId" link type="success" size="small" :loading="busy" @click="accept(row.id)">
-                采纳为最佳
-              </el-button>
-              <ReportButton v-if="session.identity?.id !== row.authorId" target-type="REPLY" :target-id="row.id" />
+            <div class="reply-item__actions">
+              <time v-if="row.createdAt" :datetime="row.createdAt" :title="formatDateTime(row.createdAt)" class="muted tabular">
+                {{ formatShortDateTime(row.createdAt) }}
+              </time>
+              <template v-if="publicPost && session.identity">
+                <el-button v-if="post.status === 'PUBLISHED'" link size="small" @click="selectParent(row)">回复</el-button>
+                <el-button v-if="owner && row.id !== acceptedReplyId" link size="small" :loading="busy" @click="accept(row.id)">采纳</el-button>
+                <ReportButton v-if="session.identity.id !== row.authorId" target-type="REPLY" :target-id="row.id" />
+              </template>
             </div>
           </article>
         </div>
         <PagePagination v-model="page" :total="data?.total" :size="pageSize" />
       </LoadState>
 
-      <div v-if="post.status === 'PUBLISHED'" class="reply-composer">
-        <el-form v-if="session.identity" ref="form" :model="reply" :rules="rules" label-position="top" @submit.prevent="saveReply">
+      <div v-if="post.status === 'PUBLISHED' && session.identity" class="reply-composer">
+        <el-form ref="form" :model="reply" :rules="rules" label-position="top" @submit.prevent="saveReply">
           <div v-if="reply.parentReplyId" class="reply-composer__quote">
             <el-tag closable @close="reply.parentReplyId = undefined">正在回复 {{ parentAuthor }}</el-tag>
           </div>
@@ -135,112 +137,27 @@ async function accept(id?: number) {
             <el-button native-type="submit" type="primary" :loading="busy">发布回复</el-button>
           </div>
         </el-form>
-        <div v-else-if="router.hasRoute('login')" class="reply-login-prompt">
-          <span class="muted">登录后即可参与帖子回复与互动</span>
-          <router-link :to="{ name: 'login', query: { redirect: route.fullPath } }">
-            <el-button type="primary" size="small">前往登录</el-button>
-          </router-link>
-        </div>
       </div>
     </div>
-  </el-card>
+  </section>
 </template>
 
 <style scoped>
-.replies-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.reply-list {
-  display: grid;
-}
-
-.reply-item {
-  display: grid;
-  gap: 8px;
-  padding: 14px 4px;
-}
-
-.reply-item:first-child {
-  padding-top: 0;
-}
-
-.reply-item + .reply-item {
-  border-top: 1px solid var(--color-border-soft);
-}
-
-.reply-item--accepted {
-  padding: 14px;
-  margin-inline: -6px;
-  border-radius: var(--radius-control);
-  background: var(--color-success-bg);
-}
-
-.reply-item__top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.reply-item__author {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.reply-quote {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.reply-item__content {
-  padding-left: 32px;
-  font-size: var(--font-size-sm);
-  line-height: 1.7;
-  color: var(--color-text);
-}
-
-.reply-item__actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-left: 32px;
-}
-
-.reply-composer {
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
-}
-
-.reply-composer__quote {
-  margin-bottom: 10px;
-}
-
-.reply-composer__foot {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.reply-login-prompt {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-control);
-}
+.replies { padding: 16px clamp(16px, 3vw, 34px); scroll-margin-top: 124px; }
+.replies-head { display: flex; align-items: baseline; gap: 9px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border-soft); }
+.replies-head h2 { margin: 0; font-size: var(--font-size-lg); }
+.reply-list { display: grid; }
+.reply-item { display: grid; gap: 7px; padding-block: 12px; }
+.reply-item + .reply-item { border-top: 1px solid var(--color-border-soft); }
+.reply-item__author, .reply-item__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.reply-item__actions { font-size: var(--font-size-sm); }
+.reply-item__actions time { white-space: nowrap; }
+.reply-item__actions :deep(.el-button) { margin-left: 0; min-height: 30px; }
+.reply-quote { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.reply-item__content { font-size: var(--font-size-base); line-height: 1.65; overflow-wrap: anywhere; }
+.reply-item__content, .reply-item__actions { padding-inline-start: 28px; }
+.reply-composer { padding-top: 14px; border-top: 1px solid var(--color-border-soft); }
+.reply-composer__quote { margin-bottom: 8px; }
+.reply-composer__foot { display: flex; justify-content: flex-end; }
+.reply-login-prompt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 8px 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 </style>

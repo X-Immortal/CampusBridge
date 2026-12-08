@@ -1,161 +1,83 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { MessageSquare, ThumbsUp } from '@lucide/vue'
+import { getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
-import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
+import { useRequest } from '@/composables/useRequest'
+import FeedEntry from '@/components/discovery/FeedEntry.vue'
+import BusinessImage from '@/components/shared/BusinessImage.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
-import UserAvatar from '@/components/shared/UserAvatar.vue'
-import { postCategories, postStatuses } from '@/constants/community'
+import { postStatuses } from '@/constants/community'
 
-defineProps<{ post: Schema<'PostView'> }>()
+type PostCardData = Pick<Schema<'PostView'>, 'id' | 'title' | 'authorName' | 'createdAt' |
+  'content' | 'tags' | 'status' | 'replyCount' | 'likeCount'>
+
+const props = withDefaults(defineProps<{
+  post: PostCardData
+  showStatus?: boolean
+  activeTag?: string
+}>(), { showStatus: true })
+defineEmits<{ topic: [tag: string] }>()
+const visibleAnchor = ref<HTMLElement>()
+const { data: detail, load } = useRequest<Schema<'PostDetailView'>>()
+const thumbnail = computed(() => detail.value?.images?.find(file => file.fileUrl))
+const replies = computed(() => props.post.replyCount ?? detail.value?.post?.replyCount)
+const likes = computed(() => props.post.likeCount ?? detail.value?.post?.likeCount)
+
+watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
+  detail.value = undefined
+  if (!element || !id) return
+  if (typeof IntersectionObserver === 'undefined') {
+    void load(() => getPostDetail(id))
+    return
+  }
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return
+    observer.disconnect()
+    void load(() => getPostDetail(id))
+  }, { rootMargin: '120px 0px' })
+  observer.observe(element)
+  cleanup(() => observer.disconnect())
+}, { flush: 'post' })
 </script>
 
 <template>
-  <article class="paper-list__row post-row">
-    <div class="post-row__avatar">
-      <UserAvatar :name="post.authorName" size="sm" />
-    </div>
-
-    <div class="post-row__main">
-      <div class="post-row__headline">
-        <router-link v-if="post.id" class="post-row__title stretched-link" :to="{ name: 'post-detail', params: { postId: post.id } }">
-          {{ post.title }}
-        </router-link>
-        <strong v-else class="post-row__title">{{ post.title }}</strong>
-        <DisplayLabel v-if="post.status && post.status !== 'PUBLISHED'" :value="post.status" :labels="postStatuses" />
-      </div>
-
-      <p v-if="post.content" class="post-row__excerpt">{{ post.content }}</p>
-
-      <div class="post-row__meta tabular">
-        <span class="post-row__author">{{ post.authorName || '同学' }}</span>
-        <span v-if="post.category" class="meta-sep">·</span>
-        <span v-if="post.category">{{ postCategories[post.category] }}</span>
-        <span v-if="post.createdAt" class="meta-sep">·</span>
-        <time v-if="post.createdAt" :datetime="post.createdAt" :title="formatDateTime(post.createdAt)">
-          {{ formatRelativeTime(post.createdAt) }}
-        </time>
-      </div>
-
-      <div v-if="$slots.default" class="post-row__extra">
-        <slot />
-      </div>
-    </div>
-
-    <div class="post-row__stats tabular">
-      <span class="stat-item" title="回复数">
-        <MessageSquare :size="13" aria-hidden="true" />
-        {{ post.replyCount ?? 0 }}
-      </span>
-      <span class="stat-item" title="点赞数">
-        <ThumbsUp :size="13" aria-hidden="true" />
-        {{ post.likeCount ?? 0 }}
-      </span>
-    </div>
-  </article>
+  <div ref="visibleAnchor" class="post-feed-card">
+    <FeedEntry
+      :title="post.title" :summary="post.content" :author="post.authorName" :created-at="post.createdAt"
+      :destination="post.id ? { name: 'post-detail', params: { postId: post.id } } : undefined"
+    >
+      <template v-if="showStatus && post.status && post.status !== 'PUBLISHED'" #status>
+        <DisplayLabel :value="post.status" :labels="postStatuses" />
+      </template>
+      <template v-if="thumbnail" #media>
+        <BusinessImage :src="thumbnail.fileUrl" alt="帖子配图" :preview="false" class="post-feed-card__thumbnail" />
+      </template>
+      <template #footer>
+        <span v-if="replies !== undefined" class="post-feed-card__metric">
+          <MessageSquare :size="15" aria-hidden="true" /> {{ replies }} <span class="sr-only">条回复</span>
+        </span>
+        <span v-if="likes !== undefined" class="post-feed-card__metric">
+          <ThumbsUp :size="15" aria-hidden="true" /> {{ likes }} <span class="sr-only">个赞</span>
+        </span>
+        <button
+          v-for="tag in post.tags" :key="tag" type="button" class="topic-pill card-control feed-topic"
+          :aria-pressed="activeTag === tag" @click="$emit('topic', tag)"
+        >#{{ tag }}</button>
+      </template>
+      <template v-if="$slots.default" #default><slot /></template>
+    </FeedEntry>
+  </div>
 </template>
 
 <style scoped>
-.post-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 12px 14px;
-}
-
-.post-row__avatar {
-  padding-top: 2px;
-}
-
-.post-row__main {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.post-row__headline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.post-row__title {
-  font-size: 0.98rem;
-  font-weight: 600;
-  color: var(--color-text);
-  line-height: 1.4;
-  transition: color var(--transition-fast);
-}
-
-.post-row:hover .post-row__title {
-  color: var(--color-brand);
-}
-
-.stretched-link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-
-.post-row__excerpt {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.post-row__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.post-row__author {
-  color: var(--color-text-secondary);
-  font-weight: 500;
-}
-
-.meta-sep {
-  opacity: 0.55;
-}
-
-.post-row__stats {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding-top: 3px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-}
-
-.stat-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.post-row__extra {
-  position: relative;
-  z-index: 2;
-  padding-top: 6px;
-}
-
-@media (max-width: 640px) {
-  .post-row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .post-row__stats {
-    grid-column: 2;
-    padding-top: 2px;
-  }
+.feed-topic { padding-inline: 5px; border-color: transparent; background: transparent; }
+.feed-topic:hover { text-decoration: underline; }
+.post-feed-card__metric { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.post-feed-card__thumbnail {
+  flex: 0 0 clamp(82px, 22%, 148px);
+  aspect-ratio: 3 / 2;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-subtle);
 }
 </style>

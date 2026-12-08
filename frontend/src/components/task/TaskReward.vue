@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { Schema } from '@/api/types'
-import { rewardTypes } from '@/constants/task'
 
-const props = defineProps<{
+defineProps<{
   type?: Schema<'TaskView'>['rewardType']
   amount?: number | null
   description?: string | null
@@ -11,89 +10,17 @@ const props = defineProps<{
 </script>
 
 <template>
-  <span
-    v-if="props.type === 'POINTS'"
-    class="reward-text reward-text--escrow tabular"
-    :class="{ 'reward-text--lg': large }"
-  >
-    <span class="reward-text__prefix">托管</span>
-    <strong class="reward-text__amount">{{ props.amount ?? '—' }}</strong>
-    <span class="reward-text__unit">积分</span>
-  </span>
-  <span
-    v-else-if="props.type === 'OFFLINE'"
-    class="reward-text reward-text--offline"
-    :class="{ 'reward-text--lg': large }"
-    :title="props.description || rewardTypes.OFFLINE"
-  >
-    {{ props.description ? (props.description.startsWith('线下') ? props.description : `线下 · ${props.description}`) : rewardTypes.OFFLINE }}
-  </span>
-  <span
-    v-else-if="props.type === 'FREE'"
-    class="reward-text reward-text--free"
-    :class="{ 'reward-text--lg': large }"
-  >
-    无偿互助
+  <span v-if="type" class="reward-text" :class="{ 'reward-text--paid': type === 'ONLINE', 'reward-text--large': large }">
+    <strong v-if="type === 'ONLINE' && amount != null" class="tabular">¥{{ amount }}</strong>
+    <span v-else-if="type === 'ONLINE'">线上悬赏</span>
+    <span v-else-if="type === 'OFFLINE'" :title="description || undefined">线下协商</span>
+    <span v-else>无偿互助</span>
   </span>
 </template>
 
 <style scoped>
-.reward-text {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  font-size: var(--font-size-sm);
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.reward-text--escrow {
-  color: var(--color-brand);
-}
-
-.reward-text__prefix,
-.reward-text__unit {
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-text-secondary);
-}
-
-.reward-text__amount {
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.reward-text--lg .reward-text__amount {
-  font-size: 1.6rem;
-}
-
-.reward-text--lg .reward-text__prefix,
-.reward-text--lg .reward-text__unit {
-  font-size: var(--font-size-sm);
-}
-
-.reward-text--offline {
-  color: var(--color-text);
-  font-weight: 600;
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.reward-text--lg.reward-text--offline {
-  max-width: none;
-  white-space: normal;
-  font-size: var(--font-size-lg);
-}
-
-.reward-text--free {
-  color: var(--color-text-muted);
-  font-weight: 500;
-}
-
-.reward-text--lg.reward-text--free {
-  font-size: var(--font-size-lg);
-  color: var(--color-text-secondary);
-}
+.reward-text { color: var(--color-text-secondary); font-weight: 650; line-height: 1.3; white-space: nowrap; }
+.reward-text--paid { color: var(--color-brand); }
+.reward-text--paid strong { font-size: 1.22em; letter-spacing: -0.025em; }
+.reward-text--large { font-size: 1.28rem; }
 </style>

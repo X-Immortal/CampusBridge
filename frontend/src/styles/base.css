@@ -83,7 +83,7 @@
   --radius-pill: 999px;
 
   /* 布局与排版 */
-  --layout-max: 1180px;
+  --layout-max: 1440px;
   --header-height: 60px;
   --font-sans:
     "PingFang SC",
@@ -197,7 +197,7 @@
 
 html {
   min-width: 320px;
-  overflow-x: hidden;
+  overflow-x: clip;
   background-color: var(--color-bg);
   color-scheme: light;
 }
@@ -206,7 +206,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
   font-family: var(--font-sans);
   font-size: var(--font-size-base);
   line-height: 1.6;

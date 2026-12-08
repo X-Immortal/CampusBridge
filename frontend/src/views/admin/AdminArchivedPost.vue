@@ -6,7 +6,7 @@ import { getArchivedPost, listArchivedReplies } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { useAdminPage } from '@/composables/useAdminPage'
 import { useRequest } from '@/composables/useRequest'
-import { postCategories, postStatuses, replyStatuses } from '@/constants/community'
+import { postStatuses, replyStatuses } from '@/constants/community'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -32,7 +32,7 @@ watch(id, replies.reset)
       <el-card v-if="data?.post" :header="data.post.title ?? '帖子留档'">
         <div class="stack">
           <div class="actions">
-            <DisplayLabel :value="data.post.category" :labels="postCategories" />
+            <span v-for="tag in data.post.tags" :key="tag" class="muted">#{{ tag }}</span>
             <DisplayLabel :value="data.post.status" :labels="postStatuses" />
             <span class="muted">{{ data.post.authorName ?? data.post.authorId }} · {{ formatDateTime(data.post.createdAt) }}</span>
           </div>

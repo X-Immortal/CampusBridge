@@ -36,13 +36,11 @@ watch(() => props.taskId, reload, { immediate: true })
 </script>
 
 <template>
-  <el-card>
-    <template #header>
-      <div class="candidates-head">
-        <span>接单申请</span>
-        <span v-if="data?.length" class="muted tabular">共 {{ data.length }} 人申请</span>
-      </div>
-    </template>
+  <section class="paper-surface task-subsection">
+    <header class="task-subsection__heading">
+      <h2>接单申请</h2>
+      <span v-if="data?.length" class="muted tabular">共 {{ data.length }} 人申请</span>
+    </header>
     <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="暂无人提交接单申请" @retry="reload">
       <div class="candidate-list">
         <article v-for="candidate in data" :key="candidate.applicationId" class="candidate-row">
@@ -57,7 +55,7 @@ watch(() => props.taskId, reload, { immediate: true })
               <DisplayLabel :value="candidate.status" :labels="applicationStatuses" />
               <el-button
                 v-if="recruiting && candidate.status === 'PENDING'"
-                type="primary"
+                plain
                 size="small"
                 :loading="busy"
                 @click="select(candidate)"
@@ -71,17 +69,10 @@ watch(() => props.taskId, reload, { immediate: true })
         </article>
       </div>
     </LoadState>
-  </el-card>
+  </section>
 </template>
 
 <style scoped>
-.candidates-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .candidate-list {
   display: grid;
 }

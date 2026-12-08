@@ -1212,6 +1212,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts/tags/recommended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询公开帖子的常用话题标签 */
+        get: operations["recommendedTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/posts/{postId}": {
         parameters: {
             query?: never;
@@ -1221,7 +1238,7 @@ export interface paths {
         };
         /** 读取帖子详情 */
         get: operations["getPostDetail"];
-        /** 编辑帖子标题和正文 */
+        /** 编辑帖子标题、正文与话题标签 */
         put: operations["updatePost"];
         post?: never;
         /** 删除本人帖子 */
@@ -2052,6 +2069,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponseListString: {
+            code?: string;
+            data?: string[];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponseListTaskCandidateView: {
             code?: string;
             data?: components["schemas"]["TaskCandidateView"][];
@@ -2474,10 +2498,10 @@ export interface components {
             rewardAmount?: number;
             rewardDescription?: string;
             /**
-             * @description 任务报酬方式
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "POINTS" | "OFFLINE";
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             /**
              * @description 任务发布与招募状态
              * @enum {string}
@@ -2529,25 +2553,30 @@ export interface components {
             /** Format: int64 */
             authorId?: number;
             authorName?: string;
+            /** @description 任务品类，仅任务条目返回 */
             category?: string;
             /** Format: date-time */
             createdAt?: string;
             /** @enum {string} */
             itemType?: "POST" | "TASK";
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 线上支付报酬金额（元）
+             */
             rewardAmount?: number;
             rewardDescription?: string;
             /**
-             * @description 任务报酬方式
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "POINTS" | "OFFLINE";
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             /** Format: date-time */
             sortTime?: string;
             /** Format: int64 */
             sourceId?: number;
             status?: string;
             summary?: string;
+            tags: string[];
             title?: string;
         };
         ConversationView: {
@@ -2583,9 +2612,9 @@ export interface components {
         };
         /** @description 帖子发布字段 */
         CreatePostRequest: {
-            /** @enum {string} */
-            category: "INQUIRY_HELP" | "SECOND_HAND" | "TEAM_FRIEND" | "CAMPUS_SOCIAL";
             content: string;
+            /** @description 话题标签，去除首尾空白并去重 */
+            tags?: string[];
             title: string;
         };
         /** @description 帖子回复字段 */
@@ -2636,16 +2665,16 @@ export interface components {
             requiresProof: boolean;
             /**
              * Format: int32
-             * @description 积分任务正式提交时须填正整数
+             * @description 线上支付任务正式提交时须填正整数金额（元）
              */
             rewardAmount?: number | null;
             /** @description 线下报酬正式提交时须填写说明，其他类型可留空 */
             rewardDescription?: string | null;
             /**
-             * @description 任务报酬方式
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType: "FREE" | "POINTS" | "OFFLINE";
+            rewardType: "FREE" | "ONLINE" | "OFFLINE";
             routeHint?: string;
             title: string;
         };
@@ -2797,8 +2826,6 @@ export interface components {
             /** Format: int64 */
             authorId?: number;
             authorName?: string;
-            /** @enum {string} */
-            category?: "INQUIRY_HELP" | "SECOND_HAND" | "TEAM_FRIEND" | "CAMPUS_SOCIAL";
             content?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -2808,6 +2835,7 @@ export interface components {
             likeCount?: number;
             /** Format: int32 */
             replyCount?: number;
+            tags: string[];
             title?: string;
         };
         HomeRecommendationsView: {
@@ -2840,10 +2868,10 @@ export interface components {
             rewardAmount?: number;
             rewardDescription?: string;
             /**
-             * @description 任务报酬方式
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "POINTS" | "OFFLINE";
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             title?: string;
         };
         LoginRequest: {
@@ -3202,15 +3230,13 @@ export interface components {
             /** Format: int64 */
             userId?: number;
         };
-        /** @description 帖子列表条目 */
+        /** @description 帖子视图 */
         PostView: {
             /** Format: int64 */
             acceptedReplyId?: number;
             /** Format: int64 */
             authorId?: number;
             authorName?: string;
-            /** @enum {string} */
-            category?: "INQUIRY_HELP" | "SECOND_HAND" | "TEAM_FRIEND" | "CAMPUS_SOCIAL";
             content?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -3227,6 +3253,7 @@ export interface components {
              * @enum {string}
              */
             status?: "PUBLISHED" | "PENDING_REVIEW" | "HIDDEN" | "CLOSED" | "DELETED" | "REJECTED";
+            tags: string[];
             title?: string;
             /** Format: date-time */
             updatedAt?: string;
@@ -3274,10 +3301,10 @@ export interface components {
             /** Format: int64 */
             id?: number;
             /**
-             * @description 任务报酬方式
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "POINTS" | "OFFLINE";
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             /**
              * @description 任务发布与招募状态
              * @enum {string}
@@ -3455,7 +3482,7 @@ export interface components {
             /** @enum {string} */
             targetType?: "POST" | "TASK";
             textSnapshot?: {
-                [key: string]: string;
+                [key: string]: unknown;
             };
         };
         /** @description 单次履约评价 */
@@ -3500,16 +3527,16 @@ export interface components {
             requiresProof?: boolean;
             /**
              * Format: int32
-             * @description 积分任务正式提交时须填正整数
+             * @description 线上支付任务正式提交时须填正整数金额（元）
              */
             rewardAmount?: number | null;
             /** @description 线下报酬正式提交时须填写说明，其他类型可留空 */
             rewardDescription?: string | null;
             /**
-             * @description 任务报酬方式
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "POINTS" | "OFFLINE";
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             routeHint?: string;
             title?: string;
         };
@@ -3613,14 +3640,17 @@ export interface components {
             /** Format: int64 */
             requesterId?: number;
             requiresProof?: boolean;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 线上支付报酬金额（元）
+             */
             rewardAmount?: number;
             rewardDescription?: string;
             /**
-             * @description 任务报酬方式
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "POINTS" | "OFFLINE";
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             routeHint?: string;
             title?: string;
             /** Format: date-time */
@@ -3686,14 +3716,17 @@ export interface components {
             requesterName?: string;
             requesterReputation?: components["schemas"]["PublicReputation"];
             requiresProof?: boolean;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 线上支付报酬金额（元）
+             */
             rewardAmount?: number;
             rewardDescription?: string;
             /**
-             * @description 任务报酬方式
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "POINTS" | "OFFLINE";
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             routeHint?: string;
             /**
              * @description 任务发布与招募状态
@@ -3739,14 +3772,17 @@ export interface components {
             requesterId?: number;
             requesterName?: string;
             requiresProof?: boolean;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 线上支付报酬金额（元）
+             */
             rewardAmount?: number;
             rewardDescription?: string;
             /**
-             * @description 任务报酬方式
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "POINTS" | "OFFLINE";
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             routeHint?: string;
             /**
              * @description 任务发布与招募状态
@@ -3764,6 +3800,8 @@ export interface components {
         /** @description 帖子编辑字段 */
         UpdatePostRequest: {
             content: string;
+            /** @description 话题标签，去除首尾空白并去重 */
+            tags: string[];
             title: string;
         };
         UpdateUserProfileRequest: {
@@ -5878,6 +5916,8 @@ export interface operations {
         parameters: {
             query?: {
                 keyword?: string;
+                /** @description 按完整话题标签筛选，仅匹配帖子 */
+                tag?: string;
                 itemTypes?: ("POST" | "TASK")[];
                 sortBy?: "CREATED_AT" | "DEADLINE";
                 /** @description 页码，从 1 开始 */
@@ -6881,7 +6921,8 @@ export interface operations {
         parameters: {
             query?: {
                 keyword?: string;
-                category?: "INQUIRY_HELP" | "SECOND_HAND" | "TEAM_FRIEND" | "CAMPUS_SOCIAL";
+                /** @description 按完整话题标签筛选 */
+                tag?: string;
                 status?: "PUBLISHED" | "PENDING_REVIEW" | "HIDDEN" | "CLOSED" | "DELETED" | "REJECTED";
                 /** @description 页码，从 1 开始 */
                 page?: number;
@@ -6953,7 +6994,10 @@ export interface operations {
     };
     getMarkedPosts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 按完整话题标签筛选 */
+                tag?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6984,7 +7028,8 @@ export interface operations {
         parameters: {
             query?: {
                 keyword?: string;
-                category?: "INQUIRY_HELP" | "SECOND_HAND" | "TEAM_FRIEND" | "CAMPUS_SOCIAL";
+                /** @description 按完整话题标签筛选 */
+                tag?: string;
                 status?: "PUBLISHED" | "PENDING_REVIEW" | "HIDDEN" | "CLOSED" | "DELETED" | "REJECTED";
                 /** @description 页码，从 1 开始 */
                 page?: number;
@@ -7013,6 +7058,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recommendedTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListString"];
                 };
             };
         };
@@ -7948,7 +8013,7 @@ export interface operations {
                 keyword?: string;
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
                 campus?: string;
-                rewardType?: "FREE" | "POINTS" | "OFFLINE";
+                rewardType?: "FREE" | "ONLINE" | "OFFLINE";
                 requiresProof?: boolean;
                 sortBy?: "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
                 /** @description 页码，从 1 开始 */
@@ -8909,7 +8974,7 @@ export interface operations {
                 keyword?: string;
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
                 campus?: string;
-                rewardType?: "FREE" | "POINTS" | "OFFLINE";
+                rewardType?: "FREE" | "ONLINE" | "OFFLINE";
                 requiresProof?: boolean;
                 sortBy?: "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
                 /** @description 页码，从 1 开始 */

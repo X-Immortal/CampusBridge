@@ -37,7 +37,7 @@ export function toDraftRequest(form: Draft): Draft {
     deliveryLocation: form.deliveryLocation?.trim() || undefined,
     deadline: form.deadline || undefined,
     rewardType: form.rewardType || undefined,
-    rewardAmount: form.rewardType === 'POINTS' ? form.rewardAmount ?? undefined : undefined,
+    rewardAmount: form.rewardType === 'ONLINE' ? form.rewardAmount ?? undefined : undefined,
     rewardDescription: form.rewardDescription?.trim() || undefined,
     completionStandard: form.completionStandard?.trim(),
     requiresProof: form.requiresProof ?? false,

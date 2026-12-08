@@ -10,14 +10,14 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
 </script>
 
 <template>
-  <article class="paper-list task-doc">
+  <article class="paper-surface task-doc">
     <header class="task-doc__head">
-      <div class="task-doc__kicker">
+      <h1 class="task-doc__title">{{ task.title }}</h1>
+      <div class="task-doc__byline">
         <DisplayLabel :value="task.status" :labels="taskStatuses" />
         <span v-if="task.category" class="task-doc__meta">{{ taskCategories[task.category] }}</span>
         <span v-if="task.createdAt" class="task-doc__meta tabular">· 发布于 {{ formatDateTime(task.createdAt) }}</span>
       </div>
-      <h1 class="task-doc__title">{{ task.title }}</h1>
     </header>
 
     <div class="task-doc__body">
@@ -64,7 +64,7 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
   border-bottom: 1px solid var(--color-border-soft);
 }
 
-.task-doc__kicker {
+.task-doc__byline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -117,8 +117,8 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
   display: grid;
   gap: 6px;
   padding: 12px 16px;
-  background: var(--color-surface-subtle);
-  border-left: 3px solid var(--color-brand);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-xs);
 }
 

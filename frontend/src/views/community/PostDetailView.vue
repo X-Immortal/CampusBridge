@@ -15,7 +15,7 @@ import PostReplies from '@/components/community/PostReplies.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { postCategories, postStatuses } from '@/constants/community'
+import { postStatuses } from '@/constants/community'
 import { useSessionStore } from '@/stores/session'
 
 const router = useRouter()
@@ -69,99 +69,81 @@ async function remove() {
 </script>
 
 <template>
-  <section class="page-article stack">
+  <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="帖子导航">
       <router-link class="crumb-back" :to="{ name: 'posts' }">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回校园社区
+        <ArrowLeft :size="15" aria-hidden="true" /> 返回校园社区
       </router-link>
     </nav>
 
     <LoadState :loading="loading && !post" :error="error" :empty="!post" @retry="reload">
-      <div v-if="post" class="stack">
-        <article class="paper-list post-article">
+      <div v-if="post" class="detail-columns">
+        <article class="paper-surface post-article detail-reading">
           <header class="post-article__head">
-            <div class="post-article__kicker">
-              <span v-if="post.category" class="post-article__category">{{ postCategories[post.category] }}</span>
-              <DisplayLabel v-if="post.status && post.status !== 'PUBLISHED'" :value="post.status" :labels="postStatuses" />
-            </div>
-
-            <h1 class="post-article__title">{{ post.title }}</h1>
-
+            <h1>{{ post.title }}</h1>
             <div class="post-article__byline">
-              <div class="post-article__author">
-                <UserAvatar :name="post.authorName" size="sm" />
-                <div class="post-article__author-meta">
-                  <router-link
-                    v-if="post.authorId && router.hasRoute('user-profile')"
-                    class="link-title"
-                    :to="{ name: 'user-profile', params: { userId: post.authorId } }"
-                  >
-                    {{ post.authorName || '同学' }}
-                  </router-link>
-                  <strong v-else>{{ post.authorName || '同学' }}</strong>
-                  <time v-if="post.createdAt" :datetime="post.createdAt" class="post-article__time tabular">
-                    {{ formatDateTime(post.createdAt) }}
-                  </time>
-                </div>
-              </div>
-
-              <div class="post-article__manage">
-                <template v-if="owner">
-                  <el-button v-if="canEdit" link size="small" @click="editing = true">编辑</el-button>
-                  <el-button v-if="publicPost" link size="small" :loading="busy" @click="changeOpenStatus">
-                    {{ post.status === 'CLOSED' ? '重新开放' : '关闭讨论' }}
-                  </el-button>
-                  <el-button link type="danger" size="small" :loading="busy" @click="remove">删除</el-button>
-                </template>
-                <template v-else-if="publicPost">
-                  <ChatStartButton :peer-id="post.authorId" :context="chatContext" size="small" link />
-                  <ReportButton target-type="POST" :target-id="post.id" />
-                </template>
-              </div>
+              <UserAvatar :name="post.authorName" size="sm" />
+              <router-link v-if="post.authorId" class="link-title" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
+                {{ post.authorName || '同学' }}
+              </router-link>
+              <strong v-else>{{ post.authorName || '同学' }}</strong>
+              <time v-if="post.createdAt" :datetime="post.createdAt" class="muted tabular">{{ formatDateTime(post.createdAt) }}</time>
             </div>
           </header>
-
           <div class="post-article__body">
             <div class="preserve-lines prose-text">{{ post.content }}</div>
-
             <div v-if="data?.images?.length" class="post-gallery">
-              <BusinessImage
-                v-for="image in data.images"
-                :key="image.id"
-                :src="image.fileUrl"
-                :alt="image.fileName || '帖子图片'"
-                class="post-gallery__img"
+              <BusinessImage v-for="image in data.images" :key="image.id" :src="image.fileUrl"
+                :alt="image.fileName || '帖子图片'" class="post-gallery__img"
               />
             </div>
+            <div v-if="post.tags.length" class="browse-tags" aria-label="帖子话题">
+              <router-link v-for="tag in post.tags" :key="tag" class="topic-pill" :to="{ name: 'posts', query: { tag } }">#{{ tag }}</router-link>
+            </div>
           </div>
-
           <footer v-if="publicPost" class="post-article__foot">
-            <el-button size="small" :type="data?.likedByCurrentUser ? 'primary' : undefined" :loading="busy" @click="toggle('LIKE')">
-              <ThumbsUp :size="14" style="margin-right: 5px" aria-hidden="true" />
-              {{ data?.likedByCurrentUser ? '已赞' : '点赞' }}
-              <span class="tabular" style="margin-left: 5px">{{ post.likeCount ?? 0 }}</span>
-            </el-button>
-            <el-button size="small" :type="data?.markedByCurrentUser ? 'primary' : undefined" :loading="busy" @click="toggle('MARK')">
-              <Bookmark :size="14" style="margin-right: 5px" aria-hidden="true" />
-              {{ data?.markedByCurrentUser ? '已收藏' : '收藏' }}
-              <span class="tabular" style="margin-left: 5px">{{ post.markCount ?? 0 }}</span>
-            </el-button>
+            <button type="button" class="quiet-control" :aria-pressed="Boolean(data?.likedByCurrentUser)" :disabled="busy" @click="toggle('LIKE')">
+              <ThumbsUp :size="15" aria-hidden="true" /> {{ data?.likedByCurrentUser ? '已赞' : '点赞' }}
+              <span class="tabular">{{ post.likeCount ?? 0 }}</span>
+            </button>
+            <button type="button" class="quiet-control" :aria-pressed="Boolean(data?.markedByCurrentUser)" :disabled="busy" @click="toggle('MARK')">
+              <Bookmark :size="15" aria-hidden="true" /> {{ data?.markedByCurrentUser ? '已收藏' : '收藏' }}
+              <span class="tabular">{{ post.markCount ?? 0 }}</span>
+            </button>
           </footer>
         </article>
 
-        <section v-if="data?.acceptedReply" class="paper-list accepted-box">
-          <div class="accepted-box__head">
-            <span class="cb-badge cb-badge--success">
-              <Award :size="12" aria-hidden="true" />
-              已采纳最佳解答
-            </span>
-            <strong>{{ data.acceptedReply.authorName || '同学' }}</strong>
-          </div>
-          <div class="preserve-lines prose-text">{{ data.acceptedReply.content }}</div>
-        </section>
+        <aside class="browse-rail detail-operations" aria-label="帖子状态和操作">
+          <section class="paper-surface post-operations">
+            <h2>讨论状态</h2>
+            <div class="post-operations__status">
+              <DisplayLabel v-if="post.status" :value="post.status" :labels="postStatuses" />
+              <a v-if="post.id" class="action-link" href="#post-replies">{{ post.replyCount ?? 0 }} 条回复</a>
+            </div>
+            <div v-if="owner || publicPost" class="post-operations__actions">
+              <template v-if="owner">
+                <button v-if="canEdit" type="button" class="quiet-control" @click="editing = true">编辑</button>
+                <button v-if="publicPost" type="button" class="quiet-control" :disabled="busy" @click="changeOpenStatus">
+                  {{ post.status === 'CLOSED' ? '重新开放' : '关闭讨论' }}
+                </button>
+                <el-button link type="danger" size="small" :disabled="busy" @click="remove">删除</el-button>
+              </template>
+              <template v-else>
+                <ChatStartButton :peer-id="post.authorId" :context="chatContext" size="small" link />
+                <ReportButton target-type="POST" :target-id="post.id" />
+              </template>
+            </div>
+          </section>
+        </aside>
 
-        <PostReplies v-if="post.id" :key="post.id" :post="post" :accepted-reply-id="data?.acceptedReplyId" @changed="reload" />
+        <div class="detail-follow stack">
+          <section v-if="data?.acceptedReply" class="paper-surface accepted-box">
+            <h2><Award :size="16" aria-hidden="true" /> 已采纳的回复</h2>
+            <strong>{{ data.acceptedReply.authorName || '同学' }}</strong>
+            <div class="preserve-lines prose-text">{{ data.acceptedReply.content }}</div>
+          </section>
+          <PostReplies v-if="post.id" :key="post.id" :post="post" :accepted-reply-id="data?.acceptedReplyId" @changed="reload" />
+        </div>
       </div>
       <PostEditorDialog v-if="canEdit" v-model="editing" :post="post" @saved="reload" />
     </LoadState>
@@ -169,114 +151,22 @@ async function remove() {
 </template>
 
 <style scoped>
-.post-article__head {
-  display: grid;
-  gap: 12px;
-  padding: 24px 28px 18px;
-  border-bottom: 1px solid var(--color-border-soft);
+.post-article__head, .post-article__body, .post-article__foot { padding-inline: clamp(16px, 3vw, 34px); }
+.post-article__head { display: grid; gap: 12px; padding-top: 24px; }
+.post-article h1 { margin: 0; font-size: clamp(1.35rem, 2.8vw, 2rem); line-height: 1.25; overflow-wrap: anywhere; }
+.post-article__byline, .post-article__foot, .post-operations__status, .post-operations__actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
 }
-
-.post-article__kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.post-article__category {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.post-article__title {
-  margin: 0;
-  font-size: var(--font-size-2xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-  color: var(--color-text);
-}
-
-.post-article__byline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-}
-
-.post-article__author {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.post-article__author-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-}
-
-.post-article__time {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.post-article__manage {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.post-article__body {
-  display: grid;
-  gap: 18px;
-  padding: 22px 28px;
-}
-
-.post-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
-  gap: 10px;
-}
-
-.post-gallery__img {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--color-border);
-  overflow: hidden;
-  background: var(--color-surface-subtle);
-}
-
-.post-article__foot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 28px;
-  background: var(--color-surface-subtle);
-  border-top: 1px solid var(--color-border-soft);
-}
-
-.accepted-box {
-  display: grid;
-  gap: 10px;
-  padding: 18px 24px;
-}
-
-.accepted-box__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--font-size-sm);
-}
-
-@media (max-width: 640px) {
-  .post-article__head,
-  .post-article__body,
-  .post-article__foot {
-    padding-inline: 18px;
-  }
-}
+.post-article__byline time { font-size: var(--font-size-sm); }
+.post-article__body { display: grid; gap: 16px; padding-block: 20px; }
+.post-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.post-gallery__img { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius-card); }
+.post-article__foot { padding-block: 12px; border-top: 1px solid var(--color-border-soft); }
+.post-article__foot button[aria-pressed='true'] { background: var(--color-brand-soft); border-color: var(--color-brand-border); color: var(--color-brand); }
+.accepted-box, .post-operations { display: grid; gap: 10px; padding: 16px 18px; }
+.accepted-box h2, .post-operations h2 { margin: 0; display: flex; align-items: center; gap: 7px; font-size: var(--font-size-base); }
+.accepted-box h2 { color: var(--color-success-text); }
+.post-operations__status { justify-content: space-between; font-size: var(--font-size-sm); }
+.post-operations__actions { padding-top: 8px; border-top: 1px solid var(--color-border-soft); }
+.post-operations__actions :deep(.el-button + .el-button) { margin-left: 0; }
 </style>
