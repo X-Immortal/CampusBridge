@@ -14,21 +14,20 @@
   min-width: 0;
 }
 
-/* 三栏聚焦流（发现页 & 校园社区）：左柔和底托导航 + 中聚焦阅读列 + 右固定榜单 */
+/* 三栏聚焦流（发现页 & 校园社区）：左轻纸承托导航 + 中舒展阅读列 + 右固定榜单 */
 .browse-layout--three {
   display: grid;
   align-items: start;
-  justify-content: center;
-  gap: 20px;
-  grid-template-columns: 192px minmax(0, 640px) 296px;
+  gap: 22px;
+  grid-template-columns: 216px minmax(0, 1fr) 324px;
 }
 
 /* 任务大厅：左固定筛选底托 + 右双列紧凑任务卡 */
 .browse-layout--tasks {
   display: grid;
   align-items: start;
-  gap: 20px;
-  grid-template-columns: 216px minmax(0, 1fr);
+  gap: 22px;
+  grid-template-columns: 228px minmax(0, 1fr);
 }
 
 .browse-main {
@@ -363,15 +362,15 @@
   }
 }
 
-/* 详情页黄金阅读宽 */
+/* 详情页舒展阅读宽 */
 .page-detail {
-  width: min(100%, 1100px);
+  width: min(100%, 1240px);
   margin-inline: auto;
 }
 
 .detail-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-columns: minmax(0, 1fr) 330px;
   grid-template-areas:
     'reading rail'
     'follow rail';
