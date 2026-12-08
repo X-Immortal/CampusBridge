@@ -13,11 +13,11 @@ const props = withDefaults(defineProps<{
 })
 
 const palette = [
-  { bg: '#f3e8f6', fg: '#6b2d76', border: '#dfc4e6' },
-  { bg: '#e8f3ee', fg: '#1f6a49', border: '#bedec9' },
-  { bg: '#ebf2f8', fg: '#255880', border: '#c2d8ea' },
-  { bg: '#f9f0e2', fg: '#9a5818', border: '#e8cfa6' },
-  { bg: '#f7ecea', fg: '#9c372d', border: '#e8c4bf' }
+  { bg: '#f5eaf8', fg: '#7a2887', border: '#c99ed3' },
+  { bg: '#e1f6ec', fg: '#196845', border: '#7dc9a4' },
+  { bg: '#e5f2fb', fg: '#1e5073', border: '#8cbbe0' },
+  { bg: '#fef1dc', fg: '#91470c', border: '#e3af70' },
+  { bg: '#fdebe9', fg: '#96261d', border: '#e6978f' }
 ] as const
 
 const initial = computed(() => {
@@ -64,6 +64,10 @@ const swatch = computed(() => {
   vertical-align: middle;
 }
 
+:root[data-style='retro'] .user-avatar {
+  border-radius: var(--radius-sm);
+}
+
 .user-avatar--xs {
   width: 24px;
   height: 24px;
@@ -104,5 +108,9 @@ const swatch = computed(() => {
   border: 1px solid transparent;
   border-radius: 50%;
   user-select: none;
+}
+
+:root[data-style='retro'] .user-avatar__fallback {
+  border-radius: var(--radius-sm);
 }
 </style>

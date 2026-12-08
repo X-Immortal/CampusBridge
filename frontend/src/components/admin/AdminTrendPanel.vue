@@ -6,9 +6,9 @@ const props = defineProps<{ trend: Schema<'DashboardTrend'> }>()
 const showTable = ref(false)
 
 const series = [
-  { key: 'newUsers', label: '新增用户', color: '#6b2d76' },
-  { key: 'newTasks', label: '新增任务', color: '#1f744f' },
-  { key: 'newPosts', label: '新增帖子', color: '#2a5f87' }
+  { key: 'newUsers', label: '新增用户', color: '#7a2887' },
+  { key: 'newTasks', label: '新增任务', color: '#23875b' },
+  { key: 'newPosts', label: '新增帖子', color: '#2a6a96' }
 ] as const
 
 const rows = computed(() => props.trend.days?.map((day, index) => ({
@@ -78,7 +78,7 @@ const xLabelStep = computed(() => Math.max(1, Math.ceil(rows.value.length / 8)))
     <div class="chart-wrap">
       <svg :viewBox="`0 0 ${chartW} ${chartH}`" class="trend-svg" role="img" aria-label="近期新增趋势折线图">
         <g v-for="tick in yTicks" :key="tick.value">
-          <line :x1="pad.left" :x2="chartW - pad.right" :y1="tick.y" :y2="tick.y" stroke="#ebe5dc" stroke-width="1" />
+          <line :x1="pad.left" :x2="chartW - pad.right" :y1="tick.y" :y2="tick.y" class="grid-line" stroke-width="1" />
           <text :x="pad.left - 8" :y="tick.y + 4" text-anchor="end" class="axis-label">{{ tick.value }}</text>
         </g>
 
@@ -165,8 +165,12 @@ const xLabelStep = computed(() => Math.max(1, Math.ceil(rows.value.length / 8)))
 .legend-swatch {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   flex-shrink: 0;
+}
+
+.grid-line {
+  stroke: var(--color-divider);
 }
 
 .chart-wrap {
@@ -183,7 +187,7 @@ const xLabelStep = computed(() => Math.max(1, Math.ceil(rows.value.length / 8)))
 
 .axis-label {
   font-size: 11px;
-  fill: #766e64;
+  fill: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 </style>

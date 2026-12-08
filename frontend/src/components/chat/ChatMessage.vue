@@ -67,6 +67,16 @@ const contextTarget = computed(() => {
   border-radius: 12px 12px 4px 12px;
 }
 
+:root[data-style='retro'] .msg-bubble {
+  border: 1.5px solid var(--color-border-ink);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-xs);
+}
+
+:root[data-style='retro'] .msg-bubble--own {
+  border-color: var(--color-border-ink);
+}
+
 .msg-context {
   display: inline-flex;
   align-items: center;

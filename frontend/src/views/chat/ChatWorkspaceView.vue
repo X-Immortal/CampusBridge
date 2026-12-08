@@ -146,7 +146,7 @@ async function readAll() {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #fcfbf8;
+  background: var(--color-surface-subtle);
   border-right: 1px solid var(--color-border);
 }
 
@@ -266,6 +266,10 @@ async function readAll() {
   color: #fff;
   border-radius: var(--radius-pill);
   flex-shrink: 0;
+}
+
+:root[data-style='retro'] .conversation-unread {
+  border-radius: var(--radius-sm);
 }
 
 .chat-stage {

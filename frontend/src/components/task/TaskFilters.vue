@@ -235,6 +235,10 @@ function reset() {
   border-radius: var(--radius-pill);
 }
 
+:root[data-style='retro'] .filter-count {
+  border-radius: var(--radius-sm);
+}
+
 .filter-chips-row {
   display: flex;
   flex-wrap: wrap;

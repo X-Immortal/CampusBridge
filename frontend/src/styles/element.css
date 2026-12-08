@@ -145,14 +145,20 @@
 .el-select__wrapper {
   background-color: var(--color-surface);
   border-radius: var(--radius-control);
-  box-shadow: 0 0 0 1px var(--color-border-ink) inset;
+  box-shadow: 0 0 0 1px var(--color-border) inset;
   transition: box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+:root[data-style='retro'] .el-input__wrapper,
+:root[data-style='retro'] .el-textarea__inner,
+:root[data-style='retro'] .el-select__wrapper {
+  box-shadow: 0 0 0 1px #756b5e inset;
 }
 
 .el-input__wrapper:hover,
 .el-textarea__inner:hover,
 .el-select__wrapper:hover {
-  box-shadow: 0 0 0 1px #aba090 inset;
+  box-shadow: 0 0 0 1px var(--color-border-ink) inset;
 }
 
 .el-input__wrapper.is-focus,
@@ -201,7 +207,7 @@
 }
 
 .el-descriptions__label.el-descriptions__cell.is-bordered-label {
-  background: #faf8f4;
+  background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   font-weight: 600;
   width: 132px;
@@ -237,10 +243,18 @@
 }
 
 .el-dropdown__popper.el-popper,
-.el-select__popper.el-popper {
+.el-select__popper.el-popper,
+.el-popover.el-popper {
   border: var(--card-border);
   box-shadow: var(--shadow-dropdown);
   border-radius: var(--radius-control);
+}
+
+:root[data-style='retro'] .el-message,
+:root[data-style='retro'] .el-message-box {
+  border: var(--card-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-dropdown);
 }
 
 .el-tabs__item {
@@ -268,9 +282,25 @@
   border-radius: var(--radius-control);
 }
 
+:root[data-style='retro'] .el-alert {
+  border: 1px solid var(--color-border-ink);
+}
+
 .el-pagination {
   margin-top: 12px;
   justify-content: flex-end;
+}
+
+:root[data-style='retro'] .el-pagination.is-background .el-pager li,
+:root[data-style='retro'] .el-pagination.is-background button {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+:root[data-style='retro'] .el-pagination.is-background .el-pager li.is-active {
+  border-color: var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
 }
 
 /* ==================== 公共布局与排版工具类 ==================== */
@@ -447,6 +477,11 @@
   border-radius: var(--radius-control);
 }
 
+:root[data-style='retro'] .segment-group {
+  border: 1.5px solid var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
+}
+
 .segment-btn {
   padding: 6px 13px;
   font-size: var(--font-size-xs);
@@ -484,7 +519,8 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .filter-chip:hover {
@@ -498,6 +534,22 @@
   color: var(--color-brand);
   border-color: var(--color-brand-border);
   font-weight: 600;
+}
+
+:root[data-style='retro'] .filter-chip {
+  border-radius: var(--radius-control);
+  border-color: var(--color-border);
+}
+
+:root[data-style='retro'] .filter-chip:hover {
+  border-color: var(--color-border-ink);
+}
+
+:root[data-style='retro'] .filter-chip.is-active {
+  border: 1.5px solid var(--color-border-ink);
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  box-shadow: var(--shadow-xs);
 }
 
 /* 辅助排版与表格链接 */
@@ -586,6 +638,10 @@
   flex-shrink: 0;
 }
 
+:root[data-style='retro'] .status-dot {
+  border-radius: 1px;
+}
+
 .status-dot--warn {
   background: var(--color-warning);
 }
@@ -612,6 +668,11 @@
   color: var(--color-gold);
   border: 1px solid var(--color-gold-border);
   white-space: nowrap;
+}
+
+:root[data-style='retro'] .reward-badge {
+  border-radius: var(--radius-sm);
+  padding: 2px 9px;
 }
 
 .reward-badge--neutral {
@@ -651,6 +712,12 @@
   border-radius: 50%;
   background: currentColor;
   flex-shrink: 0;
+}
+
+:root[data-style='retro'] .cb-badge__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
 }
 
 .cb-badge--brand {

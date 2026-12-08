@@ -227,14 +227,18 @@ async function readAll() {
   gap: 8px;
   padding: 16px 20px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--card-border);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-card);
 }
 
 .notice-card--unread {
-  background: #fdfaff;
+  background: var(--color-brand-soft);
   border-color: var(--color-brand-border);
+}
+
+:root[data-style='retro'] .notice-card--unread {
+  border-color: var(--color-border-ink);
 }
 
 .notice-card__top {
@@ -251,6 +255,10 @@ async function readAll() {
   border-radius: 50%;
   background: var(--color-brand);
   flex-shrink: 0;
+}
+
+:root[data-style='retro'] .unread-dot {
+  border-radius: 1px;
 }
 
 .notice-card__title {

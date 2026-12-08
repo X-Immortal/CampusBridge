@@ -184,9 +184,9 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
   display: grid;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid var(--color-border-soft);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fcfbf9;
+  background: var(--color-surface-subtle);
 }
 
 .participant-box__role {

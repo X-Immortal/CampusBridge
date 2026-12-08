@@ -187,6 +187,11 @@ function isActive(name: string) {
   color: var(--color-warning-text);
 }
 
+:root[data-style='retro'] .admin-summary-pill {
+  border: 1.5px solid var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
+}
+
 .admin-nav {
   display: grid;
   gap: 4px;
@@ -246,6 +251,11 @@ function isActive(name: string) {
   color: #fff;
 }
 
+:root[data-style='retro'] .admin-nav__badge {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-ink);
+}
+
 .admin-rail__footer {
   display: grid;
   gap: 10px;
@@ -262,10 +272,15 @@ function isActive(name: string) {
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
-  background: var(--color-surface-subtle);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+:root[data-style='retro'] .admin-back-link {
+  border: 1.5px solid var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
 }
 
 .admin-back-link:hover {

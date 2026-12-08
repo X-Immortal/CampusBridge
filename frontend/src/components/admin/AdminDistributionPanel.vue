@@ -97,7 +97,7 @@ void load(props.fetchData)
 }
 
 .dist-track {
-  height: 7px;
+  height: 8px;
   border-radius: var(--radius-pill);
   background: var(--color-surface-subtle);
   overflow: hidden;
@@ -108,5 +108,15 @@ void load(props.fetchData)
   border-radius: var(--radius-pill);
   background: var(--color-brand);
   transition: width 220ms ease;
+}
+
+:root[data-style='retro'] .dist-track {
+  height: 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border-ink);
+}
+
+:root[data-style='retro'] .dist-fill {
+  border-radius: 0;
 }
 </style>

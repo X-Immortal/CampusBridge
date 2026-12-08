@@ -280,13 +280,6 @@ function handleAccountCommand(command: string) {
     <main class="app-main">
       <router-view :key="route.meta.auth ? session.sessionVersion : undefined" />
     </main>
-
-    <footer class="site-footer">
-      <div class="site-footer__inner">
-        <span>CampusBridge · 校园实名互助与交流社区</span>
-        <span class="site-footer__meta">实名审核 · 积分托管 · 站内私聊保护隐私</span>
-      </div>
-    </footer>
   </div>
 </template>
 
@@ -541,6 +534,11 @@ function handleAccountCommand(command: string) {
   border: 1.5px solid #fff;
 }
 
+:root[data-style='retro'] .icon-nav-btn__badge {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-ink);
+}
+
 .account-trigger {
   display: inline-flex;
   align-items: center;
@@ -675,25 +673,6 @@ function handleAccountCommand(command: string) {
 .mobile-style-row__label {
   font-size: var(--font-size-xs);
   font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.site-footer {
-  border-top: var(--shell-border);
-  background: var(--color-footer);
-  margin-top: auto;
-}
-
-.site-footer__inner {
-  width: min(100%, var(--layout-max));
-  margin-inline: auto;
-  padding: 16px clamp(16px, 3vw, 28px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 

@@ -19,13 +19,20 @@
   width: fit-content;
 }
 
+:root[data-style='retro'] .workspace-nav {
+  border: 1.5px solid var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
+}
+
 .workspace-tab {
   padding: 7px 16px;
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    box-shadow var(--transition-fast), border-color var(--transition-fast);
 }
 
 .workspace-tab:hover {
@@ -37,5 +44,9 @@
   color: var(--color-brand);
   font-weight: 600;
   box-shadow: var(--shadow-xs);
+}
+
+:root[data-style='retro'] .workspace-tab.router-link-active {
+  border-color: var(--color-border-ink);
 }
 </style>

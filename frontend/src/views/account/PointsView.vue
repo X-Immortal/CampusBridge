@@ -46,7 +46,6 @@ function formatDelta(delta?: number | null) {
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">积分账户</h1>
-        <p class="page-subtitle">用于站内任务托管结算；每日签到可领 5 积分，首次实名认证赠送 100 积分</p>
       </div>
       <el-button type="primary" :loading="busy" @click="dailyCheckIn">
         <CalendarCheck :size="15" style="margin-right: 5px" aria-hidden="true" />
@@ -151,7 +150,12 @@ function formatDelta(delta?: number | null) {
 }
 
 .point-tile--primary {
+  background: var(--color-gold-bg);
+}
+
+:root[data-style='modern'] .point-tile--primary {
   background: linear-gradient(135deg, var(--color-surface) 0%, var(--color-gold-bg) 100%);
+  border-color: var(--color-gold-border);
 }
 
 .point-tile__head {
