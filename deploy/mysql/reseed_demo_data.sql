@@ -25,6 +25,7 @@ DELETE FROM task_drafts;
 DELETE FROM task_applications;
 DELETE FROM tasks;
 DELETE FROM post_interactions;
+UPDATE replies SET parent_reply_id=NULL WHERE parent_reply_id IS NOT NULL;
 DELETE FROM replies;
 DELETE FROM post_files;
 DELETE FROM post_tags;
