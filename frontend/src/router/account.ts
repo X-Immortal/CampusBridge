@@ -1,11 +1,25 @@
 import type { RouteRecordRaw } from 'vue-router'
+import AuthLayout from '@/layouts/AuthLayout.vue'
 
 const authView = () => import('@/views/account/AuthView.vue')
 
 export const authRoutes: RouteRecordRaw[] = [
-  { path: 'auth', alias: '/login', name: 'login', component: authView, props: { mode: 'login' } },
-  { path: 'register', name: 'register', component: authView, props: { mode: 'register' } },
-  { path: 'reset-password', name: 'reset-password', component: authView, props: { mode: 'reset' } }
+  {
+    path: '/auth',
+    alias: '/login',
+    component: AuthLayout,
+    children: [{ path: '', name: 'login', component: authView, props: { mode: 'login' } }]
+  },
+  {
+    path: '/register',
+    component: AuthLayout,
+    children: [{ path: '', name: 'register', component: authView, props: { mode: 'register' } }]
+  },
+  {
+    path: '/reset-password',
+    component: AuthLayout,
+    children: [{ path: '', name: 'reset-password', component: authView, props: { mode: 'reset' } }]
+  }
 ]
 
 export default [
