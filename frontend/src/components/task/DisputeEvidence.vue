@@ -1,21 +1,86 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
 import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 
-defineProps<{ images?: Schema<'Evidence'>[] }>()
+const props = defineProps<{
+  images?: Schema<'Evidence'>[]
+  userNames?: Record<number, string>
+}>()
+
+const router = useRouter()
+
+function uploaderLabel(userId?: number) {
+  if (!userId) return '参与者'
+  return props.userNames?.[userId] || `用户 #${userId}`
+}
 </script>
 
 <template>
-  <el-card>
-    <template #header>图片举证</template>
-    <el-empty v-if="!images?.length" description="暂无图片举证" />
-    <div v-else class="card-grid">
-      <article v-for="image in images" :key="image.file?.id" class="stack">
-        <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" class="business-thumbnail" />
-        <small class="muted">用户 {{ image.uploaderId }} · {{ formatDateTime(image.createdAt) }}</small>
-        <div v-if="image.note" class="preserve-lines">{{ image.note }}</div>
+  <section class="paper-surface task-subsection">
+    <header class="task-subsection__heading">
+      <h2>图片与补充举证</h2>
+      <span v-if="images?.length" class="muted tabular">共 {{ images.length }} 份材料</span>
+    </header>
+
+    <el-empty v-if="!images?.length" description="暂无图片举证" :image-size="60" />
+    <div v-else class="evidence-grid">
+      <article v-for="image in images" :key="image.file?.id" class="evidence-card">
+        <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" class="evidence-card__img" />
+        <div class="evidence-card__meta tabular">
+          <router-link
+            v-if="image.uploaderId && router.hasRoute('user-profile')"
+            class="link-title"
+            :to="{ name: 'user-profile', params: { userId: image.uploaderId } }"
+          >
+            {{ uploaderLabel(image.uploaderId) }}
+          </router-link>
+          <strong v-else>{{ uploaderLabel(image.uploaderId) }}</strong>
+          <span class="muted">{{ formatDateTime(image.createdAt) }}</span>
+        </div>
+        <p v-if="image.note" class="preserve-lines evidence-card__note">{{ image.note }}</p>
       </article>
     </div>
-  </el-card>
+  </section>
 </template>
+
+<style scoped>
+.evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.evidence-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.evidence-card__img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+}
+
+.evidence-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+}
+
+.evidence-card__note {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+}
+</style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import { ArrowLeft, ArrowRight } from '@lucide/vue'
 import { getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
@@ -23,8 +23,24 @@ const session = useSessionStore()
 const id = computed(() => Number(route.params.taskId))
 const { data: task, loading, error, load } = useRequest<Schema<'TaskListItemView'>>()
 const owner = computed(() => !!session.identity && task.value?.requesterId === session.identity.id)
+const participant = computed(() => owner.value || (!!session.identity && task.value?.providerId === session.identity.id))
 const chatPeer = computed(() => owner.value ? task.value?.providerId : task.value?.requesterId)
 const deadlineInfo = computed(() => formatDeadlineStatus(task.value?.deadline))
+
+const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: string } | undefined>(() => {
+  switch (task.value?.status) {
+    case 'PENDING_REVIEW':
+      return { tone: 'warning', text: '该任务正在等待管理员内容审核，审核通过后将在任务大厅公开招募。' }
+    case 'REJECTED':
+      return { tone: 'danger', text: '该任务未通过内容审核，可修改内容后通过“再来一单”重新发布。' }
+    case 'CANCELLED':
+      return { tone: 'info', text: '该任务已被发布者取消，不再接受新的申请或接单。' }
+    case 'TERMINATED':
+      return { tone: 'info', text: '该任务已终止，不再继续履约或招募。' }
+    default:
+      return undefined
+  }
+})
 
 function reload() {
   return load(() => getTaskDetail(id.value))
@@ -43,64 +59,78 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <div v-if="task" class="detail-columns">
-        <TaskSummary class="detail-reading" :task="task" />
+      <div v-if="task" class="stack">
+        <div v-if="statusNotice" class="status-banner" :class="`status-banner--${statusNotice.tone}`">
+          <span>{{ statusNotice.text }}</span>
+        </div>
 
-        <aside class="browse-rail task-side" aria-label="任务属性与操作">
-          <div class="paper-surface side-panel">
-            <div class="side-panel__reward">
-              <h2 class="side-panel__label">任务报酬</h2>
-              <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" large />
-              <p v-if="task.rewardDescription" class="side-panel__note">
-                {{ task.rewardDescription }}
-              </p>
+        <div class="detail-columns">
+          <TaskSummary class="detail-reading" :task="task" />
+
+          <aside class="browse-rail task-side" aria-label="任务属性与操作">
+            <div class="paper-surface side-panel">
+              <div class="side-panel__reward">
+                <h2 class="side-panel__label">任务报酬</h2>
+                <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" large />
+                <p v-if="task.rewardDescription" class="side-panel__note">
+                  {{ task.rewardDescription }}
+                </p>
+              </div>
+
+              <dl class="spec-list">
+                <div class="spec-row">
+                  <dt>{{ task.category === 'ERRAND' ? '取件地点' : '地点' }}</dt>
+                  <dd>{{ [task.campus, task.location].filter(Boolean).join(' · ') || '—' }}</dd>
+                </div>
+                <div v-if="task.deliveryLocation" class="spec-row">
+                  <dt>送达地点</dt>
+                  <dd>{{ task.deliveryLocation }}</dd>
+                </div>
+                <div class="spec-row">
+                  <dt>接单方式</dt>
+                  <dd>{{ task.matchingMode ? matchingModes[task.matchingMode] : '—' }}</dd>
+                </div>
+                <div class="spec-row">
+                  <dt>招募截止</dt>
+                  <dd class="tabular">
+                    <span :class="{ 'spec-urgent': deadlineInfo.urgent }">{{ deadlineInfo.text }}</span>
+                    <div class="spec-sub">{{ formatDateTime(task.deadline) }}</div>
+                  </dd>
+                </div>
+                <div v-if="task.requiresProof" class="spec-row">
+                  <dt>交付凭证</dt>
+                  <dd>建议附带图片</dd>
+                </div>
+              </dl>
+
+              <div class="side-panel__actions">
+                <router-link
+                  v-if="participant && task.currentFulfillmentId"
+                  class="paper-action paper-action--primary fulfill-shortcut"
+                  :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
+                >
+                  进入当前履约
+                  <ArrowRight :size="15" aria-hidden="true" />
+                </router-link>
+                <TaskMatchingActions :task="task" @updated="reload" />
+              </div>
+
+              <div v-if="chatPeer || !owner" class="side-panel__foot">
+                <ChatStartButton :peer-id="chatPeer" :context="{ type: 'TASK', id }" size="small" link />
+                <ReportButton v-if="!owner" target-type="TASK" :target-id="id" />
+              </div>
             </div>
+          </aside>
 
-            <dl class="spec-list">
-              <div class="spec-row">
-                <dt>{{ task.category === 'ERRAND' ? '取件地点' : '地点' }}</dt>
-                <dd>{{ [task.campus, task.location].filter(Boolean).join(' · ') || '—' }}</dd>
-              </div>
-              <div v-if="task.deliveryLocation" class="spec-row">
-                <dt>送达地点</dt>
-                <dd>{{ task.deliveryLocation }}</dd>
-              </div>
-              <div class="spec-row">
-                <dt>接单方式</dt>
-                <dd>{{ task.matchingMode ? matchingModes[task.matchingMode] : '—' }}</dd>
-              </div>
-              <div class="spec-row">
-                <dt>招募截止</dt>
-                <dd class="tabular">
-                  <span :class="{ 'spec-urgent': deadlineInfo.urgent }">{{ deadlineInfo.text }}</span>
-                  <div class="spec-sub">{{ formatDateTime(task.deadline) }}</div>
-                </dd>
-              </div>
-              <div v-if="task.requiresProof" class="spec-row">
-                <dt>交付凭证</dt>
-                <dd>建议附带图片</dd>
-              </div>
-            </dl>
-
-            <div class="side-panel__actions">
-              <TaskMatchingActions :task="task" @updated="reload" />
-            </div>
-
-            <div v-if="chatPeer || !owner" class="side-panel__foot">
-              <ChatStartButton :peer-id="chatPeer" :context="{ type: 'TASK', id }" size="small" link />
-              <ReportButton v-if="!owner" target-type="TASK" :target-id="id" />
-            </div>
+          <div v-if="session.identity" class="detail-follow stack">
+            <TaskCandidates
+              v-if="owner && task.matchingMode === 'APPLICATION'"
+              :task-id="id"
+              :recruiting="task.status === 'OPEN' && deadlineInFuture(task.deadline)"
+              @updated="reload"
+            />
+            <TaskFulfillmentLinks :task-id="id" :active-id="task.currentFulfillmentId" />
           </div>
-        </aside>
-
-        <div v-if="session.identity" class="detail-follow stack">
-          <TaskCandidates
-            v-if="owner && task.matchingMode === 'APPLICATION'"
-            :task-id="id"
-            :recruiting="task.status === 'OPEN' && deadlineInFuture(task.deadline)"
-            @updated="reload"
-          />
-          <TaskFulfillmentLinks :task-id="id" :active-id="task.currentFulfillmentId" />
         </div>
       </div>
     </LoadState>
@@ -121,8 +151,9 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
 
 .side-panel__label {
   margin: 0;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--color-text-muted);
 }
 
@@ -174,7 +205,13 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
 }
 
 .side-panel__actions {
+  display: grid;
+  gap: 10px;
   padding: 16px 20px;
+}
+
+.fulfill-shortcut {
+  width: 100%;
 }
 
 .side-panel__foot {
@@ -185,5 +222,4 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
   padding: 10px 20px;
   border-top: 1px solid var(--color-border-soft);
 }
-
 </style>

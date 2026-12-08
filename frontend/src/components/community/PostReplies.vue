@@ -31,9 +31,23 @@ const { data, loading, error, load } = useRequest<Awaited<ReturnType<typeof list
 const reload = () => load(() => listReplies(props.post.id!, { page: page.value, size: pageSize }))
 watch(page, reload, { immediate: true })
 
+const replyIndex = computed(() => {
+  const map = new Map<number, Schema<'ReplyView'>>()
+  for (const item of data.value?.items ?? []) {
+    if (item.id) map.set(item.id, item)
+  }
+  return map
+})
+
+function parentLabel(parentId?: number) {
+  if (!parentId) return ''
+  const target = replyIndex.value.get(parentId)
+  return target?.authorName ? `回复 @${target.authorName}` : `回复楼层 #${parentId}`
+}
+
 function selectParent(row: Schema<'ReplyView'>) {
   reply.parentReplyId = row.id
-  parentAuthor.value = row.authorName || `回复 #${row.id}`
+  parentAuthor.value = row.authorName || `楼层 #${row.id}`
   form.value?.$el.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
@@ -75,6 +89,7 @@ async function accept(id?: number) {
         <div class="reply-list">
           <article
             v-for="row in data?.items"
+            :id="row.id ? `reply-${row.id}` : undefined"
             :key="row.id"
             class="reply-item"
             :class="{ 'reply-item--accepted': row.id === acceptedReplyId }"
@@ -94,9 +109,17 @@ async function accept(id?: number) {
                   <Award :size="12" aria-hidden="true" />
                   已采纳
                 </span>
-                <span v-if="row.parentReplyId" class="reply-quote tabular">
+                <a
+                  v-if="row.parentReplyId && replyIndex.has(row.parentReplyId)"
+                  :href="`#reply-${row.parentReplyId}`"
+                  class="reply-quote reply-quote--link"
+                >
                   <CornerUpLeft :size="12" aria-hidden="true" />
-                  回复 #{{ row.parentReplyId }}
+                  {{ parentLabel(row.parentReplyId) }}
+                </a>
+                <span v-else-if="row.parentReplyId" class="reply-quote tabular">
+                  <CornerUpLeft :size="12" aria-hidden="true" />
+                  {{ parentLabel(row.parentReplyId) }}
                 </span>
               </div>
             </div>
@@ -107,10 +130,10 @@ async function accept(id?: number) {
               <time v-if="row.createdAt" :datetime="row.createdAt" :title="formatDateTime(row.createdAt)" class="muted tabular">
                 {{ formatShortDateTime(row.createdAt) }}
               </time>
-              <template v-if="publicPost && session.identity">
-                <el-button v-if="post.status === 'PUBLISHED'" link size="small" @click="selectParent(row)">回复</el-button>
+              <template v-if="publicPost">
+                <el-button v-if="session.identity && post.status === 'PUBLISHED'" link size="small" @click="selectParent(row)">回复</el-button>
                 <el-button v-if="owner && row.id !== acceptedReplyId" link size="small" :loading="busy" @click="accept(row.id)">采纳</el-button>
-                <ReportButton v-if="session.identity.id !== row.authorId" target-type="REPLY" :target-id="row.id" />
+                <ReportButton v-if="session.identity?.id !== row.authorId" target-type="REPLY" :target-id="row.id" />
               </template>
             </div>
           </article>
@@ -143,21 +166,22 @@ async function accept(id?: number) {
 </template>
 
 <style scoped>
-.replies { padding: 16px clamp(16px, 3vw, 34px); scroll-margin-top: 124px; }
+.replies { padding: 18px clamp(16px, 3vw, 32px); scroll-margin-top: 100px; }
 .replies-head { display: flex; align-items: baseline; gap: 9px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border-soft); }
 .replies-head h2 { margin: 0; font-size: var(--font-size-lg); }
 .reply-list { display: grid; }
-.reply-item { display: grid; gap: 7px; padding-block: 12px; }
+.reply-item { display: grid; gap: 7px; padding-block: 14px; scroll-margin-top: 84px; }
 .reply-item + .reply-item { border-top: 1px solid var(--color-border-soft); }
 .reply-item__author, .reply-item__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .reply-item__actions { font-size: var(--font-size-sm); }
 .reply-item__actions time { white-space: nowrap; }
-.reply-item__actions :deep(.el-button) { margin-left: 0; min-height: 30px; }
+.reply-item__actions :deep(.el-button) { margin-left: 0; min-height: 28px; }
 .reply-quote { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.reply-quote--link:hover { color: var(--color-brand); text-decoration: underline; }
 .reply-item__content { font-size: var(--font-size-base); line-height: 1.65; overflow-wrap: anywhere; }
-.reply-item__content, .reply-item__actions { padding-inline-start: 28px; }
-.reply-composer { padding-top: 14px; border-top: 1px solid var(--color-border-soft); }
+.reply-item__content, .reply-item__actions { padding-inline-start: 30px; }
+.reply-composer { padding-top: 16px; border-top: 1px solid var(--color-border-soft); }
 .reply-composer__quote { margin-bottom: 8px; }
 .reply-composer__foot { display: flex; justify-content: flex-end; }
-.reply-login-prompt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 8px 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.reply-login-prompt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 </style>

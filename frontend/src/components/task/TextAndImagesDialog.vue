@@ -38,7 +38,7 @@ async function submit() {
 
 <template>
   <el-dialog
-    v-model="visible" :title="title" style="width: min(92vw, 560px)"
+    v-model="visible" append-to-body :title="title" width="min(92vw, 560px)"
     :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" destroy-on-close
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="busy" @submit.prevent="submit">

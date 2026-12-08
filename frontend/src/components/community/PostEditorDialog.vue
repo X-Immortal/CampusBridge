@@ -47,7 +47,7 @@ async function save() {
 </script>
 
 <template>
-  <el-dialog v-model="open" :title="post ? '编辑帖子' : '发布帖子'" width="min(94vw, 640px)" :close-on-click-modal="!busy">
+  <el-dialog v-model="open" append-to-body :title="post ? '编辑帖子' : '发布帖子'" width="min(94vw, 640px)" :close-on-click-modal="!busy">
     <el-form ref="form" :model="data" :rules="rules" label-position="top" @submit.prevent="save">
       <el-form-item label="标题" prop="title"><el-input v-model="data.title" maxlength="100" show-word-limit /></el-form-item>
       <el-form-item label="正文" prop="content"><el-input v-model="data.content" type="textarea" :rows="6" maxlength="5000" show-word-limit /></el-form-item>

@@ -57,7 +57,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
 </script>
 
 <template>
-  <section class="stack">
+  <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="发布导航">
       <router-link class="crumb-back" :to="{ name: 'tasks' }">
         <ArrowLeft :size="15" aria-hidden="true" />
@@ -66,13 +66,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
       <router-link class="crumb-link" :to="{ name: 'task-drafts' }">我的草稿箱</router-link>
     </nav>
 
-    <header class="page-head">
-      <div class="page-head__titles">
-        <h1 class="section-title">{{ draftId ? '编辑任务草稿' : previousTaskId ? '再来一单' : '发布互助任务' }}</h1>
-      </div>
-    </header>
-
-    <el-card v-if="!verified" class="verify-gate">
+    <article v-if="!verified" class="paper-surface verify-gate">
       <div class="verify-gate__body">
         <ShieldCheck :size="24" class="verify-gate__icon" aria-hidden="true" />
         <div class="verify-gate__copy">
@@ -83,22 +77,27 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
           <el-button type="primary">前往实名认证</el-button>
         </router-link>
       </div>
-    </el-card>
+    </article>
 
     <LoadState v-else :loading="loading" :error="error" @retry="reload">
-      <div class="publish-split">
-        <el-card>
-          <TaskEditor
-            v-model="form"
-            :busy="busy"
-            :available-points="points?.balance"
-            @save="save"
-            @publish="publish"
-          />
-        </el-card>
+      <div class="detail-split">
+        <article class="paper-surface publish-card">
+          <header class="publish-card__head">
+            <h1 class="section-title">{{ draftId ? '编辑任务草稿' : previousTaskId ? '再来一单' : '发布互助任务' }}</h1>
+          </header>
+          <div class="publish-card__body">
+            <TaskEditor
+              v-model="form"
+              :busy="busy"
+              :available-points="points?.balance"
+              @save="save"
+              @publish="publish"
+            />
+          </div>
+        </article>
 
         <aside class="detail-rail" aria-label="发布须知与积分余额">
-          <el-card v-if="points" class="balance-card">
+          <section v-if="points" class="paper-surface rail-panel">
             <div class="balance-card__row">
               <span class="balance-card__label">
                 <Coins :size="15" aria-hidden="true" />
@@ -110,15 +109,16 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
               <span>暂扣积分 {{ points.frozenBalance ?? 0 }}</span>
               <router-link class="action-link" :to="{ name: 'points' }">去签到 / 明细</router-link>
             </div>
-          </el-card>
+          </section>
 
-          <el-card header="发布须知">
+          <section class="paper-surface rail-panel">
+            <h2 class="rail-panel__title">发布须知</h2>
             <ul class="guide-list">
               <li>请勿在标题、说明或交付标准中留下微信号、QQ、手机号等站外联系方式，确认接单后可使用站内私聊沟通。</li>
               <li>路线与取件码等私密信息请填写在“路线与交付提示”栏，仅发布者与当前接单者可见。</li>
               <li>请勿发布需要接单同学垫付大额费用的任务。</li>
             </ul>
-          </el-card>
+          </section>
         </aside>
       </div>
     </LoadState>
@@ -126,6 +126,10 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
 </template>
 
 <style scoped>
+.verify-gate {
+  padding: 22px 24px;
+}
+
 .verify-gate__body {
   display: flex;
   flex-wrap: wrap;
@@ -148,11 +152,26 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
   margin: 0;
 }
 
-.publish-split {
+.publish-card__head {
+  padding: 20px clamp(18px, 3vw, 28px) 16px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.publish-card__body {
+  padding: 22px clamp(18px, 3vw, 28px) 28px;
+}
+
+.rail-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 20px;
-  align-items: start;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.rail-panel__title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: var(--color-text);
 }
 
 .balance-card__row {
@@ -171,7 +190,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
 }
 
 .balance-card__val {
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   color: var(--color-gold);
 }
 
@@ -180,7 +199,6 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--color-border-soft);
   font-size: var(--font-size-xs);
@@ -195,11 +213,5 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
   font-size: var(--font-size-xs);
   line-height: 1.65;
   color: var(--color-text-secondary);
-}
-
-@media (max-width: 920px) {
-  .publish-split {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

@@ -6,6 +6,8 @@ import { acceptApplication, listApplications } from '@/api/task'
 import { formatDateTime } from '@/composables/presentation'
 import { applicationStatuses } from '@/constants/task'
 import { useAction, useRequest } from '@/composables/useRequest'
+import ChatStartButton from '@/components/chat/ChatStartButton.vue'
+import ReportButton from '@/components/report/ReportButton.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskParticipant from './TaskParticipant.vue'
@@ -55,7 +57,7 @@ watch(() => props.taskId, reload, { immediate: true })
               <DisplayLabel :value="candidate.status" :labels="applicationStatuses" />
               <el-button
                 v-if="recruiting && candidate.status === 'PENDING'"
-                plain
+                type="primary"
                 size="small"
                 :loading="busy"
                 @click="select(candidate)"
@@ -65,7 +67,13 @@ watch(() => props.taskId, reload, { immediate: true })
             </div>
           </div>
           <p class="preserve-lines candidate-row__msg">{{ candidate.message }}</p>
-          <span class="candidate-row__time tabular">申请于 {{ formatDateTime(candidate.createdAt) }}</span>
+          <div class="candidate-row__foot">
+            <span class="candidate-row__time tabular">申请于 {{ formatDateTime(candidate.createdAt) }}</span>
+            <div class="actions">
+              <ChatStartButton :peer-id="candidate.applicantId" :context="{ type: 'TASK', id: taskId }" size="small" link />
+              <ReportButton target-type="USER" :target-id="candidate.applicantId" />
+            </div>
+          </div>
         </article>
       </div>
     </LoadState>
@@ -107,10 +115,19 @@ watch(() => props.taskId, reload, { immediate: true })
   margin: 0;
   padding: 10px 14px;
   background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-control);
   font-size: var(--font-size-sm);
   color: var(--color-text);
   line-height: 1.6;
+}
+
+.candidate-row__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .candidate-row__time {

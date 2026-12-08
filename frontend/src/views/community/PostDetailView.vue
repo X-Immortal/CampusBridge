@@ -32,6 +32,19 @@ const publicPost = computed(() => post.value?.status === 'PUBLISHED' || post.val
 const canEdit = computed(() => owner.value && (publicPost.value || post.value?.status === 'REJECTED'))
 const reload = () => load(() => getPostDetail(id.value))
 
+const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: string } | undefined>(() => {
+  switch (post.value?.status) {
+    case 'PENDING_REVIEW':
+      return { tone: 'warning', text: '该帖子正在等待管理员内容审核，审核通过后将在校园社区公开展示。' }
+    case 'REJECTED':
+      return { tone: 'danger', text: '该帖子未通过内容审核，可编辑修改后重新提交。' }
+    case 'CLOSED':
+      return { tone: 'info', text: '作者已关闭本帖讨论，当前仅支持浏览已有回复。' }
+    default:
+      return undefined
+  }
+})
+
 watch([id, () => session.sessionVersion], () => {
   data.value = undefined
   editing.value = false
@@ -78,98 +91,125 @@ async function remove() {
     </nav>
 
     <LoadState :loading="loading && !post" :error="error" :empty="!post" @retry="reload">
-      <div v-if="post" class="detail-columns">
-        <article class="paper-surface post-article detail-reading">
-          <header class="post-article__head">
-            <div class="post-article__title-row">
-              <h1>{{ post.title }}</h1>
-              <DisplayLabel v-if="post.status && post.status !== 'PUBLISHED'" :value="post.status" :labels="postStatuses" />
-            </div>
-            <div class="post-article__byline">
-              <UserAvatar :name="post.authorName" size="sm" />
-              <router-link v-if="post.authorId" class="link-title" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
-                {{ post.authorName || '同学' }}
-              </router-link>
-              <strong v-else>{{ post.authorName || '同学' }}</strong>
-              <time v-if="post.createdAt" :datetime="post.createdAt" class="muted tabular">{{ formatDateTime(post.createdAt) }}</time>
-            </div>
-          </header>
+      <div v-if="post" class="stack">
+        <div v-if="statusNotice" class="status-banner" :class="`status-banner--${statusNotice.tone}`">
+          <span>{{ statusNotice.text }}</span>
+        </div>
 
-          <div class="post-article__body">
-            <div class="preserve-lines prose-text">{{ post.content }}</div>
-            <div v-if="data?.images?.length" class="post-gallery">
-              <BusinessImage
-                v-for="image in data.images"
-                :key="image.id"
-                :src="image.fileUrl"
-                :alt="image.fileName || '帖子图片'"
-                class="post-gallery__img"
-              />
-            </div>
-            <div v-if="post.tags?.length" class="browse-tags" aria-label="帖子话题">
-              <router-link v-for="tag in post.tags" :key="tag" class="topic-link" :to="{ name: 'posts', query: { tag } }">#{{ tag }}#</router-link>
-            </div>
-          </div>
-
-          <footer v-if="publicPost" class="post-article__foot">
-            <button type="button" class="quiet-control" :aria-pressed="Boolean(data?.likedByCurrentUser)" :disabled="busy" @click="toggle('LIKE')">
-              <ThumbsUp :size="15" aria-hidden="true" /> {{ data?.likedByCurrentUser ? '已赞' : '点赞' }}
-              <span class="tabular">{{ post.likeCount ?? 0 }}</span>
-            </button>
-            <button type="button" class="quiet-control" :aria-pressed="Boolean(data?.markedByCurrentUser)" :disabled="busy" @click="toggle('MARK')">
-              <Bookmark :size="15" aria-hidden="true" /> {{ data?.markedByCurrentUser ? '已收藏' : '收藏' }}
-              <span class="tabular">{{ post.markCount ?? 0 }}</span>
-            </button>
-            <a class="quiet-control" href="#post-replies">
-              <MessageSquare :size="15" aria-hidden="true" /> 回复 <span class="tabular">{{ post.replyCount ?? 0 }}</span>
-            </a>
-          </footer>
-        </article>
-
-        <aside class="browse-rail detail-operations" aria-label="作者与讨论信息">
-          <section class="paper-surface post-author-card">
-            <div class="post-author-card__head">
-              <UserAvatar :name="post.authorName" size="md" />
-              <div class="post-author-card__meta">
+        <div class="detail-columns">
+          <article class="paper-surface post-article detail-reading">
+            <header class="post-article__head">
+              <div class="post-article__title-row">
+                <h1>{{ post.title }}</h1>
+                <DisplayLabel v-if="post.status && post.status !== 'PUBLISHED'" :value="post.status" :labels="postStatuses" />
+              </div>
+              <div class="post-article__byline">
+                <UserAvatar :name="post.authorName" size="sm" />
                 <router-link v-if="post.authorId" class="link-title" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
                   {{ post.authorName || '同学' }}
                 </router-link>
                 <strong v-else>{{ post.authorName || '同学' }}</strong>
-                <div class="post-author-card__sub">
-                  <DisplayLabel v-if="post.status" :value="post.status" :labels="postStatuses" />
-                  <span class="muted tabular">{{ post.replyCount ?? 0 }} 条回复</span>
-                </div>
+                <time v-if="post.createdAt" :datetime="post.createdAt" class="muted tabular">{{ formatDateTime(post.createdAt) }}</time>
+              </div>
+            </header>
+
+            <div class="post-article__body">
+              <div class="preserve-lines prose-text">{{ post.content }}</div>
+              <div v-if="data?.images?.length" class="post-gallery">
+                <BusinessImage
+                  v-for="image in data.images"
+                  :key="image.id"
+                  :src="image.fileUrl"
+                  :alt="image.fileName || '帖子图片'"
+                  class="post-gallery__img"
+                />
+              </div>
+              <div v-if="post.tags?.length" class="browse-tags" aria-label="帖子话题">
+                <router-link v-for="tag in post.tags" :key="tag" class="topic-link" :to="{ name: 'posts', query: { tag } }">#{{ tag }}#</router-link>
               </div>
             </div>
 
-            <div v-if="owner || publicPost" class="post-author-card__actions">
-              <template v-if="owner">
-                <button v-if="canEdit" type="button" class="quiet-control" @click="editing = true">编辑帖子</button>
-                <button v-if="publicPost" type="button" class="quiet-control" :disabled="busy" @click="changeOpenStatus">
-                  {{ post.status === 'CLOSED' ? '重新开放' : '关闭讨论' }}
+            <footer v-if="publicPost" class="post-article__foot">
+              <div class="actions">
+                <button type="button" class="quiet-control" :aria-pressed="Boolean(data?.likedByCurrentUser)" :disabled="busy" @click="toggle('LIKE')">
+                  <ThumbsUp :size="15" aria-hidden="true" /> {{ data?.likedByCurrentUser ? '已赞' : '点赞' }}
+                  <span class="tabular">{{ post.likeCount ?? 0 }}</span>
                 </button>
-                <el-button link type="danger" size="small" :disabled="busy" @click="remove">删除</el-button>
-              </template>
-              <template v-else>
-                <router-link v-if="post.authorId" class="quiet-control" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
-                  <UserRound :size="14" aria-hidden="true" /> 主页
-                </router-link>
-                <ChatStartButton :peer-id="post.authorId" :context="chatContext" size="small" link />
-                <ReportButton target-type="POST" :target-id="post.id" />
-              </template>
-            </div>
-          </section>
+                <button type="button" class="quiet-control" :aria-pressed="Boolean(data?.markedByCurrentUser)" :disabled="busy" @click="toggle('MARK')">
+                  <Bookmark :size="15" aria-hidden="true" /> {{ data?.markedByCurrentUser ? '已收藏' : '收藏' }}
+                  <span class="tabular">{{ post.markCount ?? 0 }}</span>
+                </button>
+                <a class="quiet-control" href="#post-replies">
+                  <MessageSquare :size="15" aria-hidden="true" /> 回复 <span class="tabular">{{ post.replyCount ?? 0 }}</span>
+                </a>
+              </div>
+              <ReportButton v-if="!owner" target-type="POST" :target-id="post.id" />
+            </footer>
+          </article>
 
-          <RecommendationsPanel posts-only />
-        </aside>
+          <aside class="browse-rail detail-operations" aria-label="作者与讨论信息">
+            <section class="paper-surface post-author-card">
+              <div class="post-author-card__head">
+                <UserAvatar :name="post.authorName" size="md" />
+                <div class="post-author-card__meta">
+                  <router-link v-if="post.authorId" class="link-title" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
+                    {{ post.authorName || '同学' }}
+                  </router-link>
+                  <strong v-else>{{ post.authorName || '同学' }}</strong>
+                  <div class="post-author-card__sub">
+                    <DisplayLabel v-if="post.status" :value="post.status" :labels="postStatuses" />
+                    <span class="muted tabular">{{ post.replyCount ?? 0 }} 条回复</span>
+                  </div>
+                </div>
+              </div>
 
-        <div class="detail-follow stack">
-          <section v-if="data?.acceptedReply" class="paper-surface accepted-box">
-            <h2><Award :size="16" aria-hidden="true" /> 已采纳的回复</h2>
-            <strong>{{ data.acceptedReply.authorName || '同学' }}</strong>
-            <div class="preserve-lines prose-text">{{ data.acceptedReply.content }}</div>
-          </section>
-          <PostReplies v-if="post.id" :key="post.id" :post="post" :accepted-reply-id="data?.acceptedReplyId" @changed="reload" />
+              <div v-if="owner || publicPost" class="post-author-card__actions">
+                <template v-if="owner">
+                  <button v-if="canEdit" type="button" class="quiet-control" @click="editing = true">编辑帖子</button>
+                  <button v-if="publicPost" type="button" class="quiet-control" :disabled="busy" @click="changeOpenStatus">
+                    {{ post.status === 'CLOSED' ? '重新开放' : '关闭讨论' }}
+                  </button>
+                  <button type="button" class="quiet-control danger-control" :disabled="busy" @click="remove">删除</button>
+                </template>
+                <template v-else>
+                  <router-link v-if="post.authorId" class="quiet-control" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
+                    <UserRound :size="14" aria-hidden="true" /> 主页
+                  </router-link>
+                  <ChatStartButton :peer-id="post.authorId" :context="chatContext" size="small" />
+                </template>
+              </div>
+            </section>
+
+            <RecommendationsPanel posts-only />
+          </aside>
+
+          <div class="detail-follow stack">
+            <section v-if="data?.acceptedReply" class="paper-surface accepted-box">
+              <header class="accepted-box__head">
+                <h2><Award :size="16" aria-hidden="true" /> 已采纳的回复</h2>
+                <div class="actions">
+                  <router-link
+                    v-if="data.acceptedReply.authorId"
+                    class="link-title"
+                    :to="{ name: 'user-profile', params: { userId: data.acceptedReply.authorId } }"
+                  >
+                    {{ data.acceptedReply.authorName || '同学' }}
+                  </router-link>
+                  <strong v-else>{{ data.acceptedReply.authorName || '同学' }}</strong>
+                  <time v-if="data.acceptedReply.createdAt" :datetime="data.acceptedReply.createdAt" class="muted tabular">
+                    {{ formatDateTime(data.acceptedReply.createdAt) }}
+                  </time>
+                  <ReportButton
+                    v-if="publicPost && session.identity?.id !== data.acceptedReply.authorId"
+                    target-type="REPLY"
+                    :target-id="data.acceptedReply.id"
+                  />
+                </div>
+              </header>
+              <div class="preserve-lines prose-text">{{ data.acceptedReply.content }}</div>
+            </section>
+            <PostReplies v-if="post.id" :key="post.id" :post="post" :accepted-reply-id="data?.acceptedReplyId" @changed="reload" />
+          </div>
         </div>
       </div>
       <PostEditorDialog v-if="canEdit" v-model="editing" :post="post" @saved="reload" />
@@ -205,8 +245,7 @@ async function remove() {
   overflow-wrap: anywhere;
 }
 
-.post-article__byline,
-.post-article__foot {
+.post-article__byline {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -237,6 +276,11 @@ async function remove() {
 }
 
 .post-article__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding-block: 14px;
   border-top: 1px solid var(--color-border-soft);
 }
@@ -276,19 +320,37 @@ async function remove() {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--color-border-soft);
 }
 
-.post-author-card__actions :deep(.el-button + .el-button) {
-  margin-left: 0;
+.danger-control {
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+}
+
+.danger-control:hover {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .accepted-box {
   display: grid;
   gap: 10px;
   padding: 18px 22px;
+  border-color: var(--color-success-border);
+}
+
+.accepted-box__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border-soft);
 }
 
 .accepted-box h2 {
