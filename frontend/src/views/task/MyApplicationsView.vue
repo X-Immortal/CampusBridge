@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { Clock, MapPin } from '@lucide/vue'
 import { listMyApplications, withdrawApplication } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -35,121 +34,122 @@ onMounted(reload)
 </script>
 
 <template>
-  <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
-        <h1 class="section-title">我的申请</h1>
-      </div>
-    </header>
+  <section class="page-narrow stack">
+    <div class="view-toolbar">
+      <h1 class="section-title">工作台</h1>
+    </div>
 
     <WorkspaceTaskNav />
 
-    <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="你还没有提交过接单申请" @retry="reload">
-      <div class="app-list">
-        <article v-for="{ application, task } in data" :key="application?.id" class="app-card">
-          <div class="app-card__top">
-            <div class="actions">
-              <DisplayLabel :value="task?.category" :labels="taskCategories" :dot="false" />
-              <DisplayLabel :value="task?.status" :labels="taskStatuses" />
+    <section class="paper-list">
+      <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="你还没有提交过接单申请" @retry="reload">
+        <article v-for="{ application, task } in data" :key="application?.id" class="paper-list__row app-row">
+          <div class="app-row__main">
+            <div class="app-row__headline">
+              <router-link v-if="task?.id" class="link-title app-row__title" :to="{ name: 'task-detail', params: { taskId: task.id } }">
+                {{ task.title }}
+              </router-link>
               <DisplayLabel :value="application?.status" :labels="applicationStatuses" />
+              <DisplayLabel v-if="task?.status" :value="task.status" :labels="taskStatuses" />
             </div>
-            <TaskReward :type="task?.rewardType" :amount="task?.rewardAmount" :description="task?.rewardDescription" />
+
+            <p v-if="application?.message" class="app-row__msg">{{ application.message }}</p>
+
+            <div class="app-row__meta tabular">
+              <span v-if="task?.category">{{ taskCategories[task.category] }}</span>
+              <span v-if="task?.campus" class="meta-sep">·</span>
+              <span v-if="task?.campus">{{ task.campus }}</span>
+              <span class="meta-sep">·</span>
+              <span>申请于 {{ formatDateTime(application?.createdAt) }}</span>
+              <template v-if="application?.handledAt">
+                <span class="meta-sep">·</span>
+                <span>处理于 {{ formatDateTime(application.handledAt) }}</span>
+              </template>
+            </div>
           </div>
 
-          <router-link v-if="task?.id" class="link-title app-card__title" :to="{ name: 'task-detail', params: { taskId: task.id } }">
-            {{ task.title }}
-          </router-link>
-
-          <p v-if="application?.message" class="preserve-lines app-card__msg">{{ application.message }}</p>
-
-          <div class="app-card__foot tabular">
-            <div class="app-card__meta">
-              <span v-if="task?.campus"><MapPin :size="12" aria-hidden="true" />{{ task.campus }}</span>
-              <span v-if="task?.deadline"><Clock :size="12" aria-hidden="true" />截止 {{ formatDateTime(task.deadline) }}</span>
-              <span>申请于 {{ formatDateTime(application?.createdAt) }}</span>
-              <span v-if="application?.handledAt">处理于 {{ formatDateTime(application.handledAt) }}</span>
-            </div>
-            <div class="actions">
-              <router-link v-if="task?.id" class="action-link" :to="{ name: 'task-detail', params: { taskId: task.id } }">
-                查看任务
-              </router-link>
-              <el-button
-                v-if="application?.status === 'PENDING'"
-                size="small"
-                link
-                type="danger"
-                :disabled="busy"
-                @click="withdraw(application.id)"
-              >
-                撤回申请
-              </el-button>
-            </div>
+          <div class="app-row__side">
+            <TaskReward :type="task?.rewardType" :amount="task?.rewardAmount" :description="task?.rewardDescription" />
+            <el-button
+              v-if="application?.status === 'PENDING'"
+              size="small"
+              link
+              type="danger"
+              :disabled="busy"
+              @click="withdraw(application.id)"
+            >
+              撤回申请
+            </el-button>
           </div>
         </article>
-      </div>
-    </LoadState>
+      </LoadState>
+    </section>
   </section>
 </template>
 
 <style scoped>
-.app-list {
+.app-row {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 24px;
 }
 
-.app-card {
+.app-row__main {
   display: grid;
-  gap: 10px;
-  padding: 18px 20px;
-  background: var(--color-surface);
-  border: var(--card-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
+  gap: 5px;
+  min-width: 0;
 }
 
-.app-card__top {
+.app-row__headline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 
-.app-card__title {
-  font-size: var(--font-size-lg);
+.app-row__title {
+  font-size: var(--font-size-base);
 }
 
-.app-card__msg {
+.app-row__msg {
   margin: 0;
-  padding: 10px 14px;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-control);
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.app-card__foot {
+.app-row__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border-soft);
+  gap: 5px;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
-.app-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
+.meta-sep {
+  opacity: 0.55;
 }
 
-.app-card__meta > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.app-row__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+@media (max-width: 680px) {
+  .app-row {
+    grid-template-columns: 1fr;
+  }
+
+  .app-row__side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 }
 </style>

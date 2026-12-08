@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { CheckCircle2, Lock, MapPin, Navigation, ShieldCheck } from '@lucide/vue'
+import { Lock } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
-import { matchingModes, taskCategories, taskStatuses } from '@/constants/task'
+import { taskCategories, taskStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import TaskParticipant from './TaskParticipant.vue'
 
@@ -10,89 +10,73 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
 </script>
 
 <template>
-  <el-card>
-    <div class="task-brief stack">
-      <header class="task-brief__head">
-        <div class="actions">
-          <DisplayLabel :value="task.category" :labels="taskCategories" :dot="false" />
-          <DisplayLabel :value="task.matchingMode" :labels="matchingModes" tone="neutral" :dot="false" />
-          <DisplayLabel :value="task.status" :labels="taskStatuses" />
-        </div>
-        <h1 class="task-brief__title">{{ task.title }}</h1>
-        <p v-if="task.createdAt" class="task-brief__time tabular">
-          发布于 {{ formatDateTime(task.createdAt) }}
-        </p>
-      </header>
-
-      <div class="task-brief__section">
-        <h2 class="task-brief__label">任务说明</h2>
-        <p class="preserve-lines prose-text task-brief__desc">{{ task.description }}</p>
+  <article class="paper-list task-doc">
+    <header class="task-doc__head">
+      <div class="task-doc__kicker">
+        <DisplayLabel :value="task.status" :labels="taskStatuses" />
+        <span v-if="task.category" class="task-doc__meta">{{ taskCategories[task.category] }}</span>
+        <span v-if="task.createdAt" class="task-doc__meta tabular">· 发布于 {{ formatDateTime(task.createdAt) }}</span>
       </div>
+      <h1 class="task-doc__title">{{ task.title }}</h1>
+    </header>
 
-      <div class="facts-grid">
-        <div class="fact-item" :class="{ 'fact-item--full': !task.deliveryLocation }">
-          <span class="fact-item__label">
-            <MapPin :size="14" aria-hidden="true" />
-            {{ task.category === 'ERRAND' ? '取件地点' : '任务地点' }}
-          </span>
-          <strong class="fact-item__value">{{ [task.campus, task.location].filter(Boolean).join(' · ') || '—' }}</strong>
-        </div>
+    <div class="task-doc__body">
+      <section class="doc-section">
+        <h2 class="doc-section__title">任务说明</h2>
+        <p class="preserve-lines prose-text doc-section__text">{{ task.description }}</p>
+      </section>
 
-        <div v-if="task.deliveryLocation" class="fact-item">
-          <span class="fact-item__label">
-            <Navigation :size="14" aria-hidden="true" />
-            送达地点
-          </span>
-          <strong class="fact-item__value">{{ task.deliveryLocation }}</strong>
-        </div>
+      <section class="doc-section">
+        <h2 class="doc-section__title">交付标准</h2>
+        <p class="preserve-lines prose-text doc-section__text">{{ task.completionStandard }}</p>
+      </section>
 
-        <div class="fact-item fact-item--full">
-          <span class="fact-item__label">
-            <CheckCircle2 :size="14" aria-hidden="true" />
-            交付标准
-          </span>
-          <p class="preserve-lines fact-item__text">{{ task.completionStandard }}</p>
-          <span v-if="task.requiresProof" class="proof-hint">
-            <ShieldCheck :size="13" aria-hidden="true" />
-            发布者建议交付时附带图片凭证
-          </span>
-        </div>
-      </div>
-
-      <div v-if="task.routeHint" class="route-callout">
+      <section v-if="task.routeHint" class="route-callout">
         <div class="route-callout__head">
-          <Lock :size="14" aria-hidden="true" />
+          <Lock :size="13" aria-hidden="true" />
           <strong>路线与交付私密提示</strong>
-          <span class="route-callout__note">仅发布者与当前活跃履约接单者可见</span>
+          <span class="route-callout__note">仅发布者与接单者可见</span>
         </div>
         <p class="preserve-lines route-callout__body">{{ task.routeHint }}</p>
-      </div>
+      </section>
 
-      <div class="participants-grid">
-        <div class="participant-box">
-          <span class="participant-box__role">任务发布者</span>
+      <section class="doc-section doc-participants">
+        <div class="participant-col">
+          <span class="doc-section__title">发布者</span>
           <TaskParticipant :user-id="task.requesterId" :name="task.requesterName" :reputation="task.requesterReputation" />
         </div>
-        <div v-if="task.providerId" class="participant-box">
-          <span class="participant-box__role">当前接单者</span>
+        <div v-if="task.providerId" class="participant-col">
+          <span class="doc-section__title">接单者</span>
           <TaskParticipant :user-id="task.providerId" :name="task.providerName" :reputation="task.providerReputation" />
         </div>
-      </div>
+      </section>
 
       <slot />
     </div>
-  </el-card>
+  </article>
 </template>
 
 <style scoped>
-.task-brief__head {
+.task-doc__head {
   display: grid;
   gap: 10px;
-  padding-bottom: 16px;
+  padding: 24px 28px 18px;
   border-bottom: 1px solid var(--color-border-soft);
 }
 
-.task-brief__title {
+.task-doc__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-doc__meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.task-doc__title {
   margin: 0;
   font-size: var(--font-size-2xl);
   font-weight: 700;
@@ -101,84 +85,41 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
   color: var(--color-text);
 }
 
-.task-brief__time {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
+.task-doc__body {
+  padding: 22px 28px;
+  display: grid;
+  gap: 22px;
 }
 
-.task-brief__section {
+.doc-section {
   display: grid;
   gap: 8px;
 }
 
-.task-brief__label {
+.doc-section + .doc-section {
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.doc-section__title {
   margin: 0;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--color-text-muted);
 }
 
-.task-brief__desc {
+.doc-section__text {
   margin: 0;
-}
-
-.facts-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.fact-item {
-  display: grid;
-  gap: 6px;
-  padding: 14px 16px;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-control);
-}
-
-.fact-item--full {
-  grid-column: 1 / -1;
-}
-
-.fact-item__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.fact-item__value {
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.fact-item__text {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  line-height: 1.65;
-}
-
-.proof-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-brand);
 }
 
 .route-callout {
   display: grid;
-  gap: 8px;
-  padding: 14px 16px;
-  background: var(--color-brand-soft);
-  border: 1px solid var(--color-brand-border);
-  border-radius: var(--radius-control);
+  gap: 6px;
+  padding: 12px 16px;
+  background: var(--color-surface-subtle);
+  border-left: 3px solid var(--color-brand);
+  border-radius: var(--radius-xs);
 }
 
 .route-callout__head {
@@ -186,13 +127,12 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
   color: var(--color-brand);
 }
 
 .route-callout__note {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-secondary);
+  color: var(--color-text-muted);
   margin-inline-start: auto;
 }
 
@@ -200,34 +140,23 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
   margin: 0;
   font-size: var(--font-size-sm);
   color: var(--color-text);
-  line-height: 1.65;
+  line-height: 1.6;
 }
 
-.participants-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 12px;
-  padding-top: 4px;
+.doc-participants {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px 24px;
 }
 
-.participant-box {
+.participant-col {
   display: grid;
   gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-}
-
-.participant-box__role {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
 }
 
 @media (max-width: 640px) {
-  .facts-grid {
-    grid-template-columns: 1fr;
+  .task-doc__head,
+  .task-doc__body {
+    padding-inline: 18px;
   }
 }
 </style>

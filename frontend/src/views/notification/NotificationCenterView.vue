@@ -6,7 +6,6 @@ import { ArrowRight, CheckCheck, Search } from '@lucide/vue'
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from '@/api/notification'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import { useAction, useRequest } from '@/composables/useRequest'
@@ -98,9 +97,9 @@ async function readAll() {
 </script>
 
 <template>
-  <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
+  <section class="page-narrow stack">
+    <div class="view-toolbar">
+      <div class="view-toolbar__left">
         <h1 class="section-title">通知中心</h1>
         <div class="notice-conn">
           <span
@@ -111,64 +110,64 @@ async function readAll() {
             }"
             aria-hidden="true"
           />
-          <span>{{ store.status === 'connected' ? '实时推送已连接' : store.status === 'connecting' ? '正在连接实时推送' : '实时推送已断开' }}</span>
-          <el-button v-if="store.status === 'disconnected'" link type="primary" size="small" @click="store.connect()">重新连接</el-button>
+          <span>{{ store.status === 'connected' ? '实时连接' : store.status === 'connecting' ? '连接中' : '已断开' }}</span>
+          <el-button v-if="store.status === 'disconnected'" link type="primary" size="small" @click="store.connect()">重连</el-button>
         </div>
       </div>
       <div class="actions">
-        <router-link :to="{ name: 'reports' }"><el-button>我的举报</el-button></router-link>
-        <el-button type="primary" :disabled="!inbox.notifications" :loading="busy" @click="readAll">
-          <CheckCheck :size="15" style="margin-right: 4px" aria-hidden="true" />
-          全部标为已读
+        <router-link :to="{ name: 'reports' }"><el-button size="small">我的举报</el-button></router-link>
+        <el-button type="primary" size="small" :disabled="!inbox.notifications" :loading="busy" @click="readAll">
+          <CheckCheck :size="14" style="margin-right: 4px" aria-hidden="true" />
+          全部已读
         </el-button>
-      </div>
-    </header>
-
-    <div class="surface-bar">
-      <div class="segment-group" role="tablist" aria-label="已读状态筛选">
-        <button type="button" role="tab" class="segment-btn" :class="{ 'is-active': !unreadOnly }" @click="setUnreadOnly(false)">
-          全部通知
-        </button>
-        <button type="button" role="tab" class="segment-btn" :class="{ 'is-active': unreadOnly }" @click="setUnreadOnly(true)">
-          仅看未读
-        </button>
-      </div>
-
-      <div class="notice-filters">
-        <form class="notice-search" @submit.prevent="submitSearch">
-          <el-input v-model="keyword" size="small" aria-label="搜索通知" placeholder="搜索通知内容，回车确认" clearable @clear="clearSearch">
-            <template #prefix><Search :size="14" aria-hidden="true" /></template>
-          </el-input>
-        </form>
-        <el-select
-          v-model="types"
-          size="small"
-          multiple
-          collapse-tags
-          aria-label="通知类型"
-          placeholder="全部通知类型"
-          clearable
-          style="width: 196px"
-          @change="page = 1"
-        >
-          <el-option v-for="(label, value) in notificationTypes" :key="value" :label="label" :value="value" />
-        </el-select>
       </div>
     </div>
 
-    <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="当前没有匹配的通知" @retry="reload">
-      <div class="notice-list">
+    <section class="paper-list">
+      <div class="paper-list__head">
+        <div class="tab-strip" role="tablist" aria-label="已读状态筛选">
+          <button type="button" role="tab" class="tab-strip__btn" :class="{ 'is-active': !unreadOnly }" @click="setUnreadOnly(false)">
+            全部
+          </button>
+          <button type="button" role="tab" class="tab-strip__btn" :class="{ 'is-active': unreadOnly }" @click="setUnreadOnly(true)">
+            未读
+          </button>
+        </div>
+
+        <div class="notice-filters">
+          <form class="notice-search" @submit.prevent="submitSearch">
+            <el-input v-model="keyword" size="small" aria-label="搜索通知" placeholder="搜索通知…" clearable @clear="clearSearch">
+              <template #prefix><Search :size="14" aria-hidden="true" /></template>
+            </el-input>
+          </form>
+          <el-select
+            v-model="types"
+            size="small"
+            multiple
+            collapse-tags
+            aria-label="通知类型"
+            placeholder="全部类型"
+            clearable
+            style="width: 176px"
+            @change="page = 1"
+          >
+            <el-option v-for="(label, value) in notificationTypes" :key="value" :label="label" :value="value" />
+          </el-select>
+        </div>
+      </div>
+
+      <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="当前没有匹配的通知" @retry="reload">
         <article
           v-for="notice in data?.items"
           :key="notice.id"
-          class="notice-card"
-          :class="{ 'notice-card--unread': !notice.readAt }"
+          class="paper-list__row notice-row"
+          :class="{ 'notice-row--unread': !notice.readAt }"
         >
-          <div class="notice-card__top">
+          <div class="notice-row__top">
             <div class="actions">
               <span v-if="!notice.readAt" class="unread-dot" aria-label="未读" />
-              <strong class="notice-card__title">{{ notice.title }}</strong>
-              <DisplayLabel :labels="notificationTypes" :value="notice.type" tone="neutral" :dot="false" />
+              <strong class="notice-row__title">{{ notice.title }}</strong>
+              <span v-if="notice.type" class="notice-row__type">{{ notificationTypes[notice.type] ?? notice.type }}</span>
             </div>
             <time
               v-if="notice.createdAt"
@@ -179,8 +178,8 @@ async function readAll() {
               {{ formatRelativeTime(notice.createdAt) }}
             </time>
           </div>
-          <p class="preserve-lines notice-card__content">{{ notice.content }}</p>
-          <div class="notice-card__foot">
+          <p class="preserve-lines notice-row__content">{{ notice.content }}</p>
+          <div class="notice-row__foot">
             <router-link v-if="destination(notice)" class="action-link" :to="destination(notice)!">
               查看相关记录
               <ArrowRight :size="13" aria-hidden="true" />
@@ -190,9 +189,10 @@ async function readAll() {
             </el-button>
           </div>
         </article>
-      </div>
-      <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
-    </LoadState>
+      </LoadState>
+    </section>
+
+    <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
   </section>
 </template>
 
@@ -213,35 +213,20 @@ async function readAll() {
 }
 
 .notice-search {
-  width: 210px;
+  width: 190px;
   max-width: 100%;
 }
 
-.notice-list {
+.notice-row {
   display: grid;
-  gap: 10px;
+  gap: 6px;
 }
 
-.notice-card {
-  display: grid;
-  gap: 8px;
-  padding: 16px 20px;
-  background: var(--color-surface);
-  border: var(--card-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-
-.notice-card--unread {
+.notice-row--unread {
   background: var(--color-brand-soft);
-  border-color: var(--color-brand-border);
 }
 
-:root[data-style='retro'] .notice-card--unread {
-  border-color: var(--color-border-ink);
-}
-
-.notice-card__top {
+.notice-row__top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -250,8 +235,8 @@ async function readAll() {
 }
 
 .unread-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--color-brand);
   flex-shrink: 0;
@@ -261,24 +246,28 @@ async function readAll() {
   border-radius: 1px;
 }
 
-.notice-card__title {
+.notice-row__title {
   font-size: var(--font-size-base);
   color: var(--color-text);
 }
 
-.notice-card__content {
+.notice-row__type {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.notice-row__content {
   margin: 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
-  line-height: 1.65;
+  line-height: 1.6;
 }
 
-.notice-card__foot {
+.notice-row__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-border-soft);
+  padding-top: 2px;
 }
 </style>

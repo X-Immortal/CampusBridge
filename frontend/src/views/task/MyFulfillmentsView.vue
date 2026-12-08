@@ -29,116 +29,107 @@ watch([role, page], reload, { immediate: true })
 </script>
 
 <template>
-  <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
-        <h1 class="section-title">我的履约</h1>
-      </div>
-    </header>
+  <section class="page-narrow stack">
+    <div class="view-toolbar">
+      <h1 class="section-title">工作台</h1>
+    </div>
 
-    <div class="workspace-toolbar">
+    <div class="view-toolbar">
       <WorkspaceTaskNav />
-      <div class="actions" role="group" aria-label="按履约角色筛选">
-        <button type="button" class="filter-chip" :class="{ 'is-active': !role }" @click="selectRole(undefined)">全部角色</button>
+      <div class="tab-strip" role="group" aria-label="按履约角色筛选">
+        <button type="button" class="tab-strip__btn" :class="{ 'is-active': !role }" @click="selectRole(undefined)">全部</button>
         <button
           v-for="(label, value) in fulfillmentRoles"
           :key="value"
           type="button"
-          class="filter-chip"
+          class="tab-strip__btn"
           :class="{ 'is-active': role === value }"
           @click="selectRole(value as Query<'listMyFulfillments'>['role'])"
         >
-          我作为{{ label }}
+          作为{{ label }}
         </button>
       </div>
     </div>
 
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无履约记录" @retry="reload">
-      <div class="fulfillment-list">
-        <article v-for="{ fulfillment, task } in data?.items" :key="fulfillment?.id" class="fulfillment-card">
-          <div class="fulfillment-card__top">
-            <div class="actions">
-              <DisplayLabel :value="fulfillment?.status" :labels="fulfillmentStatuses" />
-              <DisplayLabel :value="task?.status" :labels="taskStatuses" :dot="false" />
-            </div>
-            <span class="muted tabular">履约 #{{ fulfillment?.id }}</span>
-          </div>
-
-          <router-link
-            v-if="fulfillment?.id"
-            class="link-title fulfillment-card__title"
-            :to="{ name: 'fulfillment-detail', params: { fulfillmentId: fulfillment.id } }"
-          >
-            {{ task?.title || `履约 #${fulfillment.id}` }}
-          </router-link>
-
-          <div class="fulfillment-card__foot tabular">
-            <span class="muted">接单于 {{ formatDateTime(fulfillment?.acceptedAt) }}</span>
-            <div class="actions">
-              <router-link v-if="task?.id" class="crumb-link" :to="{ name: 'task-detail', params: { taskId: task.id } }">
-                查看原任务
-              </router-link>
+    <section class="paper-list">
+      <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无履约记录" @retry="reload">
+        <article v-for="{ fulfillment, task } in data?.items" :key="fulfillment?.id" class="paper-list__row fulfill-row">
+          <div class="fulfill-row__main">
+            <div class="fulfill-row__headline">
               <router-link
                 v-if="fulfillment?.id"
-                class="action-link"
+                class="link-title fulfill-row__title"
                 :to="{ name: 'fulfillment-detail', params: { fulfillmentId: fulfillment.id } }"
               >
-                进入履约详情
-                <ArrowRight :size="14" aria-hidden="true" />
+                {{ task?.title || `履约 #${fulfillment.id}` }}
               </router-link>
+              <DisplayLabel :value="fulfillment?.status" :labels="fulfillmentStatuses" />
+              <DisplayLabel v-if="task?.status" :value="task.status" :labels="taskStatuses" :dot="false" />
+            </div>
+            <div class="fulfill-row__meta tabular">
+              <span class="mono">#{{ fulfillment?.id }}</span>
+              <span class="meta-sep">·</span>
+              <span>接单于 {{ formatDateTime(fulfillment?.acceptedAt) }}</span>
             </div>
           </div>
+
+          <div class="actions">
+            <router-link v-if="task?.id" class="crumb-link" :to="{ name: 'task-detail', params: { taskId: task.id } }">
+              原任务
+            </router-link>
+            <router-link
+              v-if="fulfillment?.id"
+              class="action-link"
+              :to="{ name: 'fulfillment-detail', params: { fulfillmentId: fulfillment.id } }"
+            >
+              履约详情
+              <ArrowRight :size="13" aria-hidden="true" />
+            </router-link>
+          </div>
         </article>
-      </div>
-    </LoadState>
+      </LoadState>
+    </section>
+
     <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
   </section>
 </template>
 
 <style scoped>
-.workspace-toolbar {
+.fulfill-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 20px;
 }
 
-.fulfillment-list {
+.fulfill-row__main {
   display: grid;
-  gap: 12px;
+  gap: 4px;
+  min-width: 0;
 }
 
-.fulfillment-card {
-  display: grid;
-  gap: 10px;
-  padding: 18px 20px;
-  background: var(--color-surface);
-  border: var(--card-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-
-.fulfillment-card__top {
+.fulfill-row__headline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 
-.fulfillment-card__title {
-  font-size: var(--font-size-lg);
+.fulfill-row__title {
+  font-size: var(--font-size-base);
 }
 
-.fulfillment-card__foot {
+.fulfill-row__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border-soft);
+  gap: 6px;
   font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.meta-sep {
+  opacity: 0.55;
 }
 </style>

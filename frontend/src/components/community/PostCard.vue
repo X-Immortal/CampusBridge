@@ -10,98 +10,85 @@ defineProps<{ post: Schema<'PostView'> }>()
 </script>
 
 <template>
-  <article class="post-row">
-    <div class="post-row__top">
-      <div class="actions">
-        <DisplayLabel :value="post.category" :labels="postCategories" :dot="false" />
+  <article class="paper-list__row post-row">
+    <div class="post-row__avatar">
+      <UserAvatar :name="post.authorName" size="sm" />
+    </div>
+
+    <div class="post-row__main">
+      <div class="post-row__headline">
+        <router-link v-if="post.id" class="post-row__title stretched-link" :to="{ name: 'post-detail', params: { postId: post.id } }">
+          {{ post.title }}
+        </router-link>
+        <strong v-else class="post-row__title">{{ post.title }}</strong>
         <DisplayLabel v-if="post.status && post.status !== 'PUBLISHED'" :value="post.status" :labels="postStatuses" />
       </div>
-      <div class="post-row__stats tabular">
-        <span class="stat-item">
-          <MessageSquare :size="13" aria-hidden="true" />
-          {{ post.replyCount ?? 0 }}
-        </span>
-        <span class="stat-item">
-          <ThumbsUp :size="13" aria-hidden="true" />
-          {{ post.likeCount ?? 0 }}
-        </span>
+
+      <p v-if="post.content" class="post-row__excerpt">{{ post.content }}</p>
+
+      <div class="post-row__meta tabular">
+        <span class="post-row__author">{{ post.authorName || '同学' }}</span>
+        <span v-if="post.category" class="meta-sep">·</span>
+        <span v-if="post.category">{{ postCategories[post.category] }}</span>
+        <span v-if="post.createdAt" class="meta-sep">·</span>
+        <time v-if="post.createdAt" :datetime="post.createdAt" :title="formatDateTime(post.createdAt)">
+          {{ formatRelativeTime(post.createdAt) }}
+        </time>
+      </div>
+
+      <div v-if="$slots.default" class="post-row__extra">
+        <slot />
       </div>
     </div>
 
-    <h2 class="post-row__title">
-      <router-link v-if="post.id" class="link-title stretched-link" :to="{ name: 'post-detail', params: { postId: post.id } }">
-        {{ post.title }}
-      </router-link>
-      <span v-else>{{ post.title }}</span>
-    </h2>
-
-    <p v-if="post.content" class="preserve-lines post-excerpt">{{ post.content }}</p>
-
-    <div class="post-row__foot">
-      <div class="post-row__author">
-        <UserAvatar :name="post.authorName" size="xs" />
-        <span>{{ post.authorName || '同学' }}</span>
-      </div>
-      <time
-        v-if="post.createdAt"
-        :datetime="post.createdAt"
-        :title="formatDateTime(post.createdAt)"
-        class="post-row__time tabular"
-      >
-        {{ formatRelativeTime(post.createdAt) }}
-      </time>
-    </div>
-
-    <div v-if="$slots.default" class="post-row__extra">
-      <slot />
+    <div class="post-row__stats tabular">
+      <span class="stat-item" title="回复数">
+        <MessageSquare :size="13" aria-hidden="true" />
+        {{ post.replyCount ?? 0 }}
+      </span>
+      <span class="stat-item" title="点赞数">
+        <ThumbsUp :size="13" aria-hidden="true" />
+        {{ post.likeCount ?? 0 }}
+      </span>
     </div>
   </article>
 </template>
 
 <style scoped>
 .post-row {
-  position: relative;
   display: grid;
-  gap: 10px;
-  padding: 18px 20px;
-  background: var(--color-surface);
-  border: var(--card-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 14px;
 }
 
-.post-row:hover {
-  border-color: var(--color-brand);
-  box-shadow: var(--shadow-card-hover);
+.post-row__avatar {
+  padding-top: 2px;
 }
 
-.post-row__top {
+.post-row__main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.post-row__headline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 
-.post-row__stats {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.stat-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .post-row__title {
-  margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--color-text);
   line-height: 1.4;
+  transition: color var(--transition-fast);
+}
+
+.post-row:hover .post-row__title {
+  color: var(--color-brand);
 }
 
 .stretched-link::after {
@@ -111,43 +98,64 @@ defineProps<{ post: Schema<'PostView'> }>()
   z-index: 1;
 }
 
-.post-excerpt {
+.post-row__excerpt {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-  line-height: 1.65;
-  display: -webkit-box;
+  line-height: 1.5;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.post-row__foot {
+.post-row__meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border-soft);
+  gap: 5px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
 }
 
 .post-row__author {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
   color: var(--color-text-secondary);
+  font-weight: 500;
 }
 
-.post-row__time {
+.meta-sep {
+  opacity: 0.55;
+}
+
+.post-row__stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 3px;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .post-row__extra {
   position: relative;
   z-index: 2;
-  padding-top: 4px;
+  padding-top: 6px;
+}
+
+@media (max-width: 640px) {
+  .post-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .post-row__stats {
+    grid-column: 2;
+    padding-top: 2px;
+  }
 }
 </style>

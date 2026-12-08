@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, Clock, ShieldCheck } from '@lucide/vue'
+import { ArrowLeft } from '@lucide/vue'
 import { getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
 import { formatDateTime, formatDeadlineStatus } from '@/composables/presentation'
 import { deadlineInFuture } from '@/composables/task/taskState'
-import { taskStatuses } from '@/constants/task'
+import { matchingModes } from '@/constants/task'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskSummary from '@/components/task/TaskSummary.vue'
 import TaskMatchingActions from '@/components/task/TaskMatchingActions.vue'
@@ -35,17 +34,17 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
 </script>
 
 <template>
-  <section class="stack">
+  <section class="page-narrow stack">
     <nav class="detail-crumb" aria-label="任务导航">
       <router-link class="crumb-back" :to="{ name: 'tasks' }">
         <ArrowLeft :size="15" aria-hidden="true" />
         返回任务大厅
       </router-link>
-      <router-link v-if="session.identity" class="crumb-link" :to="{ name: 'my-tasks' }">我的任务工作台</router-link>
+      <router-link v-if="session.identity" class="crumb-link" :to="{ name: 'my-tasks' }">工作台</router-link>
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <div v-if="task" class="detail-split">
+      <div v-if="task" class="task-detail-grid">
         <div class="detail-main stack">
           <TaskSummary :task="task" />
           <TaskCandidates
@@ -57,42 +56,51 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
           <TaskFulfillmentLinks v-if="session.identity" :task-id="id" :active-id="task.currentFulfillmentId" />
         </div>
 
-        <aside class="detail-rail" aria-label="报酬与操作">
-          <el-card>
-            <div class="rail-body">
-              <div class="rail-reward">
-                <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
-                <DisplayLabel :value="task.status" :labels="taskStatuses" />
-              </div>
-
-              <p v-if="task.rewardDescription && task.rewardType !== 'OFFLINE'" class="rail-reward-note">
+        <aside class="task-side" aria-label="任务属性与操作">
+          <div class="paper-list side-panel">
+            <div class="side-panel__reward">
+              <span class="side-panel__eyebrow">任务报酬</span>
+              <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" large />
+              <p v-if="task.rewardDescription && task.rewardType !== 'OFFLINE'" class="side-panel__note">
                 {{ task.rewardDescription }}
               </p>
-
-              <div class="rail-deadline" :class="{ 'rail-deadline--urgent': deadlineInfo.urgent }">
-                <div class="rail-deadline__row">
-                  <span class="rail-deadline__label">
-                    <Clock :size="14" aria-hidden="true" />
-                    招募截止
-                  </span>
-                  <strong class="tabular">{{ deadlineInfo.text }}</strong>
-                </div>
-                <span class="rail-deadline__exact tabular">{{ formatDateTime(task.deadline) }}</span>
-              </div>
-
-              <TaskMatchingActions :task="task" @updated="reload" />
-
-              <div v-if="chatPeer || !owner" class="rail-secondary">
-                <ChatStartButton :peer-id="chatPeer" :context="{ type: 'TASK', id }" />
-                <ReportButton v-if="!owner" target-type="TASK" :target-id="id" />
-              </div>
-
-              <div v-if="task.rewardType === 'POINTS'" class="escrow-tip">
-                <ShieldCheck :size="14" aria-hidden="true" />
-                <span>积分由平台托管，履约确认完成后自动结算给接单者。</span>
-              </div>
             </div>
-          </el-card>
+
+            <dl class="spec-list">
+              <div class="spec-row">
+                <dt>{{ task.category === 'ERRAND' ? '取件地点' : '地点' }}</dt>
+                <dd>{{ [task.campus, task.location].filter(Boolean).join(' · ') || '—' }}</dd>
+              </div>
+              <div v-if="task.deliveryLocation" class="spec-row">
+                <dt>送达地点</dt>
+                <dd>{{ task.deliveryLocation }}</dd>
+              </div>
+              <div class="spec-row">
+                <dt>接单方式</dt>
+                <dd>{{ task.matchingMode ? matchingModes[task.matchingMode] : '—' }}</dd>
+              </div>
+              <div class="spec-row">
+                <dt>招募截止</dt>
+                <dd class="tabular">
+                  <span :class="{ 'spec-urgent': deadlineInfo.urgent }">{{ deadlineInfo.text }}</span>
+                  <div class="spec-sub">{{ formatDateTime(task.deadline) }}</div>
+                </dd>
+              </div>
+              <div v-if="task.requiresProof" class="spec-row">
+                <dt>交付凭证</dt>
+                <dd>建议附带图片</dd>
+              </div>
+            </dl>
+
+            <div class="side-panel__actions">
+              <TaskMatchingActions :task="task" @updated="reload" />
+            </div>
+
+            <div v-if="chatPeer || !owner" class="side-panel__foot">
+              <ChatStartButton :peer-id="chatPeer" :context="{ type: 'TASK', id }" size="small" link />
+              <ReportButton v-if="!owner" target-type="TASK" :target-id="id" />
+            </div>
+          </div>
         </aside>
       </div>
     </LoadState>
@@ -100,83 +108,102 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
 </template>
 
 <style scoped>
-.rail-body {
+.task-detail-grid {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 304px;
+  gap: 20px;
+  align-items: start;
 }
 
-.rail-reward {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.task-side {
+  min-width: 0;
 }
 
-.rail-reward-note {
-  margin: 0;
+.side-panel {
+  display: grid;
+}
+
+.side-panel__reward {
+  display: grid;
+  gap: 6px;
+  padding: 20px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.side-panel__eyebrow {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.side-panel__note {
+  margin: 2px 0 0;
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
 }
 
-.rail-deadline {
+.spec-list {
+  margin: 0;
+  padding: 16px 20px;
   display: grid;
-  gap: 4px;
-  padding: 12px 14px;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-control);
-}
-
-.rail-deadline--urgent {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-}
-
-.rail-deadline__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 11px;
+  border-bottom: 1px solid var(--color-border-soft);
   font-size: var(--font-size-sm);
 }
 
-.rail-deadline__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
+.spec-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
 }
 
-.rail-deadline__exact {
+.spec-row dt {
+  margin: 0;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
-.rail-secondary {
+.spec-row dd {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.spec-urgent {
+  color: var(--color-warning-text);
+  font-weight: 600;
+}
+
+.spec-sub {
+  margin-top: 2px;
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.side-panel__actions {
+  padding: 16px 20px;
+}
+
+.side-panel__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 10px;
+  padding: 10px 20px;
+  background: var(--color-surface-subtle);
   border-top: 1px solid var(--color-border-soft);
 }
 
-.escrow-tip {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  line-height: 1.5;
-}
+@media (max-width: 860px) {
+  .task-detail-grid {
+    grid-template-columns: 1fr;
+  }
 
-.escrow-tip svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--color-success);
+  .task-side {
+    order: -1;
+  }
 }
 </style>

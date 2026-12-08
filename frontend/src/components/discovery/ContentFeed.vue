@@ -9,7 +9,6 @@ import { taskCategories } from '@/constants/task'
 import { useRequest } from '@/composables/useRequest'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import LoadState from '@/components/shared/LoadState.vue'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -42,12 +41,6 @@ function selectScope(next: FeedScope) {
   page.value = 1
 }
 
-function selectSort(next: Query<'listContent'>['sortBy']) {
-  if (sortBy.value === next) return
-  sortBy.value = next
-  page.value = 1
-}
-
 function submitSearch() {
   submittedKeyword.value = keyword.value.trim()
   page.value = 1
@@ -57,6 +50,13 @@ function clearSearch() {
   keyword.value = ''
   submittedKeyword.value = ''
   page.value = 1
+}
+
+function categoryLabel(item: Schema<'ContentItemView'>) {
+  if (!item.category) return ''
+  return item.itemType === 'TASK'
+    ? (taskCategories[item.category as keyof typeof taskCategories] ?? item.category)
+    : (postCategories[item.category as keyof typeof postCategories] ?? item.category)
 }
 
 function itemRoute(item: Schema<'ContentItemView'>) {
@@ -71,143 +71,119 @@ function itemRoute(item: Schema<'ContentItemView'>) {
 
 <template>
   <div class="stack">
-    <div class="surface-bar">
-      <div class="segment-group" role="tablist" aria-label="内容类型筛选">
-        <button
-          type="button"
-          role="tab"
-          class="segment-btn"
-          :class="{ 'is-active': scope === 'ALL' }"
-          :aria-selected="scope === 'ALL'"
-          @click="selectScope('ALL')"
-        >
-          全部动态
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="segment-btn"
-          :class="{ 'is-active': scope === 'TASK' }"
-          :aria-selected="scope === 'TASK'"
-          @click="selectScope('TASK')"
-        >
-          互助任务
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="segment-btn"
-          :class="{ 'is-active': scope === 'POST' }"
-          :aria-selected="scope === 'POST'"
-          @click="selectScope('POST')"
-        >
-          社区帖子
-        </button>
-      </div>
-
-      <div class="feed-toolbar__right">
-        <form class="feed-search" @submit.prevent="submitSearch">
-          <el-input
-            v-model="keyword"
-            size="small"
-            clearable
-            placeholder="搜索关键词，回车查询"
-            @clear="clearSearch"
-          >
-            <template #prefix>
-              <Search :size="14" aria-hidden="true" />
-            </template>
-          </el-input>
-        </form>
-
-        <div class="sort-pills" aria-label="排序方式">
+    <section class="paper-list">
+      <div class="paper-list__head">
+        <div class="tab-strip" role="tablist" aria-label="内容类型">
           <button
-            v-for="(label, value) in contentSorts"
-            :key="value"
             type="button"
-            class="filter-chip"
-            :class="{ 'is-active': sortBy === value }"
-            @click="selectSort(value as Query<'listContent'>['sortBy'])"
+            role="tab"
+            class="tab-strip__btn"
+            :class="{ 'is-active': scope === 'ALL' }"
+            :aria-selected="scope === 'ALL'"
+            @click="selectScope('ALL')"
           >
-            {{ label }}
+            全部
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab-strip__btn"
+            :class="{ 'is-active': scope === 'TASK' }"
+            :aria-selected="scope === 'TASK'"
+            @click="selectScope('TASK')"
+          >
+            互助任务
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab-strip__btn"
+            :class="{ 'is-active': scope === 'POST' }"
+            :aria-selected="scope === 'POST'"
+            @click="selectScope('POST')"
+          >
+            社区帖子
           </button>
         </div>
+
+        <div class="feed-controls">
+          <form class="feed-search" @submit.prevent="submitSearch">
+            <el-input
+              v-model="keyword"
+              size="small"
+              clearable
+              placeholder="搜索动态…"
+              @clear="clearSearch"
+            >
+              <template #prefix>
+                <Search :size="14" aria-hidden="true" />
+              </template>
+            </el-input>
+          </form>
+
+          <el-select v-model="sortBy" size="small" style="width: 108px" aria-label="排序方式" @change="page = 1">
+            <el-option v-for="(label, value) in contentSorts" :key="value" :label="label" :value="value" />
+          </el-select>
+
+          <slot name="actions" />
+        </div>
       </div>
-    </div>
 
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="当前筛选条件下暂无动态" @retry="reload">
-      <div class="feed-stream">
-        <article
-          v-for="item in data?.items"
-          :key="`${item.itemType}-${item.sourceId}`"
-          class="stream-card"
-        >
-          <div class="stream-card__head">
-            <div class="stream-card__badges">
-              <DisplayLabel :value="item.itemType" :labels="contentTypes" :dot="false" />
-              <DisplayLabel
-                :value="item.category"
-                :labels="item.itemType === 'TASK' ? taskCategories : postCategories"
-                tone="neutral"
-                :dot="false"
+      <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="当前筛选下暂无内容" @retry="reload">
+        <div class="feed-rows">
+          <article v-for="item in data?.items ?? []" :key="`${item.itemType}-${item.sourceId}`" class="paper-list__row feed-row">
+            <div class="feed-row__main">
+              <div class="feed-row__headline">
+                <span class="feed-row__kind">{{ item.itemType ? contentTypes[item.itemType] : '' }}</span>
+                <router-link v-if="itemRoute(item)" class="feed-row__title" :to="itemRoute(item)!">
+                  {{ item.title }}
+                </router-link>
+                <strong v-else class="feed-row__title">{{ item.title }}</strong>
+              </div>
+
+              <p v-if="item.summary" class="feed-row__summary">{{ item.summary }}</p>
+
+              <div class="feed-row__meta tabular">
+                <span class="feed-row__author">
+                  <UserAvatar :name="item.authorName" size="xs" />
+                  <span>{{ item.authorName || '同学' }}</span>
+                </span>
+                <span v-if="categoryLabel(item)" class="meta-sep">·</span>
+                <span v-if="categoryLabel(item)">{{ categoryLabel(item) }}</span>
+                <span v-if="item.sortTime" class="meta-sep">·</span>
+                <time v-if="item.sortTime" :datetime="item.sortTime" :title="formatDateTime(item.sortTime)">
+                  {{ formatRelativeTime(item.sortTime) }}
+                </time>
+              </div>
+            </div>
+
+            <div class="feed-row__side">
+              <TaskReward
+                v-if="item.itemType === 'TASK'"
+                :type="item.rewardType"
+                :amount="item.rewardAmount"
+                :description="item.rewardDescription"
               />
-            </div>
-            <TaskReward
-              v-if="item.itemType === 'TASK' && item.rewardType"
-              :type="item.rewardType"
-              :amount="item.rewardAmount"
-              :description="item.rewardDescription"
-            />
-          </div>
-
-          <h2 class="stream-card__title">
-            <router-link v-if="itemRoute(item)" class="link-title stretched-link" :to="itemRoute(item)!">
-              {{ item.title }}
-            </router-link>
-            <span v-else>{{ item.title }}</span>
-          </h2>
-
-          <p v-if="item.summary" class="preserve-lines stream-card__summary">{{ item.summary }}</p>
-
-          <div class="stream-card__foot">
-            <div class="stream-card__author">
-              <UserAvatar :name="item.authorName" size="xs" />
-              <router-link
-                v-if="item.authorId"
-                class="stream-author stream-interactive"
-                :to="{ name: 'user-profile', params: { userId: item.authorId } }"
-              >
-                {{ item.authorName || '同学' }}
-              </router-link>
-              <span v-else class="stream-author">{{ item.authorName || '同学' }}</span>
-              <time
-                v-if="item.createdAt"
-                :datetime="item.createdAt"
-                :title="formatDateTime(item.createdAt)"
-                class="stream-time tabular"
-              >
-                {{ formatRelativeTime(item.createdAt) }}
-              </time>
-            </div>
-            <div class="stream-interactive">
+              <span v-else class="feed-row__post-hint">社区讨论</span>
               <ChatStartButton
-                v-if="item.itemType && item.sourceId"
-                size="small"
+                v-if="item.authorId && item.itemType && item.sourceId"
                 :peer-id="item.authorId"
                 :context="{ type: item.itemType, id: item.sourceId }"
+                size="small"
+                link
               />
             </div>
-          </div>
-        </article>
-      </div>
-    </LoadState>
+          </article>
+        </div>
+      </LoadState>
+    </section>
 
-    <PagePagination v-model="page" :size="data?.size" :total="data?.total" />
+    <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
   </div>
 </template>
 
 <style scoped>
-.feed-toolbar__right {
+.feed-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -215,125 +191,115 @@ function itemRoute(item: Schema<'ContentItemView'>) {
 }
 
 .feed-search {
-  width: 210px;
+  width: 196px;
   max-width: 100%;
 }
 
-.sort-pills {
-  display: inline-flex;
-  gap: 6px;
-}
-
-.feed-stream {
+.feed-row {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 24px;
 }
 
-.stream-card {
-  position: relative;
+.feed-row__main {
   display: grid;
-  gap: 10px;
-  padding: 18px 20px;
-  background: var(--color-surface);
-  border: var(--card-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+  gap: 5px;
+  min-width: 0;
 }
 
-.stream-card:hover {
-  border-color: var(--color-brand);
-  box-shadow: var(--shadow-card-hover);
-}
-
-.stream-card__head {
+.feed-row__headline {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  align-items: baseline;
   gap: 8px;
+  min-width: 0;
 }
 
-.stream-card__badges {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.deadline-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.feed-row__kind {
+  flex-shrink: 0;
   font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  padding: 2px 6px;
-}
-
-.deadline-pill--urgent {
-  color: var(--color-warning-text);
-  background: var(--color-warning-bg);
-  border-radius: var(--radius-sm);
   font-weight: 600;
+  color: var(--color-text-muted);
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-subtle);
+  line-height: 1.5;
 }
 
-.stream-card__title {
-  margin: 0;
-  font-size: var(--font-size-lg);
+.feed-row__title {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--color-text);
   line-height: 1.4;
-}
-
-.stretched-link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-
-.stream-card__summary {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: 1.65;
-  display: -webkit-box;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--transition-fast);
 }
 
-.stream-card__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border-soft);
-}
-
-.stream-card__author {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.stream-interactive {
-  position: relative;
-  z-index: 2;
-}
-
-.stream-author {
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-text-secondary);
-}
-
-.stream-author:hover {
+.feed-row:hover .feed-row__title {
   color: var(--color-brand);
 }
 
-.stream-time {
+.feed-row__summary {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+}
+
+.feed-row__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+}
+
+.meta-sep {
+  opacity: 0.55;
+}
+
+.feed-row__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.feed-row__post-hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 680px) {
+  .feed-search {
+    width: 100%;
+    flex: 1 1 180px;
+  }
+
+  .feed-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .feed-row__side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 }
 </style>

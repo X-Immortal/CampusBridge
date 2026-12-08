@@ -1,114 +1,107 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { ArrowRight, Flame, MapPin, MessageSquare, ThumbsUp } from '@lucide/vue'
+import { ArrowRight } from '@lucide/vue'
 import { getRecommendations } from '@/api/discovery'
 import type { Result } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
 import { rewardTypes } from '@/constants/task'
-import LoadState from '@/components/shared/LoadState.vue'
 
 const router = useRouter()
-const { data, loading, error, load } = useRequest<Result<'getRecommendations'>>()
-const reload = () => load(getRecommendations)
-void reload()
+const { data, load } = useRequest<Result<'getRecommendations'>>()
+void load(getRecommendations)
 </script>
 
 <template>
-  <LoadState :loading="loading" :error="error" @retry="reload">
-    <div class="rail-stack">
-      <el-card body-class="digest-body">
-        <template #header>
-          <div class="digest-head">
-            <span>最新招募</span>
-            <router-link v-if="router.hasRoute('tasks')" class="digest-more" :to="{ name: 'tasks' }">
-              全部
-              <ArrowRight :size="13" aria-hidden="true" />
-            </router-link>
-          </div>
-        </template>
-        <el-empty v-if="!data?.latestTasks?.length" description="暂无招募任务" :image-size="48" />
-        <ul v-else class="digest-list">
-          <li v-for="item in data.latestTasks.slice(0, 5)" :key="item.id" class="digest-row">
-            <router-link
-              v-if="item.id && router.hasRoute('task-detail')"
-              class="digest-link"
-              :to="{ name: 'task-detail', params: { taskId: item.id } }"
-            >
-              <span class="digest-title">{{ item.title }}</span>
-              <span class="digest-sub tabular">
-                <span class="digest-meta">
-                  <MapPin :size="12" aria-hidden="true" />
-                  {{ item.campus || '校园' }}
-                </span>
-                <span v-if="item.rewardType === 'POINTS'" class="digest-points">{{ item.rewardAmount ?? 0 }} 积分</span>
-                <span v-else-if="item.rewardType" class="digest-reward-text">{{ rewardTypes[item.rewardType] }}</span>
-              </span>
-            </router-link>
-          </li>
-        </ul>
-      </el-card>
-
-      <el-card body-class="digest-body">
-        <template #header>
-          <div class="digest-head">
-            <span class="digest-head__title">
-              <Flame :size="15" class="digest-head__icon" aria-hidden="true" />
-              社区热议
+  <section
+    v-if="data?.latestTasks?.length || data?.hotPosts?.length"
+    class="digest-strip"
+    aria-label="精选速览"
+  >
+    <div class="digest-col">
+      <div class="digest-col__head">
+        <span class="digest-col__title">最新招募</span>
+        <router-link v-if="router.hasRoute('tasks')" class="digest-col__more" :to="{ name: 'tasks' }">
+          任务大厅
+          <ArrowRight :size="12" aria-hidden="true" />
+        </router-link>
+      </div>
+      <ul class="digest-list">
+        <li v-for="item in (data?.latestTasks ?? []).slice(0, 3)" :key="item.id">
+          <router-link
+            v-if="item.id && router.hasRoute('task-detail')"
+            class="digest-row"
+            :to="{ name: 'task-detail', params: { taskId: item.id } }"
+          >
+            <span class="digest-row__title">{{ item.title }}</span>
+            <span class="digest-row__meta tabular">
+              <template v-if="item.rewardType === 'POINTS'">托管 {{ item.rewardAmount ?? 0 }} 积分</template>
+              <template v-else-if="item.rewardType">{{ rewardTypes[item.rewardType] }}</template>
             </span>
-            <router-link v-if="router.hasRoute('posts')" class="digest-more" :to="{ name: 'posts' }">
-              全部
-              <ArrowRight :size="13" aria-hidden="true" />
-            </router-link>
-          </div>
-        </template>
-        <el-empty v-if="!data?.hotPosts?.length" description="暂无热门帖子" :image-size="48" />
-        <ul v-else class="digest-list">
-          <li v-for="item in data.hotPosts.slice(0, 5)" :key="item.id" class="digest-row">
-            <router-link
-              v-if="item.id && router.hasRoute('post-detail')"
-              class="digest-link"
-              :to="{ name: 'post-detail', params: { postId: item.id } }"
-            >
-              <span class="digest-title">{{ item.title }}</span>
-              <span class="digest-sub tabular">
-                <span>{{ item.authorName || '同学' }}</span>
-                <span class="digest-stats">
-                  <span class="digest-meta"><MessageSquare :size="11" aria-hidden="true" />{{ item.replyCount ?? 0 }}</span>
-                  <span class="digest-meta"><ThumbsUp :size="11" aria-hidden="true" />{{ item.likeCount ?? 0 }}</span>
-                </span>
-              </span>
-            </router-link>
-          </li>
-        </ul>
-      </el-card>
+          </router-link>
+        </li>
+      </ul>
     </div>
-  </LoadState>
+
+    <div class="digest-col">
+      <div class="digest-col__head">
+        <span class="digest-col__title">社区热议</span>
+        <router-link v-if="router.hasRoute('posts')" class="digest-col__more" :to="{ name: 'posts' }">
+          全部帖子
+          <ArrowRight :size="12" aria-hidden="true" />
+        </router-link>
+      </div>
+      <ul class="digest-list">
+        <li v-for="item in (data?.hotPosts ?? []).slice(0, 3)" :key="item.id">
+          <router-link
+            v-if="item.id && router.hasRoute('post-detail')"
+            class="digest-row"
+            :to="{ name: 'post-detail', params: { postId: item.id } }"
+          >
+            <span class="digest-row__title">{{ item.title }}</span>
+            <span class="digest-row__meta tabular">{{ item.replyCount ?? 0 }} 回复 · {{ item.likeCount ?? 0 }} 赞</span>
+          </router-link>
+        </li>
+      </ul>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.rail-stack {
+.digest-strip {
   display: grid;
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--color-surface);
+  border: var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
 }
 
-.digest-head {
+.digest-col {
+  min-width: 0;
+  padding: 12px 18px;
+}
+
+.digest-col + .digest-col {
+  border-left: 1px solid var(--color-border);
+}
+
+.digest-col__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-bottom: 8px;
 }
 
-.digest-head__title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.digest-col__title {
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
 }
 
-.digest-head__icon {
-  color: var(--color-warning);
-}
-
-.digest-more {
+.digest-col__more {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -117,72 +110,56 @@ void reload()
   color: var(--color-brand);
 }
 
-:deep(.digest-body) {
-  padding: 4px 0;
+.digest-col__more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .digest-list {
   list-style: none;
-  padding: 0;
   margin: 0;
-}
-
-.digest-row + .digest-row {
-  border-top: 1px solid var(--color-border-soft);
-}
-
-.digest-link {
+  padding: 0;
   display: grid;
-  gap: 5px;
-  padding: 11px 18px;
-  transition: background-color var(--transition-fast);
+  gap: 2px;
 }
 
-.digest-link:hover {
-  background: var(--color-surface-hover);
-}
-
-.digest-link:hover .digest-title {
-  color: var(--color-brand);
-}
-
-.digest-title {
+.digest-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
   font-size: var(--font-size-sm);
-  font-weight: 600;
   color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   transition: color var(--transition-fast);
 }
 
-.digest-sub {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.digest-row:hover {
+  color: var(--color-brand);
+}
+
+.digest-row__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.digest-row__meta {
+  flex-shrink: 0;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
-.digest-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
+@media (max-width: 720px) {
+  .digest-strip {
+    grid-template-columns: 1fr;
+  }
 
-.digest-stats {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.digest-points {
-  font-weight: 700;
-  color: var(--color-gold);
-}
-
-.digest-reward-text {
-  color: var(--color-text-secondary);
+  .digest-col + .digest-col {
+    border-left: none;
+    border-top: 1px solid var(--color-border);
+  }
 }
 </style>

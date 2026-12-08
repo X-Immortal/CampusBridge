@@ -8,7 +8,6 @@ import { formatDateTime } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { taskCategories } from '@/constants/task'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import WorkspaceTaskNav from '@/components/task/WorkspaceTaskNav.vue'
 
@@ -37,84 +36,86 @@ watch(() => session.identity?.verified, reload, { immediate: true })
 </script>
 
 <template>
-  <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
-        <h1 class="section-title">草稿箱</h1>
-      </div>
+  <section class="page-narrow stack">
+    <div class="view-toolbar">
+      <h1 class="section-title">工作台</h1>
       <router-link v-if="session.identity?.verified" :to="{ name: 'task-publish' }">
-        <el-button type="primary">
-          <Plus :size="15" style="margin-right: 4px" aria-hidden="true" />
+        <el-button type="primary" size="small">
+          <Plus :size="14" style="margin-right: 4px" aria-hidden="true" />
           新建任务
         </el-button>
       </router-link>
-    </header>
+    </div>
 
     <WorkspaceTaskNav />
 
-    <el-card v-if="!session.identity?.verified">
-      <div class="actions">
+    <section v-if="!session.identity?.verified" class="paper-list">
+      <div class="paper-list__row actions">
         <span>完成校园实名认证后可保存和发布任务草稿。</span>
         <router-link :to="{ name: 'account', query: { section: 'verification' } }">
           <el-button type="primary" size="small">前往实名认证</el-button>
         </router-link>
       </div>
-    </el-card>
+    </section>
 
-    <LoadState v-else :loading="loading" :error="error" :empty="!data?.length" empty-text="当前没有保存的任务草稿" @retry="reload">
-      <div class="draft-list">
-        <article v-for="draft in data" :key="draft.id" class="draft-card">
-          <div class="draft-card__main">
-            <div class="actions">
-              <DisplayLabel :value="draft.category" :labels="taskCategories" :dot="false" />
-              <strong class="draft-card__title">{{ draft.title || '未命名草稿' }}</strong>
+    <section v-else class="paper-list">
+      <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="当前没有保存的任务草稿" @retry="reload">
+        <article v-for="draft in data" :key="draft.id" class="paper-list__row draft-row">
+          <div class="draft-row__main">
+            <strong class="draft-row__title">{{ draft.title || '未命名草稿' }}</strong>
+            <div class="draft-row__meta tabular">
+              <span v-if="draft.category">{{ taskCategories[draft.category] }}</span>
+              <span v-if="draft.category" class="meta-sep">·</span>
+              <span>更新于 {{ formatDateTime(draft.updatedAt) }}</span>
             </div>
-            <span class="muted tabular">最近更新于 {{ formatDateTime(draft.updatedAt) }}</span>
           </div>
           <div class="actions">
             <router-link :to="{ name: 'task-draft-edit', params: { draftId: draft.id } }">
-              <el-button size="small" type="primary" plain>
-                <FileEdit :size="14" style="margin-right: 4px" aria-hidden="true" />
+              <el-button size="small">
+                <FileEdit :size="13" style="margin-right: 4px" aria-hidden="true" />
                 继续编辑
               </el-button>
             </router-link>
             <el-button size="small" link type="danger" :disabled="busy" @click="remove(draft)">
-              <Trash2 :size="14" style="margin-right: 3px" aria-hidden="true" />
+              <Trash2 :size="13" style="margin-right: 3px" aria-hidden="true" />
               删除
             </el-button>
           </div>
         </article>
-      </div>
-    </LoadState>
+      </LoadState>
+    </section>
   </section>
 </template>
 
 <style scoped>
-.draft-list {
-  display: grid;
-  gap: 12px;
-}
-
-.draft-card {
+.draft-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
-  padding: 16px 20px;
-  background: var(--color-surface);
-  border: var(--card-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
+  gap: 10px 16px;
 }
 
-.draft-card__main {
+.draft-row__main {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
-.draft-card__title {
+.draft-row__title {
   font-size: var(--font-size-base);
   color: var(--color-text);
+}
+
+.draft-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.meta-sep {
+  opacity: 0.55;
 }
 </style>
