@@ -59,19 +59,19 @@
   box-shadow: var(--shadow-card);
 }
 
-/* 左侧低对比度柔和底托（挡住背景网格线，视觉退居主卡片之后） */
+/* 左侧轻纸面承托（纯纸白无投影，挡住背景网格线且不抢主卡片视觉重心） */
 .side-panel-rail {
   display: grid;
   gap: 14px;
   padding: 12px 10px;
   border-radius: var(--radius-card);
-  background: rgba(255, 255, 255, 0.76);
+  background: var(--color-surface);
   border: 1px solid var(--color-border-soft);
 }
 
 :root[data-style='retro'] .side-panel-rail {
-  background: #f5efe3;
-  border: 1px solid #dfd6c5;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
 
 .side-nav {
@@ -116,7 +116,7 @@
 }
 
 .side-nav__item:hover {
-  background: rgba(255, 254, 251, 0.72);
+  background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
@@ -129,10 +129,10 @@
 
 :root[data-style='retro'] .side-nav__item[aria-current='page'],
 :root[data-style='retro'] .side-nav__item[aria-pressed='true'] {
-  background: var(--color-surface);
-  border-color: #dcd1be;
+  background: transparent;
+  border-color: transparent;
   color: var(--color-brand);
-  box-shadow: inset 3px 0 0 var(--color-brand);
+  box-shadow: inset 2.5px 0 0 var(--color-brand);
 }
 
 .side-nav__topic {
@@ -153,7 +153,7 @@
 }
 
 .side-nav__topic:hover {
-  background: rgba(255, 254, 251, 0.72);
+  background: var(--color-surface-hover);
   color: var(--color-brand);
 }
 
@@ -164,10 +164,10 @@
 }
 
 :root[data-style='retro'] .side-nav__topic[aria-pressed='true'] {
-  background: var(--color-surface);
-  border-color: #dcd1be;
+  background: transparent;
+  border-color: transparent;
   color: var(--color-brand);
-  box-shadow: inset 3px 0 0 var(--color-brand);
+  box-shadow: inset 2.5px 0 0 var(--color-brand);
 }
 
 .side-nav__hash {
