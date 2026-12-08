@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>飞架 · CampusBridge</title>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="#72277f"/>
+  <circle cx="45" cy="19" r="5" fill="#ffcf77"/>
+  <path d="M11 43c8 0 12-4 17-14 3-6 7-10 13-10" fill="none" stroke="#dba9e6" stroke-width="6" stroke-linecap="round"/>
+  <path d="M11 42c11 0 14-2 21-9 7-7 13-8 21-8v7c-10 0-15 5-19 14H23c2-4 5-8 9-11-6 5-12 9-21 12z" fill="#fff8ed"/>
+</svg>

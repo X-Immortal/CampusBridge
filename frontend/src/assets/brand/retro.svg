@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>桥券 · CampusBridge</title>
+  <path fill="#493047" d="M7 6h49v5h5v46h-5v4H9v-4H4V12h3z"/>
+  <path fill="#fff1cd" stroke="#713272" stroke-width="3" d="M8 5h45v4h5v42h-5v5H8v-5H4V10h4z"/>
+  <path fill="#7a2887" d="M10 12h42v23H10z"/>
+  <circle fill="#f4c66d" cx="42" cy="21" r="5"/>
+  <path fill="#fff1cd" d="M10 31h5v-4h6v-4h13v4h6v4h12v6H10z"/>
+  <path fill="#662663" d="M9 37h44v10h-9v-3a5 5 0 0 0-10 0v3h-7v-3a5 5 0 0 0-10 0v3H9z"/>
+  <path stroke="#b07831" stroke-width="2" d="M14 51h13m4 0h3m4 0h10"/>
+</svg>

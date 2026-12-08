@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrandMark from '@/components/shared/BrandMark.vue'
 import { ArrowLeft } from '@lucide/vue'
 import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
 </script>
@@ -7,14 +8,7 @@ import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
   <div class="auth-page">
     <header class="auth-header">
       <router-link class="auth-brand" to="/" aria-label="CampusBridge 首页">
-        <span class="auth-brand__mark" aria-hidden="true">
-          <span class="auth-brand__stamp mono">CB</span>
-          <svg class="auth-brand__svg" viewBox="0 0 28 28" width="28" height="28" fill="none">
-            <rect width="28" height="28" rx="7" fill="currentColor" />
-            <path d="M7.5 19.5V11.2L14 7.5L20.5 11.2V19.5" stroke="#fff" stroke-width="1.9" stroke-linejoin="round" />
-            <path d="M11 19.5V14.8C11 13.4 12.3 12.3 14 12.3C15.7 12.3 17 13.4 17 14.8V19.5" stroke="#fff" stroke-width="1.9" stroke-linecap="round" />
-          </svg>
-        </span>
+        <BrandMark />
         <span class="auth-brand__copy">
           <span class="auth-brand__name">CampusBridge</span>
           <span class="auth-brand__tag mono">CAMPUS AID</span>
@@ -59,39 +53,6 @@ import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-}
-
-.auth-brand__mark {
-  display: inline-flex;
-  color: var(--color-brand);
-}
-
-.auth-brand__stamp {
-  display: none;
-  width: 30px;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-brand);
-  color: var(--color-text-on-primary);
-  border: 1.5px solid var(--color-border-ink);
-  border-radius: var(--radius-sm);
-  box-shadow: 2px 2px 0 var(--color-border-ink);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.auth-brand__svg {
-  display: block;
-}
-
-:root[data-style='retro'] .auth-brand__stamp {
-  display: inline-flex;
-}
-
-:root[data-style='retro'] .auth-brand__svg {
-  display: none;
 }
 
 .auth-brand__copy {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrandMark from '@/components/shared/BrandMark.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -62,13 +63,7 @@ function isActive(name: string) {
     <aside class="admin-rail">
       <div class="admin-rail__top">
         <router-link class="admin-brand" to="/admin">
-          <span class="admin-brand__mark" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="28" height="28" fill="none">
-              <rect width="28" height="28" rx="7" fill="currentColor" />
-              <path d="M7.5 19.5V11.2L14 7.5L20.5 11.2V19.5" stroke="#fff" stroke-width="1.9" stroke-linejoin="round" />
-              <path d="M11 19.5V14.8C11 13.4 12.3 12.3 14 12.3C15.7 12.3 17 13.4 17 14.8V19.5" stroke="#fff" stroke-width="1.9" stroke-linecap="round" />
-            </svg>
-          </span>
+          <BrandMark />
           <span class="admin-brand__copy">
             <span class="admin-brand__name">CampusBridge</span>
             <span class="admin-brand__sub">治理管理后台</span>
@@ -151,11 +146,6 @@ function isActive(name: string) {
   gap: 10px;
   padding: 4px 6px 14px;
   border-bottom: 1px solid var(--color-border-soft);
-}
-
-.admin-brand__mark {
-  display: inline-flex;
-  color: var(--color-brand);
 }
 
 .admin-brand__copy {

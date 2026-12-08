@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrandMark from '@/components/shared/BrandMark.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -101,14 +102,7 @@ function handleAccountCommand(command: string) {
       <div class="site-header__inner">
         <div class="site-header__left">
           <router-link class="site-brand" to="/" aria-label="CampusBridge">
-            <span class="site-brand__mark" aria-hidden="true">
-              <span class="site-brand__stamp mono">CB</span>
-              <svg class="site-brand__svg" viewBox="0 0 28 28" width="28" height="28" fill="none">
-                <rect width="28" height="28" rx="7" fill="currentColor" />
-                <path d="M7.5 19.5V11.2L14 7.5L20.5 11.2V19.5" stroke="#fff" stroke-width="1.9" stroke-linejoin="round" />
-                <path d="M11 19.5V14.8C11 13.4 12.3 12.3 14 12.3C15.7 12.3 17 13.4 17 14.8V19.5" stroke="#fff" stroke-width="1.9" stroke-linecap="round" />
-              </svg>
-            </span>
+            <BrandMark />
             <span class="site-brand__text">
               <span class="site-brand__name">CampusBridge</span>
               <span class="site-brand__sub">CAMPUS AID</span>
@@ -321,31 +315,6 @@ function handleAccountCommand(command: string) {
   flex-shrink: 0;
 }
 
-.site-brand__mark {
-  display: inline-flex;
-  color: var(--color-brand);
-}
-
-.site-brand__stamp {
-  display: none;
-  width: 30px;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-brand);
-  color: var(--color-text-on-primary);
-  border: 1.5px solid var(--color-border-ink);
-  border-radius: var(--radius-sm);
-  box-shadow: 2px 2px 0 var(--color-border-ink);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.site-brand__svg {
-  display: block;
-}
-
 .site-brand__text {
   display: grid;
   line-height: 1.12;
@@ -417,9 +386,6 @@ function handleAccountCommand(command: string) {
   border-radius: 2px;
   background: var(--color-brand);
 }
-
-:root[data-style='retro'] .site-brand__stamp { display: inline-flex; }
-:root[data-style='retro'] .site-brand__svg { display: none; }
 
 :root[data-style='retro'] .main-nav__link {
   padding: 10px clamp(10px, 1vw, 15px) 11px;

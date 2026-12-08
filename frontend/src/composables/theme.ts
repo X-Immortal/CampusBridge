@@ -20,6 +20,8 @@ const currentStyle = ref<UiStyle>(readStoredStyle())
 function applyStyle(style: UiStyle) {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.style = style
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (icon) icon.href = `${import.meta.env.BASE_URL}favicon-${style}.svg`
   }
 }
 
