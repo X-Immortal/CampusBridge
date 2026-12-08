@@ -3,11 +3,13 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { CheckCheck, MessageSquarePlus, ShieldBan } from '@lucide/vue'
 import { listConversations, markAllConversationsRead } from '@/api/chat'
+import { formatRelativeTime } from '@/composables/presentation'
 import ChatThread from '@/components/chat/ChatThread.vue'
 import ConversationStarter from '@/components/chat/ConversationStarter.vue'
 import BlockListDrawer from '@/components/chat/BlockListDrawer.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useInboxStore } from '@/stores/inbox'
@@ -49,12 +51,12 @@ async function readAll() {
 
 <template>
   <section class="chat-workspace">
-    <div class="chat-frame">
+    <div class="chat-frame" :class="{ 'chat-frame--has-active': conversationId > 0 }">
       <aside class="chat-sidebar" aria-label="会话列表">
         <div class="chat-sidebar__top">
           <div class="chat-sidebar__title">
-            <span>私聊会话</span>
-            <span class="chat-conn mono">
+            <span class="chat-sidebar__heading">站内私聊</span>
+            <span class="chat-conn">
               <span
                 class="status-dot"
                 :class="{
@@ -63,26 +65,26 @@ async function readAll() {
                 }"
                 aria-hidden="true"
               />
-              {{ socket.state === 'connected' ? '在线' : socket.state === 'connecting' ? '连接中' : '已断开' }}
+              {{ socket.state === 'connected' ? '实时在线' : socket.state === 'connecting' ? '连接中' : '已断开' }}
               <el-button v-if="socket.state === 'disconnected'" link type="primary" size="small" @click="socket.connect()">重连</el-button>
             </span>
           </div>
           <div class="chat-sidebar__tools">
             <el-button type="primary" size="small" @click="create = true">
               <MessageSquarePlus :size="14" style="margin-right: 4px" aria-hidden="true" />
-              新建
+              新建私聊
             </el-button>
             <el-button size="small" :disabled="!inbox.messages" :loading="busy" title="全部标为已读" @click="readAll">
               <CheckCheck :size="14" aria-hidden="true" />
             </el-button>
-            <el-button size="small" title="拉黑管理" @click="blockDrawer = true">
+            <el-button size="small" title="拉黑名单" @click="blockDrawer = true">
               <ShieldBan :size="14" aria-hidden="true" />
             </el-button>
           </div>
         </div>
 
         <div class="chat-sidebar__scroll">
-          <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="暂无会话" @retry="refresh">
+          <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="还没有私聊会话" @retry="refresh">
             <div class="conversation-list">
               <router-link
                 v-for="entry in data?.items"
@@ -91,9 +93,17 @@ async function readAll() {
                 :class="{ 'conversation-link--selected': entry.id === conversationId }"
                 :to="{ name: 'conversation-detail', params: { conversationId: entry.id } }"
               >
-                <strong class="conversation-peer">{{ entry.peerNickname || '同学' }}</strong>
-                <span v-if="entry.unreadCount" class="conversation-unread mono">{{ entry.unreadCount }}</span>
-                <span class="muted conversation-preview">{{ entry.lastMessagePreview || '暂无消息' }}</span>
+                <UserAvatar :name="entry.peerNickname" size="sm" />
+                <div class="conversation-info">
+                  <div class="conversation-row-top">
+                    <strong class="conversation-peer">{{ entry.peerNickname || '同学' }}</strong>
+                    <span v-if="entry.lastMessageAt" class="conversation-time tabular">{{ formatRelativeTime(entry.lastMessageAt) }}</span>
+                  </div>
+                  <div class="conversation-row-bottom">
+                    <span class="conversation-preview">{{ entry.lastMessagePreview || '暂无消息' }}</span>
+                    <span v-if="entry.unreadCount" class="conversation-unread tabular">{{ entry.unreadCount > 99 ? '99+' : entry.unreadCount }}</span>
+                  </div>
+                </div>
               </router-link>
             </div>
             <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
@@ -110,7 +120,7 @@ async function readAll() {
           @changed="synchronize"
         />
         <div v-else class="chat-empty">
-          <el-empty description="从左侧选择一个会话，或点击“新建”发起私聊" :image-size="72" />
+          <el-empty description="从左侧选择一个会话，或点击“新建私聊”联系同学" :image-size="76" />
         </div>
       </div>
     </div>
@@ -123,10 +133,10 @@ async function readAll() {
 <style scoped>
 .chat-frame {
   display: grid;
-  grid-template-columns: 276px minmax(0, 1fr);
-  height: clamp(500px, calc(100vh - 150px), 780px);
+  grid-template-columns: 300px minmax(0, 1fr);
+  height: clamp(540px, calc(100vh - 156px), 800px);
   background: var(--color-surface);
-  border: 1.5px solid var(--color-border-ink);
+  border: var(--card-border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   overflow: hidden;
@@ -136,16 +146,16 @@ async function readAll() {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--color-surface-subtle);
-  border-right: 1.5px solid var(--color-border-ink);
+  background: #fcfbf8;
+  border-right: 1px solid var(--color-border);
 }
 
 .chat-sidebar__top {
   display: grid;
   gap: 10px;
-  padding: 12px;
-  background: var(--color-shell);
-  border-bottom: 1px solid var(--color-border);
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border-soft);
 }
 
 .chat-sidebar__title {
@@ -153,8 +163,12 @@ async function readAll() {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: var(--font-size-sm);
+}
+
+.chat-sidebar__heading {
+  font-size: var(--font-size-base);
   font-weight: 700;
+  color: var(--color-text);
 }
 
 .chat-conn {
@@ -162,7 +176,6 @@ async function readAll() {
   align-items: center;
   gap: 5px;
   font-size: var(--font-size-xs);
-  font-weight: 500;
   color: var(--color-text-muted);
 }
 
@@ -181,30 +194,41 @@ async function readAll() {
 
 .conversation-list {
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 
 .conversation-link {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 4px 8px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  gap: 10px;
   padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .conversation-link:hover {
-  background: var(--color-surface-hover);
-  border-color: var(--color-border-ink);
+  background: var(--color-surface-subtle);
 }
 
 .conversation-link--selected {
-  border: 1.5px solid var(--color-success);
-  background: var(--color-success-bg);
-  box-shadow: var(--shadow-sm);
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-border);
+}
+
+.conversation-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.conversation-row-top,
+.conversation-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .conversation-peer {
@@ -212,23 +236,36 @@ async function readAll() {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--font-size-sm);
+  color: var(--color-text);
 }
 
-.conversation-unread {
-  padding: 1px 6px;
+.conversation-time {
   font-size: 0.72rem;
-  font-weight: 700;
-  background: var(--color-brand);
-  color: var(--color-text-on-primary);
-  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  flex-shrink: 0;
 }
 
 .conversation-preview {
-  grid-column: 1 / -1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.conversation-unread {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--color-brand);
+  color: #fff;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
 }
 
 .chat-stage {
@@ -242,24 +279,26 @@ async function readAll() {
   flex: 1;
   display: grid;
   place-items: center;
-  background-color: var(--color-bg);
-  background-image:
-    linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background: var(--color-bg);
 }
 
 @media (max-width: 780px) {
   .chat-frame {
     grid-template-columns: 1fr;
-    height: auto;
-    min-height: 540px;
+    height: calc(100vh - 130px);
+    min-height: 480px;
+  }
+
+  .chat-frame--has-active .chat-sidebar {
+    display: none;
+  }
+
+  .chat-frame:not(.chat-frame--has-active) .chat-stage {
+    display: none;
   }
 
   .chat-sidebar {
-    max-height: 240px;
     border-right: none;
-    border-bottom: 1.5px solid var(--color-border-ink);
   }
 }
 </style>

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { formatDateTime } from '@/composables/presentation'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { ArrowLeft, Bookmark, ThumbsUp } from '@lucide/vue'
+import { ArrowLeft, Award, Bookmark, ThumbsUp } from '@lucide/vue'
 import { cancelInteraction, closePost, createInteraction, deletePost, getPostDetail, reopenPost } from '@/api/community'
 import type { Schema } from '@/api/types'
+import { formatDateTime } from '@/composables/presentation'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
 import PostEditorDialog from '@/components/community/PostEditorDialog.vue'
 import PostReplies from '@/components/community/PostReplies.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
@@ -60,8 +61,8 @@ async function changeOpenStatus() {
 }
 
 async function remove() {
-  const confirmed = await ElMessageBox.confirm('删除后帖子将从社区广场移除。', '删除帖子', {
-    type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消'
+  const confirmed = await ElMessageBox.confirm('删除后帖子将从社区广场移除，且普通用户不可再查看。', '删除帖子', {
+    type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消'
   }).then(() => true, () => false)
   if (confirmed && await run(() => deletePost(id.value), '帖子已删除')) await router.replace({ name: 'posts' })
 }
@@ -71,7 +72,7 @@ async function remove() {
   <section class="stack">
     <nav class="detail-crumb" aria-label="帖子导航">
       <router-link class="crumb-back" :to="{ name: 'posts' }">
-        <ArrowLeft :size="14" aria-hidden="true" />
+        <ArrowLeft :size="15" aria-hidden="true" />
         返回校园社区
       </router-link>
     </nav>
@@ -83,39 +84,52 @@ async function remove() {
             <div class="stack">
               <header class="post-article__head">
                 <div class="actions">
-                  <DisplayLabel :value="post.category" :labels="postCategories" />
+                  <DisplayLabel :value="post.category" :labels="postCategories" :dot="false" />
                   <DisplayLabel :value="post.status" :labels="postStatuses" />
-                  <span v-if="post.id" class="mono muted">#{{ post.id }}</span>
                 </div>
-                <h1 class="section-title">{{ post.title }}</h1>
-                <div class="actions muted">
-                  <router-link
-                    v-if="post.authorId && router.hasRoute('user-profile')"
-                    class="author-link"
-                    :to="{ name: 'user-profile', params: { userId: post.authorId } }"
-                  >
-                    {{ post.authorName || '同学' }}
-                  </router-link>
-                  <span v-else>{{ post.authorName || '同学' }}</span>
-                  <time v-if="post.createdAt" :datetime="post.createdAt" class="mono">{{ formatDateTime(post.createdAt) }}</time>
+                <h1 class="post-article__title">{{ post.title }}</h1>
+                <div class="post-article__byline">
+                  <UserAvatar :name="post.authorName" size="sm" />
+                  <div class="post-article__author-meta">
+                    <router-link
+                      v-if="post.authorId && router.hasRoute('user-profile')"
+                      class="link-title"
+                      :to="{ name: 'user-profile', params: { userId: post.authorId } }"
+                    >
+                      {{ post.authorName || '同学' }}
+                    </router-link>
+                    <strong v-else>{{ post.authorName || '同学' }}</strong>
+                    <time v-if="post.createdAt" :datetime="post.createdAt" class="muted tabular">
+                      发布于 {{ formatDateTime(post.createdAt) }}
+                    </time>
+                  </div>
                 </div>
               </header>
 
-              <div class="preserve-lines post-article__body">{{ post.content }}</div>
+              <div class="preserve-lines prose-text">{{ post.content }}</div>
 
-              <div v-if="data?.images?.length" class="actions">
-                <BusinessImage v-for="image in data.images" :key="image.id" :src="image.fileUrl" :alt="image.fileName || '帖子图片'" class="business-thumbnail" />
+              <div v-if="data?.images?.length" class="post-gallery">
+                <BusinessImage
+                  v-for="image in data.images"
+                  :key="image.id"
+                  :src="image.fileUrl"
+                  :alt="image.fileName || '帖子图片'"
+                  class="post-gallery__img"
+                />
               </div>
             </div>
           </el-card>
 
-          <el-card v-if="data?.acceptedReply" header="已采纳回复">
-            <div class="stack">
+          <el-card v-if="data?.acceptedReply" class="accepted-card">
+            <div class="stack stack--sm">
               <div class="actions">
-                <el-tag type="success">最佳解答</el-tag>
-                <strong>{{ data.acceptedReply.authorName }}</strong>
+                <span class="cb-badge cb-badge--success">
+                  <Award :size="13" aria-hidden="true" />
+                  已采纳最佳解答
+                </span>
+                <strong>{{ data.acceptedReply.authorName || '同学' }}</strong>
               </div>
-              <div class="preserve-lines">{{ data.acceptedReply.content }}</div>
+              <div class="preserve-lines prose-text">{{ data.acceptedReply.content }}</div>
             </div>
           </el-card>
 
@@ -129,28 +143,28 @@ async function remove() {
                 <el-button :type="data?.likedByCurrentUser ? 'primary' : undefined" :loading="busy" @click="toggle('LIKE')">
                   <ThumbsUp :size="14" style="margin-right: 5px" aria-hidden="true" />
                   {{ data?.likedByCurrentUser ? '已赞' : '点赞' }}
-                  <span class="mono" style="margin-left: 5px">{{ post.likeCount ?? 0 }}</span>
+                  <span class="tabular" style="margin-left: 5px">{{ post.likeCount ?? 0 }}</span>
                 </el-button>
                 <el-button :type="data?.markedByCurrentUser ? 'primary' : undefined" :loading="busy" @click="toggle('MARK')">
                   <Bookmark :size="14" style="margin-right: 5px" aria-hidden="true" />
                   {{ data?.markedByCurrentUser ? '已收藏' : '收藏' }}
-                  <span class="mono" style="margin-left: 5px">{{ post.markCount ?? 0 }}</span>
+                  <span class="tabular" style="margin-left: 5px">{{ post.markCount ?? 0 }}</span>
                 </el-button>
               </div>
 
-              <div v-if="publicPost && !owner" class="actions">
+              <div v-if="publicPost && !owner" class="rail-secondary">
                 <ChatStartButton :peer-id="post.authorId" :context="chatContext" />
                 <ReportButton target-type="POST" :target-id="post.id" />
               </div>
 
               <template v-if="owner">
                 <div class="rail-divider" />
-                <div class="actions">
-                  <el-button v-if="canEdit" @click="editing = true">编辑</el-button>
-                  <el-button v-if="publicPost" :loading="busy" @click="changeOpenStatus">
-                    {{ post.status === 'CLOSED' ? '重新开放' : '关闭帖子' }}
+                <div class="owner-actions">
+                  <el-button v-if="canEdit" class="full-btn" @click="editing = true">编辑帖子</el-button>
+                  <el-button v-if="publicPost" class="full-btn" :loading="busy" @click="changeOpenStatus">
+                    {{ post.status === 'CLOSED' ? '重新开放讨论' : '关闭帖子' }}
                   </el-button>
-                  <el-button link type="danger" :loading="busy" @click="remove">删除</el-button>
+                  <el-button link type="danger" :loading="busy" @click="remove">删除帖子</el-button>
                 </div>
               </template>
             </div>
@@ -163,60 +177,51 @@ async function remove() {
 </template>
 
 <style scoped>
-.detail-crumb {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: var(--font-size-sm);
-}
-
-.crumb-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.crumb-back:hover {
-  color: var(--color-brand);
-}
-
-.detail-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 290px;
-  gap: 20px;
-  align-items: start;
-}
-
-.detail-main {
-  min-width: 0;
-}
-
 .post-article__head {
   display: grid;
-  gap: 8px;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed var(--color-border);
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-border-soft);
 }
 
-.post-article__body {
-  line-height: 1.75;
+.post-article__title {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
   color: var(--color-text);
 }
 
-.author-link {
-  font-weight: 600;
-  color: var(--color-text-secondary);
+.post-article__byline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.author-link:hover {
-  color: var(--color-brand);
+.post-article__author-meta {
+  display: grid;
+  gap: 2px;
 }
 
-.detail-rail {
-  position: sticky;
-  top: 78px;
+.post-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.post-gallery__img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  background: var(--color-surface-subtle);
+}
+
+.accepted-card {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
 }
 
 .rail-body {
@@ -230,17 +235,26 @@ async function remove() {
   gap: 8px;
 }
 
-.rail-divider {
-  border-top: 1px dashed var(--color-border);
+.rail-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-soft);
 }
 
-@media (max-width: 900px) {
-  .detail-split {
-    grid-template-columns: 1fr;
-  }
+.rail-divider {
+  border-top: 1px solid var(--color-border-soft);
+}
 
-  .detail-rail {
-    position: static;
-  }
+.owner-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.full-btn {
+  width: 100%;
+  margin-left: 0;
 }
 </style>

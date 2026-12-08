@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
+import { MessageCircle } from '@lucide/vue'
 import { createConversation } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import { useAction } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 
-const props = defineProps<{ peerId?: number; context?: Schema<'MessageContext'> }>()
+const props = withDefaults(defineProps<{
+  peerId?: number
+  context?: Schema<'MessageContext'>
+  size?: 'small' | 'default' | 'large'
+}>(), {
+  size: 'default'
+})
 const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
@@ -28,5 +35,13 @@ async function open() {
 </script>
 
 <template>
-  <el-button v-if="peerId && peerId !== session.identity?.id" :loading="busy" @click="open">发起私聊</el-button>
+  <el-button
+    v-if="peerId && peerId !== session.identity?.id"
+    :size="props.size"
+    :loading="busy"
+    @click="open"
+  >
+    <MessageCircle :size="props.size === 'small' ? 13 : 14" style="margin-right: 4px" aria-hidden="true" />
+    发起私聊
+  </el-button>
 </template>

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { MessageSquare, ThumbsUp } from '@lucide/vue'
 import type { Schema } from '@/api/types'
+import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
 import { postCategories, postStatuses } from '@/constants/community'
 
 defineProps<{ post: Schema<'PostView'> }>()
@@ -10,10 +13,19 @@ defineProps<{ post: Schema<'PostView'> }>()
   <article class="post-row">
     <div class="post-row__top">
       <div class="actions">
-        <DisplayLabel :value="post.category" :labels="postCategories" />
+        <DisplayLabel :value="post.category" :labels="postCategories" :dot="false" />
         <DisplayLabel v-if="post.status && post.status !== 'PUBLISHED'" :value="post.status" :labels="postStatuses" />
       </div>
-      <span class="mono muted">{{ post.replyCount ?? 0 }} 回复 · {{ post.likeCount ?? 0 }} 赞</span>
+      <div class="post-row__stats tabular">
+        <span class="stat-item">
+          <MessageSquare :size="13" aria-hidden="true" />
+          {{ post.replyCount ?? 0 }}
+        </span>
+        <span class="stat-item">
+          <ThumbsUp :size="13" aria-hidden="true" />
+          {{ post.likeCount ?? 0 }}
+        </span>
+      </div>
     </div>
 
     <h2 class="post-row__title">
@@ -25,9 +37,19 @@ defineProps<{ post: Schema<'PostView'> }>()
 
     <p v-if="post.content" class="preserve-lines post-excerpt">{{ post.content }}</p>
 
-    <div class="post-row__foot muted">
-      <span>{{ post.authorName || '同学' }}</span>
-      <span v-if="post.id" class="mono">#{{ post.id }}</span>
+    <div class="post-row__foot">
+      <div class="post-row__author">
+        <UserAvatar :name="post.authorName" size="xs" />
+        <span>{{ post.authorName || '同学' }}</span>
+      </div>
+      <time
+        v-if="post.createdAt"
+        :datetime="post.createdAt"
+        :title="formatDateTime(post.createdAt)"
+        class="post-row__time tabular"
+      >
+        {{ formatRelativeTime(post.createdAt) }}
+      </time>
     </div>
 
     <div v-if="$slots.default" class="post-row__extra">
@@ -40,19 +62,18 @@ defineProps<{ post: Schema<'PostView'> }>()
 .post-row {
   position: relative;
   display: grid;
-  gap: 8px;
-  padding: 15px 18px;
+  gap: 10px;
+  padding: 18px 20px;
   background: var(--color-surface);
-  border: 1.5px solid var(--color-border-ink);
+  border: var(--card-border);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
 .post-row:hover {
   border-color: var(--color-brand);
-  box-shadow: 3px 3px 0 var(--color-brand);
-  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .post-row__top {
@@ -63,10 +84,24 @@ defineProps<{ post: Schema<'PostView'> }>()
   gap: 8px;
 }
 
+.post-row__stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .post-row__title {
   margin: 0;
   font-size: var(--font-size-lg);
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .stretched-link::after {
@@ -80,6 +115,7 @@ defineProps<{ post: Schema<'PostView'> }>()
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
+  line-height: 1.65;
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -91,8 +127,22 @@ defineProps<{ post: Schema<'PostView'> }>()
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid var(--color-border-soft);
+}
+
+.post-row__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.post-row__time {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
 }
 
 .post-row__extra {

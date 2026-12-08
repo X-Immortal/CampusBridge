@@ -2,9 +2,11 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
+import { ArrowLeft } from '@lucide/vue'
 import { blockUser, checkBlock, markConversationRead, unblockUser } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
 import ChatMessage from './ChatMessage.vue'
 import MessageComposer from './MessageComposer.vue'
 import { useChatThread } from '@/composables/useChatThread'
@@ -54,7 +56,7 @@ async function reload() {
 async function refreshBlock() {
   const peerId = data.value?.peerUserId
   if (!peerId) return
-  try { blocked.value = Boolean((await checkBlock(peerId)).blocked) } catch { /* Sending stays subject to server-side block checks. */ }
+  try { blocked.value = Boolean((await checkBlock(peerId)).blocked) } catch { /* Server-side block checks still apply. */ }
 }
 
 watch(() => props.blockRevision, refreshBlock)
@@ -72,7 +74,7 @@ async function toggleBlock() {
   if (!peerId) return
   if (!blocked.value) {
     const confirmed = await ElMessageBox.confirm('拉黑后，双方将无法发送新消息。', '拉黑用户', {
-      confirmButtonText: '拉黑', cancelButtonText: '取消', type: 'warning'
+      confirmButtonText: '确认拉黑', cancelButtonText: '取消', type: 'warning'
     }).then(() => true, () => false)
     if (!confirmed) return
   }
@@ -117,19 +119,27 @@ void reload()
     <div v-if="data" class="thread-pane">
       <header class="thread-header">
         <div class="thread-header__peer">
-          <router-link
-            v-if="data.peerUserId && router.hasRoute('user-profile')"
-            class="link-title"
-            :to="{ name: 'user-profile', params: { userId: data.peerUserId } }"
-          >
-            {{ data.peerNickname || '同学' }}
+          <router-link class="mobile-back" :to="{ name: 'conversations' }" aria-label="返回会话列表">
+            <ArrowLeft :size="17" aria-hidden="true" />
           </router-link>
-          <strong v-else>{{ data.peerNickname || '同学' }}</strong>
-          <span v-if="!blocked && typingLabel" class="muted">{{ typingLabel }}</span>
+          <UserAvatar :name="data.peerNickname" size="sm" />
+          <div class="thread-header__meta">
+            <router-link
+              v-if="data.peerUserId && router.hasRoute('user-profile')"
+              class="link-title"
+              :to="{ name: 'user-profile', params: { userId: data.peerUserId } }"
+            >
+              {{ data.peerNickname || '同学' }}
+            </router-link>
+            <strong v-else>{{ data.peerNickname || '同学' }}</strong>
+            <span v-if="!blocked && typingLabel" class="thread-header__status">{{ typingLabel }}</span>
+          </div>
         </div>
         <div class="actions">
           <el-button link size="small" :loading="busy" @click="markRead">标为已读</el-button>
-          <el-button link size="small" :loading="busy" @click="toggleBlock">{{ blocked ? '解除拉黑' : '拉黑' }}</el-button>
+          <el-button link size="small" :type="blocked ? 'primary' : 'danger'" :loading="busy" @click="toggleBlock">
+            {{ blocked ? '解除拉黑' : '拉黑' }}
+          </el-button>
         </div>
       </header>
 
@@ -137,15 +147,15 @@ void reload()
         <el-button link @click="catchUp">重试同步</el-button>
       </el-alert>
 
-      <div ref="threadPanel" class="chat-history stack">
+      <div ref="threadPanel" class="chat-history">
         <div v-if="hasOlder || historyError" class="thread-older">
-          <el-button link type="primary" :loading="historyLoading" @click="older">
-            {{ historyError ? '重试加载' : '加载更早的消息' }}
+          <el-button link type="primary" size="small" :loading="historyLoading" @click="older">
+            {{ historyError ? '重试加载历史' : '加载更早的消息' }}
           </el-button>
           <span v-if="historyError" class="muted">{{ historyError }}</span>
         </div>
         <el-skeleton v-if="historyLoading && !messages.length" :rows="2" animated />
-        <el-empty v-else-if="!messages.length && !historyError" description="暂无消息，发一句打个招呼吧" :image-size="60" />
+        <el-empty v-else-if="!messages.length && !historyError" description="暂无消息，发一句打个招呼吧" :image-size="64" />
         <ChatMessage
           v-for="message in messages"
           :key="message.id"
@@ -177,15 +187,39 @@ void reload()
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 12px 18px;
   background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-soft);
 }
 
 .thread-header__peer {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+}
+
+.mobile-back {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+}
+
+.mobile-back:hover {
+  background: var(--color-surface-subtle);
+}
+
+.thread-header__meta {
+  display: grid;
+  line-height: 1.25;
+}
+
+.thread-header__status {
+  font-size: var(--font-size-xs);
+  color: var(--color-brand);
 }
 
 .thread-alert {
@@ -196,14 +230,12 @@ void reload()
 .chat-history {
   flex: 1;
   min-height: 0;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   overflow-y: auto;
-  padding: 16px;
-  background-color: var(--color-bg);
-  background-image:
-    linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
-  background-size: 20px 20px;
+  padding: 18px;
+  background: var(--color-bg);
 }
 
 .thread-older {
@@ -214,8 +246,14 @@ void reload()
 }
 
 .thread-composer {
-  padding: 12px 16px;
+  padding: 12px 18px 14px;
   background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-border-soft);
+}
+
+@media (max-width: 780px) {
+  .mobile-back {
+    display: inline-flex;
+  }
 }
 </style>
