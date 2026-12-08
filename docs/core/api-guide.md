@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.2 · **更新日期：** 2026-12-07
+**版本：** 1.3 · **更新日期：** 2026-12-08
 
 下文的 HTTP 路径均以 `/api/v1` 为前缀。请求字段、查询参数、响应类型及全部管理入口见 [OpenAPI](../openapi.yaml)。任务与履约的状态图、争议裁决表见 [SRS 第 6 节](srs.md)。
 
@@ -46,8 +46,8 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | --- | --- |
 | 个人草稿箱 | `GET /task-drafts`、`GET /task-drafts/{draftId}`、`POST /task-drafts`、`PUT /task-drafts/{draftId}`、`DELETE /task-drafts/{draftId}` 维护本人可空草稿；`POST /task-drafts/{draftId}/publish` 提交完整 `CreateTaskRequest`，一步校验、创建正式任务并删除草稿，返回 `TaskView` |
 | 发布正式任务 | `POST /tasks` 完整提交并返回 `TaskView`。正式任务发布后内容不可修改，需调整需求时取消原任务并重新发布新任务 |
-| 品类与报酬 | `ERRAND` 默认 `DIRECT_ACCEPT`，`AGENCY`、`TUTORING` 默认 `APPLICATION`；发布人可选模式。`POINTS` 填正整数金额，`OFFLINE` 填报酬说明，`FREE` 表示无偿 |
-| 文本检查与冻结 | 合规则公开，疑似违规则进入 `PENDING_REVIEW` 并生成工单。两种结果均冻结积分报酬。每条积分任务至多一笔托管支付单，拒审（`REJECTED` 终态）或待审撤回会退款 |
+| 品类与报酬 | `ERRAND` 默认 `DIRECT_ACCEPT`，`AGENCY`、`TUTORING` 默认 `APPLICATION`；发布人可选模式。`ONLINE` 填正整数金额（单位：元，1.0 经站内积分渠道按 `1 积分 = ¥1` 结算），`OFFLINE` 填报酬说明，`FREE` 表示无偿 |
+| 文本检查与冻结 | 合规则公开，疑似违规则进入 `PENDING_REVIEW` 并生成工单。两种结果均冻结 `ONLINE` 任务的托管资金。每条 `ONLINE` 任务至多一笔托管支付单，拒审（`REJECTED` 终态）或待审撤回会退款 |
 | 确定接单人 | 直接接单调用 `POST /tasks/{id}/accept`。申请模式由申请人 `POST /tasks/{id}/applications`，发布人 `POST /tasks/{id}/applications/{applicationId}/accept` 选人。成功即创建一次履约，任务与当前履约进入 `IN_PROGRESS` |
 | 交付与验收 | 接单人 `POST /tasks/{id}/completion` 提交图文凭证。发布人调用 `/completion/confirm` 结算，或 `/completion/reject` 附原因退回，接单人可重新提交 |
 | 退出或取消 | 接单人用 `POST /tasks/{id}/provider-withdrawal` 附原因退出。超过五分钟扣 6 信用分；仍在招募期则继续招募、托管续冻，已到期则取消退款。发布人用 `POST /tasks/{id}/cancel` 取消待审或招募中任务 |
@@ -61,7 +61,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ## 社区、审核与举报
 
-帖子支持 JSON 或图文 multipart 发布。编辑使用 `PUT /posts/{id}`，完整提交标题与正文。关闭和重新开放分别使用 `POST /posts/{id}/close` 和 `POST /posts/{id}/reopen`。帖子与任务采用直接拦截、送审、通过三种结果；回复、昵称、简介和评价评语即时检查。回复和采纳均使用帖子下的对应业务入口，待审、隐藏与删除内容按身份限制访问。
+帖子支持 JSON 或图文 multipart 发布，附带 0～5 个去重话题标签 `tags`（每项 1～20 字），不设固定单选分类；列表接口与统一内容流支持按标签筛选。编辑使用 `PUT /posts/{id}`，完整提交标题、正文与 `tags`。关闭和重新开放分别使用 `POST /posts/{id}/close` 和 `POST /posts/{id}/reopen`。帖子（含标签）与任务采用直接拦截、送审、通过三种结果；回复、昵称、简介和评价评语即时检查。回复和采纳均使用帖子下的对应业务入口，待审、隐藏与删除内容按身份限制访问。
 
 普通端与管理端对帖子详情与回复列表保持对称拆分：`GET /posts/{id}` 与 `GET /admin/posts/{id}` 仅返回帖子本体、附件、点赞收藏态及 `acceptedReply`（不含回复列表）；已发布回复统一通过 `GET /posts/{id}/replies` 与 `GET /admin/posts/{id}/replies` 使用 `page` 和 `size` 按时间和编号升序分页读取，其中管理端入口允许查阅已删除帖子的留档内容与回复。
 

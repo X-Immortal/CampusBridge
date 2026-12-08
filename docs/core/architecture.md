@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.5 · **更新日期：** 2026-12-07
+**版本：** 2.6 · **更新日期：** 2026-12-08
 
 本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、模块依赖、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
 
@@ -108,14 +108,14 @@ flowchart TB
 
 ### 4.1 支付托管策略模式（`payment`）
 
-- `payment` 对业务域仅暴露统一的托管接口：`freeze`（冻结）、`settle`（结算给接单者）、`refund`（退回发布者），维护 `payment_orders` 托管状态机（`FROZEN` → `SETTLED` / `REFUNDED`）。
-- 内部按支付渠道接口（`PaymentChannel`）采用策略模式隔离资金账务实现；1.0 唯一启用渠道为 `POINT`（基于 `point_accounts`、`point_check_ins` 与 `point_transactions` 维护可用与冻结余额非负约束及完整流水）。后续接入独立外部钱包服务时，仅需新增渠道策略实现并在网关或钱包边界对接，无需修改上层 `task` 业务流程。
+- `payment` 对业务域仅暴露统一的托管接口：`freeze`（冻结）、`settle`（结算给接单者）、`refund`（退回发布者），维护 `payment_orders` 托管状态机（`FROZEN` → `SETTLED` / `REFUNDED`）。上层任务模块仅声明 `ONLINE` 报酬类型与整数元金额（`rewardAmount`），不感知具体支付渠道。
+- 内部按支付渠道接口（`PaymentChannel`）采用策略模式隔离资金账务实现；1.0 唯一启用渠道为 `POINT`（基于 `point_accounts`、`point_check_ins` 与 `point_transactions` 维护可用与冻结余额非负约束及完整流水，固定换算关系为 `1 积分 = ¥1`）。后续接入独立外部钱包或第三方支付服务时，仅需新增渠道策略实现并在支付边界对接，无需修改上层 `task` 契约与业务流程。
 
-**一笔积分托管单的去向。** 每条积分正式任务至多对应一笔托管支付单。接单者中途退出重开招募时维持原单冻结；最终接单者在履约完成时确定收款归属。
+**一笔托管支付单的去向。** 每条 `ONLINE` 正式任务至多对应一笔托管支付单。接单者中途退出重开招募时维持原单冻结；最终接单者在履约完成时确定收款归属。
 
 ```mermaid
 flowchart TB
-    Submit[积分任务正式提交] -->|余额足额| Hold["冻结 FROZEN<br/>发布者可用 → 冻结"]
+    Submit[ONLINE 任务正式提交] -->|渠道余额足额| Hold["冻结 FROZEN<br/>发布者可用 → 冻结"]
     Hold --- Carry["接单者退出续招<br/>维持原单冻结"]
     Hold -->|确认、超时或裁决完成| Paid["结算 SETTLED<br/>发布者冻结 → 接单者可用"]
     Hold -->|撤回、拒绝、取消或裁决退款| Back["退款 REFUNDED<br/>发布者冻结 → 本人可用"]
@@ -195,7 +195,8 @@ flowchart TB
 | --- | --- |
 | `users` & `user_profiles` | `users.email` 全局唯一且严格私有；`password_hash` 存 BCrypt；`user_profiles` 维护昵称、简介、日常活动校区、院系、头像与标签，不存手机号或公开联系方式 |
 | `campus_verifications` | 生成列 `verified_student_number_hash` 与 `verified_user_id` 分别建唯一索引，确保已认证学号全局唯一且每人仅一次有效认证 |
-| `point_accounts` & `payment_orders` | 积分账户 `balance >= 0`、`frozen_balance >= 0` 检查约束；支付单 `(biz_type, biz_id)` 唯一索引确保每条积分任务至多一笔托管单 |
+| `point_accounts` & `payment_orders` | 积分账户 `balance >= 0`、`frozen_balance >= 0` 检查约束（1.0 按 `1 积分 = ¥1` 承载站内支付渠道）；支付单 `(biz_type, biz_id)` 唯一索引确保每条 `ONLINE` 任务至多一笔托管单 |
+| `posts` | 维护标题、正文与 0～5 个去重话题标签（`tags`），不设固定单选分类字段；标签随标题与正文一并参与三档文本检查与列表筛选 |
 | `point_check_ins` | `(user_id, check_in_date)` 联合主键保证同一北京时间自然日仅签到一次 |
 | `user_credits` & `credit_records` | `score` 限制 `0～100`；流水含 `counterparty_id` 与 `(user_id, counterparty_id, event_type, created_at)` 索引支撑同对用户每日正向加分频控 |
 | `task_drafts` & `tasks` | `task_drafts` 独立保存个人可空草稿；`tasks` 仅存已提交的不可变正式任务（核心必填列均为 `NOT NULL`），记录 `open_timeout_reminded_at` 支撑招募超时调度 |
@@ -215,7 +216,7 @@ flowchart TB
 | 邮箱注册 | 用户、公开资料、0 余额积分账户、70 分信用档案 | 欢迎站内通知 |
 | 实名审核通过 | 条件更新认证记录为 `VERIFIED`（学号唯一约束）、赠送 100 初始积分与流水、信用 `+5` | 审核结果通知 |
 | 每日签到 | 插入当日签到主键、积分可用余额 `+5` 与流水 | 无 |
-| 发布任务或发布草稿 | 文本检查通过；写正式任务（发布草稿同时删除该草稿）；命中 `REVIEW` 同步建待审工单；`POINTS` 冻结可用积分建支付单 | 若直接进入 `OPEN` 发通知 |
+| 发布任务或发布草稿 | 文本检查通过；写正式任务（发布草稿同时删除该草稿）；命中 `REVIEW` 同步建待审工单；`ONLINE` 按当前支付渠道冻结托管资金并建支付单 | 若直接进入 `OPEN` 发通知 |
 | 事前审核通过/拒绝 | 锁定工单并条件更新；回调任务/帖子公开（转 `OPEN` / `PUBLISHED`），或置 `REJECTED`（任务退回原托管积分） | 审核结论通知 |
 | 招募结束 | 在任务行锁下迁移至 `CANCELLED`，批量取消 `PENDING` 申请并设置处理时间（待审撤回或下架同步关闭待审工单） | 按状态迁移发送通知 |
 | 抢单或申请选人 | 锁定任务校验未到期 `OPEN`、更新申请状态、新建 `IN_PROGRESS` 履约、更新任务当前履约指向、写履约历史 | 接单/选人通知 |
@@ -233,13 +234,13 @@ flowchart TB
 ```mermaid
 sequenceDiagram
     participant Task as 任务与履约
-    participant Pay as 积分托管
+    participant Pay as 托管支付
     participant Credit as 平台信用
     participant Notice as 站内通知
     Task->>Task: 锁任务与履约，核验确认条件
     Task->>Task: 待确认 → 任务与履约均完成
-    opt POINTS 报酬
-        Task->>Pay: 锁托管单与双方积分账户
+    opt ONLINE 报酬
+        Task->>Pay: 锁托管单与双方支付账户
         Pay->>Pay: 扣发布者冻结额，给接单者入账
     end
     Task->>Credit: 锁双方信用档案
