@@ -42,7 +42,7 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
 </script>
 
 <template>
-  <article class="paper-surface task-card" :class="{ 'task-card--paid': task.rewardType === 'ONLINE' }">
+  <article class="paper-surface task-card">
     <div class="task-card__top">
       <div class="task-card__main">
         <div class="task-card__kicker">
@@ -63,10 +63,6 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
 
       <div class="task-card__bounty">
         <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
-        <span v-if="task.rewardType === 'ONLINE'" class="task-card__bounty-note">平台托管</span>
-        <span v-else-if="task.rewardType === 'OFFLINE' && task.rewardDescription" class="task-card__bounty-note" :title="task.rewardDescription">
-          {{ task.rewardDescription }}
-        </span>
       </div>
     </div>
 
@@ -109,18 +105,10 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
-.task-card--paid {
-  border-left: 3px solid var(--color-brand);
-}
-
 .task-card:hover {
   border-color: var(--color-brand-border);
   box-shadow: var(--shadow-card-hover);
   transform: translateY(-1px);
-}
-
-.task-card--paid:hover {
-  border-left-color: var(--color-brand);
 }
 
 .task-card__top {
@@ -159,7 +147,7 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
 
 .task-card__title {
   margin: 0;
-  font-size: 1.08rem;
+  font-size: 1.0625rem;
   font-weight: 700;
   line-height: 1.38;
   letter-spacing: -0.01em;
@@ -191,25 +179,13 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
 
 .task-card__bounty {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
+  align-items: flex-start;
   flex-shrink: 0;
-  text-align: right;
   padding-top: 2px;
 }
 
 .task-card__bounty :deep(.reward-text--paid strong) {
-  font-size: 1.4rem;
-}
-
-.task-card__bounty-note {
-  max-width: 110px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.72rem;
-  color: var(--color-text-muted);
+  font-size: 1.38rem;
 }
 
 .task-card__facts {

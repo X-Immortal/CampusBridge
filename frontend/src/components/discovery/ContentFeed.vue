@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { X } from '@lucide/vue'
 import { listContent } from '@/api/discovery'
-import type { Query, Result, Schema } from '@/api/types'
-import { useRequest } from '@/composables/useRequest'
+import type { Query, Schema } from '@/api/types'
+import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
+import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import PagePagination from '@/components/shared/PagePagination.vue'
 import PostCard from '@/components/community/PostCard.vue'
 import TaskCard, { type TaskCardItem } from '@/components/task/TaskCard.vue'
 
@@ -16,14 +16,16 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ topic: [tag: string] }>()
 const route = useRoute()
-const page = ref(1)
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
-const { data, loading, error, load } = useRequest<Result<'listContent'>>()
-const reload = () => load(() => listContent({ keyword: keyword.value, tag: tag.value, sortBy: props.sortBy, page: page.value, size: 12 }))
 
-watch([keyword, tag, () => props.sortBy], () => { page.value = 1 }, { flush: 'sync' })
-watch([page, keyword, tag, () => props.sortBy], reload, { immediate: true })
+const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
+  pageSize: 12,
+  getKey: item => `${item.itemType}-${item.sourceId}`,
+  fetchPage: (page, size) => listContent({ keyword: keyword.value, tag: tag.value, sortBy: props.sortBy, page, size })
+})
+
+watch([keyword, tag, () => props.sortBy], () => { void feed.reload() }, { immediate: true })
 
 function postSummary(item: Schema<'ContentItemView'>) {
   return {
@@ -64,12 +66,18 @@ function taskSummary(item: Schema<'ContentItemView'>): TaskCardItem {
     <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="emit('topic', tag)">
       #{{ tag }} <X :size="13" aria-hidden="true" />
     </button>
-    <span v-if="data?.total !== undefined" class="muted tabular feed-strip-count">共 {{ data.total }} 条</span>
+    <span v-if="feed.total.value !== undefined" class="muted tabular feed-strip-count">共 {{ feed.total.value }} 条</span>
   </div>
 
-  <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="没有找到相关动态" @retry="reload">
+  <LoadState
+    :loading="feed.loading.value"
+    :error="feed.error.value"
+    :empty="feed.empty.value"
+    empty-text="没有找到相关动态"
+    @retry="feed.reload"
+  >
     <div class="feed-stream">
-      <template v-for="item in data?.items ?? []" :key="`${item.itemType}-${item.sourceId}`">
+      <template v-for="item in feed.items.value" :key="`${item.itemType}-${item.sourceId}`">
         <PostCard
           v-if="item.itemType === 'POST'"
           :post="postSummary(item)"
@@ -80,8 +88,18 @@ function taskSummary(item: Schema<'ContentItemView'>): TaskCardItem {
         <TaskCard v-else-if="item.itemType === 'TASK'" :task="taskSummary(item)" />
       </template>
     </div>
+
+    <InfiniteFeedFooter
+      :count="feed.items.value.length"
+      :total="feed.total.value"
+      :has-more="feed.hasMore.value"
+      :loading="feed.loading.value"
+      :loading-more="feed.loadingMore.value"
+      :error="feed.loadMoreError.value"
+      item-label="条动态"
+      @load-more="feed.loadMore"
+    />
   </LoadState>
-  <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
 </template>
 
 <style scoped>

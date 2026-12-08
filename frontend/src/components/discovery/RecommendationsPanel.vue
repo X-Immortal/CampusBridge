@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref } from 'vue'
 import { ArrowUpRight } from '@lucide/vue'
 import { getRecommendations } from '@/api/discovery'
 import { listTasks } from '@/api/task'
@@ -9,7 +9,8 @@ import { useRequest } from '@/composables/useRequest'
 import TaskReward from '@/components/task/TaskReward.vue'
 
 const props = defineProps<{ postsOnly?: boolean }>()
-const postLimit = computed(() => props.postsOnly ? 8 : 6)
+const activeTab = ref<'tasks' | 'posts'>(props.postsOnly ? 'posts' : 'tasks')
+
 const posts = useRequest<Result<'getRecommendations'>>()
 void posts.load(getRecommendations)
 const tasks = useRequest<Result<'listTasks'>>()
@@ -17,46 +18,71 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
 </script>
 
 <template>
-  <section v-if="!postsOnly" class="paper-surface ranking" aria-label="最新招募">
+  <section class="paper-surface ranking" :aria-label="postsOnly ? '社区热议' : '最新招募与社区热议'">
     <div class="ranking__heading">
-      <h2>最新招募</h2>
-      <router-link :to="{ name: 'tasks' }">全部 <ArrowUpRight :size="13" aria-hidden="true" /></router-link>
-    </div>
-    <ul v-if="tasks.data.value?.items?.length">
-      <li v-for="item in tasks.data.value.items" :key="item.id">
-        <router-link v-if="item.id" class="ranking__task" :to="{ name: 'task-detail', params: { taskId: item.id } }">
-          <div class="ranking__task-main">
-            <span class="ranking__title">{{ item.title }}</span>
-            <small class="ranking__sub">{{ item.campus || '校内' }} · {{ formatDeadlineStatus(item.deadline).text }}</small>
-          </div>
-          <TaskReward :type="item.rewardType" :amount="item.rewardAmount" />
-        </router-link>
-      </li>
-    </ul>
-    <p v-else class="muted">{{ tasks.loading.value ? '正在读取' : '暂无招募' }}</p>
-  </section>
+      <div v-if="!postsOnly" class="ranking__tabs" role="tablist" aria-label="右侧榜单切换">
+        <button
+          type="button"
+          role="tab"
+          class="ranking__tab"
+          :aria-selected="activeTab === 'tasks'"
+          @click="activeTab = 'tasks'"
+        >
+          最新招募
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="ranking__tab"
+          :aria-selected="activeTab === 'posts'"
+          @click="activeTab = 'posts'"
+        >
+          社区热议
+        </button>
+      </div>
+      <h2 v-else>社区热议</h2>
 
-  <section class="paper-surface ranking" aria-label="社区热议">
-    <div class="ranking__heading">
-      <h2>社区热议</h2>
-      <router-link v-if="!postsOnly" :to="{ name: 'posts' }">全部 <ArrowUpRight :size="13" aria-hidden="true" /></router-link>
+      <router-link v-if="!postsOnly && activeTab === 'tasks'" :to="{ name: 'tasks' }">
+        全部 <ArrowUpRight :size="13" aria-hidden="true" />
+      </router-link>
+      <router-link v-else-if="!postsOnly" :to="{ name: 'posts' }">
+        全部 <ArrowUpRight :size="13" aria-hidden="true" />
+      </router-link>
     </div>
-    <ul v-if="posts.data.value?.hotPosts?.length">
-      <li v-for="(item, index) in posts.data.value.hotPosts.slice(0, postLimit)" :key="item.id">
-        <router-link v-if="item.id" class="ranking__post" :to="{ name: 'post-detail', params: { postId: item.id } }">
-          <span class="ranking__index tabular" :class="{ 'is-top': index < 3 }">{{ index + 1 }}</span>
-          <span class="ranking__title">{{ item.title }}</span>
-          <small class="tabular">{{ item.replyCount ?? 0 }}</small>
-        </router-link>
-      </li>
-    </ul>
-    <p v-else class="muted">{{ posts.loading.value ? '正在读取' : '暂无讨论' }}</p>
+
+    <template v-if="!postsOnly && activeTab === 'tasks'">
+      <ul v-if="tasks.data.value?.items?.length">
+        <li v-for="item in tasks.data.value.items" :key="item.id">
+          <router-link v-if="item.id" class="ranking__task" :to="{ name: 'task-detail', params: { taskId: item.id } }">
+            <div class="ranking__task-main">
+              <span class="ranking__title">{{ item.title }}</span>
+              <small class="ranking__sub">{{ item.campus || '校内' }} · {{ formatDeadlineStatus(item.deadline).text }}</small>
+            </div>
+            <TaskReward :type="item.rewardType" :amount="item.rewardAmount" />
+          </router-link>
+        </li>
+      </ul>
+      <p v-else class="muted">{{ tasks.loading.value ? '正在读取' : '暂无招募' }}</p>
+    </template>
+
+    <template v-else>
+      <ul v-if="posts.data.value?.hotPosts?.length">
+        <li v-for="(item, index) in posts.data.value.hotPosts.slice(0, 6)" :key="item.id">
+          <router-link v-if="item.id" class="ranking__post" :to="{ name: 'post-detail', params: { postId: item.id } }">
+            <span class="ranking__index tabular" :class="{ 'is-top': index < 3 }">{{ index + 1 }}</span>
+            <span class="ranking__title">{{ item.title }}</span>
+            <small class="tabular">{{ item.replyCount ?? 0 }}</small>
+          </router-link>
+        </li>
+      </ul>
+      <p v-else class="muted">{{ posts.loading.value ? '正在读取' : '暂无讨论' }}</p>
+    </template>
   </section>
 </template>
 
 <style scoped>
 .ranking {
-  padding: 15px 16px 8px;
+  padding: 14px 16px 8px;
 }
 
 .ranking__heading {
@@ -72,6 +98,42 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
   margin: 0;
   font-size: var(--font-size-base);
   font-weight: 700;
+}
+
+.ranking__tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ranking__tab {
+  position: relative;
+  padding: 0 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  transition: color var(--transition-fast);
+}
+
+.ranking__tab:hover {
+  color: var(--color-text);
+}
+
+.ranking__tab[aria-selected='true'] {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.ranking__tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -11px;
+  height: 2px;
+  background: var(--color-brand);
 }
 
 .ranking__heading a {
@@ -103,7 +165,7 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-block: 10px;
+  padding-block: 9px;
 }
 
 .ranking__task-main {

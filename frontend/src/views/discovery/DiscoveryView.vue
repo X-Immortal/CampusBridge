@@ -42,7 +42,7 @@ function toggleTopic(next?: string) {
     <h1 class="sr-only">发现</h1>
     <div class="browse-layout--three discovery-layout">
       <aside class="browse-rail discovery-nav" aria-label="动态筛选与热门话题">
-        <div class="side-nav">
+        <div class="side-panel-rail side-nav">
           <div class="side-nav__section" role="group" aria-label="动态排序">
             <button
               v-for="item in sortItems"
@@ -157,10 +157,23 @@ function toggleTopic(next?: string) {
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
+:root[data-style='retro'] .checkin-btn {
+  border-radius: 3px;
+  border-color: #b8ab96;
+  background: var(--color-surface);
+  color: var(--color-brand);
+}
+
 .checkin-btn:hover:not(:disabled) {
   background: var(--color-brand);
   border-color: var(--color-brand);
   color: var(--color-text-on-primary);
+}
+
+:root[data-style='retro'] .checkin-btn:hover:not(:disabled) {
+  background: #f5efe3;
+  border-color: var(--color-border-ink);
+  color: var(--color-brand);
 }
 
 .checkin-btn.is-done {

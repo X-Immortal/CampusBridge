@@ -14,21 +14,21 @@
   min-width: 0;
 }
 
-/* 三栏聚焦流（发现页 & 校园社区）：左无框导航 + 中聚焦阅读列 + 右固定榜单 */
+/* 三栏聚焦流（发现页 & 校园社区）：左柔和底托导航 + 中聚焦阅读列 + 右固定榜单 */
 .browse-layout--three {
   display: grid;
   align-items: start;
   justify-content: center;
   gap: 20px;
-  grid-template-columns: 180px minmax(0, 648px) 296px;
+  grid-template-columns: 192px minmax(0, 640px) 296px;
 }
 
-/* 任务大厅：左固定筛选栏 + 右双列紧凑任务卡 */
+/* 任务大厅：左固定筛选底托 + 右双列紧凑任务卡 */
 .browse-layout--tasks {
   display: grid;
   align-items: start;
-  gap: 22px;
-  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 20px;
+  grid-template-columns: 216px minmax(0, 1fr);
 }
 
 .browse-main {
@@ -50,7 +50,7 @@
   gap: 12px;
 }
 
-/* 独立纸面容器（复古轻暖墨边 + 柔和纸影，现代轻柔白卡） */
+/* 独立纸面主卡片容器 */
 .paper-surface {
   min-width: 0;
   border: var(--card-border);
@@ -59,10 +59,24 @@
   box-shadow: var(--shadow-card);
 }
 
-/* 无框左侧轻导航（直接落在画布上，参考微博左栏） */
+/* 左侧低对比度柔和底托（挡住背景网格线，视觉退居主卡片之后） */
+.side-panel-rail {
+  display: grid;
+  gap: 14px;
+  padding: 12px 10px;
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid var(--color-border-soft);
+}
+
+:root[data-style='retro'] .side-panel-rail {
+  background: #f5efe3;
+  border: 1px solid #dfd6c5;
+}
+
 .side-nav {
   display: grid;
-  gap: 18px;
+  gap: 14px;
 }
 
 .side-nav__section {
@@ -70,33 +84,39 @@
   gap: 2px;
 }
 
+.side-nav__section + .side-nav__section {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
 .side-nav__label {
   margin: 0 0 6px;
   padding-inline: 10px;
   font-size: var(--font-size-xs);
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: 0.04em;
   color: var(--color-text-muted);
 }
 
 .side-nav__item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
-  padding: 9px 12px;
-  border: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-sm);
   font-weight: 500;
   text-align: left;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .side-nav__item:hover {
-  background: var(--color-surface-hover);
+  background: rgba(255, 254, 251, 0.72);
   color: var(--color-text);
 }
 
@@ -107,24 +127,33 @@
   font-weight: 700;
 }
 
+:root[data-style='retro'] .side-nav__item[aria-current='page'],
+:root[data-style='retro'] .side-nav__item[aria-pressed='true'] {
+  background: var(--color-surface);
+  border-color: #dcd1be;
+  color: var(--color-brand);
+  box-shadow: inset 3px 0 0 var(--color-brand);
+}
+
 .side-nav__topic {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 7px 12px;
-  border: 0;
+  padding: 6px 10px;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-weight: 500;
   text-align: left;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .side-nav__topic:hover {
-  background: var(--color-surface-hover);
+  background: rgba(255, 254, 251, 0.72);
   color: var(--color-brand);
 }
 
@@ -132,6 +161,13 @@
   background: var(--color-brand-soft);
   color: var(--color-brand);
   font-weight: 650;
+}
+
+:root[data-style='retro'] .side-nav__topic[aria-pressed='true'] {
+  background: var(--color-surface);
+  border-color: #dcd1be;
+  color: var(--color-brand);
+  box-shadow: inset 3px 0 0 var(--color-brand);
 }
 
 .side-nav__hash {
@@ -165,7 +201,7 @@
   gap: 6px 10px;
 }
 
-/* 无框主题色话题文字（参考微博 #话题#） */
+/* 无框主题色话题文字 */
 .topic-link {
   display: inline-flex;
   align-items: center;
@@ -212,12 +248,25 @@
 .quiet-control:hover,
 .paper-action:hover {
   color: var(--color-brand);
-  background: var(--color-brand-soft);
+  background: var(--color-surface-hover);
   border-color: var(--color-brand-border);
 }
 
+:root[data-style='retro'] .quiet-control,
+:root[data-style='retro'] .paper-action {
+  border-radius: 3px;
+  border-color: #b8ab96;
+}
+
+:root[data-style='retro'] .quiet-control:hover,
+:root[data-style='retro'] .paper-action:hover {
+  background: #f5efe3;
+  border-color: var(--color-border-ink);
+  color: var(--color-brand);
+}
+
 .paper-action {
-  min-height: 38px;
+  min-height: 36px;
   padding-inline: 14px;
   font-weight: 600;
 }
@@ -235,6 +284,19 @@
   color: var(--color-text-on-primary);
 }
 
+:root[data-style='retro'] .paper-action--primary {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-ink);
+  color: var(--color-brand);
+  box-shadow: var(--shadow-xs);
+}
+
+:root[data-style='retro'] .paper-action--primary:hover {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-text-on-primary);
+}
+
 .filter-token {
   display: inline-flex;
   align-items: center;
@@ -243,8 +305,8 @@
   padding: 2px 9px;
   max-width: 100%;
   border: 1px solid var(--color-brand-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-soft);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
   color: var(--color-brand);
   font-size: var(--font-size-xs);
   font-weight: 600;
@@ -256,7 +318,8 @@
 }
 
 .filter-token:hover {
-  background: var(--color-brand-soft-hover);
+  background: var(--color-surface-hover);
+  border-color: var(--color-brand);
 }
 
 .card-link::after {
@@ -281,7 +344,7 @@
 
 @media (max-width: 1080px) {
   .browse-layout--three {
-    grid-template-columns: 168px minmax(0, 1fr);
+    grid-template-columns: 176px minmax(0, 1fr);
   }
   .browse-layout--three .browse-rail--trailing {
     grid-column: 1 / -1;

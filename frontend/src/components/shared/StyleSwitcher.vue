@@ -44,8 +44,9 @@ const options: { value: UiStyle; label: string; title: string; icon: typeof Grid
 }
 
 :root[data-style='retro'] .style-switcher {
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-paper);
+  background: #ebe3d4;
+  border: 1px solid #b8ab96;
+  border-radius: 3px;
   box-shadow: none;
 }
 
@@ -86,7 +87,8 @@ const options: { value: UiStyle; label: string; title: string; icon: typeof Grid
 .style-switcher__btn.is-active {
   background: var(--color-surface);
   color: var(--color-text);
-  border-color: var(--color-border-paper);
+  border-color: #b8ab96;
+  box-shadow: var(--shadow-xs);
 }
 
 :root[data-style='modern'] .style-switcher__btn.is-active {

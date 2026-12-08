@@ -45,21 +45,21 @@ defineExpose({ choose, reset })
 </script>
 
 <template>
-  <div class="task-filter-rail" aria-label="筛选任务">
-    <div class="filter-block">
-      <div class="filter-block__head">
-        <h2>任务品类</h2>
+  <div class="side-panel-rail side-nav task-filter-rail" aria-label="筛选任务">
+    <div class="side-nav__section">
+      <div class="filter-head">
+        <h2 class="side-nav__label">任务品类</h2>
         <button v-if="activeTags.length" type="button" class="filter-reset" @click="reset">
           <RotateCcw :size="12" aria-hidden="true" /> 重置
         </button>
       </div>
-      <div class="filter-list" role="group" aria-label="任务品类">
-        <button type="button" class="filter-row" :aria-pressed="!form.category" @click="choose('category', undefined)">全部品类</button>
+      <div class="filter-group" role="group" aria-label="任务品类">
+        <button type="button" class="side-nav__item" :aria-pressed="!form.category" @click="choose('category', undefined)">全部品类</button>
         <button
           v-for="(label, value) in taskCategories"
           :key="value"
           type="button"
-          class="filter-row"
+          class="side-nav__item"
           :aria-pressed="form.category === value"
           @click="choose('category', value)"
         >
@@ -68,14 +68,14 @@ defineExpose({ choose, reset })
       </div>
     </div>
 
-    <div class="filter-block">
-      <h2>报酬方式</h2>
-      <div class="filter-list" role="group" aria-label="报酬方式">
+    <div class="side-nav__section">
+      <h2 class="side-nav__label">报酬方式</h2>
+      <div class="filter-group" role="group" aria-label="报酬方式">
         <button
           v-for="(label, value) in rewardTypes"
           :key="value"
           type="button"
-          class="filter-row"
+          class="side-nav__item"
           :aria-pressed="form.rewardType === value"
           @click="choose('rewardType', value)"
         >
@@ -84,14 +84,14 @@ defineExpose({ choose, reset })
       </div>
     </div>
 
-    <div class="filter-block">
-      <h2>校区</h2>
-      <div class="filter-chips" role="group" aria-label="校区">
+    <div class="side-nav__section">
+      <h2 class="side-nav__label">校区</h2>
+      <div class="filter-group filter-group--two" role="group" aria-label="校区">
         <button
           v-for="campus in campusPresets"
           :key="campus"
           type="button"
-          class="filter-chip"
+          class="side-nav__item side-nav__item--compact"
           :aria-pressed="form.campus === campus"
           @click="choose('campus', campus)"
         >
@@ -100,22 +100,22 @@ defineExpose({ choose, reset })
       </div>
     </div>
 
-    <div class="filter-block">
-      <h2>交付凭证</h2>
-      <div class="filter-chips" role="group" aria-label="交付凭证">
-        <button type="button" class="filter-chip" :aria-pressed="form.requiresProof === true" @click="choose('requiresProof', true)">建议附图</button>
-        <button type="button" class="filter-chip" :aria-pressed="form.requiresProof === false" @click="choose('requiresProof', false)">不限附图</button>
+    <div class="side-nav__section">
+      <h2 class="side-nav__label">交付凭证</h2>
+      <div class="filter-group" role="group" aria-label="交付凭证">
+        <button type="button" class="side-nav__item" :aria-pressed="form.requiresProof === true" @click="choose('requiresProof', true)">建议附图</button>
+        <button type="button" class="side-nav__item" :aria-pressed="form.requiresProof === false" @click="choose('requiresProof', false)">不限附图</button>
       </div>
     </div>
 
-    <div v-if="mine" class="filter-block">
-      <h2>任务状态</h2>
-      <div class="filter-list" role="group" aria-label="任务状态">
+    <div v-if="mine" class="side-nav__section">
+      <h2 class="side-nav__label">任务状态</h2>
+      <div class="filter-group" role="group" aria-label="任务状态">
         <button
           v-for="(label, value) in taskStatuses"
           :key="value"
           type="button"
-          class="filter-row"
+          class="side-nav__item"
           :aria-pressed="form.status === value"
           @click="choose('status', value)"
         >
@@ -127,30 +127,15 @@ defineExpose({ choose, reset })
 </template>
 
 <style scoped>
-.task-filter-rail {
-  display: grid;
-  gap: 18px;
-}
-
-.filter-block {
-  display: grid;
-  gap: 6px;
-}
-
-.filter-block__head {
+.filter-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.filter-block h2 {
-  margin: 0;
-  padding-inline: 10px;
-  font-size: var(--font-size-xs);
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
+.filter-head .side-nav__label {
+  margin-bottom: 6px;
 }
 
 .filter-reset {
@@ -158,6 +143,7 @@ defineExpose({ choose, reset })
   align-items: center;
   gap: 4px;
   padding: 2px 6px;
+  margin-bottom: 6px;
   border: 0;
   background: transparent;
   color: var(--color-brand);
@@ -169,82 +155,30 @@ defineExpose({ choose, reset })
   text-decoration: underline;
 }
 
-.filter-list {
+.filter-group {
   display: grid;
   gap: 2px;
 }
 
-.filter-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  text-align: left;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
+.filter-group--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
 }
 
-.filter-row:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
-.filter-row[aria-pressed='true'] {
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  font-weight: 650;
-}
-
-.filter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.side-nav__item--compact {
+  justify-content: center;
   padding-inline: 8px;
 }
 
-.filter-chip {
-  padding: 5px 11px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.filter-chip:hover {
-  color: var(--color-brand);
-  border-color: var(--color-brand-border);
-}
-
-.filter-chip[aria-pressed='true'] {
-  background: var(--color-brand-soft);
-  border-color: var(--color-brand-border);
-  color: var(--color-brand);
-  font-weight: 650;
-}
-
 @media (max-width: 860px) {
-  .task-filter-rail {
-    gap: 12px;
-  }
-  .filter-list {
+  .filter-group {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding-inline: 6px;
   }
-  .filter-row {
+  .filter-group .side-nav__item {
     width: auto;
     padding: 5px 10px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
   }
 }
 </style>

@@ -6,9 +6,9 @@ import { listMyTasks } from '@/api/account'
 import { listTasks } from '@/api/task'
 import type { Query, Schema } from '@/api/types'
 import { taskSorts } from '@/constants/task'
-import { useRequest } from '@/composables/useRequest'
+import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
+import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import PagePagination from '@/components/shared/PagePagination.vue'
 import TaskCard from './TaskCard.vue'
 import TaskFilters, { type ActiveTaskFilter, type TaskFilterState } from './TaskFilters.vue'
 
@@ -19,15 +19,16 @@ const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q
 const filters = shallowRef<TaskFilterState>({})
 const activeTags = shallowRef<ActiveTaskFilter[]>([])
 const sortBy = ref<Query<'listMyTasks'>['sortBy']>('CREATED_AT_DESC')
-const page = ref(1)
-const { data, loading, error, load } = useRequest<Schema<'PagedResultTaskListItemView'>>()
-const tasks = computed(() => data.value?.items ?? [])
 
-function reload() {
-  const { status, ...common } = filters.value
-  const params = { ...common, sortBy: sortBy.value, keyword: keyword.value, page: page.value, size: 12 }
-  return load(() => props.mine ? listMyTasks({ ...params, status }) : listTasks(params))
-}
+const feed = useInfiniteFeed<Schema<'TaskListItemView'>>({
+  pageSize: 12,
+  getKey: task => task.id ?? Math.random(),
+  fetchPage: (page, size) => {
+    const { status, ...common } = filters.value
+    const params = { ...common, sortBy: sortBy.value, keyword: keyword.value, page, size }
+    return props.mine ? listMyTasks({ ...params, status }) : listTasks(params)
+  }
+})
 
 function onFilterChange(next: TaskFilterState, active: ActiveTaskFilter[]) {
   filters.value = next
@@ -38,8 +39,7 @@ function removeTag(key: keyof TaskFilterState) {
   filterRef.value?.choose(key, undefined)
 }
 
-watch([filters, sortBy, keyword], () => { page.value = 1 }, { flush: 'sync' })
-watch([filters, sortBy, page, keyword], reload, { immediate: true })
+watch([filters, sortBy, keyword], () => { void feed.reload() }, { immediate: true })
 </script>
 
 <template>
@@ -51,9 +51,18 @@ watch([filters, sortBy, page, keyword], reload, { immediate: true })
     <div class="browse-main">
       <div class="task-results-bar">
         <div class="task-results-bar__left">
-          <span v-if="data?.total !== undefined" class="task-results-bar__total tabular">
-            共 <strong>{{ data.total }}</strong> 个招募中任务
-          </span>
+          <div class="sort-strip" role="group" aria-label="任务排序">
+            <button
+              v-for="(label, value) in taskSorts"
+              :key="value"
+              type="button"
+              class="sort-strip__btn"
+              :aria-pressed="sortBy === value"
+              @click="sortBy = value"
+            >
+              {{ label }}
+            </button>
+          </div>
           <router-link
             v-if="keyword"
             class="filter-token"
@@ -74,17 +83,33 @@ watch([filters, sortBy, page, keyword], reload, { immediate: true })
           </button>
         </div>
 
-        <el-select v-model="sortBy" size="small" class="task-sort" aria-label="任务排序">
-          <el-option v-for="(label, value) in taskSorts" :key="value" :label="label" :value="value" />
-        </el-select>
+        <span v-if="feed.total.value !== undefined" class="task-results-bar__total tabular">
+          共 <strong>{{ feed.total.value }}</strong> 个任务
+        </span>
       </div>
 
-      <LoadState :loading="loading" :error="error" :empty="!tasks.length" empty-text="没有找到相关任务" @retry="reload">
+      <LoadState
+        :loading="feed.loading.value"
+        :error="feed.error.value"
+        :empty="feed.empty.value"
+        empty-text="没有找到相关任务"
+        @retry="feed.reload"
+      >
         <div class="task-grid">
-          <TaskCard v-for="task in tasks" :key="task.id" :task="task" :show-status="props.mine" />
+          <TaskCard v-for="task in feed.items.value" :key="task.id" :task="task" :show-status="props.mine" />
         </div>
+
+        <InfiniteFeedFooter
+          :count="feed.items.value.length"
+          :total="feed.total.value"
+          :has-more="feed.hasMore.value"
+          :loading="feed.loading.value"
+          :loading-more="feed.loadingMore.value"
+          :error="feed.loadMoreError.value"
+          item-label="个任务"
+          @load-more="feed.loadMore"
+        />
       </LoadState>
-      <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
     </div>
   </div>
 </template>
@@ -97,7 +122,15 @@ watch([filters, sortBy, page, keyword], reload, { immediate: true })
   flex-wrap: wrap;
   gap: 8px 14px;
   margin-bottom: 14px;
-  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid var(--color-border-soft);
+}
+
+:root[data-style='retro'] .task-results-bar {
+  background: #f5efe3;
+  border-color: #dfd6c5;
 }
 
 .task-results-bar__left {
@@ -107,18 +140,48 @@ watch([filters, sortBy, page, keyword], reload, { immediate: true })
   gap: 8px;
 }
 
-.task-results-bar__total {
-  font-size: var(--font-size-sm);
+.sort-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sort-strip__btn {
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
   color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.sort-strip__btn:hover {
+  color: var(--color-text);
+  background: rgba(255, 254, 251, 0.72);
+}
+
+.sort-strip__btn[aria-pressed='true'] {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  font-weight: 700;
+}
+
+:root[data-style='retro'] .sort-strip__btn[aria-pressed='true'] {
+  background: var(--color-surface);
+  border-color: #dcd1be;
+  color: var(--color-brand);
+}
+
+.task-results-bar__total {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
 }
 
 .task-results-bar__total strong {
   color: var(--color-text);
   font-weight: 700;
-}
-
-.task-sort {
-  width: 118px;
 }
 
 .task-grid {

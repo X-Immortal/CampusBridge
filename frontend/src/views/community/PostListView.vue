@@ -4,16 +4,18 @@ import { useRoute, useRouter } from 'vue-router'
 import { Bookmark, CheckCircle2, Flame, Lock, MessageSquareText, PenLine, X } from '@lucide/vue'
 import { listPosts, getMarkedPosts, listMyRepliedPosts } from '@/api/community'
 import type { Query, Schema } from '@/api/types'
-import { useRequest } from '@/composables/useRequest'
+import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import { usePostTopics } from '@/composables/postTopics'
 import { useSessionStore } from '@/stores/session'
+import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import PagePagination from '@/components/shared/PagePagination.vue'
 import PostCard from '@/components/community/PostCard.vue'
 import PostEditorDialog from '@/components/community/PostEditorDialog.vue'
 import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vue'
 
 type BoardTab = 'square' | 'marked' | 'replied'
+type PostFeedRow = Pick<Schema<'MyReplyPostView'>, 'post' | 'replies' | 'replyTotal'>
+
 const props = withDefaults(defineProps<{ initialTab?: BoardTab }>(), { initialTab: 'square' })
 const session = useSessionStore()
 const route = useRoute()
@@ -22,16 +24,9 @@ const router = useRouter()
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 const status = ref<Query<'listPosts'>['status']>()
-const page = ref(1)
 const editing = ref(false)
 const { topics, loadTopics } = usePostTopics()
 void loadTopics()
-
-const { data, loading, error, load } = useRequest<{
-  items?: Pick<Schema<'MyReplyPostView'>, 'post' | 'replies' | 'replyTotal'>[]
-  size?: number
-  total?: number
-}>()
 
 const currentRouteName = computed(() => {
   if (props.initialTab === 'marked') return 'marked-posts'
@@ -39,20 +34,22 @@ const currentRouteName = computed(() => {
   return 'posts'
 })
 
-function reload() {
-  const filters = { keyword: keyword.value, tag: tag.value, status: status.value, page: page.value, size: 12 }
-  return load(async () => {
+const feed = useInfiniteFeed<PostFeedRow>({
+  pageSize: 12,
+  getKey: item => item.post?.id ?? Math.random(),
+  fetchPage: async (page, size) => {
+    const filters = { keyword: keyword.value, tag: tag.value, status: status.value, page, size }
     if (props.initialTab === 'replied') return listMyRepliedPosts(filters)
     if (props.initialTab === 'marked') {
       const marked = await getMarkedPosts({ tag: filters.tag })
       const query = filters.keyword?.toLocaleLowerCase()
       const matches = marked.filter(post => !query || [post.title, post.content].some(text => text?.toLocaleLowerCase().includes(query)))
-      return { items: matches.map(post => ({ post })) }
+      return { items: matches.map(post => ({ post })), total: matches.length }
     }
     const result = await listPosts(filters)
     return { ...result, items: result.items?.map(post => ({ post })) }
-  })
-}
+  }
+})
 
 function chooseSquareStatus(next?: Query<'listPosts'>['status']) {
   status.value = next
@@ -74,8 +71,7 @@ function onSaved(post: Schema<'PostView'>) {
   if (post.id) void router.push({ name: 'post-detail', params: { postId: post.id } })
 }
 
-watch([() => props.initialTab, keyword, tag, status], () => { page.value = 1 }, { flush: 'sync' })
-watch([page, () => props.initialTab, keyword, tag, status], reload, { immediate: true })
+watch([() => props.initialTab, keyword, tag, status], () => { void feed.reload() }, { immediate: true })
 watch(() => route.query.new, value => {
   if (value !== '1') return
   start()
@@ -88,7 +84,7 @@ watch(() => route.query.new, value => {
     <h1 class="sr-only">校园社区</h1>
     <div class="browse-layout--three community-layout">
       <aside class="browse-rail community-nav" aria-label="社区视图与话题">
-        <div class="side-nav">
+        <div class="side-panel-rail side-nav">
           <button type="button" class="paper-action paper-action--primary compose-btn" @click="start">
             <PenLine :size="15" aria-hidden="true" /> 发布新帖
           </button>
@@ -100,7 +96,7 @@ watch(() => route.query.new, value => {
               :aria-pressed="initialTab === 'square' && !status"
               @click="chooseSquareStatus(undefined)"
             >
-              <Flame :size="17" aria-hidden="true" />
+              <Flame :size="16" aria-hidden="true" />
               <span>全部帖子</span>
             </button>
             <button
@@ -109,7 +105,7 @@ watch(() => route.query.new, value => {
               :aria-pressed="initialTab === 'square' && status === 'PUBLISHED'"
               @click="chooseSquareStatus('PUBLISHED')"
             >
-              <CheckCircle2 :size="17" aria-hidden="true" />
+              <CheckCircle2 :size="16" aria-hidden="true" />
               <span>开放讨论</span>
             </button>
             <button
@@ -118,7 +114,7 @@ watch(() => route.query.new, value => {
               :aria-pressed="initialTab === 'square' && status === 'CLOSED'"
               @click="chooseSquareStatus('CLOSED')"
             >
-              <Lock :size="17" aria-hidden="true" />
+              <Lock :size="16" aria-hidden="true" />
               <span>已关闭</span>
             </button>
             <template v-if="session.identity">
@@ -127,7 +123,7 @@ watch(() => route.query.new, value => {
                 class="side-nav__item"
                 :aria-current="initialTab === 'marked' ? 'page' : undefined"
               >
-                <Bookmark :size="17" aria-hidden="true" />
+                <Bookmark :size="16" aria-hidden="true" />
                 <span>我的收藏</span>
               </router-link>
               <router-link
@@ -135,7 +131,7 @@ watch(() => route.query.new, value => {
                 class="side-nav__item"
                 :aria-current="initialTab === 'replied' ? 'page' : undefined"
               >
-                <MessageSquareText :size="17" aria-hidden="true" />
+                <MessageSquareText :size="16" aria-hidden="true" />
                 <span>我回复的</span>
               </router-link>
             </template>
@@ -144,7 +140,7 @@ watch(() => route.query.new, value => {
           <div v-if="topics.length" class="side-nav__section">
             <h2 class="side-nav__label">热门话题</h2>
             <button
-              v-for="item in topics"
+              v-for="item in topics.slice(0, 8)"
               :key="item"
               type="button"
               class="side-nav__topic"
@@ -171,12 +167,18 @@ watch(() => route.query.new, value => {
           <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="topic()">
             #{{ tag }} <X :size="13" aria-hidden="true" />
           </button>
-          <span v-if="data?.total !== undefined" class="muted tabular strip-total">共 {{ data.total }} 条</span>
+          <span v-if="feed.total.value !== undefined" class="muted tabular strip-total">共 {{ feed.total.value }} 条</span>
         </div>
 
-        <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="没有找到相关帖子" @retry="reload">
+        <LoadState
+          :loading="feed.loading.value"
+          :error="feed.error.value"
+          :empty="feed.empty.value"
+          empty-text="没有找到相关帖子"
+          @retry="feed.reload"
+        >
           <div class="feed-stream">
-            <template v-for="item in data?.items" :key="item.post?.id">
+            <template v-for="item in feed.items.value" :key="item.post?.id">
               <PostCard v-if="item.post" :post="item.post" :active-tag="tag" @topic="topic">
                 <div v-if="item.replies?.length" class="reply-excerpt">
                   <span class="muted">我的回复（共 {{ item.replyTotal ?? item.replies.length }} 条）</span>
@@ -185,8 +187,18 @@ watch(() => route.query.new, value => {
               </PostCard>
             </template>
           </div>
+
+          <InfiniteFeedFooter
+            :count="feed.items.value.length"
+            :total="feed.total.value"
+            :has-more="feed.hasMore.value"
+            :loading="feed.loading.value"
+            :loading-more="feed.loadingMore.value"
+            :error="feed.loadMoreError.value"
+            item-label="条帖子"
+            @load-more="feed.loadMore"
+          />
         </LoadState>
-        <PagePagination v-if="initialTab !== 'marked'" v-model="page" :total="data?.total" :size="data?.size" />
       </div>
 
       <aside class="browse-rail browse-rail--trailing" aria-label="社区热议">

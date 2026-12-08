@@ -220,7 +220,7 @@ function handleAccountCommand(command: string) {
           </template>
 
           <template v-else-if="router.hasRoute('login') && route.name !== 'login'">
-            <router-link class="quiet-control" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录</router-link>
+            <router-link class="login-cta" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录</router-link>
           </template>
 
           <button
@@ -459,14 +459,51 @@ function handleAccountCommand(command: string) {
 }
 
 :root[data-style='retro'] .publish-cta {
-  border-color: var(--color-brand-border);
-  background: var(--color-brand-soft);
+  border-radius: 3px;
+  border: 1px solid #b8ab96;
+  background: var(--color-surface);
   color: var(--color-brand);
 }
 
 :root[data-style='retro'] .publish-cta:hover {
+  background: #f5efe3;
+  border-color: var(--color-border-ink);
+  color: var(--color-brand);
+}
+
+.login-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-brand);
   background: var(--color-brand);
   color: var(--color-text-on-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.login-cta:hover {
+  background: var(--color-brand-hover);
+  border-color: var(--color-brand-hover);
+  color: var(--color-text-on-primary);
+}
+
+:root[data-style='retro'] .login-cta {
+  border-radius: 3px;
+  border-color: #3a322a;
+  background: #3a322a;
+  color: #faf7f1;
+}
+
+:root[data-style='retro'] .login-cta:hover {
+  background: #241f1a;
+  border-color: #241f1a;
+  color: #ffffff;
 }
 
 .site-header__right {
