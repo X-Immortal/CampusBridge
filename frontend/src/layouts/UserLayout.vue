@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BrandMark from '@/components/shared/BrandMark.vue'
+import BrandLogo from '@/components/shared/BrandLogo.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -102,11 +102,7 @@ function handleAccountCommand(command: string) {
       <div class="site-header__inner">
         <div class="site-header__left">
           <router-link class="site-brand" to="/" aria-label="CampusBridge">
-            <BrandMark />
-            <span class="site-brand__text">
-              <span class="site-brand__name">CampusBridge</span>
-              <span class="site-brand__sub">CAMPUS AID</span>
-            </span>
+            <BrandLogo />
           </router-link>
 
           <nav class="main-nav" aria-label="主导航">
@@ -313,31 +309,6 @@ function handleAccountCommand(command: string) {
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-}
-
-.site-brand__text {
-  display: grid;
-  line-height: 1.12;
-}
-
-.site-brand__name {
-  font-size: 1.02rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: var(--color-text);
-}
-
-.site-brand__sub {
-  display: none;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--color-text-muted);
-}
-
-:root[data-style='retro'] .site-brand__sub {
-  display: block;
 }
 
 .main-nav {
@@ -700,6 +671,6 @@ function handleAccountCommand(command: string) {
   .site-header__right { grid-row: 1; grid-column: 2; gap: 6px; }
 }
 @media (max-width: 345px) {
-  .site-brand__text { display: none; }
+  .site-brand { --brand-wordmark-display: none; }
 }
 </style>

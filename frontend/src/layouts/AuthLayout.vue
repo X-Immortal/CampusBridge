@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BrandMark from '@/components/shared/BrandMark.vue'
+import BrandLogo from '@/components/shared/BrandLogo.vue'
 import { ArrowLeft } from '@lucide/vue'
 import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
 </script>
@@ -8,16 +8,12 @@ import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
   <div class="auth-page">
     <header class="auth-header">
       <router-link class="auth-brand" to="/" aria-label="CampusBridge 首页">
-        <BrandMark />
-        <span class="auth-brand__copy">
-          <span class="auth-brand__name">CampusBridge</span>
-          <span class="auth-brand__tag mono">CAMPUS AID</span>
-        </span>
+        <BrandLogo />
       </router-link>
 
       <div class="auth-header__right">
         <StyleSwitcher />
-        <router-link class="auth-back" to="/">
+        <router-link class="auth-back" to="/" aria-label="返回广场">
           <ArrowLeft :size="15" aria-hidden="true" />
           <span>返回广场</span>
         </router-link>
@@ -53,26 +49,6 @@ import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-}
-
-.auth-brand__copy {
-  display: grid;
-  line-height: 1.12;
-}
-
-.auth-brand__name {
-  font-size: 1.02rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: var(--color-text);
-}
-
-.auth-brand__tag {
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  color: var(--color-text-muted);
-  margin-top: 2px;
 }
 
 .auth-header__right {
@@ -125,13 +101,18 @@ import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
     padding: 16px 0;
   }
 
-  .auth-brand__tag {
-    display: none;
-  }
-
   .auth-main {
     align-items: start;
     padding: 20px 16px 40px;
+  }
+}
+@media (max-width: 480px) {
+  .auth-back span {
+    display: none;
+  }
+
+  .auth-header {
+    flex-wrap: wrap;
   }
 }
 </style>

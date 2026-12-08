@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BrandMark from '@/components/shared/BrandMark.vue'
+import BrandLogo from '@/components/shared/BrandLogo.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -62,12 +62,8 @@ function isActive(name: string) {
   <div class="admin-shell">
     <aside class="admin-rail">
       <div class="admin-rail__top">
-        <router-link class="admin-brand" to="/admin">
-          <BrandMark />
-          <span class="admin-brand__copy">
-            <span class="admin-brand__name">CampusBridge</span>
-            <span class="admin-brand__sub">治理管理后台</span>
-          </span>
+        <router-link class="admin-brand" to="/admin" aria-label="CampusBridge 管理后台">
+          <BrandLogo />
         </router-link>
 
         <div v-if="totalPending > 0" class="admin-summary-pill">
@@ -146,23 +142,6 @@ function isActive(name: string) {
   gap: 10px;
   padding: 4px 6px 14px;
   border-bottom: 1px solid var(--color-border-soft);
-}
-
-.admin-brand__copy {
-  display: grid;
-  line-height: 1.2;
-}
-
-.admin-brand__name {
-  font-size: 0.96rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--color-text);
-}
-
-.admin-brand__sub {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
 }
 
 .admin-summary-pill {

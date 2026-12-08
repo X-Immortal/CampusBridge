@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 235 36">
+  <title>CampusBridge</title>
+  <g fill="none" stroke="#422249" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Campus -->
+    <path d="M19 7C13 1 3 5 3 16s10 15 16 9"/>
+    <path transform="translate(23)" d="M15 12v15m0-8c0-5-2.5-8-6.5-8S2 14.5 2 19.5 4.8 27 8.5 27 15 24 15 19z"/>
+    <path transform="translate(43)" d="M2 27V12m0 7c0-9 12-11 12-1v9m0-8c0-9 12-11 12-1v9"/>
+    <path transform="translate(74)" d="M2 33V12m0 7.5c0-5 3-8.5 7-8.5s7 3.5 7 8-3 8-7 8-7-3-7-7.5z"/>
+    <path transform="translate(95)" d="M2 12v8c0 9 13 10 13-1m0-7v15"/>
+    <path transform="translate(115)" d="M14 13c-3.8-3.5-12-2.6-12 2 0 5 12.5 2.8 12.5 8 0 4.7-8.2 5.9-13 2.2"/>
+    <!-- Bridge -->
+    <path transform="translate(135)" d="M2 27V5h8c8.8 0 8.5 10.4 1 10.4H7l6.1-.1c8 0 8.1 11.7-.7 11.7z"/>
+    <path transform="translate(158)" d="M2 27V12m0 8c1-5 4-8.4 9-8.4"/>
+    <path transform="translate(172)" d="M2 12v15"/>
+    <path transform="translate(179)" d="M15 4v23m0-7.5c0-5-3-8.5-7-8.5s-7 3.5-7 8.5S4 27 8 27s7-3.2 7-7.5z"/>
+    <path transform="translate(199)" d="M14 12v13c0 6-4.5 9.4-11.4 6.9M14 19c0-5-2.5-8-6.4-8S1 14.6 1 19s2.5 7.4 6.6 7.4S14 23.3 14 19z"/>
+    <path transform="translate(217)" d="m2 21 13-3c-.5-4.4-2.7-7-6.5-7-4.5 0-7.3 4-7.3 8.7C1.2 27 9 29.3 14 25"/>
+  </g>
+  <circle fill="#b26919" cx="174" cy="5.1" r="2.6"/>
+</svg>
