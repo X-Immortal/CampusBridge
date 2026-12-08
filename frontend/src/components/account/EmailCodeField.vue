@@ -35,10 +35,25 @@ onScopeDispose(() => clearInterval(timer))
 </script>
 
 <template>
-  <div class="actions">
-    <el-input v-model.trim="code" maxlength="6" inputmode="numeric" :autocomplete="autocomplete ?? 'one-time-code'" style="width: 11rem" />
+  <div class="code-field">
+    <el-input
+      v-model.trim="code"
+      maxlength="6"
+      inputmode="numeric"
+      placeholder="6 位数字验证码"
+      :autocomplete="autocomplete ?? 'one-time-code'"
+    />
     <el-button :disabled="remaining > 0" :loading="busy" @click="sendCode">
-      {{ remaining ? `${remaining} 秒后可重发` : '发送验证码' }}
+      {{ remaining ? `${remaining}s 重发` : '发送验证码' }}
     </el-button>
   </div>
 </template>
+
+<style scoped>
+.code-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  width: 100%;
+}
+</style>

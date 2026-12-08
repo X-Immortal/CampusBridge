@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { useSessionStore } from '@/stores/session'
 import UserLayout from '@/layouts/UserLayout.vue'
+import AuthLayout from '@/layouts/AuthLayout.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
-import accountRoutes from './account'
+import accountRoutes, { authRoutes } from './account'
 import taskRoutes from './task'
 import communityRoutes from './community'
 import notificationRoutes from './notification'
@@ -25,6 +26,11 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
   const router = createRouter({
     history: createWebHistory(),
     routes: [
+      {
+        path: '/',
+        component: AuthLayout,
+        children: authRoutes
+      },
       {
         path: '/',
         component: UserLayout,

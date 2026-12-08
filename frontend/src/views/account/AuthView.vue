@@ -15,7 +15,8 @@ const route = useRoute()
 const session = useSessionStore()
 const form = ref<FormInstance>()
 const values = reactive({ email: '', password: '', code: '', nickname: '' })
-const titles = { login: '账号登录', register: '注册新账号', reset: '重置登录密码' }
+const titles = { login: '登录 CampusBridge', register: '创建校园账号', reset: '重置登录密码' }
+const submitLabels = { login: '登录', register: '创建账号', reset: '重置密码' }
 const loginPasswordRules = [{ required: true, message: '请输入密码' }]
 const backToLogin = computed(() => ({ name: 'login', query: route.query }))
 const { busy, run } = useAction()
@@ -49,185 +50,181 @@ async function submit() {
 </script>
 
 <template>
-  <div class="auth-layout">
-    <section class="auth-card">
-      <div class="auth-card__brand">
-        <span class="auth-card__mark" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="28" height="28" fill="none">
-            <rect width="28" height="28" rx="6" fill="currentColor" />
-            <path d="M7.5 19.5V11.2L14 7.5L20.5 11.2V19.5" stroke="#fff" stroke-width="1.9" stroke-linejoin="round" />
-            <path d="M11 19.5V14.8C11 13.4 12.3 12.3 14 12.3C15.7 12.3 17 13.4 17 14.8V19.5" stroke="#fff" stroke-width="1.9" stroke-linecap="round" />
-          </svg>
-        </span>
-        <span class="auth-card__brand-name">CampusBridge</span>
-      </div>
+  <section class="auth-panel" aria-labelledby="auth-title">
+    <div class="auth-heading">
+      <h1 id="auth-title">{{ titles[mode] }}</h1>
+      <span class="auth-accent" aria-hidden="true">
+        <span class="auth-accent__bar auth-accent__bar--brand" />
+        <span class="auth-accent__bar auth-accent__bar--gold" />
+      </span>
+    </div>
 
-      <div v-if="mode !== 'reset'" class="auth-mode-tabs" role="tablist" aria-label="认证方式">
-        <router-link
-          class="auth-mode-tab"
-          :class="{ 'is-active': mode === 'login' }"
-          :to="{ name: 'login', query: route.query }"
-        >
-          账号登录
-        </router-link>
-        <router-link
-          class="auth-mode-tab"
-          :class="{ 'is-active': mode === 'register' }"
-          :to="{ name: 'register', query: route.query }"
-        >
-          注册新账号
-        </router-link>
-      </div>
+    <el-form ref="form" :model="values" label-position="top" hide-required-asterisk :disabled="busy" @submit.prevent="submit">
+      <el-form-item label="邮箱" prop="email" :rules="emailRules">
+        <el-input v-model.trim="values.email" type="email" maxlength="120" autocomplete="username" placeholder="name@campusbridge.test" />
+      </el-form-item>
 
-      <div v-if="mode === 'reset'" class="auth-panel__head">
-        <h1 class="auth-panel__title">{{ titles[mode] }}</h1>
-      </div>
+      <el-form-item v-if="mode !== 'login'" label="邮箱验证码" prop="code" :rules="codeRules">
+        <EmailCodeField :key="mode" v-model="values.code" :send="sendCode" />
+      </el-form-item>
 
-      <el-form ref="form" :model="values" label-position="top" @submit.prevent="submit">
-        <el-form-item label="邮箱" prop="email" :rules="emailRules">
-          <el-input v-model.trim="values.email" type="email" maxlength="120" autocomplete="username" placeholder="name@campusbridge.test" />
-        </el-form-item>
-        <el-form-item v-if="mode !== 'login'" label="邮箱验证码" prop="code" :rules="codeRules">
-          <EmailCodeField :key="mode" v-model="values.code" :send="sendCode" />
-        </el-form-item>
-        <el-form-item v-if="mode === 'register'" label="昵称（选填）" prop="nickname" :rules="nicknameRules">
-          <el-input v-model.trim="values.nickname" maxlength="20" autocomplete="nickname" placeholder="未填将自动生成默认昵称" />
-        </el-form-item>
-        <el-form-item :label="mode === 'reset' ? '新密码' : '密码'" prop="password" :rules="mode === 'login' ? loginPasswordRules : passwordRules">
-          <el-input v-model="values.password" type="password" show-password :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" placeholder="请输入密码" />
-        </el-form-item>
-        <el-button type="primary" native-type="submit" :loading="busy" class="auth-submit">
-          {{ mode === 'login' ? '登录' : mode === 'register' ? '注册账号' : '重置密码' }}
-        </el-button>
-      </el-form>
+      <el-form-item v-if="mode === 'register'" label="昵称（选填）" prop="nickname" :rules="nicknameRules">
+        <el-input v-model.trim="values.nickname" maxlength="20" autocomplete="nickname" placeholder="未填将自动生成默认昵称" />
+      </el-form-item>
 
-      <div class="auth-links">
-        <router-link v-if="mode === 'login'" class="auth-link" :to="{ name: 'reset-password', query: route.query }">忘记密码</router-link>
-        <router-link v-else class="auth-link" :to="backToLogin">返回登录</router-link>
-        <router-link class="auth-link auth-link--muted" to="/">先逛逛广场</router-link>
-      </div>
-    </section>
-  </div>
+      <el-form-item prop="password" :rules="mode === 'login' ? loginPasswordRules : passwordRules">
+        <template #label>
+          <div class="password-label">
+            <span>{{ mode === 'reset' ? '新密码' : '密码' }}</span>
+            <router-link v-if="mode === 'login'" class="password-forgot" :to="{ name: 'reset-password', query: route.query }">
+              忘记密码？
+            </router-link>
+          </div>
+        </template>
+        <el-input
+          v-model="values.password"
+          type="password"
+          show-password
+          :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+          :placeholder="mode === 'login' ? '请输入密码' : '至少 8 位，包含字母与数字'"
+        />
+      </el-form-item>
+
+      <el-button type="primary" native-type="submit" :loading="busy" class="auth-submit">
+        {{ submitLabels[mode] }}
+      </el-button>
+    </el-form>
+
+    <p class="auth-alternative">
+      <template v-if="mode === 'login'">
+        <span>还没有账号？</span>
+        <router-link :to="{ name: 'register', query: route.query }">注册</router-link>
+      </template>
+      <template v-else-if="mode === 'register'">
+        <span>已有账号？</span>
+        <router-link :to="backToLogin">登录</router-link>
+      </template>
+      <template v-else>
+        <span>想起密码了？</span>
+        <router-link :to="backToLogin">返回登录</router-link>
+      </template>
+    </p>
+  </section>
 </template>
 
 <style scoped>
-.auth-layout {
-  display: grid;
-  place-items: center;
-  min-height: calc(100vh - var(--header-height) - 160px);
-  padding-block: 20px;
-}
-
-.auth-card {
-  width: min(100%, 440px);
-  display: grid;
-  gap: 18px;
-  padding: clamp(24px, 4vw, 34px);
+.auth-panel {
+  width: min(100%, 448px);
+  padding: 34px 32px;
   background: var(--color-surface);
   border: var(--card-border);
   border-radius: var(--radius-modal);
   box-shadow: var(--shadow-card);
 }
 
-.auth-card__brand {
-  display: inline-flex;
+.auth-heading {
+  display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
 }
 
-.auth-card__mark {
-  display: inline-flex;
-  color: var(--color-brand);
-}
-
-.auth-card__brand-name {
-  font-size: 1.04rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--color-text);
-}
-
-.auth-mode-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-}
-
-.auth-mode-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  transition: background-color var(--transition-fast), color var(--transition-fast),
-    border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.auth-mode-tab:hover {
-  color: var(--color-text);
-}
-
-.auth-mode-tab.is-active {
-  background: var(--color-surface);
-  color: var(--color-brand);
-  box-shadow: var(--shadow-xs);
-}
-
-:root[data-style='retro'] .auth-mode-tab.is-active {
-  border-color: var(--color-border-ink);
-}
-
-.auth-panel__head {
-  display: grid;
-  gap: 4px;
-}
-
-.auth-panel__title {
+.auth-heading h1 {
   margin: 0;
-  font-size: var(--font-size-xl);
+  font-size: 1.55rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
   color: var(--color-text);
+}
+
+.auth-accent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.auth-accent__bar {
+  display: inline-block;
+  height: 6px;
+  border-radius: var(--radius-xs);
+}
+
+.auth-accent__bar--brand {
+  width: 24px;
+  background: var(--color-brand);
+}
+
+.auth-accent__bar--gold {
+  width: 10px;
+  background: var(--color-gold);
+}
+
+.password-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.auth-panel :deep(.el-form-item__label) {
+  width: 100%;
+  padding-right: 0;
+}
+
+.password-forgot {
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  transition: color var(--transition-fast);
+}
+
+.password-forgot:hover {
+  color: var(--color-brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .auth-submit {
   width: 100%;
   height: 40px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
-.auth-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 14px;
+.auth-alternative {
+  margin: 22px 0 -4px;
+  padding-top: 16px;
   border-top: 1px solid var(--color-border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
 }
 
-.auth-link {
+.auth-alternative a {
   color: var(--color-brand);
   font-weight: 600;
-}
-
-.auth-link:hover {
-  color: var(--color-brand-hover);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
+  transition: color var(--transition-fast);
 }
 
-.auth-link--muted {
-  color: var(--color-text-muted);
-  font-weight: 500;
+.auth-alternative a:hover {
+  color: var(--color-brand-hover);
+}
+
+@media (max-width: 640px) {
+  .auth-panel {
+    padding: 26px 20px;
+  }
+
+  .auth-heading h1 {
+    font-size: 1.38rem;
+  }
 }
 </style>
