@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Bell,
@@ -8,17 +8,21 @@ import {
   Flag,
   LayoutGrid,
   LogOut,
+  Menu,
   MessageSquare,
   Plus,
   Settings,
   ShieldCheck,
-  User
+  UserRound,
+  X
 } from '@lucide/vue'
 import { useSessionStore } from '@/stores/session'
 import { useInboxStore } from '@/stores/inbox'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useNotificationStore } from '@/stores/notification'
 import { useAction } from '@/composables/useRequest'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
+import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,6 +30,7 @@ const session = useSessionStore()
 const inbox = useInboxStore()
 const notifications = useNotificationStore()
 const chat = useChatConnection()
+const mobileOpen = ref(false)
 
 watch(() => session.identity ? session.sessionVersion : undefined, (version, _, onCleanup) => {
   if (version === undefined) return
@@ -37,6 +42,10 @@ watch(() => session.identity ? session.sessionVersion : undefined, (version, _, 
   })
 }, { immediate: true })
 
+watch(() => route.fullPath, () => {
+  mobileOpen.value = false
+})
+
 const { busy, run } = useAction()
 
 const primaryLinks = [
@@ -45,30 +54,38 @@ const primaryLinks = [
   { name: 'posts', label: '校园社区' }
 ] as const
 
-const accountLabel = computed(() => {
+const displayName = computed(() => {
   if (!session.identity) return ''
-  return session.isAdmin ? '管理员' : '我的账户'
+  return inbox.profile?.nickname?.trim() || (session.isAdmin ? '管理员' : '我的账户')
 })
 
 const workspaceActive = computed(() => {
   const name = String(route.name ?? '')
-  return ['my-tasks', 'task-drafts', 'task-applications', 'my-fulfillments'].includes(name)
+  return ['my-tasks', 'task-drafts', 'task-applications', 'my-fulfillments', 'fulfillment-detail', 'dispute-detail'].includes(name)
 })
 
 function isPrimaryActive(name: string) {
-  if (name === 'home') return route.name === 'home'
-  if (name === 'tasks') return ['tasks', 'task-detail', 'task-publish'].includes(String(route.name ?? ''))
-  if (name === 'posts') return ['posts', 'post-detail'].includes(String(route.name ?? ''))
-  return route.name === name
+  const current = String(route.name ?? '')
+  if (name === 'home') return current === 'home'
+  if (name === 'tasks') return ['tasks', 'task-detail', 'task-publish', 'task-draft-edit', 'task-repost'].includes(current)
+  if (name === 'posts') return ['posts', 'post-detail'].includes(current)
+  return current === name
 }
 
 async function logout() {
-  if (await run(session.logout, '已退出登录')) await router.push('/')
+  if (await run(session.logout, '已退出登录')) {
+    mobileOpen.value = false
+    await router.push('/')
+  }
 }
 
 function handleAccountCommand(command: string) {
   if (command === 'logout') {
     void logout()
+    return
+  }
+  if (command === 'my-profile' && session.identity) {
+    void router.push({ name: 'user-profile', params: { userId: session.identity.id } })
     return
   }
   if (router.hasRoute(command)) {
@@ -79,23 +96,30 @@ function handleAccountCommand(command: string) {
 
 <template>
   <div class="user-shell">
-    <header class="paper-header">
-      <div class="paper-header__inner">
-        <div class="paper-header__left">
-          <router-link class="paper-brand" to="/">
-            <span class="paper-brand__stamp mono" aria-hidden="true">CB</span>
-            <span class="paper-brand__copy">
-              <span class="paper-brand__name">CampusBridge</span>
-              <span class="paper-brand__tag mono">CAMPUS AID</span>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <div class="site-header__left">
+          <router-link class="site-brand" to="/">
+            <span class="site-brand__mark" aria-hidden="true">
+              <span class="site-brand__stamp mono">CB</span>
+              <svg class="site-brand__svg" viewBox="0 0 28 28" width="28" height="28" fill="none">
+                <rect width="28" height="28" rx="7" fill="currentColor" />
+                <path d="M7.5 19.5V11.2L14 7.5L20.5 11.2V19.5" stroke="#fff" stroke-width="1.9" stroke-linejoin="round" />
+                <path d="M11 19.5V14.8C11 13.4 12.3 12.3 14 12.3C15.7 12.3 17 13.4 17 14.8V19.5" stroke="#fff" stroke-width="1.9" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span class="site-brand__text">
+              <span class="site-brand__name">CampusBridge</span>
+              <span class="site-brand__sub mono">CAMPUS AID</span>
             </span>
           </router-link>
 
-          <nav class="folder-nav" aria-label="主导航">
+          <nav class="main-nav" aria-label="主导航">
             <template v-for="item in primaryLinks" :key="item.name">
               <router-link
                 v-if="router.hasRoute(item.name)"
                 :to="{ name: item.name }"
-                class="folder-tab"
+                class="main-nav__link"
                 :class="{ 'is-active': isPrimaryActive(item.name) }"
               >
                 {{ item.label }}
@@ -104,7 +128,7 @@ function handleAccountCommand(command: string) {
             <router-link
               v-if="session.identity && router.hasRoute('my-tasks')"
               :to="{ name: 'my-tasks' }"
-              class="folder-tab"
+              class="main-nav__link"
               :class="{ 'is-active': workspaceActive }"
             >
               工作台
@@ -112,11 +136,12 @@ function handleAccountCommand(command: string) {
           </nav>
         </div>
 
-        <nav class="paper-header__right" aria-label="个人导航">
+        <nav class="site-header__right" aria-label="个人导航">
+          <StyleSwitcher class="header-style-switcher" />
           <template v-if="session.identity">
-            <router-link v-if="router.hasRoute('task-publish')" :to="{ name: 'task-publish' }">
+            <router-link v-if="router.hasRoute('task-publish')" :to="{ name: 'task-publish' }" class="publish-cta">
               <el-button type="primary" size="small">
-                <Plus :size="14" class="btn-icon" aria-hidden="true" />
+                <Plus :size="15" class="btn-icon" aria-hidden="true" />
                 发布任务
               </el-button>
             </router-link>
@@ -129,8 +154,8 @@ function handleAccountCommand(command: string) {
               aria-label="私聊"
               title="私聊"
             >
-              <MessageSquare :size="16" aria-hidden="true" />
-              <span v-if="inbox.messages" class="icon-nav-btn__badge mono">{{ inbox.messages > 99 ? '99+' : inbox.messages }}</span>
+              <MessageSquare :size="17" aria-hidden="true" />
+              <span v-if="inbox.messages" class="icon-nav-btn__badge tabular">{{ inbox.messages > 99 ? '99+' : inbox.messages }}</span>
             </router-link>
 
             <router-link
@@ -141,25 +166,38 @@ function handleAccountCommand(command: string) {
               aria-label="通知"
               title="通知"
             >
-              <Bell :size="16" aria-hidden="true" />
-              <span v-if="inbox.notifications" class="icon-nav-btn__badge mono">{{ inbox.notifications > 99 ? '99+' : inbox.notifications }}</span>
+              <Bell :size="17" aria-hidden="true" />
+              <span v-if="inbox.notifications" class="icon-nav-btn__badge tabular">{{ inbox.notifications > 99 ? '99+' : inbox.notifications }}</span>
             </router-link>
 
-            <el-dropdown trigger="click" @command="handleAccountCommand">
-              <button type="button" class="account-pill" :disabled="busy" aria-label="个人菜单">
-                <span class="account-pill__avatar" aria-hidden="true"><User :size="13" /></span>
-                <span class="account-pill__name">{{ accountLabel }}</span>
-                <ChevronDown :size="14" aria-hidden="true" />
+            <el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
+              <button type="button" class="account-trigger" :disabled="busy" aria-label="个人菜单">
+                <UserAvatar :src="inbox.profile?.avatarUrl" :name="displayName" size="xs" />
+                <span class="account-trigger__name">{{ displayName }}</span>
+                <ChevronDown :size="14" class="account-trigger__caret" aria-hidden="true" />
               </button>
               <template #dropdown>
+                <div class="account-menu-head">
+                  <UserAvatar :src="inbox.profile?.avatarUrl" :name="displayName" size="sm" />
+                  <div class="account-menu-head__info">
+                    <strong>{{ displayName }}</strong>
+                    <span class="account-menu-head__meta">
+                      {{ session.isAdmin ? '管理员' : session.identity.verified ? '已校园实名' : '未实名认证' }}
+                    </span>
+                  </div>
+                </div>
                 <el-dropdown-menu>
+                  <el-dropdown-item v-if="router.hasRoute('user-profile')" command="my-profile">
+                    <UserRound :size="14" class="menu-icon" aria-hidden="true" />
+                    个人主页
+                  </el-dropdown-item>
                   <el-dropdown-item v-if="router.hasRoute('my-tasks')" command="my-tasks">
                     <LayoutGrid :size="14" class="menu-icon" aria-hidden="true" />
                     任务工作台
                   </el-dropdown-item>
                   <el-dropdown-item v-if="router.hasRoute('points')" command="points">
                     <Coins :size="14" class="menu-icon" aria-hidden="true" />
-                    积分明细
+                    积分账户
                   </el-dropdown-item>
                   <el-dropdown-item v-if="router.hasRoute('reports')" command="reports">
                     <Flag :size="14" class="menu-icon" aria-hidden="true" />
@@ -190,13 +228,65 @@ function handleAccountCommand(command: string) {
               <el-button type="primary" size="small">登录</el-button>
             </router-link>
           </template>
+
+          <button
+            type="button"
+            class="mobile-menu-btn"
+            :aria-expanded="mobileOpen"
+            aria-label="打开导航菜单"
+            @click="mobileOpen = !mobileOpen"
+          >
+            <X v-if="mobileOpen" :size="18" aria-hidden="true" />
+            <Menu v-else :size="18" aria-hidden="true" />
+          </button>
         </nav>
+      </div>
+
+      <div v-if="mobileOpen" class="mobile-nav-panel">
+        <div class="mobile-nav-links">
+          <template v-for="item in primaryLinks" :key="item.name">
+            <router-link
+              v-if="router.hasRoute(item.name)"
+              :to="{ name: item.name }"
+              class="mobile-nav-link"
+              :class="{ 'is-active': isPrimaryActive(item.name) }"
+            >
+              {{ item.label }}
+            </router-link>
+          </template>
+          <router-link
+            v-if="session.identity && router.hasRoute('my-tasks')"
+            :to="{ name: 'my-tasks' }"
+            class="mobile-nav-link"
+            :class="{ 'is-active': workspaceActive }"
+          >
+            工作台
+          </router-link>
+          <router-link
+            v-if="session.identity && router.hasRoute('task-publish')"
+            :to="{ name: 'task-publish' }"
+            class="mobile-nav-link mobile-nav-link--primary"
+          >
+            发布互助任务
+          </router-link>
+          <div class="mobile-style-row">
+            <span class="mobile-style-row__label">界面风格</span>
+            <StyleSwitcher />
+          </div>
+        </div>
       </div>
     </header>
 
     <main class="app-main">
       <router-view :key="route.meta.auth ? session.sessionVersion : undefined" />
     </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <span>CampusBridge · 校园实名互助与交流社区</span>
+        <span class="site-footer__meta">实名审核 · 积分托管 · 站内私聊保护隐私</span>
+      </div>
+    </footer>
   </div>
 </template>
 
@@ -207,43 +297,49 @@ function handleAccountCommand(command: string) {
   flex-direction: column;
 }
 
-.paper-header {
+.site-header {
   position: sticky;
   top: 0;
   z-index: 40;
   background: var(--color-shell);
-  border-bottom: 1.5px solid var(--color-border-ink);
+  backdrop-filter: var(--shell-blur);
+  border-bottom: var(--shell-border);
 }
 
-.paper-header__inner {
+.site-header__inner {
   width: min(100%, var(--layout-max));
+  min-height: var(--header-height);
   margin-inline: auto;
-  padding: 10px clamp(16px, 3.5vw, 28px) 0;
+  padding: 0 clamp(16px, 3vw, 28px);
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px 20px;
+  gap: 16px;
 }
 
-.paper-header__left {
+.site-header__left {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 24px;
+  align-items: center;
+  gap: 26px;
+  min-width: 0;
 }
 
-.paper-brand {
+.site-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding-bottom: 10px;
+  flex-shrink: 0;
 }
 
-.paper-brand__stamp {
+.site-brand__mark {
+  display: inline-flex;
+  color: var(--color-brand);
+}
+
+.site-brand__stamp {
+  display: none;
   width: 30px;
   height: 30px;
-  display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--color-brand);
@@ -256,49 +352,112 @@ function handleAccountCommand(command: string) {
   letter-spacing: 0.04em;
 }
 
-.paper-brand__copy {
-  display: grid;
-  line-height: 1.1;
+.site-brand__svg {
+  display: block;
 }
 
-.paper-brand__name {
-  font-size: 1rem;
+.site-brand__text {
+  display: grid;
+  line-height: 1.12;
+}
+
+.site-brand__name {
+  font-size: 1.02rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--color-text);
 }
 
-.paper-brand__tag {
-  font-size: 0.65rem;
+.site-brand__sub {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
   color: var(--color-text-muted);
-  letter-spacing: 0.06em;
   margin-top: 2px;
 }
 
-.folder-nav {
+.main-nav {
   display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.main-nav__link {
+  position: relative;
+  padding: 7px 14px;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-control);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.main-nav__link:hover {
+  color: var(--color-text);
+  background: var(--color-surface-subtle);
+}
+
+.main-nav__link.is-active {
+  color: var(--color-brand);
+  font-weight: 700;
+}
+
+:root[data-style='modern'] .main-nav__link.is-active {
+  background: transparent;
+}
+
+:root[data-style='modern'] .main-nav__link.is-active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-brand);
+}
+
+/* 复古纸面模式：文件夹实体页签顶栏 */
+:root[data-style='retro'] .site-header__inner {
+  padding-top: 10px;
+  align-items: flex-end;
+}
+
+:root[data-style='retro'] .site-header__left {
+  align-items: flex-end;
+  gap: 24px;
+}
+
+:root[data-style='retro'] .site-brand {
+  padding-bottom: 10px;
+}
+
+:root[data-style='retro'] .site-brand__stamp {
+  display: inline-flex;
+}
+
+:root[data-style='retro'] .site-brand__svg {
+  display: none;
+}
+
+:root[data-style='retro'] .main-nav {
   align-items: flex-end;
   gap: 4px;
 }
 
-.folder-tab {
-  position: relative;
-  padding: 8px 15px 9px;
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-text-secondary);
+:root[data-style='retro'] .main-nav__link {
+  padding: 8px 16px 9px;
   border: 1.5px solid transparent;
   border-bottom: none;
   border-radius: 3px 3px 0 0;
-  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.folder-tab:hover {
+:root[data-style='retro'] .main-nav__link:hover {
+  background: rgba(255, 254, 251, 0.55);
   color: var(--color-text);
-  background: rgba(251, 249, 242, 0.55);
 }
 
-.folder-tab.is-active {
+:root[data-style='retro'] .main-nav__link.is-active {
   background: var(--color-bg);
   color: var(--color-brand);
   font-weight: 700;
@@ -307,12 +466,15 @@ function handleAccountCommand(command: string) {
   padding-bottom: 10.5px;
 }
 
-.paper-header__right {
+.site-header__right {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
-  padding-bottom: 8px;
+  flex-shrink: 0;
+}
+
+:root[data-style='retro'] .site-header__right {
+  padding-bottom: 9px;
 }
 
 .btn-icon {
@@ -324,93 +486,247 @@ function handleAccountCommand(command: string) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 34px;
+  width: 34px;
   height: 32px;
-  padding: 0 8px;
-  gap: 5px;
-  background: var(--color-surface);
   color: var(--color-text-secondary);
-  border: 1.5px solid var(--color-border-ink);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-  box-shadow: var(--shadow-sm);
-  transition: background-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .icon-nav-btn:hover {
-  background: var(--color-surface-hover);
+  background: var(--color-surface-subtle);
   color: var(--color-text);
 }
 
 .icon-nav-btn.is-active {
   background: var(--color-brand-soft);
   color: var(--color-brand);
+  border-color: var(--color-brand-border);
+}
+
+:root[data-style='retro'] .icon-nav-btn {
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
+}
+
+:root[data-style='retro'] .icon-nav-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-brand);
+}
+
+:root[data-style='retro'] .icon-nav-btn.is-active {
+  background: var(--color-brand-soft);
+  border-color: var(--color-border-ink);
 }
 
 .icon-nav-btn__badge {
-  padding: 0 5px;
-  line-height: 16px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  background: var(--color-brand);
-  color: var(--color-text-on-primary);
-  border-radius: var(--radius-sm);
-}
-
-.account-pill {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  background: var(--color-danger);
+  color: #fff;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid #fff;
+}
+
+.account-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   height: 32px;
   padding: 0 10px 0 5px;
   background: var(--color-surface);
   color: var(--color-text);
-  border: 1.5px solid var(--color-border-ink);
-  border-radius: var(--radius-control);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
   font-size: var(--font-size-sm);
   font-weight: 500;
-  transition: background-color var(--transition-fast), transform var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
-.account-pill:hover {
+.account-trigger:hover {
   background: var(--color-surface-hover);
+  border-color: var(--color-border-ink);
 }
 
-.account-pill__avatar {
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  border: 1px solid var(--color-brand-border);
-  border-radius: var(--radius-sm);
-  font-size: 0.72rem;
-  font-weight: 700;
+:root[data-style='retro'] .account-trigger {
+  border-radius: var(--radius-control);
+  border: 1.5px solid var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
 }
 
-.account-pill__name {
+.account-trigger__name {
   max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.account-trigger__caret {
+  color: var(--color-text-muted);
+}
+
+.account-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border-soft);
+  min-width: 188px;
+}
+
+.account-menu-head__info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.account-menu-head__info strong {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu-head__meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
 .menu-icon {
   margin-right: 8px;
+  color: var(--color-text-muted);
+}
+
+.mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 32px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+}
+
+:root[data-style='retro'] .mobile-menu-btn {
+  border: 1.5px solid var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
+}
+
+.mobile-nav-panel {
+  display: none;
+  border-top: 1px solid var(--color-border-soft);
+  background: var(--color-surface);
+  padding: 10px 16px 14px;
+}
+
+.mobile-nav-links {
+  display: grid;
+  gap: 4px;
+}
+
+.mobile-nav-link {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
   color: var(--color-text-secondary);
 }
 
-@media (max-width: 720px) {
-  .paper-header__inner {
+.mobile-nav-link.is-active {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  font-weight: 600;
+}
+
+.mobile-nav-link--primary {
+  margin-top: 4px;
+  text-align: center;
+  background: var(--color-brand);
+  color: var(--color-text-on-primary);
+  font-weight: 600;
+}
+
+.mobile-style-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 12px 2px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.mobile-style-row__label {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.site-footer {
+  border-top: var(--shell-border);
+  background: var(--color-footer);
+  margin-top: auto;
+}
+
+.site-footer__inner {
+  width: min(100%, var(--layout-max));
+  margin-inline: auto;
+  padding: 16px clamp(16px, 3vw, 28px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 820px) {
+  :root[data-style='retro'] .site-header__inner {
     padding-top: 8px;
+    align-items: center;
   }
-  .account-pill__name {
+
+  :root[data-style='retro'] .site-brand,
+  :root[data-style='retro'] .site-header__right {
+    padding-bottom: 8px;
+  }
+
+  .site-brand__sub,
+  .main-nav,
+  .publish-cta,
+  .header-style-switcher,
+  .account-trigger__name,
+  .account-trigger__caret {
     display: none;
   }
-  .folder-tab {
-    padding: 7px 11px 8px;
+
+  .account-trigger {
+    padding: 4px;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .mobile-nav-panel {
+    display: block;
   }
 }
 </style>

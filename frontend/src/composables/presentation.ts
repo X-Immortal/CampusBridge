@@ -1,5 +1,8 @@
 const dateTime = new Intl.DateTimeFormat('zh-CN', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Shanghai', hour12: false
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Shanghai', hour12: false,
+})
+const shortDateTime = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai', hour12: false,
 })
 const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
 
@@ -12,6 +15,39 @@ export function campusTimestamp(value?: string | null) {
 export function formatDateTime(value?: string | null) {
   const instant = campusTimestamp(value)
   return Number.isNaN(instant) ? '—' : dateTime.format(instant)
+}
+
+export function formatShortDateTime(value?: string | null) {
+  const instant = campusTimestamp(value)
+  return Number.isNaN(instant) ? '—' : shortDateTime.format(instant)
+}
+
+export function formatRelativeTime(value?: string | null) {
+  const instant = campusTimestamp(value)
+  if (Number.isNaN(instant)) return '—'
+  const diffSec = Math.floor((Date.now() - instant) / 1000)
+  if (diffSec < 60) return '刚刚'
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `${diffMin} 分钟前`
+  const diffHour = Math.floor(diffMin / 60)
+  if (diffHour < 24) return `${diffHour} 小时前`
+  const diffDay = Math.floor(diffHour / 24)
+  if (diffDay < 7) return `${diffDay} 天前`
+  return shortDateTime.format(instant)
+}
+
+export function formatDeadlineStatus(value?: string | null) {
+  const instant = campusTimestamp(value)
+  if (Number.isNaN(instant)) return { text: '—', urgent: false, expired: false }
+  const diffMs = instant - Date.now()
+  if (diffMs <= 0) return { text: '已截止', urgent: false, expired: true }
+  const diffMin = Math.ceil(diffMs / 60_000)
+  if (diffMin < 60) return { text: `剩 ${diffMin} 分钟`, urgent: true, expired: false }
+  const diffHour = Math.floor(diffMin / 60)
+  if (diffHour < 24) return { text: `剩 ${diffHour} 小时`, urgent: diffHour <= 6, expired: false }
+  const diffDay = Math.floor(diffHour / 24)
+  if (diffDay <= 7) return { text: `剩 ${diffDay} 天`, urgent: false, expired: false }
+  return { text: `${shortDateTime.format(instant)} 截止`, urgent: false, expired: false }
 }
 
 export function formatPercent(value?: number | null) {

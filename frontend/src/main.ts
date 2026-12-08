@@ -7,6 +7,9 @@ import App from './App.vue'
 import { createCampusRouter } from './router'
 import { configureSession } from './api/http'
 import { useSessionStore } from './stores/session'
+import { initUiStyle } from './composables/theme'
+
+initUiStyle()
 
 // Retire credentials persisted by the previous frontend.
 try {
