@@ -107,7 +107,7 @@ async function remove() {
               />
             </div>
             <div v-if="post.tags?.length" class="browse-tags" aria-label="帖子话题">
-              <router-link v-for="tag in post.tags" :key="tag" class="topic-pill" :to="{ name: 'posts', query: { tag } }">#{{ tag }}</router-link>
+              <router-link v-for="tag in post.tags" :key="tag" class="topic-link" :to="{ name: 'posts', query: { tag } }">#{{ tag }}#</router-link>
             </div>
           </div>
 

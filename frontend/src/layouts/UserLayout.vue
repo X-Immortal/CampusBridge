@@ -422,11 +422,11 @@ function handleAccountCommand(command: string) {
 :root[data-style='retro'] .site-brand__svg { display: none; }
 
 :root[data-style='retro'] .main-nav__link {
-  padding: 10px clamp(10px, 1vw, 16px) 11px;
-  border: 1.5px solid transparent;
+  padding: 10px clamp(10px, 1vw, 15px) 11px;
+  border: 1px solid transparent;
   border-bottom: 0;
-  border-radius: 4px 4px 0 0;
-  margin-bottom: -1.5px;
+  border-radius: 5px 5px 0 0;
+  margin-bottom: -1px;
 }
 
 :root[data-style='retro'] .main-nav__link:hover {
@@ -436,9 +436,9 @@ function handleAccountCommand(command: string) {
 
 :root[data-style='retro'] .main-nav__link.is-active {
   background: var(--color-bg);
-  border-color: var(--color-border-ink);
+  border-color: var(--color-border-paper);
   color: var(--color-brand);
-  padding-bottom: 12.5px;
+  padding-bottom: 12px;
 }
 
 .publish-cta {
@@ -459,7 +459,7 @@ function handleAccountCommand(command: string) {
 }
 
 :root[data-style='retro'] .publish-cta {
-  border-color: var(--color-border-ink);
+  border-color: var(--color-brand-border);
   background: var(--color-brand-soft);
   color: var(--color-brand);
 }
@@ -504,8 +504,8 @@ function handleAccountCommand(command: string) {
 
 :root[data-style='retro'] .icon-nav-btn {
   background: var(--color-surface);
-  border: 1.5px solid var(--color-border-ink);
-  box-shadow: var(--shadow-xs);
+  border: 1px solid var(--color-border-paper);
+  box-shadow: none;
 }
 
 :root[data-style='retro'] .icon-nav-btn:hover {
@@ -515,7 +515,7 @@ function handleAccountCommand(command: string) {
 
 :root[data-style='retro'] .icon-nav-btn.is-active {
   background: var(--color-brand-soft);
-  border-color: var(--color-border-ink);
+  border-color: var(--color-brand-border);
 }
 
 .icon-nav-btn__badge {
@@ -563,8 +563,8 @@ function handleAccountCommand(command: string) {
 
 :root[data-style='retro'] .account-trigger {
   border-radius: var(--radius-control);
-  border: 1.5px solid var(--color-border-ink);
-  box-shadow: var(--shadow-xs);
+  border: 1px solid var(--color-border-paper);
+  box-shadow: none;
 }
 
 .account-trigger__name {

@@ -70,11 +70,11 @@ function clear() {
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 :root[data-style='retro'] .global-search {
-  border: 1.5px solid var(--color-border-ink);
-  box-shadow: var(--shadow-xs);
+  border: 1px solid var(--color-border-paper);
+  box-shadow: none;
 }
 .global-search:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 2px var(--color-brand-glow); }
-:root[data-style='retro'] .global-search:focus-within { border-color: var(--color-brand); box-shadow: 2px 2px 0 var(--color-brand); }
+:root[data-style='retro'] .global-search:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 2px var(--color-brand-glow); }
 .global-search select {
   min-inline-size: 53px;
   margin-right: 8px;

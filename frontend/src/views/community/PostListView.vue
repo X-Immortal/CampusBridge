@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bookmark, Flame, Hash, MessageSquareText, PenLine, X } from '@lucide/vue'
+import { Bookmark, CheckCircle2, Flame, Lock, MessageSquareText, PenLine, X } from '@lucide/vue'
 import { listPosts, getMarkedPosts, listMyRepliedPosts } from '@/api/community'
 import type { Query, Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
@@ -18,17 +18,7 @@ const props = withDefaults(defineProps<{ initialTab?: BoardTab }>(), { initialTa
 const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
-const views = [
-  { key: 'square', name: 'posts', label: '社区广场', icon: Flame },
-  { key: 'marked', name: 'marked-posts', label: '我的收藏', icon: Bookmark },
-  { key: 'replied', name: 'replied-posts', label: '我回复的', icon: MessageSquareText }
-] as const
-const statusOptions: { label: string; value?: Query<'listPosts'>['status'] }[] = [
-  { label: '全部帖子', value: undefined },
-  { label: '开放讨论', value: 'PUBLISHED' },
-  { label: '已关闭', value: 'CLOSED' }
-]
-const view = computed(() => views.find(item => item.key === props.initialTab) ?? views[0])
+
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 const status = ref<Query<'listPosts'>['status']>()
@@ -36,17 +26,24 @@ const page = ref(1)
 const editing = ref(false)
 const { topics, loadTopics } = usePostTopics()
 void loadTopics()
+
 const { data, loading, error, load } = useRequest<{
   items?: Pick<Schema<'MyReplyPostView'>, 'post' | 'replies' | 'replyTotal'>[]
   size?: number
   total?: number
 }>()
 
+const currentRouteName = computed(() => {
+  if (props.initialTab === 'marked') return 'marked-posts'
+  if (props.initialTab === 'replied') return 'replied-posts'
+  return 'posts'
+})
+
 function reload() {
   const filters = { keyword: keyword.value, tag: tag.value, status: status.value, page: page.value, size: 12 }
   return load(async () => {
-    if (view.value.key === 'replied') return listMyRepliedPosts(filters)
-    if (view.value.key === 'marked') {
+    if (props.initialTab === 'replied') return listMyRepliedPosts(filters)
+    if (props.initialTab === 'marked') {
       const marked = await getMarkedPosts({ tag: filters.tag })
       const query = filters.keyword?.toLocaleLowerCase()
       const matches = marked.filter(post => !query || [post.title, post.content].some(text => text?.toLocaleLowerCase().includes(query)))
@@ -57,8 +54,15 @@ function reload() {
   })
 }
 
+function chooseSquareStatus(next?: Query<'listPosts'>['status']) {
+  status.value = next
+  if (props.initialTab !== 'square') {
+    void router.push({ name: 'posts', query: { q: keyword.value, tag: tag.value } })
+  }
+}
+
 function topic(next?: string) {
-  void router.push({ name: view.value.name, query: { ...route.query, tag: next === tag.value ? undefined : next } })
+  void router.push({ name: currentRouteName.value, query: { ...route.query, tag: next === tag.value ? undefined : next } })
 }
 
 function start() {
@@ -70,89 +74,119 @@ function onSaved(post: Schema<'PostView'>) {
   if (post.id) void router.push({ name: 'post-detail', params: { postId: post.id } })
 }
 
-watch([view, keyword, tag, status], () => { page.value = 1 }, { flush: 'sync' })
-watch([page, view, keyword, tag, status], reload, { immediate: true })
+watch([() => props.initialTab, keyword, tag, status], () => { page.value = 1 }, { flush: 'sync' })
+watch([page, () => props.initialTab, keyword, tag, status], reload, { immediate: true })
 watch(() => route.query.new, value => {
   if (value !== '1') return
   start()
-  if (session.identity) void router.replace({ name: view.value.name, query: { ...route.query, new: undefined } })
+  if (session.identity) void router.replace({ name: currentRouteName.value, query: { ...route.query, new: undefined } })
 }, { immediate: true })
 </script>
 
 <template>
   <section class="browse-page">
     <h1 class="sr-only">校园社区</h1>
-    <div class="browse-layout browse-layout--community">
-      <aside class="browse-rail" aria-label="社区视图与话题">
-        <div class="paper-surface topic-rail">
-          <button type="button" class="paper-action paper-action--primary post-compose-btn" @click="start">
+    <div class="browse-layout--three community-layout">
+      <aside class="browse-rail community-nav" aria-label="社区视图与话题">
+        <div class="side-nav">
+          <button type="button" class="paper-action paper-action--primary compose-btn" @click="start">
             <PenLine :size="15" aria-hidden="true" /> 发布新帖
           </button>
 
-          <nav v-if="session.identity" class="topic-rail__nav" aria-label="社区视图">
-            <router-link
-              v-for="item in views"
-              :key="item.key"
-              :to="{ name: item.name, query: { q: keyword, tag } }"
-              class="topic-rail__link"
-              :aria-current="view.key === item.key ? 'page' : undefined"
+          <nav class="side-nav__section" aria-label="社区分类">
+            <button
+              type="button"
+              class="side-nav__item"
+              :aria-pressed="initialTab === 'square' && !status"
+              @click="chooseSquareStatus(undefined)"
             >
-              <component :is="item.icon" :size="15" aria-hidden="true" />
-              <span>{{ item.label }}</span>
-            </router-link>
+              <Flame :size="17" aria-hidden="true" />
+              <span>全部帖子</span>
+            </button>
+            <button
+              type="button"
+              class="side-nav__item"
+              :aria-pressed="initialTab === 'square' && status === 'PUBLISHED'"
+              @click="chooseSquareStatus('PUBLISHED')"
+            >
+              <CheckCircle2 :size="17" aria-hidden="true" />
+              <span>开放讨论</span>
+            </button>
+            <button
+              type="button"
+              class="side-nav__item"
+              :aria-pressed="initialTab === 'square' && status === 'CLOSED'"
+              @click="chooseSquareStatus('CLOSED')"
+            >
+              <Lock :size="17" aria-hidden="true" />
+              <span>已关闭</span>
+            </button>
+            <template v-if="session.identity">
+              <router-link
+                :to="{ name: 'marked-posts', query: { q: keyword, tag } }"
+                class="side-nav__item"
+                :aria-current="initialTab === 'marked' ? 'page' : undefined"
+              >
+                <Bookmark :size="17" aria-hidden="true" />
+                <span>我的收藏</span>
+              </router-link>
+              <router-link
+                :to="{ name: 'replied-posts', query: { q: keyword, tag } }"
+                class="side-nav__item"
+                :aria-current="initialTab === 'replied' ? 'page' : undefined"
+              >
+                <MessageSquareText :size="17" aria-hidden="true" />
+                <span>我回复的</span>
+              </router-link>
+            </template>
           </nav>
 
-          <section class="topic-rail__topics" aria-labelledby="topic-heading">
-            <h2 id="topic-heading"><Hash :size="13" aria-hidden="true" /> 热门话题</h2>
-            <div class="browse-tags">
-              <button v-for="item in topics" :key="item" type="button" class="topic-pill" :aria-pressed="tag === item" @click="topic(item)">#{{ item }}</button>
-            </div>
-          </section>
+          <div v-if="topics.length" class="side-nav__section">
+            <h2 class="side-nav__label">热门话题</h2>
+            <button
+              v-for="item in topics"
+              :key="item"
+              type="button"
+              class="side-nav__topic"
+              :aria-pressed="tag === item"
+              @click="topic(item)"
+            >
+              <span class="side-nav__hash" aria-hidden="true">#</span>
+              <span>{{ item }}</span>
+            </button>
+          </div>
         </div>
       </aside>
 
-      <div class="browse-main stack">
-        <section class="paper-surface">
-          <div class="browse-toolbar">
-            <div class="browse-toolbar__filters">
-              <div v-if="view.key !== 'marked'" class="status-tabs" role="group" aria-label="帖子状态">
-                <button
-                  v-for="opt in statusOptions"
-                  :key="opt.label"
-                  type="button"
-                  class="status-tab"
-                  :aria-pressed="status === opt.value"
-                  @click="status = opt.value"
-                >
-                  {{ opt.label }}
-                </button>
-              </div>
-              <strong v-else class="board-title">{{ view.label }}</strong>
+      <div class="browse-main">
+        <div v-if="keyword || tag" class="active-filter-strip" aria-label="当前筛选">
+          <router-link
+            v-if="keyword"
+            class="filter-token"
+            :aria-label="'清除搜索 ' + keyword"
+            :to="{ name: currentRouteName, query: { ...route.query, q: undefined } }"
+          >
+            搜索：{{ keyword }} <X :size="13" aria-hidden="true" />
+          </router-link>
+          <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="topic()">
+            #{{ tag }} <X :size="13" aria-hidden="true" />
+          </button>
+          <span v-if="data?.total !== undefined" class="muted tabular strip-total">共 {{ data.total }} 条</span>
+        </div>
 
-              <router-link v-if="keyword" class="filter-token" :aria-label="'清除搜索 ' + keyword"
-                :to="{ name: view.name, query: { ...route.query, q: undefined } }"
-              >搜索：{{ keyword }} <X :size="13" aria-hidden="true" /></router-link>
-              <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="topic()">
-                #{{ tag }} <X :size="13" aria-hidden="true" />
-              </button>
-            </div>
-            <span v-if="data?.total !== undefined" class="board-total tabular">{{ data.total }} 条帖子</span>
+        <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="没有找到相关帖子" @retry="reload">
+          <div class="feed-stream">
+            <template v-for="item in data?.items" :key="item.post?.id">
+              <PostCard v-if="item.post" :post="item.post" :active-tag="tag" @topic="topic">
+                <div v-if="item.replies?.length" class="reply-excerpt">
+                  <span class="muted">我的回复（共 {{ item.replyTotal ?? item.replies.length }} 条）</span>
+                  <div v-for="reply in item.replies" :key="reply.id" class="preserve-lines">{{ reply.content }}</div>
+                </div>
+              </PostCard>
+            </template>
           </div>
-
-          <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="没有找到相关帖子" @retry="reload">
-            <div class="forum-feed">
-              <template v-for="item in data?.items" :key="item.post?.id">
-                <PostCard v-if="item.post" :post="item.post" :active-tag="tag" @topic="topic">
-                  <div v-if="item.replies?.length" class="reply-excerpt">
-                    <span class="muted">我的回复（共 {{ item.replyTotal ?? item.replies.length }} 条）</span>
-                    <div v-for="reply in item.replies" :key="reply.id" class="preserve-lines">{{ reply.content }}</div>
-                  </div>
-                </PostCard>
-              </template>
-            </div>
-          </LoadState>
-        </section>
-        <PagePagination v-if="view.key !== 'marked'" v-model="page" :total="data?.total" :size="data?.size" />
+        </LoadState>
+        <PagePagination v-if="initialTab !== 'marked'" v-model="page" :total="data?.total" :size="data?.size" />
       </div>
 
       <aside class="browse-rail browse-rail--trailing" aria-label="社区热议">
@@ -165,105 +199,12 @@ watch(() => route.query.new, value => {
 </template>
 
 <style scoped>
-.topic-rail {
-  display: grid;
-  gap: 14px;
-  padding: 15px;
-}
-
-.post-compose-btn {
+.compose-btn {
   width: 100%;
 }
 
-.topic-rail__nav {
-  display: grid;
-  gap: 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border-soft);
-}
-
-.topic-rail__link {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.topic-rail__link:hover {
-  background: var(--color-surface-subtle);
-  color: var(--color-text);
-}
-
-.topic-rail__link[aria-current='page'] {
-  background: var(--color-brand-soft);
-  border-color: var(--color-brand-border);
-  color: var(--color-brand);
-  font-weight: 650;
-}
-
-.topic-rail__topics {
-  display: grid;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border-soft);
-}
-
-.topic-rail__topics h2 {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-weight: 650;
-}
-
-.status-tabs {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.status-tab {
-  padding: 5px 11px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.status-tab:hover {
-  color: var(--color-text);
-  background: var(--color-surface-subtle);
-}
-
-.status-tab[aria-pressed='true'] {
-  color: var(--color-brand);
-  background: var(--color-brand-soft);
-  border-color: var(--color-brand-border);
-  font-weight: 650;
-}
-
-.board-title {
-  font-size: var(--font-size-base);
-}
-
-.board-total {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.forum-feed > * + * {
-  border-top: 1px solid var(--color-border-soft);
+.strip-total {
+  margin-left: auto;
 }
 
 .reply-excerpt {
@@ -274,14 +215,25 @@ watch(() => route.query.new, value => {
   font-size: var(--font-size-sm);
 }
 
-@media (max-width: 820px) {
-  .topic-rail__nav {
+@media (max-width: 860px) {
+  .community-nav .side-nav {
+    gap: 10px;
+  }
+  .community-nav .side-nav__section {
     display: flex;
     flex-wrap: wrap;
+    gap: 6px;
   }
-  .topic-rail__link {
-    flex: 1;
-    justify-content: center;
+  .community-nav .side-nav__label {
+    width: 100%;
+    margin-bottom: 2px;
+    padding-inline: 2px;
+  }
+  .community-nav .side-nav__item,
+  .community-nav .side-nav__topic {
+    width: auto;
+    padding: 6px 10px;
+    font-size: var(--font-size-sm);
   }
 }
 </style>

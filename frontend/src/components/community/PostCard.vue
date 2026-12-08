@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { MessageSquare, ThumbsUp } from '@lucide/vue'
+import { MessageSquare, Share2, ThumbsUp } from '@lucide/vue'
 import { getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
+import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
-import FeedEntry from '@/components/discovery/FeedEntry.vue'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
 import { postStatuses } from '@/constants/community'
 
 type PostCardData = Pick<Schema<'PostView'>, 'id' | 'title' | 'authorName' | 'createdAt' |
@@ -16,14 +17,14 @@ const props = withDefaults(defineProps<{
   post: PostCardData
   showStatus?: boolean
   activeTag?: string
-  badge?: string
 }>(), { showStatus: true })
 defineEmits<{ topic: [tag: string] }>()
+
 const visibleAnchor = ref<HTMLElement>()
 const { data: detail, load } = useRequest<Schema<'PostDetailView'>>()
-const thumbnail = computed(() => detail.value?.images?.find(file => file.fileUrl))
-const replies = computed(() => props.post.replyCount ?? detail.value?.post?.replyCount)
-const likes = computed(() => props.post.likeCount ?? detail.value?.post?.likeCount)
+const images = computed(() => (detail.value?.images ?? []).filter(file => file.fileUrl).slice(0, 3))
+const replies = computed(() => props.post.replyCount ?? detail.value?.post?.replyCount ?? 0)
+const likes = computed(() => props.post.likeCount ?? detail.value?.post?.likeCount ?? 0)
 
 watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
   detail.value = undefined
@@ -36,71 +37,232 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
     if (!entries.some(entry => entry.isIntersecting)) return
     observer.disconnect()
     void load(() => getPostDetail(id))
-  }, { rootMargin: '120px 0px' })
+  }, { rootMargin: '160px 0px' })
   observer.observe(element)
   cleanup(() => observer.disconnect())
 }, { flush: 'post' })
 </script>
 
 <template>
-  <div ref="visibleAnchor" class="post-feed-card">
-    <FeedEntry
-      :title="post.title" :summary="post.content" :author="post.authorName" :created-at="post.createdAt"
-      :badge="badge"
-      :destination="post.id ? { name: 'post-detail', params: { postId: post.id } } : undefined"
-    >
-      <template v-if="showStatus && post.status && post.status !== 'PUBLISHED'" #status>
-        <DisplayLabel :value="post.status" :labels="postStatuses" />
-      </template>
-      <template v-if="thumbnail" #media>
-        <BusinessImage :src="thumbnail.fileUrl" alt="帖子配图" :preview="false" class="post-feed-card__thumbnail" />
-      </template>
-      <template #footer>
-        <span v-if="replies !== undefined" class="post-feed-card__metric">
-          <MessageSquare :size="14" aria-hidden="true" /> {{ replies }} <span class="sr-only">条回复</span>
-        </span>
-        <span v-if="likes !== undefined" class="post-feed-card__metric">
-          <ThumbsUp :size="14" aria-hidden="true" /> {{ likes }} <span class="sr-only">个赞</span>
-        </span>
-        <div v-if="post.tags?.length" class="post-feed-card__tags">
-          <button
-            v-for="tag in post.tags" :key="tag" type="button" class="topic-pill card-control feed-topic"
-            :aria-pressed="activeTag === tag" @click="$emit('topic', tag)"
-          >#{{ tag }}</button>
+  <article ref="visibleAnchor" class="paper-surface post-card">
+    <div class="post-card__main">
+      <header class="post-card__head">
+        <UserAvatar :name="post.authorName" size="md" />
+        <div class="post-card__author">
+          <div class="post-card__name-row">
+            <strong>{{ post.authorName || '同学' }}</strong>
+            <DisplayLabel v-if="showStatus && post.status && post.status !== 'PUBLISHED'" :value="post.status" :labels="postStatuses" />
+          </div>
+          <time v-if="post.createdAt" :datetime="post.createdAt" :title="formatDateTime(post.createdAt)">
+            {{ formatRelativeTime(post.createdAt) }}
+          </time>
         </div>
-      </template>
-      <template v-if="$slots.default" #default><slot /></template>
-    </FeedEntry>
-  </div>
+      </header>
+
+      <div class="post-card__body">
+        <h2 class="post-card__title">
+          <router-link v-if="post.id" class="card-link" :to="{ name: 'post-detail', params: { postId: post.id } }">
+            {{ post.title || '查看帖子' }}
+          </router-link>
+          <template v-else>{{ post.title }}</template>
+        </h2>
+
+        <div v-if="post.tags?.length" class="post-card__topics">
+          <button
+            v-for="tag in post.tags"
+            :key="tag"
+            type="button"
+            class="topic-link card-control"
+            :aria-pressed="activeTag === tag"
+            @click="$emit('topic', tag)"
+          >
+            #{{ tag }}#
+          </button>
+        </div>
+
+        <p v-if="post.content" class="post-card__content">{{ post.content }}</p>
+
+        <div v-if="images.length" class="post-card__media" :class="`post-card__media--${images.length}`">
+          <BusinessImage
+            v-for="image in images"
+            :key="image.id"
+            :src="image.fileUrl"
+            :alt="image.fileName || '帖子配图'"
+            :preview="false"
+            class="post-card__img"
+          />
+        </div>
+
+        <div v-if="$slots.default" class="card-control post-card__extra">
+          <slot />
+        </div>
+      </div>
+    </div>
+
+    <footer class="post-card__foot">
+      <span class="post-card__stat tabular">
+        <MessageSquare :size="15" aria-hidden="true" />
+        <span>{{ replies > 0 ? replies : '回复' }}</span>
+      </span>
+      <span class="post-card__stat tabular">
+        <ThumbsUp :size="15" aria-hidden="true" />
+        <span>{{ likes > 0 ? likes : '赞' }}</span>
+      </span>
+      <span class="post-card__stat">
+        <Share2 :size="14" aria-hidden="true" />
+        <span>详情</span>
+      </span>
+    </footer>
+  </article>
 </template>
 
 <style scoped>
-.post-feed-card__tags {
-  display: inline-flex;
+.post-card {
+  position: relative;
+  overflow: hidden;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.post-card:hover {
+  border-color: var(--color-brand-border);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.post-card__main {
+  padding: 18px 20px 14px;
+}
+
+.post-card__head {
+  display: flex;
   align-items: center;
+  gap: 12px;
+}
+
+.post-card__author {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.post-card__name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.post-card__name-row strong {
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.post-card__author time {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  line-height: 1.2;
+}
+
+.post-card__body {
+  margin-top: 10px;
+  padding-left: 52px;
+  display: grid;
+  gap: 8px;
+}
+
+.post-card__title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.42;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.post-card:hover .post-card__title a {
+  color: var(--color-brand);
+}
+
+.post-card__topics {
+  display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 10px;
 }
 
-.feed-topic {
-  min-height: 24px;
-  padding: 2px 8px;
-  font-size: var(--font-size-xs);
+.post-card__content {
+  margin: 0;
+  font-size: var(--font-size-base);
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
-.post-feed-card__metric {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
+.post-card__media {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
 }
 
-.post-feed-card__thumbnail {
-  flex: 0 0 clamp(92px, 22%, 152px);
-  aspect-ratio: 3 / 2;
+.post-card__media--1 {
+  grid-template-columns: minmax(0, 320px);
+}
+
+.post-card__media--2 {
+  grid-template-columns: repeat(2, minmax(0, 210px));
+}
+
+.post-card__media--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.post-card__img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
   border-radius: var(--radius-control);
   border: 1px solid var(--color-border-soft);
   background: var(--color-surface-subtle);
+}
+
+.post-card__extra {
+  margin-top: 4px;
+}
+
+.post-card__foot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.post-card__stat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.post-card__stat + .post-card__stat {
+  border-left: 1px solid var(--color-border-soft);
+}
+
+.post-card:hover .post-card__stat:last-child {
+  color: var(--color-brand);
+}
+
+@media (max-width: 600px) {
+  .post-card__main {
+    padding: 14px 15px 12px;
+  }
+  .post-card__body {
+    padding-left: 0;
+  }
 }
 </style>

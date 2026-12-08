@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { ArrowUpRight } from '@lucide/vue'
 import { getRecommendations } from '@/api/discovery'
 import { listTasks } from '@/api/task'
@@ -8,10 +9,11 @@ import { useRequest } from '@/composables/useRequest'
 import TaskReward from '@/components/task/TaskReward.vue'
 
 const props = defineProps<{ postsOnly?: boolean }>()
+const postLimit = computed(() => props.postsOnly ? 8 : 6)
 const posts = useRequest<Result<'getRecommendations'>>()
 void posts.load(getRecommendations)
 const tasks = useRequest<Result<'listTasks'>>()
-if (!props.postsOnly) void tasks.load(() => listTasks({ size: 5, sortBy: 'CREATED_AT_DESC' }))
+if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATED_AT_DESC' }))
 </script>
 
 <template>
@@ -40,11 +42,11 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 5, sortBy: 'CREATE
       <router-link v-if="!postsOnly" :to="{ name: 'posts' }">全部 <ArrowUpRight :size="13" aria-hidden="true" /></router-link>
     </div>
     <ul v-if="posts.data.value?.hotPosts?.length">
-      <li v-for="(item, index) in posts.data.value.hotPosts.slice(0, 5)" :key="item.id">
+      <li v-for="(item, index) in posts.data.value.hotPosts.slice(0, postLimit)" :key="item.id">
         <router-link v-if="item.id" class="ranking__post" :to="{ name: 'post-detail', params: { postId: item.id } }">
-          <span class="ranking__index tabular" :class="{ 'is-top': index < 3 }">{{ String(index + 1).padStart(2, '0') }}</span>
+          <span class="ranking__index tabular" :class="{ 'is-top': index < 3 }">{{ index + 1 }}</span>
           <span class="ranking__title">{{ item.title }}</span>
-          <small class="tabular">{{ item.replyCount ?? 0 }} 回复</small>
+          <small class="tabular">{{ item.replyCount ?? 0 }}</small>
         </router-link>
       </li>
     </ul>
@@ -62,7 +64,7 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 5, sortBy: 'CREATE
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 8px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--color-border-soft);
 }
 
@@ -112,7 +114,7 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 5, sortBy: 'CREATE
 
 .ranking__post {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 8px;
   padding-block: 10px;
@@ -123,6 +125,7 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 5, sortBy: 'CREATE
   font-size: var(--font-size-xs);
   font-weight: 700;
   color: var(--color-text-muted);
+  text-align: center;
 }
 
 .ranking__index.is-top {

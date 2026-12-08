@@ -54,36 +54,37 @@
   --color-info-border: #8cbbe0;
 
   /* 边框与分割线 */
-  --color-border-ink: #3a322a;
+  --color-border-ink: #4a4035;
+  --color-border-paper: #c2b6a1;
   --color-border: #d4cab6;
-  --color-border-soft: #e5ddc9;
-  --color-divider: #dfd6c3;
+  --color-border-soft: #e7dfd0;
+  --color-divider: #e2dac9;
 
-  --card-border-width: 1.5px;
-  --card-border-color: var(--color-border-ink);
-  --card-border: var(--card-border-width) solid var(--card-border-color);
-  --shell-border: 1.5px solid var(--color-border-ink);
+  --card-border-width: 1px;
+  --card-border-color: var(--color-border-paper);
+  --card-border: 1px solid var(--color-border-paper);
+  --shell-border: 1px solid var(--color-border-paper);
   --shell-blur: none;
 
-  /* 实体印刷硬投影 */
-  --shadow-xs: 1.5px 1.5px 0 rgba(58, 50, 42, 0.22);
-  --shadow-sm: 2px 2px 0 rgba(58, 50, 42, 0.28);
-  --shadow-btn: 2px 2px 0 #3a322a;
-  --shadow-card: 3px 3px 0 #3a322a;
-  --shadow-card-hover: 4px 4px 0 #3a322a;
-  --shadow-dropdown: 3px 3px 0 rgba(58, 50, 42, 0.34);
-  --shadow-modal: 5px 5px 0 #3a322a;
+  /* 实体印刷轻投影（克制不压抑） */
+  --shadow-xs: 1px 1px 0 rgba(58, 50, 42, 0.12);
+  --shadow-sm: 2px 2px 0 rgba(58, 50, 42, 0.14);
+  --shadow-btn: 2px 2px 0 rgba(58, 50, 42, 0.18);
+  --shadow-card: 2px 2px 0 rgba(58, 50, 42, 0.14);
+  --shadow-card-hover: 3px 3px 0 rgba(58, 50, 42, 0.22);
+  --shadow-dropdown: 3px 3px 0 rgba(58, 50, 42, 0.2);
+  --shadow-modal: 4px 4px 0 rgba(58, 50, 42, 0.24);
 
   /* 克制几何圆角 */
   --radius-xs: 2px;
   --radius-sm: 2px;
-  --radius-control: 3px;
-  --radius-card: 4px;
-  --radius-modal: 4px;
+  --radius-control: 4px;
+  --radius-card: 6px;
+  --radius-modal: 6px;
   --radius-pill: 999px;
 
   /* 布局与排版 */
-  --layout-max: 1440px;
+  --layout-max: 1200px;
   --header-height: 60px;
   --font-sans:
     "PingFang SC",
