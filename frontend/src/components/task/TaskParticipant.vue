@@ -1,26 +1,92 @@
 <script setup lang="ts">
+import { BadgeCheck, Star } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { creditLevels } from '@/constants/account'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
 
-defineProps<{ userId?: number; name?: string; reputation?: Schema<'PublicReputation'> }>()
+defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputation?: Schema<'PublicReputation'> }>()
 const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
 </script>
 
 <template>
-  <div v-if="userId" class="stack">
-    <div class="actions">
-      <router-link :to="{ name: 'user-profile', params: { userId } }">{{ name || `用户 ${userId}` }}</router-link>
-      <el-tag v-if="reputation?.verified" type="success" effect="plain">已实名</el-tag>
-      <DisplayLabel :value="reputation?.creditLevel" :labels="creditLevels" />
-      <span v-if="reputation?.creditScore !== undefined">信用 {{ reputation.creditScore }} 分</span>
+  <div v-if="userId" class="participant-card">
+    <UserAvatar :src="avatarUrl" :name="name || `用户 ${userId}`" size="sm" />
+    <div class="participant-card__body">
+      <div class="participant-card__head">
+        <router-link class="link-title" :to="{ name: 'user-profile', params: { userId } }">
+          {{ name || `用户 ${userId}` }}
+        </router-link>
+        <span v-if="reputation?.verified" class="verified-chip">
+          <BadgeCheck :size="13" aria-hidden="true" />
+          已实名
+        </span>
+        <DisplayLabel :value="reputation?.creditLevel" :labels="creditLevels" :dot="false" />
+        <span v-if="reputation?.creditScore !== undefined" class="credit-num tabular">
+          {{ reputation.creditScore }} 分
+        </span>
+      </div>
+      <div v-if="reputation?.reviewSummary" class="participant-card__stats tabular">
+        <span class="star-stat">
+          <Star :size="12" aria-hidden="true" />
+          {{ (reputation.reviewSummary.averageRating ?? 0).toFixed(1) }}
+        </span>
+        <span>发单 {{ reputation.reviewSummary.requesterCompletedCount ?? 0 }} 次（好评 {{ percent.format(reputation.reviewSummary.requesterPositiveRate ?? 0) }}）</span>
+        <span>接单 {{ reputation.reviewSummary.providerCompletedCount ?? 0 }} 次（好评 {{ percent.format(reputation.reviewSummary.providerPositiveRate ?? 0) }}）</span>
+      </div>
     </div>
-    <template v-if="reputation?.reviewSummary">
-      <small class="muted">
-        平均 {{ (reputation.reviewSummary.averageRating ?? 0).toFixed(1) }} 星 ·
-        发布完成 {{ reputation.reviewSummary.requesterCompletedCount ?? 0 }} 次（好评 {{ percent.format(reputation.reviewSummary.requesterPositiveRate ?? 0) }}） ·
-        接单完成 {{ reputation.reviewSummary.providerCompletedCount ?? 0 }} 次（好评 {{ percent.format(reputation.reviewSummary.providerPositiveRate ?? 0) }}）
-      </small>
-    </template>
   </div>
 </template>
+
+<style scoped>
+.participant-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.participant-card__body {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.participant-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.verified-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-success-text);
+}
+
+.credit-num {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.participant-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.star-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--color-gold);
+  font-weight: 600;
+}
+</style>

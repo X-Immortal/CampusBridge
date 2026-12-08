@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { formatDateTime } from '@/composables/presentation'
 import { watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { acceptApplication, listApplications } from '@/api/task'
+import { formatDateTime } from '@/composables/presentation'
 import { applicationStatuses } from '@/constants/task'
 import { useAction, useRequest } from '@/composables/useRequest'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import BusinessImage from '@/components/shared/BusinessImage.vue'
 import TaskParticipant from './TaskParticipant.vue'
 
 const props = defineProps<{ taskId: number; recruiting: boolean }>()
@@ -24,7 +23,9 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
   const id = candidate.applicationId
   if (!id) return
   try {
-    await ElMessageBox.confirm(`选定 ${candidate.nickname || '该申请人'} 后将开始履约。`, '确认接单者', { type: 'info' })
+    await ElMessageBox.confirm(`选定 ${candidate.nickname || '该申请人'} 后将立即创建履约并通知对方。`, '确认接单者', {
+      type: 'info', confirmButtonText: '确认选定', cancelButtonText: '取消'
+    })
   } catch {
     return
   }
@@ -36,23 +37,93 @@ watch(() => props.taskId, reload, { immediate: true })
 
 <template>
   <el-card>
-    <template #header>接单申请</template>
-    <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="暂无接单申请" @retry="reload">
-      <div class="stack">
-        <article v-for="candidate in data" :key="candidate.applicationId" class="stack">
-          <div class="actions">
-            <BusinessImage v-if="candidate.avatarUrl" :src="candidate.avatarUrl" :alt="candidate.nickname" :preview="false" style="width: 40px; height: 40px; border-radius: 50%" />
-            <TaskParticipant :user-id="candidate.applicantId" :name="candidate.nickname" :reputation="candidate" />
-            <DisplayLabel :value="candidate.status" :labels="applicationStatuses" />
-            <el-button v-if="recruiting && candidate.status === 'PENDING'" type="primary" :disabled="busy" @click="select(candidate)">
-              选为接单者
-            </el-button>
+    <template #header>
+      <div class="candidates-head">
+        <span>接单申请</span>
+        <span v-if="data?.length" class="muted tabular">共 {{ data.length }} 人申请</span>
+      </div>
+    </template>
+    <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="暂无人提交接单申请" @retry="reload">
+      <div class="candidate-list">
+        <article v-for="candidate in data" :key="candidate.applicationId" class="candidate-row">
+          <div class="candidate-row__top">
+            <TaskParticipant
+              :user-id="candidate.applicantId"
+              :name="candidate.nickname"
+              :avatar-url="candidate.avatarUrl"
+              :reputation="candidate"
+            />
+            <div class="actions">
+              <DisplayLabel :value="candidate.status" :labels="applicationStatuses" />
+              <el-button
+                v-if="recruiting && candidate.status === 'PENDING'"
+                type="primary"
+                size="small"
+                :loading="busy"
+                @click="select(candidate)"
+              >
+                选为接单者
+              </el-button>
+            </div>
           </div>
-          <div class="preserve-lines">{{ candidate.message }}</div>
-          <small class="muted">申请于 {{ formatDateTime(candidate.createdAt) }}</small>
-          <el-divider />
+          <p class="preserve-lines candidate-row__msg">{{ candidate.message }}</p>
+          <span class="candidate-row__time tabular">申请于 {{ formatDateTime(candidate.createdAt) }}</span>
         </article>
       </div>
     </LoadState>
   </el-card>
 </template>
+
+<style scoped>
+.candidates-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.candidate-list {
+  display: grid;
+}
+
+.candidate-row {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+}
+
+.candidate-row:first-child {
+  padding-top: 0;
+}
+
+.candidate-row:last-child {
+  padding-bottom: 0;
+}
+
+.candidate-row + .candidate-row {
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.candidate-row__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.candidate-row__msg {
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  line-height: 1.6;
+}
+
+.candidate-row__time {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+</style>

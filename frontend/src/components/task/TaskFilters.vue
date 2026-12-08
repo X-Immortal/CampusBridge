@@ -20,7 +20,6 @@ const form = reactive<Filters>(defaults())
 
 const extraCount = computed(() => {
   let count = 0
-  if (form.campus?.trim()) count++
   if (form.requiresProof !== undefined) count++
   if (props.mine && form.status) count++
   return count
@@ -30,6 +29,7 @@ const hasActiveFilter = computed(() => Boolean(
   form.keyword?.trim()
   || form.category
   || form.rewardType
+  || form.campus?.trim()
   || extraCount.value > 0
   || form.sortBy !== 'CREATED_AT_DESC'
 ))
@@ -70,29 +70,29 @@ function reset() {
         <el-input
           v-model="form.keyword"
           clearable
-          placeholder="搜索任务标题或地点，回车查询"
+          placeholder="搜索任务标题、说明或地点，回车查询"
           @clear="search"
         >
           <template #prefix>
-            <Search :size="14" aria-hidden="true" />
+            <Search :size="15" aria-hidden="true" />
           </template>
         </el-input>
       </form>
 
       <div class="filter-controls">
-        <el-select v-model="form.sortBy" style="width: 150px" aria-label="排序方式" @change="search">
+        <el-select v-model="form.sortBy" style="width: 152px" aria-label="排序方式" @change="search">
           <el-option v-for="(label, value) in taskSorts" :key="value" :label="label" :value="value" />
         </el-select>
 
         <el-button @click="expanded = !expanded">
-          <SlidersHorizontal :size="14" style="margin-right: 5px" aria-hidden="true" />
+          <SlidersHorizontal :size="14" class="btn-icon" aria-hidden="true" />
           更多筛选
-          <span v-if="extraCount" class="filter-count mono">{{ extraCount }}</span>
+          <span v-if="extraCount" class="filter-count tabular">{{ extraCount }}</span>
         </el-button>
 
         <el-button v-if="hasActiveFilter" link @click="reset">
-          <RotateCcw :size="13" style="margin-right: 4px" aria-hidden="true" />
-          清空
+          <RotateCcw :size="13" class="btn-icon" aria-hidden="true" />
+          重置
         </el-button>
       </div>
     </div>
@@ -120,6 +120,28 @@ function reset() {
         </button>
       </div>
 
+      <div class="chip-group" role="group" aria-label="按校区筛选">
+        <span class="chip-group__label">校区</span>
+        <button
+          type="button"
+          class="filter-chip"
+          :class="{ 'is-active': !form.campus }"
+          @click="toggleCampus('')"
+        >
+          全部
+        </button>
+        <button
+          v-for="campus in campusPresets"
+          :key="campus"
+          type="button"
+          class="filter-chip"
+          :class="{ 'is-active': form.campus === campus }"
+          @click="toggleCampus(campus)"
+        >
+          {{ campus }}
+        </button>
+      </div>
+
       <div class="chip-group" role="group" aria-label="按报酬筛选">
         <span class="chip-group__label">报酬</span>
         <button
@@ -144,36 +166,23 @@ function reset() {
     </div>
 
     <div v-if="expanded" class="filter-extra-row">
-      <div class="chip-group">
-        <span class="chip-group__label">校区</span>
-        <button
-          v-for="campus in campusPresets"
-          :key="campus"
-          type="button"
-          class="filter-chip"
-          :class="{ 'is-active': form.campus === campus }"
-          @click="toggleCampus(campus)"
-        >
-          {{ campus }}
-        </button>
+      <div class="filter-extra-selects">
         <el-input
           v-model="form.campus"
           size="small"
           clearable
-          placeholder="其他校区"
-          style="width: 120px"
+          placeholder="自定义校区名"
+          style="width: 144px"
           @keyup.enter="search"
           @clear="search"
         />
-      </div>
 
-      <div class="filter-extra-selects">
-        <el-select v-model="form.requiresProof" size="small" style="width: 132px" placeholder="图片凭证" clearable @change="search">
-          <el-option label="建议附图" :value="true" />
-          <el-option label="无附图建议" :value="false" />
+        <el-select v-model="form.requiresProof" size="small" style="width: 138px" placeholder="图片凭证要求" clearable @change="search">
+          <el-option label="建议附图交付" :value="true" />
+          <el-option label="无附图要求" :value="false" />
         </el-select>
 
-        <el-select v-if="mine" v-model="form.status" size="small" style="width: 132px" placeholder="任务状态" clearable @change="search">
+        <el-select v-if="mine" v-model="form.status" size="small" style="width: 138px" placeholder="任务状态" clearable @change="search">
           <el-option v-for="(label, value) in taskStatuses" :key="value" :label="label" :value="value" />
         </el-select>
       </div>
@@ -184,7 +193,7 @@ function reset() {
 <style scoped>
 .task-filter-box {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
 
 .filter-primary-row {
@@ -197,7 +206,7 @@ function reset() {
 
 .filter-search {
   flex: 1 1 260px;
-  max-width: 420px;
+  max-width: 440px;
 }
 
 .filter-controls {
@@ -207,24 +216,32 @@ function reset() {
   gap: 8px;
 }
 
+.btn-icon {
+  margin-right: 4px;
+}
+
 .filter-count {
   margin-left: 5px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 5px;
-  line-height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 0.7rem;
   font-weight: 700;
   background: var(--color-brand);
-  color: var(--color-text-on-primary);
-  border-radius: var(--radius-sm);
+  color: #fff;
+  border-radius: var(--radius-pill);
 }
 
 .filter-chips-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 22px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--color-border);
+  gap: 10px 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-soft);
 }
 
 .chip-group {
@@ -241,39 +258,9 @@ function reset() {
   margin-right: 2px;
 }
 
-.filter-chip {
-  padding: 4px 10px;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  transition: all var(--transition-fast);
-}
-
-.filter-chip:hover {
-  border-color: var(--color-border-ink);
-  color: var(--color-text);
-  background: var(--color-surface-hover);
-}
-
-.filter-chip.is-active {
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  border-color: var(--color-brand);
-  font-weight: 700;
-}
-
 .filter-extra-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
 }
 
@@ -281,6 +268,6 @@ function reset() {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 </style>

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import { ArrowLeft, Clock, ShieldCheck } from '@lucide/vue'
 import { getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
-import { formatDateTime } from '@/composables/presentation'
+import { formatDateTime, formatDeadlineStatus } from '@/composables/presentation'
 import { deadlineInFuture } from '@/composables/task/taskState'
-import { matchingModes, taskCategories, taskStatuses } from '@/constants/task'
+import { taskStatuses } from '@/constants/task'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -24,8 +24,8 @@ const session = useSessionStore()
 const id = computed(() => Number(route.params.taskId))
 const { data: task, loading, error, load } = useRequest<Schema<'TaskListItemView'>>()
 const owner = computed(() => !!session.identity && task.value?.requesterId === session.identity.id)
-
 const chatPeer = computed(() => owner.value ? task.value?.providerId : task.value?.requesterId)
+const deadlineInfo = computed(() => formatDeadlineStatus(task.value?.deadline))
 
 function reload() {
   return load(() => getTaskDetail(id.value))
@@ -38,10 +38,10 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
   <section class="stack">
     <nav class="detail-crumb" aria-label="任务导航">
       <router-link class="crumb-back" :to="{ name: 'tasks' }">
-        <ArrowLeft :size="14" aria-hidden="true" />
+        <ArrowLeft :size="15" aria-hidden="true" />
         返回任务大厅
       </router-link>
-      <router-link v-if="session.identity" class="crumb-link" :to="{ name: 'my-tasks' }">我的任务</router-link>
+      <router-link v-if="session.identity" class="crumb-link" :to="{ name: 'my-tasks' }">我的任务工作台</router-link>
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">
@@ -57,40 +57,39 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
           <TaskFulfillmentLinks v-if="session.identity" :task-id="id" :active-id="task.currentFulfillmentId" />
         </div>
 
-        <aside class="detail-rail" aria-label="任务状态与操作">
-          <el-card header="任务状态与操作">
+        <aside class="detail-rail" aria-label="报酬与操作">
+          <el-card>
             <div class="rail-body">
               <div class="rail-reward">
                 <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
                 <DisplayLabel :value="task.status" :labels="taskStatuses" />
               </div>
 
-              <dl class="rail-meta">
-                <div>
-                  <dt>品类</dt>
-                  <dd><DisplayLabel :value="task.category" :labels="taskCategories" /></dd>
-                </div>
-                <div>
-                  <dt>接单方式</dt>
-                  <dd><DisplayLabel :value="task.matchingMode" :labels="matchingModes" /></dd>
-                </div>
-                <div>
-                  <dt>校区</dt>
-                  <dd>{{ task.campus || '—' }}</dd>
-                </div>
-                <div>
-                  <dt>招募截止</dt>
-                  <dd class="mono">{{ formatDateTime(task.deadline) }}</dd>
-                </div>
-              </dl>
+              <p v-if="task.rewardDescription && task.rewardType !== 'OFFLINE'" class="rail-reward-note">
+                {{ task.rewardDescription }}
+              </p>
 
-              <div class="rail-divider" />
+              <div class="rail-deadline" :class="{ 'rail-deadline--urgent': deadlineInfo.urgent }">
+                <div class="rail-deadline__row">
+                  <span class="rail-deadline__label">
+                    <Clock :size="14" aria-hidden="true" />
+                    招募截止
+                  </span>
+                  <strong class="tabular">{{ deadlineInfo.text }}</strong>
+                </div>
+                <span class="rail-deadline__exact tabular">{{ formatDateTime(task.deadline) }}</span>
+              </div>
 
               <TaskMatchingActions :task="task" @updated="reload" />
 
-              <div class="actions">
+              <div v-if="chatPeer || !owner" class="rail-secondary">
                 <ChatStartButton :peer-id="chatPeer" :context="{ type: 'TASK', id }" />
                 <ReportButton v-if="!owner" target-type="TASK" :target-id="id" />
+              </div>
+
+              <div v-if="task.rewardType === 'POINTS'" class="escrow-tip">
+                <ShieldCheck :size="14" aria-hidden="true" />
+                <span>积分由平台托管，履约确认完成后自动结算给接单者。</span>
               </div>
             </div>
           </el-card>
@@ -101,46 +100,6 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
 </template>
 
 <style scoped>
-.detail-crumb {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: var(--font-size-sm);
-}
-
-.crumb-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.crumb-back:hover,
-.crumb-link:hover {
-  color: var(--color-brand);
-}
-
-.crumb-link {
-  color: var(--color-text-muted);
-}
-
-.detail-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
-  align-items: start;
-}
-
-.detail-main {
-  min-width: 0;
-}
-
-.detail-rail {
-  position: sticky;
-  top: 78px;
-}
-
 .rail-body {
   display: grid;
   gap: 14px;
@@ -154,42 +113,70 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
   gap: 8px;
 }
 
-.rail-meta {
-  display: grid;
-  gap: 8px;
+.rail-reward-note {
   margin: 0;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
 }
 
-.rail-meta > div {
+.rail-deadline {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-control);
+}
+
+.rail-deadline--urgent {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.rail-deadline__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  font-size: var(--font-size-sm);
 }
 
-.rail-meta dt {
+.rail-deadline__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.rail-deadline__exact {
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
-.rail-meta dd {
-  margin: 0;
-  font-weight: 500;
-  text-align: right;
+.rail-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-soft);
 }
 
-.rail-divider {
-  border-top: 1px dashed var(--color-border);
+.escrow-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  line-height: 1.5;
 }
 
-@media (max-width: 900px) {
-  .detail-split {
-    grid-template-columns: 1fr;
-  }
-
-  .detail-rail {
-    position: static;
-    order: -1;
-  }
+.escrow-tip svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-success);
 }
 </style>

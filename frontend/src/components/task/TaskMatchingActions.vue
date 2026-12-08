@@ -31,7 +31,9 @@ async function cancel() {
   const id = props.task.id
   if (!id) return
   try {
-    await ElMessageBox.confirm('取消后将停止招募或审核，已冻结的积分将退回。', '取消任务', { type: 'warning' })
+    await ElMessageBox.confirm('取消后将停止招募或审核，已冻结的积分将原路退回。', '取消任务', {
+      type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '保留任务'
+    })
   } catch {
     return
   }
@@ -42,7 +44,9 @@ async function take() {
   const id = props.task.id
   if (!id) return
   try {
-    await ElMessageBox.confirm('接单后将立即开始履约。', '确认接单', { type: 'info' })
+    await ElMessageBox.confirm('接单后将立即开始履约，请确认能在截止前完成。', '确认直接接单', {
+      type: 'info', confirmButtonText: '立即接单', cancelButtonText: '再想想'
+    })
   } catch {
     return
   }
@@ -53,7 +57,7 @@ async function take() {
     } else {
       emit('updated')
     }
-  }, '已接单')
+  }, '已接单，进入履约详情')
 }
 
 async function apply() {
@@ -61,8 +65,10 @@ async function apply() {
   if (!id) return
   let message: string
   try {
-    const result = await ElMessageBox.prompt('请说明你如何完成任务。', '申请接单', {
+    const result = await ElMessageBox.prompt('请简要说明你的时间安排或完成方式（1～300 字）。', '申请承接任务', {
       inputType: 'textarea',
+      confirmButtonText: '提交申请',
+      cancelButtonText: '取消',
       inputValidator: value => !!value?.trim() && value.trim().length <= 300 || '请输入 1～300 字申请留言'
     })
     message = result.value.trim()
@@ -76,7 +82,9 @@ async function withdraw() {
   const id = ownApplication.value?.id
   if (!id) return
   try {
-    await ElMessageBox.confirm('确认撤回本次申请？', '撤回申请', { type: 'warning' })
+    await ElMessageBox.confirm('确认撤回本次接单申请？', '撤回申请', {
+      type: 'warning', confirmButtonText: '撤回申请', cancelButtonText: '取消'
+    })
   } catch {
     return
   }
@@ -87,33 +95,94 @@ watch(() => [props.task.id, session.identity?.id], reloadApplications, { immedia
 </script>
 
 <template>
-  <div class="actions">
+  <div class="matching-actions">
     <template v-if="owner">
-      <el-button v-if="task.status === 'OPEN' || task.status === 'PENDING_REVIEW'" type="danger" plain :disabled="busy" @click="cancel">
-        {{ task.status === 'PENDING_REVIEW' ? '撤回审核' : '取消任务' }}
-      </el-button>
-      <router-link :to="{ name: 'task-repost', params: { taskId: task.id } }">
-        <el-button>再来一单</el-button>
+      <router-link :to="{ name: 'task-repost', params: { taskId: task.id } }" class="full-btn">
+        <el-button type="primary" class="full-btn">基于此任务再来一单</el-button>
       </router-link>
+      <el-button
+        v-if="task.status === 'OPEN' || task.status === 'PENDING_REVIEW'"
+        type="danger"
+        plain
+        class="full-btn"
+        :disabled="busy"
+        @click="cancel"
+      >
+        {{ task.status === 'PENDING_REVIEW' ? '撤回待审任务' : '取消招募' }}
+      </el-button>
     </template>
+
     <template v-else>
       <template v-if="recruiting">
-        <router-link v-if="!session.identity" :to="{ name: 'login', query: { redirect: route.fullPath } }">
-          登录后{{ task.matchingMode === 'APPLICATION' ? '申请' : '接单' }}
+        <router-link
+          v-if="!session.identity"
+          :to="{ name: 'login', query: { redirect: route.fullPath } }"
+          class="full-btn"
+        >
+          <el-button type="primary" class="full-btn">
+            登录后{{ task.matchingMode === 'APPLICATION' ? '申请接单' : '直接接单' }}
+          </el-button>
         </router-link>
-        <router-link v-else-if="!session.identity.verified" :to="{ name: 'account', query: { section: 'verification' } }">完成实名后可接单</router-link>
-        <el-button v-else-if="task.matchingMode === 'DIRECT_ACCEPT'" type="primary" :disabled="busy" @click="take">
-          直接接单
+        <router-link
+          v-else-if="!session.identity.verified"
+          :to="{ name: 'account', query: { section: 'verification' } }"
+          class="full-btn"
+        >
+          <el-button type="primary" plain class="full-btn">完成校园实名后可接单</el-button>
+        </router-link>
+        <el-button
+          v-else-if="task.matchingMode === 'DIRECT_ACCEPT'"
+          type="primary"
+          class="full-btn"
+          :loading="busy"
+          @click="take"
+        >
+          立即直接接单
         </el-button>
-        <el-button v-else-if="task.matchingMode === 'APPLICATION' && mayApply" type="primary" :disabled="busy" @click="apply">
-          {{ ownApplication ? '重新申请' : '申请接单' }}
+        <el-button
+          v-else-if="task.matchingMode === 'APPLICATION' && mayApply"
+          type="primary"
+          class="full-btn"
+          :loading="busy"
+          @click="apply"
+        >
+          {{ ownApplication ? '重新申请接单' : '申请承接任务' }}
         </el-button>
       </template>
-      <DisplayLabel v-if="session.identity" :value="ownApplication?.status" :labels="applicationStatuses" />
-      <el-button v-if="pending && session.identity" :disabled="busy" @click="withdraw">撤回申请</el-button>
+
+      <div v-if="session.identity && ownApplication" class="application-state">
+        <span class="muted">我的申请状态</span>
+        <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />
+      </div>
+
+      <el-button v-if="pending && session.identity" class="full-btn" :loading="busy" @click="withdraw">
+        撤回申请
+      </el-button>
+
       <el-alert v-if="error && recruiting" type="error" :title="error" :closable="false">
         <el-button link type="primary" @click="reloadApplications">重试</el-button>
       </el-alert>
     </template>
   </div>
 </template>
+
+<style scoped>
+.matching-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.full-btn {
+  width: 100%;
+}
+
+.application-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-control);
+}
+</style>

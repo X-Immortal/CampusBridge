@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { ArrowRight } from '@lucide/vue'
+import { ArrowRight, Flame, MapPin, MessageSquare, ThumbsUp } from '@lucide/vue'
 import { getRecommendations } from '@/api/discovery'
 import type { Result } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
@@ -35,10 +35,13 @@ void reload()
               :to="{ name: 'task-detail', params: { taskId: item.id } }"
             >
               <span class="digest-title">{{ item.title }}</span>
-              <span class="digest-sub mono">
-                <span>{{ item.campus || '校园' }}</span>
+              <span class="digest-sub tabular">
+                <span class="digest-meta">
+                  <MapPin :size="12" aria-hidden="true" />
+                  {{ item.campus || '校园' }}
+                </span>
                 <span v-if="item.rewardType === 'POINTS'" class="digest-points">{{ item.rewardAmount ?? 0 }} 积分</span>
-                <span v-else-if="item.rewardType">{{ rewardTypes[item.rewardType] }}</span>
+                <span v-else-if="item.rewardType" class="digest-reward-text">{{ rewardTypes[item.rewardType] }}</span>
               </span>
             </router-link>
           </li>
@@ -48,7 +51,10 @@ void reload()
       <el-card body-class="digest-body">
         <template #header>
           <div class="digest-head">
-            <span>社区热议</span>
+            <span class="digest-head__title">
+              <Flame :size="15" class="digest-head__icon" aria-hidden="true" />
+              社区热议
+            </span>
             <router-link v-if="router.hasRoute('posts')" class="digest-more" :to="{ name: 'posts' }">
               全部
               <ArrowRight :size="13" aria-hidden="true" />
@@ -64,9 +70,12 @@ void reload()
               :to="{ name: 'post-detail', params: { postId: item.id } }"
             >
               <span class="digest-title">{{ item.title }}</span>
-              <span class="digest-sub mono">
+              <span class="digest-sub tabular">
                 <span>{{ item.authorName || '同学' }}</span>
-                <span>{{ item.replyCount ?? 0 }} 回 · {{ item.likeCount ?? 0 }} 赞</span>
+                <span class="digest-stats">
+                  <span class="digest-meta"><MessageSquare :size="11" aria-hidden="true" />{{ item.replyCount ?? 0 }}</span>
+                  <span class="digest-meta"><ThumbsUp :size="11" aria-hidden="true" />{{ item.likeCount ?? 0 }}</span>
+                </span>
               </span>
             </router-link>
           </li>
@@ -89,6 +98,16 @@ void reload()
   gap: 8px;
 }
 
+.digest-head__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.digest-head__icon {
+  color: var(--color-warning);
+}
+
 .digest-more {
   display: inline-flex;
   align-items: center;
@@ -99,7 +118,7 @@ void reload()
 }
 
 :deep(.digest-body) {
-  padding: 0;
+  padding: 4px 0;
 }
 
 .digest-list {
@@ -114,8 +133,8 @@ void reload()
 
 .digest-link {
   display: grid;
-  gap: 4px;
-  padding: 10px 14px;
+  gap: 5px;
+  padding: 11px 18px;
   transition: background-color var(--transition-fast);
 }
 
@@ -134,6 +153,7 @@ void reload()
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color var(--transition-fast);
 }
 
 .digest-sub {
@@ -145,8 +165,24 @@ void reload()
   color: var(--color-text-muted);
 }
 
+.digest-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.digest-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .digest-points {
   font-weight: 700;
-  color: var(--color-brand);
+  color: var(--color-gold);
+}
+
+.digest-reward-text {
+  color: var(--color-text-secondary);
 }
 </style>

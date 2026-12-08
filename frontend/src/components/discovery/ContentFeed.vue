@@ -7,11 +7,13 @@ import type { Query, Result, Schema } from '@/api/types'
 import { contentSorts, contentTypes, postCategories } from '@/constants/community'
 import { taskCategories } from '@/constants/task'
 import { useRequest } from '@/composables/useRequest'
-import { formatDateTime } from '@/composables/presentation'
+import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import LoadState from '@/components/shared/LoadState.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
+import TaskReward from '@/components/task/TaskReward.vue'
 
 type FeedScope = 'ALL' | 'TASK' | 'POST'
 
@@ -69,7 +71,7 @@ function itemRoute(item: Schema<'ContentItemView'>) {
 
 <template>
   <div class="stack">
-    <div class="feed-toolbar">
+    <div class="surface-bar">
       <div class="segment-group" role="tablist" aria-label="内容类型筛选">
         <button
           type="button"
@@ -109,7 +111,7 @@ function itemRoute(item: Schema<'ContentItemView'>) {
             v-model="keyword"
             size="small"
             clearable
-            placeholder="搜索任务或帖子，回车确认"
+            placeholder="搜索关键词，回车查询"
             @clear="clearSearch"
           >
             <template #prefix>
@@ -123,7 +125,7 @@ function itemRoute(item: Schema<'ContentItemView'>) {
             v-for="(label, value) in contentSorts"
             :key="value"
             type="button"
-            class="sort-pill"
+            class="filter-chip"
             :class="{ 'is-active': sortBy === value }"
             @click="selectSort(value as Query<'listContent'>['sortBy'])"
           >
@@ -133,7 +135,7 @@ function itemRoute(item: Schema<'ContentItemView'>) {
       </div>
     </div>
 
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂时没有符合条件的动态" @retry="reload">
+    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="当前筛选条件下暂无动态" @retry="reload">
       <div class="feed-stream">
         <article
           v-for="item in data?.items"
@@ -142,14 +144,20 @@ function itemRoute(item: Schema<'ContentItemView'>) {
         >
           <div class="stream-card__head">
             <div class="stream-card__badges">
-              <span class="stream-type" :class="item.itemType === 'TASK' ? 'stream-type--task' : 'stream-type--post'">
-                {{ item.itemType ? contentTypes[item.itemType] : '' }}
-              </span>
-              <DisplayLabel :value="item.category" :labels="item.itemType === 'TASK' ? taskCategories : postCategories" />
-              <span v-if="item.sourceId" class="mono muted">#{{ item.sourceId }}</span>
+              <DisplayLabel :value="item.itemType" :labels="contentTypes" :dot="false" />
+              <DisplayLabel
+                :value="item.category"
+                :labels="item.itemType === 'TASK' ? taskCategories : postCategories"
+                tone="neutral"
+                :dot="false"
+              />
             </div>
-            <span v-if="item.rewardType === 'POINTS'" class="reward-badge">{{ item.rewardAmount }} 积分</span>
-            <span v-else-if="item.rewardType === 'OFFLINE'" class="reward-badge reward-badge--neutral">{{ item.rewardDescription || '线下报酬' }}</span>
+            <TaskReward
+              v-if="item.itemType === 'TASK' && item.rewardType"
+              :type="item.rewardType"
+              :amount="item.rewardAmount"
+              :description="item.rewardDescription"
+            />
           </div>
 
           <h2 class="stream-card__title">
@@ -161,8 +169,9 @@ function itemRoute(item: Schema<'ContentItemView'>) {
 
           <p v-if="item.summary" class="preserve-lines stream-card__summary">{{ item.summary }}</p>
 
-          <div class="stream-card__foot muted">
-            <div class="actions">
+          <div class="stream-card__foot">
+            <div class="stream-card__author">
+              <UserAvatar :name="item.authorName" size="xs" />
               <router-link
                 v-if="item.authorId"
                 class="stream-author stream-interactive"
@@ -170,10 +179,23 @@ function itemRoute(item: Schema<'ContentItemView'>) {
               >
                 {{ item.authorName || '同学' }}
               </router-link>
-              <span v-if="item.createdAt" class="mono">{{ formatDateTime(item.createdAt) }}</span>
+              <span v-else class="stream-author">{{ item.authorName || '同学' }}</span>
+              <time
+                v-if="item.createdAt"
+                :datetime="item.createdAt"
+                :title="formatDateTime(item.createdAt)"
+                class="stream-time tabular"
+              >
+                {{ formatRelativeTime(item.createdAt) }}
+              </time>
             </div>
             <div class="stream-interactive">
-              <ChatStartButton v-if="item.itemType && item.sourceId" :peer-id="item.authorId" :context="{ type: item.itemType, id: item.sourceId }" />
+              <ChatStartButton
+                v-if="item.itemType && item.sourceId"
+                size="small"
+                :peer-id="item.authorId"
+                :context="{ type: item.itemType, id: item.sourceId }"
+              />
             </div>
           </div>
         </article>
@@ -185,87 +207,21 @@ function itemRoute(item: Schema<'ContentItemView'>) {
 </template>
 
 <style scoped>
-.feed-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
-  padding: 10px 12px;
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-border-ink);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
-}
-
-.segment-group {
-  display: inline-flex;
-  gap: 4px;
-  padding: 3px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-}
-
-.segment-btn {
-  padding: 5px 12px;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.segment-btn:hover {
-  color: var(--color-text);
-}
-
-.segment-btn.is-active {
-  background: var(--color-surface);
-  color: var(--color-brand);
-  border-color: var(--color-border-ink);
-  box-shadow: 1px 1px 0 var(--color-border-ink);
-}
-
 .feed-toolbar__right {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .feed-search {
-  width: min(100%, 220px);
+  width: 210px;
+  max-width: 100%;
 }
 
 .sort-pills {
   display: inline-flex;
-  gap: 4px;
-}
-
-.sort-pill {
-  padding: 4px 9px;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-text-muted);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  transition: all var(--transition-fast);
-}
-
-.sort-pill:hover {
-  color: var(--color-text);
-  background: var(--color-surface-hover);
-}
-
-.sort-pill.is-active {
-  color: var(--color-brand);
-  background: var(--color-brand-soft);
-  border-color: var(--color-brand-border);
-  font-weight: 600;
+  gap: 6px;
 }
 
 .feed-stream {
@@ -276,19 +232,18 @@ function itemRoute(item: Schema<'ContentItemView'>) {
 .stream-card {
   position: relative;
   display: grid;
-  gap: 8px;
-  padding: 15px 18px;
+  gap: 10px;
+  padding: 18px 20px;
   background: var(--color-surface);
-  border: 1.5px solid var(--color-border-ink);
+  border: var(--card-border);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
 .stream-card:hover {
   border-color: var(--color-brand);
-  box-shadow: 3px 3px 0 var(--color-brand);
-  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .stream-card__head {
@@ -303,27 +258,23 @@ function itemRoute(item: Schema<'ContentItemView'>) {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
-.stream-type {
-  padding: 1px 7px;
+.deadline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--font-size-xs);
-  font-weight: 700;
+  color: var(--color-text-muted);
+  padding: 2px 6px;
+}
+
+.deadline-pill--urgent {
+  color: var(--color-warning-text);
+  background: var(--color-warning-bg);
   border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-}
-
-.stream-type--task {
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  border-color: var(--color-brand-border);
-}
-
-.stream-type--post {
-  background: var(--color-info-bg);
-  color: var(--color-info-text);
-  border-color: var(--color-info-border);
+  font-weight: 600;
 }
 
 .stream-card__title {
@@ -343,6 +294,7 @@ function itemRoute(item: Schema<'ContentItemView'>) {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
+  line-height: 1.65;
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -355,8 +307,14 @@ function itemRoute(item: Schema<'ContentItemView'>) {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid var(--color-border-soft);
+}
+
+.stream-card__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .stream-interactive {
@@ -365,11 +323,17 @@ function itemRoute(item: Schema<'ContentItemView'>) {
 }
 
 .stream-author {
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
   color: var(--color-text-secondary);
 }
 
 .stream-author:hover {
   color: var(--color-brand);
+}
+
+.stream-time {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
 }
 </style>

@@ -9,36 +9,33 @@
 
 <style scoped>
 .workspace-nav {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px;
+  gap: 4px;
+  padding: 4px;
   background: var(--color-surface-subtle);
-  border: 1.5px solid var(--color-border-ink);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  width: fit-content;
 }
 
 .workspace-tab {
-  padding: 6px 14px;
+  padding: 7px 16px;
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
-  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .workspace-tab:hover {
-  background: var(--color-surface);
   color: var(--color-text);
 }
 
 .workspace-tab.router-link-active {
   background: var(--color-surface);
   color: var(--color-brand);
-  font-weight: 700;
-  border-color: var(--color-border-ink);
-  box-shadow: 2px 2px 0 rgba(61, 54, 45, 0.18);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
 }
 </style>
