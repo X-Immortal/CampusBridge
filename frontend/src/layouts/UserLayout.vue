@@ -495,15 +495,15 @@ function handleAccountCommand(command: string) {
 
 :root[data-style='retro'] .login-cta {
   border-radius: 3px;
-  border-color: #3a322a;
-  background: #3a322a;
-  color: #faf7f1;
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-text-on-primary);
 }
 
 :root[data-style='retro'] .login-cta:hover {
-  background: #241f1a;
-  border-color: #241f1a;
-  color: #ffffff;
+  background: var(--color-brand-hover);
+  border-color: var(--color-brand-hover);
+  color: var(--color-text-on-primary);
 }
 
 .site-header__right {
