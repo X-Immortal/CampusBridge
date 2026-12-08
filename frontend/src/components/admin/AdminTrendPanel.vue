@@ -1,9 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { Schema } from '@/api/types'
 
 const props = defineProps<{ trend: Schema<'DashboardTrend'> }>()
-const series = { newUsers: '用户', newTasks: '任务', newPosts: '帖子' } as const
+const showTable = ref(false)
+
+const series = [
+  { key: 'newUsers', label: '新增用户', color: '#6b2d76' },
+  { key: 'newTasks', label: '新增任务', color: '#1f744f' },
+  { key: 'newPosts', label: '新增帖子', color: '#2a5f87' }
+] as const
 
 const rows = computed(() => props.trend.days?.map((day, index) => ({
   day,
@@ -12,16 +18,172 @@ const rows = computed(() => props.trend.days?.map((day, index) => ({
   newPosts: props.trend.newPosts?.[index] ?? 0
 })) ?? [])
 
-const maximum = computed(() => Math.max(1, ...rows.value.flatMap(row => [row.newUsers, row.newTasks, row.newPosts])))
+const totals = computed(() => ({
+  newUsers: rows.value.reduce((s, r) => s + r.newUsers, 0),
+  newTasks: rows.value.reduce((s, r) => s + r.newTasks, 0),
+  newPosts: rows.value.reduce((s, r) => s + r.newPosts, 0)
+}))
+
+const chartW = 760
+const chartH = 220
+const pad = { top: 18, right: 20, bottom: 32, left: 36 }
+const plotW = chartW - pad.left - pad.right
+const plotH = chartH - pad.top - pad.bottom
+
+const maxValue = computed(() => {
+  const peak = Math.max(1, ...rows.value.flatMap(r => [r.newUsers, r.newTasks, r.newPosts]))
+  return peak <= 4 ? 4 : Math.ceil(peak / 4) * 4
+})
+
+const yTicks = computed(() => [0, 0.25, 0.5, 0.75, 1].map(ratio => ({
+  value: Math.round(maxValue.value * ratio),
+  y: pad.top + plotH * (1 - ratio)
+})))
+
+function xAt(index: number) {
+  const n = rows.value.length
+  if (n <= 1) return pad.left + plotW / 2
+  return pad.left + (index / (n - 1)) * plotW
+}
+
+function yAt(value: number) {
+  return pad.top + plotH - (value / maxValue.value) * plotH
+}
+
+function pointsFor(key: 'newUsers' | 'newTasks' | 'newPosts') {
+  return rows.value.map((r, i) => `${xAt(i).toFixed(1)},${yAt(r[key]).toFixed(1)}`).join(' ')
+}
+
+const xLabelStep = computed(() => Math.max(1, Math.ceil(rows.value.length / 8)))
 </script>
 
 <template>
-  <el-table :data="rows" row-key="day" empty-text="暂无趋势数据">
-    <el-table-column prop="day" label="日期" width="80" />
-    <el-table-column v-for="(label, key) in series" :key="key" :label="`新增${label}`" min-width="105">
-      <template #default="{ row }">
-        <el-progress :percentage="(row[key] / maximum) * 100" :format="() => String(row[key])" />
-      </template>
-    </el-table-column>
-  </el-table>
+  <div v-if="!rows.length">
+    <el-empty description="暂无趋势数据" :image-size="60" />
+  </div>
+  <div v-else class="trend-panel">
+    <div class="trend-summary">
+      <div class="trend-legend">
+        <span v-for="item in series" :key="item.key" class="legend-item tabular">
+          <span class="legend-swatch" :style="{ backgroundColor: item.color }" aria-hidden="true" />
+          <span>{{ item.label }}</span>
+          <strong>{{ totals[item.key] }}</strong>
+        </span>
+      </div>
+      <el-button link size="small" @click="showTable = !showTable">
+        {{ showTable ? '隐藏明细表' : '查看每日明细' }}
+      </el-button>
+    </div>
+
+    <div class="chart-wrap">
+      <svg :viewBox="`0 0 ${chartW} ${chartH}`" class="trend-svg" role="img" aria-label="近期新增趋势折线图">
+        <g v-for="tick in yTicks" :key="tick.value">
+          <line :x1="pad.left" :x2="chartW - pad.right" :y1="tick.y" :y2="tick.y" stroke="#ebe5dc" stroke-width="1" />
+          <text :x="pad.left - 8" :y="tick.y + 4" text-anchor="end" class="axis-label">{{ tick.value }}</text>
+        </g>
+
+        <g v-for="(row, idx) in rows" :key="row.day">
+          <text
+            v-if="idx % xLabelStep === 0 || idx === rows.length - 1"
+            :x="xAt(idx)"
+            :y="chartH - 8"
+            text-anchor="middle"
+            class="axis-label"
+          >
+            {{ row.day }}
+          </text>
+        </g>
+
+        <g v-for="item in series" :key="item.key">
+          <polyline
+            fill="none"
+            :stroke="item.color"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            :points="pointsFor(item.key)"
+          />
+          <circle
+            v-for="(row, idx) in rows"
+            :key="`${item.key}-${row.day}`"
+            :cx="xAt(idx)"
+            :cy="yAt(row[item.key])"
+            r="3.2"
+            fill="#ffffff"
+            :stroke="item.color"
+            stroke-width="2"
+          >
+            <title>{{ row.day }} · {{ item.label }}：{{ row[item.key] }}</title>
+          </circle>
+        </g>
+      </svg>
+    </div>
+
+    <el-table v-if="showTable" :data="rows" row-key="day" size="small">
+      <el-table-column prop="day" label="日期" width="110" />
+      <el-table-column prop="newUsers" label="新增用户" align="right" />
+      <el-table-column prop="newTasks" label="新增任务" align="right" />
+      <el-table-column prop="newPosts" label="新增帖子" align="right" />
+    </el-table>
+  </div>
 </template>
+
+<style scoped>
+.trend-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.trend-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.legend-item strong {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.trend-svg {
+  width: 100%;
+  min-width: 480px;
+  height: auto;
+  display: block;
+}
+
+.axis-label {
+  font-size: 11px;
+  fill: #766e64;
+  font-variant-numeric: tabular-nums;
+}
+</style>

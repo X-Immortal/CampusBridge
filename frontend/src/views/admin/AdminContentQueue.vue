@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { formatDateTime } from '@/composables/presentation'
 import { reactive } from 'vue'
 import { listContentReviews } from '@/api/admin'
 import type { Query } from '@/api/types'
+import { formatDateTime } from '@/composables/presentation'
 import { contentReviewStatuses, reportTargets } from '@/constants/governance'
 import { useAdminPage } from '@/composables/useAdminPage'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -15,45 +15,68 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listC
 </script>
 
 <template>
-  <el-card>
-    <div class="stack">
-      <h1 class="section-title">内容审核</h1>
-      <el-form inline label-position="left">
-        <el-form-item label="工单状态">
-          <el-select v-model="filters.status" clearable placeholder="全部状态" class="admin-filter" @change="reset">
-            <el-option v-for="(label, value) in contentReviewStatuses" :key="value" :label="label" :value="value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="内容类型">
-          <el-select v-model="filters.targetType" clearable placeholder="全部类型" class="admin-filter" @change="reset">
-            <el-option v-for="(label, value) in targetTypes" :key="value" :label="label" :value="value" />
-          </el-select>
-        </el-form-item>
-      </el-form>
+  <section class="stack">
+    <header class="page-head">
+      <div class="page-head__titles">
+        <h1 class="section-title">事前内容审核</h1>
+        <p class="page-subtitle">审批命中疑似敏感词的帖子与任务工单；审核拒绝时任务托管积分将自动退回</p>
+      </div>
+      <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
+    </header>
+
+    <div class="surface-bar">
+      <div class="actions" role="group" aria-label="工单状态">
+        <button type="button" class="filter-chip" :class="{ 'is-active': !filters.status }" @click="filters.status = undefined; reset()">全部状态</button>
+        <button
+          v-for="(label, value) in contentReviewStatuses"
+          :key="value"
+          type="button"
+          class="filter-chip"
+          :class="{ 'is-active': filters.status === value }"
+          @click="filters.status = value as Query<'tickets'>['status']; reset()"
+        >
+          {{ label }}
+        </button>
+      </div>
+      <el-select v-model="filters.targetType" size="small" clearable placeholder="全部内容类型" class="admin-filter" @change="reset">
+        <el-option v-for="(label, value) in targetTypes" :key="value" :label="label" :value="value" />
+      </el-select>
+    </div>
+
+    <el-card>
       <LoadState :loading="loading" :error="error" @retry="reload">
         <el-table :data="data?.items ?? []" row-key="id" empty-text="暂无匹配的审核工单">
-          <el-table-column prop="id" label="工单" min-width="90" />
-          <el-table-column label="审核对象" min-width="120">
-            <template #default="{ row }"><DisplayLabel :value="row.targetType" :labels="reportTargets" /> #{{ row.targetId }}</template>
+          <el-table-column label="工单" width="90">
+            <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
           </el-table-column>
-          <el-table-column label="标题" min-width="140" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.textSnapshot?.title ?? '—' }}</template>
+          <el-table-column label="审核对象" min-width="130">
+            <template #default="{ row }">
+              <div class="actions">
+                <DisplayLabel :value="row.targetType" :labels="reportTargets" :dot="false" />
+                <span class="mono muted">#{{ row.targetId }}</span>
+              </div>
+            </template>
           </el-table-column>
-          <el-table-column prop="hitReason" label="送审原因" min-width="145" show-overflow-tooltip />
-          <el-table-column label="状态" min-width="100">
+          <el-table-column label="内容标题" min-width="180" show-overflow-tooltip>
+            <template #default="{ row }"><strong>{{ row.textSnapshot?.title ?? '—' }}</strong></template>
+          </el-table-column>
+          <el-table-column prop="hitReason" label="送审原因" min-width="150" show-overflow-tooltip />
+          <el-table-column label="状态" width="110">
             <template #default="{ row }"><DisplayLabel :value="row.status" :labels="contentReviewStatuses" /></template>
           </el-table-column>
-          <el-table-column label="提交时间" min-width="170">
-            <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+          <el-table-column label="提交时间" min-width="156">
+            <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.createdAt) }}</span></template>
           </el-table-column>
-          <el-table-column label="操作" width="105">
+          <el-table-column label="操作" width="105" fixed="right">
             <template #default="{ row }">
-              <router-link :to="{ name: 'admin-content-review', params: { id: row.id } }">查看工单</router-link>
+              <router-link class="action-link" :to="{ name: 'admin-content-review', params: { id: row.id } }">
+                查看工单
+              </router-link>
             </template>
           </el-table-column>
         </el-table>
       </LoadState>
       <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
-    </div>
-  </el-card>
+    </el-card>
+  </section>
 </template>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { formatDateTime } from '@/composables/presentation'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { ArrowLeft } from '@lucide/vue'
 import { approveContentReview, getContentReview, rejectContentReview } from '@/api/admin'
 import type { Schema } from '@/api/types'
+import { formatDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { contentReviewStatuses, reportTargets } from '@/constants/governance'
 import AdminSnapshot from '@/components/admin/AdminSnapshot.vue'
@@ -34,38 +35,52 @@ watch(id, reload, { immediate: true })
 
 <template>
   <article class="stack">
-    <div class="actions">
-      <router-link :to="{ name: 'admin-content-reviews' }">返回审核队列</router-link>
-      <router-link v-if="data?.targetType === 'POST' && data.targetId" :to="{ name: 'admin-archived-post', params: { id: data.targetId } }">
+    <nav class="detail-crumb" aria-label="审核导航">
+      <router-link class="crumb-back" :to="{ name: 'admin-content-reviews' }">
+        <ArrowLeft :size="15" aria-hidden="true" />
+        返回审核队列
+      </router-link>
+      <router-link
+        v-if="data?.targetType === 'POST' && data.targetId"
+        class="action-link"
+        :to="{ name: 'admin-archived-post', params: { id: data.targetId } }"
+      >
         查看帖子留档
       </router-link>
-    </div>
+    </nav>
+
     <LoadState :loading="loading" :error="error" @retry="reload">
       <template v-if="data">
         <el-card :header="`内容审核工单 #${id}`">
           <div class="stack">
-            <el-descriptions :column="1" border>
+            <el-descriptions :column="2" border>
               <el-descriptions-item label="审核对象">
-                <DisplayLabel :value="data.targetType" :labels="reportTargets" /> #{{ data.targetId }}
+                <div class="actions">
+                  <DisplayLabel :value="data.targetType" :labels="reportTargets" :dot="false" />
+                  <span class="mono muted">#{{ data.targetId }}</span>
+                </div>
               </el-descriptions-item>
               <el-descriptions-item label="状态"><DisplayLabel :value="data.status" :labels="contentReviewStatuses" /></el-descriptions-item>
-              <el-descriptions-item label="提交人">{{ data.authorId }}</el-descriptions-item>
-              <el-descriptions-item label="提交时间">{{ formatDateTime(data.createdAt) }}</el-descriptions-item>
-              <el-descriptions-item label="送审原因">{{ data.hitReason }}</el-descriptions-item>
-              <el-descriptions-item v-if="data.handlerId" label="审核人">{{ data.handlerId }}</el-descriptions-item>
-              <el-descriptions-item v-if="data.handledAt" label="审核时间">{{ formatDateTime(data.handledAt) }}</el-descriptions-item>
-              <el-descriptions-item v-if="data.decisionNote" label="审核说明">{{ data.decisionNote }}</el-descriptions-item>
+              <el-descriptions-item label="提交人"><span class="mono">#{{ data.authorId }}</span></el-descriptions-item>
+              <el-descriptions-item label="提交时间"><span class="tabular">{{ formatDateTime(data.createdAt) }}</span></el-descriptions-item>
+              <el-descriptions-item label="送审原因" :span="2">{{ data.hitReason }}</el-descriptions-item>
+              <el-descriptions-item v-if="data.handlerId" label="审核人"><span class="mono">#{{ data.handlerId }}</span></el-descriptions-item>
+              <el-descriptions-item v-if="data.handledAt" label="审核时间"><span class="tabular">{{ formatDateTime(data.handledAt) }}</span></el-descriptions-item>
+              <el-descriptions-item v-if="data.decisionNote" label="审核说明" :span="2">{{ data.decisionNote }}</el-descriptions-item>
             </el-descriptions>
             <ReviewActions v-if="data.status === 'PENDING'" :busy="busy" :reason-limit="300" @approve="review()" @reject="review" />
           </div>
         </el-card>
-        <el-card header="送审快照">
+        <el-card header="送审内容快照">
           <div class="stack">
             <AdminSnapshot :snapshot="data.textSnapshot" :target-type="data.targetType" />
             <div v-if="data.fileIds?.length" class="actions">
               <BusinessImage
-                v-for="fileId in data.fileIds" :key="fileId"
-                :src="`/api/v1/admin/content-reviews/${id}/images/${fileId}`" alt="送审图片" class="business-thumbnail"
+                v-for="fileId in data.fileIds"
+                :key="fileId"
+                :src="`/api/v1/admin/content-reviews/${id}/images/${fileId}`"
+                alt="送审图片"
+                class="business-thumbnail"
               />
             </div>
           </div>
