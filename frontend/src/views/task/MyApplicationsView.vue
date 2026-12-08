@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
+import { ArrowRight } from '@lucide/vue'
 import { listMyApplications, withdrawApplication } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -37,9 +38,8 @@ onMounted(reload)
   <section class="page-narrow stack">
     <div class="view-toolbar">
       <h1 class="section-title">工作台</h1>
+      <WorkspaceTaskNav />
     </div>
-
-    <WorkspaceTaskNav />
 
     <section class="paper-list">
       <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="你还没有提交过接单申请" @retry="reload">
@@ -70,6 +70,13 @@ onMounted(reload)
 
           <div class="app-row__side">
             <TaskReward :type="task?.rewardType" :amount="task?.rewardAmount" :description="task?.rewardDescription" />
+            <router-link
+              v-if="application?.status === 'ACCEPTED' && task?.currentFulfillmentId"
+              class="action-link"
+              :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
+            >
+              进入履约 <ArrowRight :size="13" aria-hidden="true" />
+            </router-link>
             <el-button
               v-if="application?.status === 'PENDING'"
               size="small"
@@ -116,9 +123,9 @@ onMounted(reload)
   margin: 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .app-row__meta {

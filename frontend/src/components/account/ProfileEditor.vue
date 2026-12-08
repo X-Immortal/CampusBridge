@@ -116,6 +116,7 @@ async function saveAvatar() {
   gap: 16px;
   padding: 16px;
   background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-control);
 }
 

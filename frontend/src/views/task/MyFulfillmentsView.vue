@@ -32,26 +32,26 @@ watch([role, page], reload, { immediate: true })
   <section class="page-narrow stack">
     <div class="view-toolbar">
       <h1 class="section-title">工作台</h1>
-    </div>
-
-    <div class="view-toolbar">
       <WorkspaceTaskNav />
-      <div class="tab-strip" role="group" aria-label="按履约角色筛选">
-        <button type="button" class="tab-strip__btn" :class="{ 'is-active': !role }" @click="selectRole(undefined)">全部</button>
-        <button
-          v-for="(label, value) in fulfillmentRoles"
-          :key="value"
-          type="button"
-          class="tab-strip__btn"
-          :class="{ 'is-active': role === value }"
-          @click="selectRole(value as Query<'listMyFulfillments'>['role'])"
-        >
-          作为{{ label }}
-        </button>
-      </div>
     </div>
 
     <section class="paper-list">
+      <header class="paper-list__head">
+        <div class="tab-strip" role="group" aria-label="按履约角色筛选">
+          <button type="button" class="tab-strip__btn" :class="{ 'is-active': !role }" @click="selectRole(undefined)">全部</button>
+          <button
+            v-for="(label, value) in fulfillmentRoles"
+            :key="value"
+            type="button"
+            class="tab-strip__btn"
+            :class="{ 'is-active': role === value }"
+            @click="selectRole(value as Query<'listMyFulfillments'>['role'])"
+          >
+            作为{{ label }}
+          </button>
+        </div>
+        <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
+      </header>
       <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无履约记录" @retry="reload">
         <article v-for="{ fulfillment, task } in data?.items" :key="fulfillment?.id" class="paper-list__row fulfill-row">
           <div class="fulfill-row__main">

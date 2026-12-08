@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { FileEdit, Plus, Trash2 } from '@lucide/vue'
+import { FileEdit, Trash2 } from '@lucide/vue'
 import { deleteTaskDraft, listTaskDrafts } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -39,15 +39,8 @@ watch(() => session.identity?.verified, reload, { immediate: true })
   <section class="page-narrow stack">
     <div class="view-toolbar">
       <h1 class="section-title">工作台</h1>
-      <router-link v-if="session.identity?.verified" :to="{ name: 'task-publish' }">
-        <el-button type="primary" size="small">
-          <Plus :size="14" style="margin-right: 4px" aria-hidden="true" />
-          新建任务
-        </el-button>
-      </router-link>
+      <WorkspaceTaskNav />
     </div>
-
-    <WorkspaceTaskNav />
 
     <section v-if="!session.identity?.verified" class="paper-list">
       <div class="paper-list__row actions">

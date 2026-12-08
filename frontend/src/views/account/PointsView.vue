@@ -42,100 +42,99 @@ function formatDelta(delta?: number | null) {
 </script>
 
 <template>
-  <section class="stack">
-    <header class="page-head">
-      <div class="page-head__titles">
+  <section class="page-narrow stack">
+    <div class="view-toolbar">
+      <div class="view-toolbar__left">
         <h1 class="section-title">积分账户</h1>
       </div>
       <el-button type="primary" :loading="busy" @click="dailyCheckIn">
         <CalendarCheck :size="15" style="margin-right: 5px" aria-hidden="true" />
         每日签到 +5
       </el-button>
-    </header>
+    </div>
 
     <LoadState :loading="accountLoading" :error="accountError" @retry="reloadAccount">
       <div class="points-summary">
-        <div class="point-tile point-tile--primary">
+        <div class="paper-surface point-tile point-tile--primary">
           <div class="point-tile__head">
             <Coins :size="16" aria-hidden="true" />
             <span>可用积分余额</span>
           </div>
           <strong class="point-tile__value tabular">{{ account?.balance ?? 0 }}</strong>
-          <span class="point-tile__sub">可用于支付线上报酬，1 积分 = ¥1</span>
+          <span class="point-tile__sub">每日签到、校园互助与实名奖励均可获得，可用于支付线上报酬</span>
         </div>
 
-        <div class="point-tile">
+        <div class="paper-surface point-tile">
           <div class="point-tile__head">
             <Lock :size="16" aria-hidden="true" />
             <span>暂扣积分</span>
           </div>
           <strong class="point-tile__value tabular">{{ account?.frozenBalance ?? 0 }}</strong>
-          <span class="point-tile__sub">已为发布的任务预留，取消后退回</span>
+          <span class="point-tile__sub">已为发布中的线上报酬任务预留，取消或退回后自动释放</span>
         </div>
       </div>
     </LoadState>
 
-    <el-card header="积分流水明细">
+    <section class="paper-list">
+      <header class="paper-list__head">
+        <h2 class="ledger-heading">积分流水明细</h2>
+        <span class="muted tabular">第 {{ cursors.length }} 页</span>
+      </header>
+
       <LoadState :loading="loading" :error="error" :empty="!transactions?.items?.length" empty-text="暂无积分流水记录" @retry="reloadTransactions">
-        <el-table :data="transactions?.items ?? []">
-          <el-table-column label="类型" min-width="120">
-            <template #default="{ row }">
+        <article v-for="row in transactions?.items ?? []" :key="row.id" class="paper-list__row ledger-row">
+          <div class="ledger-row__main">
+            <div class="ledger-row__title">
               <DisplayLabel :value="row.type" :labels="pointTransactionTypes" :dot="false" />
-            </template>
-          </el-table-column>
-          <el-table-column label="可用变动" width="105" align="right">
-            <template #default="{ row }">
-              <span
-                class="delta tabular"
+              <span v-if="row.remark" class="ledger-row__remark">{{ row.remark }}</span>
+            </div>
+            <time v-if="row.createdAt" :datetime="row.createdAt" class="muted tabular ledger-row__time">
+              {{ formatDateTime(row.createdAt) }}
+            </time>
+          </div>
+
+          <div class="ledger-row__amounts tabular">
+            <div class="ledger-row__deltas">
+              <strong
+                v-if="(row.balanceDelta ?? 0) !== 0 || (row.frozenDelta ?? 0) === 0"
+                class="delta"
                 :class="{
                   'delta--pos': (row.balanceDelta ?? 0) > 0,
                   'delta--neg': (row.balanceDelta ?? 0) < 0
                 }"
               >
                 {{ formatDelta(row.balanceDelta) }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="可用余额" width="95" align="right">
-            <template #default="{ row }"><span class="tabular">{{ row.balanceAfter ?? 0 }}</span></template>
-          </el-table-column>
-          <el-table-column label="冻结变动" width="105" align="right">
-            <template #default="{ row }">
+              </strong>
               <span
-                class="delta tabular"
-                :class="{
-                  'delta--warn': (row.frozenDelta ?? 0) > 0,
-                  'delta--muted': (row.frozenDelta ?? 0) <= 0
-                }"
+                v-if="(row.frozenDelta ?? 0) !== 0"
+                class="frozen-delta"
+                :class="(row.frozenDelta ?? 0) > 0 ? 'delta--warn' : 'delta--muted'"
               >
-                {{ formatDelta(row.frozenDelta) }}
+                暂扣 {{ formatDelta(row.frozenDelta) }}
               </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="冻结余额" width="95" align="right">
-            <template #default="{ row }"><span class="tabular">{{ row.frozenAfter ?? 0 }}</span></template>
-          </el-table-column>
-          <el-table-column prop="remark" label="说明" min-width="190" show-overflow-tooltip />
-          <el-table-column label="发生时间" min-width="156">
-            <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.createdAt) }}</span></template>
-          </el-table-column>
-        </el-table>
+            </div>
+            <span class="muted ledger-row__after">
+              可用 {{ row.balanceAfter ?? 0 }}<template v-if="row.frozenAfter"> · 暂扣 {{ row.frozenAfter }}</template>
+            </span>
+          </div>
+        </article>
       </LoadState>
-      <div class="ledger-pager">
-        <span class="muted tabular">第 {{ cursors.length }} 批</span>
+
+      <footer v-if="cursors.length > 1 || next !== undefined" class="ledger-pager">
+        <span class="muted tabular">当前第 {{ cursors.length }} 页</span>
         <div class="actions">
-          <el-button size="small" :disabled="cursors.length < 2 || loading" @click="cursors.pop()">上一批</el-button>
-          <el-button size="small" :disabled="next === undefined || loading || Boolean(error)" @click="more">下一批</el-button>
+          <button type="button" class="quiet-control" :disabled="cursors.length < 2 || loading" @click="cursors.pop()">上一页</button>
+          <button type="button" class="quiet-control" :disabled="next === undefined || loading || Boolean(error)" @click="more">下一页</button>
         </div>
-      </div>
-    </el-card>
+      </footer>
+    </section>
   </section>
 </template>
 
 <style scoped>
 .points-summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 16px;
 }
 
@@ -143,18 +142,9 @@ function formatDelta(delta?: number | null) {
   display: grid;
   gap: 6px;
   padding: 20px 22px;
-  background: var(--color-surface);
-  border: var(--card-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
 }
 
 .point-tile--primary {
-  background: var(--color-gold-bg);
-}
-
-:root[data-style='modern'] .point-tile--primary {
-  background: linear-gradient(135deg, var(--color-surface) 0%, var(--color-gold-bg) 100%);
   border-color: var(--color-gold-border);
 }
 
@@ -184,9 +174,68 @@ function formatDelta(delta?: number | null) {
 .point-tile__sub {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.ledger-heading {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.ledger-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+.ledger-row__main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.ledger-row__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ledger-row__remark {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.ledger-row__time {
+  font-size: var(--font-size-xs);
+}
+
+.ledger-row__amounts {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.ledger-row__deltas {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .delta {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.frozen-delta {
+  font-size: var(--font-size-xs);
   font-weight: 600;
 }
 
@@ -206,11 +255,16 @@ function formatDelta(delta?: number | null) {
   color: var(--color-text-muted);
 }
 
+.ledger-row__after {
+  font-size: var(--font-size-xs);
+}
+
 .ledger-pager {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 14px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--color-border-soft);
 }
 </style>
