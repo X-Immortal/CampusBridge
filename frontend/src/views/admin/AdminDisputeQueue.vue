@@ -37,7 +37,6 @@ async function claim(id: number) {
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">履约争议裁决</h1>
-        <p class="page-subtitle">认领争议后可查阅完整交付凭证、履约历史与双方举证，作出一次性终局裁决</p>
       </div>
       <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
     </header>

@@ -22,7 +22,6 @@ const section = computed({
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">我的账户</h1>
-        <p class="page-subtitle">管理个人资料、校园实名认证、登录邮箱与密码安全</p>
       </div>
       <div class="actions">
         <router-link :to="{ name: 'points' }"><el-button>积分明细</el-button></router-link>

@@ -44,7 +44,6 @@ watch([targetType, targetId, queryStatus], () => {
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">{{ reportTargets[targetType] }} #{{ targetId }} 的举报记录</h1>
-        <p class="page-subtitle">点开任意举报的证据快照即可对该目标执行合并处分或驳回</p>
       </div>
     </header>
 

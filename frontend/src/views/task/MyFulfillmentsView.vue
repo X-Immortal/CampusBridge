@@ -33,7 +33,6 @@ watch([role, page], reload, { immediate: true })
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">我的履约</h1>
-        <p class="page-subtitle">查看你作为发布者或接单者参与的每一次任务履约与验收记录</p>
       </div>
     </header>
 

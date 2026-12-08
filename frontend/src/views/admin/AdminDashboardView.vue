@@ -61,7 +61,6 @@ watch(days, refreshTrend, { immediate: true })
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">运营看板</h1>
-        <p class="page-subtitle">集中查看治理待办队列、平台核心规模与近期新增走势</p>
       </div>
       <span v-if="overview.data.value?.updatedAt" class="muted tabular">
         更新于 {{ formatDateTime(overview.data.value.updatedAt) }}

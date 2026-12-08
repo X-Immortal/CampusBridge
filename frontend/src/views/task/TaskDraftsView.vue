@@ -41,7 +41,6 @@ watch(() => session.identity?.verified, reload, { immediate: true })
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">草稿箱</h1>
-        <p class="page-subtitle">未发布的个人任务草稿，不冻结积分、不进入公开大厅</p>
       </div>
       <router-link v-if="session.identity?.verified" :to="{ name: 'task-publish' }">
         <el-button type="primary">

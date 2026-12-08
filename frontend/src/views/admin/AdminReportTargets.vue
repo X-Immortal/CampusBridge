@@ -18,7 +18,6 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listR
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">全站举报处理</h1>
-        <p class="page-subtitle">按被举报对象聚合展示，同一目标的多条待处理举报可合并一次结案与扣分</p>
       </div>
       <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 个目标</span>
     </header>

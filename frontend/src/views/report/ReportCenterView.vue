@@ -34,7 +34,6 @@ function selectStatus(next?: Query<'mine'>['status']) {
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">我的举报</h1>
-        <p class="page-subtitle">追踪你提交的违规举报处理进度与管理员结案决定</p>
       </div>
     </header>
 

@@ -19,7 +19,6 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listC
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">事前内容审核</h1>
-        <p class="page-subtitle">审批命中疑似敏感词的帖子与任务工单；审核拒绝时任务托管积分将自动退回</p>
       </div>
       <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
     </header>

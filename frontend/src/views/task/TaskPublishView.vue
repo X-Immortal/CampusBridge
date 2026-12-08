@@ -69,7 +69,6 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">{{ draftId ? '编辑任务草稿' : previousTaskId ? '再来一单' : '发布互助任务' }}</h1>
-        <p class="page-subtitle">正式发布后内容不可修改；如有需要可先保存至个人草稿箱，随时继续完善</p>
       </div>
     </header>
 

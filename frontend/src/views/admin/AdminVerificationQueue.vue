@@ -41,7 +41,6 @@ async function review(reason?: string) {
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">实名认证审核</h1>
-        <p class="page-subtitle">核验学生真实姓名、学号与证明材料；通过后首次绑定学号自动发放 100 初始积分</p>
       </div>
       <span v-if="data?.total !== undefined" class="muted tabular">待审核 {{ data.total }} 条</span>
     </header>

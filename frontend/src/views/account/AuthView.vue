@@ -15,12 +15,7 @@ const route = useRoute()
 const session = useSessionStore()
 const form = ref<FormInstance>()
 const values = reactive({ email: '', password: '', code: '', nickname: '' })
-const titles = { login: '欢迎回到 CampusBridge', register: '创建校园互助账号', reset: '重置登录密码' }
-const subtitles = {
-  login: '使用已注册邮箱登录，参与校园互助与社区讨论',
-  register: '验证邮箱即可加入，实名认证后自动获得 100 初始积分',
-  reset: '输入注册邮箱并通过验证码设置新密码'
-}
+const titles = { login: '账号登录', register: '注册新账号', reset: '重置登录密码' }
 const loginPasswordRules = [{ required: true, message: '请输入密码' }]
 const backToLogin = computed(() => ({ name: 'login', query: route.query }))
 const { busy, run } = useAction()
@@ -84,9 +79,8 @@ async function submit() {
         </router-link>
       </div>
 
-      <div class="auth-panel__head">
+      <div v-if="mode === 'reset'" class="auth-panel__head">
         <h1 class="auth-panel__title">{{ titles[mode] }}</h1>
-        <p class="page-subtitle">{{ subtitles[mode] }}</p>
       </div>
 
       <el-form ref="form" :model="values" label-position="top" @submit.prevent="submit">

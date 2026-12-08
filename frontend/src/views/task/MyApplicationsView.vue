@@ -39,7 +39,6 @@ onMounted(reload)
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">我的申请</h1>
-        <p class="page-subtitle">跟踪你提交的接单申请状态与对应任务的招募进度</p>
       </div>
     </header>
 

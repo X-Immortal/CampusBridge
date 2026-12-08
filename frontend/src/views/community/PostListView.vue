@@ -90,7 +90,6 @@ watch(tab, () => {
     <header class="page-head">
       <div class="page-head__titles">
         <h1 class="section-title">校园社区</h1>
-        <p class="page-subtitle">求助问答、校园交流、找搭子与闲置信息，同校同学自由讨论</p>
       </div>
       <el-button type="primary" @click="start">
         <Plus :size="15" style="margin-right: 4px" aria-hidden="true" />
