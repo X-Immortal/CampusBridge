@@ -1,0 +1,107 @@
+/* ==================== 现代通透风格（纯净冷白画布 + 柔和弥散阴影 + 舒展圆角） ==================== */
+:root[data-style='modern'] {
+  /* 画布与表面：清透现代冷灰白 */
+  --color-bg: #f6f7fb;
+  --color-shell: rgba(255, 255, 255, 0.9);
+  --color-footer: #f1f3f8;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8f9fc;
+  --color-surface-elevated: #ffffff;
+  --color-surface-muted: #eef1f7;
+  --color-surface-hover: #f2f4fa;
+  --color-surface-active: #e8ecf5;
+  --color-grid-line: transparent;
+
+  /* 炭墨文字层级 */
+  --color-text: #181c24;
+  --color-text-secondary: #485060;
+  --color-text-muted: #71798b;
+  --color-text-placeholder: #979fb0;
+
+  /* 轻盈现代描边 */
+  --color-border-ink: #c2c8d6;
+  --color-border-paper: #e3e7f0;
+  --color-border: #e2e6ef;
+  --color-border-soft: #eef1f7;
+  --color-divider: #ecf0f6;
+  --color-scrollbar: #cbd1df;
+  --color-scrollbar-hover: #a6aec0;
+
+  /* 语义组件表面与描边 */
+  --card-border-width: 1px;
+  --card-border-color: var(--color-border);
+  --card-border: 1px solid var(--color-border);
+  --shell-border: 1px solid var(--color-border);
+  --shell-blur: blur(14px);
+  --rail-border: 1px solid var(--color-border-soft);
+  --control-border: var(--color-border);
+  --control-border-hover: var(--color-brand-border);
+  --input-border: var(--color-border);
+  --switcher-bg: var(--color-surface-muted);
+  --switcher-border: var(--color-border);
+  --switcher-active-bg: #ffffff;
+  --switcher-active-color: var(--color-brand);
+  --switcher-active-border: transparent;
+
+  /* 导航激活态（现代：柔紫轻底块） */
+  --side-active-bg: var(--color-brand-soft);
+  --side-active-shadow: none;
+  --side-active-color: var(--color-brand);
+  --workspace-tab-active-border: transparent;
+
+  /* 柔和弥散阴影 */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-btn: 0 1px 3px rgba(122, 40, 135, 0.22);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.025);
+  --shadow-card-hover: 0 8px 22px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-dropdown: 0 12px 30px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --shadow-modal: 0 22px 52px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06);
+
+  /* 舒展现代圆角体系 */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --radius-avatar: 50%;
+  --radius-dot: 50%;
+  --radius-badge: 999px;
+  --radius-chip: 999px;
+  --radius-trigger: 999px;
+  --radius-track: 999px;
+  --radius-bubble-in: 14px 14px 14px 4px;
+  --radius-bubble-out: 14px 14px 4px 14px;
+  --track-height: 8px;
+}
+
+/* ==================== 现代风格专属结构皮肤 ==================== */
+
+:root[data-style='modern'] body {
+  background-image: none;
+}
+
+:root[data-style='modern'] .main-nav__link.is-active {
+  background: transparent;
+}
+
+:root[data-style='modern'] .main-nav__link.is-active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-brand);
+}
+
+:root[data-style='modern'] .admin-nav__item.is-active {
+  background: var(--color-brand-soft);
+  border-color: transparent;
+}
+
+:root[data-style='modern'] .point-tile--primary {
+  background: linear-gradient(135deg, var(--color-surface) 0%, var(--color-gold-bg) 100%);
+  border-color: var(--color-gold-border);
+}

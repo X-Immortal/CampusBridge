@@ -62,30 +62,20 @@ import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
   align-items: center;
   gap: 6px;
   height: 32px;
-  padding: 0 10px;
+  padding: 0 11px;
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-text-secondary);
+  background: var(--color-surface);
   border-radius: var(--radius-control);
-  border: 1px solid transparent;
+  border: 1px solid var(--control-border);
   transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .auth-back:hover {
   color: var(--color-brand);
-  background: var(--color-surface);
-  border-color: var(--color-border);
-}
-
-:root[data-style='retro'] .auth-back {
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-border-ink);
-  box-shadow: var(--shadow-xs);
-}
-
-:root[data-style='retro'] .auth-back:hover {
   background: var(--color-surface-hover);
-  border-color: var(--color-border-ink);
+  border-color: var(--control-border-hover);
 }
 
 .auth-main {

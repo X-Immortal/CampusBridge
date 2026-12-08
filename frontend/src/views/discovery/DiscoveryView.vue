@@ -150,30 +150,17 @@ function toggleTopic(next?: string) {
   padding: 0 11px;
   border: 1px solid var(--color-brand-border);
   border-radius: var(--radius-control);
-  background: var(--color-brand-soft);
+  background: var(--color-surface);
   color: var(--color-brand);
   font-size: var(--font-size-xs);
   font-weight: 650;
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
-:root[data-style='retro'] .checkin-btn {
-  border-radius: 3px;
-  border-color: #b8ab96;
-  background: var(--color-surface);
-  color: var(--color-brand);
-}
-
 .checkin-btn:hover:not(:disabled) {
   background: var(--color-brand);
   border-color: var(--color-brand);
   color: var(--color-text-on-primary);
-}
-
-:root[data-style='retro'] .checkin-btn:hover:not(:disabled) {
-  background: #f5efe3;
-  border-color: var(--color-border-ink);
-  color: var(--color-brand);
 }
 
 .checkin-btn.is-done {

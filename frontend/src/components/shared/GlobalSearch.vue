@@ -64,17 +64,12 @@ function clear() {
   max-width: 480px;
   min-height: 36px;
   padding-inline: 4px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
-:root[data-style='retro'] .global-search {
-  border: 1px solid var(--color-border-paper);
-  box-shadow: none;
-}
 .global-search:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 2px var(--color-brand-glow); }
-:root[data-style='retro'] .global-search:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 2px var(--color-brand-glow); }
 .global-search select {
   min-inline-size: 53px;
   margin-right: 8px;

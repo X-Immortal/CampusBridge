@@ -39,13 +39,9 @@ const initial = computed(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-avatar);
   overflow: hidden;
   vertical-align: middle;
-}
-
-:root[data-style='retro'] .user-avatar {
-  border-radius: var(--radius-sm);
 }
 
 .user-avatar--xs {
@@ -88,13 +84,7 @@ const initial = computed(() => {
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
-  border-radius: 50%;
+  border-radius: var(--radius-avatar);
   user-select: none;
-}
-
-:root[data-style='retro'] .user-avatar__fallback {
-  border-radius: var(--radius-sm);
-  border-color: var(--color-border-ink);
-  color: var(--color-text);
 }
 </style>

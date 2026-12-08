@@ -37,17 +37,10 @@ const options: { value: UiStyle; label: string; title: string; icon: typeof Grid
   gap: 2px;
   height: 32px;
   padding: 2px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--switcher-bg);
+  border: 1px solid var(--switcher-border);
   border-radius: var(--radius-control);
   flex-shrink: 0;
-}
-
-:root[data-style='retro'] .style-switcher {
-  background: #ebe3d4;
-  border: 1px solid #b8ab96;
-  border-radius: 3px;
-  box-shadow: none;
 }
 
 .style-switcher--block {
@@ -85,15 +78,9 @@ const options: { value: UiStyle; label: string; title: string; icon: typeof Grid
 }
 
 .style-switcher__btn.is-active {
-  background: var(--color-surface);
-  color: var(--color-text);
-  border-color: #b8ab96;
+  background: var(--switcher-active-bg);
+  color: var(--switcher-active-color);
+  border-color: var(--switcher-active-border);
   box-shadow: var(--shadow-xs);
-}
-
-:root[data-style='modern'] .style-switcher__btn.is-active {
-  background: var(--color-surface-subtle);
-  color: var(--color-brand);
-  border-color: var(--color-brand-border);
 }
 </style>

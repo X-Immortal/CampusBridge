@@ -1,0 +1,117 @@
+/* 公共不变设计基线（排版、尺寸、品牌紫阶梯、状态色与 Element Plus 语义桥接） */
+:root {
+  /* 布局与排版 */
+  --layout-max: 1380px;
+  --header-height: 60px;
+
+  --font-sans:
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    "Noto Sans SC",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  --font-mono:
+    ui-monospace,
+    "Cascadia Code",
+    "JetBrains Mono",
+    Menlo,
+    Consolas,
+    monospace;
+
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.85rem;
+  --font-size-base: 0.9375rem;
+  --font-size-lg: 1.0625rem;
+  --font-size-xl: 1.375rem;
+  --font-size-2xl: 1.625rem;
+
+  --transition-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-base: 180ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* 品牌主色：南大绛紫（在冷素纸与现代白底上均清亮通透） */
+  --color-brand: #7a2887;
+  --color-brand-hover: #641e70;
+  --color-brand-active: #4f1659;
+  --color-brand-light-3: #964ea3;
+  --color-brand-light-5: #b67ec0;
+  --color-brand-soft: #f5edf8;
+  --color-brand-soft-hover: #ecddf3;
+  --color-brand-border: #d4b4de;
+  --color-brand-glow: rgba(122, 40, 135, 0.15);
+  --color-text-on-primary: #ffffff;
+
+  /* 辅助暖金（积分、评分与精选点缀） */
+  --color-gold: #a96314;
+  --color-gold-bg: #fdf6e7;
+  --color-gold-border: #e6cb96;
+
+  /* 语义状态色 */
+  --color-success: #1f7f58;
+  --color-success-bg: #ebf8f2;
+  --color-success-text: #176243;
+  --color-success-border: #a5dac2;
+
+  --color-warning: #b86214;
+  --color-warning-bg: #fef6ea;
+  --color-warning-text: #8e4a0d;
+  --color-warning-border: #e9c996;
+
+  --color-danger: #c23934;
+  --color-danger-bg: #fdf1f0;
+  --color-danger-text: #942622;
+  --color-danger-border: #ebb2af;
+
+  --color-info: #296594;
+  --color-info-bg: #eef6fc;
+  --color-info-text: #1e4d73;
+  --color-info-border: #b3d2ea;
+
+  --radius-pill: 999px;
+
+  /* Element Plus 主题变量映射（统一走语义 token） */
+  --el-color-primary: var(--color-brand);
+  --el-color-primary-dark-2: var(--color-brand-hover);
+  --el-color-primary-light-3: var(--color-brand-light-3);
+  --el-color-primary-light-5: var(--color-brand-light-5);
+  --el-color-primary-light-7: var(--color-brand-border);
+  --el-color-primary-light-8: var(--color-brand-soft-hover);
+  --el-color-primary-light-9: var(--color-brand-soft);
+
+  --el-color-success: var(--color-success);
+  --el-color-success-light-9: var(--color-success-bg);
+  --el-color-warning: var(--color-warning);
+  --el-color-warning-light-9: var(--color-warning-bg);
+  --el-color-danger: var(--color-danger);
+  --el-color-danger-light-9: var(--color-danger-bg);
+  --el-color-info: var(--color-info);
+  --el-color-info-light-9: var(--color-info-bg);
+
+  --el-bg-color: var(--color-surface);
+  --el-bg-color-page: var(--color-bg);
+  --el-bg-color-overlay: var(--color-surface-elevated);
+
+  --el-fill-color: var(--color-surface-subtle);
+  --el-fill-color-light: var(--color-surface-hover);
+  --el-fill-color-lighter: var(--color-surface-subtle);
+  --el-fill-color-blank: var(--color-surface);
+
+  --el-text-color-primary: var(--color-text);
+  --el-text-color-regular: var(--color-text-secondary);
+  --el-text-color-secondary: var(--color-text-muted);
+  --el-text-color-placeholder: var(--color-text-placeholder);
+
+  --el-border-color: var(--color-border);
+  --el-border-color-light: var(--color-border-soft);
+  --el-border-color-lighter: var(--color-divider);
+  --el-border-color-hover: var(--color-border-ink);
+
+  --el-border-radius-base: var(--radius-control);
+  --el-border-radius-small: var(--radius-sm);
+  --el-border-radius-round: var(--radius-pill);
+  --el-font-family: var(--font-sans);
+  --el-box-shadow-light: var(--shadow-dropdown);
+  --el-box-shadow: var(--shadow-dropdown);
+}

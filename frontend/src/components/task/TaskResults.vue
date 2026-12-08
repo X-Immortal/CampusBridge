@@ -125,12 +125,7 @@ watch([filters, sortBy, keyword], () => { void feed.reload() }, { immediate: tru
   padding: 6px 14px;
   border-radius: var(--radius-card);
   background: var(--color-surface);
-  border: 1px solid var(--color-border-soft);
-}
-
-:root[data-style='retro'] .task-results-bar {
-  background: var(--color-surface);
-  border-color: var(--color-border);
+  border: var(--rail-border);
 }
 
 .task-results-bar__left {

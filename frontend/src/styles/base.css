@@ -1,196 +1,4 @@
-:root,
-:root[data-style='retro'] {
-  /* ==================== 复古纸面风格（默认 · 清亮纸面布告栏） ==================== */
-  --color-bg: #faf7f1;
-  --color-shell: #f3ede1;
-  --color-footer: #f1eadc;
-  --color-surface: #fffefb;
-  --color-surface-subtle: #f3ede0;
-  --color-surface-elevated: #ffffff;
-  --color-surface-muted: #ece4d4;
-  --color-surface-hover: #f6f1e6;
-  --color-surface-active: #ebe2d0;
-  --color-grid-line: rgba(58, 50, 42, 0.055);
-
-  /* 墨色文字层级（正文与次级文案均满足 ≥ 4.5:1 对比度） */
-  --color-text: #221e19;
-  --color-text-secondary: #514940;
-  --color-text-muted: #756b5f;
-  --color-text-on-primary: #ffffff;
-
-  /* 品牌主色：提亮纯正的南大绛紫 */
-  --color-brand: #7a2887;
-  --color-brand-hover: #641e70;
-  --color-brand-active: #4f1659;
-  --color-brand-soft: #f5eaf8;
-  --color-brand-soft-hover: #ebd7f1;
-  --color-brand-border: #c99ed3;
-  --color-brand-glow: rgba(122, 40, 135, 0.18);
-
-  /* 辅助暖金点缀（积分、好评星级与精选强调） */
-  --color-gold: #b06712;
-  --color-gold-bg: #fef4dd;
-  --color-gold-border: #e3be76;
-
-  /* 明快印刷语义色 */
-  --color-success: #23875b;
-  --color-success-bg: #e1f6ec;
-  --color-success-text: #196845;
-  --color-success-border: #7dc9a4;
-
-  --color-warning: #bf6314;
-  --color-warning-bg: #fef1dc;
-  --color-warning-text: #91470c;
-  --color-warning-border: #e3af70;
-
-  --color-danger: #c43a2e;
-  --color-danger-bg: #fdebe9;
-  --color-danger-text: #96261d;
-  --color-danger-border: #e6978f;
-
-  --color-info: #2a6a96;
-  --color-info-bg: #e5f2fb;
-  --color-info-text: #1e5073;
-  --color-info-border: #8cbbe0;
-
-  /* 边框与分割线 */
-  --color-border-ink: #4a4035;
-  --color-border-paper: #c2b6a1;
-  --color-border: #d4cab6;
-  --color-border-soft: #e7dfd0;
-  --color-divider: #e2dac9;
-
-  --card-border-width: 1px;
-  --card-border-color: var(--color-border-paper);
-  --card-border: 1px solid var(--color-border-paper);
-  --shell-border: 1px solid var(--color-border-paper);
-  --shell-blur: none;
-
-  /* 实体印刷轻投影（克制不压抑） */
-  --shadow-xs: 1px 1px 0 rgba(58, 50, 42, 0.12);
-  --shadow-sm: 2px 2px 0 rgba(58, 50, 42, 0.14);
-  --shadow-btn: 2px 2px 0 rgba(58, 50, 42, 0.18);
-  --shadow-card: 2px 2px 0 rgba(58, 50, 42, 0.14);
-  --shadow-card-hover: 3px 3px 0 rgba(58, 50, 42, 0.22);
-  --shadow-dropdown: 3px 3px 0 rgba(58, 50, 42, 0.2);
-  --shadow-modal: 4px 4px 0 rgba(58, 50, 42, 0.24);
-
-  /* 克制几何圆角 */
-  --radius-xs: 2px;
-  --radius-sm: 2px;
-  --radius-control: 4px;
-  --radius-card: 6px;
-  --radius-modal: 6px;
-  --radius-pill: 999px;
-
-  /* 布局与排版 */
-  --layout-max: 1380px;
-  --header-height: 60px;
-  --font-sans:
-    "PingFang SC",
-    "Hiragino Sans GB",
-    "Microsoft YaHei",
-    "Noto Sans SC",
-    "Segoe UI",
-    system-ui,
-    -apple-system,
-    sans-serif;
-  --font-mono:
-    ui-monospace,
-    "Cascadia Code",
-    "JetBrains Mono",
-    Menlo,
-    Consolas,
-    monospace;
-
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.85rem;
-  --font-size-base: 0.9375rem;
-  --font-size-lg: 1.0625rem;
-  --font-size-xl: 1.375rem;
-  --font-size-2xl: 1.625rem;
-
-  --transition-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
-  --transition-base: 180ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-:root[data-style='modern'] {
-  /* ==================== 现代扁平风格 ==================== */
-  --color-bg: #f7f6f2;
-  --color-shell: rgba(255, 255, 255, 0.9);
-  --color-footer: #f2f0ea;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f3f1ec;
-  --color-surface-elevated: #ffffff;
-  --color-surface-muted: #ece9e2;
-  --color-surface-hover: #f5f3ee;
-  --color-surface-active: #eae6de;
-  --color-grid-line: transparent;
-
-  --color-text: #1f1c19;
-  --color-text-secondary: #4f4840;
-  --color-text-muted: #766e64;
-  --color-text-on-primary: #ffffff;
-
-  --color-brand: #7a2887;
-  --color-brand-hover: #641e70;
-  --color-brand-active: #4f1659;
-  --color-brand-soft: #f6edf9;
-  --color-brand-soft-hover: #eddbf3;
-  --color-brand-border: #d7b6e0;
-  --color-brand-glow: rgba(122, 40, 135, 0.14);
-
-  --color-gold: #a6691c;
-  --color-gold-bg: #fbf4e6;
-  --color-gold-border: #ead2a4;
-
-  --color-success: #1f7a53;
-  --color-success-bg: #ebf7f1;
-  --color-success-text: #185c3e;
-  --color-success-border: #b8dfc9;
-
-  --color-warning: #b35e13;
-  --color-warning-bg: #fdf4e8;
-  --color-warning-text: #8c480c;
-  --color-warning-border: #eed0a4;
-
-  --color-danger: #bc362b;
-  --color-danger-bg: #fdf0ee;
-  --color-danger-text: #94261e;
-  --color-danger-border: #f0beb9;
-
-  --color-info: #2a628c;
-  --color-info-bg: #edf5fb;
-  --color-info-text: #1f4c6e;
-  --color-info-border: #bdd6ea;
-
-  --color-border-ink: #cbc2b4;
-  --color-border: #e5e0d7;
-  --color-border-soft: #efebe4;
-  --color-divider: #ede8e0;
-
-  --card-border-width: 1px;
-  --card-border-color: var(--color-border);
-  --card-border: 1px solid var(--color-border);
-  --shell-border: 1px solid var(--color-border);
-  --shell-blur: blur(12px);
-
-  --shadow-xs: 0 1px 2px rgba(28, 22, 16, 0.04);
-  --shadow-sm: 0 2px 6px rgba(28, 22, 16, 0.05), 0 1px 2px rgba(28, 22, 16, 0.03);
-  --shadow-btn: 0 1px 2px rgba(79, 22, 89, 0.2);
-  --shadow-card: 0 1px 3px rgba(28, 22, 16, 0.05), 0 1px 2px rgba(28, 22, 16, 0.03);
-  --shadow-card-hover: 0 8px 20px rgba(28, 22, 16, 0.07), 0 2px 6px rgba(28, 22, 16, 0.04);
-  --shadow-dropdown: 0 10px 28px rgba(28, 22, 16, 0.11), 0 2px 6px rgba(28, 22, 16, 0.05);
-  --shadow-modal: 0 20px 48px rgba(24, 18, 14, 0.16), 0 4px 12px rgba(24, 18, 14, 0.06);
-
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-modal: 14px;
-  --radius-pill: 999px;
-}
-
+/* 基础重置、排版与通用原子类（纯语义变量，无主题分支） */
 * {
   box-sizing: border-box;
   min-width: 0;
@@ -213,16 +21,8 @@ body {
   line-height: 1.6;
   color: var(--color-text);
   background-color: var(--color-bg);
-  background-image:
-    linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
-  background-size: 22px 22px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-}
-
-:root[data-style='modern'] body {
-  background-image: none;
 }
 
 ::selection {
@@ -272,25 +72,16 @@ a {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cfc6b6;
+  background: var(--color-scrollbar);
   border-radius: var(--radius-pill);
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b0a594;
+  background: var(--color-scrollbar-hover);
   border: 2px solid transparent;
   background-clip: padding-box;
-}
-
-:root[data-style='retro'] ::-webkit-scrollbar-track {
-  background: var(--color-shell);
-}
-
-:root[data-style='retro'] ::-webkit-scrollbar-thumb {
-  border-radius: 2px;
-  border-color: var(--color-shell);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -302,4 +93,195 @@ a {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* 无障碍与排版工具类 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mono,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.preserve-lines {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prose-text {
+  max-width: 72ch;
+  line-height: 1.75;
+  color: var(--color-text);
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.stack--lg {
+  gap: 20px;
+}
+
+.stack--sm {
+  gap: 10px;
+}
+
+.nav-links,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.link-title {
+  font-weight: 600;
+  color: var(--color-text);
+  transition: color var(--transition-fast);
+}
+
+.link-title:hover {
+  color: var(--color-brand);
+}
+
+.action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-brand);
+  transition: color var(--transition-fast);
+}
+
+.action-link:hover {
+  color: var(--color-brand-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-dot);
+  background: var(--color-success);
+  flex-shrink: 0;
+}
+
+.status-dot--warn {
+  background: var(--color-warning);
+}
+
+.status-dot--danger {
+  background: var(--color-danger);
+}
+
+.status-dot--muted {
+  background: var(--color-text-muted);
+}
+
+/* 统一语义徽章：干净浅底 + 语义色点 */
+.cb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.cb-badge__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-dot);
+  background: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.cb-badge--brand .cb-badge__dot {
+  background: var(--color-brand);
+}
+
+.cb-badge--brand {
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-border);
+}
+
+.cb-badge--success .cb-badge__dot {
+  background: var(--color-success);
+}
+
+.cb-badge--success {
+  color: var(--color-success-text);
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+}
+
+.cb-badge--info .cb-badge__dot {
+  background: var(--color-info);
+}
+
+.cb-badge--info {
+  color: var(--color-info-text);
+  background: var(--color-info-bg);
+  border-color: var(--color-info-border);
+}
+
+.cb-badge--warning .cb-badge__dot {
+  background: var(--color-warning);
+}
+
+.cb-badge--warning {
+  color: var(--color-warning-text);
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+}
+
+.cb-badge--danger .cb-badge__dot {
+  background: var(--color-danger);
+}
+
+.cb-badge--danger {
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+}
+
+.cb-badge--neutral {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border);
 }
