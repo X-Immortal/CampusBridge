@@ -1,17 +1,42 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.community.mapper.PostMapper">
+  <resultMap id="postView" type="com.campusbridge.core.community.dto.view.PostView">
+    <constructor>
+      <idArg name="id" column="id" javaType="java.lang.Long"/>
+      <arg name="authorId" column="author_id" javaType="java.lang.Long"/>
+      <arg name="authorName" column="author_name" javaType="java.lang.String"/>
+      <arg name="tags" column="tags" javaType="java.util.List"
+           typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+      <arg name="title" column="title" javaType="java.lang.String"/>
+      <arg name="content" column="content" javaType="java.lang.String"/>
+      <arg name="status" column="status" javaType="com.campusbridge.core.community.enums.PostStatus"/>
+      <arg name="replyCount" column="reply_count" javaType="java.lang.Integer"/>
+      <arg name="likeCount" column="like_count" javaType="java.lang.Integer"/>
+      <arg name="markCount" column="mark_count" javaType="java.lang.Integer"/>
+      <arg name="acceptedReplyId" column="accepted_reply_id" javaType="java.lang.Long"/>
+      <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
+      <arg name="updatedAt" column="updated_at" javaType="java.time.LocalDateTime"/>
+    </constructor>
+  </resultMap>
+
   <sql id="viewColumns">
-    p.id, p.author_id, up.nickname AS author_name, p.category, p.title, p.content, p.status,
+    p.id, p.author_id, up.nickname AS author_name,
+    (SELECT JSON_ARRAYAGG(pt.tag) FROM post_tags pt WHERE pt.post_id = p.id) AS tags,
+    p.title, p.content, p.status,
     p.reply_count, p.like_count, p.mark_count, p.accepted_reply_id, p.created_at, p.updated_at
   </sql>
 
 
+  <sql id="tagFilter">
+    <if test="tag != null">
+      AND EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id = p.id AND pt.tag = #{tag})
+    </if>
+  </sql>
+
   <sql id="postFilters">
     AND p.status IN ('PUBLISHED', 'CLOSED')
-    <if test="category != null">
-      AND p.category = #{category}
-    </if>
+    <include refid="tagFilter"/>
     <if test="status != null">
       AND p.status = #{status}
     </if>
@@ -30,14 +55,14 @@
     )
   </sql>
 
-  <select id="selectDetailById" resultType="com.campusbridge.core.community.dto.view.PostView">
+  <select id="selectDetailById" resultMap="postView">
     SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     WHERE p.id = #{id}
   </select>
 
-  <select id="selectWithFilters" resultType="com.campusbridge.core.community.dto.view.PostView">
+  <select id="selectWithFilters" resultMap="postView">
     SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
@@ -47,7 +72,7 @@
     ORDER BY p.created_at DESC, p.id DESC
   </select>
 
-  <select id="selectRepliedByUser" resultType="com.campusbridge.core.community.dto.view.PostView">
+  <select id="selectRepliedByUser" resultMap="postView">
     SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
@@ -64,7 +89,7 @@
     ) DESC, p.id DESC
   </select>
 
-  <select id="selectHotPosts" resultType="com.campusbridge.core.community.dto.view.PostView">
+  <select id="selectHotPosts" resultMap="postView">
     SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
@@ -75,18 +100,18 @@
     LIMIT #{size}
   </select>
 
-  <select id="selectPublishedByIds" resultType="com.campusbridge.core.community.dto.view.PostView">
+  <select id="selectMarkedByUser" resultMap="postView">
     SELECT <include refid="viewColumns"/>
-    FROM posts p
+    FROM post_interactions pi
+    JOIN posts p ON p.id = pi.target_id
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
-    WHERE p.status IN ('PUBLISHED', 'CLOSED') AND p.id IN
-    <foreach collection="ids" item="id" open="(" separator="," close=")">
-      #{id}
-    </foreach>
+    WHERE pi.user_id = #{userId} AND pi.target_type = 'POST' AND pi.type = 'MARK'
+      AND p.status IN ('PUBLISHED', 'CLOSED')
+    <include refid="tagFilter"/>
     ORDER BY p.created_at DESC
   </select>
 
-  <select id="selectRecentPublishedPosts" resultType="com.campusbridge.core.community.dto.view.PostView">
+  <select id="selectRecentPublishedPosts" resultMap="postView">
     SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id

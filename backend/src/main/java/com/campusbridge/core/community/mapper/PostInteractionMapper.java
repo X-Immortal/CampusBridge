@@ -4,7 +4,6 @@ import com.campusbridge.core.community.enums.InteractionTargetType;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.campusbridge.core.community.entity.PostInteraction;
-import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostInteractionType;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -34,18 +33,7 @@ public interface PostInteractionMapper extends BaseMapper<PostInteraction> {
                 .eq(PostInteraction::getTargetId, targetId).eq(PostInteraction::getType, type));
     }
 
-    default List<Long> selectTargetIdsByUserAndType(
-            Long userId,
-            InteractionTargetType targetType,
-            PostInteractionType type) {
-        return selectList(Wrappers.<PostInteraction>lambdaQuery()
-                .select(PostInteraction::getTargetId)
-                .eq(PostInteraction::getUserId, userId).eq(PostInteraction::getTargetType, targetType)
-                .eq(PostInteraction::getType, type).orderByDesc(PostInteraction::getCreatedAt))
-                .stream().map(PostInteraction::getTargetId).toList();
-    }
-
-    List<PostCategory> selectPreferredPostCategories(
+    List<String> selectPreferredPostTags(
             @Param("userId") Long userId,
             @Param("limit") int limit);
 }

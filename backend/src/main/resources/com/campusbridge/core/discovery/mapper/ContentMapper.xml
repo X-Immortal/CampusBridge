@@ -1,9 +1,32 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.discovery.mapper.ContentMapper">
+  <resultMap id="contentItem" type="com.campusbridge.core.discovery.dto.view.ContentItemView">
+    <constructor>
+      <arg name="itemType" column="item_type" javaType="com.campusbridge.core.common.enums.ContentItemType"/>
+      <arg name="sourceId" column="source_id" javaType="java.lang.Long"/>
+      <arg name="title" column="title" javaType="java.lang.String"/>
+      <arg name="summary" column="summary" javaType="java.lang.String"/>
+      <arg name="authorId" column="author_id" javaType="java.lang.Long"/>
+      <arg name="authorName" column="author_name" javaType="java.lang.String"/>
+      <arg name="category" column="category" javaType="java.lang.String"/>
+      <arg name="tags" column="tags" javaType="java.util.List"
+           typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+      <arg name="status" column="status" javaType="java.lang.String"/>
+      <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
+      <arg name="sortTime" column="sort_time" javaType="java.time.LocalDateTime"/>
+      <arg name="rewardType" column="reward_type" javaType="com.campusbridge.core.task.enums.RewardType"/>
+      <arg name="rewardAmount" column="reward_amount" javaType="java.lang.Integer"/>
+      <arg name="rewardDescription" column="reward_description" javaType="java.lang.String"/>
+    </constructor>
+  </resultMap>
+
 
   <sql id="postFilters">
     p.status = 'PUBLISHED'
+    <if test="tag != null">
+      AND EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id = p.id AND pt.tag = #{tag})
+    </if>
     <if test="keyword != null">
       AND (p.title LIKE CONCAT('%', #{keyword}, '%') OR p.content LIKE CONCAT('%', #{keyword}, '%'))
     </if>
@@ -21,7 +44,7 @@
       SELECT 'POST' AS item_type, p.id AS source_id, p.title,
         CASE WHEN CHAR_LENGTH(p.content) &gt; 120 THEN CONCAT(LEFT(p.content, 120), '...')
           ELSE p.content END AS summary,
-        p.author_id, p.category AS category, p.status AS status,
+        p.author_id, NULL AS category, p.status AS status,
         p.created_at,
         <choose>
           <when test="orderByDeadline">NULL AS sort_time,</when>
@@ -47,8 +70,16 @@
     </if>
   </sql>
 
-  <select id="selectPage" resultType="com.campusbridge.core.discovery.dto.view.ContentItemView">
+  <select id="selectPage" resultMap="contentItem">
     SELECT item_type, source_id, title, summary, author_id, profile.nickname AS author_name, category,
+      <choose>
+        <when test="includePosts">
+          CASE WHEN item_type = 'POST' THEN
+            (SELECT JSON_ARRAYAGG(pt.tag) FROM post_tags pt WHERE pt.post_id = content.source_id)
+          END AS tags,
+        </when>
+        <otherwise>NULL AS tags,</otherwise>
+      </choose>
       status, content.created_at, sort_time, reward_type, reward_amount, reward_description
     FROM (<include refid="contentRows"/>) content
     LEFT JOIN user_profiles profile ON profile.user_id = content.author_id

@@ -69,7 +69,7 @@ public class TaskReportHandler implements ReportTargetHandler {
         if (previous == TaskStatus.PENDING_REVIEW) {
             events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, targetId, task.getRequesterId()));
         }
-        if (task.getRewardType() == RewardType.POINTS) {
+        if (task.getRewardType() == RewardType.ONLINE) {
             escrow.refund(targetId);
         }
     }

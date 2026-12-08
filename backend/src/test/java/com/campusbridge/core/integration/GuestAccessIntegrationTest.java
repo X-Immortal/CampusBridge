@@ -76,7 +76,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     private TaskView publicTask() {
         return new TaskView(TASK_ID, REQUESTER_ID, 999L, null, null, "已选帮助者", null, null,
-                "帮取快递", "从快递点取一个包裹", "仙林校区", "南门", null, null, RewardType.POINTS, null, 10, null,
+                "帮取快递", "从快递点取一个包裹", "仙林校区", "南门", null, null, RewardType.ONLINE, null, 10, null,
                 true, null, TaskStatus.OPEN, null, LocalDateTime.now());
     }
 

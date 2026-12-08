@@ -83,7 +83,7 @@ class TaskDiscoveryControllerTest {
                         .param("keyword", "parcel")
                         .param("category", "ERRAND")
                         .param("campus", "Test Campus")
-                        .param("rewardType", "POINTS")
+                        .param("rewardType", "ONLINE")
                         .param("requiresProof", "true")
                         .param("sortBy", "DEADLINE_ASC")
                         .param("page", "2")
@@ -96,7 +96,7 @@ class TaskDiscoveryControllerTest {
         assertThat(query.getValue()).extracting(TaskQuery::getKeyword, TaskQuery::getCategory, TaskQuery::getCampus,
                 TaskQuery::getRewardType, TaskQuery::getRequiresProof, TaskQuery::getSortBy, TaskQuery::getPage,
                 TaskQuery::getSize)
-                .containsExactly("parcel", TaskCategory.ERRAND, "Test Campus", RewardType.POINTS, true,
+                .containsExactly("parcel", TaskCategory.ERRAND, "Test Campus", RewardType.ONLINE, true,
                         TaskSort.DEADLINE_ASC, 2, 5);
     }
 

@@ -113,7 +113,7 @@ public class TaskServiceImpl implements TaskService {
         TaskWorkflow.require(previous.isCancellable());
         task.setStatus(TaskStatus.CANCELLED);
         workflow.save(task, previous);
-        if (task.getRewardType() == RewardType.POINTS) {
+        if (task.getRewardType() == RewardType.ONLINE) {
             escrow.refund(taskId);
         }
         if (previous == TaskStatus.PENDING_REVIEW) {
@@ -135,12 +135,12 @@ public class TaskServiceImpl implements TaskService {
         boolean review = checked.verdict() == ContentChecker.Verdict.REVIEW;
         task.setStatus(review ? TaskStatus.PENDING_REVIEW : TaskStatus.OPEN);
         TaskWorkflow.require(tasks.insert(task) == 1);
-        if (task.getRewardType() == RewardType.POINTS) {
+        if (task.getRewardType() == RewardType.ONLINE) {
             escrow.freeze(task.getId(), task.getRequesterId(), task.getRewardAmount());
         }
         if (review) {
             events.publishEvent(new ContentReviewRequested(ContentTarget.TASK, task.getId(), task.getRequesterId(),
-                    text, List.of(), checked.reason()));
+                    new LinkedHashMap<>(text), List.of(), checked.reason()));
         }
         return TaskView.from(task);
     }
@@ -162,11 +162,11 @@ public class TaskServiceImpl implements TaskService {
 
     private void validateReward(Task task) {
         Integer amount = task.getRewardAmount();
-        if (task.getRewardType() == RewardType.POINTS && (amount == null || amount <= 0)) {
-            throw new FieldValidationException("rewardAmount", "积分任务须填写正整数托管积分");
+        if (task.getRewardType() == RewardType.ONLINE && (amount == null || amount <= 0)) {
+            throw new FieldValidationException("rewardAmount", "线上支付任务须填写正整数金额（元）");
         }
-        if (task.getRewardType() != RewardType.POINTS && amount != null) {
-            throw new FieldValidationException("rewardAmount", "仅积分任务可填写托管积分");
+        if (task.getRewardType() != RewardType.ONLINE && amount != null) {
+            throw new FieldValidationException("rewardAmount", "仅线上支付任务可填写报酬金额");
         }
         if (task.getRewardType() == RewardType.OFFLINE && !nonblank(task.getRewardDescription())) {
             throw new FieldValidationException("rewardDescription", "线下报酬须填写说明");

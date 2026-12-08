@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.community.entity.Post;
-import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostInteractionType;
 import com.campusbridge.core.community.enums.PostStatus;
 import org.apache.ibatis.annotations.Mapper;
@@ -35,14 +34,14 @@ public interface PostMapper extends BaseMapper<Post> {
 
     Page<PostView> selectWithFilters(
             Page<PostView> page,
-            @Param("category") PostCategory category,
+            @Param("tag") String tag,
             @Param("status") PostStatus status,
             @Param("keyword") String keyword);
 
     Page<PostView> selectRepliedByUser(
             Page<PostView> page,
             @Param("userId") Long userId,
-            @Param("category") PostCategory category,
+            @Param("tag") String tag,
             @Param("status") PostStatus status,
             @Param("keyword") String keyword);
 
@@ -84,7 +83,7 @@ public interface PostMapper extends BaseMapper<Post> {
 
     List<PostView> selectHotPosts(@Param("size") Integer size);
 
-    List<PostView> selectPublishedByIds(@Param("ids") List<Long> ids);
+    List<PostView> selectMarkedByUser(@Param("userId") Long userId, @Param("tag") String tag);
 
     List<PostView> selectRecentPublishedPosts(@Param("limit") int limit);
 }

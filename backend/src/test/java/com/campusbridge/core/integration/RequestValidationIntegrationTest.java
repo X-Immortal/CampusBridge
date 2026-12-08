@@ -139,13 +139,25 @@ class RequestValidationIntegrationTest {
                         "{\"email\":\"student@example.test\",\"password\":\"Password123\"}"),
                 Arguments.of("/api/v1/auth/login", ""),
                 Arguments.of("/api/v1/auth/login", "{\"email\":\"student@example.test\",\"password\":\" \"}"),
-                Arguments.of("/api/v1/posts", "{\"category\":\"INQUIRY_HELP\",\"title\":\" \",\"content\":\"text\"}"),
+                Arguments.of("/api/v1/posts", "{\"title\":\" \",\"content\":\"text\"}"),
                 Arguments.of("/api/v1/tasks/1/applications", "{\"message\":\" \"}"),
                 Arguments.of("/api/v1/tasks/1/completion", "{}"),
                 Arguments.of("/api/v1/tasks/1/completion/reject", "{\"reason\":\" \"}"),
                 Arguments.of("/api/v1/tasks/1/reviews", "{\"rating\":0}"),
                 Arguments.of("/api/v1/tasks/1/reviews", "{\"rating\":6}")
         );
+    }
+
+    @Test
+    void postTagsRejectOverLimitAndRequireAListWhenEditing() throws Exception {
+        var body = json.createObjectNode().put("title", "标题").put("content", "正文");
+        body.putArray("tags").add("一").add("二").add("三").add("四").add("五").add("六");
+        mvc.perform(post("/api/v1/posts").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isBadRequest());
+        body.remove("tags");
+        mvc.perform(put("/api/v1/posts/1").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(posts);
     }
 
     @Test
@@ -194,7 +206,7 @@ class RequestValidationIntegrationTest {
     @Test
     void completePostUpdateReachesService() throws Exception {
         mvc.perform(put("/api/v1/posts/1").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Updated title\",\"content\":\"Updated content\"}"))
+                        .content("{\"title\":\"Updated title\",\"content\":\"Updated content\",\"tags\":[]}"))
                 .andExpect(status().isOk());
         verify(posts).updatePost(eq(7L), eq(1L), any(UpdatePostRequest.class));
     }
@@ -320,7 +332,7 @@ class RequestValidationIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"rewardType\":\"POINTS\"}", "{\"rewardType\":\"FREE\",\"rewardAmount\":2}",
+    @ValueSource(strings = {"{\"rewardType\":\"ONLINE\"}", "{\"rewardType\":\"FREE\",\"rewardAmount\":2}",
             "{\"rewardType\":\"OFFLINE\",\"rewardDescription\":\" \"}",
             "{\"rewardType\":\"OFFLINE\",\"rewardAmount\":1}"})
     void draftsAcceptIncompleteRewardFields(String reward) throws Exception {

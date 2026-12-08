@@ -27,7 +27,7 @@ public record TaskView(
         LocalDateTime deadline,
         RewardType rewardType,
         String rewardDescription,
-        Integer rewardAmount,
+        @Schema(description = "线上支付报酬金额（元）") Integer rewardAmount,
         String completionStandard,
         Boolean requiresProof,
         String routeHint,

@@ -2,6 +2,8 @@ package com.campusbridge.core.community;
 
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.FieldValidationException;
 import com.campusbridge.core.community.dto.request.CreatePostRequest;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
 import com.campusbridge.core.community.dto.request.UpdatePostRequest;
@@ -9,10 +11,10 @@ import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.community.entity.PostInteraction;
 import com.campusbridge.core.community.entity.Reply;
-import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
+import com.campusbridge.core.community.mapper.PostTagMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
 import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
@@ -58,7 +60,7 @@ class PostIntegrityTest {
         files = mock(FileService.class);
         postFiles = mock(PostFileMapper.class);
         service = new PostServiceImpl(
-                posts, replies, interactions, files, postFiles, new ContentChecker(),
+                posts, mock(PostTagMapper.class), replies, interactions, files, postFiles, new ContentChecker(),
                 mock(ApplicationEventPublisher.class));
         replyService = new ReplyServiceImpl(replies, posts,
                 mock(ApplicationEventPublisher.class), new ContentChecker());
@@ -69,9 +71,27 @@ class PostIntegrityTest {
     @Test
     void editingCannotBypassPublishModeration() {
         when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
-        UpdatePostRequest request = new UpdatePostRequest("Updated title", "代考");
+        UpdatePostRequest request = new UpdatePostRequest("Updated title", "Details", List.of("代考"));
         assertThatThrownBy(() -> service.updatePost(1L, 10L, request)).isInstanceOf(BusinessException.class);
         verify(posts, never()).updateContent(any(), any());
+    }
+
+    @Test
+    void createRejectsContactTagsBeforeWritingPostOrImages() {
+        var request = new CreatePostRequest("Title", "Details", List.of("微 信"));
+        assertThatThrownBy(() -> service.createPost(1L, request)).isInstanceOfSatisfying(
+                BusinessException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CONTENT_BLOCKED));
+        verify(posts, never()).insert(any(Post.class));
+        verify(files, never()).save(anyLong(), any(), any());
+    }
+
+    @Test
+    void tagLengthIsCheckedAfterTrimming() {
+        var request = new CreatePostRequest("Title", "Details", List.of(" " + "字".repeat(21) + " "));
+        assertThatThrownBy(() -> service.createPost(1L, request)).isInstanceOfSatisfying(
+                FieldValidationException.class, error -> assertThat(error.getField()).isEqualTo("tags"));
+        verify(posts, never()).insert(any(Post.class));
     }
 
     @Test
@@ -84,21 +104,21 @@ class PostIntegrityTest {
 
     @Test
     void anonymousOrOtherUserCannotReadHiddenPost() {
-        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN)));
+        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN), List.of()));
         assertThatThrownBy(() -> service.detail(10L, null, false)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.detail(10L, 2L, false)).isInstanceOf(BusinessException.class);
     }
 
     @Test
     void ownerCanReadHiddenPost() {
-        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN)));
+        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN), List.of()));
         assertThat(service.detail(10L, 1L, false).post().id()).isEqualTo(10L);
         verify(replies, never()).selectByPostId(any(), anyLong());
     }
 
     @Test
     void deletedPostIsNotReadableEvenByAuthor() {
-        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.DELETED)));
+        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.DELETED), List.of()));
         assertThatThrownBy(() -> service.detail(10L, 1L, false)).isInstanceOf(BusinessException.class);
     }
 
@@ -126,7 +146,7 @@ class PostIntegrityTest {
         var second = new StoredFile();
         second.setId(3L);
         var fileIds = List.of(4L, 3L);
-        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.PUBLISHED)));
+        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.PUBLISHED), List.of()));
         when(postFiles.selectFileIds(10L)).thenReturn(fileIds);
         when(files.metadataByIds(fileIds)).thenReturn(Map.of(3L, second, 4L, first));
 
@@ -183,12 +203,11 @@ class PostIntegrityTest {
         post.setAuthorId(1L);
         post.setTitle("Question");
         post.setContent("Details");
-        post.setCategory(PostCategory.INQUIRY_HELP);
         post.setStatus(status);
         return post;
     }
 
     private CreatePostRequest request() {
-        return new CreatePostRequest(PostCategory.INQUIRY_HELP, "Question", "Details");
+        return new CreatePostRequest("Question", "Details", List.of());
     }
 }

@@ -7,7 +7,7 @@ import java.util.List;
 
 @Mapper
 public interface ContentMapper {
-    record Filters(boolean includePosts, boolean includeTasks, String keyword,
+    record Filters(boolean includePosts, boolean includeTasks, String keyword, String tag,
                    boolean orderByDeadline, long offset, int limit) {
     }
 

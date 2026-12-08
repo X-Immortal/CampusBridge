@@ -82,7 +82,7 @@ public class PostController {
     public ApiResponse<PagedResult<PostView>> listPosts(
             @Valid @ModelAttribute PostQuery query) {
         return ApiResponse.success(postService.listPosts(
-                query.getKeyword(), query.getCategory(), query.getStatus(), query.getPage(), query.getSize()));
+                query.getKeyword(), query.getTag(), query.getStatus(), query.getPage(), query.getSize()));
     }
 
     @GetMapping("/replied")
@@ -92,8 +92,14 @@ public class PostController {
             @Valid @ModelAttribute PostQuery query) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(postService.listPostsRepliedByUser(
-                currentUserId, query.getKeyword(), query.getCategory(), query.getStatus(),
+                currentUserId, query.getKeyword(), query.getTag(), query.getStatus(),
                 query.getPage(), query.getSize()));
+    }
+
+    @GetMapping("/tags/recommended")
+    @Operation(summary = "查询公开帖子的常用话题标签")
+    public ApiResponse<List<String>> recommendedTags() {
+        return ApiResponse.success(postService.recommendedTags());
     }
 
     @GetMapping("/{postId}")
@@ -106,7 +112,7 @@ public class PostController {
     }
 
     @PutMapping("/{postId}")
-    @Operation(summary = "编辑帖子标题和正文")
+    @Operation(summary = "编辑帖子标题、正文与话题标签")
     public ApiResponse<PostView> updatePost(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,

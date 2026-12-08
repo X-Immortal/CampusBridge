@@ -32,7 +32,8 @@ import org.springframework.security.web.csrf.CsrfToken;
 public class OpenApiConfig {
     private static final Set<String> PUBLIC_READS = Set.of(
             "/api/v1/tasks", "/api/v1/tasks/{taskId}", "/api/v1/posts", "/api/v1/posts/{postId}",
-            "/api/v1/posts/{postId}/replies", "/api/v1/posts/{postId}/images/{fileId}",
+            "/api/v1/posts/tags/recommended", "/api/v1/posts/{postId}/replies",
+            "/api/v1/posts/{postId}/images/{fileId}",
             "/api/v1/users/{userId}/profile", "/api/v1/users/{userId}/avatar", "/api/v1/users/{userId}/tasks",
             "/api/v1/users/{userId}/reviews", "/api/v1/users/{userId}/review-summary",
             "/api/v1/home/recommendations", "/api/v1/content");

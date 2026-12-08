@@ -77,7 +77,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/ai-demo", "/ai-demo/**", "/api/ontology", "/ws/chat",
                                 "/api/v1/home/recommendations", "/api/v1/content",
                                 "/api/v1/tasks", "/api/v1/tasks/{id:[0-9]+}",
-                                "/api/v1/posts", "/api/v1/posts/{id:[0-9]+}",
+                                "/api/v1/posts", "/api/v1/posts/{id:[0-9]+}", "/api/v1/posts/tags/recommended",
                                 "/api/v1/posts/{id:[0-9]+}/replies",
                                 "/api/v1/posts/{id:[0-9]+}/images/{fileId:[0-9]+}",
                                 "/api/v1/users/{id:[0-9]+}/profile", "/api/v1/users/{id:[0-9]+}/avatar",

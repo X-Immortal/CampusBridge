@@ -58,10 +58,11 @@ class ContentQueryIntegrationTest {
         baseTime = jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", LocalDateTime.class).withNano(0);
         jdbc.execute("""
                 CREATE TEMPORARY TABLE posts (
-                    id BIGINT PRIMARY KEY, author_id BIGINT, category VARCHAR(30),
+                    id BIGINT PRIMARY KEY, author_id BIGINT,
                     title VARCHAR(100), content TEXT, status VARCHAR(30),
                     created_at TIMESTAMP, updated_at TIMESTAMP)
                 """);
+        jdbc.execute("CREATE TEMPORARY TABLE post_tags(post_id BIGINT, tag VARCHAR(20))");
         jdbc.execute("""
                 CREATE TEMPORARY TABLE tasks (
                     id BIGINT PRIMARY KEY, requester_id BIGINT, category VARCHAR(30),
@@ -91,7 +92,7 @@ class ContentQueryIntegrationTest {
     @Test
     void totalAndDeepPagesIncludeMoreThanFiveHundredItemsPerType() throws Exception {
         try (PreparedStatement posts = connection.prepareStatement(
-                "INSERT INTO posts VALUES (?,1,'INQUIRY_HELP','Post','Body','PUBLISHED',?,?)");
+                "INSERT INTO posts VALUES (?,1,'Post','Body','PUBLISHED',?,?)");
              PreparedStatement tasks = connection.prepareStatement(
                      "INSERT INTO tasks VALUES (?,1,'ERRAND','Task','Body','OPEN',"
                              + "'North','Gate',NULL,'FREE',NULL,NULL,?,?,?)")) {
@@ -126,17 +127,19 @@ class ContentQueryIntegrationTest {
     void contentReturnsCategoryStatusAndRewardDataWithoutDisplayFormatting() {
         post(1, "PUBLISHED", baseTime);
         task(1, "OPEN", baseTime.plusSeconds(1), baseTime.plusDays(1));
-        jdbc.update("UPDATE tasks SET reward_type='POINTS', reward_amount=5, reward_description='Thank you'"
+        jdbc.update("UPDATE tasks SET reward_type='ONLINE', reward_amount=5, reward_description='Thank you'"
                 + " WHERE id=1");
         var task = query(Set.of(ContentItemType.TASK), null, 1, 20).items().get(0);
         assertThat(task.authorName()).isEqualTo("同学一");
         assertThat(task.category()).isEqualTo("ERRAND");
         assertThat(task.status()).isEqualTo("OPEN");
-        assertThat(task.rewardType()).isEqualTo(com.campusbridge.core.task.enums.RewardType.POINTS);
+        assertThat(task.rewardType()).isEqualTo(com.campusbridge.core.task.enums.RewardType.ONLINE);
         assertThat(task.rewardAmount()).isEqualTo(5);
         assertThat(task.rewardDescription()).isEqualTo("Thank you");
+        jdbc.update("INSERT INTO post_tags VALUES (1,'校园互助')");
         var post = query(Set.of(ContentItemType.POST), null, 1, 20).items().get(0);
-        assertThat(post.category()).isEqualTo("INQUIRY_HELP");
+        assertThat(post.category()).isNull();
+        assertThat(post.tags()).containsExactly("校园互助");
         assertThat(post.rewardType()).isNull();
         assertThat(post.rewardAmount()).isNull();
         assertThat(post.rewardDescription()).isNull();
@@ -212,7 +215,7 @@ class ContentQueryIntegrationTest {
     }
 
     private void post(long id, String status, LocalDateTime createdAt) {
-        jdbc.update("INSERT INTO posts VALUES (?,1,'INQUIRY_HELP','Post','Body',?,?,?)",
+        jdbc.update("INSERT INTO posts VALUES (?,1,'Post','Body',?,?,?)",
                 id, status, createdAt, createdAt);
     }
 

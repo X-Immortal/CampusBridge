@@ -14,5 +14,5 @@ public interface InteractionService {
     void cancelInteraction(Long userId, Long postId, PostInteractionType type);
 
     AcceptedReplyView acceptReply(Long userId, Long postId, Long replyId);
-    List<PostView> getMarkedPosts(Long userId);
+    List<PostView> getMarkedPosts(Long userId, String tag);
 }

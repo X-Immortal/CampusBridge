@@ -196,7 +196,7 @@ class ChatSocketIntegrationTest {
         var device = sessions.open(sender);
         String access = tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
         String title = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO posts(author_id,category,title,content,status) VALUES(?, 'INQUIRY_HELP', ?, ?, "
+        jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES(?, ?, ?, "
                 + "'PUBLISHED')", receiver, title, "示例正文");
         long post = jdbc.queryForObject("SELECT id FROM posts WHERE title=?", Long.class, title);
         var release = new CountDownLatch(1);

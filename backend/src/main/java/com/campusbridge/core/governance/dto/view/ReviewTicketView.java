@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 public record ReviewTicketView(Long id, ContentTarget targetType, Long targetId, Long authorId,
-                               Map<String, String> textSnapshot, List<Long> fileIds, String hitReason,
+                               Map<String, Object> textSnapshot, List<Long> fileIds, String hitReason,
                                TicketStatus status, Long handlerId, String decisionNote, LocalDateTime createdAt,
                                LocalDateTime handledAt) {
     public static ReviewTicketView from(ReviewTicket row) {

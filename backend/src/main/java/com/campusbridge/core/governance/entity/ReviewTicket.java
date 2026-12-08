@@ -20,7 +20,7 @@ public class ReviewTicket {
     private ContentTarget targetType;
     private Long targetId;
     private Long authorId;
-    @TableField(typeHandler = JacksonTypeHandler.class) private Map<String, String> textSnapshot;
+    @TableField(typeHandler = JacksonTypeHandler.class) private Map<String, Object> textSnapshot;
     @TableField(typeHandler = JacksonTypeHandler.class) private List<Long> fileIds;
     private String hitReason;
     private TicketStatus status;

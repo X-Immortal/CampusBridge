@@ -130,7 +130,7 @@ public class CompletionServiceImpl implements CompletionService {
         task.setStatus(reopen ? TaskStatus.OPEN : TaskStatus.CANCELLED);
         task.setCurrentFulfillmentId(null);
         workflow.save(task, TaskStatus.IN_PROGRESS);
-        if (!reopen && task.getRewardType() == RewardType.POINTS) {
+        if (!reopen && task.getRewardType() == RewardType.ONLINE) {
             escrow.refund(id);
         }
         if (now.isAfter(row.getAcceptedAt().plusMinutes(5))) {

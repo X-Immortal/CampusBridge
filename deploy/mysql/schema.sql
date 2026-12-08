@@ -116,7 +116,7 @@ CREATE TABLE `payment_orders` (
   `payer_id` BIGINT UNSIGNED NOT NULL COMMENT '出资方（发布者）用户ID',
   `payee_id` BIGINT UNSIGNED NULL COMMENT '收款方（接单者）用户ID，结算时确定',
   `channel` ENUM('POINT') NOT NULL DEFAULT 'POINT' COMMENT '支付渠道策略标识',
-  `amount` INT NOT NULL COMMENT '托管数额',
+  `amount` INT NOT NULL COMMENT '托管金额（元）',
   `status` ENUM('FROZEN','SETTLED','REFUNDED') NOT NULL DEFAULT 'FROZEN' COMMENT '托管状态',
   `settled_at` DATETIME NULL,
   `refunded_at` DATETIME NULL,
@@ -194,7 +194,6 @@ CREATE TABLE `credit_records` (
 CREATE TABLE `posts` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `author_id` BIGINT UNSIGNED NOT NULL,
-  `category` ENUM('INQUIRY_HELP','CAMPUS_SOCIAL','TEAM_FRIEND','SECOND_HAND') NOT NULL COMMENT '帖子分类',
   `title` VARCHAR(100) NOT NULL,
   `content` TEXT NOT NULL,
   `status` ENUM('PUBLISHED','PENDING_REVIEW','HIDDEN','CLOSED','DELETED','REJECTED') NOT NULL DEFAULT 'PUBLISHED',
@@ -206,11 +205,22 @@ CREATE TABLE `posts` (
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_posts_author` (`author_id`, `created_at`),
-  KEY `idx_posts_category_status_created` (`category`, `status`, `created_at`),
   KEY `idx_posts_status_created` (`status`, `created_at`),
   KEY `idx_posts_accepted_reply` (`accepted_reply_id`),
   CONSTRAINT `fk_posts_author` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='社区求助问答与信息交流帖子';
+
+CREATE TABLE `post_tags` (
+  `post_id` BIGINT UNSIGNED NOT NULL,
+  `tag` VARCHAR(20) COLLATE utf8mb4_0900_bin NOT NULL,
+  `slot` TINYINT NOT NULL,
+  PRIMARY KEY (`post_id`, `tag`),
+  CONSTRAINT `uk_post_tags_slot` UNIQUE (`post_id`, `slot`),
+  KEY `idx_post_tags_tag_post` (`tag`, `post_id`),
+  CONSTRAINT `fk_post_tags_post` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ck_post_tags_slot` CHECK (`slot` BETWEEN 0 AND 4),
+  CONSTRAINT `ck_post_tags_text` CHECK (CHAR_LENGTH(`tag`) BETWEEN 1 AND 20 AND `tag` = TRIM(`tag`))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子话题标签';
 
 CREATE TABLE `post_files` (
   `post_id` BIGINT UNSIGNED NOT NULL,
@@ -266,8 +276,8 @@ CREATE TABLE `task_drafts` (
   `location` VARCHAR(120) NULL,
   `delivery_location` VARCHAR(120) NULL COMMENT '送达地点（跑腿常用）',
   `deadline` DATETIME NULL COMMENT '招募截止时间',
-  `reward_type` ENUM('FREE','POINTS','OFFLINE') NULL COMMENT '报酬类型',
-  `reward_amount` INT NULL COMMENT 'POINTS 托管积分数量',
+  `reward_type` ENUM('FREE','ONLINE','OFFLINE') NULL COMMENT '报酬类型',
+  `reward_amount` INT NULL COMMENT '线上支付报酬金额（元）',
   `reward_description` VARCHAR(200) NULL COMMENT '报酬说明（OFFLINE 时必填）',
   `completion_standard` VARCHAR(500) NULL COMMENT '完成标准',
   `requires_proof` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否提示提交凭证图片',
@@ -276,6 +286,7 @@ CREATE TABLE `task_drafts` (
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_task_drafts_requester_updated` (`requester_id`, `updated_at`, `id`),
+  CONSTRAINT `ck_task_drafts_reward_amount` CHECK (`reward_amount` IS NULL OR `reward_amount` > 0),
   CONSTRAINT `fk_task_drafts_requester` FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务个人草稿箱';
 
@@ -290,8 +301,8 @@ CREATE TABLE `tasks` (
   `location` VARCHAR(120) NOT NULL,
   `delivery_location` VARCHAR(120) NULL COMMENT '送达地点（跑腿常用）',
   `deadline` DATETIME NOT NULL COMMENT '招募截止时间',
-  `reward_type` ENUM('FREE','POINTS','OFFLINE') NOT NULL COMMENT '报酬类型',
-  `reward_amount` INT NULL COMMENT 'POINTS 托管积分数量',
+  `reward_type` ENUM('FREE','ONLINE','OFFLINE') NOT NULL COMMENT '报酬类型',
+  `reward_amount` INT NULL COMMENT '线上支付报酬金额（元）',
   `reward_description` VARCHAR(200) NULL COMMENT '报酬说明（OFFLINE 时必填）',
   `completion_standard` VARCHAR(500) NOT NULL COMMENT '完成标准',
   `requires_proof` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否提示提交凭证图片',
@@ -306,6 +317,8 @@ CREATE TABLE `tasks` (
   KEY `idx_tasks_category_status_created` (`category`, `status`, `created_at`),
   KEY `idx_tasks_status_deadline` (`status`, `deadline`),
   KEY `idx_tasks_campus_status_created` (`campus`, `status`, `created_at`),
+  CONSTRAINT `ck_tasks_reward_amount` CHECK ((`reward_type` = 'ONLINE' AND `reward_amount` IS NOT NULL AND `reward_amount` > 0)
+    OR (`reward_type` <> 'ONLINE' AND `reward_amount` IS NULL)),
   CONSTRAINT `fk_tasks_requester` FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='1 对 1 协作任务需求主表（发布后内容不可变）';
 

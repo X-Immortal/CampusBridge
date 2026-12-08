@@ -1815,6 +1815,13 @@ paths:
         required: false
         schema:
           type: string
+      - description: 按完整话题标签筛选，仅匹配帖子
+        in: query
+        name: tag
+        required: false
+        schema:
+          type: string
+          description: 按完整话题标签筛选，仅匹配帖子
       - in: query
         name: itemTypes
         required: false
@@ -2806,16 +2813,13 @@ paths:
         required: false
         schema:
           type: string
-      - in: query
-        name: category
+      - description: 按完整话题标签筛选
+        in: query
+        name: tag
         required: false
         schema:
           type: string
-          enum:
-          - INQUIRY_HELP
-          - SECOND_HAND
-          - TEAM_FRIEND
-          - CAMPUS_SOCIAL
+          description: 按完整话题标签筛选
       - in: query
         name: status
         required: false
@@ -2908,6 +2912,13 @@ paths:
   /api/v1/posts/marked:
     get:
       operationId: getMarkedPosts
+      parameters:
+      - description: 按完整话题标签筛选
+        in: query
+        name: tag
+        required: false
+        schema:
+          type: string
       responses:
         "200":
           content:
@@ -2935,16 +2946,13 @@ paths:
         required: false
         schema:
           type: string
-      - in: query
-        name: category
+      - description: 按完整话题标签筛选
+        in: query
+        name: tag
         required: false
         schema:
           type: string
-          enum:
-          - INQUIRY_HELP
-          - SECOND_HAND
-          - TEAM_FRIEND
-          - CAMPUS_SOCIAL
+          description: 按完整话题标签筛选
       - in: query
         name: status
         required: false
@@ -2995,6 +3003,19 @@ paths:
       security:
       - bearerAuth: []
       summary: 查询本人回复过的帖子
+      tags:
+      - 校园社区
+  /api/v1/posts/tags/recommended:
+    get:
+      operationId: recommendedTags
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListString"
+          description: OK
+      summary: 查询公开帖子的常用话题标签
       tags:
       - 校园社区
   /api/v1/posts/{postId}:
@@ -3073,7 +3094,7 @@ paths:
           description: 未认证或访问令牌无效
       security:
       - bearerAuth: []
-      summary: 编辑帖子标题和正文
+      summary: 编辑帖子标题、正文与话题标签
       tags:
       - 校园社区
   /api/v1/posts/{postId}/close:
@@ -3860,10 +3881,10 @@ paths:
         required: false
         schema:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
       - in: query
         name: requiresProof
@@ -4804,10 +4825,10 @@ paths:
         required: false
         schema:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
       - in: query
         name: requiresProof
@@ -5441,6 +5462,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReviewView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseListString:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          type: array
+          items:
+            type: string
         message:
           type: string
         meta:
@@ -6172,10 +6207,10 @@ components:
           type: string
         rewardType:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
         status:
           type: string
@@ -6276,6 +6311,7 @@ components:
           type: string
         category:
           type: string
+          description: 任务品类，仅任务条目返回
         createdAt:
           type: string
           format: date-time
@@ -6287,14 +6323,15 @@ components:
         rewardAmount:
           type: integer
           format: int32
+          description: 线上支付报酬金额（元）
         rewardDescription:
           type: string
         rewardType:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
         sortTime:
           type: string
@@ -6306,8 +6343,14 @@ components:
           type: string
         summary:
           type: string
+        tags:
+          type: array
+          items:
+            type: string
         title:
           type: string
+      required:
+      - tags
     ConversationView:
       type: object
       properties:
@@ -6369,23 +6412,24 @@ components:
       type: object
       description: 帖子发布字段
       properties:
-        category:
-          type: string
-          enum:
-          - INQUIRY_HELP
-          - SECOND_HAND
-          - TEAM_FRIEND
-          - CAMPUS_SOCIAL
         content:
           type: string
           maxLength: 5000
           minLength: 0
+        tags:
+          type: array
+          description: 话题标签，去除首尾空白并去重
+          items:
+            type: string
+            maxLength: 20
+            minLength: 1
+          maxItems: 5
+          minItems: 0
         title:
           type: string
           maxLength: 100
           minLength: 0
       required:
-      - category
       - content
       - title
     CreateReplyRequest:
@@ -6505,7 +6549,7 @@ components:
           - integer
           - "null"
           format: int32
-          description: 积分任务正式提交时须填正整数
+          description: 线上支付任务正式提交时须填正整数金额（元）
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
@@ -6517,10 +6561,10 @@ components:
           minLength: 0
         rewardType:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
         routeHint:
           type: string
@@ -6912,13 +6956,6 @@ components:
           format: int64
         authorName:
           type: string
-        category:
-          type: string
-          enum:
-          - INQUIRY_HELP
-          - SECOND_HAND
-          - TEAM_FRIEND
-          - CAMPUS_SOCIAL
         content:
           type: string
         createdAt:
@@ -6933,8 +6970,14 @@ components:
         replyCount:
           type: integer
           format: int32
+        tags:
+          type: array
+          items:
+            type: string
         title:
           type: string
+      required:
+      - tags
     HomeRecommendationsView:
       type: object
       properties:
@@ -6988,10 +7031,10 @@ components:
           type: string
         rewardType:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
         title:
           type: string
@@ -7650,7 +7693,7 @@ components:
           format: int64
     PostView:
       type: object
-      description: 帖子列表条目
+      description: 帖子视图
       properties:
         acceptedReplyId:
           type: integer
@@ -7660,13 +7703,6 @@ components:
           format: int64
         authorName:
           type: string
-        category:
-          type: string
-          enum:
-          - INQUIRY_HELP
-          - SECOND_HAND
-          - TEAM_FRIEND
-          - CAMPUS_SOCIAL
         content:
           type: string
         createdAt:
@@ -7694,11 +7730,17 @@ components:
           - CLOSED
           - DELETED
           - REJECTED
+        tags:
+          type: array
+          items:
+            type: string
         title:
           type: string
         updatedAt:
           type: string
           format: date-time
+      required:
+      - tags
     PublicReputation:
       type: object
       properties:
@@ -7772,10 +7814,10 @@ components:
           format: int64
         rewardType:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
         status:
           type: string
@@ -8126,8 +8168,7 @@ components:
           - TASK
         textSnapshot:
           type: object
-          additionalProperties:
-            type: string
+          additionalProperties: {}
     ReviewView:
       type: object
       description: 单次履约评价
@@ -8207,7 +8248,7 @@ components:
           - integer
           - "null"
           format: int32
-          description: 积分任务正式提交时须填正整数
+          description: 线上支付任务正式提交时须填正整数金额（元）
           exclusiveMinimum: 0
           minimum: 1
         rewardDescription:
@@ -8219,10 +8260,10 @@ components:
           minLength: 0
         rewardType:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
         routeHint:
           type: string
@@ -8418,14 +8459,15 @@ components:
         rewardAmount:
           type: integer
           format: int32
+          description: 线上支付报酬金额（元）
         rewardDescription:
           type: string
         rewardType:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
         routeHint:
           type: string
@@ -8536,14 +8578,15 @@ components:
         rewardAmount:
           type: integer
           format: int32
+          description: 线上支付报酬金额（元）
         rewardDescription:
           type: string
         rewardType:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
         routeHint:
           type: string
@@ -8626,14 +8669,15 @@ components:
         rewardAmount:
           type: integer
           format: int32
+          description: 线上支付报酬金额（元）
         rewardDescription:
           type: string
         rewardType:
           type: string
-          description: 任务报酬方式
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
           enum:
           - FREE
-          - POINTS
+          - ONLINE
           - OFFLINE
         routeHint:
           type: string
@@ -8667,12 +8711,22 @@ components:
           type: string
           maxLength: 5000
           minLength: 0
+        tags:
+          type: array
+          description: 话题标签，去除首尾空白并去重
+          items:
+            type: string
+            maxLength: 20
+            minLength: 1
+          maxItems: 5
+          minItems: 0
         title:
           type: string
           maxLength: 100
           minLength: 0
       required:
       - content
+      - tags
       - title
     UpdateUserProfileRequest:
       type: object

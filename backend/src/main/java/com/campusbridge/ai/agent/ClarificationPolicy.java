@@ -43,11 +43,11 @@ public class ClarificationPolicy {
         if (!draft.has(DraftField.REWARD_TYPE)) {
             questions.add(new ClarificationQuestion(
                     DraftField.REWARD_TYPE.key(),
-                    "打算怎么答谢？现金 / 积分 / 请喝一杯东西 / 免费，选一个。",
+                    "打算怎么答谢？线上支付 / 线下协商 / 免费，选一个。",
                     "没有报酬形态，比较卡无法算出代价，任务也容易被当成白使唤", 2, true));
         } else {
             String rewardType = draft.text(DraftField.REWARD_TYPE);
-            if ("POINTS".equalsIgnoreCase(rewardType)
+            if ("ONLINE".equalsIgnoreCase(rewardType)
                     && draft.integer(DraftField.REWARD_AMOUNT) == null) {
                 questions.add(new ClarificationQuestion(
                         DraftField.REWARD_AMOUNT.key(),

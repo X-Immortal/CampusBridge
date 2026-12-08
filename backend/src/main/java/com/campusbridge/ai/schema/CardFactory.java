@@ -182,7 +182,7 @@ public class CardFactory {
                     : String.valueOf(value);
             case REWARD_TYPE -> switch (String.valueOf(value).toUpperCase()) {
                 case "OFFLINE" -> "线下答谢";
-                case "POINTS" -> "积分";
+                case "ONLINE" -> "线上支付";
                 case "FREE" -> "免费";
                 default -> String.valueOf(value);
             };

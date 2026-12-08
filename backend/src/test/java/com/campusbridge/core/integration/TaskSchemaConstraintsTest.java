@@ -41,10 +41,16 @@ class TaskSchemaConstraintsTest {
                 .isInstanceOf(DataAccessException.class);
         jdbc.update("""
                 INSERT INTO tasks(requester_id,category,matching_mode,title,description,campus,location,deadline,
-                    reward_type,completion_standard)
-                VALUES(?,'ERRAND','DIRECT_ACCEPT','Fixture','Fixture','Campus','Gate',NOW(),'POINTS','Deliver')
+                    reward_type,reward_amount,completion_standard)
+                VALUES(?,'ERRAND','DIRECT_ACCEPT','Fixture','Fixture','Campus','Gate',NOW(),'ONLINE',10,'Deliver')
                 """, user);
         long task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, user);
+        assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET reward_amount=NULL WHERE id=?", task))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET reward_amount=0 WHERE id=?", task))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET reward_type='FREE' WHERE id=?", task))
+                .isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET status='DRAFT' WHERE id=?", task))
                 .isInstanceOf(DataAccessException.class);
         assertThat(jdbc.queryForObject("SELECT open_timeout_reminded_at FROM tasks WHERE id=?", String.class, task))

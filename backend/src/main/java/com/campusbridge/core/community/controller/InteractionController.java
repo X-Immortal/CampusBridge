@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -70,8 +71,9 @@ public class InteractionController {
     @GetMapping("/marked")
     @Operation(summary = "查询本人收藏的帖子")
     public ApiResponse<List<PostView>> getMarkedPosts(
-            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @Parameter(description = "按完整话题标签筛选") @RequestParam(required = false) String tag) {
         Long currentUserId = principal.getUserId();
-        return ApiResponse.success(interactionService.getMarkedPosts(currentUserId));
+        return ApiResponse.success(interactionService.getMarkedPosts(currentUserId, tag));
     }
 }

@@ -7,7 +7,6 @@ import com.campusbridge.core.community.dto.view.MyReplyPostView;
 import com.campusbridge.core.community.dto.view.PostDetailView;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.community.dto.view.ReplyView;
-import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostStatus;
 
 import com.campusbridge.core.file.dto.view.FileContent;
@@ -22,16 +21,18 @@ public interface PostService {
     FileContent readImage(Long postId, Long fileId, Long currentUserId);
 
     PagedResult<PostView> listPosts(
-            String keyword, PostCategory category, PostStatus status, int page, int size);
+            String keyword, String tag, PostStatus status, int page, int size);
 
     PagedResult<MyReplyPostView> listPostsRepliedByUser(
-            Long userId, String keyword, PostCategory category, PostStatus status, int page, int size);
+            Long userId, String keyword, String tag, PostStatus status, int page, int size);
 
     List<PostView> hotPosts(int limit);
 
     List<PostView> recentPublishedPosts(int limit);
 
-    List<PostCategory> preferredCategories(long userId, int limit);
+    List<String> preferredTags(long userId, int limit);
+
+    List<String> recommendedTags();
 
     PostDetailView detail(long postId, Long viewer, boolean archive);
 

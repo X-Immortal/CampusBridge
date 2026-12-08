@@ -2,15 +2,16 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.community.mapper.PostInteractionMapper">
 
-  <select id="selectPreferredPostCategories" resultType="com.campusbridge.core.community.enums.PostCategory">
-    SELECT p.category
+  <select id="selectPreferredPostTags" resultType="string">
+    SELECT pt.tag
     FROM post_interactions pi
     JOIN posts p ON p.id = pi.target_id
+    JOIN post_tags pt ON pt.post_id = p.id
     WHERE pi.user_id = #{userId}
       AND pi.target_type = 'POST'
-      AND p.category IS NOT NULL
-    GROUP BY p.category
-    ORDER BY COUNT(*) DESC
+      AND p.status IN ('PUBLISHED', 'CLOSED')
+    GROUP BY pt.tag
+    ORDER BY COUNT(*) DESC, pt.tag
     LIMIT #{limit}
   </select>
 

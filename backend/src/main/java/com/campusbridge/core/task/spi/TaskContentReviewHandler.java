@@ -38,7 +38,7 @@ public class TaskContentReviewHandler implements ContentReviewHandler {
         TaskWorkflow.require(task.getStatus() == TaskStatus.PENDING_REVIEW);
         task.setStatus(next);
         workflow.save(task, TaskStatus.PENDING_REVIEW);
-        if (next == TaskStatus.REJECTED && task.getRewardType() == RewardType.POINTS) {
+        if (next == TaskStatus.REJECTED && task.getRewardType() == RewardType.ONLINE) {
             escrow.refund(id);
         }
     }

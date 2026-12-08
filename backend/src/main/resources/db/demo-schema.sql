@@ -170,7 +170,6 @@ CREATE TABLE IF NOT EXISTS credit_records (
 CREATE TABLE IF NOT EXISTS posts (
   id BIGINT NOT NULL AUTO_INCREMENT,
   author_id BIGINT NOT NULL,
-  category VARCHAR(64) NOT NULL,
   title VARCHAR(100) NOT NULL,
   content TEXT NOT NULL,
   status VARCHAR(64) NOT NULL DEFAULT 'PUBLISHED',
@@ -183,6 +182,18 @@ CREATE TABLE IF NOT EXISTS posts (
   PRIMARY KEY (id),
   CONSTRAINT fk_posts_author FOREIGN KEY (author_id) REFERENCES users (id)
 );
+
+CREATE TABLE IF NOT EXISTS post_tags (
+  post_id BIGINT NOT NULL,
+  tag VARCHAR(20) NOT NULL,
+  slot TINYINT NOT NULL,
+  PRIMARY KEY (post_id, tag),
+  CONSTRAINT uk_post_tags_slot UNIQUE (post_id, slot),
+  CONSTRAINT fk_post_tags_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+  CONSTRAINT ck_post_tags_slot CHECK (slot BETWEEN 0 AND 4),
+  CONSTRAINT ck_post_tags_text CHECK (CHAR_LENGTH(tag) BETWEEN 1 AND 20 AND tag = TRIM(tag))
+);
+CREATE INDEX IF NOT EXISTS idx_post_tags_tag_post ON post_tags (tag, post_id);
 
 CREATE TABLE IF NOT EXISTS post_files (
   post_id BIGINT NOT NULL,
@@ -232,7 +243,7 @@ CREATE TABLE IF NOT EXISTS task_drafts (
   location VARCHAR(120) NULL,
   delivery_location VARCHAR(120) NULL,
   deadline DATETIME NULL,
-  reward_type ENUM('FREE','POINTS','OFFLINE') NULL,
+  reward_type ENUM('FREE','ONLINE','OFFLINE') NULL,
   reward_amount INT NULL,
   reward_description VARCHAR(200) NULL,
   completion_standard VARCHAR(500) NULL,
@@ -241,6 +252,7 @@ CREATE TABLE IF NOT EXISTS task_drafts (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  CONSTRAINT ck_task_drafts_reward_amount CHECK (reward_amount IS NULL OR reward_amount > 0),
   CONSTRAINT fk_task_drafts_requester FOREIGN KEY (requester_id) REFERENCES users (id)
 );
 CREATE INDEX IF NOT EXISTS idx_task_drafts_requester_updated ON task_drafts (requester_id, updated_at, id);
@@ -256,7 +268,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   location VARCHAR(120) NOT NULL,
   delivery_location VARCHAR(120) NULL,
   deadline DATETIME NOT NULL,
-  reward_type ENUM('FREE','POINTS','OFFLINE') NOT NULL,
+  reward_type ENUM('FREE','ONLINE','OFFLINE') NOT NULL,
   reward_amount INT NULL,
   reward_description VARCHAR(200) NULL,
   completion_standard VARCHAR(500) NOT NULL,
@@ -269,6 +281,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  CONSTRAINT ck_tasks_reward_amount CHECK ((reward_type = 'ONLINE' AND reward_amount IS NOT NULL AND reward_amount > 0)
+    OR (reward_type <> 'ONLINE' AND reward_amount IS NULL)),
   CONSTRAINT fk_tasks_requester FOREIGN KEY (requester_id) REFERENCES users (id)
 );
 CREATE INDEX IF NOT EXISTS idx_tasks_requester ON tasks (requester_id, created_at);

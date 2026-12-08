@@ -380,7 +380,7 @@
       "basis": "本体定义的四类报酬之外的值会让结算与展示都没有依据",
       "severity": "BLOCK",
       "evaluator": "reward.type.allowed",
-      "params": {"allowed": ["FREE", "POINTS", "OFFLINE"]},
+      "params": {"allowed": ["FREE", "ONLINE", "OFFLINE"]},
       "codeRef": "com.campusbridge.ai.policy.ConstraintEvaluators#rewardTypeAllowed",
       "positiveExample": "rewardType=OFFLINE, description=“请喝一杯咖啡”",
       "negativeExample": "rewardType=COFFEE"

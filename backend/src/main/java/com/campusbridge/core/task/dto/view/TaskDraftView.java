@@ -1,10 +1,12 @@
 package com.campusbridge.core.task.dto.view;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.core.task.entity.TaskDraft;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.MatchingMode;
 import com.campusbridge.core.task.enums.TaskCategory;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
 public record TaskDraftView(
@@ -20,7 +22,7 @@ public record TaskDraftView(
         LocalDateTime deadline,
         RewardType rewardType,
         String rewardDescription,
-        Integer rewardAmount,
+        @Schema(description = "线上支付报酬金额（元）") Integer rewardAmount,
         String completionStandard,
         Boolean requiresProof,
         String routeHint,

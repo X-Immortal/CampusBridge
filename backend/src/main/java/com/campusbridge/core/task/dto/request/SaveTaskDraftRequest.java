@@ -25,6 +25,6 @@ public record SaveTaskDraftRequest(
         @Size(max = 500) String completionStandard,
         Boolean requiresProof,
         @Size(max = 300) String routeHint,
-        @Schema(types = {"integer", "null"}, minimum = "1", description = "积分任务正式提交时须填正整数")
+        @Schema(types = {"integer", "null"}, minimum = "1", description = "线上支付任务正式提交时须填正整数金额（元）")
         @Positive Integer rewardAmount) {
 }

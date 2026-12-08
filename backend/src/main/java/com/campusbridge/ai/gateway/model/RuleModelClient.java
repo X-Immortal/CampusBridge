@@ -35,6 +35,7 @@ public class RuleModelClient implements ModelClient {
             "(\\d{1,2}|[一二两三四五六七八九十]{1,3})\\s*(?:点|时|[:：])\\s*(\\d{1,2}|半)?");
     private static final Pattern CASH = Pattern.compile(
             "(?:预算|报酬|给|赏|付)?\\s*(\\d{1,4})\\s*(?:元|块钱|块)");
+    private static final Pattern POINT_REWARD = Pattern.compile("(\\d{1,4})\\s*积分");
     private static final Pattern SPOT = Pattern.compile(
             "(北门|南门|东门|西门|菜鸟驿站|快递站|快递点|快递中心|图书馆|食堂|教学楼|\\d{1,2}\\s*号?(?:宿舍)?楼)");
     private static final Pattern DELIVERY = Pattern.compile(
@@ -240,6 +241,10 @@ public class RuleModelClient implements ModelClient {
     private void applyReward(String text, Map<String, Object> slots, Set<String> declared,
             List<String> assumptions) {
         Matcher cash = CASH.matcher(text);
+        if (text.contains("线上支付")) {
+            applyOnlineReward(text, cash.find() ? cash.group(1) : null, slots, declared);
+            return;
+        }
         if (cash.find()) {
             slots.put(DraftField.REWARD_TYPE.key(), "OFFLINE");
             slots.put(DraftField.REWARD_AMOUNT.key(), Integer.parseInt(cash.group(1)));
@@ -265,13 +270,18 @@ public class RuleModelClient implements ModelClient {
             return;
         }
         if (text.contains("积分")) {
-            slots.put(DraftField.REWARD_TYPE.key(), "POINTS");
-            declared.add(DraftField.REWARD_TYPE.key());
-            Matcher points = Pattern.compile("(\\d{1,4})\\s*积分").matcher(text);
-            if (points.find()) {
-                slots.put(DraftField.REWARD_AMOUNT.key(), Integer.parseInt(points.group(1)));
-                declared.add(DraftField.REWARD_AMOUNT.key());
-            }
+            applyOnlineReward(text, null, slots, declared);
+        }
+    }
+
+    private void applyOnlineReward(String text, String yuanAmount, Map<String, Object> slots, Set<String> declared) {
+        slots.put(DraftField.REWARD_TYPE.key(), "ONLINE");
+        declared.add(DraftField.REWARD_TYPE.key());
+        Matcher points = POINT_REWARD.matcher(text);
+        if (yuanAmount != null || points.find()) {
+            String amount = yuanAmount != null ? yuanAmount : points.group(1);
+            slots.put(DraftField.REWARD_AMOUNT.key(), Integer.parseInt(amount));
+            declared.add(DraftField.REWARD_AMOUNT.key());
         }
     }
 

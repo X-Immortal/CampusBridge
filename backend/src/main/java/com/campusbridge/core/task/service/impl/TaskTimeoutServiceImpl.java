@@ -71,7 +71,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
             } else if (!last.plusHours(24).isAfter(now)) {
                 task.setStatus(TaskStatus.CANCELLED);
                 workflow.save(task, TaskStatus.OPEN);
-                if (task.getRewardType() == RewardType.POINTS) {
+                if (task.getRewardType() == RewardType.ONLINE) {
                     escrow.refund(id);
                 }
                 workflow.notify(null, task.getRequesterId(), NotificationType.OPEN_TIMEOUT_CANCELLED,

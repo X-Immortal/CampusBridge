@@ -26,6 +26,7 @@ DELETE FROM tasks;
 DELETE FROM post_interactions;
 DELETE FROM replies;
 DELETE FROM post_files;
+DELETE FROM post_tags;
 DELETE FROM posts;
 DELETE FROM credit_records;
 DELETE FROM user_credits;
@@ -179,31 +180,29 @@ INSERT INTO seed_rounds (round_idx) VALUES (0), (1), (2), (3), (4);
 DROP TEMPORARY TABLE IF EXISTS seed_post_templates;
 CREATE TEMPORARY TABLE seed_post_templates (
   template_id INT PRIMARY KEY,
-  category ENUM('INQUIRY_HELP','SECOND_HAND','TEAM_FRIEND','CAMPUS_SOCIAL') NOT NULL,
   title VARCHAR(100) NOT NULL,
   content VARCHAR(200) NOT NULL
 );
 
-INSERT INTO seed_post_templates (template_id, category, title, content) VALUES
-(1, 'INQUIRY_HELP', '仙林校医院周末能开过敏药吗', '最近花粉过敏，有同学周末去过校医院吗，想确认挂号和取药流程。'),
-(2, 'SECOND_HAND', '出九成新高数教材', '同济高数上下册，笔记不多，仙林面交。'),
-(3, 'TEAM_FRIEND', '找数模暑期组队伙伴', '想找会建模或写论文的同学，暑假一起准备比赛。'),
-(4, 'CAMPUS_SOCIAL', '求推荐鼓楼附近安静自习点', '周末去鼓楼校区办事，想顺便找个能坐半天的地方。'),
-(5, 'INQUIRY_HELP', '请问图书馆储物柜怎么申请', '新学期想租长期柜子，不知道入口和时长。'),
-(6, 'SECOND_HAND', '转让闲置台灯', '宿舍换了新灯，这个还能正常用，带原盒。'),
-(7, 'TEAM_FRIEND', '找晨跑搭子', '仙林操场工作日早上六点半左右，有人一起吗。'),
-(8, 'CAMPUS_SOCIAL', '今晚操场散步有人吗', '写了一天代码，想出去走走顺便聊聊天。'),
-(9, 'INQUIRY_HELP', '课程退补选有人了解吗', '一门公选课时间冲突，想问退补选窗口大概什么时候开。'),
-(10, 'SECOND_HAND', '出闲置计算器', '考试用的卡西欧，外观正常，功能完好。');
+INSERT INTO seed_post_templates (template_id, title, content) VALUES
+(1, '仙林校医院周末能开过敏药吗', '最近花粉过敏，有同学周末去过校医院吗，想确认挂号和取药流程。'),
+(2, '出九成新高数教材', '同济高数上下册，笔记不多，仙林面交。'),
+(3, '找数模暑期组队伙伴', '想找会建模或写论文的同学，暑假一起准备比赛。'),
+(4, '求推荐鼓楼附近安静自习点', '周末去鼓楼校区办事，想顺便找个能坐半天的地方。'),
+(5, '请问图书馆储物柜怎么申请', '新学期想租长期柜子，不知道入口和时长。'),
+(6, '转让闲置台灯', '宿舍换了新灯，这个还能正常用，带原盒。'),
+(7, '找晨跑搭子', '仙林操场工作日早上六点半左右，有人一起吗。'),
+(8, '今晚操场散步有人吗', '写了一天代码，想出去走走顺便聊聊天。'),
+(9, '课程退补选有人了解吗', '一门公选课时间冲突，想问退补选窗口大概什么时候开。'),
+(10, '出闲置计算器', '考试用的卡西欧，外观正常，功能完好。');
 
 INSERT INTO posts (
-  id, author_id, category, title, content, status, reply_count, like_count, mark_count,
+  id, author_id, title, content, status, reply_count, like_count, mark_count,
   accepted_reply_id, created_at, updated_at
 )
 SELECT
   sr.round_idx * 10 + spt.template_id AS id,
   MOD(sr.round_idx * 10 + spt.template_id - 1, 29) + 2 AS author_id,
-  spt.category,
   CASE
     WHEN sr.round_idx = 0 THEN spt.title
     ELSE CONCAT(spt.title, ' #', sr.round_idx * 10 + spt.template_id)
@@ -220,6 +219,14 @@ FROM seed_rounds sr
 CROSS JOIN seed_post_templates spt
 ORDER BY id;
 
+INSERT INTO post_tags(post_id,tag,slot)
+SELECT id, ELT(MOD(id-1,10)+1,'校医院','闲置转让','数模竞赛','自习地点','图书馆',
+                            '闲置转让','运动搭子','校园生活','选课','闲置转让'), 0
+FROM posts WHERE MOD(id-1,10) <> 7;
+INSERT INTO post_tags(post_id,tag,slot)
+SELECT id, ELT(MOD(id-1,10)+1,'校园服务','教材','组队','鼓楼','校园服务',
+                            '宿舍','校园运动',NULL,'学习交流','学习用品'), 1
+FROM posts WHERE MOD(id-1,10) <> 7;
 
 UPDATE posts SET status='PENDING_REVIEW',title='活动签到安排' WHERE id=4;
 INSERT INTO post_files(post_id,file_id,sort_order) VALUES(1,29,0);
@@ -235,7 +242,7 @@ SELECT id, MOD(id-1,25)+2, ELT(MOD(id-1,3)+1,'ERRAND','AGENCY','TUTORING'),
        CONCAT(ELT(MOD(id-1,5)+1,'图书馆取资料','帮交社团报名表','课程签到流程答疑','线性代数习题交流','代取打印材料'),' ',id),
        '请在站内沟通时间和交付细节。','仙林','图书馆服务台',IF(MOD(id-1,3)=0,'教学楼大厅',NULL),
        CURRENT_TIMESTAMP + INTERVAL 7 DAY,
-       IF(id <= 4 OR MOD(id,3)=0,'POINTS',IF(MOD(id,3)=1,'OFFLINE','FREE')),
+       IF(id <= 4 OR MOD(id,3)=0,'ONLINE',IF(MOD(id,3)=1,'OFFLINE','FREE')),
        IF(id > 4 AND MOD(id,3)=1,'线下当面支付材料费用',NULL),IF(id <= 4 OR MOD(id,3)=0,20,NULL),
        '完成后提交办理结果',1,'到服务台后出示站内取件说明',
        CASE id WHEN 1 THEN 'COMPLETED' WHEN 2 THEN 'IN_PROGRESS' WHEN 3 THEN 'PENDING_REVIEW'
@@ -275,7 +282,9 @@ INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot
 SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title,'description',description),'签到' FROM tasks
 WHERE status='PENDING_REVIEW';
 INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason)
-SELECT 'POST',id,author_id,JSON_OBJECT('title',title,'content',content),'签到' FROM posts WHERE status='PENDING_REVIEW';
+SELECT 'POST',p.id,p.author_id,JSON_OBJECT('title',p.title,'content',p.content,'tags',
+       (SELECT JSON_ARRAYAGG(tag) FROM post_tags WHERE post_id=p.id)),'签到'
+FROM posts p WHERE p.status='PENDING_REVIEW';
 INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,status,handler_id,
                                    decision_note,handled_at)
 SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title),'待审代办','REJECTED',1,'请补充真实需求',NOW()
@@ -294,8 +303,14 @@ INSERT INTO moderation_decisions(id,target_type,target_id,handler_id,action,deci
 VALUES(1,'POST',1,1,'DISMISSED','内容符合社区规则',2);
 INSERT INTO reports(reporter_id,target_type,target_id,target_owner_id,reason,description,evidence_snapshot,
                     evidence_file_ids,status,moderation_decision_id,handled_at)
-VALUES(5,'POST',1,2,'请核对图片','请确认配图是否与校园问诊有关。',JSON_OBJECT('title','仙林校医院周末能开过敏药吗'),JSON_ARRAY(29),'DISMISSED',1,NOW()),
-      (2,'MESSAGE',2,3,'核对材料来源','对方在对话中发送了待核实的材料图片。',JSON_OBJECT('messages',JSON_ARRAY(
+SELECT 5,'POST',p.id,p.author_id,'请核对图片','请确认配图是否与校园问诊有关。',
+       JSON_OBJECT('title',p.title,'content',p.content,'tags',
+                   (SELECT JSON_ARRAYAGG(tag) FROM post_tags WHERE post_id=p.id),'status',p.status),
+       JSON_ARRAY(29),'DISMISSED',1,NOW()
+FROM posts p WHERE p.id=1;
+INSERT INTO reports(reporter_id,target_type,target_id,target_owner_id,reason,description,evidence_snapshot,
+                    evidence_file_ids,status,moderation_decision_id,handled_at)
+VALUES(2,'MESSAGE',2,3,'核对材料来源','对方在对话中发送了待核实的材料图片。',JSON_OBJECT('messages',JSON_ARRAY(
        JSON_OBJECT('id',1,'senderId',2,'content','材料放在图书馆服务台，请核对。'),
        JSON_OBJECT('id',2,'senderId',3,'content','办理回执'))),JSON_ARRAY(32),'PENDING',NULL,NULL);
 
@@ -303,7 +318,7 @@ INSERT INTO payment_orders(id,order_no,biz_type,biz_id,payer_id,payee_id,amount,
 SELECT id,CONCAT('DEMO-ESCROW-',id),'TASK_ESCROW',id,requester_id,IF(id=1,3,NULL),reward_amount,
        CASE WHEN id=1 THEN 'SETTLED' WHEN status IN ('TERMINATED','CANCELLED','REJECTED') THEN 'REFUNDED'
             ELSE 'FROZEN' END, IF(id=1,NOW(),NULL),IF(status IN ('TERMINATED','CANCELLED','REJECTED'),NOW(),NULL)
-FROM tasks WHERE reward_type='POINTS';
+FROM tasks WHERE reward_type='ONLINE';
 
 DROP TEMPORARY TABLE IF EXISTS seed_ledger;
 CREATE TEMPORARY TABLE seed_ledger (

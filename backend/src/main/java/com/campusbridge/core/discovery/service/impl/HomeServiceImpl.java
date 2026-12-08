@@ -46,7 +46,7 @@ public class HomeServiceImpl implements HomeService {
 
     private HomePostView toPublicPost(PostView post) {
         return new HomePostView(post.id(), post.authorId(), post.authorName(),
-                post.category(), post.title(), post.content(),
+                post.tags(), post.title(), post.content(),
                 post.replyCount(), post.likeCount(), post.createdAt());
     }
 

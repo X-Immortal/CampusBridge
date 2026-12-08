@@ -46,6 +46,12 @@ class RuleModelClientTest {
     }
 
     @Test
+    void 线上报酬提取人民币整数金额() {
+        var understanding = client.extract("帮我取快递，线上支付20元", Map.of());
+        assertThat(understanding.slots()).containsEntry("rewardType", "ONLINE").containsEntry("rewardAmount", 20);
+    }
+
+    @Test
     void 面议报酬保留用户原话() {
         ModelUnderstanding understanding = client.extract(
                 "今晚八点帮我从北门菜鸟驿站取快递，请喝奶茶", Map.of());

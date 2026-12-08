@@ -9,6 +9,7 @@ import com.campusbridge.core.common.spi.ReportTargetHandler;
 import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.community.mapper.PostFileMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
+import com.campusbridge.core.community.mapper.PostTagMapper;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PostReportHandler implements ReportTargetHandler {
     private final PostMapper posts;
+    private final PostTagMapper tags;
     private final PostFileMapper images;
     private final ApplicationEventPublisher events;
 
@@ -35,7 +37,7 @@ public class PostReportHandler implements ReportTargetHandler {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return new Evidence(post.getAuthorId(), Map.of("title", post.getTitle(), "content", post.getContent(),
-                "category", post.getCategory(), "status", post.getStatus()), images.selectFileIds(targetId));
+                "tags", tags.selectByPostId(targetId), "status", post.getStatus()), images.selectFileIds(targetId));
     }
 
     @Override

@@ -251,7 +251,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         var deadline = LocalDateTime.now().plusDays(2);
         String privateText = "取物要签到后走侧门";
         var creation = new CreateTaskRequest(TaskCategory.ERRAND, null, "取物", "领取寄存物",
-                "测试校区", "一号楼", null, deadline, RewardType.POINTS, null, "送达", false, privateText, 20);
+                "测试校区", "一号楼", null, deadline, RewardType.ONLINE, null, "送达", false, privateText, 20);
         long task = tasks.createTask(asVerified(owner), creation).id();
         long report = reports.submit(asCaller(admin, UserRole.ADMIN, false),
                 new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对")).id();

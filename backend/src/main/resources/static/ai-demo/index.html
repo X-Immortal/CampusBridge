@@ -275,7 +275,7 @@ function renderBlock(block) {
         input.type = 'number';
       } else if (block.field === 'rewardType') {
         input = el('select');
-        [['', '请选择'], ['OFFLINE', '线下答谢'], ['POINTS', '积分'], ['FREE', '免费']]
+        [['', '请选择'], ['OFFLINE', '线下答谢'], ['ONLINE', '线上支付（元）'], ['FREE', '免费']]
           .forEach(([value, text]) => {
             const option = el('option', '', text);
             option.value = value;

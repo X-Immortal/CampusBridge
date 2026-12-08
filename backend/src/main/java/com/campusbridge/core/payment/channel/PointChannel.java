@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class PointChannel implements PaymentChannel {
+    private static final int POINTS_PER_YUAN = 1;
+
     private final PointAccountMapper accounts;
     private final PointTransactionMapper transactions;
 
@@ -25,25 +27,32 @@ public class PointChannel implements PaymentChannel {
 
     @Override
     public void freeze(PaymentOrder order) {
-        change(lock(order.getPayerId()), -order.getAmount(), order.getAmount(), Type.ESCROW_FREEZE, order.getId(),
+        int points = toPoints(order);
+        change(lock(order.getPayerId()), -points, points, Type.ESCROW_FREEZE, order.getId(),
                 PointBizType.TASK, order.getBizId(), "发布任务冻结积分");
     }
 
     @Override
     public void refund(PaymentOrder order) {
-        change(lock(order.getPayerId()), order.getAmount(), -order.getAmount(), Type.ESCROW_REFUND, order.getId(),
+        int points = toPoints(order);
+        change(lock(order.getPayerId()), points, -points, Type.ESCROW_REFUND, order.getId(),
                 PointBizType.TASK, order.getBizId(), "托管积分退回发布者");
     }
 
     @Override
     public void settle(PaymentOrder order, long payeeId) {
+        int points = toPoints(order);
         long payerId = order.getPayerId();
         PointAccount first = lock(Math.min(payerId, payeeId));
         PointAccount second = lock(Math.max(payerId, payeeId));
-        change(first.userId() == payerId ? first : second, 0, -order.getAmount(), Type.ESCROW_SETTLE,
+        change(first.userId() == payerId ? first : second, 0, -points, Type.ESCROW_SETTLE,
                 order.getId(), PointBizType.TASK, order.getBizId(), "托管积分划出");
-        change(first.userId() == payeeId ? first : second, order.getAmount(), 0, Type.ESCROW_SETTLE,
+        change(first.userId() == payeeId ? first : second, points, 0, Type.ESCROW_SETTLE,
                 order.getId(), PointBizType.TASK, order.getBizId(), "履约积分到账");
+    }
+
+    private int toPoints(PaymentOrder order) {
+        return Math.multiplyExact(order.getAmount(), POINTS_PER_YUAN);
     }
 
     public PointAccount lock(long userId) {

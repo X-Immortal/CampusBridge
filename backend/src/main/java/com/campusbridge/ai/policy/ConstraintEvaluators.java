@@ -81,7 +81,7 @@ public class ConstraintEvaluators {
         if ("FREE".equals(type) && !allowFree) {
             return List.of("本环境不允许免费任务");
         }
-        if ("POINTS".equals(type) && amount == null) {
+        if ("ONLINE".equals(type) && amount == null) {
             return List.of("报酬形态是 " + type + "，必须给出具体数量");
         }
         if ("OFFLINE".equals(type) && isBlank(draft.text(DraftField.REWARD_DESCRIPTION))) {

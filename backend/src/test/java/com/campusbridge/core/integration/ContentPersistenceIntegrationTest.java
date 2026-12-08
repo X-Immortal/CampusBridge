@@ -15,7 +15,6 @@ import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.account.entity.UserProfile;
-import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostInteractionType;
 import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.account.enums.VerificationStatus;
@@ -41,6 +40,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -115,7 +116,7 @@ class ContentPersistenceIntegrationTest {
         try (Connection connection = dataSource.getConnection()) {
             connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=0");
             for (String table : new String[]{"post_files", "completion_proof_files", "files",
-                    "post_interactions", "replies", "posts",
+                    "post_interactions", "replies", "post_tags", "posts",
                     "reports", "campus_verifications", "notifications", "messages", "conversations",
                     "user_blocks", "user_profiles", "users"}) {
                 connection.createStatement().execute("TRUNCATE TABLE " + table);
@@ -124,8 +125,20 @@ class ContentPersistenceIntegrationTest {
         }
         jdbc.update("INSERT INTO users(id,email,password_hash) VALUES "
                 + "(1,'a@example.test','unused'),(2,'b@example.test','unused')");
-        jdbc.update("INSERT INTO posts(id,author_id,category,title,content,status) "
-                + "VALUES(10,1,'INQUIRY_HELP','Original','Body','PUBLISHED')");
+        jdbc.update("INSERT INTO posts(id,author_id,title,content,status) "
+                + "VALUES(10,1,'Original','Body','PUBLISHED')");
+    }
+
+    @Test
+    void postTagConstraintsEnforceDistinctTagsAndFiveSlots() {
+        String insert = "INSERT INTO post_tags(post_id,tag,slot) VALUES(10,?,?)";
+        jdbc.update(insert, "学习", 0);
+        assertThatThrownBy(() -> jdbc.update(insert, "学习", 1)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(insert, "活动", 0)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(insert, "活动", 5))
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("ck_post_tags_slot");
+        assertThatThrownBy(() -> jdbc.update(insert, "", 1))
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("ck_post_tags_text");
     }
 
     @Test
@@ -153,9 +166,9 @@ class ContentPersistenceIntegrationTest {
 
     @Test
     void publicQueriesExcludePrivatePostStates() {
-        jdbc.update("INSERT INTO posts(id,author_id,category,title,content,status) "
-                + "VALUES(11,1,'INQUIRY_HELP','Hidden','Body','HIDDEN'),"
-                + "(12,1,'INQUIRY_HELP','Pending','Body','PENDING_REVIEW')");
+        jdbc.update("INSERT INTO posts(id,author_id,title,content,status) "
+                + "VALUES(11,1,'Hidden','Body','HIDDEN'),"
+                + "(12,1,'Pending','Body','PENDING_REVIEW')");
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper mapper = session.getMapper(PostMapper.class);
             var page = mapper.selectWithFilters(new Page<>(1, 20), null, null, null);
@@ -168,11 +181,12 @@ class ContentPersistenceIntegrationTest {
 
     @Test
     void postAndReplyFiltersKeepPageTotalsConsistent() {
-        jdbc.update("INSERT INTO posts(id,author_id,category,title,content,status) "
-                + "VALUES(11,1,'INQUIRY_HELP','Parcel question','Body','PUBLISHED'),"
-                + "(12,1,'INQUIRY_HELP','Parcel delivery','Body','PUBLISHED'),"
-                + "(13,1,'INQUIRY_HELP','Parcel pending','Body','PENDING_REVIEW'),"
-                + "(14,1,'INQUIRY_HELP','Other question','Body','PUBLISHED')");
+        jdbc.update("INSERT INTO posts(id,author_id,title,content,status) "
+                + "VALUES(11,1,'Parcel question','Body','PUBLISHED'),"
+                + "(12,1,'Parcel delivery','Body','PUBLISHED'),"
+                + "(13,1,'Parcel pending','Body','PENDING_REVIEW'),"
+                + "(14,1,'Other question','Body','PUBLISHED')");
+        jdbc.update("INSERT INTO post_tags VALUES (11,'快递',0),(11,'校园',1),(12,'快递',0),(13,'快递',0)");
         jdbc.update("INSERT INTO replies(post_id,author_id,content,created_at) "
                 + "VALUES(11,2,'First reply','2026-01-01 10:00:00'),"
                 + "(11,2,'Second reply','2026-01-01 11:00:00'),"
@@ -180,20 +194,21 @@ class ContentPersistenceIntegrationTest {
                 + "(13,2,'Pending reply','2026-01-01 13:00:00')");
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper mapper = session.getMapper(PostMapper.class);
-            var posts = mapper.selectWithFilters(new Page<>(2, 1), PostCategory.INQUIRY_HELP,
+            var posts = mapper.selectWithFilters(new Page<>(2, 1), "快递",
                     PostStatus.PUBLISHED, "Parcel");
             assertThat(posts.getRecords()).hasSize(1);
             assertThat(posts.getTotal()).isEqualTo(2);
-            var replied = mapper.selectRepliedByUser(new Page<>(1, 20), 2L, PostCategory.INQUIRY_HELP,
+            var replied = mapper.selectRepliedByUser(new Page<>(1, 20), 2L, "快递",
                     PostStatus.PUBLISHED, "Parcel");
             assertThat(replied.getRecords()).extracting(PostView::id).containsExactly(12L, 11L);
             assertThat(replied.getTotal()).isEqualTo(2);
-            var missing = mapper.selectRepliedByUser(new Page<>(1, 20), 2L, PostCategory.INQUIRY_HELP,
+            assertThat(replied.getRecords().get(1).tags()).containsExactlyInAnyOrder("快递", "校园");
+            var missing = mapper.selectRepliedByUser(new Page<>(1, 20), 2L, "快递",
                     PostStatus.PUBLISHED, "missing");
             assertThat(missing.getRecords()).isEmpty();
             assertThat(missing.getTotal()).isZero();
             var beyondLastPage = mapper.selectRepliedByUser(
-                    new Page<>(3, 1), 2L, PostCategory.INQUIRY_HELP, PostStatus.PUBLISHED, "Parcel");
+                    new Page<>(3, 1), 2L, "快递", PostStatus.PUBLISHED, "Parcel");
             assertThat(beyondLastPage.getRecords()).isEmpty();
             assertThat(beyondLastPage.getTotal()).isEqualTo(2);
             assertThat(beyondLastPage.getCurrent()).isEqualTo(3);

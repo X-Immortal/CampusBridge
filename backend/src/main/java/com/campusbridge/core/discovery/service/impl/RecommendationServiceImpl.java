@@ -3,7 +3,6 @@ package com.campusbridge.core.discovery.service.impl;
 import com.campusbridge.core.discovery.dto.UserPreferences;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.task.dto.view.TaskView;
-import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.community.service.PostService;
@@ -43,11 +42,11 @@ public class RecommendationServiceImpl implements RecommendationService {
         // 3. 统计用户偏好的报酬类型（前2）
         List<RewardType> preferredRewardTypes = taskService.preferredRewards(userId, 2);
 
-        // 4. 统计用户互动的帖子分类（前3）
-        List<PostCategory> interactionCategories = postService.preferredCategories(userId, 3);
+        // 4. 统计用户常互动的话题标签（前3）
+        List<String> interactionTags = postService.preferredTags(userId, 3);
 
         return new UserPreferences(preferredTaskCategories, preferredCampuses,
-                preferredRewardTypes, interactionCategories);
+                preferredRewardTypes, interactionTags);
     }
 
     @Override
@@ -83,7 +82,7 @@ public class RecommendationServiceImpl implements RecommendationService {
             return Collections.emptyList();
         }
 
-        List<PostCategory> interactionCategories = preferences.interactionCategories();
+        List<String> interactionTags = preferences.interactionTags();
 
         List<PostView> candidates = postService.recentPublishedPosts(CANDIDATE_LIMIT);
         if (candidates.isEmpty()) {
@@ -92,7 +91,7 @@ public class RecommendationServiceImpl implements RecommendationService {
 
         // 计算每个帖子的推荐分并排序
         List<PostScore> scoredPosts = candidates.stream()
-                .map(post -> new PostScore(post, calculatePostScore(post, interactionCategories)))
+                .map(post -> new PostScore(post, calculatePostScore(post, interactionTags)))
                 .sorted((a, b) -> Integer.compare(b.score, a.score))
                 .limit(limit)
                 .collect(Collectors.toList());
@@ -146,15 +145,11 @@ public class RecommendationServiceImpl implements RecommendationService {
         return score;
     }
 
-    private int calculatePostScore(PostView post, List<PostCategory> interactionCategories) {
+    private int calculatePostScore(PostView post, List<String> interactionTags) {
         int score = 0;
 
-        // 1. 分类匹配 (0-5分)
-        if (post.category() != null && !interactionCategories.isEmpty()) {
-            int categoryIndex = interactionCategories.indexOf(post.category());
-            if (categoryIndex >= 0) {
-                score += (categoryIndex < 3) ? 5 : 3;
-            }
+        if (post.tags().stream().anyMatch(interactionTags::contains)) {
+            score += 5;
         }
 
         // 2. 热度衰减分 (0-10分)

@@ -35,7 +35,7 @@ public class HttpTaskCommandAdapter implements TaskCommandPort, ApplicationListe
     private static final String DEFAULT_CAMPUS = "主校区";
     private static final String TRACE_HEADER = "X-Trace-Id";
     private static final Set<String> VALID_CATEGORIES = Set.of("ERRAND", "AGENCY", "TUTORING");
-    private static final Set<String> VALID_REWARD_TYPES = Set.of("FREE", "POINTS", "OFFLINE");
+    private static final Set<String> VALID_REWARD_TYPES = Set.of("FREE", "ONLINE", "OFFLINE");
 
     private final AiProperties properties;
     private final ObjectMapper objectMapper;
@@ -119,7 +119,7 @@ public class HttpTaskCommandAdapter implements TaskCommandPort, ApplicationListe
                 draft.text(DraftField.DELIVERY_LOCATION),
                 draft.dateTime(DraftField.DEADLINE), reward, draft.text(DraftField.REWARD_DESCRIPTION),
                 draft.text(DraftField.COMPLETION_STANDARD), flagOr(draft.flag(DraftField.REQUIRES_PROOF), true),
-                "POINTS".equals(reward) ? draft.integer(DraftField.REWARD_AMOUNT) : null);
+                "ONLINE".equals(reward) ? draft.integer(DraftField.REWARD_AMOUNT) : null);
     }
 
     private record CreateTaskPayload(

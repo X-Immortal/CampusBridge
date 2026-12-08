@@ -28,7 +28,7 @@ const SLOT_LABELS = {
   deliveryLocation: '送达地点',
   campus: '校区',
   rewardType: '答谢方式',
-  rewardAmount: '答谢数量',
+  rewardAmount: '线上支付金额（元）',
   rewardDescription: '答谢说明',
   itemCount: '物品数量',
   completionStandard: '完成标准',
@@ -45,7 +45,7 @@ const SLOT_LABELS = {
 
 const VALUE_LABELS = {
   OFFLINE: '线下答谢',
-  POINTS: '积分',
+  ONLINE: '线上支付',
   FREE: '免费',
   ERRAND: '校园跑腿',
   AGENCY: '委托代办',
@@ -239,7 +239,7 @@ function renderBlock(block) {
         input.min = '0';
       } else if (block.field === 'rewardType') {
         input = el('select');
-        [['', '请选择答谢方式'], ['OFFLINE', '线下答谢'], ['POINTS', '积分'], ['FREE', '免费']]
+        [['', '请选择答谢方式'], ['OFFLINE', '线下答谢'], ['ONLINE', '线上支付（元）'], ['FREE', '免费']]
           .forEach(([value, text]) => {
             const option = el('option', '', text);
             option.value = value;

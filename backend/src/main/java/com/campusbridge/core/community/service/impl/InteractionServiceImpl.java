@@ -129,9 +129,7 @@ public class InteractionServiceImpl implements InteractionService {
         }
     }
     @Override
-    public List<PostView> getMarkedPosts(Long userId) {
-        List<Long> postIds = interactionMapper.selectTargetIdsByUserAndType(
-                userId, InteractionTargetType.POST, PostInteractionType.MARK);
-        return postIds == null || postIds.isEmpty() ? List.of() : postMapper.selectPublishedByIds(postIds);
+    public List<PostView> getMarkedPosts(Long userId, String tag) {
+        return postMapper.selectMarkedByUser(userId, tag == null || tag.isBlank() ? null : tag.strip());
     }
 }

@@ -54,8 +54,14 @@ mysql_test < "$project_root/deploy/mysql/schema.sql"
 for pass in 1 2; do
     mysql_test < "$project_root/deploy/mysql/reseed_demo_data.sql"
     valid="$(mysql_test --batch --skip-column-names campusbridge <<'SQL'
-SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) = 32
+SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) = 33
   AND (SELECT COUNT(*) FROM users) > 0
+  AND EXISTS (SELECT 1 FROM post_tags)
+  AND EXISTS (SELECT 1 FROM posts p WHERE NOT EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id=p.id))
+  AND NOT EXISTS (
+    SELECT 1 FROM tasks t LEFT JOIN payment_orders o ON o.biz_type='TASK_ESCROW' AND o.biz_id=t.id
+    WHERE (t.reward_type='ONLINE' AND (o.id IS NULL OR o.amount<>t.reward_amount OR o.channel<>'POINT'))
+       OR (t.reward_type<>'ONLINE' AND o.id IS NOT NULL))
   AND NOT EXISTS (
     SELECT 1 FROM users u
     LEFT JOIN user_profiles p ON p.user_id=u.id
@@ -73,7 +79,7 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABA
 SQL
 )"
     if [[ "$valid" != 1 ]]; then
-        echo "Demo data failed account and escrow reconciliation on import $pass" >&2
+        echo "Demo data failed consistency checks on import $pass" >&2
         exit 1
     fi
 done

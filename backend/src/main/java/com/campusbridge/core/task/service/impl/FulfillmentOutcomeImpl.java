@@ -35,7 +35,7 @@ public class FulfillmentOutcomeImpl implements FulfillmentOutcome {
         workflow.save(attempt, previous);
         task.setStatus(completed ? TaskStatus.COMPLETED : TaskStatus.TERMINATED);
         workflow.save(task, TaskStatus.IN_PROGRESS);
-        if (task.getRewardType() == RewardType.POINTS) {
+        if (task.getRewardType() == RewardType.ONLINE) {
             if (completed) {
                 escrow.settle(task.getId(), attempt.getProviderId());
             } else {

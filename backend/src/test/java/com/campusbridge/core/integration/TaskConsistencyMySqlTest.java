@@ -83,7 +83,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(drafts.list(asVerified(owner))).extracting(draft -> draft.id())
                 .containsExactly(second.id(), first.id());
         assertThat(drafts.list(asVerified(provider))).isEmpty();
-        assertThat(drafts.get(asVerified(owner), first.id()).rewardType()).isEqualTo(RewardType.POINTS);
+        assertThat(drafts.get(asVerified(owner), first.id()).rewardType()).isEqualTo(RewardType.ONLINE);
         var cleared = new SaveTaskDraftRequest(null, null, "新标题", null, null, null, null, null,
                 null, null, null, null, null, null);
         assertThat(drafts.update(asVerified(owner), first.id(), cleared).rewardType()).isNull();
@@ -448,7 +448,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     private SaveTaskDraftRequest draftForm() {
-        return new SaveTaskDraftRequest(null, null, null, null, null, null, null, null, RewardType.POINTS,
+        return new SaveTaskDraftRequest(null, null, null, null, null, null, null, null, RewardType.ONLINE,
                 null, null, null, null, null);
     }
 
@@ -458,7 +458,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
 
     private CreateTaskRequest form(String title, MatchingMode mode) {
         return new CreateTaskRequest(TaskCategory.ERRAND, mode, title, "从图书馆取书", "东校区", "图书馆",
-                null, LocalDateTime.now().plusDays(2), RewardType.POINTS, null, "送到服务台", false,
+                null, LocalDateTime.now().plusDays(2), RewardType.ONLINE, null, "送到服务台", false,
                 "到门口领取", 12);
     }
 

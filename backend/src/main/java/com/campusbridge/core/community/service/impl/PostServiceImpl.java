@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.security.CurrentCaller;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.FieldValidationException;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.community.dto.request.CreatePostRequest;
 import com.campusbridge.core.community.dto.request.UpdatePostRequest;
@@ -14,11 +15,11 @@ import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.community.dto.view.ReplyView;
 import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.community.entity.PostInteraction;
-import com.campusbridge.core.community.enums.PostCategory;
 import com.campusbridge.core.community.enums.PostInteractionType;
 import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
+import com.campusbridge.core.community.mapper.PostTagMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.common.event.ContentReviewRequested;
@@ -37,9 +38,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 @Transactional
@@ -49,6 +52,7 @@ public class PostServiceImpl implements PostService {
     private static final int MAX_ATTACHMENT_COUNT = 9;
 
     private final PostMapper postMapper;
+    private final PostTagMapper postTags;
     private final ReplyMapper replyMapper;
     private final PostInteractionMapper postInteractionMapper;
     private final FileService fileService;
@@ -70,8 +74,14 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PostCategory> preferredCategories(long userId, int limit) {
-        return postInteractionMapper.selectPreferredPostCategories(userId, limit);
+    public List<String> preferredTags(long userId, int limit) {
+        return postInteractionMapper.selectPreferredPostTags(userId, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> recommendedTags() {
+        return postTags.selectPopularTags(10);
     }
 
     @Override
@@ -84,11 +94,11 @@ public class PostServiceImpl implements PostService {
         if (files.size() > MAX_ATTACHMENT_COUNT) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "最多提交 9 张图片");
         }
-        var check = check(request.title(), request.content());
+        var tags = normalizeTags(request.tags());
+        var check = check(request.title(), request.content(), tags);
 
         Post post = new Post();
         post.setAuthorId(userId);
-        post.setCategory(request.category());
         post.setTitle(request.title());
         post.setContent(request.content());
         post.setStatus(check.verdict() == ContentChecker.Verdict.REVIEW
@@ -101,32 +111,34 @@ public class PostServiceImpl implements PostService {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR,
                     "Failed to create post");
         }
+        insertTags(post.getId(), tags);
         for (int i = 0; i < files.size(); i++) {
             Long fileId = fileService.save(userId, FilePurpose.POST, files.get(i)).getId();
             if (postFileMapper.insert(post.getId(), fileId, i) != 1) {
                 throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to save post image reference");
             }
         }
-        requestReview(post, check);
-        return PostView.from(post);
+        requestReview(post, tags, check);
+        return PostView.from(post, tags);
     }
 
     @Override
     public PagedResult<PostView> listPosts(
-            String keyword, PostCategory category, PostStatus status, int page, int size) {
-        Page<PostView> result = postMapper.selectWithFilters(new Page<>(page, size), category, status, keyword);
+            String keyword, String tag, PostStatus status, int page, int size) {
+        Page<PostView> result = postMapper.selectWithFilters(
+                new Page<>(page, size), normalizeTagFilter(tag), status, keyword);
         return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
     }
 
     @Override
     public PagedResult<MyReplyPostView> listPostsRepliedByUser(
-            Long userId, String keyword, PostCategory category, PostStatus status, int page, int size) {
+            Long userId, String keyword, String tag, PostStatus status, int page, int size) {
         if (userId == null) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
 
         Page<PostView> result = postMapper.selectRepliedByUser(
-                new Page<>(page, size), userId, category, status, keyword);
+                new Page<>(page, size), userId, normalizeTagFilter(tag), status, keyword);
         List<PostView> posts = result.getRecords();
         if (posts.isEmpty()) {
             return new PagedResult<>(Collections.emptyList(), page, size, result.getTotal());
@@ -201,7 +213,8 @@ public class PostServiceImpl implements PostService {
         if (!expectedStatus.isEditableByAuthor()) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能编辑帖子");
         }
-        var check = check(request.title(), request.content());
+        var tags = normalizeTags(request.tags());
+        var check = check(request.title(), request.content(), tags);
         PostStatus next = expectedStatus == PostStatus.REJECTED ? PostStatus.PUBLISHED : expectedStatus;
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
             next = PostStatus.PENDING_REVIEW;
@@ -215,7 +228,9 @@ public class PostServiceImpl implements PostService {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT,
                     "Post status changed before update");
         }
-        requestReview(post, check);
+        postTags.deleteByPostId(postId);
+        insertTags(postId, tags);
+        requestReview(post, tags, check);
         return postMapper.selectDetailById(postId);
     }
 
@@ -285,18 +300,53 @@ public class PostServiceImpl implements PostService {
         return post;
     }
 
-    private ContentChecker.Result check(String title, String content) {
-        var result = checker.check(ContentChecker.Mode.MODERATED, title, content);
+    private List<String> normalizeTags(List<String> tags) {
+        if (tags == null) {
+            return List.of();
+        }
+        if (tags.size() > 5) {
+            throw new FieldValidationException("tags", "最多提交 5 个话题标签");
+        }
+        var normalized = new TreeSet<String>();
+        for (String tag : tags) {
+            if (tag == null || tag.isBlank()) {
+                throw new FieldValidationException("tags", "话题标签不能为空");
+            }
+            String text = tag.strip();
+            if (text.codePointCount(0, text.length()) > 20) {
+                throw new FieldValidationException("tags", "每个话题标签最多 20 字");
+            }
+            normalized.add(text);
+        }
+        return List.copyOf(normalized);
+    }
+
+    private String normalizeTagFilter(String tag) {
+        return tag == null || tag.isBlank() ? null : tag.strip();
+    }
+
+    private void insertTags(long postId, List<String> tags) {
+        for (int slot = 0; slot < tags.size(); slot++) {
+            if (postTags.insert(postId, tags.get(slot), slot) != 1) {
+                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "保存帖子话题标签失败");
+            }
+        }
+    }
+
+    private ContentChecker.Result check(String title, String content, List<String> tags) {
+        var fields = new ArrayList<String>(List.of(title, content));
+        fields.addAll(tags);
+        var result = checker.check(ContentChecker.Mode.MODERATED, fields.toArray(String[]::new));
         if (result.verdict() == ContentChecker.Verdict.REJECT) {
             throw new BusinessException(ErrorCode.CONTENT_BLOCKED, result.reason());
         }
         return result;
     }
 
-    private void requestReview(Post post, ContentChecker.Result check) {
+    private void requestReview(Post post, List<String> tags, ContentChecker.Result check) {
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
             events.publishEvent(new ContentReviewRequested(ContentTarget.POST, post.getId(), post.getAuthorId(),
-                    Map.of("title", post.getTitle(), "content", post.getContent()),
+                    Map.of("title", post.getTitle(), "content", post.getContent(), "tags", tags),
                     postFileMapper.selectFileIds(post.getId()), check.reason()));
         }
     }
