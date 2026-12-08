@@ -12,24 +12,9 @@ const props = withDefaults(defineProps<{
   preview: false
 })
 
-const palette = [
-  { bg: '#f5eaf8', fg: '#7a2887', border: '#c99ed3' },
-  { bg: '#e1f6ec', fg: '#196845', border: '#7dc9a4' },
-  { bg: '#e5f2fb', fg: '#1e5073', border: '#8cbbe0' },
-  { bg: '#fef1dc', fg: '#91470c', border: '#e3af70' },
-  { bg: '#fdebe9', fg: '#96261d', border: '#e6978f' }
-] as const
-
 const initial = computed(() => {
   const clean = props.name?.trim()
   return clean ? clean.slice(0, 1).toUpperCase() : '同'
-})
-
-const swatch = computed(() => {
-  const text = props.name?.trim() || 'campus'
-  let hash = 0
-  for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0
-  return palette[hash % palette.length]
 })
 </script>
 
@@ -42,12 +27,7 @@ const swatch = computed(() => {
       :preview="preview"
       class="user-avatar__img"
     />
-    <span
-      v-else
-      class="user-avatar__fallback"
-      :style="{ backgroundColor: swatch.bg, color: swatch.fg, borderColor: swatch.border }"
-      aria-hidden="true"
-    >
+    <span v-else class="user-avatar__fallback" aria-hidden="true">
       {{ initial }}
     </span>
   </span>
@@ -69,27 +49,27 @@ const swatch = computed(() => {
 }
 
 .user-avatar--xs {
-  width: 24px;
-  height: 24px;
-  font-size: 0.72rem;
+  width: 22px;
+  height: 22px;
+  font-size: 0.7rem;
 }
 
 .user-avatar--sm {
-  width: 32px;
-  height: 32px;
-  font-size: 0.82rem;
+  width: 30px;
+  height: 30px;
+  font-size: 0.8rem;
 }
 
 .user-avatar--md {
-  width: 42px;
-  height: 42px;
-  font-size: 1rem;
+  width: 40px;
+  height: 40px;
+  font-size: 0.96rem;
 }
 
 .user-avatar--lg {
-  width: 68px;
-  height: 68px;
-  font-size: 1.5rem;
+  width: 64px;
+  height: 64px;
+  font-size: 1.45rem;
 }
 
 .user-avatar__img {
@@ -105,12 +85,16 @@ const swatch = computed(() => {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  border: 1px solid transparent;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
   border-radius: 50%;
   user-select: none;
 }
 
 :root[data-style='retro'] .user-avatar__fallback {
   border-radius: var(--radius-sm);
+  border-color: var(--color-border-ink);
+  color: var(--color-text);
 }
 </style>

@@ -10,8 +10,10 @@ const props = withDefaults(defineProps<{
   peerId?: number
   context?: Schema<'MessageContext'>
   size?: 'small' | 'default' | 'large'
+  link?: boolean
 }>(), {
-  size: 'default'
+  size: 'default',
+  link: false
 })
 const session = useSessionStore()
 const route = useRoute()
@@ -38,10 +40,11 @@ async function open() {
   <el-button
     v-if="peerId && peerId !== session.identity?.id"
     :size="props.size"
+    :link="props.link"
     :loading="busy"
     @click="open"
   >
     <MessageCircle :size="props.size === 'small' ? 13 : 14" style="margin-right: 4px" aria-hidden="true" />
-    发起私聊
+    {{ props.link ? '私聊' : '发起私聊' }}
   </el-button>
 </template>

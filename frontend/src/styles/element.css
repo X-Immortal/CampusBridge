@@ -692,17 +692,118 @@
   font-weight: 600;
 }
 
-/* 统一语义徽章 */
+/* 统一单面列表容器与紧凑工具栏 */
+.page-narrow {
+  width: min(100%, 960px);
+  margin-inline: auto;
+}
+
+.page-article {
+  width: min(100%, 860px);
+  margin-inline: auto;
+}
+
+.paper-list {
+  background: var(--color-surface);
+  border: var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.paper-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 18px;
+  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.paper-list__row {
+  position: relative;
+  padding: 15px 20px;
+  transition: background-color var(--transition-fast);
+}
+
+.paper-list__row + .paper-list__row {
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.paper-list__row:hover {
+  background: var(--color-surface-hover);
+}
+
+.paper-list__empty {
+  padding: 28px 20px;
+}
+
+.view-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.view-toolbar__left,
+.view-toolbar__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.tab-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tab-strip__btn {
+  position: relative;
+  padding: 6px 12px;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.tab-strip__btn:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+
+.tab-strip__btn.is-active {
+  color: var(--color-brand);
+  font-weight: 700;
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+:root[data-style='retro'] .tab-strip__btn.is-active {
+  border-color: var(--color-border-ink);
+  box-shadow: var(--shadow-xs);
+}
+
+/* 统一语义徽章：克制中性底 + 语义色点 */
 .cb-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 9px;
+  padding: 1px 8px;
   border-radius: var(--radius-sm);
   font-size: var(--font-size-xs);
-  font-weight: 600;
-  line-height: 1.5;
-  border: 1px solid transparent;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
@@ -710,7 +811,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--color-text-muted);
   flex-shrink: 0;
 }
 
@@ -720,34 +821,39 @@
   border-radius: 1px;
 }
 
+.cb-badge--brand .cb-badge__dot {
+  background: var(--color-brand);
+}
+
 .cb-badge--brand {
   color: var(--color-brand);
-  background: var(--color-brand-soft);
   border-color: var(--color-brand-border);
 }
 
-.cb-badge--success {
-  color: var(--color-success-text);
-  background: var(--color-success-bg);
-  border-color: var(--color-success-border);
+.cb-badge--success .cb-badge__dot {
+  background: var(--color-success);
 }
 
-.cb-badge--info {
-  color: var(--color-info-text);
-  background: var(--color-info-bg);
-  border-color: var(--color-info-border);
+.cb-badge--info .cb-badge__dot {
+  background: var(--color-info);
+}
+
+.cb-badge--warning .cb-badge__dot {
+  background: var(--color-warning);
 }
 
 .cb-badge--warning {
   color: var(--color-warning-text);
-  background: var(--color-warning-bg);
-  border-color: var(--color-warning-border);
+}
+
+.cb-badge--danger .cb-badge__dot {
+  background: var(--color-danger);
 }
 
 .cb-badge--danger {
   color: var(--color-danger-text);
-  background: var(--color-danger-bg);
   border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
 }
 
 .cb-badge--neutral {

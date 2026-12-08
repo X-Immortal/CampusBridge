@@ -3,15 +3,17 @@ import { computed } from 'vue'
 
 export type BadgeTone = 'brand' | 'success' | 'info' | 'warning' | 'danger' | 'neutral'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   value?: string
   labels: Record<string, string>
   tone?: BadgeTone
-  dot?: boolean
-}>()
+  dot?: boolean | null
+}>(), {
+  dot: null
+})
 
-const toneMap: Record<string, BadgeTone> = {
-  // 正向 / 活跃 / 已通过
+// 仅对需要区分生命周期或风控结果的“状态”赋语义色点，普通分类/类型保持素雅中性
+const statusToneMap: Record<string, BadgeTone> = {
   OPEN: 'success',
   PUBLISHED: 'success',
   COMPLETED: 'success',
@@ -26,27 +28,11 @@ const toneMap: Record<string, BadgeTone> = {
   DAILY_CHECK_IN: 'success',
   ESCROW_SETTLE: 'success',
   FAVOR_PROVIDER: 'success',
-  DIRECT_ACCEPT: 'success',
 
-  // 进行中 / 信息 / 常规
   IN_PROGRESS: 'info',
   GOOD: 'info',
-  POST: 'info',
-  INQUIRY_HELP: 'info',
-  CAMPUS_SOCIAL: 'info',
   ESCROW_REFUND: 'info',
-  APPLICATION: 'info',
-  SECOND_HAND: 'info',
 
-  // 品牌 / 任务主色
-  TASK: 'brand',
-  ERRAND: 'brand',
-  AGENCY: 'brand',
-  TUTORING: 'brand',
-  TEAM_FRIEND: 'brand',
-  POINTS: 'brand',
-
-  // 待处理 / 警告
   PENDING: 'warning',
   PENDING_REVIEW: 'warning',
   PENDING_CONFIRMATION: 'warning',
@@ -56,7 +42,6 @@ const toneMap: Record<string, BadgeTone> = {
   ESCROW_FREEZE: 'warning',
   REQUESTER_BREACH_SETTLED: 'warning',
 
-  // 危险 / 争议 / 驳回 / 违约
   DISPUTED: 'danger',
   REJECTED: 'danger',
   TERMINATED: 'danger',
@@ -66,31 +51,17 @@ const toneMap: Record<string, BadgeTone> = {
   REQUESTER_BREACH_REFUNDED: 'danger',
   POOR: 'danger',
   SEVERE: 'danger',
-  PUNISHED: 'danger',
-
-  // 中性 / 结束 / 取消
-  CANCELLED: 'neutral',
-  CLOSED: 'neutral',
-  WITHDRAWN: 'neutral',
-  HIDDEN: 'neutral',
-  DELETED: 'neutral',
-  DISMISSED: 'neutral',
-  OFFLINE: 'neutral',
-  FREE: 'neutral'
+  PUNISHED: 'danger'
 }
 
 const resolvedTone = computed<BadgeTone>(() => {
   if (props.tone) return props.tone
-  return (props.value && toneMap[props.value]) || 'neutral'
+  return (props.value && statusToneMap[props.value]) || 'neutral'
 })
 
 const showDot = computed(() => {
-  if (props.dot !== undefined) return props.dot
-  return Boolean(props.value && [
-    'OPEN', 'IN_PROGRESS', 'PENDING', 'PENDING_REVIEW', 'PENDING_CONFIRMATION',
-    'DISPUTED', 'COMPLETED', 'DISPUTE_COMPLETED', 'VERIFIED', 'REJECTED',
-    'CANCELLED', 'TERMINATED', 'CLOSED', 'PUBLISHED'
-  ].includes(props.value))
+  if (props.dot !== null) return props.dot
+  return Boolean(props.value && resolvedTone.value !== 'neutral')
 })
 </script>
 
