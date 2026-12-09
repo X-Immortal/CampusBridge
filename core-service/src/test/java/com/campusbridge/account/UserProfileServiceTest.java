@@ -23,7 +23,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class BE03UserProfileServiceImplTest {
+class UserProfileServiceTest {
     private final UserMapper users = mock(UserMapper.class);
     private final UserProfileMapper profiles = mock(UserProfileMapper.class);
     private final CreditLedger credit = mock(CreditLedger.class);

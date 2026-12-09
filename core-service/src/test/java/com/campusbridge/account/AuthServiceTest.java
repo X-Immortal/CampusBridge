@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class BE01AuthServiceImplTest {
+class AuthServiceTest {
     @Test
     void normalizedDuplicatesAndBlockedNicknamesFailBeforeRegistration() {
         var users = mock(UserMapper.class);

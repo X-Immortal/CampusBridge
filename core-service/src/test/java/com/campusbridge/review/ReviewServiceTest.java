@@ -31,7 +31,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-class BE16ReviewServiceImplTest {
+class ReviewServiceTest {
     private final ReviewMapper mapper = mock(ReviewMapper.class);
     private final TaskFulfillmentReadService fulfillments = mock(TaskFulfillmentReadService.class);
     private final CreditLedger ledger = mock(CreditLedger.class);
