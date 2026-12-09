@@ -10,7 +10,7 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import { postStatuses } from '@/constants/community'
 
-type PostCardData = Pick<Schema<'PostView'>, 'id' | 'title' | 'authorName' | 'createdAt' |
+type PostCardData = Pick<Schema<'PostView'>, 'id' | 'title' | 'authorName' | 'authorAvatarUrl' | 'createdAt' |
   'content' | 'tags' | 'status' | 'replyCount' | 'likeCount'>
 
 const props = withDefaults(defineProps<{
@@ -23,6 +23,7 @@ defineEmits<{ topic: [tag: string] }>()
 const visibleAnchor = ref<HTMLElement>()
 const { data: detail, load } = useRequest<Schema<'PostDetailView'>>()
 const images = computed(() => (detail.value?.images ?? []).filter(file => file.fileUrl).slice(0, 3))
+const avatarUrl = computed(() => props.post.authorAvatarUrl ?? detail.value?.post?.authorAvatarUrl)
 const replies = computed(() => props.post.replyCount ?? detail.value?.post?.replyCount ?? 0)
 const likes = computed(() => props.post.likeCount ?? detail.value?.post?.likeCount ?? 0)
 
@@ -47,7 +48,7 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
   <article ref="visibleAnchor" class="paper-surface post-card">
     <div class="post-card__main">
       <header class="post-card__head">
-        <UserAvatar :name="post.authorName" size="md" />
+        <UserAvatar :src="avatarUrl" :name="post.authorName" size="md" />
         <div class="post-card__author">
           <div class="post-card__name-row">
             <strong>{{ post.authorName || '同学' }}</strong>
@@ -89,30 +90,32 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
             :src="image.fileUrl"
             :alt="image.fileName || '帖子配图'"
             :preview="false"
+            :fit="images.length === 1 ? 'contain' : 'cover'"
             class="post-card__img"
+            :class="{ 'post-card__img--single': images.length === 1 }"
           />
         </div>
 
         <div v-if="$slots.default" class="card-control post-card__extra">
           <slot />
         </div>
+
+        <footer class="post-card__foot">
+          <span class="post-card__stat tabular">
+            <MessageSquare :size="15" aria-hidden="true" />
+            <span>{{ replies > 0 ? replies : '回复' }}</span>
+          </span>
+          <span class="post-card__stat tabular">
+            <ThumbsUp :size="15" aria-hidden="true" />
+            <span>{{ likes > 0 ? likes : '赞' }}</span>
+          </span>
+          <span class="post-card__stat post-card__stat--detail">
+            <Share2 :size="14" aria-hidden="true" />
+            <span>查看详情</span>
+          </span>
+        </footer>
       </div>
     </div>
-
-    <footer class="post-card__foot">
-      <span class="post-card__stat tabular">
-        <MessageSquare :size="15" aria-hidden="true" />
-        <span>{{ replies > 0 ? replies : '回复' }}</span>
-      </span>
-      <span class="post-card__stat tabular">
-        <ThumbsUp :size="15" aria-hidden="true" />
-        <span>{{ likes > 0 ? likes : '赞' }}</span>
-      </span>
-      <span class="post-card__stat">
-        <Share2 :size="14" aria-hidden="true" />
-        <span>详情</span>
-      </span>
-    </footer>
   </article>
 </template>
 
@@ -129,7 +132,7 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
 }
 
 .post-card__main {
-  padding: 18px 20px 14px;
+  padding: 16px 20px 14px;
 }
 
 .post-card__head {
@@ -209,7 +212,7 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
 }
 
 .post-card__media--1 {
-  grid-template-columns: minmax(0, 320px);
+  grid-template-columns: minmax(0, 420px);
 }
 
 .post-card__media--2 {
@@ -228,32 +231,37 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
   background: var(--color-surface-subtle);
 }
 
+.post-card__img--single {
+  aspect-ratio: auto;
+  max-height: 268px;
+}
+
 .post-card__extra {
   margin-top: 4px;
 }
 
 .post-card__foot {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--color-border-soft);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding-top: 6px;
 }
 
 .post-card__stat {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 40px;
+  gap: 5px;
   font-size: var(--font-size-xs);
   font-weight: 500;
   color: var(--color-text-muted);
+  transition: color var(--transition-fast);
 }
 
-.post-card__stat + .post-card__stat {
-  border-left: 1px solid var(--color-border-soft);
+.post-card__stat--detail {
+  margin-left: auto;
 }
 
-.post-card:hover .post-card__stat:last-child {
+.post-card:hover .post-card__stat--detail {
   color: var(--color-brand);
 }
 

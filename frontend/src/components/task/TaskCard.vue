@@ -99,9 +99,9 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  padding: 18px 20px 14px;
+  padding: 15px 18px 13px;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
@@ -214,8 +214,7 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
   justify-content: space-between;
   gap: 10px;
   margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border-soft);
+  padding-top: 6px;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }

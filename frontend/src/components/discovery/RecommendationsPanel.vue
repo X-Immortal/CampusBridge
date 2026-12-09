@@ -82,7 +82,7 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
 
 <style scoped>
 .ranking {
-  padding: 14px 16px 8px;
+  padding: 14px 16px 10px;
 }
 
 .ranking__heading {
@@ -91,7 +91,6 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--color-border-soft);
 }
 
 .ranking__heading h2 {
@@ -108,7 +107,7 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
 
 .ranking__tab {
   position: relative;
-  padding: 0 0 2px;
+  padding: 0 0 4px;
   border: 0;
   background: transparent;
   color: var(--color-text-muted);
@@ -131,8 +130,9 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -11px;
+  bottom: 0;
   height: 2px;
+  border-radius: 1px;
   background: var(--color-brand);
 }
 
@@ -154,10 +154,21 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
   list-style: none;
   margin: 2px 0 0;
   padding: 0;
+  display: grid;
+  gap: 2px;
 }
 
-.ranking li + li {
-  border-top: 1px solid var(--color-border-soft);
+.ranking__task,
+.ranking__post {
+  margin-inline: -8px;
+  padding: 8px 8px;
+  border-radius: var(--radius-control);
+  transition: background-color var(--transition-fast);
+}
+
+.ranking__task:hover,
+.ranking__post:hover {
+  background: var(--color-surface-hover);
 }
 
 .ranking__task {
@@ -165,7 +176,6 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-block: 9px;
 }
 
 .ranking__task-main {
@@ -179,7 +189,6 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
   grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 8px;
-  padding-block: 10px;
 }
 
 .ranking__index {

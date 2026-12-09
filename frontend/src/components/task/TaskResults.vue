@@ -120,12 +120,9 @@ watch([filters, sortBy, keyword], () => { void feed.reload() }, { immediate: tru
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 14px;
-  margin-bottom: 14px;
-  padding: 6px 14px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  border: var(--rail-border);
+  gap: 8px 12px;
+  margin-bottom: 10px;
+  padding: 2px 2px 6px;
 }
 
 .task-results-bar__left {
@@ -185,7 +182,7 @@ watch([filters, sortBy, keyword], () => { void feed.reload() }, { immediate: tru
 .task-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 @media (max-width: 720px) {

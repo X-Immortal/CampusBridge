@@ -3,8 +3,13 @@ import { ref, watch } from 'vue'
 import { getBusinessImage } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
 
-const props = withDefaults(defineProps<{ src?: string | null; alt?: string; preview?: boolean }>(), {
-  alt: '业务图片', preview: true
+const props = withDefaults(defineProps<{
+  src?: string | null
+  alt?: string
+  preview?: boolean
+  fit?: 'cover' | 'contain' | 'scale-down'
+}>(), {
+  alt: '业务图片', preview: true, fit: 'cover'
 })
 const session = useSessionStore()
 const objectUrl = ref('')
@@ -40,7 +45,7 @@ watch([() => props.src, () => session.identity?.id], async ([src], _, cleanup) =
     :alt="props.alt"
     :preview-src-list="props.preview && objectUrl ? [objectUrl] : []"
     :preview-teleported="true"
-    fit="cover"
+    :fit="props.fit"
   >
     <template #error>
       <span class="muted">{{ loading ? '加载中' : '图片不可用' }}</span>

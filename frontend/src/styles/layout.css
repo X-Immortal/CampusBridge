@@ -30,24 +30,40 @@
 .browse-layout--three {
   display: grid;
   align-items: start;
-  gap: 22px;
-  grid-template-columns: 216px minmax(0, 1fr) 324px;
+  gap: 16px;
+  grid-template-columns: 204px minmax(0, 1fr) 312px;
 }
 
-/* 左筛选 + 右结果（任务大厅 & 我的任务） */
+/* 左筛选 + 右结果（任务大厅） */
 .browse-layout--tasks {
   display: grid;
   align-items: start;
-  gap: 22px;
-  grid-template-columns: 228px minmax(0, 1fr);
+  gap: 16px;
+  grid-template-columns: 216px minmax(0, 1fr);
+}
+
+/* 工作台 / 通知 / 举报 左导航 + 右工作区 */
+.workspace-layout {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  grid-template-columns: 212px minmax(0, 1fr);
+}
+
+/* 主页 / 积分 左概览名片栏 + 右内容流 */
+.profile-layout {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  grid-template-columns: 312px minmax(0, 1fr);
 }
 
 /* 设置/账户左导航 + 右工作面 */
 .settings-layout {
   display: grid;
   align-items: start;
-  gap: 22px;
-  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  grid-template-columns: 212px minmax(0, 1fr);
 }
 
 .browse-main {
@@ -56,21 +72,21 @@
 
 .browse-rail {
   position: sticky;
-  top: calc(var(--header-height) + 18px);
+  top: calc(var(--header-height) + 16px);
   align-self: start;
   min-width: 0;
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* 详情双栏（左侧主阅读 + 底部延展区，右侧固定操作/属性栏） */
 .detail-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   grid-template-areas:
     'reading rail'
     'follow rail';
-  gap: 22px;
+  gap: 16px;
   align-items: start;
 }
 
@@ -91,8 +107,8 @@
 /* 经典左右双栏详情 */
 .detail-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
   align-items: start;
 }
 
@@ -102,21 +118,21 @@
 
 .detail-rail {
   position: sticky;
-  top: calc(var(--header-height) + 18px);
+  top: calc(var(--header-height) + 16px);
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* 独立内容卡片流 */
 .feed-stream {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 
 /* 统一主卡片容器 */
@@ -160,12 +176,19 @@
 
 .paper-list__row {
   position: relative;
-  padding: 15px 20px;
+  padding: 14px 20px;
   transition: background-color var(--transition-fast);
 }
 
-.paper-list__row + .paper-list__row {
-  border-top: 1px solid var(--color-border-soft);
+.paper-list__row + .paper-list__row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background: var(--color-divider);
+  opacity: 0.72;
 }
 
 .paper-list__row:hover {
@@ -310,7 +333,7 @@
 /* 左侧导航项 */
 .side-nav {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 .side-nav__section {
@@ -319,8 +342,7 @@
 }
 
 .side-nav__section + .side-nav__section {
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border-soft);
+  padding-top: 4px;
 }
 
 .side-nav__label {
@@ -738,9 +760,11 @@
 @media (max-width: 860px) {
   .browse-layout--three,
   .browse-layout--tasks,
+  .workspace-layout,
+  .profile-layout,
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
+    gap: 12px;
   }
   .browse-rail {
     position: static;

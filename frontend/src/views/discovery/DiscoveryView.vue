@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CalendarCheck, CheckCircle2, Clock3, Flame, PenLine } from '@lucide/vue'
-import { checkIn } from '@/api/account'
+import { checkIn, getPointAccount } from '@/api/account'
 import type { Query } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useAction } from '@/composables/useRequest'
@@ -26,10 +26,27 @@ const sortItems: { value: NonNullable<Query<'listContent'>['sortBy']>; label: st
   { value: 'DEADLINE', label: '即将截止', icon: Clock3 }
 ]
 
-watch(() => session.identity?.id, () => { checkedIn.value = false })
+async function syncCheckInStatus() {
+  if (!session.identity) {
+    checkedIn.value = false
+    return
+  }
+  try {
+    const account = await getPointAccount()
+    checkedIn.value = Boolean(account.checkedInToday)
+  } catch {
+    checkedIn.value = false
+  }
+}
+
+watch(() => session.identity?.id, () => { void syncCheckInStatus() }, { immediate: true })
 
 async function quickCheckIn() {
-  checkedIn.value = await run(checkIn, '签到成功，已获得 5 积分')
+  const ok = await run(async () => {
+    const res = await checkIn()
+    checkedIn.value = Boolean(res.checkedInToday ?? true)
+  }, '签到成功，已获得 5 积分')
+  if (ok) checkedIn.value = true
 }
 
 function toggleTopic(next?: string) {
@@ -114,7 +131,9 @@ function toggleTopic(next?: string) {
 
 <style scoped>
 .discovery-quick {
-  overflow: hidden;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
 }
 
 .discovery-quick__checkin {
@@ -122,7 +141,6 @@ function toggleTopic(next?: string) {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 16px;
 }
 
 .discovery-quick__copy {
@@ -175,8 +193,9 @@ function toggleTopic(next?: string) {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 10px 14px;
-  border-top: 1px solid var(--color-border-soft);
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
   font-size: var(--font-size-xs);
   font-weight: 500;
   color: var(--color-text-secondary);
@@ -184,7 +203,7 @@ function toggleTopic(next?: string) {
 }
 
 .discovery-quick__post:hover {
-  background: var(--color-surface-hover);
+  background: var(--color-brand-soft);
   color: var(--color-brand);
 }
 
