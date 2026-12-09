@@ -23,7 +23,7 @@ const expandedId = ref<number | null>(null)
 const decisions = reactive<Record<number, { loading: boolean; error: string; data?: DecisionResult }>>({})
 
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listMyReports>>>()
-const routeDecision = useRequest<DecisionResult>()
+const routeDecision = computed(() => decisions[routeReportId.value])
 const reload = () => load(() => listMyReports({ status: status.value, page: page.value }))
 
 async function ensureDecision(id: number) {
@@ -40,7 +40,7 @@ watch(page, reload, { immediate: true })
 watch(routeReportId, (id) => {
   if (id > 0) {
     expandedId.value = id
-    void routeDecision.load(() => getReportDecision(id))
+    void ensureDecision(id)
   }
 }, { immediate: true })
 
@@ -117,31 +117,31 @@ function toggleExpand(row: MyReport) {
           <router-link class="crumb-link" :to="{ name: 'reports' }">收起</router-link>
         </header>
         <LoadState
-          :loading="routeDecision.loading.value"
-          :error="routeDecision.error.value"
-          :empty="!routeDecision.data.value"
-          @retry="() => routeDecision.load(() => getReportDecision(routeReportId))"
+          :loading="routeDecision?.loading"
+          :error="routeDecision?.error"
+          :empty="!routeDecision?.data"
+          @retry="ensureDecision(routeReportId)"
         >
-          <dl v-if="routeDecision.data.value" class="decision-grid">
+          <dl v-if="routeDecision?.data" class="decision-grid">
             <div>
               <dt>处理结果</dt>
-              <dd><DisplayLabel :value="routeDecision.data.value.action" :labels="moderationActions" /></dd>
+              <dd><DisplayLabel :value="routeDecision?.data.action" :labels="moderationActions" /></dd>
             </div>
-            <div v-if="routeDecision.data.value.severity">
+            <div v-if="routeDecision?.data.severity">
               <dt>处分程度</dt>
-              <dd><DisplayLabel :value="routeDecision.data.value.severity" :labels="reportSeverities" /></dd>
+              <dd><DisplayLabel :value="routeDecision?.data.severity" :labels="reportSeverities" /></dd>
             </div>
-            <div v-if="routeDecision.data.value.creditDeducted">
+            <div v-if="routeDecision?.data.creditDeducted">
               <dt>扣减信用</dt>
-              <dd class="tabular">-{{ routeDecision.data.value.creditDeducted }} 分</dd>
+              <dd class="tabular">-{{ routeDecision?.data.creditDeducted }} 分</dd>
             </div>
-            <div v-if="routeDecision.data.value.handledAt">
+            <div v-if="routeDecision?.data.handledAt">
               <dt>处理时间</dt>
-              <dd class="tabular">{{ formatDateTime(routeDecision.data.value.handledAt) }}</dd>
+              <dd class="tabular">{{ formatDateTime(routeDecision?.data.handledAt) }}</dd>
             </div>
-            <div v-if="routeDecision.data.value.decisionNote" class="decision-grid__full">
+            <div v-if="routeDecision?.data.decisionNote" class="decision-grid__full">
               <dt>处理说明</dt>
-              <dd class="preserve-lines">{{ routeDecision.data.value.decisionNote }}</dd>
+              <dd class="preserve-lines">{{ routeDecision?.data.decisionNote }}</dd>
             </div>
           </dl>
         </LoadState>
@@ -167,7 +167,7 @@ function toggleExpand(row: MyReport) {
                     class="action-link"
                     :to="targetLink(row.targetType, row.targetId)!"
                   >
-                    查看原对象 <ExternalLink :size="12" aria-hidden="true" />
+                    查看{{ row.targetType === 'USER' ? '主页' : row.targetType === 'TASK' ? '任务' : '帖子' }} <ExternalLink :size="12" aria-hidden="true" />
                   </router-link>
                   <span v-if="row.createdAt" class="muted">{{ formatDateTime(row.createdAt) }}</span>
                 </div>

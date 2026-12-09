@@ -22,6 +22,11 @@ const fields = computed(() => Object.entries(props.snapshot ?? {}).filter(([key,
   return value !== null && value !== undefined && value !== '' && !(key === 'messages' && Array.isArray(value))
 }))
 
+const readingKeys = new Set(['content', 'bio', 'description', 'completionStandard', 'rewardDescription', 'routeHint'])
+const heading = computed(() => props.snapshot?.title || props.snapshot?.nickname)
+const reading = computed(() => fields.value.filter(([key]) => readingKeys.has(key)))
+const metadata = computed(() => fields.value.filter(([key]) => !readingKeys.has(key) && !['title', 'nickname', 'tags'].includes(key)))
+
 function display(key: string, value: unknown) {
   if (key === 'tags' && Array.isArray(value)) {
     return value.filter((tag): tag is string => typeof tag === 'string').map(tag => '#' + tag).join('  ') || '无'
@@ -36,9 +41,31 @@ function display(key: string, value: unknown) {
 </script>
 
 <template>
-  <el-descriptions v-if="fields.length" :column="1" border>
-    <el-descriptions-item v-for="[key, value] in fields" :key="key" :label="labels[key] ?? key">
-      <span class="preserve-lines">{{ display(key, value) }}</span>
-    </el-descriptions-item>
-  </el-descriptions>
+  <article v-if="fields.length" class="snapshot">
+    <h2 v-if="heading" class="snapshot__title">{{ heading }}</h2>
+    <div v-if="snapshot?.tags" class="snapshot__tags">{{ display('tags', snapshot.tags) }}</div>
+    <section v-for="[key, value] in reading" :key="key" class="snapshot__section">
+      <h3 v-if="key !== 'content'">{{ labels[key] }}</h3>
+      <p class="preserve-lines">{{ display(key, value) }}</p>
+    </section>
+    <dl v-if="metadata.length" class="snapshot__metadata">
+      <div v-for="[key, value] in metadata" :key="key">
+        <dt>{{ labels[key] ?? key }}</dt>
+        <dd class="preserve-lines">{{ display(key, value) }}</dd>
+      </div>
+    </dl>
+  </article>
 </template>
+
+<style scoped>
+.snapshot { display: grid; gap: 20px; min-width: 0; }
+.snapshot__title { margin: 0; font-size: var(--font-size-xl); line-height: 1.45; overflow-wrap: anywhere; }
+.snapshot__tags { color: var(--color-brand); }
+.snapshot__section { max-width: 75ch; }
+.snapshot__section h3 { margin: 0 0 8px; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.snapshot__section p { margin: 0; line-height: 1.8; overflow-wrap: anywhere; }
+.snapshot__metadata { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 0; font-size: var(--font-size-sm); }
+.snapshot__metadata div { display: grid; gap: 4px; min-width: 100px; }
+.snapshot__metadata dt { color: var(--color-text-muted); }
+.snapshot__metadata dd { margin: 0; overflow-wrap: anywhere; }
+</style>

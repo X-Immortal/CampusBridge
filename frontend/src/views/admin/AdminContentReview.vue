@@ -83,7 +83,7 @@ watch(id, reload, { immediate: true })
               <el-descriptions-item v-if="data.handledAt" label="审核时间"><span class="tabular">{{ formatDateTime(data.handledAt) }}</span></el-descriptions-item>
               <el-descriptions-item v-if="data.decisionNote" label="审核说明" :span="2">{{ data.decisionNote }}</el-descriptions-item>
             </el-descriptions>
-            <ReviewActions v-if="data.status === 'PENDING'" :busy="busy" :reason-limit="300" @approve="review()" @reject="review" />
+
           </div>
         </section>
 
@@ -104,6 +104,9 @@ watch(id, reload, { immediate: true })
             </div>
           </div>
         </section>
+        <div v-if="data.status === 'PENDING'" class="admin-decision-bar">
+          <ReviewActions :key="id" :busy="busy" :reason-limit="300" @approve="review()" @reject="review" />
+        </div>
       </div>
     </LoadState>
   </article>

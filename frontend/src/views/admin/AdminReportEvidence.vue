@@ -19,6 +19,11 @@ const route = useRoute()
 const id = computed(() => Number(route.params.id))
 const { data, error, loading, load } = useRequest<Schema<'ReportView'>>()
 const reload = () => load(() => getReport(id.value))
+const targetLabel = computed(() => {
+  const snapshot = data.value?.evidenceSnapshot
+  const text = snapshot?.title ?? snapshot?.nickname ?? snapshot?.postTitle
+  return typeof text === 'string' ? text : `${data.value?.targetType ? reportTargets[data.value.targetType] : '对象'} #${data.value?.targetId ?? '—'}`
+})
 const archiveId = computed(() => {
   if (data.value?.targetType === 'POST') return data.value.targetId
   const postId = data.value?.evidenceSnapshot?.postId
@@ -79,7 +84,6 @@ watch(id, reload, { immediate: true })
                 <span class="preserve-lines">{{ data.description || '—' }}</span>
               </el-descriptions-item>
             </el-descriptions>
-            <ReportDecisionDialog v-if="data.status === 'PENDING'" :id="id" @decided="reload" />
           </div>
         </section>
 
@@ -102,6 +106,9 @@ watch(id, reload, { immediate: true })
           </div>
         </section>
 
+        <div v-if="data.status === 'PENDING'" class="admin-decision-bar">
+          <ReportDecisionDialog :id="id" :target-label="targetLabel" :target-type="data.targetType" @decided="reload" />
+        </div>
         <ModerationDecisionPanel v-if="data.moderationDecisionId" :id="data.moderationDecisionId" />
       </div>
     </LoadState>

@@ -64,6 +64,7 @@ const xLabelStep = computed(() => Math.max(1, Math.ceil(rows.value.length / 8)))
   <div v-else class="trend-panel">
     <div class="trend-summary">
       <div class="trend-legend">
+        <span class="muted">期间合计</span>
         <span v-for="item in series" :key="item.key" class="legend-item tabular">
           <span class="legend-swatch" :style="{ backgroundColor: item.color }" aria-hidden="true" />
           <span>{{ item.label }}</span>

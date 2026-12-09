@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { Search } from '@lucide/vue'
 import { disableAdminUser, enableAdminUser, listAdminUsers } from '@/api/admin'
 import type { Schema } from '@/api/types'
@@ -30,6 +31,7 @@ const { busy, run } = useAction()
 
 const banTarget = ref<AdminUser | null>(null)
 const banDialogOpen = ref(false)
+const banDuration = ref<'temporary' | 'permanent'>('temporary')
 const banForm = reactive<{ days?: number; reason: string }>({ days: undefined, reason: '' })
 
 watch([submittedKeyword, enabledFilter, verifiedFilter], reset)
@@ -45,16 +47,20 @@ function clearSearch() {
 
 function openBanDialog(user: AdminUser) {
   banTarget.value = user
-  banForm.days = undefined
+  banForm.days = 7
+  banDuration.value = 'temporary'
   banForm.reason = ''
   banDialogOpen.value = true
 }
 
+const { confirmDiscard } = useUnsavedChanges(() => banDialogOpen.value && !!banForm.reason.trim(), () => banDialogOpen.value && busy.value)
+async function closeBan(done?: () => void) { if (await confirmDiscard()) { banDialogOpen.value = false; done?.() } }
+
 async function confirmBan() {
   const userId = banTarget.value?.userId
-  if (!userId) return
+  if (!userId || (banDuration.value === 'temporary' && !banForm.days)) return
   const payload: Schema<'DisableAccountRequest'> = {
-    days: banForm.days || undefined,
+    days: banDuration.value === 'permanent' ? undefined : banForm.days,
     reason: banForm.reason.trim() || undefined
   }
   const ok = await run(() => disableAdminUser(userId, payload), '已封禁该账号')
@@ -180,21 +186,24 @@ async function unban(user: AdminUser) {
       title="封禁用户账号"
       width="min(94vw, 480px)"
       destroy-on-close
-      :close-on-click-modal="!busy"
+      :close-on-click-modal="false" :before-close="closeBan" :show-close="!busy" :close-on-press-escape="!busy"
     >
       <div v-if="banTarget" class="stack">
         <p class="ban-summary">
           即将封禁用户 <strong>{{ banTarget.nickname || banTarget.email }}</strong>。封禁后会立即撤销其全部登录会话并发送站内通知。
         </p>
-        <el-form label-position="top" @submit.prevent="confirmBan">
-          <el-form-item label="封禁天数（选填，留空为永久封禁）">
+        <el-form label-position="top" :disabled="busy" @submit.prevent="confirmBan">
+          <el-form-item label="封禁时长">
+            <el-radio-group v-model="banDuration"><el-radio-button value="temporary">限时封禁</el-radio-button><el-radio-button value="permanent">永久封禁</el-radio-button></el-radio-group>
+          </el-form-item>
+          <el-form-item v-if="banDuration === 'temporary'" label="封禁天数">
             <el-input-number
               v-model="banForm.days"
               :min="1"
               :max="3650"
               :step="1"
               controls-position="right"
-              placeholder="留空表示永久封禁"
+              placeholder="填写天数"
               style="width: 100%"
             />
           </el-form-item>
@@ -209,8 +218,8 @@ async function unban(user: AdminUser) {
             />
           </el-form-item>
           <div class="actions">
-            <el-button type="danger" native-type="submit" :loading="busy">确认封禁</el-button>
-            <el-button :disabled="busy" @click="banDialogOpen = false">取消</el-button>
+            <el-button type="danger" native-type="submit" :loading="busy" :disabled="banDuration === 'temporary' && !banForm.days">{{ banDuration === 'permanent' ? '永久封禁该用户' : `封禁 ${banForm.days ?? '—'} 天` }}</el-button>
+            <el-button :disabled="busy" @click="closeBan()">取消</el-button>
           </div>
         </el-form>
       </div>

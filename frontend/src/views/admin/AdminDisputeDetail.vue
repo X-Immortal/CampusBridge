@@ -2,7 +2,7 @@
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
-import { getDispute, getFulfillmentDetail, getTaskDetail } from '@/api/task'
+import { getDispute, getFulfillmentDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
@@ -20,27 +20,21 @@ const route = useRoute()
 const session = useSessionStore()
 const id = computed(() => Number(route.params.id))
 const { data, loading, error, load } = useRequest<Schema<'DisputeView'>>()
-const { data: fulfillmentData, load: loadFulfillment } = useRequest<Schema<'FulfillmentDetailView'>>()
-const { data: taskDetail, load: loadTaskDetail } = useRequest<Schema<'TaskListItemView'>>()
+const { data: fulfillmentData, loading: fulfillmentLoading, error: fulfillmentError, load: loadFulfillment } = useRequest<Schema<'FulfillmentDetailView'>>()
 const reload = () => load(() => getDispute(id.value))
 const dispute = computed(() => data.value?.dispute)
 
 const userNames = computed<Record<number, string>>(() => {
   const map: Record<number, string> = {}
   const f = fulfillmentData.value?.fulfillment
-  const t = taskDetail.value
-  if (f?.requesterId && t?.requesterName) map[f.requesterId] = t.requesterName
-  if (f?.providerId && t?.providerName) map[f.providerId] = t.providerName
+  if (f?.requesterId && f.requesterName) map[f.requesterId] = f.requesterName
+  if (f?.providerId && f.providerName) map[f.providerId] = f.providerName
   return map
 })
 
 watch(id, reload, { immediate: true })
 watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
   if (fulfillmentId) void loadFulfillment(() => getFulfillmentDetail(fulfillmentId))
-}, { immediate: true })
-watch(() => dispute.value?.taskId, taskId => {
-  if (taskId) void loadTaskDetail(() => getTaskDetail(taskId))
-  else taskDetail.value = undefined
 }, { immediate: true })
 </script>
 
@@ -99,15 +93,22 @@ watch(() => dispute.value?.taskId, taskId => {
               <el-descriptions-item v-if="dispute.rulingNote" label="裁决说明" :span="2"><span class="preserve-lines">{{ dispute.rulingNote }}</span></el-descriptions-item>
             </el-descriptions>
 
-            <div v-if="dispute.status === 'OPEN' && dispute.handlerId === session.identity?.id">
-              <DisputeRulingDialog :id="id" @decided="reload" />
-            </div>
+
           </div>
         </section>
 
+        <LoadState :loading="fulfillmentLoading" :error="fulfillmentError" @retry="dispute.fulfillmentId && loadFulfillment(() => getFulfillmentDetail(dispute!.fulfillmentId!))">
+          <div v-if="fulfillmentData" class="paper-surface task-subsection">
+            <strong>本次接单双方</strong>
+            <p>发布者：{{ fulfillmentData.fulfillment?.requesterName || '—' }} · 接单者：{{ fulfillmentData.fulfillment?.providerName || '—' }}</p>
+          </div>
+        </LoadState>
         <DisputeEvidence :images="data.images" :user-names="userNames" />
         <CompletionSubmissions :submissions="data.submissions" show-authors :user-names="userNames" />
         <FulfillmentHistory :history="data.history" show-authors :user-names="userNames" />
+        <div v-if="dispute.status === 'OPEN' && dispute.handlerId === session.identity?.id" class="admin-decision-bar">
+          <DisputeRulingDialog :id="id" :disabled="fulfillmentLoading || !!fulfillmentError || !fulfillmentData" :reward-type="fulfillmentData?.task?.rewardType" @decided="reload" />
+        </div>
       </div>
     </LoadState>
   </article>

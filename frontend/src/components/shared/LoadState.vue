@@ -54,14 +54,14 @@ defineEmits<{ retry: [] }>()
 .load-skeleton {
   padding: 20px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-card);
 }
 
 .load-empty {
   padding: 20px 16px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-card);
 }
 </style>

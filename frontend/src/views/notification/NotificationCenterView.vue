@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ElMessageBox } from 'element-plus'
 import { onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -45,7 +46,7 @@ const groupTypeMap: Record<Exclude<GroupKey, 'all'>, NotificationType[]> = {
 
 const groupTabs: { key: GroupKey; label: string; icon: typeof Bell }[] = [
   { key: 'all', label: '全部通知', icon: Bell },
-  { key: 'task', label: '任务与履约', icon: ClipboardList },
+  { key: 'task', label: '任务进展', icon: ClipboardList },
   { key: 'community', label: '帖子互动', icon: MessageSquare },
   { key: 'social', label: '关注动态', icon: Users },
   { key: 'system', label: '审核与系统', icon: ShieldAlert }
@@ -119,6 +120,10 @@ async function read(notice: Notification) {
 }
 
 async function readAll() {
+  if (activeGroup.value !== 'all' || submittedKeyword.value) {
+    const confirmed = await ElMessageBox.confirm('包括其他分类和搜索结果之外的未读通知。', '将所有通知标为已读？', { confirmButtonText: '全部标为已读', cancelButtonText: '取消' }).then(() => true, () => false)
+    if (!confirmed) return
+  }
   await run(async () => {
     await markAllNotificationsRead()
     if (page.value === 1) await reload()
@@ -179,7 +184,7 @@ async function remove(notice: Notification) {
             @click="toggleUnreadOnly"
           >
             <MailOpen :size="13" aria-hidden="true" />
-            仅看未读<template v-if="inbox.notifications"> ({{ inbox.notifications > 99 ? '99+' : inbox.notifications }})</template>
+            仅看未读
           </button>
 
           <button
@@ -189,7 +194,7 @@ async function remove(notice: Notification) {
             @click="readAll"
           >
             <CheckCheck :size="14" aria-hidden="true" />
-            全部已读
+            所有通知标为已读
           </button>
         </div>
 

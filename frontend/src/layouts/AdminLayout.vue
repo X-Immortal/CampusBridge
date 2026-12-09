@@ -237,6 +237,7 @@ function isActive(name: string) {
 }
 
 .admin-content {
+  background: var(--color-surface);
   min-width: 0;
   padding: 24px clamp(16px, 3vw, 32px) 56px;
 }
@@ -244,6 +245,11 @@ function isActive(name: string) {
 .admin-content__inner {
   width: min(100%, 1200px);
   margin-inline: auto;
+}
+
+.admin-content :deep(.paper-surface) {
+  border: 0;
+  box-shadow: none;
 }
 
 .admin-content :deep(.admin-filter) {
@@ -256,7 +262,7 @@ function isActive(name: string) {
   }
 
   .admin-rail {
-    position: sticky;
+    position: static;
     height: auto;
     z-index: 40;
     padding: 12px 16px;
@@ -285,6 +291,7 @@ function isActive(name: string) {
   }
 
   .admin-nav__item {
+    flex: 0 0 auto;
     white-space: nowrap;
     padding: 7px 12px;
   }

@@ -19,7 +19,7 @@ const scaleMetrics: { field: MetricKey; label: string; tone?: 'brand' | 'success
   { field: 'userTotal', label: '注册用户' },
   { field: 'verifiedUserTotal', label: '已实名用户', tone: 'brand' },
   { field: 'taskTotal', label: '累计任务' },
-  { field: 'activeTaskTotal', label: '进行中任务', tone: 'success' },
+  { field: 'activeTaskTotal', label: '招募及进行中任务', tone: 'success' },
   { field: 'completedTaskTotal', label: '已完成任务', tone: 'success' },
   { field: 'postTotal', label: '社区帖子' }
 ]
@@ -118,7 +118,7 @@ watch(days, refreshTrend, { immediate: true })
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -126,6 +126,8 @@ watch(days, refreshTrend, { immediate: true })
   display: grid;
   gap: 6px;
   padding: 16px 18px;
+  border: 0;
+  background: var(--color-surface-subtle);
 }
 
 .kpi-tile__label {
@@ -166,4 +168,6 @@ watch(days, refreshTrend, { immediate: true })
   align-items: center;
   gap: 10px;
 }
+@media (min-width: 1500px) { .kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

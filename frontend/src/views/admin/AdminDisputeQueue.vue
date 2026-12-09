@@ -84,7 +84,7 @@ async function claim(id: number) {
           <el-table-column label="发起时间" min-width="156">
             <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.createdAt) }}</span></template>
           </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
+          <el-table-column label="操作" width="150" fixed="right">
             <template #default="{ row }">
               <router-link
                 v-if="row.handlerId && row.handlerId === session.identity?.id"
@@ -102,13 +102,7 @@ async function claim(id: number) {
               >
                 认领争议
               </el-button>
-              <router-link
-                v-else
-                class="crumb-link"
-                :to="{ name: 'admin-dispute', params: { id: row.id } }"
-              >
-                只读查看
-              </router-link>
+              <span v-else class="muted">由其他管理员处理</span>
             </template>
           </el-table-column>
         </el-table>

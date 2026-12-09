@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { Search, X } from '@lucide/vue'
 import { approveVerification, listVerifications, rejectVerification } from '@/api/admin'
 import type { Query, Schema } from '@/api/types'
@@ -24,6 +24,7 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listV
   page
 }))
 const { busy, run } = useAction()
+const detailPanel = ref<HTMLElement>()
 const selected = ref<Schema<'VerificationDetail'>>()
 
 const statusTabs: { value: VerificationStatus; label: string }[] = [
@@ -47,8 +48,13 @@ function clearSearch() {
   submittedKeyword.value = ''
 }
 
-function selectItem(item: Schema<'VerificationDetail'>) {
+async function selectItem(item: Schema<'VerificationDetail'>) {
   selected.value = selected.value?.id === item.id ? undefined : item
+  await nextTick()
+  if (selected.value) {
+    detailPanel.value?.focus({ preventScroll: true })
+    if (window.matchMedia('(max-width: 1120px)').matches) detailPanel.value?.scrollIntoView({ block: 'start' })
+  }
 }
 
 async function review(reason?: string) {
@@ -120,7 +126,7 @@ async function review(reason?: string) {
         <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
       </section>
 
-      <aside v-if="selected" class="paper-surface verif-detail" aria-label="实名材料详情">
+      <aside ref="detailPanel" tabindex="-1" v-if="selected" class="paper-surface verif-detail" aria-label="实名材料详情">
         <header class="verif-detail__head">
           <h2>实名申请材料</h2>
           <button type="button" class="quiet-control verif-detail__close" aria-label="关闭详情" @click="selected = undefined">
@@ -158,6 +164,8 @@ async function review(reason?: string) {
             <dt>院系</dt>
             <dd>{{ selected.department ?? '—' }}</dd>
           </div>
+          <div v-if="selected.reviewedAt"><dt>审核时间</dt><dd>{{ formatDateTime(selected.reviewedAt) }}</dd></div>
+          <div v-if="selected.reviewerId"><dt>审核人</dt><dd>#{{ selected.reviewerId }}</dd></div>
           <div v-if="selected.rejectReason" class="verif-meta__full">
             <dt>驳回原因</dt>
             <dd>{{ selected.rejectReason }}</dd>
@@ -177,6 +185,8 @@ async function review(reason?: string) {
 </template>
 
 <style scoped>
+.verif-detail { scroll-margin-top: calc(var(--header-offset, 60px) + 20px); }
+
 .verif-filters {
   display: flex;
   flex-wrap: wrap;
