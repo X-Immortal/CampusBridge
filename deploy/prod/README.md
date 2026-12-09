@@ -66,12 +66,12 @@ CI 仅由 `main` 的 push 触发，按改动运行对应检查。所有相关检
 
 ### 手动部署与重置演示数据（`workflow_dispatch`）
 
-在 GitHub Actions 中针对 `main` 分支可手动触发部署工作流，提供 `reset_demo_db`（默认 `false`）勾选开关：
+在 GitHub Actions 中针对 `main` 分支可手动触发部署工作流。日常发布与手动部署共用同一个部署队列。
 
-- **`reset_demo_db=false`**：不改库内数据，仅同步最新仓库配置、GitHub Secrets（`.env`）、Nginx 配置并平滑更新应用容器（适用于修改 Secrets 或仅同步配置）。
-- **`reset_demo_db=true`**：自动执行完整演示重置流程：
+- **`reset_demo_db=false`**：使用已部署镜像更新应用容器，同步最新仓库配置、GitHub Secrets（`.env`）与 Nginx 配置。
+- **`reset_demo_db=true`**：发布当前 `main` 提交的前后端镜像，并执行演示重置。
   1. 对目标单库执行 `mysqldump --no-tablespaces --single-transaction` 备份并保留最近 5 份；
-  2. 停止 `core-service`；
+  2. 拉取本次发布的镜像，停止 `core-service`；
   3. 仅删除目标库内所有表（含 `flyway_schema_history`，不执行 `DROP DATABASE`）；
   4. 启动 `core-service` 并等待就绪检查通过，由 Flyway 重新执行全部迁移建表；
   5. 向目标库导入最新 `deploy/mysql/reseed_demo_data.sql`；
@@ -88,7 +88,7 @@ CI 仅由 `main` 的 push 触发，按改动运行对应检查。所有相关检
 | `MYSQL_PASSWORD` | 必填 | `campusbridge` 专属数据库账号密码 |
 | `JWT_SECRET` | 必填 | 至少 32 字节的 JWT 签名密钥 |
 | `CAMPUSBRIDGE_IDENTITY_SECRET` | 必填 | 实名材料加密与查重密钥（演示数据集使用配套演示密钥） |
-| `MYSQL_URL` | 可选 | 覆盖默认 JDBC 地址（接入共享 MySQL 或自定义库名时填写） |
+| `MYSQL_URL` | 可选 | 覆盖默认 JDBC 地址（格式为 `jdbc:mysql://host[:port]/database[?options]`，端口省略时为 3306） |
 | `MYSQL_USERNAME` | 可选 | 覆盖默认应用数据库用户名（默认 `campusbridge`） |
 | `MYSQL_DOCKER_NETWORK` | 可选 | 覆盖默认外部 Docker 数据库网络名（默认 `campusbridge-database`） |
 | `CAMPUSBRIDGE_MAIL_API_BASE`、`CAMPUSBRIDGE_MAIL_API_KEY` | 可选 | HTTP 邮件服务根地址与授权凭据 |

@@ -42,7 +42,7 @@ frontend_image:
 
 deployment:
   - 'deploy/prod/**'
-  - 'deploy/mysql/**'
+  - 'deploy/mysql/reseed_demo_data.sql'
   - 'deploy/demo-files/**'
   - '.github/scripts/deploy.sh'
   - '.github/workflows/deploy.yml'

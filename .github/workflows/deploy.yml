@@ -1,6 +1,12 @@
 name: Deploy
 
 on:
+  workflow_dispatch:
+    inputs:
+      reset_demo_db:
+        description: Back up and reset the demo database
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       core_service:
@@ -9,6 +15,33 @@ on:
       frontend:
         required: true
         type: boolean
+    secrets:
+      SERVER_HOST:
+        required: true
+      SERVER_USER:
+        required: true
+      SERVER_SSH_KEY:
+        required: true
+      SERVER_KNOWN_HOSTS:
+        required: true
+      SERVER_PROJECT_DIR:
+        required: true
+      MYSQL_PASSWORD:
+        required: true
+      JWT_SECRET:
+        required: true
+      CAMPUSBRIDGE_IDENTITY_SECRET:
+        required: true
+      MYSQL_URL:
+        required: false
+      MYSQL_USERNAME:
+        required: false
+      MYSQL_DOCKER_NETWORK:
+        required: false
+      CAMPUSBRIDGE_MAIL_API_BASE:
+        required: false
+      CAMPUSBRIDGE_MAIL_API_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -17,23 +50,36 @@ permissions:
 jobs:
   deploy:
     name: Publish images and update services
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    concurrency:
+      group: campusbridge-production
+      cancel-in-progress: false
+      queue: max
+    env:
+      RESET_DEMO_DB: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_demo_db }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Login to GHCR
-        if: inputs.core_service || inputs.frontend
+        if: inputs.core_service || inputs.frontend || env.RESET_DEMO_DB == 'true'
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Build and push affected images
         id: images
+        if: inputs.core_service || inputs.frontend || env.RESET_DEMO_DB == 'true'
         env:
           BUILD_CORE_SERVICE: ${{ inputs.core_service }}
           BUILD_FRONTEND: ${{ inputs.frontend }}
         run: |
+          if [[ "$RESET_DEMO_DB" == true ]]; then
+            BUILD_CORE_SERVICE=true
+            BUILD_FRONTEND=true
+          fi
           registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
           for component in core-service frontend; do
             if [ "$component" = core-service ]; then
@@ -45,9 +91,11 @@ jobs:
             fi
             [ "$enabled" = true ] || continue
             image="$registry/campusbridge-$component:sha-$GITHUB_SHA"
-            docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-              --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" "$component"
-            docker push "$image"
+            if ! docker manifest inspect "$image" >/dev/null 2>&1; then
+              docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+                --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" "$component"
+              docker push "$image"
+            fi
             echo "$output=$image" >> "$GITHUB_OUTPUT"
           done
 
@@ -70,13 +118,30 @@ jobs:
           FRONTEND_IMAGE: ${{ steps.images.outputs.FRONTEND_IMAGE }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ github.token }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          CAMPUSBRIDGE_IDENTITY_SECRET: ${{ secrets.CAMPUSBRIDGE_IDENTITY_SECRET }}
+          MYSQL_URL: ${{ secrets.MYSQL_URL }}
+          MYSQL_USERNAME: ${{ secrets.MYSQL_USERNAME }}
+          MYSQL_DOCKER_NETWORK: ${{ secrets.MYSQL_DOCKER_NETWORK }}
+          CAMPUSBRIDGE_MAIL_API_BASE: ${{ secrets.CAMPUSBRIDGE_MAIL_API_BASE }}
+          CAMPUSBRIDGE_MAIL_API_KEY: ${{ secrets.CAMPUSBRIDGE_MAIL_API_KEY }}
+        shell: bash
         run: |
+          : "${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}"
+          : "${JWT_SECRET:?JWT_SECRET is required}"
+          : "${CAMPUSBRIDGE_IDENTITY_SECRET:?CAMPUSBRIDGE_IDENTITY_SECRET is required}"
+          : "${PROJECT_DIR:?SERVER_PROJECT_DIR is required}"
           remote="$SERVER_USER@$SERVER_HOST"
-          tar --exclude='.env' -cf - deploy/prod deploy/database deploy/mysql deploy/demo-files \
-            | ssh -o BatchMode=yes "$remote" "tar -xf - -C '$PROJECT_DIR'"
+          printf -v remote_dir '%q' "$PROJECT_DIR"
+          tar --exclude='.env' --exclude='.deployed-images.env' -cf - deploy/prod deploy/mysql deploy/demo-files \
+            | ssh -o BatchMode=yes "$remote" "tar -xf - -C $remote_dir"
           {
-            printf 'export PROJECT_DIR=%q CORE_SERVICE_IMAGE=%q FRONTEND_IMAGE=%q GHCR_USER=%q GHCR_TOKEN=%q\n' \
-              "$PROJECT_DIR" "$CORE_SERVICE_IMAGE" "$FRONTEND_IMAGE" "$GHCR_USER" "$GHCR_TOKEN"
+            for key in PROJECT_DIR CORE_SERVICE_IMAGE FRONTEND_IMAGE GHCR_USER GHCR_TOKEN RESET_DEMO_DB \
+                       MYSQL_PASSWORD JWT_SECRET CAMPUSBRIDGE_IDENTITY_SECRET MYSQL_URL MYSQL_USERNAME \
+                       MYSQL_DOCKER_NETWORK CAMPUSBRIDGE_MAIL_API_BASE CAMPUSBRIDGE_MAIL_API_KEY; do
+              printf 'export %s=%q\n' "$key" "${!key}"
+            done
             cat .github/scripts/deploy.sh
           } | ssh -o BatchMode=yes "$remote" bash -s
 

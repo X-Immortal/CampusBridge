@@ -13,6 +13,7 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+.deployed-images.env
 *.local
 
 # Local Docker Compose overrides

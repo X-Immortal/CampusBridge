@@ -102,10 +102,15 @@ jobs:
           MYSQL_PASSWORD: ci-example-app-password
           JWT_SECRET: ci-example-jwt-secret-at-least-32-bytes
         run: |
-          for environment in dev test prod database; do
+          for environment in dev test database; do
             docker compose --env-file "deploy/$environment/.env.example" \
-              -f "deploy/$environment/docker-compose.yml" config --no-env-resolution --quiet
+              -f "deploy/$environment/docker-compose.yml" config --quiet
           done
+          images_env="$RUNNER_TEMP/campusbridge-deployed-images.env"
+          printf '%s\n' CORE_SERVICE_IMAGE=campusbridge-core-service:ci FRONTEND_IMAGE=campusbridge-frontend:ci \
+            > "$images_env"
+          docker compose --env-file deploy/prod/.env.example --env-file "$images_env" \
+            -f deploy/prod/docker-compose.yml config --quiet
 
   deploy:
     name: Deploy affected services

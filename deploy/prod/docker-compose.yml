@@ -29,8 +29,8 @@ services:
       - "127.0.0.1:18100:8080"
     environment:
       TZ: Asia/Shanghai
-      MYSQL_URL: jdbc:mysql://mysql:3306/campusbridge?connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true
-      MYSQL_USERNAME: campusbridge
+      MYSQL_URL: ${MYSQL_URL:-jdbc:mysql://mysql:3306/campusbridge?connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true}
+      MYSQL_USERNAME: ${MYSQL_USERNAME:-campusbridge}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请填写 MYSQL_PASSWORD}
       SPRING_DATA_REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?请填写至少 32 字节的 JWT_SECRET}
@@ -71,5 +71,5 @@ volumes:
 
 networks:
   database:
-    name: campusbridge-database
+    name: ${MYSQL_DOCKER_NETWORK:-campusbridge-database}
     external: true
