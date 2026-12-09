@@ -33,6 +33,11 @@ public interface NotificationMapper extends BaseMapper<Notification> {
                 .eq(Notification::getReceiverId, userId).eq(Notification::getId, notificationId));
     }
 
+    default int deleteForReceiver(long userId, long notificationId) {
+        return delete(Wrappers.<Notification>lambdaQuery()
+                .eq(Notification::getReceiverId, userId).eq(Notification::getId, notificationId));
+    }
+
     default int markRead(long userId, long notificationId, LocalDateTime now) {
         return update(null, Wrappers.<Notification>lambdaUpdate()
                 .eq(Notification::getReceiverId, userId).eq(Notification::getId, notificationId)

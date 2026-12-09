@@ -38,13 +38,26 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    public NotificationView markRead(Long userId, Long notificationId) {
-        int updated = notificationMapper.markRead(userId, notificationId, LocalDateTime.now());
+    @Transactional(readOnly = true)
+    public NotificationView get(Long userId, Long notificationId) {
         Notification notification = notificationMapper.findForReceiver(userId, notificationId);
         if (notification == null) {
             throw new BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND);
         }
-        NotificationView view = NotificationView.from(notification);
+        return NotificationView.from(notification);
+    }
+
+    @Override
+    public void delete(Long userId, Long notificationId) {
+        if (notificationMapper.deleteForReceiver(userId, notificationId) != 1) {
+            throw new BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND);
+        }
+    }
+
+    @Override
+    public NotificationView markRead(Long userId, Long notificationId) {
+        int updated = notificationMapper.markRead(userId, notificationId, LocalDateTime.now());
+        NotificationView view = get(userId, notificationId);
         if (updated == 1) {
             events.publishEvent(new NotificationChanged(userId, NotificationStreamEvent.READ, view));
         }

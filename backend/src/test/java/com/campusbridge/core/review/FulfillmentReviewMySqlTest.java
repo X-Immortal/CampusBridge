@@ -7,6 +7,7 @@ import com.campusbridge.core.review.dto.request.CreateReviewRequest;
 import com.campusbridge.core.review.dto.view.ReviewSummary;
 import com.campusbridge.core.review.enums.RevieweeRole;
 import com.campusbridge.core.review.service.ReviewService;
+import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,10 +19,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -108,6 +111,20 @@ class FulfillmentReviewMySqlTest {
             assertThat(row.revieweeRole()).isEqualTo(RevieweeRole.PROVIDER);
         });
         assertThatThrownBy(() -> reviews.createReview(requester, task, request)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void reviewNotificationLinksToTheFulfillmentAfterCommit() {
+        reviews.createReview(requester, task, new CreateReviewRequest(fulfillment, 5, "准时送达"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE receiver_id=?",
+                Long.class, provider)).isZero();
+        TestTransaction.flagForCommit();
+        TestTransaction.end();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                assertThat(jdbc.queryForList("""
+                        SELECT CONCAT(related_type, ':', related_id) FROM notifications
+                        WHERE receiver_id=? AND type='REVIEW_RECEIVED'
+                        """, String.class, provider)).containsExactly("FULFILLMENT:" + fulfillment));
     }
 
     @Test

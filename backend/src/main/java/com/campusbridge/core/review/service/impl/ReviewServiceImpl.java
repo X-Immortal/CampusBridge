@@ -85,7 +85,7 @@ public class ReviewServiceImpl implements ReviewService {
             credit.apply(recipient, reviewerId, adjustment, review.getId());
         }
         events.publishEvent(new NotificationRequested(recipient, NotificationType.REVIEW_RECEIVED, "收到履约评价",
-                "对方给出了 " + rating + " 星评价", RelatedType.REVIEW, review.getId()));
+                "对方给出了 " + rating + " 星评价", RelatedType.FULFILLMENT, fulfillment.id()));
         return review;
     }
 

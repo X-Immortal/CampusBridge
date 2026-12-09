@@ -341,6 +341,42 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     @Test
+    void contentReviewNotificationsLinkToTheReviewedPostOrTaskAfterCommit() {
+        String title = UUID.randomUUID().toString();
+        db.update("INSERT INTO posts(author_id,title,content,status) VALUES(?,?,'待审核正文','PENDING_REVIEW')",
+                owner, title);
+        long post = db.queryForObject("SELECT id FROM posts WHERE author_id=? AND title=?", Long.class, owner, title);
+        db.update("""
+                INSERT INTO tasks(category, matching_mode, description, campus, location, deadline, reward_type,
+                    completion_standard, requester_id, title, status)
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE',
+                        'Deliver',?,?,'PENDING_REVIEW')
+                """, owner, title);
+        long task = db.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND title=?", Long.class,
+                owner, title);
+        tx.executeWithoutResult(s -> {
+            events.publishEvent(new ContentReviewRequested(ContentTarget.POST, post, owner, Map.of("title", title),
+                    List.of(), "待审核"));
+            events.publishEvent(new ContentReviewRequested(ContentTarget.TASK, task, owner, Map.of("title", title),
+                    List.of(), "待审核"));
+        });
+        for (var type : ContentTarget.values()) {
+            long target = type == ContentTarget.POST ? post : task;
+            long ticket = db.queryForObject(
+                    "SELECT id FROM content_review_tickets WHERE target_type=? AND target_id=?",
+                    Long.class, type.name(), target);
+            tickets.decide(ticket, admin, true, null);
+        }
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            var targets = db.queryForList("""
+                    SELECT CONCAT(related_type,':',related_id) FROM notifications
+                    WHERE receiver_id=? AND type='CONTENT_REVIEWED'
+                    """, String.class, owner);
+            assertThat(targets).containsExactlyInAnyOrder("POST:" + post, "TASK:" + task);
+        });
+    }
+
+    @Test
     void reviewAndWithdrawalCommitOnlyOneBusinessTransition() throws Exception {
         String title = UUID.randomUUID().toString();
         db.update("""

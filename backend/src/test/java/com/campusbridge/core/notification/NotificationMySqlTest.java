@@ -1,5 +1,7 @@
 package com.campusbridge.core.notification;
 
+import com.campusbridge.core.account.enums.UserRole;
+import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.event.NotificationRequested;
@@ -14,19 +16,26 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class NotificationMySqlTest {
@@ -34,6 +43,8 @@ class NotificationMySqlTest {
     @Autowired private TransactionTemplate transactions;
     @Autowired private NotificationService notifications;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private MockMvc mvc;
+    @Autowired private JwtTokenIssuer tokens;
     private long receiver;
     private long other;
 
@@ -101,6 +112,33 @@ class NotificationMySqlTest {
         assertThat(notifications.markAllRead(receiver).updatedCount()).isZero();
         assertThat(notifications.list(receiver, query).total()).isZero();
         assertThat(notifications.countUnread(other)).isOne();
+    }
+
+    @Test
+    void onlyTheReceiverCanReadOrDeleteANotification() throws Exception {
+        transactions.executeWithoutResult(tx -> events.publishEvent(request(receiver, 31)));
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(
+                () -> assertThat(notifications.countUnread(receiver)).isOne());
+        long id = notifications.list(receiver, new NotificationQuery()).items().get(0).id();
+        String path = "/api/v1/notifications/" + id;
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(delete(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", bearer(other))).andExpect(status().isNotFound());
+        mvc.perform(delete(path).header("Authorization", bearer(other))).andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization", bearer(receiver)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(id))
+                .andExpect(jsonPath("$.data.relatedType").value("FULFILLMENT"))
+                .andExpect(jsonPath("$.data.relatedId").value(31));
+        assertThat(notifications.countUnread(receiver)).isOne();
+        mvc.perform(delete(path).header("Authorization", bearer(receiver))).andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization", bearer(receiver))).andExpect(status().isNotFound());
+        mvc.perform(delete(path).header("Authorization", bearer(receiver))).andExpect(status().isNotFound());
+        assertThat(notifications.countUnread(receiver)).isZero();
+        assertThat(notifications.list(receiver, new NotificationQuery()).total()).isZero();
+    }
+
+    private String bearer(long userId) {
+        return "Bearer " + tokens.issueAccessToken(userId, UserRole.USER, false, UUID.randomUUID().toString());
     }
 
     private NotificationRequested request(long receiverId, long fulfillmentId) {

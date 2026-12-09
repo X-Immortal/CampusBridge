@@ -90,8 +90,12 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "工单已处理");
         }
         if (ticket.getAuthorId() != admin) {
+            RelatedType relatedType = switch (ticket.getTargetType()) {
+                case POST -> RelatedType.POST;
+                case TASK -> RelatedType.TASK;
+            };
             events.publishEvent(new NotificationRequested(ticket.getAuthorId(), NotificationType.CONTENT_REVIEWED,
-                    "内容审核结果", approve ? "内容已通过审核" : reason, RelatedType.CONTENT_REVIEW, id));
+                    "内容审核结果", approve ? "内容已通过审核" : reason, relatedType, ticket.getTargetId()));
         }
         return get(id);
     }

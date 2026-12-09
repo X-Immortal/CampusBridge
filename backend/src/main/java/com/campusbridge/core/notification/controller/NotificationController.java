@@ -14,12 +14,15 @@ import com.campusbridge.core.account.security.UserPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "站内通知")
@@ -46,6 +49,29 @@ public class NotificationController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(new UnreadCountView(notificationService.countUnread(
                 principal.getUserId())));
+    }
+
+    @GetMapping("/{notificationId}")
+    @Operation(summary = "读取本人单条通知")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    public ApiResponse<NotificationView> get(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive Long notificationId) {
+        return ApiResponse.success(notificationService.get(principal.getUserId(), notificationId));
+    }
+
+    @DeleteMapping("/{notificationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "删除本人单条通知")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    public void delete(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive Long notificationId) {
+        notificationService.delete(principal.getUserId(), notificationId);
     }
 
     @PostMapping("/{notificationId}/read")
