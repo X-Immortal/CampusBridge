@@ -25,6 +25,10 @@ export function listConversations(params?: Query<'listConversations'>) {
   return request<NonNullable<Schema<'ApiResponsePagedResultConversationView'>['data']>>({ method: 'GET', url: '/conversations', params })
 }
 
+export function getConversation(conversationId: number) {
+  return request<NonNullable<Schema<'ApiResponseConversationView'>['data']>>({ method: 'GET', url: `/conversations/${conversationId}` })
+}
+
 export function createConversation(data: Schema<'CreateConversationRequest'>) {
   return request<NonNullable<Schema<'ApiResponseConversationView'>['data']>>({ method: 'POST', url: '/conversations', data })
 }

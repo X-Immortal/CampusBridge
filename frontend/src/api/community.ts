@@ -29,8 +29,12 @@ export function getPostDetail(postId: number) {
   return request<NonNullable<Schema<'ApiResponsePostDetailView'>['data']>>({ method: 'GET', url: `/posts/${postId}` })
 }
 
-export function updatePost(postId: number, data: Schema<'UpdatePostRequest'>) {
-  return request<NonNullable<Schema<'ApiResponsePostView'>['data']>>({ method: 'PUT', url: `/posts/${postId}`, data })
+export function updatePost(postId: number, data: Schema<'UpdatePostRequest'>, files: readonly File[] = []) {
+  return request<NonNullable<Schema<'ApiResponsePostView'>['data']>>({
+    method: 'PUT',
+    url: `/posts/${postId}`,
+    data: files.length ? multipart({ data: jsonPart(data), files }) : data
+  })
 }
 
 export function closePost(postId: number) {
@@ -57,10 +61,30 @@ export function listReplies(postId: number, params?: Query<'listReplies'>) {
   return request<NonNullable<Schema<'ApiResponsePagedResultReplyView'>['data']>>({ method: 'GET', url: `/posts/${postId}/replies`, params })
 }
 
+export function listReplyChildren(postId: number, rootReplyId: number, params?: Query<'listChildren'>) {
+  return request<NonNullable<Schema<'ApiResponsePagedResultReplyView'>['data']>>({ method: 'GET', url: `/posts/${postId}/replies/${rootReplyId}/children`, params })
+}
+
 export function createReply(postId: number, data: Schema<'CreateReplyRequest'>) {
   return request<NonNullable<Schema<'ApiResponseReplyView'>['data']>>({ method: 'POST', url: `/posts/${postId}/replies`, data })
 }
 
-export function acceptReply(postId: number, replyId: number) {
-  return request<NonNullable<Schema<'ApiResponseAcceptedReplyView'>['data']>>({ method: 'POST', url: `/posts/${postId}/replies/${replyId}/accept` })
+export function deleteReply(postId: number, replyId: number) {
+  return request<void>({ method: 'DELETE', url: `/posts/${postId}/replies/${replyId}` })
+}
+
+export function likeReply(postId: number, replyId: number) {
+  return request<NonNullable<Schema<'ApiResponsePostInteractionView'>['data']>>({ method: 'POST', url: `/posts/${postId}/replies/${replyId}/like` })
+}
+
+export function unlikeReply(postId: number, replyId: number) {
+  return request<void>({ method: 'DELETE', url: `/posts/${postId}/replies/${replyId}/like` })
+}
+
+export function pinReply(postId: number, replyId: number) {
+  return request<NonNullable<Schema<'ApiResponsePinnedReplyView'>['data']>>({ method: 'POST', url: `/posts/${postId}/replies/${replyId}/pin` })
+}
+
+export function unpinReply(postId: number) {
+  return request<void>({ method: 'DELETE', url: `/posts/${postId}/pin` })
 }

@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/api/v1/account/email": {
+    "/account/email": {
         parameters: {
             query?: never;
             header?: never;
@@ -21,7 +21,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/account/email/confirm": {
+    "/account/email/confirm": {
         parameters: {
             query?: never;
             header?: never;
@@ -38,7 +38,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/account/password": {
+    "/account/password": {
         parameters: {
             query?: never;
             header?: never;
@@ -55,7 +55,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/content-reviews": {
+    "/admin/content-reviews": {
         parameters: {
             query?: never;
             header?: never;
@@ -75,7 +75,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/content-reviews/{id}": {
+    "/admin/content-reviews/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -95,7 +95,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/content-reviews/{id}/approve": {
+    "/admin/content-reviews/{id}/approve": {
         parameters: {
             query?: never;
             header?: never;
@@ -115,7 +115,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/content-reviews/{id}/images/{fileId}": {
+    "/admin/content-reviews/{id}/images/{fileId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -135,7 +135,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/content-reviews/{id}/reject": {
+    "/admin/content-reviews/{id}/reject": {
         parameters: {
             query?: never;
             header?: never;
@@ -155,7 +155,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/dashboard/report-status": {
+    "/admin/dashboard/report-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -175,7 +175,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/dashboard/report-target-type": {
+    "/admin/dashboard/report-target-type": {
         parameters: {
             query?: never;
             header?: never;
@@ -195,7 +195,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/dashboard/summary": {
+    "/admin/dashboard/summary": {
         parameters: {
             query?: never;
             header?: never;
@@ -215,7 +215,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/dashboard/task-status": {
+    "/admin/dashboard/task-status": {
         parameters: {
             query?: never;
             header?: never;
@@ -235,7 +235,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/dashboard/todos": {
+    "/admin/dashboard/todos": {
         parameters: {
             query?: never;
             header?: never;
@@ -255,7 +255,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/dashboard/trends": {
+    "/admin/dashboard/trends": {
         parameters: {
             query?: never;
             header?: never;
@@ -275,7 +275,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/disputes": {
+    "/admin/disputes": {
         parameters: {
             query?: never;
             header?: never;
@@ -295,7 +295,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/disputes/{id}/claim": {
+    "/admin/disputes/{id}/claim": {
         parameters: {
             query?: never;
             header?: never;
@@ -315,7 +315,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/disputes/{id}/ruling": {
+    "/admin/disputes/{id}/ruling": {
         parameters: {
             query?: never;
             header?: never;
@@ -335,7 +335,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/moderation-decisions/{id}": {
+    "/admin/moderation-decisions/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -355,7 +355,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/posts/{id}": {
+    "/admin/posts/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -375,7 +375,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/posts/{id}/replies": {
+    "/admin/posts/{id}/replies": {
         parameters: {
             query?: never;
             header?: never;
@@ -395,7 +395,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/reports": {
+    "/admin/reports": {
         parameters: {
             query?: never;
             header?: never;
@@ -415,7 +415,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/reports/targets": {
+    "/admin/reports/targets": {
         parameters: {
             query?: never;
             header?: never;
@@ -435,7 +435,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/reports/{id}": {
+    "/admin/reports/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -455,7 +455,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/reports/{id}/dismiss": {
+    "/admin/reports/{id}/dismiss": {
         parameters: {
             query?: never;
             header?: never;
@@ -475,7 +475,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/reports/{id}/images/{fileId}": {
+    "/admin/reports/{id}/images/{fileId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -495,7 +495,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/reports/{id}/punish": {
+    "/admin/reports/{id}/punish": {
         parameters: {
             query?: never;
             header?: never;
@@ -515,7 +515,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/verifications/pending": {
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 分页检索用户账号
+         * @description 需要当前账号具有 ADMIN 角色。
+         */
+        get: operations["listAdminUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{userId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 封禁用户账号
+         * @description 需要当前账号具有 ADMIN 角色。
+         */
+        post: operations["disableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{userId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 手动解禁用户账号
+         * @description 需要当前账号具有 ADMIN 角色。
+         */
+        post: operations["enableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 分页查询实名审核记录
+         * @description 需要当前账号具有 ADMIN 角色。
+         */
+        get: operations["listVerifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/verifications/pending": {
         parameters: {
             query?: never;
             header?: never;
@@ -535,7 +615,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/verifications/{id}/approve": {
+    "/admin/verifications/{id}/approve": {
         parameters: {
             query?: never;
             header?: never;
@@ -555,7 +635,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/verifications/{id}/reject": {
+    "/admin/verifications/{id}/reject": {
         parameters: {
             query?: never;
             header?: never;
@@ -575,7 +655,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/csrf": {
+    "/auth/csrf": {
         parameters: {
             query?: never;
             header?: never;
@@ -592,7 +672,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/login": {
+    "/auth/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -609,7 +689,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/logout": {
+    "/auth/logout": {
         parameters: {
             query?: never;
             header?: never;
@@ -626,7 +706,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/password/reset": {
+    "/auth/password/reset": {
         parameters: {
             query?: never;
             header?: never;
@@ -643,7 +723,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/password/send-code": {
+    "/auth/password/send-code": {
         parameters: {
             query?: never;
             header?: never;
@@ -660,7 +740,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/refresh": {
+    "/auth/refresh": {
         parameters: {
             query?: never;
             header?: never;
@@ -677,7 +757,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/register": {
+    "/auth/register": {
         parameters: {
             query?: never;
             header?: never;
@@ -694,7 +774,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/register/send-code": {
+    "/auth/register/send-code": {
         parameters: {
             query?: never;
             header?: never;
@@ -711,7 +791,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/blocks": {
+    "/blocks": {
         parameters: {
             query?: never;
             header?: never;
@@ -728,7 +808,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/blocks/check/{targetUserId}": {
+    "/blocks/check/{targetUserId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -745,7 +825,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/blocks/{blockedUserId}": {
+    "/blocks/{blockedUserId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -763,7 +843,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/chat/ws-ticket": {
+    "/chat/ws-ticket": {
         parameters: {
             query?: never;
             header?: never;
@@ -780,7 +860,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/content": {
+    "/content": {
         parameters: {
             query?: never;
             header?: never;
@@ -797,7 +877,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/conversations": {
+    "/conversations": {
         parameters: {
             query?: never;
             header?: never;
@@ -815,7 +895,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/conversations/read-all": {
+    "/conversations/read-all": {
         parameters: {
             query?: never;
             header?: never;
@@ -832,7 +912,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/conversations/unread-count": {
+    "/conversations/unread-count": {
         parameters: {
             query?: never;
             header?: never;
@@ -849,7 +929,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/conversations/{conversationId}/messages": {
+    "/conversations/{conversationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取本人会话详情 */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/conversations/{conversationId}/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -867,7 +964,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/conversations/{conversationId}/messages/image": {
+    "/conversations/{conversationId}/messages/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -884,7 +981,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/conversations/{conversationId}/messages/{messageId}/image": {
+    "/conversations/{conversationId}/messages/{messageId}/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -901,7 +998,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/conversations/{conversationId}/read": {
+    "/conversations/{conversationId}/read": {
         parameters: {
             query?: never;
             header?: never;
@@ -918,7 +1015,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/disputes/{id}": {
+    "/disputes/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -935,7 +1032,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/disputes/{id}/evidence": {
+    "/disputes/{id}/evidence": {
         parameters: {
             query?: never;
             header?: never;
@@ -952,7 +1049,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/disputes/{id}/evidence/images": {
+    "/disputes/{id}/evidence/images": {
         parameters: {
             query?: never;
             header?: never;
@@ -969,7 +1066,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/disputes/{id}/images/{fileId}": {
+    "/disputes/{id}/images/{fileId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -986,7 +1083,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/fulfillments/{fulfillmentId}": {
+    "/fulfillments/{fulfillmentId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1003,7 +1100,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/home/recommendations": {
+    "/home/recommendations": {
         parameters: {
             query?: never;
             header?: never;
@@ -1020,7 +1117,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/notifications": {
+    "/notifications": {
         parameters: {
             query?: never;
             header?: never;
@@ -1037,7 +1134,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/notifications/read-all": {
+    "/notifications/read-all": {
         parameters: {
             query?: never;
             header?: never;
@@ -1054,7 +1151,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/notifications/stream": {
+    "/notifications/stream": {
         parameters: {
             query?: never;
             header?: never;
@@ -1075,7 +1172,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/notifications/unread-count": {
+    "/notifications/unread-count": {
         parameters: {
             query?: never;
             header?: never;
@@ -1092,7 +1189,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/notifications/{notificationId}/read": {
+    "/notifications/{notificationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取本人单条通知 */
+        get: operations["getNotification"];
+        put?: never;
+        post?: never;
+        /** 删除本人单条通知 */
+        delete: operations["deleteNotification"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notificationId}/read": {
         parameters: {
             query?: never;
             header?: never;
@@ -1109,7 +1224,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/points": {
+    "/points": {
         parameters: {
             query?: never;
             header?: never;
@@ -1126,7 +1241,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/points/check-ins": {
+    "/points/check-ins": {
         parameters: {
             query?: never;
             header?: never;
@@ -1143,7 +1258,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/points/transactions": {
+    "/points/transactions": {
         parameters: {
             query?: never;
             header?: never;
@@ -1160,7 +1275,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts": {
+    "/posts": {
         parameters: {
             query?: never;
             header?: never;
@@ -1178,7 +1293,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/marked": {
+    "/posts/marked": {
         parameters: {
             query?: never;
             header?: never;
@@ -1195,7 +1310,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/replied": {
+    "/posts/replied": {
         parameters: {
             query?: never;
             header?: never;
@@ -1212,7 +1327,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/tags/recommended": {
+    "/posts/tags/recommended": {
         parameters: {
             query?: never;
             header?: never;
@@ -1229,7 +1344,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/{postId}": {
+    "/posts/{postId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1238,7 +1353,7 @@ export interface paths {
         };
         /** 读取帖子详情 */
         get: operations["getPostDetail"];
-        /** 编辑帖子标题、正文与话题标签 */
+        /** 编辑帖子文案、话题标签与配图 */
         put: operations["updatePost"];
         post?: never;
         /** 删除本人帖子 */
@@ -1248,7 +1363,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/{postId}/close": {
+    "/posts/{postId}/close": {
         parameters: {
             query?: never;
             header?: never;
@@ -1265,7 +1380,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/{postId}/images/{fileId}": {
+    "/posts/{postId}/images/{fileId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1282,7 +1397,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/{postId}/interactions": {
+    "/posts/{postId}/interactions": {
         parameters: {
             query?: never;
             header?: never;
@@ -1300,7 +1415,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/{postId}/reopen": {
+    "/posts/{postId}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 取消回复置顶 */
+        delete: operations["unpinReply"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{postId}/reopen": {
         parameters: {
             query?: never;
             header?: never;
@@ -1317,7 +1449,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/{postId}/replies": {
+    "/posts/{postId}/replies": {
         parameters: {
             query?: never;
             header?: never;
@@ -1335,7 +1467,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/{postId}/replies/{replyId}/accept": {
+    "/posts/{postId}/replies/{replyId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1344,15 +1476,67 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 采纳帖子回复 */
-        post: operations["acceptReply"];
+        post?: never;
+        /** 删除本人回复 */
+        delete: operations["deleteReply"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{postId}/replies/{replyId}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 点赞回复 */
+        post: operations["likeReply"];
+        /** 取消回复点赞 */
+        delete: operations["unlikeReply"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{postId}/replies/{replyId}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 置顶帖子回复 */
+        post: operations["pinReply"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/reports": {
+    "/posts/{postId}/replies/{rootReplyId}/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页读取楼中楼回复 */
+        get: operations["listChildren"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports": {
         parameters: {
             query?: never;
             header?: never;
@@ -1370,7 +1554,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/reports/{id}/decision": {
+    "/reports/{id}/decision": {
         parameters: {
             query?: never;
             header?: never;
@@ -1387,7 +1571,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/task-applications/mine": {
+    "/task-applications/mine": {
         parameters: {
             query?: never;
             header?: never;
@@ -1404,7 +1588,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/task-applications/{applicationId}": {
+    "/task-applications/{applicationId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1421,7 +1605,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/task-drafts": {
+    "/task-drafts": {
         parameters: {
             query?: never;
             header?: never;
@@ -1439,7 +1623,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/task-drafts/{draftId}": {
+    "/task-drafts/{draftId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1458,7 +1642,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/task-drafts/{draftId}/publish": {
+    "/task-drafts/{draftId}/publish": {
         parameters: {
             query?: never;
             header?: never;
@@ -1475,7 +1659,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks": {
+    "/tasks": {
         parameters: {
             query?: never;
             header?: never;
@@ -1493,7 +1677,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}": {
+    "/tasks/{taskId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1510,7 +1694,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/accept": {
+    "/tasks/{taskId}/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -1527,7 +1711,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/applications": {
+    "/tasks/{taskId}/applications": {
         parameters: {
             query?: never;
             header?: never;
@@ -1545,7 +1729,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/applications/{applicationId}/accept": {
+    "/tasks/{taskId}/applications/{applicationId}/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -1562,7 +1746,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/cancel": {
+    "/tasks/{taskId}/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -1579,7 +1763,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/completion": {
+    "/tasks/{taskId}/completion": {
         parameters: {
             query?: never;
             header?: never;
@@ -1596,7 +1780,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/completion/confirm": {
+    "/tasks/{taskId}/completion/confirm": {
         parameters: {
             query?: never;
             header?: never;
@@ -1613,7 +1797,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/completion/reject": {
+    "/tasks/{taskId}/completion/reject": {
         parameters: {
             query?: never;
             header?: never;
@@ -1630,7 +1814,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/completion/{proofId}/images/{fileId}": {
+    "/tasks/{taskId}/completion/{proofId}/images/{fileId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1647,7 +1831,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/disputes": {
+    "/tasks/{taskId}/disputes": {
         parameters: {
             query?: never;
             header?: never;
@@ -1664,7 +1848,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/fulfillments": {
+    "/tasks/{taskId}/fulfillments": {
         parameters: {
             query?: never;
             header?: never;
@@ -1681,7 +1865,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/provider-withdrawal": {
+    "/tasks/{taskId}/provider-withdrawal": {
         parameters: {
             query?: never;
             header?: never;
@@ -1698,7 +1882,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{taskId}/reviews": {
+    "/tasks/{taskId}/reviews": {
         parameters: {
             query?: never;
             header?: never;
@@ -1716,7 +1900,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/me": {
+    "/users/me": {
         parameters: {
             query?: never;
             header?: never;
@@ -1733,7 +1917,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/me/avatar": {
+    "/users/me/avatar": {
         parameters: {
             query?: never;
             header?: never;
@@ -1750,7 +1934,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/me/fulfillments": {
+    "/users/me/fulfillments": {
         parameters: {
             query?: never;
             header?: never;
@@ -1767,7 +1951,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/me/profile": {
+    "/users/me/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询本人帖子 */
+        get: operations["listMyPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/profile": {
         parameters: {
             query?: never;
             header?: never;
@@ -1785,7 +1986,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/me/tasks": {
+    "/users/me/tasks": {
         parameters: {
             query?: never;
             header?: never;
@@ -1802,7 +2003,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/{userId}/avatar": {
+    "/users/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按昵称搜索已启用用户 */
+        get: operations["searchUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/avatar": {
         parameters: {
             query?: never;
             header?: never;
@@ -1819,7 +2037,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/{userId}/profile": {
+    "/users/{userId}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 关注用户 */
+        post: operations["follow"];
+        /** 取消关注用户 */
+        delete: operations["unfollow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/followers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询用户粉丝列表 */
+        get: operations["followers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询用户关注列表 */
+        get: operations["following"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询用户公开帖子 */
+        get: operations["publicPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/profile": {
         parameters: {
             query?: never;
             header?: never;
@@ -1836,7 +2123,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/{userId}/review-summary": {
+    "/users/{userId}/review-summary": {
         parameters: {
             query?: never;
             header?: never;
@@ -1853,7 +2140,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/{userId}/reviews": {
+    "/users/{userId}/reviews": {
         parameters: {
             query?: never;
             header?: never;
@@ -1870,7 +2157,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/{userId}/tasks": {
+    "/users/{userId}/tasks": {
         parameters: {
             query?: never;
             header?: never;
@@ -1887,7 +2174,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/verifications": {
+    "/verifications": {
         parameters: {
             query?: never;
             header?: never;
@@ -1905,7 +2192,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/verifications/current": {
+    "/verifications/current": {
         parameters: {
             query?: never;
             header?: never;
@@ -1922,7 +2209,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/verifications/{verificationId}/image": {
+    "/verifications/{verificationId}/image": {
         parameters: {
             query?: never;
             header?: never;
@@ -1943,18 +2230,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AcceptedReplyView: {
+        AdminUserView: {
+            avatarUrl?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /**
+             * @description 由信用分确定的信用档位
+             * @enum {string}
+             */
+            creditLevel?: "EXCELLENT" | "GREAT" | "GOOD" | "FAIR" | "POOR";
+            /** Format: int32 */
+            creditScore?: number;
+            disabledReason?: string;
+            /** Format: date-time */
+            disabledUntil?: string;
+            email?: string;
+            enabled?: boolean;
+            nickname?: string;
+            /** @enum {string} */
+            role?: "USER" | "ADMIN";
             /** Format: int64 */
-            acceptedReplyId?: number;
-            /** Format: int64 */
-            postId?: number;
-        };
-        /** @description 接口成功响应 */
-        ApiResponseAcceptedReplyView: {
-            code?: string;
-            data?: components["schemas"]["AcceptedReplyView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            userId?: number;
+            verified?: boolean;
         };
         /** @description 接口成功响应 */
         ApiResponseAvatarView: {
@@ -2147,6 +2444,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponsePagedResultAdminUserView: {
+            code?: string;
+            data?: components["schemas"]["PagedResultAdminUserView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponsePagedResultContentItemView: {
             code?: string;
             data?: components["schemas"]["PagedResultContentItemView"];
@@ -2259,9 +2563,30 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponsePagedResultUserFollowView: {
+            code?: string;
+            data?: components["schemas"]["PagedResultUserFollowView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponsePagedResultUserSearchView: {
+            code?: string;
+            data?: components["schemas"]["PagedResultUserSearchView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponsePagedResultVerificationDetail: {
             code?: string;
             data?: components["schemas"]["PagedResultVerificationDetail"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponsePinnedReplyView: {
+            code?: string;
+            data?: components["schemas"]["PinnedReplyView"];
             message?: string;
             meta?: components["schemas"]["ResponseMeta"];
         };
@@ -2593,6 +2918,7 @@ export interface components {
             lastReadAt?: string;
             /** Format: int64 */
             lastReadMessageId?: number;
+            peerAvatarUrl?: string;
             peerNickname?: string;
             /** Format: int64 */
             peerUserId?: number;
@@ -2726,6 +3052,11 @@ export interface components {
             newPosts?: number[];
             newTasks?: number[];
             newUsers?: number[];
+        };
+        DisableAccountRequest: {
+            /** Format: int32 */
+            days?: number;
+            reason?: string;
         };
         /** @description 驳回举报的可选说明 */
         DismissReportRequest: {
@@ -2972,6 +3303,7 @@ export interface components {
             status?: "PENDING" | "DISMISSED" | "PUNISHED";
             /** Format: int64 */
             targetId?: number;
+            targetSummary?: string;
             /** @enum {string} */
             targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };
@@ -2997,11 +3329,21 @@ export interface components {
              * @description 站内通知的业务类型
              * @enum {string}
              */
-            type?: "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_ACCEPTED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "VERIFICATION_REVIEWED" | "WELCOME";
+            type?: "ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME";
         };
         /** @description 发起履约争议的原因 */
         OpenDisputeRequest: {
             reason: string;
+        };
+        /** @description 按页返回的查询结果 */
+        PagedResultAdminUserView: {
+            items?: components["schemas"]["AdminUserView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultContentItemView: {
@@ -3164,6 +3506,26 @@ export interface components {
             total?: number;
         };
         /** @description 按页返回的查询结果 */
+        PagedResultUserFollowView: {
+            items?: components["schemas"]["UserFollowView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        /** @description 按页返回的查询结果 */
+        PagedResultUserSearchView: {
+            items?: components["schemas"]["UserSearchView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        /** @description 按页返回的查询结果 */
         PagedResultVerificationDetail: {
             items?: components["schemas"]["VerificationDetail"][];
             /** Format: int32 */
@@ -3173,9 +3535,16 @@ export interface components {
             /** Format: int64 */
             total?: number;
         };
+        PinnedReplyView: {
+            /** Format: int64 */
+            pinnedReplyId?: number;
+            /** Format: int64 */
+            postId?: number;
+        };
         PointAccountView: {
             /** Format: int32 */
             balance?: number;
+            checkedInToday?: boolean;
             /** Format: int32 */
             frozenBalance?: number;
             /** Format: int64 */
@@ -3208,12 +3577,12 @@ export interface components {
             type?: "INITIAL_VERIFICATION" | "DAILY_CHECK_IN" | "ESCROW_FREEZE" | "ESCROW_SETTLE" | "ESCROW_REFUND";
         };
         PostDetailView: {
-            acceptedReply?: components["schemas"]["ReplyView"];
-            /** Format: int64 */
-            acceptedReplyId?: number;
             images?: components["schemas"]["FileView"][];
             likedByCurrentUser?: boolean;
             markedByCurrentUser?: boolean;
+            pinnedReply?: components["schemas"]["ReplyView"];
+            /** Format: int64 */
+            pinnedReplyId?: number;
             post?: components["schemas"]["PostView"];
         };
         PostInteractionView: {
@@ -3224,7 +3593,7 @@ export interface components {
             /** Format: int64 */
             targetId?: number;
             /** @enum {string} */
-            targetType?: "POST";
+            targetType?: "POST" | "REPLY";
             /** @enum {string} */
             type?: "LIKE" | "MARK";
             /** Format: int64 */
@@ -3232,8 +3601,7 @@ export interface components {
         };
         /** @description 帖子视图 */
         PostView: {
-            /** Format: int64 */
-            acceptedReplyId?: number;
+            authorAvatarUrl?: string;
             /** Format: int64 */
             authorId?: number;
             authorName?: string;
@@ -3246,6 +3614,8 @@ export interface components {
             likeCount?: number;
             /** Format: int32 */
             markCount?: number;
+            /** Format: int64 */
+            pinnedReplyId?: number;
             /** Format: int32 */
             replyCount?: number;
             /**
@@ -3316,6 +3686,8 @@ export interface components {
         PunishReportRequest: {
             decisionNote: string;
             disableAccount?: boolean;
+            /** Format: int32 */
+            disableDays?: number;
             /**
              * @description 举报处罚等级
              * @enum {string}
@@ -3345,9 +3717,13 @@ export interface components {
         };
         /** @description 帖子回复 */
         ReplyView: {
+            authorAvatarUrl?: string;
             /** Format: int64 */
             authorId?: number;
             authorName?: string;
+            /** Format: int64 */
+            childCount?: number;
+            childPreview?: components["schemas"]["ReplyView"][];
             content?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -3355,10 +3731,14 @@ export interface components {
             id?: number;
             /** Format: int32 */
             likeCount?: number;
+            likedByCurrentUser?: boolean;
+            parentAuthorName?: string;
             /** Format: int64 */
             parentReplyId?: number;
             /** Format: int64 */
             postId?: number;
+            /** Format: int64 */
+            rootReplyId?: number;
             /** @enum {string} */
             status?: "PUBLISHED" | "HIDDEN" | "DELETED";
         };
@@ -3667,8 +4047,10 @@ export interface components {
             id?: number;
             /** Format: int64 */
             providerId?: number;
+            providerName?: string;
             /** Format: int64 */
             requesterId?: number;
+            requesterName?: string;
             /**
              * @description 单次履约状态
              * @enum {string}
@@ -3800,6 +4182,8 @@ export interface components {
         /** @description 帖子编辑字段 */
         UpdatePostRequest: {
             content: string;
+            /** @description 按显示顺序保留的本帖图片编号 */
+            keepFileIds?: number[];
             /** @description 话题标签，去除首尾空白并去重 */
             tags: string[];
             title: string;
@@ -3813,14 +4197,26 @@ export interface components {
             skillTags?: string[];
         };
         UserBlockView: {
+            blockedAvatarUrl?: string;
             /** Format: int64 */
             blockedId?: number;
+            blockedNickname?: string;
             /** Format: int64 */
             blockerId?: number;
             /** Format: date-time */
             createdAt?: string;
             /** Format: int64 */
             id?: number;
+        };
+        UserFollowView: {
+            avatarUrl?: string;
+            /** Format: date-time */
+            followedAt?: string;
+            mutualFollow?: boolean;
+            nickname?: string;
+            /** Format: int64 */
+            userId?: number;
+            verified?: boolean;
         };
         UserHomepageView: {
             avatarUrl?: string;
@@ -3834,7 +4230,13 @@ export interface components {
             creditLevel?: "EXCELLENT" | "GREAT" | "GOOD" | "FAIR" | "POOR";
             /** Format: int32 */
             creditScore?: number;
+            followedByCurrentUser?: boolean;
+            /** Format: int64 */
+            followerCount?: number;
+            /** Format: int64 */
+            followingCount?: number;
             interestTags?: string[];
+            mutualFollow?: boolean;
             nickname?: string;
             reviewSummary?: components["schemas"]["ReviewSummary"];
             skillTags?: string[];
@@ -3858,6 +4260,14 @@ export interface components {
             maskedStudentNumber?: string;
             nickname?: string;
             skillTags?: string[];
+            /** Format: int64 */
+            userId?: number;
+            verified?: boolean;
+        };
+        UserSearchView: {
+            avatarUrl?: string;
+            campus?: string;
+            nickname?: string;
             /** Format: int64 */
             userId?: number;
             verified?: boolean;
@@ -5147,6 +5557,181 @@ export interface operations {
             };
         };
     };
+    listAdminUsers: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                enabled?: boolean;
+                verified?: boolean;
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResultAdminUserView"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账号无管理权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    disableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisableAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账号无管理权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账号无管理权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listVerifications: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "VERIFIED" | "REJECTED";
+                keyword?: string;
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResultVerificationDetail"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账号无管理权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listPendingVerifications: {
         parameters: {
             query?: {
@@ -6076,6 +6661,37 @@ export interface operations {
             };
         };
     };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseConversationView"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listMessages: {
         parameters: {
             query?: {
@@ -6628,7 +7244,7 @@ export interface operations {
         parameters: {
             query?: {
                 unreadOnly?: boolean;
-                types?: ("APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_ACCEPTED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "VERIFICATION_REVIEWED" | "WELCOME")[];
+                types?: ("ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME")[];
                 keyword?: string;
                 /** @description 页码，从 1 开始 */
                 page?: number;
@@ -6757,6 +7373,102 @@ export interface operations {
             };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNotificationView"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7116,6 +7828,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdatePostRequest"];
+                "multipart/form-data": {
+                    data: components["schemas"]["UpdatePostRequest"];
+                    files?: string[];
+                };
             };
         };
         responses: {
@@ -7130,6 +7846,15 @@ export interface operations {
             };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求内容过大 */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7324,6 +8049,35 @@ export interface operations {
             };
         };
     };
+    unpinReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     reopenPost: {
         parameters: {
             query?: never;
@@ -7471,7 +8225,108 @@ export interface operations {
             };
         };
     };
-    acceptReply: {
+    deleteReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: number;
+                replyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    likeReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: number;
+                replyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePostInteractionView"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unlikeReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: number;
+                replyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    pinReply: {
         parameters: {
             query?: never;
             header?: never;
@@ -7489,7 +8344,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAcceptedReplyView"];
+                    "*/*": components["schemas"]["ApiResponsePinnedReplyView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7499,6 +8354,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listChildren: {
+        parameters: {
+            query?: {
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path: {
+                postId: number;
+                rootReplyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResultReplyView"];
                 };
             };
         };
@@ -8865,6 +9748,7 @@ export interface operations {
         parameters: {
             query?: {
                 role?: "REQUESTER" | "PROVIDER";
+                status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
                 /** @description 页码，从 1 开始 */
                 page?: number;
                 /** @description 每页条数 */
@@ -8892,6 +9776,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listMyPosts: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                /** @description 按完整话题标签筛选 */
+                tag?: string;
+                status?: "PUBLISHED" | "PENDING_REVIEW" | "HIDDEN" | "CLOSED" | "DELETED" | "REJECTED";
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResultPostView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8971,6 +9893,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "TERMINATED" | "REJECTED";
+                role?: "REQUESTER" | "PROVIDER";
                 keyword?: string;
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
                 campus?: string;
@@ -9017,6 +9940,41 @@ export interface operations {
             };
         };
     };
+    searchUsers: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResultUserSearchView"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     readAvatar: {
         parameters: {
             query?: never;
@@ -9035,6 +9993,151 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    follow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unfollow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    followers: {
+        parameters: {
+            query?: {
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResultUserFollowView"];
+                };
+            };
+        };
+    };
+    following: {
+        parameters: {
+            query?: {
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResultUserFollowView"];
+                };
+            };
+        };
+    };
+    publicPosts: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                /** @description 按完整话题标签筛选 */
+                tag?: string;
+                status?: "PUBLISHED" | "PENDING_REVIEW" | "HIDDEN" | "CLOSED" | "DELETED" | "REJECTED";
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResultPostView"];
                 };
             };
         };

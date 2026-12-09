@@ -23,7 +23,7 @@ defineProps<{
     <strong v-if="type === 'ONLINE' && amount != null" class="tabular">
       <span class="reward-text__currency">¥</span>{{ amount }}
     </strong>
-    <span v-else-if="type === 'ONLINE'">线上悬赏</span>
+    <span v-else-if="type === 'ONLINE'">线上支付</span>
     <span v-else-if="type === 'OFFLINE'" :title="description || undefined">线下协商</span>
     <span v-else>无偿互助</span>
   </span>

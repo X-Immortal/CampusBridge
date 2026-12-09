@@ -93,6 +93,10 @@ export function punishReport(id: number, data: Schema<'PunishReportRequest'>) {
   return request<NonNullable<Schema<'ApiResponseModerationDecisionView'>['data']>>({ method: 'POST', url: `/admin/reports/${id}/punish`, data })
 }
 
+export function listVerifications(params?: Query<'listVerifications'>) {
+  return request<NonNullable<Schema<'ApiResponsePagedResultVerificationDetail'>['data']>>({ method: 'GET', url: '/admin/verifications', params })
+}
+
 export function listPendingVerifications(params?: Query<'listPendingVerifications'>) {
   return request<NonNullable<Schema<'ApiResponsePagedResultVerificationDetail'>['data']>>({ method: 'GET', url: '/admin/verifications/pending', params })
 }
@@ -103,4 +107,16 @@ export function approveVerification(id: number) {
 
 export function rejectVerification(id: number, data: Schema<'ReasonRequest'>) {
   return request<NonNullable<Schema<'ApiResponseVerificationReviewView'>['data']>>({ method: 'POST', url: `/admin/verifications/${id}/reject`, data })
+}
+
+export function listAdminUsers(params?: Query<'listAdminUsers'>) {
+  return request<NonNullable<Schema<'ApiResponsePagedResultAdminUserView'>['data']>>({ method: 'GET', url: '/admin/users', params })
+}
+
+export function disableAdminUser(userId: number, data: Schema<'DisableAccountRequest'> = {}) {
+  return request<void>({ method: 'POST', url: `/admin/users/${userId}/disable`, data })
+}
+
+export function enableAdminUser(userId: number) {
+  return request<void>({ method: 'POST', url: `/admin/users/${userId}/enable` })
 }

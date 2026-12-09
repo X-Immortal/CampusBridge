@@ -49,12 +49,40 @@ export function listMyTasks(params?: Query<'listMyTasks'>) {
   return request<NonNullable<Schema<'ApiResponsePagedResultTaskListItemView'>['data']>>({ method: 'GET', url: '/users/me/tasks', params })
 }
 
+export function listMyPosts(params?: Query<'listMyPosts'>) {
+  return request<NonNullable<Schema<'ApiResponsePagedResultPostView'>['data']>>({ method: 'GET', url: '/users/me/posts', params })
+}
+
+export function searchUsers(params?: Query<'searchUsers'>) {
+  return request<NonNullable<Schema<'ApiResponsePagedResultUserSearchView'>['data']>>({ method: 'GET', url: '/users/search', params })
+}
+
 export function readAvatar(userId: number) {
   return getBusinessImage(`/api/v1/users/${userId}/avatar`)
 }
 
 export function getUserHomepage(userId: number) {
   return request<NonNullable<Schema<'ApiResponseUserHomepageView'>['data']>>({ method: 'GET', url: `/users/${userId}/profile` })
+}
+
+export function followUser(userId: number) {
+  return request<void>({ method: 'POST', url: `/users/${userId}/follow` })
+}
+
+export function unfollowUser(userId: number) {
+  return request<void>({ method: 'DELETE', url: `/users/${userId}/follow` })
+}
+
+export function listUserFollowing(userId: number, params?: Query<'following'>) {
+  return request<NonNullable<Schema<'ApiResponsePagedResultUserFollowView'>['data']>>({ method: 'GET', url: `/users/${userId}/following`, params })
+}
+
+export function listUserFollowers(userId: number, params?: Query<'followers'>) {
+  return request<NonNullable<Schema<'ApiResponsePagedResultUserFollowView'>['data']>>({ method: 'GET', url: `/users/${userId}/followers`, params })
+}
+
+export function listUserPosts(userId: number, params?: Query<'publicPosts'>) {
+  return request<NonNullable<Schema<'ApiResponsePagedResultPostView'>['data']>>({ method: 'GET', url: `/users/${userId}/posts`, params })
 }
 
 export function getReviewSummary(userId: number) {
