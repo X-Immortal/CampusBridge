@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Search } from '@lucide/vue'
+import { Search, X } from '@lucide/vue'
 import { approveVerification, listVerifications, rejectVerification } from '@/api/admin'
 import type { Query, Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -25,7 +25,6 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listV
 }))
 const { busy, run } = useAction()
 const selected = ref<Schema<'VerificationDetail'>>()
-const showDetails = ref(false)
 
 const statusTabs: { value: VerificationStatus; label: string }[] = [
   { value: 'PENDING', label: verificationStatuses.PENDING },
@@ -34,7 +33,10 @@ const statusTabs: { value: VerificationStatus; label: string }[] = [
   { value: undefined, label: '全部记录' }
 ]
 
-watch([status, submittedKeyword], reset)
+watch([status, submittedKeyword], () => {
+  selected.value = undefined
+  reset()
+})
 
 function submitSearch() {
   submittedKeyword.value = keyword.value.trim()
@@ -45,9 +47,8 @@ function clearSearch() {
   submittedKeyword.value = ''
 }
 
-function open(item: Schema<'VerificationDetail'>) {
-  selected.value = item
-  showDetails.value = true
+function selectItem(item: Schema<'VerificationDetail'>) {
+  selected.value = selected.value?.id === item.id ? undefined : item
 }
 
 async function review(reason?: string) {
@@ -58,7 +59,7 @@ async function review(reason?: string) {
     reason ? '已驳回实名认证申请' : '已通过实名认证'
   )
   if (success) {
-    showDetails.value = false
+    selected.value = undefined
     await reload()
   }
 }
@@ -69,7 +70,6 @@ async function review(reason?: string) {
     <div class="view-toolbar">
       <div class="view-toolbar__left">
         <h1 class="section-title">实名认证审核</h1>
-        <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
       </div>
       <div class="verif-filters">
         <div class="segment-group" role="group" aria-label="实名状态筛选">
@@ -92,65 +92,87 @@ async function review(reason?: string) {
       </div>
     </div>
 
-    <section class="paper-surface task-subsection">
-      <LoadState :loading="loading" :error="error" @retry="reload">
-        <el-table :data="data?.items ?? []" row-key="id" empty-text="当前筛选下没有实名认证记录">
-          <el-table-column prop="realName" label="申请人" min-width="110" />
-          <el-table-column label="学号" min-width="130">
-            <template #default="{ row }"><span class="mono">{{ row.studentNumber }}</span></template>
-          </el-table-column>
-          <el-table-column prop="school" label="学校" min-width="130" />
-          <el-table-column prop="department" label="院系" min-width="130" />
-          <el-table-column label="状态" width="100">
-            <template #default="{ row }"><DisplayLabel :value="row.status" :labels="verificationStatuses" /></template>
-          </el-table-column>
-          <el-table-column label="提交时间" min-width="150">
-            <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.createdAt) }}</span></template>
-          </el-table-column>
-          <el-table-column label="操作" width="110" fixed="right">
-            <template #default="{ row }">
-              <el-button type="primary" link @click="open(row)">{{ row.status === 'PENDING' ? '审核材料' : '查看详情' }}</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </LoadState>
-      <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
-    </section>
+    <div class="verif-workspace" :class="{ 'verif-workspace--split': Boolean(selected) }">
+      <section class="paper-surface task-subsection verif-table-wrap">
+        <LoadState :loading="loading" :error="error" @retry="reload">
+          <el-table :data="data?.items ?? []" row-key="id" empty-text="当前筛选下没有实名认证记录">
+            <el-table-column prop="realName" label="申请人" min-width="96" show-overflow-tooltip />
+            <el-table-column label="学号" min-width="116">
+              <template #default="{ row }"><span class="mono">{{ row.studentNumber }}</span></template>
+            </el-table-column>
+            <el-table-column v-if="!selected" prop="school" label="学校" min-width="110" show-overflow-tooltip />
+            <el-table-column v-if="!selected" prop="department" label="院系" min-width="110" show-overflow-tooltip />
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }"><DisplayLabel :value="row.status" :labels="verificationStatuses" /></template>
+            </el-table-column>
+            <el-table-column label="提交时间" min-width="136">
+              <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.createdAt) }}</span></template>
+            </el-table-column>
+            <el-table-column label="操作" width="76" align="right">
+              <template #default="{ row }">
+                <el-button type="primary" link @click="selectItem(row)">
+                  {{ selected?.id === row.id ? '收起' : row.status === 'PENDING' ? '审核' : '查看' }}
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </LoadState>
+        <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
+      </section>
 
-    <el-dialog
-      v-model="showDetails"
-      append-to-body
-      title="实名申请材料核验"
-      width="min(94vw, 640px)"
-      destroy-on-close
-      :close-on-click-modal="!busy"
-      :show-close="!busy"
-      :close-on-press-escape="!busy"
-    >
-      <div v-if="selected" class="stack">
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="真实姓名">{{ selected.realName }}</el-descriptions-item>
-          <el-descriptions-item label="用户主页">
-            <router-link v-if="selected.userId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: selected.userId } }">
-              用户 #{{ selected.userId }}
-            </router-link>
-            <span v-else class="muted">—</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="学号"><span class="mono">{{ selected.studentNumber }}</span></el-descriptions-item>
-          <el-descriptions-item label="状态"><DisplayLabel :value="selected.status" :labels="verificationStatuses" /></el-descriptions-item>
-          <el-descriptions-item label="学校">{{ selected.school }}</el-descriptions-item>
-          <el-descriptions-item label="院系">{{ selected.department ?? '—' }}</el-descriptions-item>
-          <el-descriptions-item v-if="selected.rejectReason" label="驳回原因" :span="2">
-            {{ selected.rejectReason }}
-          </el-descriptions-item>
-          <el-descriptions-item label="证明材料" :span="2">
-            <BusinessImage v-if="selected.evidenceUrl" :src="selected.evidenceUrl" alt="实名证明" fit="contain" class="business-thumbnail" />
-            <span v-else class="muted">暂无证明图片</span>
-          </el-descriptions-item>
-        </el-descriptions>
+      <aside v-if="selected" class="paper-surface verif-detail" aria-label="实名材料详情">
+        <header class="verif-detail__head">
+          <h2>实名申请材料</h2>
+          <button type="button" class="quiet-control verif-detail__close" aria-label="关闭详情" @click="selected = undefined">
+            <X :size="15" aria-hidden="true" />
+          </button>
+        </header>
+
+        <dl class="verif-meta">
+          <div>
+            <dt>真实姓名</dt>
+            <dd>{{ selected.realName }}</dd>
+          </div>
+          <div>
+            <dt>用户</dt>
+            <dd>
+              <router-link v-if="selected.userId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: selected.userId } }">
+                #{{ selected.userId }}
+              </router-link>
+              <span v-else class="muted">—</span>
+            </dd>
+          </div>
+          <div>
+            <dt>学号</dt>
+            <dd class="mono">{{ selected.studentNumber }}</dd>
+          </div>
+          <div>
+            <dt>状态</dt>
+            <dd><DisplayLabel :value="selected.status" :labels="verificationStatuses" /></dd>
+          </div>
+          <div>
+            <dt>学校</dt>
+            <dd>{{ selected.school }}</dd>
+          </div>
+          <div>
+            <dt>院系</dt>
+            <dd>{{ selected.department ?? '—' }}</dd>
+          </div>
+          <div v-if="selected.rejectReason" class="verif-meta__full">
+            <dt>驳回原因</dt>
+            <dd>{{ selected.rejectReason }}</dd>
+          </div>
+        </dl>
+
+        <div class="verif-evidence">
+          <span class="verif-evidence__label">证明材料</span>
+          <BusinessImage v-if="selected.evidenceUrl" :src="selected.evidenceUrl" alt="实名证明" fit="contain" class="verif-evidence__img" />
+          <span v-else class="muted">暂无证明图片</span>
+        </div>
+
         <ReviewActions v-if="selected.status === 'PENDING'" :busy="busy" :reason-limit="200" @approve="review()" @reject="review" />
-      </div>
-    </el-dialog>
+      </aside>
+    </div>
   </section>
 </template>
 
@@ -165,5 +187,104 @@ async function review(reason?: string) {
 .verif-search {
   width: 210px;
   max-width: 100%;
+}
+
+.verif-workspace {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.verif-workspace--split {
+  grid-template-columns: minmax(0, 1fr) 380px;
+}
+
+.verif-table-wrap {
+  min-width: 0;
+}
+
+.verif-detail {
+  position: sticky;
+  top: 20px;
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.verif-detail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.verif-detail__head h2 {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.verif-detail__close {
+  min-height: 28px;
+  padding: 4px 6px;
+}
+
+.verif-meta {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.verif-meta > div {
+  display: grid;
+  gap: 2px;
+}
+
+.verif-meta__full {
+  grid-column: 1 / -1;
+}
+
+.verif-meta dt {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.verif-meta dd {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.verif-evidence {
+  display: grid;
+  gap: 8px;
+}
+
+.verif-evidence__label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.verif-evidence__img {
+  width: 100%;
+  max-height: 240px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border-soft);
+  background: var(--color-surface-subtle);
+}
+
+@media (max-width: 1120px) {
+  .verif-workspace--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .verif-detail {
+    position: static;
+  }
 }
 </style>

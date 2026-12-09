@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
-import { listReportTargets } from '@/api/admin'
-import type { Query } from '@/api/types'
+import { reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { listReports, listReportTargets } from '@/api/admin'
+import type { Query, Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useAdminPage } from '@/composables/useAdminPage'
 import { reportStatuses, reportTargets } from '@/constants/governance'
@@ -9,8 +10,57 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
-const filters = reactive<Query<'groups'>>({ status: 'PENDING' })
-const { data, loading, error, page, reload, reset } = useAdminPage(page => listReportTargets({ ...filters, page }))
+type ViewMode = 'tickets' | 'targets'
+
+const router = useRouter()
+const viewMode = ref<ViewMode>('tickets')
+const filters = reactive<Query<'reports'>>({ status: 'PENDING' })
+
+const ticketPage = useAdminPage(page => listReports({
+  status: filters.status,
+  targetType: filters.targetType,
+  page
+}))
+
+const targetPage = useAdminPage(page => listReportTargets({
+  status: filters.status,
+  targetType: filters.targetType,
+  page
+}))
+
+function resetActive() {
+  if (viewMode.value === 'tickets') ticketPage.reset()
+  else targetPage.reset()
+}
+
+watch(viewMode, resetActive)
+
+async function openTarget(row: Schema<'ReportGroup'>) {
+  if (!row.targetType || !row.targetId) return
+  if ((row.reportCount ?? 0) === 1) {
+    try {
+      const res = await listReports({
+        targetType: row.targetType,
+        targetId: row.targetId,
+        status: filters.status,
+        page: 1,
+        size: 1
+      })
+      const singleId = res.items?.[0]?.id
+      if (singleId) {
+        await router.push({ name: 'admin-report-evidence', params: { id: singleId }, query: { status: filters.status } })
+        return
+      }
+    } catch {
+      // Fallback to grouped target list.
+    }
+  }
+  await router.push({
+    name: 'admin-report-target',
+    params: { targetType: row.targetType, targetId: row.targetId },
+    query: { status: filters.status }
+  })
+}
 </script>
 
 <template>
@@ -19,7 +69,14 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listR
       <div class="view-toolbar__left">
         <h1 class="section-title">全站举报处理</h1>
       </div>
-      <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 个目标</span>
+      <div class="segment-group" role="group" aria-label="视图切换">
+        <button type="button" class="segment-btn" :class="{ 'is-active': viewMode === 'tickets' }" @click="viewMode = 'tickets'">
+          全部工单
+        </button>
+        <button type="button" class="segment-btn" :class="{ 'is-active': viewMode === 'targets' }" @click="viewMode = 'targets'">
+          按目标聚合
+        </button>
+      </div>
     </div>
 
     <div class="surface-bar">
@@ -31,19 +88,52 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listR
           role="tab"
           class="tab-strip__btn"
           :class="{ 'is-active': filters.status === value }"
-          @click="filters.status = value as Query<'groups'>['status']; reset()"
+          @click="filters.status = value as Query<'reports'>['status']; resetActive()"
         >
           {{ label }}
         </button>
       </div>
-      <el-select v-model="filters.targetType" size="small" clearable placeholder="全部目标类型" class="admin-filter" @change="reset">
+      <el-select v-model="filters.targetType" size="small" clearable placeholder="全部目标类型" class="admin-filter" @change="resetActive">
         <el-option v-for="(label, value) in reportTargets" :key="value" :label="label" :value="value" />
       </el-select>
     </div>
 
-    <section class="paper-surface task-subsection">
-      <LoadState :loading="loading" :error="error" @retry="reload">
-        <el-table :data="data?.items ?? []" empty-text="暂无匹配的举报目标">
+    <section v-if="viewMode === 'tickets'" class="paper-surface task-subsection">
+      <LoadState :loading="ticketPage.loading.value" :error="ticketPage.error.value" @retry="ticketPage.reload">
+        <el-table :data="ticketPage.data.value?.items ?? []" row-key="id" empty-text="暂无匹配的举报工单">
+          <el-table-column label="工单" width="90">
+            <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
+          </el-table-column>
+          <el-table-column label="举报对象" min-width="140">
+            <template #default="{ row }">
+              <div class="actions">
+                <DisplayLabel :value="row.targetType" :labels="reportTargets" :dot="false" />
+                <span class="mono muted">#{{ row.targetId }}</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column prop="reason" label="举报原因" min-width="190" show-overflow-tooltip />
+          <el-table-column label="状态" width="105">
+            <template #default="{ row }"><DisplayLabel :value="row.status" :labels="reportStatuses" /></template>
+          </el-table-column>
+          <el-table-column label="举报时间" min-width="156">
+            <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.createdAt) }}</span></template>
+          </el-table-column>
+          <el-table-column label="操作" width="110" fixed="right">
+            <template #default="{ row }">
+              <router-link class="action-link" :to="{ name: 'admin-report-evidence', params: { id: row.id }, query: { status: filters.status } }">
+                处理工单
+              </router-link>
+            </template>
+          </el-table-column>
+        </el-table>
+      </LoadState>
+      <PagePagination v-model="ticketPage.page.value" :total="ticketPage.data.value?.total" :size="ticketPage.data.value?.size" />
+    </section>
+
+    <section v-else class="paper-surface task-subsection">
+      <LoadState :loading="targetPage.loading.value" :error="targetPage.error.value" @retry="targetPage.reload">
+        <el-table :data="targetPage.data.value?.items ?? []" empty-text="暂无匹配的举报目标">
           <el-table-column label="举报对象" min-width="150">
             <template #default="{ row }">
               <div class="actions">
@@ -62,17 +152,14 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listR
           </el-table-column>
           <el-table-column label="操作" width="120" fixed="right">
             <template #default="{ row }">
-              <router-link
-                class="action-link"
-                :to="{ name: 'admin-report-target', params: { targetType: row.targetType, targetId: row.targetId }, query: { status: filters.status } }"
-              >
-                查看举报
-              </router-link>
+              <el-button type="primary" link @click="openTarget(row)">
+                {{ (row.reportCount ?? 0) === 1 ? '查看证据' : '查看全部' }}
+              </el-button>
             </template>
           </el-table-column>
         </el-table>
       </LoadState>
-      <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
+      <PagePagination v-model="targetPage.page.value" :total="targetPage.data.value?.total" :size="targetPage.data.value?.size" />
     </section>
   </section>
 </template>

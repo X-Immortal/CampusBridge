@@ -32,18 +32,7 @@ watch(id, reload, { immediate: true })
 <template>
   <article class="stack">
     <nav class="detail-crumb" aria-label="举报证据导航">
-      <router-link
-        v-if="data?.id === id && data?.targetType && data.targetId"
-        class="crumb-back"
-        :to="{
-          name: 'admin-report-target', params: { targetType: data.targetType, targetId: data.targetId },
-          query: { status: route.query.status }
-        }"
-      >
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回该目标的举报
-      </router-link>
-      <router-link v-else class="crumb-back" :to="{ name: 'admin-reports' }">
+      <router-link class="crumb-back" :to="{ name: 'admin-reports' }">
         <ArrowLeft :size="15" aria-hidden="true" />
         返回举报列表
       </router-link>

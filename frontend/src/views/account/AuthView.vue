@@ -49,7 +49,14 @@ async function submit() {
   if (!(await form.value?.validate().catch(() => false))) return
   const { email, password, code, nickname } = values
   if (props.mode === 'login') {
-    if (await run(() => session.login({ email, password }))) await router.replace(safeRedirect(route.query.redirect))
+    if (await run(() => session.login({ email, password }))) {
+      const requested = safeRedirect(route.query.redirect, '')
+      if (session.isAdmin && router.hasRoute('admin-dashboard')) {
+        await router.replace(requested.startsWith('/admin') ? requested : { name: 'admin-dashboard' })
+      } else {
+        await router.replace(requested || '/')
+      }
+    }
   } else if (props.mode === 'register') {
     if (await run(() => register({ email, password, code, nickname: nickname || undefined }), '注册成功，请登录')) {
       await router.push(backToLogin.value)
