@@ -35,7 +35,8 @@ public class AdminVerificationController {
 
     @GetMapping("/verifications")
     @Operation(summary = "分页查询实名审核记录")
-    public ApiResponse<PagedResult<VerificationDetail>> list(@Valid @ModelAttribute VerificationQuery query) {
+    public ApiResponse<PagedResult<VerificationDetail>> listVerifications(
+            @Valid @ModelAttribute VerificationQuery query) {
         return ApiResponse.success(verificationService.list(
                 query.getStatus(), query.getKeyword(), query.getPage(), query.getSize()));
     }

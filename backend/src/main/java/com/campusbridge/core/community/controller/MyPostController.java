@@ -26,7 +26,7 @@ public class MyPostController {
 
     @GetMapping
     @Operation(summary = "分页查询本人帖子")
-    public ApiResponse<PagedResult<PostView>> list(
+    public ApiResponse<PagedResult<PostView>> listMyPosts(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute PostQuery query) {
         return ApiResponse.success(posts.listByAuthor(principal.getUserId(), false,

@@ -23,7 +23,7 @@ public class UserSearchController {
 
     @GetMapping("/search")
     @Operation(summary = "按昵称搜索已启用用户")
-    public ApiResponse<PagedResult<UserSearchView>> search(@Valid @ModelAttribute UserSearchQuery query) {
+    public ApiResponse<PagedResult<UserSearchView>> searchUsers(@Valid @ModelAttribute UserSearchQuery query) {
         return ApiResponse.success(accounts.search(query.getKeyword(), query.getPage(), query.getSize()));
     }
 }

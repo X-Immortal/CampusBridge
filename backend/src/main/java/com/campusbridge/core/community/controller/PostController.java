@@ -112,7 +112,7 @@ public class PostController {
     }
 
     @PutMapping(value = "/{postId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "编辑帖子标题、正文与话题标签")
+    @Operation(operationId = "updatePost", summary = "编辑帖子文案、话题标签与配图")
     public ApiResponse<PostView> updatePost(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
@@ -122,7 +122,7 @@ public class PostController {
     }
 
     @PutMapping(value = "/{postId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "编辑图文帖子")
+    @Operation(operationId = "updatePost", summary = "编辑帖子文案、话题标签与配图")
     public ApiResponse<PostView> updatePostWithImages(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,

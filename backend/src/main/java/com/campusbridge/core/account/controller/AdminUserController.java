@@ -30,14 +30,14 @@ public class AdminUserController {
 
     @GetMapping
     @Operation(summary = "分页检索用户账号")
-    public ApiResponse<PagedResult<AdminUserView>> list(@Valid @ModelAttribute AdminUserQuery query) {
+    public ApiResponse<PagedResult<AdminUserView>> listAdminUsers(@Valid @ModelAttribute AdminUserQuery query) {
         return ApiResponse.success(accounts.list(query.getKeyword(), query.getEnabled(), query.getVerified(),
                 query.getPage(), query.getSize()));
     }
 
     @PostMapping("/{userId}/disable")
     @Operation(summary = "封禁用户账号")
-    public ApiResponse<Void> disable(@PathVariable @Positive long userId,
+    public ApiResponse<Void> disableUser(@PathVariable @Positive long userId,
                                      @Valid @RequestBody DisableAccountRequest request) {
         accounts.disable(userId, request.days(), request.reason());
         return ApiResponse.success();
@@ -45,7 +45,7 @@ public class AdminUserController {
 
     @PostMapping("/{userId}/enable")
     @Operation(summary = "手动解禁用户账号")
-    public ApiResponse<Void> enable(@PathVariable @Positive long userId) {
+    public ApiResponse<Void> enableUser(@PathVariable @Positive long userId) {
         accounts.enable(userId);
         return ApiResponse.success();
     }

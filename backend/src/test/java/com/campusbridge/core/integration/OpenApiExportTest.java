@@ -39,6 +39,7 @@ class OpenApiExportTest {
         assertEquals(contract, Yaml31.mapper().readTree(liveYaml));
         assertUploadErrors(contract);
         assertNewSuccessResponses(contract);
+        assertCommunityAndAccountContract(contract);
 
         if (Boolean.getBoolean("updateOpenApi")) {
             Files.write(CONTRACT, liveYaml);
@@ -75,6 +76,23 @@ class OpenApiExportTest {
         assertSuccessSchema(contract, "/task-drafts/{draftId}/publish", "post", "200");
         assertTrue(contract.path("paths").path("/api/v1/task-drafts/{draftId}")
                 .at("/delete/responses").has("204"));
+    }
+
+    private void assertCommunityAndAccountContract(JsonNode contract) {
+        var paths = contract.path("paths");
+        for (String path : List.of("/users/{userId}/posts", "/users/{userId}/followers",
+                "/users/{userId}/following", "/posts/{postId}/replies/{rootReplyId}/children")) {
+            assertSuccessSchema(contract, path, "get", "200");
+            assertFalse(paths.path("/api/v1" + path).path("get").has("security"), path);
+        }
+        assertTrue(paths.path("/api/v1/users/search").path("get").has("security"));
+        var update = paths.path("/api/v1/posts/{postId}").path("put");
+        assertEquals("updatePost", update.path("operationId").asText());
+        assertTrue(update.at("/requestBody/content").has("application/json"));
+        assertTrue(update.at("/requestBody/content").has("multipart/form-data"));
+        assertTrue(contract.path("components").path("schemas").path("UpdatePostRequest")
+                .path("properties").has("keepFileIds"));
+        assertFalse(paths.has("/api/v1/posts/{postId}/replies/{replyId}/accept"));
     }
 
     private void assertSuccessSchema(JsonNode contract, String path, String method, String status) {

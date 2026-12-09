@@ -56,7 +56,7 @@ public class NotificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public ApiResponse<NotificationView> get(
+    public ApiResponse<NotificationView> getNotification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long notificationId) {
         return ApiResponse.success(notificationService.get(principal.getUserId(), notificationId));
@@ -68,7 +68,7 @@ public class NotificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public void delete(
+    public void deleteNotification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long notificationId) {
         notificationService.delete(principal.getUserId(), notificationId);

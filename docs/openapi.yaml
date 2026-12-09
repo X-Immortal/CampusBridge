@@ -1176,6 +1176,218 @@ paths:
       summary: 合并裁决同一目标的待处理举报
       tags:
       - 内容治理
+  /api/v1/admin/users:
+    get:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: listAdminUsers
+      parameters:
+      - in: query
+        name: keyword
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 0
+      - in: query
+        name: enabled
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: verified
+        required: false
+        schema:
+          type: boolean
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultAdminUserView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      summary: 分页检索用户账号
+      tags:
+      - 后台用户管理
+  /api/v1/admin/users/{userId}/disable:
+    post:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: disableUser
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisableAccountRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      summary: 封禁用户账号
+      tags:
+      - 后台用户管理
+  /api/v1/admin/users/{userId}/enable:
+    post:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: enableUser
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      summary: 手动解禁用户账号
+      tags:
+      - 后台用户管理
+  /api/v1/admin/verifications:
+    get:
+      description: 需要当前账号具有 ADMIN 角色。
+      operationId: listVerifications
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          description: 实名认证审核状态
+          enum:
+          - PENDING
+          - VERIFIED
+          - REJECTED
+      - in: query
+        name: keyword
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 0
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultVerificationDetail"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 账号无管理权限
+      security:
+      - bearerAuth: []
+      summary: 分页查询实名审核记录
+      tags:
+      - 实名审核
   /api/v1/admin/verifications/pending:
     get:
       description: 需要当前账号具有 ADMIN 角色。
@@ -1989,6 +2201,35 @@ paths:
       summary: 查询私聊未读消息数
       tags:
       - 私聊
+  /api/v1/conversations/{conversationId}:
+    get:
+      operationId: getConversation
+      parameters:
+      - in: path
+        name: conversationId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseConversationView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 读取本人会话详情
+      tags:
+      - 私聊
   /api/v1/conversations/{conversationId}/messages:
     get:
       operationId: listMessages
@@ -2515,6 +2756,8 @@ paths:
             type: string
             description: 站内通知的业务类型
             enum:
+            - ACCOUNT_DISABLED
+            - ACCOUNT_ENABLED
             - APPLICATION_ACCEPTED
             - APPLICATION_CREATED
             - APPLICATION_REJECTED
@@ -2532,9 +2775,10 @@ paths:
             - POST_REPLY
             - PROOF_SUBMITTED
             - PROVIDER_WITHDRAWN
-            - REPLY_ACCEPTED
+            - REPLY_PINNED
             - REPORT_RESOLVED
             - REVIEW_RECEIVED
+            - USER_FOLLOWED
             - VERIFICATION_REVIEWED
             - WELCOME
           uniqueItems: true
@@ -2663,6 +2907,83 @@ paths:
       security:
       - bearerAuth: []
       summary: 查询未读通知数
+      tags:
+      - 站内通知
+  /api/v1/notifications/{notificationId}:
+    delete:
+      operationId: deleteNotification
+      parameters:
+      - in: path
+        name: notificationId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+      security:
+      - bearerAuth: []
+      summary: 删除本人单条通知
+      tags:
+      - 站内通知
+    get:
+      operationId: getNotification
+      parameters:
+      - in: path
+        name: notificationId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseNotificationView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+      security:
+      - bearerAuth: []
+      summary: 读取本人单条通知
       tags:
       - 站内通知
   /api/v1/notifications/{notificationId}/read:
@@ -3078,6 +3399,19 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/UpdatePostRequest"
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                data:
+                  $ref: "#/components/schemas/UpdatePostRequest"
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - data
         required: true
       responses:
         "200":
@@ -3092,9 +3426,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求内容过大
       security:
       - bearerAuth: []
-      summary: 编辑帖子标题、正文与话题标签
+      summary: 编辑帖子文案、话题标签与配图
       tags:
       - 校园社区
   /api/v1/posts/{postId}/close:
@@ -3246,6 +3586,31 @@ paths:
       summary: 添加帖子点赞或收藏
       tags:
       - 校园社区
+  /api/v1/posts/{postId}/pin:
+    delete:
+      operationId: unpinReply
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 取消回复置顶
+      tags:
+      - 校园社区
   /api/v1/posts/{postId}/reopen:
     post:
       operationId: reopenPost
@@ -3387,9 +3752,114 @@ paths:
       summary: 提交帖子回复
       tags:
       - 校园社区
-  /api/v1/posts/{postId}/replies/{replyId}/accept:
+  /api/v1/posts/{postId}/replies/{replyId}:
+    delete:
+      operationId: deleteReply
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: path
+        name: replyId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 删除本人回复
+      tags:
+      - 校园社区
+  /api/v1/posts/{postId}/replies/{replyId}/like:
+    delete:
+      operationId: unlikeReply
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: path
+        name: replyId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 取消回复点赞
+      tags:
+      - 校园社区
     post:
-      operationId: acceptReply
+      operationId: likeReply
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: path
+        name: replyId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "201":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePostInteractionView"
+          description: Created
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
+      security:
+      - bearerAuth: []
+      summary: 点赞回复
+      tags:
+      - 校园社区
+  /api/v1/posts/{postId}/replies/{replyId}/pin:
+    post:
+      operationId: pinReply
       parameters:
       - in: path
         name: postId
@@ -3410,7 +3880,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseAcceptedReplyView"
+                $ref: "#/components/schemas/ApiResponsePinnedReplyView"
           description: OK
         "401":
           content:
@@ -3420,7 +3890,56 @@ paths:
           description: 未认证或访问令牌无效
       security:
       - bearerAuth: []
-      summary: 采纳帖子回复
+      summary: 置顶帖子回复
+      tags:
+      - 校园社区
+  /api/v1/posts/{postId}/replies/{rootReplyId}/children:
+    get:
+      operationId: listChildren
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: path
+        name: rootReplyId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultReplyView"
+          description: OK
+      summary: 分页读取楼中楼回复
       tags:
       - 校园社区
   /api/v1/reports:
@@ -4690,6 +5209,21 @@ paths:
           enum:
           - REQUESTER
           - PROVIDER
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          description: 单次履约状态
+          enum:
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - DISPUTE_COMPLETED
+          - WITHDRAWN
+          - TERMINATED_PROVIDER_BREACH
+          - TERMINATED_REQUESTER_BREACH
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -4735,6 +5269,74 @@ paths:
       summary: 查询本人参与的履约
       tags:
       - 任务与履约
+  /api/v1/users/me/posts:
+    get:
+      operationId: listMyPosts
+      parameters:
+      - in: query
+        name: keyword
+        required: false
+        schema:
+          type: string
+      - description: 按完整话题标签筛选
+        in: query
+        name: tag
+        required: false
+        schema:
+          type: string
+          description: 按完整话题标签筛选
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          description: 帖子可见性与状态
+          enum:
+          - PUBLISHED
+          - PENDING_REVIEW
+          - HIDDEN
+          - CLOSED
+          - DELETED
+          - REJECTED
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultPostView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 分页查询本人帖子
+      tags:
+      - 校园社区
   /api/v1/users/me/profile:
     get:
       operationId: getMyProfile
@@ -4800,6 +5402,14 @@ paths:
           - CANCELLED
           - TERMINATED
           - REJECTED
+      - in: query
+        name: role
+        required: false
+        schema:
+          type: string
+          enum:
+          - REQUESTER
+          - PROVIDER
       - in: query
         name: keyword
         required: false
@@ -4889,6 +5499,56 @@ paths:
       summary: 查询个人任务工作台
       tags:
       - 任务与履约
+  /api/v1/users/search:
+    get:
+      operationId: searchUsers
+      parameters:
+      - in: query
+        name: keyword
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 0
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultUserSearchView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 按昵称搜索已启用用户
+      tags:
+      - 用户资料
   /api/v1/users/{userId}/avatar:
     get:
       operationId: readAvatar
@@ -4909,6 +5569,210 @@ paths:
                 format: binary
           description: OK
       summary: 读取用户头像
+      tags:
+      - 用户资料
+  /api/v1/users/{userId}/follow:
+    delete:
+      operationId: unfollow
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 取消关注用户
+      tags:
+      - 用户关注
+    post:
+      operationId: follow
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 关注用户
+      tags:
+      - 用户关注
+  /api/v1/users/{userId}/followers:
+    get:
+      operationId: followers
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultUserFollowView"
+          description: OK
+      summary: 分页查询用户粉丝列表
+      tags:
+      - 用户关注
+  /api/v1/users/{userId}/following:
+    get:
+      operationId: following
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultUserFollowView"
+          description: OK
+      summary: 分页查询用户关注列表
+      tags:
+      - 用户关注
+  /api/v1/users/{userId}/posts:
+    get:
+      operationId: publicPosts
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: query
+        name: keyword
+        required: false
+        schema:
+          type: string
+      - description: 按完整话题标签筛选
+        in: query
+        name: tag
+        required: false
+        schema:
+          type: string
+          description: 按完整话题标签筛选
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          description: 帖子可见性与状态
+          enum:
+          - PUBLISHED
+          - PENDING_REVIEW
+          - HIDDEN
+          - CLOSED
+          - DELETED
+          - REJECTED
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultPostView"
+          description: OK
+      summary: 分页查询用户公开帖子
       tags:
       - 用户资料
   /api/v1/users/{userId}/profile:
@@ -5241,27 +6105,47 @@ paths:
       - 校园实名认证
 components:
   schemas:
-    AcceptedReplyView:
+    AdminUserView:
       type: object
       properties:
-        acceptedReplyId:
+        avatarUrl:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        creditLevel:
+          type: string
+          description: 由信用分确定的信用档位
+          enum:
+          - EXCELLENT
+          - GREAT
+          - GOOD
+          - FAIR
+          - POOR
+        creditScore:
+          type: integer
+          format: int32
+        disabledReason:
+          type: string
+        disabledUntil:
+          type: string
+          format: date-time
+        email:
+          type: string
+        enabled:
+          type: boolean
+        nickname:
+          type: string
+        role:
+          type: string
+          enum:
+          - USER
+          - ADMIN
+        userId:
           type: integer
           format: int64
-        postId:
-          type: integer
-          format: int64
-    ApiResponseAcceptedReplyView:
-      type: object
-      description: 接口成功响应
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/AcceptedReplyView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
+        verified:
+          type: boolean
     ApiResponseAvatarView:
       type: object
       description: 接口成功响应
@@ -5607,6 +6491,18 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultAdminUserView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultAdminUserView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponsePagedResultContentItemView:
       type: object
       description: 接口成功响应
@@ -5799,6 +6695,30 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultUserFollowView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultUserFollowView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultUserSearchView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultUserSearchView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponsePagedResultVerificationDetail:
       type: object
       description: 接口成功响应
@@ -5807,6 +6727,18 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PagedResultVerificationDetail"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePinnedReplyView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PinnedReplyView"
         message:
           type: string
         meta:
@@ -6374,6 +7306,8 @@ components:
         lastReadMessageId:
           type: integer
           format: int64
+        peerAvatarUrl:
+          type: string
         peerNickname:
           type: string
         peerUserId:
@@ -6691,6 +7625,18 @@ components:
           items:
             type: integer
             format: int64
+    DisableAccountRequest:
+      type: object
+      properties:
+        days:
+          type: integer
+          format: int32
+          maximum: 3650
+          minimum: 1
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
     DismissReportRequest:
       type: object
       description: 驳回举报的可选说明
@@ -7219,6 +8165,8 @@ components:
         targetId:
           type: integer
           format: int64
+        targetSummary:
+          type: string
         targetType:
           type: string
           enum:
@@ -7272,6 +8220,8 @@ components:
           type: string
           description: 站内通知的业务类型
           enum:
+          - ACCOUNT_DISABLED
+          - ACCOUNT_ENABLED
           - APPLICATION_ACCEPTED
           - APPLICATION_CREATED
           - APPLICATION_REJECTED
@@ -7289,9 +8239,10 @@ components:
           - POST_REPLY
           - PROOF_SUBMITTED
           - PROVIDER_WITHDRAWN
-          - REPLY_ACCEPTED
+          - REPLY_PINNED
           - REPORT_RESOLVED
           - REVIEW_RECEIVED
+          - USER_FOLLOWED
           - VERIFICATION_REVIEWED
           - WELCOME
     OpenDisputeRequest:
@@ -7304,6 +8255,23 @@ components:
           minLength: 0
       required:
       - reason
+    PagedResultAdminUserView:
+      type: object
+      description: 按页返回的查询结果
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminUserView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
     PagedResultContentItemView:
       type: object
       description: 按页返回的查询结果
@@ -7576,6 +8544,40 @@ components:
         total:
           type: integer
           format: int64
+    PagedResultUserFollowView:
+      type: object
+      description: 按页返回的查询结果
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserFollowView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultUserSearchView:
+      type: object
+      description: 按页返回的查询结果
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserSearchView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
     PagedResultVerificationDetail:
       type: object
       description: 按页返回的查询结果
@@ -7593,12 +8595,23 @@ components:
         total:
           type: integer
           format: int64
+    PinnedReplyView:
+      type: object
+      properties:
+        pinnedReplyId:
+          type: integer
+          format: int64
+        postId:
+          type: integer
+          format: int64
     PointAccountView:
       type: object
       properties:
         balance:
           type: integer
           format: int32
+        checkedInToday:
+          type: boolean
         frozenBalance:
           type: integer
           format: int32
@@ -7652,11 +8665,6 @@ components:
     PostDetailView:
       type: object
       properties:
-        acceptedReply:
-          $ref: "#/components/schemas/ReplyView"
-        acceptedReplyId:
-          type: integer
-          format: int64
         images:
           type: array
           items:
@@ -7665,6 +8673,11 @@ components:
           type: boolean
         markedByCurrentUser:
           type: boolean
+        pinnedReply:
+          $ref: "#/components/schemas/ReplyView"
+        pinnedReplyId:
+          type: integer
+          format: int64
         post:
           $ref: "#/components/schemas/PostView"
     PostInteractionView:
@@ -7683,6 +8696,7 @@ components:
           type: string
           enum:
           - POST
+          - REPLY
         type:
           type: string
           enum:
@@ -7695,9 +8709,8 @@ components:
       type: object
       description: 帖子视图
       properties:
-        acceptedReplyId:
-          type: integer
-          format: int64
+        authorAvatarUrl:
+          type: string
         authorId:
           type: integer
           format: int64
@@ -7717,6 +8730,9 @@ components:
         markCount:
           type: integer
           format: int32
+        pinnedReplyId:
+          type: integer
+          format: int64
         replyCount:
           type: integer
           format: int32
@@ -7842,6 +8858,11 @@ components:
           minLength: 0
         disableAccount:
           type: boolean
+        disableDays:
+          type: integer
+          format: int32
+          maximum: 3650
+          minimum: 1
         severity:
           type: string
           description: 举报处罚等级
@@ -7906,11 +8927,20 @@ components:
       type: object
       description: 帖子回复
       properties:
+        authorAvatarUrl:
+          type: string
         authorId:
           type: integer
           format: int64
         authorName:
           type: string
+        childCount:
+          type: integer
+          format: int64
+        childPreview:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReplyView"
         content:
           type: string
         createdAt:
@@ -7922,10 +8952,17 @@ components:
         likeCount:
           type: integer
           format: int32
+        likedByCurrentUser:
+          type: boolean
+        parentAuthorName:
+          type: string
         parentReplyId:
           type: integer
           format: int64
         postId:
+          type: integer
+          format: int64
+        rootReplyId:
           type: integer
           format: int64
         status:
@@ -8494,9 +9531,13 @@ components:
         providerId:
           type: integer
           format: int64
+        providerName:
+          type: string
         requesterId:
           type: integer
           format: int64
+        requesterName:
+          type: string
         status:
           type: string
           description: 单次履约状态
@@ -8711,6 +9752,15 @@ components:
           type: string
           maxLength: 5000
           minLength: 0
+        keepFileIds:
+          type: array
+          description: 按显示顺序保留的本帖图片编号
+          items:
+            type: integer
+            format: int64
+            exclusiveMinimum: 0
+          maxItems: 9
+          minItems: 0
         tags:
           type: array
           description: 话题标签，去除首尾空白并去重
@@ -8769,9 +9819,13 @@ components:
     UserBlockView:
       type: object
       properties:
+        blockedAvatarUrl:
+          type: string
         blockedId:
           type: integer
           format: int64
+        blockedNickname:
+          type: string
         blockerId:
           type: integer
           format: int64
@@ -8781,6 +9835,23 @@ components:
         id:
           type: integer
           format: int64
+    UserFollowView:
+      type: object
+      properties:
+        avatarUrl:
+          type: string
+        followedAt:
+          type: string
+          format: date-time
+        mutualFollow:
+          type: boolean
+        nickname:
+          type: string
+        userId:
+          type: integer
+          format: int64
+        verified:
+          type: boolean
     UserHomepageView:
       type: object
       properties:
@@ -8804,10 +9875,20 @@ components:
         creditScore:
           type: integer
           format: int32
+        followedByCurrentUser:
+          type: boolean
+        followerCount:
+          type: integer
+          format: int64
+        followingCount:
+          type: integer
+          format: int64
         interestTags:
           type: array
           items:
             type: string
+        mutualFollow:
+          type: boolean
         nickname:
           type: string
         reviewSummary:
@@ -8856,6 +9937,20 @@ components:
           type: array
           items:
             type: string
+        userId:
+          type: integer
+          format: int64
+        verified:
+          type: boolean
+    UserSearchView:
+      type: object
+      properties:
+        avatarUrl:
+          type: string
+        campus:
+          type: string
+        nickname:
+          type: string
         userId:
           type: integer
           format: int64
