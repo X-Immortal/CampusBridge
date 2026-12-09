@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance } from 'element-plus'
 import { getMyProfile, updateMyProfile, uploadAvatar } from '@/api/account'
 import type { Schema } from '@/api/types'
@@ -14,12 +14,18 @@ const inbox = useInboxStore()
 const form = ref<FormInstance>()
 const files = ref<File[]>([])
 const picker = ref<InstanceType<typeof ImagePicker>>()
-const campusPresets = ['仙林', '鼓楼', '浦口', '苏州']
+const defaultCampuses = ['仙林', '鼓楼', '浦口', '苏州']
 const values = reactive<Schema<'UpdateUserProfileRequest'>>({ nickname: '', bio: '', campus: '', college: '', interestTags: [], skillTags: [] })
 const { data: profile, loading, error, load } = useRequest<Schema<'UserProfileView'>>()
 const { busy, run } = useAction()
 const reload = () => load(getMyProfile)
 void reload()
+
+const campusOptions = computed(() => {
+  const current = values.campus?.trim()
+  if (current && !defaultCampuses.includes(current)) return [...defaultCampuses, current]
+  return defaultCampuses
+})
 
 watch(profile, (current) => {
   if (!current) return
@@ -58,10 +64,7 @@ async function saveAvatar() {
       <div class="avatar-row">
         <div class="avatar-row__identity">
           <UserAvatar :src="profile?.avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />
-          <div class="avatar-row__copy">
-            <strong>个人头像</strong>
-            <span class="muted">支持 PNG、JPEG、WebP 格式，单张不超过 5 MB</span>
-          </div>
+          <strong>个人头像</strong>
         </div>
         <div class="actions">
           <ImagePicker ref="picker" v-model="files" />
@@ -75,25 +78,24 @@ async function saveAvatar() {
             <el-input v-model.trim="values.nickname" maxlength="20" show-word-limit />
           </el-form-item>
           <el-form-item label="所属院系" prop="college">
-            <el-input v-model.trim="values.college" maxlength="100" placeholder="例如：软件学院 / 文学院" />
+            <el-input v-model.trim="values.college" maxlength="100" placeholder="例如：软件学院" />
           </el-form-item>
         </div>
 
         <el-form-item label="常驻校区" prop="campus">
-          <div class="campus-inline">
-            <div class="campus-inline__presets" role="group" aria-label="常用校区快捷选择">
-              <button
-                v-for="preset in campusPresets"
-                :key="preset"
-                type="button"
-                class="filter-chip"
-                :class="{ 'is-active': values.campus === preset }"
-                @click="values.campus = preset"
-              >
-                {{ preset }}
-              </button>
-            </div>
-            <el-input v-model.trim="values.campus" maxlength="100" placeholder="或直接输入其他校区" class="campus-inline__input" />
+          <div class="campus-choices" role="radiogroup" aria-label="常驻校区">
+            <button
+              v-for="option in campusOptions"
+              :key="option"
+              type="button"
+              role="radio"
+              class="campus-choice"
+              :class="{ 'is-active': values.campus === option }"
+              :aria-checked="values.campus === option"
+              @click="values.campus = option"
+            >
+              {{ option }}
+            </button>
           </div>
         </el-form-item>
 
@@ -104,16 +106,16 @@ async function saveAvatar() {
             :rows="3"
             maxlength="500"
             show-word-limit
-            placeholder="简单介绍一下自己与常出没的校园地点（请勿留下微信号或手机号）"
+            placeholder="介绍一下自己或常出没的校园地点"
           />
         </el-form-item>
 
         <div class="profile-grid">
           <el-form-item label="兴趣标签" prop="interestTags" :rules="[{ type: 'array', defaultField: { type: 'string', max: 30 }, message: '每个标签最多 30 字' }]">
-            <el-select v-model="values.interestTags" multiple filterable allow-create default-first-option :multiple-limit="20" placeholder="输入标签后按回车添加" style="width: 100%" />
+            <el-select v-model="values.interestTags" multiple filterable allow-create default-first-option :multiple-limit="20" placeholder="输入后按回车添加" style="width: 100%" />
           </el-form-item>
           <el-form-item label="技能标签" prop="skillTags" :rules="[{ type: 'array', defaultField: { type: 'string', max: 30 }, message: '每个标签最多 30 字' }]">
-            <el-select v-model="values.skillTags" multiple filterable allow-create default-first-option :multiple-limit="20" placeholder="输入标签后按回车添加" style="width: 100%" />
+            <el-select v-model="values.skillTags" multiple filterable allow-create default-first-option :multiple-limit="20" placeholder="输入后按回车添加" style="width: 100%" />
           </el-form-item>
         </div>
 
@@ -128,7 +130,7 @@ async function saveAvatar() {
 <style scoped>
 .profile-editor {
   display: grid;
-  gap: 22px;
+  gap: 20px;
 }
 
 .avatar-row {
@@ -137,7 +139,7 @@ async function saveAvatar() {
   align-items: center;
   justify-content: space-between;
   gap: 14px 20px;
-  padding: 16px 18px;
+  padding: 14px 18px;
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-control);
@@ -149,18 +151,9 @@ async function saveAvatar() {
   gap: 14px;
 }
 
-.avatar-row__copy {
-  display: grid;
-  gap: 3px;
-}
-
-.avatar-row__copy strong {
+.avatar-row__identity strong {
   font-size: var(--font-size-base);
   color: var(--color-text);
-}
-
-.avatar-row__copy span {
-  font-size: var(--font-size-xs);
 }
 
 .profile-grid {
@@ -169,22 +162,34 @@ async function saveAvatar() {
   gap: 0 18px;
 }
 
-.campus-inline {
+.campus-choices {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  width: 100%;
+  gap: 8px;
 }
 
-.campus-inline__presets {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.campus-choice {
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
-.campus-inline__input {
-  flex: 1 1 200px;
+.campus-choice:hover {
+  border-color: var(--color-brand-border);
+  color: var(--color-brand);
+}
+
+.campus-choice.is-active {
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-border);
+  color: var(--color-brand);
+  font-weight: 700;
 }
 
 .profile-submit {

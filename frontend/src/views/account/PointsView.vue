@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { CalendarCheck, CheckCircle2, Coins, Lock, ShieldCheck } from '@lucide/vue'
+import { CalendarCheck, CheckCircle2, Coins, Lock } from '@lucide/vue'
 import { checkIn, getPointAccount, listTransactions } from '@/api/account'
 import type { Result } from '@/api/types'
 import { pointTransactionTypes } from '@/constants/account'
@@ -44,60 +44,16 @@ function formatDelta(delta?: number | null) {
 </script>
 
 <template>
-  <section class="page-narrow stack">
-    <header class="wallet-head">
-      <h1 class="section-title">积分账户</h1>
-      <span class="wallet-head__rate">1 积分 = ¥1，仅用于站内任务托管结算</span>
-    </header>
+  <section class="points-shell detail-split">
+    <h1 class="sr-only">积分账户</h1>
 
-    <LoadState :loading="accountLoading && !account" :error="accountError" @retry="reloadAccount">
-      <div class="wallet-strip">
-        <section class="paper-surface wallet-metric point-tile--primary">
-          <span class="wallet-metric__label wallet-metric__label--gold">
-            <Coins :size="15" aria-hidden="true" />
-            可用积分余额
-          </span>
-          <strong class="wallet-metric__value wallet-metric__value--gold tabular">{{ account?.balance ?? 0 }}</strong>
-          <span class="wallet-metric__sub">可直接用于发布线上支付任务</span>
-        </section>
-
-        <section class="paper-surface wallet-metric">
-          <span class="wallet-metric__label">
-            <Lock :size="15" aria-hidden="true" />
-            任务暂扣积分
-          </span>
-          <strong class="wallet-metric__value tabular">{{ account?.frozenBalance ?? 0 }}</strong>
-          <span class="wallet-metric__sub">履约验收后结算，取消或退款原路释放</span>
-        </section>
-
-        <section class="paper-surface wallet-checkin">
-          <div class="wallet-checkin__copy">
-            <h2>每日签到</h2>
-            <p class="muted">{{ checkedInToday ? '今日已领取 5 积分，明天可继续签到' : '按北京时间每日签到领取 5 积分' }}</p>
-          </div>
-          <el-button
-            :type="checkedInToday ? 'success' : 'primary'"
-            :plain="checkedInToday"
-            :disabled="checkedInToday"
-            :loading="busy"
-            class="wallet-checkin__btn"
-            @click="dailyCheckIn"
-          >
-            <CheckCircle2 v-if="checkedInToday" :size="15" style="margin-right: 5px" aria-hidden="true" />
-            <CalendarCheck v-else :size="15" style="margin-right: 5px" aria-hidden="true" />
-            {{ checkedInToday ? '今日已签到' : '立即签到 +5' }}
-          </el-button>
-        </section>
-      </div>
-    </LoadState>
-
-    <section class="paper-list">
+    <section class="paper-list detail-main">
       <header class="paper-list__head">
-        <h2 class="ledger-heading">积分流水明细</h2>
+        <h2 class="ledger-heading">积分明细</h2>
         <span class="muted tabular">第 {{ cursors.length }} 页</span>
       </header>
 
-      <LoadState :loading="loading" :error="error" :empty="!transactions?.items?.length" empty-text="暂无积分流水记录" @retry="reloadTransactions">
+      <LoadState :loading="loading" :error="error" :empty="!transactions?.items?.length" empty-text="暂无积分流水" @retry="reloadTransactions">
         <article v-for="row in transactions?.items ?? []" :key="row.id" class="paper-list__row ledger-row">
           <div class="ledger-row__main">
             <div class="ledger-row__title">
@@ -145,95 +101,106 @@ function formatDelta(delta?: number | null) {
       </footer>
     </section>
 
-    <footer class="wallet-rules" aria-label="积分与托管说明">
-      <span class="wallet-rules__title"><ShieldCheck :size="14" aria-hidden="true" /> 托管规则</span>
-      <span>首次完成校园实名认证获 100 积分；线上支付任务暂扣积分由平台托管，验收确认后自动结算给接单同学。</span>
-    </footer>
+    <aside class="detail-rail" aria-label="余额与签到">
+      <LoadState :loading="accountLoading && !account" :error="accountError" @retry="reloadAccount">
+        <section class="paper-surface wallet-card tabular">
+          <div class="wallet-card__top">
+            <span class="wallet-card__label">
+              <Coins :size="15" aria-hidden="true" />
+              可用积分
+            </span>
+            <span class="wallet-card__unit">1 积分 = ¥1</span>
+          </div>
+
+          <strong class="wallet-card__balance">{{ account?.balance ?? 0 }}</strong>
+
+          <div class="wallet-card__frozen">
+            <span class="wallet-card__frozen-label">
+              <Lock :size="13" aria-hidden="true" />
+              任务暂扣
+            </span>
+            <strong>{{ account?.frozenBalance ?? 0 }}</strong>
+          </div>
+
+          <div class="wallet-card__action">
+            <el-button
+              :type="checkedInToday ? 'success' : 'primary'"
+              :plain="checkedInToday"
+              :disabled="checkedInToday"
+              :loading="busy"
+              style="width: 100%"
+              @click="dailyCheckIn"
+            >
+              <CheckCircle2 v-if="checkedInToday" :size="15" style="margin-right: 5px" aria-hidden="true" />
+              <CalendarCheck v-else :size="15" style="margin-right: 5px" aria-hidden="true" />
+              {{ checkedInToday ? '今日已签到' : '每日签到 +5' }}
+            </el-button>
+          </div>
+        </section>
+      </LoadState>
+    </aside>
   </section>
 </template>
 
 <style scoped>
-.wallet-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
+.points-shell {
+  width: min(100%, 1120px);
+  margin-inline: auto;
 }
 
-.wallet-head__rate {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.wallet-strip {
+.wallet-card {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
+  padding: 20px;
 }
 
-.wallet-metric,
-.wallet-checkin {
+.wallet-card__top {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 18px 20px;
 }
 
-.point-tile--primary {
-  border-color: var(--color-gold-border);
-}
-
-.wallet-metric__label {
+.wallet-card__label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.wallet-metric__label--gold {
   color: var(--color-gold);
 }
 
-.wallet-metric__value {
-  font-size: 2rem;
-  line-height: 1.1;
-  color: var(--color-text);
-}
-
-.wallet-metric__value--gold {
-  color: var(--color-gold);
-}
-
-.wallet-metric__sub {
+.wallet-card__unit {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
-.wallet-checkin__copy {
-  display: grid;
-  gap: 4px;
+.wallet-card__balance {
+  font-size: 2.35rem;
+  line-height: 1.05;
+  color: var(--color-gold);
 }
 
-.wallet-checkin__copy h2 {
-  margin: 0;
-  font-size: var(--font-size-base);
-  font-weight: 700;
+.wallet-card__frozen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-soft);
+  font-size: var(--font-size-sm);
   color: var(--color-text);
 }
 
-.wallet-checkin__copy p {
-  margin: 0;
+.wallet-card__frozen-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: var(--font-size-xs);
-  line-height: 1.5;
+  color: var(--color-text-muted);
 }
 
-.wallet-checkin__btn {
-  width: 100%;
-  margin-top: 4px;
+.wallet-card__action {
+  padding-top: 2px;
 }
 
 .ledger-heading {
@@ -325,30 +292,5 @@ function formatDelta(delta?: number | null) {
   gap: 12px;
   padding: 12px 20px;
   border-top: 1px solid var(--color-border-soft);
-}
-
-.wallet-rules {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  padding: 2px 4px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  line-height: 1.55;
-}
-
-.wallet-rules__title {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-@media (max-width: 780px) {
-  .wallet-strip {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

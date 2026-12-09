@@ -58,28 +58,28 @@ async function refreshQualification() {
         type="success"
         show-icon
         :closable="false"
-        title="校园实名认证已通过，你的真实姓名、学号与证明材料仅本人及审核管理员可见。"
+        title="已完成校园实名认证"
       />
       <el-alert
         v-else-if="verification?.status === 'PENDING'"
         type="warning"
         show-icon
         :closable="false"
-        title="实名认证材料正在等待管理员人工审核。"
+        title="实名认证审核中"
       />
       <el-alert
         v-else-if="verification?.status === 'REJECTED'"
         type="error"
         show-icon
         :closable="false"
-        :title="`上次提交已被驳回：${verification.rejectReason || '请核对材料后重新提交'}`"
+        :title="`认证被驳回：${verification.rejectReason || '请核对材料后重新提交'}`"
       />
       <el-alert
         v-else
         type="info"
         show-icon
         :closable="false"
-        title="完成校园实名认证后可发布或承接任务；学号首次核准将自动发放 100 初始积分并增加 5 信用分。"
+        title="完成实名认证后可发布或接单，首次认证获 100 积分"
       />
 
       <el-descriptions v-if="verification?.status" :column="1" border>

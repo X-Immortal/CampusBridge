@@ -16,7 +16,12 @@ const emit = defineEmits<{
 }>()
 const formRef = ref<FormInstance>()
 
-const campusPresets = ['仙林', '鼓楼', '浦口', '苏州']
+const defaultCampuses = ['仙林', '鼓楼', '浦口', '苏州']
+const campusOptions = computed(() => {
+  const current = form.value.campus?.trim()
+  if (current && !defaultCampuses.includes(current)) return [...defaultCampuses, current]
+  return defaultCampuses
+})
 
 const insufficientPoints = computed(() => (
   form.value.rewardType === 'ONLINE'
@@ -105,27 +110,26 @@ async function publish() {
         <el-input v-model="form.title" maxlength="100" show-word-limit placeholder="一句话说明需要帮忙的事情，例如：仙林菜鸟驿站代取快递至 9 栋" />
       </el-form-item>
       <el-form-item prop="description" label="任务说明">
-        <el-input v-model="form.description" type="textarea" :rows="4" maxlength="2000" show-word-limit placeholder="详细说明物品大小、时间要求、注意事项等（请勿填写微信号或手机号）" />
+        <el-input v-model="form.description" type="textarea" :rows="4" maxlength="2000" show-word-limit placeholder="说明物品大小、时间要求、注意事项等" />
       </el-form-item>
     </fieldset>
 
     <fieldset class="form-group">
       <legend class="form-group__title">地点与招募时限</legend>
       <el-form-item prop="campus" label="所在校区">
-        <div class="campus-field">
-          <div class="campus-presets">
-            <button
-              v-for="preset in campusPresets"
-              :key="preset"
-              type="button"
-              class="filter-chip"
-              :class="{ 'is-active': form.campus === preset }"
-              @click="form.campus = preset"
-            >
-              {{ preset }}
-            </button>
-          </div>
-          <el-input v-model="form.campus" maxlength="50" placeholder="可快捷选择或手动输入校区" />
+        <div class="campus-presets" role="radiogroup" aria-label="所在校区">
+          <button
+            v-for="preset in campusOptions"
+            :key="preset"
+            type="button"
+            role="radio"
+            class="campus-choice"
+            :class="{ 'is-active': form.campus === preset }"
+            :aria-checked="form.campus === preset"
+            @click="form.campus = preset"
+          >
+            {{ preset }}
+          </button>
         </div>
       </el-form-item>
 
@@ -180,7 +184,7 @@ async function publish() {
         <el-form-item prop="rewardAmount" label="线上报酬金额（元）">
           <div>
             <el-input-number v-model="form.rewardAmount" :min="1" :max="2147483647" :precision="0" controls-position="right" />
-            <p class="reward-hint">当前支持站内积分支付（1 积分 = ¥1）。发布时暂扣对应积分，验收后转给接单同学，取消后原路退回。</p>
+            <p class="reward-hint">1 积分 = ¥1，发布时暂扣，验收后结算。</p>
           </div>
         </el-form-item>
         <el-alert
@@ -272,7 +276,31 @@ async function publish() {
 .deadline-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+}
+
+.campus-choice {
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.campus-choice:hover {
+  border-color: var(--color-brand-border);
+  color: var(--color-brand);
+}
+
+.campus-choice.is-active {
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-border);
+  color: var(--color-brand);
+  font-weight: 700;
 }
 
 .points-row {
