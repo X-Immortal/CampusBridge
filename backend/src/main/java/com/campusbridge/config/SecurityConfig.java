@@ -73,8 +73,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(PUBLIC_AUTH).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/schema/validate").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/ai-demo", "/ai-demo/**", "/api/ontology", "/ws/chat",
+                        .requestMatchers(HttpMethod.GET, "/ws/chat",
                                 "/api/v1/home/recommendations", "/api/v1/content",
                                 "/api/v1/tasks", "/api/v1/tasks/{id:[0-9]+}",
                                 "/api/v1/posts", "/api/v1/posts/{id:[0-9]+}", "/api/v1/posts/tags/recommended",
