@@ -28,7 +28,7 @@ function openTopic(tag: string) {
 
 <template>
   <div class="stack">
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂未发布公开帖子" @retry="reload">
+    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无帖子" @retry="reload">
       <div class="feed-stream">
         <PostCard v-for="post in data?.items" :key="post.id" :post="post" @topic="openTopic" />
       </div>

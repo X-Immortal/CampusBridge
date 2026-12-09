@@ -257,7 +257,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
           <button
             type="button"
             class="post-card__action tabular"
-            :class="{ 'is-active': commentsOpen }"
+            :class="{ 'is-open': commentsOpen }"
             :aria-expanded="commentsOpen"
             @click="toggleComments"
           >
@@ -268,12 +268,12 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
           <button
             type="button"
             class="post-card__action tabular"
-            :class="{ 'is-active': liked }"
+            :class="{ 'is-liked': liked }"
             :aria-pressed="liked"
             :disabled="likeBusy"
             @click="toggleLike"
           >
-            <ThumbsUp :size="15" aria-hidden="true" />
+            <ThumbsUp :size="15" :fill="liked ? 'currentColor' : 'none'" aria-hidden="true" />
             <span>{{ likes > 0 ? likes : '赞' }}</span>
           </button>
 
@@ -361,7 +361,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
                     :disabled="replyLikeBusyId === reply.id"
                     @click="toggleReplyLike(reply)"
                   >
-                    <ThumbsUp :size="12" aria-hidden="true" />
+                    <ThumbsUp :size="12" :fill="reply.likedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
                     <span>{{ reply.likeCount || '赞' }}</span>
                   </button>
                   <router-link
@@ -369,7 +369,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
                     class="inline-reply__more-children"
                     :to="{ name: 'post-detail', params: { postId } }"
                   >
-                    {{ reply.childCount }} 条楼中楼回复
+                    共 {{ reply.childCount }} 条回复
                   </router-link>
                 </div>
               </div>
@@ -378,7 +378,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
 
           <div v-if="postId && previewTotal > 0" class="inline-comments__foot">
             <router-link class="action-link" :to="{ name: 'post-detail', params: { postId } }">
-              {{ previewTotal > previewReplies.length ? `查看全部 ${previewTotal} 条评论` : '进入详情页参与楼中楼讨论' }}
+              {{ previewTotal > previewReplies.length ? `查看全部 ${previewTotal} 条评论` : '查看全部评论' }}
               <ArrowRight :size="13" aria-hidden="true" />
             </router-link>
           </div>
@@ -553,7 +553,7 @@ a.post-card__author-name:hover {
 .post-card__foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 20px;
   padding-top: 6px;
 }
 
@@ -561,25 +561,22 @@ a.post-card__author-name:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
+  padding: 4px 2px;
+  border: 0;
   background: transparent;
   font-size: var(--font-size-xs);
   font-weight: 500;
   color: var(--color-text-muted);
-  transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast);
+  transition: color var(--transition-fast);
 }
 
-.post-card__action:hover:not(:disabled) {
-  background: var(--color-surface-hover);
+.post-card__action:hover:not(:disabled),
+.post-card__action.is-open,
+.post-card__action.is-liked {
   color: var(--color-brand);
 }
 
-.post-card__action.is-active {
-  background: var(--color-brand-soft);
-  border-color: var(--color-brand-border);
-  color: var(--color-brand);
+.post-card__action.is-liked {
   font-weight: 600;
 }
 
@@ -588,27 +585,23 @@ a.post-card__author-name:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 8px;
-  border-radius: var(--radius-control);
+  padding: 4px 2px;
   font-size: var(--font-size-xs);
   font-weight: 500;
   color: var(--color-text-muted);
-  transition: color var(--transition-fast), background-color var(--transition-fast);
+  transition: color var(--transition-fast);
 }
 
 .post-card__detail-link:hover {
-  background: var(--color-surface-hover);
   color: var(--color-brand);
 }
 
 .inline-comments {
   display: grid;
   gap: 10px;
-  margin-top: 6px;
-  padding: 12px 14px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-soft);
+  margin-top: 4px;
+  padding: 12px 0 2px;
+  border-top: 1px solid var(--color-border-soft);
 }
 
 .inline-composer {
@@ -702,19 +695,17 @@ a.inline-reply__author:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
+  padding: 2px 2px;
   border: 0;
-  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
-  transition: color var(--transition-fast), background-color var(--transition-fast);
+  transition: color var(--transition-fast);
 }
 
 .inline-reply__like:hover,
 .inline-reply__like.is-active {
   color: var(--color-brand);
-  background: var(--color-brand-soft);
 }
 
 .inline-reply__more-children {

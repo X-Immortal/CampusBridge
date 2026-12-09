@@ -164,8 +164,8 @@ async function removeReply(row: Reply, rootId?: number) {
   const isRoot = !row.rootReplyId
   const confirmed = await ElMessageBox.confirm(
     isRoot && (row.childCount ?? 0) > 0
-      ? '删除一级回复后，该楼层及楼中楼回复将不再公开展示。'
-      : '删除后该条回复将不再公开展示。',
+      ? '删除后，该条评论及下方的回复将一并隐藏。'
+      : '删除后该条回复将不再显示。',
     '删除回复',
     { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
   ).then(() => true, () => false)
@@ -234,7 +234,7 @@ async function removeReply(row: Reply, rootId?: number) {
                   :disabled="busy"
                   @click="toggleLike(row)"
                 >
-                  <ThumbsUp :size="13" aria-hidden="true" />
+                  <ThumbsUp :size="13" :fill="row.likedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
                   <span>{{ row.likeCount || '赞' }}</span>
                 </button>
                 <button
@@ -308,7 +308,7 @@ async function removeReply(row: Reply, rootId?: number) {
                       :disabled="busy"
                       @click="toggleLike(child)"
                     >
-                      <ThumbsUp :size="12" aria-hidden="true" />
+                      <ThumbsUp :size="12" :fill="child.likedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
                       <span>{{ child.likeCount || '赞' }}</span>
                     </button>
                     <button
@@ -368,7 +368,7 @@ async function removeReply(row: Reply, rootId?: number) {
               maxlength="2000"
               :rows="3"
               show-word-limit
-              placeholder="写下你的建议或解答（请勿留下站外联系方式）"
+              placeholder="写下你的评论…"
             />
           </el-form-item>
           <div class="reply-composer__foot">

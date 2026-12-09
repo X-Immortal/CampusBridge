@@ -140,16 +140,20 @@ async function remove() {
 
             <footer v-if="publicPost" class="post-article__foot">
               <div class="actions">
-                <button type="button" class="quiet-control" :aria-pressed="Boolean(data?.likedByCurrentUser)" :disabled="busy" @click="toggle('LIKE')">
-                  <ThumbsUp :size="15" aria-hidden="true" /> {{ data?.likedByCurrentUser ? '已赞' : '点赞' }}
+                <button type="button" class="post-foot-action" :class="{ 'is-active': data?.likedByCurrentUser }" :aria-pressed="Boolean(data?.likedByCurrentUser)" :disabled="busy" @click="toggle('LIKE')">
+                  <ThumbsUp :size="15" :fill="data?.likedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
+                  <span>{{ data?.likedByCurrentUser ? '已赞' : '点赞' }}</span>
                   <span class="tabular">{{ post.likeCount ?? 0 }}</span>
                 </button>
-                <button type="button" class="quiet-control" :aria-pressed="Boolean(data?.markedByCurrentUser)" :disabled="busy" @click="toggle('MARK')">
-                  <Bookmark :size="15" aria-hidden="true" /> {{ data?.markedByCurrentUser ? '已收藏' : '收藏' }}
+                <button type="button" class="post-foot-action" :class="{ 'is-active': data?.markedByCurrentUser }" :aria-pressed="Boolean(data?.markedByCurrentUser)" :disabled="busy" @click="toggle('MARK')">
+                  <Bookmark :size="15" :fill="data?.markedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
+                  <span>{{ data?.markedByCurrentUser ? '已收藏' : '收藏' }}</span>
                   <span class="tabular">{{ post.markCount ?? 0 }}</span>
                 </button>
-                <a class="quiet-control" href="#post-replies">
-                  <MessageSquare :size="15" aria-hidden="true" /> 回复 <span class="tabular">{{ post.replyCount ?? 0 }}</span>
+                <a class="post-foot-action" href="#post-replies">
+                  <MessageSquare :size="15" aria-hidden="true" />
+                  <span>评论</span>
+                  <span class="tabular">{{ post.replyCount ?? 0 }}</span>
                 </a>
               </div>
               <ReportButton v-if="!owner" target-type="POST" :target-id="post.id" />
@@ -310,10 +314,28 @@ async function remove() {
   border-top: 1px solid var(--color-border-soft);
 }
 
-.post-article__foot button[aria-pressed='true'] {
-  background: var(--color-brand-soft);
-  border-color: var(--color-brand-border);
+.post-foot-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.post-foot-action:hover:not(:disabled) {
   color: var(--color-brand);
+  background: var(--color-surface-hover);
+}
+
+.post-foot-action.is-active {
+  color: var(--color-brand);
+  font-weight: 600;
 }
 
 .post-author-card {

@@ -26,7 +26,7 @@ watch(page, reload)
 
 <template>
   <div class="stack">
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无公开发单记录" @retry="reload">
+    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无任务" @retry="reload">
       <div class="pub-task-grid">
         <article v-for="item in data?.items" :key="item.id" class="paper-surface pub-task-card">
           <div class="pub-task-card__head">
