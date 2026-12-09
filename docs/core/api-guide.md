@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.3 · **更新日期：** 2026-12-08
+**版本：** 1.4 · **更新日期：** 2026-12-09
 
 下文的 HTTP 路径均以 `/api/v1` 为前缀。请求字段、查询参数、响应类型及全部管理入口见 [OpenAPI](../openapi.yaml)。任务与履约的状态图、争议裁决表见 [SRS 第 6 节](srs.md)。
 
@@ -8,11 +8,12 @@
 
 1. 向 `POST /auth/register/send-code` 提交邮箱，再向 `POST /auth/register` 提交 `email`、`password`、六位 `code` 及可选的 `nickname`。验证码按用途、邮箱和有效期校验。注册成功返回用户编号，同时开立零余额积分账户和 70 分信用档案。欢迎通知在事务提交后写入。
 2. 先调用 `GET /auth/csrf`，保存响应的 `XSRF-TOKEN` Cookie。向 `POST /auth/login` 提交邮箱与密码，同时发送该 Cookie 并把同一值放入 `X-XSRF-TOKEN` 请求头。登录和续期成功时，`data` 只含 `accessToken` 和 `expiresIn`（秒，值为 `900`）。设备刷新凭据存入 `HttpOnly; SameSite=Strict` 的 `CB-REFRESH` Cookie。默认同时为刷新和 CSRF Cookie 设置 `Secure`，可按[运行配置](development.md#运行配置)进行本地 HTTP 联调。同一浏览器再次登录时，服务端在完成账号复核和访问令牌签发后建立新会话，并撤销原刷新 Cookie 对应的会话。登录成功后先重新调用 `GET /auth/csrf`，再执行下一次认证写请求。
-3. 受保护资源使用 `Authorization: Bearer <accessToken>`。访问令牌过期时，以同样的 CSRF 头和 Cookie 调用 `POST /auth/refresh`。一次只发起一次刷新，所有等待请求复用刷新结果。刷新凭据每次轮换，已消费的凭据被再次使用会撤销该设备会话。刷新期限从登录算起为七天。普通 HTTP 请求按访问令牌中签发时的角色和实名资格授权。账号禁用后，新登录和续期均被拒绝，当前访问令牌按原定时间到期。
+3. 受保护资源使用 `Authorization: Bearer <accessToken>`。访问令牌过期时，以同样的 CSRF 头和 Cookie 调用 `POST /auth/refresh`。一次只发起一次刷新，所有等待请求复用刷新结果。刷新凭据每次轮换，已消费的凭据被再次使用会撤销该设备会话。刷新期限从登录算起为七天。普通 HTTP 请求按访问令牌中签发时的角色和实名资格授权。账号封禁后，新登录和续期均被拒绝，当前访问令牌按原定时间到期；若为限时封禁且已到达 `disabled_until`，登录或续期时自动恢复账号启用状态并清空到期时间与封禁原因。
 4. `POST /auth/logout` 使用刷新 Cookie 和 CSRF 凭据，撤销本设备会话并清除刷新和 CSRF Cookie。刷新 Cookie 缺失、无效或过期时仍返回 200。原刷新会话关联的 SSE 与 WebSocket 随撤销断开。已签发的访问令牌仍可用于普通 HTTP 请求直至到期。改密用 `PUT /account/password`；忘密使用 `POST /auth/password/send-code`、`POST /auth/password/reset`；换绑邮箱使用 `PUT /account/email`、`PUT /account/email/confirm`。验证码只通过配置的邮件通道投递。
-5. 实名申请使用 `POST /verifications`，以 multipart 的 `data` JSON 部分提交姓名、学号、学校和可选院系，`file` 提交一张证明图。本人通过 `GET /verifications` 查状态和材料，或用 `DELETE /verifications/current` 撤回待审申请。管理员在 `/admin/verifications` 下审批。审核通过后，客户端可立即续期取得带有新实名资格的访问令牌。学号首次核准授予 100 积分和 5 信用分。
+5. 实名申请使用 `POST /verifications`，以 multipart 的 `data` JSON 部分提交姓名、学号、学校和可选院系，`file` 提交一张证明图。本人通过 `GET /verifications` 查状态和材料，或用 `DELETE /verifications/current` 撤回待审申请。管理员通过 `GET /admin/verifications` 按状态（`PENDING` / `VERIFIED` / `REJECTED`）及关键词分页查询实名审核记录（保留待审查询入口），并在 `/admin/verifications/{id}/approve`、`/reject` 下审批。审核通过后，客户端可立即续期取得带有新实名资格的访问令牌。学号首次核准授予 100 积分和 5 信用分。
+6. 管理端通过 `GET /admin/users` 按关键词（邮箱/昵称）、账号状态与实名状态分页检索用户，通过 `POST /admin/users/{userId}/disable`（支持可选封禁天数与原因，留空为永久封禁，禁止封禁管理员账号）与 `POST /admin/users/{userId}/enable` 手动封禁和解禁账号。封禁同步撤销全部刷新会话并关闭 SSE/WebSocket；封禁与解禁均向目标用户发送站内通知。
 
-本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、信用及履约评价画像。其 `/tasks`、`/reviews`、`/review-summary` 子资源分别提供公开发单记录、收到的评价及角色统计。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
+本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号的公开基础信息（用于发起私聊等场景）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、信用及履约评价画像；其 `/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供公开发帖、公开发单记录、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
 
 ## JSON、分页与文件
 
@@ -40,7 +41,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ## 任务、积分与履约
 
-`GET /tasks` 和综合内容流 `GET /content` 的任务结果只含截止时间尚未到达的 `OPEN` 任务。使用 `GET /users/me/tasks` 查看本人发布和参与的正式任务，使用 `GET /users/me/fulfillments` 查看本人参与的单次履约列表，个人草稿箱独立使用 `/task-drafts`。公开主页的发单记录还包括执行中和已完成的任务。内容流使用 `keyword`、`itemTypes`、`sortBy`、`page` 和 `size` 查询。积分账户、每日签到和积分流水分别使用 `GET /points`、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
+`GET /tasks` 和综合内容流 `GET /content` 的任务结果只含截止时间尚未到达的 `OPEN` 任务。使用 `GET /users/me/tasks`（支持按 `role` 筛选发布者或接单者）查看本人发布和参与的正式任务，使用 `GET /users/me/fulfillments`（支持按 `role` 与履约状态 `status` 如 `DISPUTED` 筛选）查看本人参与的单次履约列表，个人草稿箱独立使用 `/task-drafts`。公开主页的发单记录还包括执行中和已完成的任务。内容流使用 `keyword`、`itemTypes`、`sortBy`、`page` 和 `size` 查询。积分账户、每日签到和积分流水分别使用 `GET /points`（含 `checkedInToday` 状态位）、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
 
 | 操作 | 请求与结果 |
 | --- | --- |
@@ -51,31 +52,31 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | 确定接单人 | 直接接单调用 `POST /tasks/{id}/accept`。申请模式由申请人 `POST /tasks/{id}/applications`，发布人 `POST /tasks/{id}/applications/{applicationId}/accept` 选人。成功即创建一次履约，任务与当前履约进入 `IN_PROGRESS` |
 | 交付与验收 | 接单人 `POST /tasks/{id}/completion` 提交图文凭证。发布人调用 `/completion/confirm` 结算，或 `/completion/reject` 附原因退回，接单人可重新提交 |
 | 退出或取消 | 接单人用 `POST /tasks/{id}/provider-withdrawal` 附原因退出。超过五分钟扣 6 信用分；仍在招募期则继续招募、托管续冻，已到期则取消退款。发布人用 `POST /tasks/{id}/cancel` 取消待审或招募中任务 |
-| 任务与履约查询 | `GET /tasks/{id}` 仅返回任务本体（含发布者/当前接单者公开信息、评价画像及按权限投影的 `routeHint`）。`GET /tasks/{id}/fulfillments` 返回当前用户在该任务下有权查看的履约列表，`GET /users/me/fulfillments` 返回本人参与的履约列表，`GET /fulfillments/{fulfillmentId}` 按单次履约参与关系返回履约本体、关联任务摘要、按履约状态控制的 `routeHint`、凭证列表 `submissions`、履约历史 `history` 及关联争议摘要 |
+| 任务与履约查询 | `GET /tasks/{id}` 仅返回任务本体（含发布者/当前接单者公开信息、评价画像及按权限投影的 `routeHint`）。`GET /tasks/{id}/fulfillments` 返回当前用户在该任务下有权查看的履约列表，`GET /users/me/fulfillments` 支持按 `role` 与 `status` 筛选本人参与的履约列表（`TaskFulfillmentView` 含该次履约对应的 `requesterName` 与 `providerName`），`GET /fulfillments/{fulfillmentId}` 按单次履约参与关系返回履约本体、基础任务摘要 `PublicTaskSummary`（任务报酬、地点与完成标准按需通过 `GET /tasks/{taskId}` 组合读取）、按履约状态控制的 `routeHint`、凭证列表 `submissions`、履约历史 `history` 及关联争议摘要 |
 
 `GET /task-applications/mine` 返回本人申请与任务公开摘要。招募取消、超时取消或举报下架时，待处理申请转为 `CANCELLED` 并获得 `handledAt`。任务重开后，可通过原申请入口重新提交并复用申请编号。摘要包含任务当前状态。
 
 双方在执行或待确认时可调用 `POST /tasks/{taskId}/disputes` 发起争议。文字补证使用 `POST /disputes/{id}/evidence` 并填写 `note`，图片补证使用 `POST /disputes/{id}/evidence/images` 并上传 1～9 个 `files`，可附 `note`。管理员从 `GET /admin/disputes` 认领争议后读取材料，向 `POST /admin/disputes/{id}/ruling` 提交结论和说明。支持接单者或认定发布者违约且已履约时结算，并开放互评；接单者违约或发布者违约且未履约时退款并终止。争议中的履约暂停自动确认。补证记录为 `DISPUTE_EVIDENCE_ADDED`，裁决通知的 `relatedType` 为 `DISPUTE`，`relatedId` 为争议单编号。
 
-互评通过 `POST /tasks/{id}/reviews` 提交，提交 `rating`、可选 `fulfillmentId` 与 `comment`。查询任务履约评价使用 `GET /tasks/{id}/reviews`（支持可选 `fulfillmentId` 按单次履约筛选）。系统从履约关系确定被评价方，每方在同一次完成的履约上限评一次。1～2 星须填原因。公开摘要中按发布者和接单者分别统计完成次数与收到评价的好评率，4～5 星计好评，好评率取 0～1。
+互评通过 `POST /tasks/{id}/reviews` 提交，提交 `rating`、可选 `fulfillmentId` 与 `comment`。查询任务履约评价使用 `GET /tasks/{id}/reviews`（支持可选 `fulfillmentId` 按单次履约筛选）。系统从履约关系确定被评价方，每方在同一次完成的履约上限评一次。1～2 星须填原因。公开摘要中按发布者和接单者分别统计完成次数与收到评价的好评率，4～5 星计好评，好评率取 0～1。互评通知（`REVIEW_RECEIVED`）的 `relatedType` 为 `FULFILLMENT`、`relatedId` 为对应履约编号。
 
 ## 社区、审核与举报
 
-帖子支持 JSON 或图文 multipart 发布，附带 0～5 个去重话题标签 `tags`（每项 1～20 字），不设固定单选分类；列表接口与统一内容流支持按标签筛选。编辑使用 `PUT /posts/{id}`，完整提交标题、正文与 `tags`。关闭和重新开放分别使用 `POST /posts/{id}/close` 和 `POST /posts/{id}/reopen`。帖子（含标签）与任务采用直接拦截、送审、通过三种结果；回复、昵称、简介和评价评语即时检查。回复和采纳均使用帖子下的对应业务入口，待审、隐藏与删除内容按身份限制访问。
+帖子支持 JSON 或图文 multipart 发布，附带 0～5 个去重话题标签 `tags`（每项 1～20 字），不设固定单选分类；列表接口与统一内容流支持按标签筛选，且 `PostView` 与 `ReplyView` 均含可空作者头像地址。编辑使用 `PUT /posts/{id}`，支持 JSON 提交标题、正文与 `tags`，并支持 `multipart/form-data`（`data` + `files`）维护配图（保留已有图片顺序、删除旧图或新增图片，总数 0～9 张）。关闭和重新开放分别使用 `POST /posts/{id}/close` 和 `POST /posts/{id}/reopen`。帖子（含标签）与任务采用直接拦截、送审、通过三种结果；回复、昵称、简介和评价评语即时检查。回复支持作者删除（`DELETE /posts/{id}/replies/{replyId}`，不支持编辑回复）与点赞（`POST /posts/{id}/replies/{replyId}/like`、`DELETE /posts/{id}/replies/{replyId}/like`）。作者置顶使用 `POST /posts/{id}/replies/{replyId}/pin`（仅限本帖已发布一级回复，每帖限一条，重复置顶自动替换）与 `DELETE /posts/{id}/pin`（取消置顶）；被置顶的一级回复被删除或隐藏时自动清空置顶。待审、隐藏与删除内容按身份限制访问。
 
-普通端与管理端对帖子详情与回复列表保持对称拆分：`GET /posts/{id}` 与 `GET /admin/posts/{id}` 仅返回帖子本体、附件、点赞收藏态及 `acceptedReply`（不含回复列表）；已发布回复统一通过 `GET /posts/{id}/replies` 与 `GET /admin/posts/{id}/replies` 使用 `page` 和 `size` 按时间和编号升序分页读取，其中管理端入口允许查阅已删除帖子的留档内容与回复。
+普通端与管理端对帖子详情与回复列表保持拆分：`GET /posts/{id}` 与 `GET /admin/posts/{id}` 仅返回帖子本体、附件、点赞收藏态及当前置顶回复 `pinnedReply`（不含回复列表）。公开回复采用两级楼中楼分页：`GET /posts/{id}/replies` 按已发布一级回复（`root_reply_id IS NULL`）时间与编号升序分页，每条一级回复附带子回复总数 `childCount` 及前 2～3 条子回复预览；展开某一级回复下的全部楼中楼使用 `GET /posts/{id}/replies/{rootReplyId}/children` 分页查询。回复视图附带 `parentAuthorName` 与 `likedByCurrentUser`。一级回复被删除或隐藏后，公开端整楼不再展示；管理端 `GET /admin/posts/{id}/replies` 保留留档读取能力。
 
 | 业务 | 调用 |
 | --- | --- |
-| 事前审核 | `GET /admin/content-reviews` 查看待审队列；在 `/{id}` 下读取快照或图片，通过 `POST …/approve` 或 `POST …/reject` 回写业务对象。驳回须填原因 |
-| 用户举报 | `POST /reports` 提交 `targetType`、`targetId`、`reason`、`description`。目标可为帖子、回复、任务、用户或私信。本人用 `GET /reports` 查记录，用 `GET /reports/{id}/decision` 查已结案决定。处理人编号仅通过管理端接口返回 |
-| 合并处分 | 管理员用 `GET /admin/reports/targets` 按对象查看待办，使用 `POST /admin/reports/{id}/dismiss` 驳回（说明可选），或使用 `POST /admin/reports/{id}/punish` 处分（`severity` 与 `decisionNote` 必填）。只有 `SEVERE` 可同时设置 `disableAccount`。同一目标的待处理举报共用一次裁决和扣分。私聊证据通过治理快照读取 |
+| 事前审核 | `GET /admin/content-reviews` 查看待审队列；在 `/{id}` 下读取快照或图片，通过 `POST …/approve` 或 `POST …/reject` 回写业务对象。驳回须填原因。审核结论通知（`CONTENT_REVIEWED`）的 `relatedType` 与 `relatedId` 直接指向对应 `POST` 或 `TASK` 及其编号 |
+| 用户举报 | `POST /reports` 提交 `targetType`、`targetId`、`reason`、`description`。目标可为帖子、回复、任务、用户或私信。本人用 `GET /reports` 查记录（含单行 `targetSummary`，不返回完整证据快照），用 `GET /reports/{id}/decision` 查已结案决定。处理人编号仅通过管理端接口返回 |
+| 合并处分 | 管理员用 `GET /admin/reports/targets` 按对象查看待办，使用 `POST /admin/reports/{id}/dismiss` 驳回（说明可选），或使用 `POST /admin/reports/{id}/punish` 处分（`severity` 与 `decisionNote` 必填）。只有 `SEVERE` 可同时设置 `disableAccount`，并支持指定可选封禁天数（留空表示永久封禁）。同一目标的待处理举报共用一次裁决和扣分。私聊证据通过治理快照读取 |
 | 运营待办 | `GET /admin/dashboard/todos` 返回实名审核、内容审核、举报与履约争议四类待办；汇总、趋势和状态分布见同前缀的独立查询。`GET /admin/dashboard/trends` 的 `days` 默认为 7，可填 1～30 |
 
 ## 私聊与通知
 
-`POST /conversations` 指定 `peerUserId`，同一对用户复用同一会话。使用 `POST /conversations/{id}/messages` 提交 JSON 文字消息（`content`），使用 `POST /conversations/{id}/messages/image` 上传 `file`。两个请求均可带来源对象 `context`，同时提供 `type` 与 `id`。图片请求的 `context` 是 JSON 部分。发送消息会推进本人已读水位，也可调用 `POST /conversations/{id}/read` 主动标记。拉黑关系通过 `/blocks` 管理。`POST /blocks/{blockedUserId}` 返回 `data.blocked`，`DELETE /blocks/{blockedUserId}` 成功时返回 204。
+`POST /conversations` 指定 `peerUserId`，同一对用户复用同一会话；`GET /conversations/{id}` 提供只读会话元数据（不触发已读）。`ConversationView` 附带可空 `peerAvatarUrl`。使用 `POST /conversations/{id}/messages` 提交 JSON 文字消息（`content`），使用 `POST /conversations/{id}/messages/image` 上传 `file`。两个请求均可带来源对象 `context`，同时提供 `type` 与 `id`。图片请求的 `context` 是 JSON 部分。发送消息会推进本人已读水位，也可调用 `POST /conversations/{id}/read` 主动标记。拉黑关系通过 `/blocks` 管理，`GET /blocks` 返回的 `UserBlockView` 含 `blockedNickname` 与可空 `blockedAvatarUrl`，`POST /blocks/{blockedUserId}` 返回 `data.blocked`，`DELETE /blocks/{blockedUserId}` 成功时返回 204。
 
 客户端先带访问令牌调用 `POST /chat/ws-ticket`，再使用 `/ws/chat?ticket=…` 建立原生 WebSocket。票据限用一次，有效 30 秒。连接建成时核验刷新会话，随后每 20 秒按已缓存的到期时间清理失效连接。通过连接接收消息和已读回执；查询在线状态或发送输入提示时，发送带 `conversationId` 的 `PRESENCE` 或 `TYPING` 消息。断线后用 HTTP 游标补拉，再取新票据重连。
 
-`GET /notifications` 支持类型、关键词和未读筛选。`GET /notifications/unread-count` 查询未读数，单条和全部已读分别调用 `POST /notifications/{id}/read`、`POST /notifications/read-all`。实时通知使用带 Bearer 头的 `GET /notifications/stream`。浏览器可用支持请求头的流式 fetch，监听推送并在重连时重新拉取列表和未读数。SSE 建连时按刷新会话的剩余时长设置超时，每 20 秒发送心跳注释。`connected` 的数据为 `ok`，`notification.created` 和 `notification.read` 的数据为通知对象，`notification.read-all` 的数据为含整数 `updatedCount` 的对象。通知流使用 `Cache-Control: no-store` 和 `X-Accel-Buffering: no`。会话撤销时从实时投递和信令路由移除关联连接，并关闭连接。
+`GET /notifications` 支持类型、关键词和未读筛选，`GET /notifications/{id}` 查询本人单条通知，`DELETE /notifications/{id}` 删除本人通知。`GET /notifications/unread-count` 查询未读数，单条和全部已读分别调用 `POST /notifications/{id}/read`、`POST /notifications/read-all`。实时通知使用带 Bearer 头的 `GET /notifications/stream`。浏览器可用支持请求头的流式 fetch，监听推送并在重连时重新拉取列表和未读数。SSE 建连时按刷新会话的剩余时长设置超时，每 20 秒发送心跳注释。`connected` 的数据为 `ok`，`notification.created` 和 `notification.read` 的数据为通知对象，`notification.read-all` 的数据为含整数 `updatedCount` 的对象。通知流使用 `Cache-Control: no-store` 和 `X-Accel-Buffering: no`。会话撤销时从实时投递和信令路由移除关联连接，并关闭连接。

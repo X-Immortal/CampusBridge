@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.6 · **更新日期：** 2026-12-08
+**版本：** 2.7 · **更新日期：** 2026-12-09
 
 本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、模块依赖、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
 
@@ -61,15 +61,15 @@ HTTP 与 WebSocket 入口均由独立 Nginx 承担。Nginx 将静态页面路由
 | 公共基础 | `common` | 公共响应、分页、异常映射、事件与 SPI 契约、文本检查 | 无 |
 | 数据基础 | `credit` | 平台信用分与信用等级、记账及互刷频控 | `user_credits`、`credit_records` |
 | 数据基础 | `file` | 图片校验、关联文件读写与清理 | `files` 及本地上传卷 |
-| 账号 | `account` | 邮箱注册、认证会话、公开资料维护和校园实名认证 | `users`、`user_profiles`、`campus_verifications` 及 Redis 会话、限流和验证码 |
-| 通用业务 | `payment` | 托管支付、站内积分、每日签到 | `payment_orders`、`point_accounts`、`point_check_ins`、`point_transactions` |
-| 通用业务 | `chat` | 私聊、拉黑与实时通道 | `conversations`、`conversation_participants`、`messages`、`user_blocks` 及 Redis 握手票据 |
-| 通用业务 | `community` | 帖子、回复、点赞、收藏与采纳 | `posts`、`post_files`、`replies`、`post_interactions` |
-| 通用业务 | `notification` | 通知持久化、已读管理与 SSE 推送 | `notifications` |
+| 账号 | `account` | 邮箱注册、认证会话、公开资料与搜人、校园实名查询与审批、后台用户检索及限时/永久封禁解禁 | `users`、`user_profiles`、`campus_verifications` 及 Redis 会话、限流和验证码 |
+| 通用业务 | `payment` | 托管支付、站内积分、每日签到与签到状态 | `payment_orders`、`point_accounts`、`point_check_ins`、`point_transactions` |
+| 通用业务 | `chat` | 私聊、只读会话详情、拉黑与实时通道 | `conversations`、`conversation_participants`、`messages`、`user_blocks` 及 Redis 握手票据 |
+| 通用业务 | `community` | 帖子（含图文编辑与话题标签）、两级楼中楼回复、点赞、收藏与作者置顶 | `posts`、`post_tags`、`post_files`、`replies`、`post_interactions` |
+| 通用业务 | `notification` | 通知持久化、单条删查、已读管理与 SSE 推送 | `notifications` |
 | 通用业务 | `governance` | 事前审核、事后举报、合并裁决与证据快照 | `content_review_tickets`、`reports`、`moderation_decisions` |
 | 履约 | `task` | 任务草稿箱、正式任务、申请、履约、超时与争议 | `task_drafts`、`tasks`、`task_applications`、`task_fulfillments`、`fulfillment_histories`、`completion_proofs`、`completion_proof_files`、`task_disputes`、`task_dispute_files` |
 | 评价 | `review` | 履约互评、分角色好评率与星级查询 | `reviews` |
-| 只读查询 | `discovery` | 公开主页、任务大厅和工作台、任务详情与候选人画像、首页推荐与综合内容流 | 无 |
+| 只读查询 | `discovery` | 公开主页（含发帖与发单）、公开用户检索聚合、任务大厅与工作台、任务详情与候选人画像、首页推荐与综合内容流 | 无 |
 | 只读查询 | `dashboard` | 管理汇总、趋势、状态分布与待办 | 无 |
 
 ### 3.1 模块依赖与协作方向
@@ -146,7 +146,7 @@ flowchart TB
 - **事后全站举报与合并结案**：全站举报统一写入 `reports`。管理员按目标处置时，将指向同一目标的多条 `PENDING` 举报合并关联至同一条 `moderation_decisions`，杜绝重复处罚。`governance` 通过 `ReportTargetHandler` SPI 接口委托各业务模块（`community`、`task`、`chat`、`account`）完成：
   1. 举报前合法性校验、默认责任人确定及即时不可变证据快照提取（其中 `chat` 在举报私聊消息时一并截取目标消息前后 3～5 条同会话消息打包固化，不开全局查私聊库权限）；
   2. 裁决处罚时同事务执行对应处分（帖子/回复设为 `HIDDEN`、招募中或待审任务转为 `CANCELLED` 并退款、私聊消息留档）；处分说明留存于 `moderation_decisions`。
-  - 治理服务统一执行账号处分，选择 `SEVERE` 且勾选禁用时禁用目标责任人账号。
+  - 治理服务调用 `account` 执行账号封禁：选择 `SEVERE` 且勾选封禁时支持透传可选封禁天数（留空为永久封禁）与原因，禁止封禁管理员账号；管理端亦可直接经 `account` 检索用户并执行手动限时/永久封禁与解禁。
   - 履约进行中或待确认时，举报处置仅影响信用与账号，履约状态与资金结算由任务模块管理。
 - **隐私分级上下文查看**：工单列表零跨表直接读取 `governance` 自身快照；需要查看更多业务上下文时，公开或半公开对象（帖子、回复、任务、用户）由管理员经各业务模块受权详情接口查看（对 `ADMIN` 放行非公开状态），私聊消息仅依赖建单时固化的结构化上下文快照与图片授权读取入口。
 
@@ -180,10 +180,13 @@ flowchart TB
 
 ### 4.6 列表、详情与公开主页查询边界（`task` + `community` + `discovery` + `review`）
 
-- 任务大厅与统一内容流在数据库查询层限定任务条件为 `status = 'OPEN' AND deadline > NOW()`，已接单、已结束或过期任务不进入可接大厅。
-- 用户公开主页查询返回该用户公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，公开视图省略登录邮箱、任务交付提示及履约凭证。
+- **列表防 N+1 与详情精瘦原则**：
+  - 列表视图与状态接口直接附带前端渲染必需且单次查表即可得到的轻量字段：`PostView` / `ReplyView` / `ConversationView` 附可空头像 URL；`UserBlockView` 附 `blockedNickname` 与可空 `blockedAvatarUrl`；`ReplyView` 附 `parentAuthorName` 与 `likedByCurrentUser`；`MyReport` 附单行 `targetSummary`（不塞完整证据快照）；`PointAccountView` 附 `checkedInToday`；`TaskFulfillmentView` 附该次履约对应的 `requesterName` 与 `providerName`（不从父任务借用当前接单者姓名，防止历史退出履约错位）。
+  - 单条详情接口保持边界精瘦，不为了单页便利塞胖无关嵌套：`FulfillmentDetailView.task` 保持基础 `PublicTaskSummary`（任务报酬、地点与完成标准由前端按 `taskId` 组合读取）；`PostDetailView` 不内嵌回复列表，仅返回帖子本体、附件、点赞收藏态与 `pinnedReply`。
+- 任务大厅与统一内容流在数据库查询层限定任务条件为 `status = 'OPEN' AND deadline > NOW()`，已接单、已结束或过期任务不进入可接大厅。个人任务工作台支持按参与角色（发布者 / 接单者）筛选，个人履约列表支持按角色与履约状态（如 `DISPUTED`）筛选。
+- 用户公开主页查询返回该用户公开发布的帖子（`PUBLISHED`、`CLOSED`）、公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，公开视图与公开用户搜索均省略登录邮箱、实名材料、任务交付提示及履约凭证；本人发帖列表覆盖除 `DELETED` 外的全部状态。
 - 任务详情接口只返回任务本体、发布者与当前接单者公开信息、评价画像及按当前权限投影的 `routeHint`；单次履约列表与履约详情由独立受保护接口按履约参与关系授权，与父任务当前状态解耦；互评由评价模块接口按任务与可选履约编号提供。
-- 帖子详情仅返回帖子本体、附件、点赞收藏态与被采纳回复正文，不含回复列表；普通端与管理留档端通过对称的回复分页接口按时间升序翻页。
+- 社区回复采用**两级楼中楼分页**：公开主列表按一级回复（`root_reply_id IS NULL` 且 `status = 'PUBLISHED'`）升序分页，每条附带子回复总数及前 2～3 条已发布子回复预览，另提供按 `root_reply_id` 分页展开剩余楼中楼的接口；一级回复被删除或隐藏后，公开端整楼折叠不展示。管理留档端保留独立只读入口查阅已删除帖子的回复。
 
 ## 5. 关键数据关系
 
@@ -193,10 +196,10 @@ flowchart TB
 
 | 对象 | 核心约束与设计目的 |
 | --- | --- |
-| `users` & `user_profiles` | `users.email` 全局唯一且严格私有；`password_hash` 存 BCrypt；`user_profiles` 维护昵称、简介、日常活动校区、院系、头像与标签，不存手机号或公开联系方式 |
+| `users` & `user_profiles` | `users.email` 全局唯一且严格私有；`password_hash` 存 BCrypt；`enabled`、`disabled_until`（可空，非空表示限时封禁到期时间）与 `disabled_reason` 记录账号启用与封禁信息；`user_profiles` 维护昵称、简介、日常活动校区、院系、头像与标签，不存手机号或公开联系方式 |
 | `campus_verifications` | 生成列 `verified_student_number_hash` 与 `verified_user_id` 分别建唯一索引，确保已认证学号全局唯一且每人仅一次有效认证 |
 | `point_accounts` & `payment_orders` | 积分账户 `balance >= 0`、`frozen_balance >= 0` 检查约束（1.0 按 `1 积分 = ¥1` 承载站内支付渠道）；支付单 `(biz_type, biz_id)` 唯一索引确保每条 `ONLINE` 任务至多一笔托管单 |
-| `posts` | 维护标题、正文与 0～5 个去重话题标签（`tags`），不设固定单选分类字段；标签随标题与正文一并参与三档文本检查与列表筛选 |
+| `posts`、`post_tags`、`replies` & `post_interactions` | `posts` 维护 `pinned_reply_id`（每帖至多置顶一条已发布一级回复）与可见回复计数；`post_tags` 独立存储每帖 0～5 个去重话题标签并参与三档文本检查与筛选；`replies` 通过 `root_reply_id`（一级回复为 `NULL`）与 `parent_reply_id` 表达两级楼中楼并维护 `like_count`；`post_interactions` 的 `target_type` 覆盖 `POST`（`LIKE` / `MARK`）与 `REPLY`（仅 `LIKE`） |
 | `point_check_ins` | `(user_id, check_in_date)` 联合主键保证同一北京时间自然日仅签到一次 |
 | `user_credits` & `credit_records` | `score` 限制 `0～100`；流水含 `counterparty_id` 与 `(user_id, counterparty_id, event_type, created_at)` 索引支撑同对用户每日正向加分频控 |
 | `task_drafts` & `tasks` | `task_drafts` 独立保存个人可空草稿；`tasks` 仅存已提交的不可变正式任务（核心必填列均为 `NOT NULL`），记录 `open_timeout_reminded_at` 支撑招募超时调度 |
@@ -217,7 +220,10 @@ flowchart TB
 | 实名审核通过 | 条件更新认证记录为 `VERIFIED`（学号唯一约束）、赠送 100 初始积分与流水、信用 `+5` | 审核结果通知 |
 | 每日签到 | 插入当日签到主键、积分可用余额 `+5` 与流水 | 无 |
 | 发布任务或发布草稿 | 文本检查通过；写正式任务（发布草稿同时删除该草稿）；命中 `REVIEW` 同步建待审工单；`ONLINE` 按当前支付渠道冻结托管资金并建支付单 | 若直接进入 `OPEN` 发通知 |
-| 事前审核通过/拒绝 | 锁定工单并条件更新；回调任务/帖子公开（转 `OPEN` / `PUBLISHED`），或置 `REJECTED`（任务退回原托管积分） | 审核结论通知 |
+| 事前审核通过/拒绝 | 锁定工单并条件更新；回调任务/帖子公开（转 `OPEN` / `PUBLISHED`），或置 `REJECTED`（任务退回原托管积分） | 审核结论通知（直接关联对应 `POST` / `TASK`） |
+| 帖子编辑（含改图） | 锁定帖子并重新三档检查；更新标题、正文、`post_tags` 与 `post_files`（命中 `REVIEW` 同事务建工单） | 异步清理不再被业务表或治理快照引用的旧图 |
+| 回复删除、隐藏与作者置顶 | 校验归属或一级回复约束；删除/隐藏一级回复时同事务清空关联 `pinned_reply_id` 并扣减该楼公开可见回复数 | 回复被置顶时发送站内通知 |
+| 账号封禁与解禁 | 校验非管理员目标；更新 `users.enabled`、`disabled_until` 与 `disabled_reason` | 封禁后撤销全部刷新会话并同步断连 SSE/WS；异步发送封禁/解禁通知 |
 | 招募结束 | 在任务行锁下迁移至 `CANCELLED`，批量取消 `PENDING` 申请并设置处理时间（待审撤回或下架同步关闭待审工单） | 按状态迁移发送通知 |
 | 抢单或申请选人 | 锁定任务校验未到期 `OPEN`、更新申请状态、新建 `IN_PROGRESS` 履约、更新任务当前履约指向、写履约历史 | 接单/选人通知 |
 | 提交完成凭证 | 锁定任务与履约校验接单者与状态、写入凭证与文件元数据、履约迁移 `PENDING_CONFIRMATION`、清空待确认提醒时间、写履约历史 | 待确认通知（失败清理新文件） |
@@ -263,12 +269,13 @@ sequenceDiagram
 Spring `@Scheduled` 仅作为触发器调用 `task` 超时服务，不直接操作数据表。候选查询与处理分离，单条超时在独立短事务内重新锁定行并复核状态与时间戳：
 - **招募超时（`OPEN`）**：达到 `deadline` 且 `open_timeout_reminded_at` 为空时，写入提醒时间并发送提醒通知；`open_timeout_reminded_at` 满 24 小时且仍为 `OPEN` 时，条件迁移为 `CANCELLED`、批量关闭待处理申请并调用 `payment` 原路退回托管积分。抢单与申请选人入口在锁内同步校验当前时间未超过 `deadline`，超时直接拒绝。
 - **待确认超时（`PENDING_CONFIRMATION`）**：从最近一次提交完成凭证时间（`submitted_at`）起满 24 小时且 `confirmation_timeout_reminded_at` 为空时，写入提醒时间并发送提醒（驳回重交或进入争议时清空 `confirmation_timeout_reminded_at`，重新提交后从新 `submitted_at` 起算）；`confirmation_timeout_reminded_at` 满 24 小时仍处于 `PENDING_CONFIRMATION` 时，复用人工确认逻辑完成结算与信用加分。一旦进入 `DISPUTED` 状态，超时扫描立即跳过，避免误结算。
+- **限时封禁到期恢复**：除登录、续期与用户查询路径在检测到 `enabled = 0 AND disabled_until <= NOW()` 时即时自动恢复外，定时任务定期扫描已到期的限时封禁账号并批量刷回 `enabled = 1`、清空 `disabled_until` 与 `disabled_reason`，保证管理后台列表状态及时准确。
 
 ## 8. 安全会话、实时通道与外部服务边界
 
 ### 8.1 访问令牌、刷新会话、限流与验证码
 
-- **密码登录与访问身份**。账号服务负责登录限流、会话建立和令牌签发。邮箱、密码经 `AuthenticationManager` 交给 `DaoAuthenticationProvider` 校验账号启用状态和 BCrypt 密码。登录与续期均签入用户编号 `sub`、会话编号 `sid`、角色 `role`、校园实名资格 `verified` 和到期时间 `exp`。普通 HTTP 请求通过 Spring Security 验签后直接从 JWT 建立请求身份。
+- **密码登录与访问身份**。账号服务负责登录限流、会话建立和令牌签发。登录与续期前若发现目标账号处于限时封禁且已过 `disabled_until`，先自动恢复启用状态并清空封禁到期时间与原因。邮箱、密码经 `AuthenticationManager` 交给 `DaoAuthenticationProvider` 校验账号启用状态和 BCrypt 密码。登录与续期均签入用户编号 `sub`、会话编号 `sid`、角色 `role`、校园实名资格 `verified` 和到期时间 `exp`。普通 HTTP 请求通过 Spring Security 验签后直接从 JWT 建立请求身份。
 - **请求授权**。过滤器链按方法和路径开放匿名入口，其余业务请求要求登录。管理控制器通过类上的 `@PreAuthorize` 校验管理员角色，要求调用者已实名的业务入口通过方法注解校验 `verified`。资源归属、参与关系和业务状态由业务服务判定。
 - **刷新与撤销**。刷新凭据经 `HttpOnly; SameSite=Strict` Cookie 传输，默认启用 `Secure`。登录、续期与退出校验 Cookie CSRF 凭据。续期校验刷新凭据和账号状态，按最新身份准备好新访问令牌，再用 Lua 原子轮换 Redis 中的刷新凭据，成功后返回两项凭据。轮换保留会话初始的 7 天期限。旧凭据重放时撤销整条会话并发布 `SessionRevoked`。账号禁用时撤销其全部刷新会话，已签发的 JWT 在普通 HTTP 接口按原到期时间失效。
 - **登录双限流**：来源 IP 60 秒固定窗口限流（120 次）在 MVC 拦截器层执行；账号维度在 10 分钟内累计 5 次失败触发 60 秒冷却。失败计数与冷却设置由 Redis 脚本原子完成，冷却剩余时间直接读取键的 TTL。
@@ -280,6 +287,6 @@ Spring `@Scheduled` 仅作为触发器调用 `task` 超时服务，不直接操�
 
 - **WebSocket（私聊实时通道）**：客户端凭有效访问令牌向 `POST /api/v1/chat/ws-ticket` 申请短效一次性票据（存 Redis，单次消费即删），携带票据建立 `/ws/chat` 连接。单实例内存维护 `userId -> Set<SessionWrapper>`（记录 `sid`、连接与会话到期时间），支持多标签页与 `SessionRevoked` 按 `sid` 同步精准断连。建连时核验刷新会话一次。20 秒心跳按内存中的到期时间关闭连接。主事务提交后推送新消息与已读回执。在线状态查询内存表，typing 瞬态信令经服务端鉴权转发。
 - **SSE（站内通知实时通道）**：客户端建立 `/api/v1/notifications/stream` 连接，登记 `userId` 与 `sid`，建连时核验刷新会话一次，以会话剩余时间设置 `SseEmitter` 超时。单连接使用有界异步发送队列，20 秒心跳仅发送注释。`NotificationRequested` 提交后异步入库并同步推向在线接收人；收到 `SessionRevoked` 时在当前请求流程内同步关闭对应连接。
-- **本地文件事务协调**：文件服务按业务用途与日期生成服务端相对路径并校验真实图像内容。单张失败或外层数据库事务回滚时，通过 Spring 事务同步回调立即删除本次新增的磁盘文件。头像替换等旧文件引用解除后，在事务提交后由有界异步执行器删除旧元数据与磁盘内容；每日定时任务扫描清理超过 24 小时无业务引用的孤立元数据及磁盘残留文件。
+- **本地文件事务协调**：文件服务按业务用途与日期生成服务端相对路径并校验真实图像内容。单张失败或外层数据库事务回滚时，通过 Spring 事务同步回调立即删除本次新增的磁盘文件。头像替换或帖子改图解除旧文件引用后，在事务提交后由有界异步执行器核对是否仍被业务表或治理快照（`content_review_tickets` / `reports`）引用，无引用时删除旧元数据与磁盘内容；每日定时任务扫描清理超过 24 小时无业务引用的孤立元数据及磁盘残留文件。
 
 [查看文件写入、回滚与清理流程](architecture-diagrams.md#本地文件与业务事务)。

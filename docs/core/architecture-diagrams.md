@@ -1,6 +1,6 @@
 # CampusBridge 1.0 架构图册
 
-**版本：** 2.5 · **更新日期：** 2026-12-08
+**版本：** 2.6 · **更新日期：** 2026-12-09
 
 ## 核心数据总 ER 图
 
@@ -39,6 +39,7 @@ erDiagram
     completion_proof_files["凭证配图"]
     task_dispute_files["争议举证图"]
     posts["帖子"]
+    post_tags["话题标签"]
     replies["回复"]
     post_interactions["互动记录"]
     post_files["帖子配图"]
@@ -74,9 +75,11 @@ erDiagram
     task_disputes ||--o{ task_dispute_files : 附带
 
     users ||--o{ posts : 发布
+    posts ||--o{ post_tags : 标记
     posts ||--o{ replies : 收到
+    replies o|--o{ replies : 两级楼中楼
     posts o|--o{ post_interactions : 帖子互动
-    replies o|--o{ post_interactions : 回复互动
+    replies o|--o{ post_interactions : 回复点赞
     posts ||--o{ post_files : ""
     posts o|--o{ content_review_tickets : ""
     posts o|--o{ reports : ""
@@ -98,7 +101,7 @@ erDiagram
     classDef community fill:#e5eff9,stroke:#577c9d,color:#203d56
     class task_drafts,tasks,task_applications,task_fulfillments,completion_proofs,completion_proof_files,task_disputes,task_dispute_files,fulfillment_histories task
     class content_review_tickets,reports,moderation_decisions governance
-    class posts,replies,post_files,post_interactions community
+    class posts,post_tags,replies,post_files,post_interactions community
 ```
 
 ## 抢单与选人
@@ -203,7 +206,7 @@ sequenceDiagram
 | --- | --- |
 | 主动退出或旧刷新凭据重放 | 当前或被重放凭据所属的会话 |
 | 已登录修改密码 | 该账号除当前会话外的其他会话 |
-| 忘记密码重置、账号禁用 | 该账号全部旧会话 |
+| 忘记密码重置、账号封禁（举报重罚或后台封禁） | 该账号全部旧会话 |
 
 ## 实时通道与私聊重连
 
@@ -237,7 +240,7 @@ sequenceDiagram
 
 ## 本地文件与业务事务
 
-以替换头像为例。业务引用决定读取权限，也决定旧文件可以在何时清理。
+以替换头像为例（帖子改图移除旧图遵循同一原则，但仅当旧图不再被待审工单或举报快照引用时才清理）。业务引用决定读取权限，也决定旧文件可以在何时清理。
 
 ```mermaid
 flowchart TB
