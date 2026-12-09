@@ -2,8 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { ArrowLeft, Award, Bookmark, MessageSquare, ThumbsUp, UserRound } from '@lucide/vue'
-import { cancelInteraction, closePost, createInteraction, deletePost, getPostDetail, reopenPost } from '@/api/community'
+import { ArrowLeft, Bookmark, MessageSquare, Pin, PinOff, ThumbsUp, UserRound } from '@lucide/vue'
+import { cancelInteraction, closePost, createInteraction, deletePost, getPostDetail, reopenPost, unpinReply } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
@@ -74,6 +74,13 @@ async function changeOpenStatus() {
   })
 }
 
+async function cancelPin() {
+  await run(async () => {
+    await unpinReply(id.value)
+    await reload()
+  }, '已取消置顶')
+}
+
 async function remove() {
   const confirmed = await ElMessageBox.confirm('删除后帖子将从社区广场移除，且普通用户不可再查看。', '删除帖子', {
     type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消'
@@ -104,7 +111,7 @@ async function remove() {
                 <DisplayLabel v-if="post.status && post.status !== 'PUBLISHED'" :value="post.status" :labels="postStatuses" />
               </div>
               <div class="post-article__byline">
-                <UserAvatar :name="post.authorName" size="sm" />
+                <UserAvatar :src="post.authorAvatarUrl" :name="post.authorName" size="sm" />
                 <router-link v-if="post.authorId" class="link-title" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
                   {{ post.authorName || '同学' }}
                 </router-link>
@@ -115,13 +122,15 @@ async function remove() {
 
             <div class="post-article__body">
               <div class="preserve-lines prose-text">{{ post.content }}</div>
-              <div v-if="data?.images?.length" class="post-gallery">
+              <div v-if="data?.images?.length" class="post-gallery" :class="{ 'post-gallery--single': data.images.length === 1 }">
                 <BusinessImage
                   v-for="image in data.images"
                   :key="image.id"
                   :src="image.fileUrl"
                   :alt="image.fileName || '帖子图片'"
+                  :fit="data.images.length === 1 ? 'contain' : 'cover'"
                   class="post-gallery__img"
+                  :class="{ 'post-gallery__img--single': data.images.length === 1 }"
                 />
               </div>
               <div v-if="post.tags?.length" class="browse-tags" aria-label="帖子话题">
@@ -150,7 +159,7 @@ async function remove() {
           <aside class="browse-rail detail-operations" aria-label="作者与讨论信息">
             <section class="paper-surface post-author-card">
               <div class="post-author-card__head">
-                <UserAvatar :name="post.authorName" size="md" />
+                <UserAvatar :src="post.authorAvatarUrl" :name="post.authorName" size="md" />
                 <div class="post-author-card__meta">
                   <router-link v-if="post.authorId" class="link-title" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
                     {{ post.authorName || '同学' }}
@@ -184,35 +193,41 @@ async function remove() {
           </aside>
 
           <div class="detail-follow stack">
-            <section v-if="data?.acceptedReply" class="paper-surface accepted-box">
-              <header class="accepted-box__head">
-                <h2><Award :size="16" aria-hidden="true" /> 已采纳的回复</h2>
+            <section v-if="data?.pinnedReply" class="paper-surface pinned-box">
+              <header class="pinned-box__head">
+                <h2><Pin :size="15" aria-hidden="true" /> 作者置顶回复</h2>
                 <div class="actions">
+                  <UserAvatar :src="data.pinnedReply.authorAvatarUrl" :name="data.pinnedReply.authorName" size="xs" />
                   <router-link
-                    v-if="data.acceptedReply.authorId"
+                    v-if="data.pinnedReply.authorId"
                     class="link-title"
-                    :to="{ name: 'user-profile', params: { userId: data.acceptedReply.authorId } }"
+                    :to="{ name: 'user-profile', params: { userId: data.pinnedReply.authorId } }"
                   >
-                    {{ data.acceptedReply.authorName || '同学' }}
+                    {{ data.pinnedReply.authorName || '同学' }}
                   </router-link>
-                  <strong v-else>{{ data.acceptedReply.authorName || '同学' }}</strong>
-                  <time v-if="data.acceptedReply.createdAt" :datetime="data.acceptedReply.createdAt" class="muted tabular">
-                    {{ formatDateTime(data.acceptedReply.createdAt) }}
+                  <strong v-else>{{ data.pinnedReply.authorName || '同学' }}</strong>
+                  <time v-if="data.pinnedReply.createdAt" :datetime="data.pinnedReply.createdAt" class="muted tabular">
+                    {{ formatDateTime(data.pinnedReply.createdAt) }}
                   </time>
+                  <el-button v-if="owner && publicPost" link size="small" :loading="busy" @click="cancelPin">
+                    <PinOff :size="13" style="margin-right: 3px" aria-hidden="true" />
+                    取消置顶
+                  </el-button>
                   <ReportButton
-                    v-if="publicPost && session.identity?.id !== data.acceptedReply.authorId"
+                    v-if="publicPost && session.identity?.id !== data.pinnedReply.authorId"
                     target-type="REPLY"
-                    :target-id="data.acceptedReply.id"
+                    :target-id="data.pinnedReply.id"
                   />
                 </div>
               </header>
-              <div class="preserve-lines prose-text">{{ data.acceptedReply.content }}</div>
+              <div class="preserve-lines prose-text">{{ data.pinnedReply.content }}</div>
             </section>
-            <PostReplies v-if="post.id" :key="post.id" :post="post" :accepted-reply-id="data?.acceptedReplyId" @changed="reload" />
+
+            <PostReplies v-if="post.id" :key="post.id" :post="post" :pinned-reply-id="data?.pinnedReplyId" @changed="reload" />
           </div>
         </div>
       </div>
-      <PostEditorDialog v-if="canEdit" v-model="editing" :post="post" @saved="reload" />
+      <PostEditorDialog v-if="canEdit" v-model="editing" :post="post" :existing-images="data?.images" @saved="reload" />
     </LoadState>
   </section>
 </template>
@@ -259,13 +274,17 @@ async function remove() {
 .post-article__body {
   display: grid;
   gap: 18px;
-  padding-block: 22px;
+  padding-block: 20px;
 }
 
 .post-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 10px;
+}
+
+.post-gallery--single {
+  grid-template-columns: minmax(0, 560px);
 }
 
 .post-gallery__img {
@@ -273,6 +292,12 @@ async function remove() {
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-control);
   border: 1px solid var(--color-border-soft);
+  background: var(--color-surface-subtle);
+}
+
+.post-gallery__img--single {
+  aspect-ratio: auto;
+  max-height: 420px;
 }
 
 .post-article__foot {
@@ -293,7 +318,7 @@ async function remove() {
 
 .post-author-card {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   padding: 16px;
 }
 
@@ -321,8 +346,6 @@ async function remove() {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border-soft);
 }
 
 .danger-control {
@@ -336,29 +359,27 @@ async function remove() {
   color: var(--color-danger-text);
 }
 
-.accepted-box {
+.pinned-box {
   display: grid;
   gap: 10px;
-  padding: 18px 22px;
-  border-color: var(--color-success-border);
+  padding: 16px 20px;
+  border-color: var(--color-brand-border);
 }
 
-.accepted-box__head {
+.pinned-box__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--color-border-soft);
 }
 
-.accepted-box h2 {
+.pinned-box h2 {
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: var(--font-size-base);
-  color: var(--color-success-text);
+  gap: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--color-brand);
 }
 </style>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { approveVerification, listPendingVerifications, rejectVerification } from '@/api/admin'
-import type { Schema } from '@/api/types'
+import { ref, watch } from 'vue'
+import { Search } from '@lucide/vue'
+import { approveVerification, listVerifications, rejectVerification } from '@/api/admin'
+import type { Query, Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useAdminPage } from '@/composables/useAdminPage'
 import { useAction } from '@/composables/useRequest'
@@ -12,10 +13,37 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
-const { data, loading, error, page, reload } = useAdminPage(page => listPendingVerifications({ page }))
+type VerificationStatus = Query<'listVerifications'>['status']
+
+const status = ref<VerificationStatus>('PENDING')
+const keyword = ref('')
+const submittedKeyword = ref('')
+const { data, loading, error, page, reload, reset } = useAdminPage(page => listVerifications({
+  status: status.value,
+  keyword: submittedKeyword.value || undefined,
+  page
+}))
 const { busy, run } = useAction()
 const selected = ref<Schema<'VerificationDetail'>>()
 const showDetails = ref(false)
+
+const statusTabs: { value: VerificationStatus; label: string }[] = [
+  { value: 'PENDING', label: verificationStatuses.PENDING },
+  { value: 'VERIFIED', label: verificationStatuses.VERIFIED },
+  { value: 'REJECTED', label: verificationStatuses.REJECTED },
+  { value: undefined, label: '全部记录' }
+]
+
+watch([status, submittedKeyword], reset)
+
+function submitSearch() {
+  submittedKeyword.value = keyword.value.trim()
+}
+
+function clearSearch() {
+  keyword.value = ''
+  submittedKeyword.value = ''
+}
 
 function open(item: Schema<'VerificationDetail'>) {
   selected.value = item
@@ -41,25 +69,47 @@ async function review(reason?: string) {
     <div class="view-toolbar">
       <div class="view-toolbar__left">
         <h1 class="section-title">实名认证审核</h1>
+        <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
       </div>
-      <span v-if="data?.total !== undefined" class="muted tabular">待审核 {{ data.total }} 条</span>
+      <div class="verif-filters">
+        <div class="segment-group" role="group" aria-label="实名状态筛选">
+          <button
+            v-for="tab in statusTabs"
+            :key="tab.label"
+            type="button"
+            class="segment-btn"
+            :class="{ 'is-active': status === tab.value }"
+            @click="status = tab.value"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+        <form class="verif-search" @submit.prevent="submitSearch">
+          <el-input v-model="keyword" size="small" placeholder="搜索昵称、学校或院系…" clearable @clear="clearSearch">
+            <template #prefix><Search :size="14" aria-hidden="true" /></template>
+          </el-input>
+        </form>
+      </div>
     </div>
 
     <section class="paper-surface task-subsection">
       <LoadState :loading="loading" :error="error" @retry="reload">
-        <el-table :data="data?.items ?? []" row-key="id" empty-text="当前没有待审核的实名申请">
+        <el-table :data="data?.items ?? []" row-key="id" empty-text="当前筛选下没有实名认证记录">
           <el-table-column prop="realName" label="申请人" min-width="110" />
           <el-table-column label="学号" min-width="130">
             <template #default="{ row }"><span class="mono">{{ row.studentNumber }}</span></template>
           </el-table-column>
-          <el-table-column prop="school" label="学校" min-width="140" />
-          <el-table-column prop="department" label="院系" min-width="140" />
-          <el-table-column label="提交时间" min-width="160">
+          <el-table-column prop="school" label="学校" min-width="130" />
+          <el-table-column prop="department" label="院系" min-width="130" />
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }"><DisplayLabel :value="row.status" :labels="verificationStatuses" /></template>
+          </el-table-column>
+          <el-table-column label="提交时间" min-width="150">
             <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.createdAt) }}</span></template>
           </el-table-column>
           <el-table-column label="操作" width="110" fixed="right">
             <template #default="{ row }">
-              <el-button type="primary" link @click="open(row)">审核材料</el-button>
+              <el-button type="primary" link @click="open(row)">{{ row.status === 'PENDING' ? '审核材料' : '查看详情' }}</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -90,8 +140,11 @@ async function review(reason?: string) {
           <el-descriptions-item label="状态"><DisplayLabel :value="selected.status" :labels="verificationStatuses" /></el-descriptions-item>
           <el-descriptions-item label="学校">{{ selected.school }}</el-descriptions-item>
           <el-descriptions-item label="院系">{{ selected.department ?? '—' }}</el-descriptions-item>
+          <el-descriptions-item v-if="selected.rejectReason" label="驳回原因" :span="2">
+            {{ selected.rejectReason }}
+          </el-descriptions-item>
           <el-descriptions-item label="证明材料" :span="2">
-            <BusinessImage v-if="selected.evidenceUrl" :src="selected.evidenceUrl" alt="实名证明" class="business-thumbnail" />
+            <BusinessImage v-if="selected.evidenceUrl" :src="selected.evidenceUrl" alt="实名证明" fit="contain" class="business-thumbnail" />
             <span v-else class="muted">暂无证明图片</span>
           </el-descriptions-item>
         </el-descriptions>
@@ -100,3 +153,17 @@ async function review(reason?: string) {
     </el-dialog>
   </section>
 </template>
+
+<style scoped>
+.verif-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.verif-search {
+  width: 210px;
+  max-width: 100%;
+}
+</style>

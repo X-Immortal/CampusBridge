@@ -2,6 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 
 const routes = [
   { path: '', name: 'admin-dashboard', component: () => import('@/views/admin/AdminDashboardView.vue') },
+  { path: 'users', name: 'admin-users', component: () => import('@/views/admin/AdminUsersView.vue') },
   { path: 'verifications', name: 'admin-verifications', component: () => import('@/views/admin/AdminVerificationQueue.vue') },
   { path: 'content-reviews', name: 'admin-content-reviews', component: () => import('@/views/admin/AdminContentQueue.vue') },
   { path: 'content-reviews/:id(\\d+)', name: 'admin-content-review', component: () => import('@/views/admin/AdminContentReview.vue') },

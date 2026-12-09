@@ -68,10 +68,10 @@ watch(id, replies.reset)
             />
           </div>
 
-          <el-descriptions v-if="data.acceptedReplyId" title="已采纳的回复" :column="1" border>
-            <el-descriptions-item label="回复编号"><span class="mono">#{{ data.acceptedReplyId }}</span></el-descriptions-item>
-            <el-descriptions-item v-if="data.acceptedReply" label="回复内容">
-              <span class="preserve-lines">{{ data.acceptedReply.content }}</span>
+          <el-descriptions v-if="data.pinnedReplyId" title="作者置顶回复" :column="1" border>
+            <el-descriptions-item label="回复编号"><span class="mono">#{{ data.pinnedReplyId }}</span></el-descriptions-item>
+            <el-descriptions-item v-if="data.pinnedReply" label="回复内容">
+              <span class="preserve-lines">{{ data.pinnedReply.content }}</span>
             </el-descriptions-item>
           </el-descriptions>
         </div>

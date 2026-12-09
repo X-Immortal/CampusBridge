@@ -13,7 +13,7 @@ type Decision = Schema<'PunishReportRequest'>
 const form = ref<FormInstance>()
 const mode = ref<'dismiss' | 'punish'>()
 const visible = computed({ get: () => Boolean(mode.value), set: open => { if (!open) mode.value = undefined } })
-const fields = reactive<Decision>({ decisionNote: '', severity: 'MINOR', disableAccount: false })
+const fields = reactive<Decision>({ decisionNote: '', severity: 'MINOR', disableAccount: false, disableDays: undefined })
 const { busy, run } = useAction()
 
 const deductions = { MINOR: 10, MODERATE: 20, SEVERE: 35 } satisfies Record<Decision['severity'], number>
@@ -25,11 +25,18 @@ const rules = computed<FormRules<Decision>>(() => ({
 }))
 
 watch(() => fields.severity, severity => {
-  if (severity !== 'SEVERE') fields.disableAccount = false
+  if (severity !== 'SEVERE') {
+    fields.disableAccount = false
+    fields.disableDays = undefined
+  }
+})
+
+watch(() => fields.disableAccount, enabled => {
+  if (!enabled) fields.disableDays = undefined
 })
 
 function open(action: NonNullable<typeof mode.value>) {
-  Object.assign(fields, { decisionNote: '', severity: 'MINOR', disableAccount: false })
+  Object.assign(fields, { decisionNote: '', severity: 'MINOR', disableAccount: false, disableDays: undefined })
   mode.value = action
 }
 
@@ -38,8 +45,14 @@ async function submit() {
   const id = props.id
   if (!action || !await form.value?.validate().catch(() => false)) return
   const decisionNote = fields.decisionNote.trim()
+  const disableAccount = fields.severity === 'SEVERE' && Boolean(fields.disableAccount)
   const success = await run(() => action === 'punish'
-    ? punishReport(id, { severity: fields.severity, decisionNote, disableAccount: fields.severity === 'SEVERE' && fields.disableAccount })
+    ? punishReport(id, {
+      severity: fields.severity,
+      decisionNote,
+      disableAccount,
+      disableDays: disableAccount ? (fields.disableDays || undefined) : undefined
+    })
     : dismissReport(id, { decisionNote: decisionNote || undefined }),
   action === 'punish' ? '已提交合并处分' : '已合并驳回举报')
   if (success) {
@@ -70,6 +83,17 @@ async function submit() {
       </el-form-item>
       <el-form-item v-if="mode === 'punish' && fields.severity === 'SEVERE'">
         <el-checkbox v-model="fields.disableAccount">同时禁用责任账号</el-checkbox>
+      </el-form-item>
+      <el-form-item v-if="mode === 'punish' && fields.severity === 'SEVERE' && fields.disableAccount" label="封禁天数（选填，留空为永久封禁）">
+        <el-input-number
+          v-model="fields.disableDays"
+          :min="1"
+          :max="3650"
+          :step="1"
+          controls-position="right"
+          placeholder="留空表示永久封禁"
+          style="width: 100%"
+        />
       </el-form-item>
       <el-form-item label="处理说明" prop="decisionNote">
         <el-input v-model="fields.decisionNote" type="textarea" :rows="4" maxlength="500" show-word-limit />

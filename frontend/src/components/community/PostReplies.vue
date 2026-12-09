@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { Award, CornerUpLeft } from '@lucide/vue'
-import { acceptReply, createReply, listReplies } from '@/api/community'
+import { ChevronDown, CornerUpLeft, Pin, PinOff, ThumbsUp, Trash2 } from '@lucide/vue'
+import {
+  createReply,
+  deleteReply,
+  likeReply,
+  listReplies,
+  listReplyChildren,
+  pinReply,
+  unlikeReply,
+  unpinReply
+} from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatShortDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
@@ -13,7 +23,15 @@ import PagePagination from '@/components/shared/PagePagination.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
 
-const props = defineProps<{ post: Schema<'PostView'>; acceptedReplyId?: number }>()
+type Reply = Schema<'ReplyView'>
+interface ExpandedChildrenState {
+  items: Reply[]
+  page: number
+  total: number
+  loading: boolean
+}
+
+const props = defineProps<{ post: Schema<'PostView'>; pinnedReplyId?: number }>()
 const emit = defineEmits<{ changed: [] }>()
 const session = useSessionStore()
 const route = useRoute()
@@ -25,51 +43,140 @@ const pageSize = 20
 const form = ref<FormInstance>()
 const reply = reactive<Schema<'CreateReplyRequest'>>({ content: '' })
 const parentAuthor = ref('')
+const replyTargetRootId = ref<number | undefined>()
+const expanded = reactive<Record<number, ExpandedChildrenState>>({})
 const rules: FormRules<typeof reply> = { content: [{ required: true, whitespace: true, max: 2000, message: '请填写回复，最多 2000 字' }] }
 const { busy, run } = useAction()
 const { data, loading, error, load } = useRequest<Awaited<ReturnType<typeof listReplies>>>()
-const reload = () => load(() => listReplies(props.post.id!, { page: page.value, size: pageSize }))
-watch(page, reload, { immediate: true })
 
-const replyIndex = computed(() => {
-  const map = new Map<number, Schema<'ReplyView'>>()
-  for (const item of data.value?.items ?? []) {
-    if (item.id) map.set(item.id, item)
-  }
-  return map
-})
-
-function parentLabel(parentId?: number) {
-  if (!parentId) return ''
-  const target = replyIndex.value.get(parentId)
-  return target?.authorName ? `回复 @${target.authorName}` : `回复楼层 #${parentId}`
+async function reload() {
+  await load(() => listReplies(props.post.id!, { page: page.value, size: pageSize }))
 }
 
-function selectParent(row: Schema<'ReplyView'>) {
+watch(page, () => {
+  for (const key of Object.keys(expanded)) delete expanded[Number(key)]
+  void reload()
+}, { immediate: true })
+
+function displayedChildren(root: Reply): Reply[] {
+  if (root.id && expanded[root.id]) return expanded[root.id].items
+  return root.childPreview ?? []
+}
+
+function hasMoreChildren(root: Reply): boolean {
+  if (!root.id) return false
+  const state = expanded[root.id]
+  if (state) return state.items.length < state.total
+  return (root.childCount ?? 0) > (root.childPreview?.length ?? 0)
+}
+
+async function loadMoreChildren(root: Reply) {
+  if (!props.post.id || !root.id) return
+  const current = expanded[root.id]
+  const nextPage = current ? current.page + 1 : 1
+  if (current) {
+    current.loading = true
+  } else {
+    expanded[root.id] = { items: root.childPreview ?? [], page: 0, total: root.childCount ?? 0, loading: true }
+  }
+  try {
+    const res = await listReplyChildren(props.post.id, root.id, { page: nextPage, size: 20 })
+    const fetched = res.items ?? []
+    const prev = nextPage === 1 ? [] : expanded[root.id].items
+    const seen = new Set(prev.map(i => i.id))
+    expanded[root.id] = {
+      items: [...prev, ...fetched.filter(i => !i.id || !seen.has(i.id))],
+      page: nextPage,
+      total: res.total ?? fetched.length,
+      loading: false
+    }
+  } catch {
+    if (expanded[root.id]) expanded[root.id].loading = false
+  }
+}
+
+async function refreshExpandedRoot(rootId?: number) {
+  if (!props.post.id || !rootId || !expanded[rootId]) return
+  const res = await listReplyChildren(props.post.id, rootId, { page: 1, size: Math.max(20, expanded[rootId].items.length + 1) })
+  expanded[rootId] = {
+    items: res.items ?? [],
+    page: 1,
+    total: res.total ?? (res.items?.length ?? 0),
+    loading: false
+  }
+}
+
+function selectParent(row: Reply, rootId?: number) {
   reply.parentReplyId = row.id
+  replyTargetRootId.value = rootId ?? row.rootReplyId ?? row.id
   parentAuthor.value = row.authorName || `楼层 #${row.id}`
   form.value?.$el.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
 async function saveReply() {
   if (!props.post.id || !await form.value?.validate().catch(() => false)) return
+  const targetRoot = replyTargetRootId.value
+  const isChild = Boolean(reply.parentReplyId)
   await run(async () => {
     await createReply(props.post.id!, { content: reply.content.trim(), parentReplyId: reply.parentReplyId })
     form.value?.resetFields()
     reply.parentReplyId = undefined
+    replyTargetRootId.value = undefined
     emit('changed')
-    const lastPage = Math.ceil(((data.value?.total ?? 0) + 1) / pageSize)
-    if (lastPage === page.value) await reload()
-    else page.value = lastPage
+    if (isChild) {
+      await reload()
+      await refreshExpandedRoot(targetRoot)
+    } else {
+      const lastPage = Math.ceil(((data.value?.total ?? 0) + 1) / pageSize)
+      if (lastPage === page.value) await reload()
+      else page.value = lastPage
+    }
   }, '回复已发布')
 }
 
-async function accept(id?: number) {
-  if (!id || !props.post.id) return
+async function togglePin(root: Reply) {
+  if (!root.id || !props.post.id) return
+  const isPinned = root.id === props.pinnedReplyId
   await run(async () => {
-    await acceptReply(props.post.id!, id)
+    if (isPinned) await unpinReply(props.post.id!)
+    else await pinReply(props.post.id!, root.id!)
     emit('changed')
-  }, '已采纳回复')
+  }, isPinned ? '已取消置顶' : '已置顶该回复')
+}
+
+async function toggleLike(row: Reply) {
+  if (!props.post.id || !row.id) return
+  if (!session.identity) {
+    if (router.hasRoute('login')) await router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  const liked = Boolean(row.likedByCurrentUser)
+  await run(async () => {
+    if (liked) await unlikeReply(props.post.id!, row.id!)
+    else await likeReply(props.post.id!, row.id!)
+    row.likedByCurrentUser = !liked
+    row.likeCount = Math.max(0, (row.likeCount ?? 0) + (liked ? -1 : 1))
+  })
+}
+
+async function removeReply(row: Reply, rootId?: number) {
+  if (!props.post.id || !row.id) return
+  const isRoot = !row.rootReplyId
+  const confirmed = await ElMessageBox.confirm(
+    isRoot && (row.childCount ?? 0) > 0
+      ? '删除一级回复后，该楼层及楼中楼回复将不再公开展示。'
+      : '删除后该条回复将不再公开展示。',
+    '删除回复',
+    { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
+  ).then(() => true, () => false)
+  if (!confirmed) return
+  const id = row.id
+  await run(async () => {
+    await deleteReply(props.post.id!, id)
+    emit('changed')
+    await reload()
+    if (!isRoot) await refreshExpandedRoot(rootId)
+  }, '回复已删除')
 }
 </script>
 
@@ -77,7 +184,7 @@ async function accept(id?: number) {
   <section id="post-replies" class="paper-surface replies" aria-labelledby="replies-heading">
     <header class="replies-head">
       <h2 id="replies-heading">全部回复</h2>
-      <span class="muted tabular">{{ data?.total ?? 0 }} 条</span>
+      <span class="muted tabular">{{ post.replyCount ?? data?.total ?? 0 }} 条</span>
     </header>
     <p v-if="post.status === 'PUBLISHED' && !session.identity" class="reply-login-prompt">
       想参与讨论？
@@ -92,11 +199,11 @@ async function accept(id?: number) {
             :id="row.id ? `reply-${row.id}` : undefined"
             :key="row.id"
             class="reply-item"
-            :class="{ 'reply-item--accepted': row.id === acceptedReplyId }"
+            :class="{ 'reply-item--pinned': row.id === pinnedReplyId }"
           >
             <div class="reply-item__top">
               <div class="reply-item__author">
-                <UserAvatar :name="row.authorName" size="xs" />
+                <UserAvatar :src="row.authorAvatarUrl" :name="row.authorName" size="xs" />
                 <router-link
                   v-if="row.authorId && router.hasRoute('user-profile')"
                   class="link-title"
@@ -105,21 +212,10 @@ async function accept(id?: number) {
                   {{ row.authorName || '同学' }}
                 </router-link>
                 <strong v-else>{{ row.authorName || '同学' }}</strong>
-                <span v-if="row.id === acceptedReplyId" class="cb-badge cb-badge--success">
-                  <Award :size="12" aria-hidden="true" />
-                  已采纳
-                </span>
-                <a
-                  v-if="row.parentReplyId && replyIndex.has(row.parentReplyId)"
-                  :href="`#reply-${row.parentReplyId}`"
-                  class="reply-quote reply-quote--link"
-                >
-                  <CornerUpLeft :size="12" aria-hidden="true" />
-                  {{ parentLabel(row.parentReplyId) }}
-                </a>
-                <span v-else-if="row.parentReplyId" class="reply-quote tabular">
-                  <CornerUpLeft :size="12" aria-hidden="true" />
-                  {{ parentLabel(row.parentReplyId) }}
+                <span v-if="row.authorId === post.authorId" class="cb-badge cb-badge--neutral">楼主</span>
+                <span v-if="row.id === pinnedReplyId" class="cb-badge cb-badge--brand">
+                  <Pin :size="11" aria-hidden="true" />
+                  已置顶
                 </span>
               </div>
             </div>
@@ -131,10 +227,127 @@ async function accept(id?: number) {
                 {{ formatShortDateTime(row.createdAt) }}
               </time>
               <template v-if="publicPost">
-                <el-button v-if="session.identity && post.status === 'PUBLISHED'" link size="small" @click="selectParent(row)">回复</el-button>
-                <el-button v-if="owner && row.id !== acceptedReplyId" link size="small" :loading="busy" @click="accept(row.id)">采纳</el-button>
+                <button
+                  type="button"
+                  class="reply-action-btn tabular"
+                  :class="{ 'is-active': row.likedByCurrentUser }"
+                  :disabled="busy"
+                  @click="toggleLike(row)"
+                >
+                  <ThumbsUp :size="13" aria-hidden="true" />
+                  <span>{{ row.likeCount || '赞' }}</span>
+                </button>
+                <button
+                  v-if="session.identity && post.status === 'PUBLISHED'"
+                  type="button"
+                  class="reply-action-btn"
+                  @click="selectParent(row, row.id)"
+                >
+                  回复
+                </button>
+                <button
+                  v-if="owner"
+                  type="button"
+                  class="reply-action-btn"
+                  :disabled="busy"
+                  @click="togglePin(row)"
+                >
+                  <PinOff v-if="row.id === pinnedReplyId" :size="13" aria-hidden="true" />
+                  <Pin v-else :size="13" aria-hidden="true" />
+                  <span>{{ row.id === pinnedReplyId ? '取消置顶' : '置顶' }}</span>
+                </button>
+                <button
+                  v-if="session.identity?.id === row.authorId"
+                  type="button"
+                  class="reply-action-btn reply-action-btn--danger"
+                  :disabled="busy"
+                  @click="removeReply(row)"
+                >
+                  <Trash2 :size="13" aria-hidden="true" />
+                  <span>删除</span>
+                </button>
                 <ReportButton v-if="session.identity?.id !== row.authorId" target-type="REPLY" :target-id="row.id" />
               </template>
+            </div>
+
+            <div v-if="displayedChildren(row).length" class="reply-children">
+              <div
+                v-for="child in displayedChildren(row)"
+                :id="child.id ? `reply-${child.id}` : undefined"
+                :key="child.id"
+                class="reply-child"
+              >
+                <div class="reply-child__head">
+                  <UserAvatar :src="child.authorAvatarUrl" :name="child.authorName" size="xs" />
+                  <router-link
+                    v-if="child.authorId && router.hasRoute('user-profile')"
+                    class="link-title"
+                    :to="{ name: 'user-profile', params: { userId: child.authorId } }"
+                  >
+                    {{ child.authorName || '同学' }}
+                  </router-link>
+                  <strong v-else>{{ child.authorName || '同学' }}</strong>
+                  <span v-if="child.authorId === post.authorId" class="cb-badge cb-badge--neutral">楼主</span>
+                  <span v-if="child.parentAuthorName && child.parentReplyId !== row.id" class="reply-quote">
+                    <CornerUpLeft :size="11" aria-hidden="true" />
+                    回复 @{{ child.parentAuthorName }}
+                  </span>
+                </div>
+
+                <div class="preserve-lines reply-child__content">{{ child.content }}</div>
+
+                <div class="reply-child__actions">
+                  <time v-if="child.createdAt" :datetime="child.createdAt" :title="formatDateTime(child.createdAt)" class="muted tabular">
+                    {{ formatShortDateTime(child.createdAt) }}
+                  </time>
+                  <template v-if="publicPost">
+                    <button
+                      type="button"
+                      class="reply-action-btn tabular"
+                      :class="{ 'is-active': child.likedByCurrentUser }"
+                      :disabled="busy"
+                      @click="toggleLike(child)"
+                    >
+                      <ThumbsUp :size="12" aria-hidden="true" />
+                      <span>{{ child.likeCount || '赞' }}</span>
+                    </button>
+                    <button
+                      v-if="session.identity && post.status === 'PUBLISHED'"
+                      type="button"
+                      class="reply-action-btn"
+                      @click="selectParent(child, row.id)"
+                    >
+                      回复
+                    </button>
+                    <button
+                      v-if="session.identity?.id === child.authorId"
+                      type="button"
+                      class="reply-action-btn reply-action-btn--danger"
+                      :disabled="busy"
+                      @click="removeReply(child, row.id)"
+                    >
+                      <Trash2 :size="12" aria-hidden="true" />
+                      <span>删除</span>
+                    </button>
+                    <ReportButton v-if="session.identity?.id !== child.authorId" target-type="REPLY" :target-id="child.id" />
+                  </template>
+                </div>
+              </div>
+
+              <button
+                v-if="hasMoreChildren(row)"
+                type="button"
+                class="reply-children__more"
+                :disabled="Boolean(row.id && expanded[row.id]?.loading)"
+                @click="loadMoreChildren(row)"
+              >
+                <ChevronDown :size="13" aria-hidden="true" />
+                <span v-if="row.id && expanded[row.id]?.loading">加载中…</span>
+                <span v-else-if="row.id && expanded[row.id]">
+                  继续展开剩余 {{ expanded[row.id].total - expanded[row.id].items.length }} 条回复
+                </span>
+                <span v-else>展开全部 {{ row.childCount }} 条回复</span>
+              </button>
             </div>
           </article>
         </div>
@@ -144,7 +357,9 @@ async function accept(id?: number) {
       <div v-if="post.status === 'PUBLISHED' && session.identity" class="reply-composer">
         <el-form ref="form" :model="reply" :rules="rules" label-position="top" @submit.prevent="saveReply">
           <div v-if="reply.parentReplyId" class="reply-composer__quote">
-            <el-tag closable @close="reply.parentReplyId = undefined">正在回复 {{ parentAuthor }}</el-tag>
+            <el-tag closable @close="reply.parentReplyId = undefined; replyTargetRootId = undefined">
+              正在回复 @{{ parentAuthor }}
+            </el-tag>
           </div>
           <el-form-item label="发表回复" prop="content">
             <el-input
@@ -166,22 +381,183 @@ async function accept(id?: number) {
 </template>
 
 <style scoped>
-.replies { padding: 18px clamp(16px, 3vw, 32px); scroll-margin-top: 100px; }
-.replies-head { display: flex; align-items: baseline; gap: 9px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border-soft); }
-.replies-head h2 { margin: 0; font-size: var(--font-size-lg); }
-.reply-list { display: grid; }
-.reply-item { display: grid; gap: 7px; padding-block: 14px; scroll-margin-top: 84px; }
-.reply-item + .reply-item { border-top: 1px solid var(--color-border-soft); }
-.reply-item__author, .reply-item__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-.reply-item__actions { font-size: var(--font-size-sm); }
-.reply-item__actions time { white-space: nowrap; }
-.reply-item__actions :deep(.el-button) { margin-left: 0; min-height: 28px; }
-.reply-quote { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-size-xs); color: var(--color-text-muted); }
-.reply-quote--link:hover { color: var(--color-brand); text-decoration: underline; }
-.reply-item__content { font-size: var(--font-size-base); line-height: 1.65; overflow-wrap: anywhere; }
-.reply-item__content, .reply-item__actions { padding-inline-start: 30px; }
-.reply-composer { padding-top: 16px; border-top: 1px solid var(--color-border-soft); }
-.reply-composer__quote { margin-bottom: 8px; }
-.reply-composer__foot { display: flex; justify-content: flex-end; }
-.reply-login-prompt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.replies {
+  padding: 18px clamp(16px, 3vw, 28px);
+  scroll-margin-top: 100px;
+}
+
+.replies-head {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding-bottom: 10px;
+}
+
+.replies-head h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.reply-list {
+  display: grid;
+}
+
+.reply-item {
+  display: grid;
+  gap: 7px;
+  padding-block: 14px;
+  scroll-margin-top: 84px;
+}
+
+.reply-item + .reply-item {
+  border-top: 1px solid var(--color-divider);
+}
+
+.reply-item__author,
+.reply-item__actions,
+.reply-child__head,
+.reply-child__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.reply-item__actions,
+.reply-child__actions {
+  font-size: var(--font-size-xs);
+}
+
+.reply-item__actions time,
+.reply-child__actions time {
+  white-space: nowrap;
+}
+
+.reply-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.reply-action-btn:hover {
+  color: var(--color-brand);
+  background: var(--color-surface-hover);
+}
+
+.reply-action-btn.is-active {
+  color: var(--color-brand);
+  font-weight: 600;
+}
+
+.reply-action-btn--danger:hover {
+  color: var(--color-danger-text);
+  background: var(--color-danger-bg);
+}
+
+.reply-quote {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.reply-item__content {
+  font-size: var(--font-size-base);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.reply-item__content,
+.reply-item__actions,
+.reply-children {
+  padding-inline-start: 30px;
+}
+
+.reply-children {
+  margin-top: 4px;
+  padding: 10px 14px;
+  margin-inline-start: 30px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  display: grid;
+  gap: 10px;
+}
+
+.reply-child {
+  display: grid;
+  gap: 4px;
+}
+
+.reply-child__content {
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  padding-inline-start: 28px;
+  overflow-wrap: anywhere;
+}
+
+.reply-child__actions {
+  padding-inline-start: 28px;
+}
+
+.reply-children__more {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--color-brand);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.reply-children__more:hover {
+  text-decoration: underline;
+}
+
+.reply-composer {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.reply-composer__quote {
+  margin-bottom: 8px;
+}
+
+.reply-composer__foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.reply-login-prompt {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 4px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 600px) {
+  .reply-item__content,
+  .reply-item__actions {
+    padding-inline-start: 0;
+  }
+
+  .reply-children {
+    margin-inline-start: 0;
+  }
+}
 </style>

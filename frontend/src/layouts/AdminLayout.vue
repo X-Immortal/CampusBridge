@@ -8,7 +8,8 @@ import {
   FileCheck2,
   Flag,
   LayoutDashboard,
-  Scale
+  Scale,
+  Users
 } from '@lucide/vue'
 import { dashboardTodos } from '@/api/admin'
 import type { Schema } from '@/api/types'
@@ -22,6 +23,7 @@ const todoCounts = ref<Partial<Record<TodoType, number>>>({})
 
 const links: { name: string; label: string; icon: typeof LayoutDashboard; todoType?: TodoType }[] = [
   { name: 'admin-dashboard', label: '运营看板', icon: LayoutDashboard },
+  { name: 'admin-users', label: '用户管理', icon: Users },
   { name: 'admin-verifications', label: '实名审核', icon: BadgeCheck, todoType: 'VERIFICATION' },
   { name: 'admin-content-reviews', label: '内容审核', icon: FileCheck2, todoType: 'CONTENT_REVIEW' },
   { name: 'admin-reports', label: '举报处理', icon: Flag, todoType: 'REPORT' },
