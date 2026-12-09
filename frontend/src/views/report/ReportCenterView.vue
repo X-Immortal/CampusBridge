@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { ArrowRight, ExternalLink, Flag } from '@lucide/vue'
+import { ArrowRight, ExternalLink } from '@lucide/vue'
 import { getReportDecision, listMyReports } from '@/api/report'
 import type { Query, Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -86,84 +86,78 @@ function retryDecision() {
 </script>
 
 <template>
-  <section class="page-detail">
-    <div class="workspace-layout">
-      <aside class="browse-rail report-rail" aria-label="举报状态筛选">
-        <div class="side-panel-rail side-nav">
-          <div class="side-nav__section">
-            <h2 class="side-nav__label">举报状态</h2>
-            <button type="button" class="side-nav__item" :aria-pressed="!status" @click="selectStatus(undefined)">
-              <Flag :size="15" aria-hidden="true" />
-              <span>全部举报</span>
-            </button>
-            <button
-              v-for="(label, value) in reportStatuses"
-              :key="value"
-              type="button"
-              class="side-nav__item"
-              :aria-pressed="status === value"
-              @click="selectStatus(value as Query<'mine'>['status'])"
-            >
-              <span>{{ label }}</span>
-            </button>
-          </div>
-        </div>
-
-        <section class="paper-surface report-tip">
-          <h2>处理说明</h2>
-          <p class="muted">提交举报后将由校园管理员核实处理；结案后可在此查看处分决定与处理说明。</p>
-        </section>
-      </aside>
-
-      <div class="browse-main stack">
-        <header class="report-head">
-          <div class="report-head__title">
-            <h1 class="section-title">我的举报</h1>
-            <span v-if="data?.total !== undefined" class="muted tabular report-head__count">共 {{ data.total }} 条</span>
-          </div>
-        </header>
-
-        <section class="paper-list">
-          <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无举报记录" @retry="reload">
-            <article v-for="row in data?.items ?? []" :key="row.id" class="paper-list__row report-row">
-              <div class="report-row__main">
-                <div class="report-row__head">
-                  <DisplayLabel :value="row.targetType" :labels="reportTargets" :dot="false" />
-                  <DisplayLabel :value="row.status" :labels="reportStatuses" />
-                  <strong class="report-row__reason">{{ row.reason || '违规举报' }}</strong>
-                </div>
-
-                <p v-if="row.targetSummary" class="report-row__target">
-                  <span class="muted">对象摘要：</span>{{ row.targetSummary }}
-                </p>
-
-                <p v-if="row.description" class="report-row__desc">{{ row.description }}</p>
-
-                <div class="report-row__meta tabular">
-                  <router-link
-                    v-if="targetLink(row.targetType, row.targetId)"
-                    class="action-link"
-                    :to="targetLink(row.targetType, row.targetId)!"
-                  >
-                    查看原对象 <ExternalLink :size="12" aria-hidden="true" />
-                  </router-link>
-                  <span v-if="row.createdAt" class="muted">提交于 {{ formatDateTime(row.createdAt) }}</span>
-                </div>
-              </div>
-
-              <div class="report-row__side">
-                <button type="button" class="quiet-control" @click="openDetail(row)">
-                  {{ row.status === 'PENDING' ? '查看详情' : '详情与决定' }}
-                  <ArrowRight :size="13" aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          </LoadState>
-        </section>
-
-        <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
+  <section class="page-narrow stack">
+    <header class="report-head">
+      <div class="report-head__titles">
+        <h1 class="section-title">我的举报</h1>
+        <p class="page-subtitle">提交举报后将由校园管理员核实处理，结案后可在此查看处分决定与处理说明。</p>
       </div>
-    </div>
+
+      <nav class="report-tabs" role="tablist" aria-label="举报状态筛选">
+        <button
+          type="button"
+          role="tab"
+          class="report-tab"
+          :class="{ 'is-active': !status }"
+          :aria-selected="!status"
+          @click="selectStatus(undefined)"
+        >
+          全部举报
+        </button>
+        <button
+          v-for="(label, value) in reportStatuses"
+          :key="value"
+          type="button"
+          role="tab"
+          class="report-tab"
+          :class="{ 'is-active': status === value }"
+          :aria-selected="status === value"
+          @click="selectStatus(value as Query<'mine'>['status'])"
+        >
+          {{ label }}
+        </button>
+      </nav>
+    </header>
+
+    <section class="paper-list">
+      <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无举报记录" @retry="reload">
+        <article v-for="row in data?.items ?? []" :key="row.id" class="paper-list__row report-row">
+          <div class="report-row__main">
+            <div class="report-row__head">
+              <DisplayLabel :value="row.targetType" :labels="reportTargets" :dot="false" />
+              <DisplayLabel :value="row.status" :labels="reportStatuses" />
+              <strong class="report-row__reason">{{ row.reason || '违规举报' }}</strong>
+            </div>
+
+            <p v-if="row.targetSummary" class="report-row__target">
+              <span class="muted">对象摘要：</span>{{ row.targetSummary }}
+            </p>
+
+            <p v-if="row.description" class="report-row__desc">{{ row.description }}</p>
+
+            <div class="report-row__meta tabular">
+              <router-link
+                v-if="targetLink(row.targetType, row.targetId)"
+                class="action-link"
+                :to="targetLink(row.targetType, row.targetId)!"
+              >
+                查看原对象 <ExternalLink :size="12" aria-hidden="true" />
+              </router-link>
+              <span v-if="row.createdAt" class="muted">提交于 {{ formatDateTime(row.createdAt) }}</span>
+            </div>
+          </div>
+
+          <div class="report-row__side">
+            <button type="button" class="quiet-control" @click="openDetail(row)">
+              {{ row.status === 'PENDING' ? '查看详情' : '详情与决定' }}
+              <ArrowRight :size="13" aria-hidden="true" />
+            </button>
+          </div>
+        </article>
+      </LoadState>
+    </section>
+
+    <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
 
     <el-dialog
       :model-value="dialogOpen"
@@ -249,33 +243,52 @@ function retryDecision() {
 </template>
 
 <style scoped>
-.report-tip {
+.report-head {
   display: grid;
-  gap: 6px;
-  padding: 14px 16px;
+  gap: 14px;
 }
 
-.report-tip h2 {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  font-weight: 700;
+.report-head__titles {
+  display: grid;
+  gap: 4px;
+}
+
+.report-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.report-tab {
+  position: relative;
+  padding: 9px 14px;
+  border: 0;
+  background: transparent;
   color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: color var(--transition-fast);
 }
 
-.report-tip p {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  line-height: 1.55;
+.report-tab:hover {
+  color: var(--color-text);
 }
 
-.report-head__title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
+.report-tab.is-active {
+  color: var(--color-brand);
+  font-weight: 700;
 }
 
-.report-head__count {
-  font-size: var(--font-size-xs);
+.report-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-brand);
 }
 
 .report-row {
@@ -342,23 +355,5 @@ function retryDecision() {
   font-size: var(--font-size-sm);
   font-weight: 700;
   color: var(--color-text);
-}
-
-@media (max-width: 860px) {
-  .report-rail .side-nav__section {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .report-rail .side-nav__label {
-    width: 100%;
-    margin-bottom: 2px;
-  }
-
-  .report-rail .side-nav__item {
-    width: auto;
-    padding: 6px 10px;
-  }
 }
 </style>

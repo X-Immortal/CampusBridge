@@ -31,7 +31,7 @@ async function confirm() {
 
 <template>
   <LoadState :loading="loading" :error="error" @retry="reload">
-    <el-form ref="form" :model="values" label-position="top" class="form-panel" @submit.prevent="confirm">
+    <el-form ref="form" :model="values" label-position="top" @submit.prevent="confirm">
       <el-form-item label="当前登录邮箱"><span>{{ user?.email }}</span></el-form-item>
       <el-form-item label="新邮箱" prop="email" :rules="emailRules">
         <el-input v-model.trim="values.email" maxlength="120" type="email" autocomplete="email" />

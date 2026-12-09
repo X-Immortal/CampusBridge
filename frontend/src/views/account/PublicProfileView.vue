@@ -2,7 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { ArrowLeftRight, BadgeCheck, MapPin, Shield, ShieldBan, Star, UserCheck, UserPlus } from '@lucide/vue'
+import {
+  ArrowLeftRight, BadgeCheck, Flag, MapPin, MoreHorizontal, Shield, ShieldBan, Star, UserCheck, UserPlus
+} from '@lucide/vue'
 import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
 import { blockUser, checkBlock, unblockUser } from '@/api/chat'
 import type { Result } from '@/api/types'
@@ -30,6 +32,7 @@ const { data: profile, loading, error, load } = useRequest<Result<'getUserHomepa
 const { busy, run } = useAction()
 const activeTab = ref<ProfileTab>('posts')
 const blocked = ref(false)
+const reportRef = ref<InstanceType<typeof ReportButton>>()
 const isSelf = computed(() => !!session.identity && session.identity.id === props.userId)
 
 async function refreshBlock() {
@@ -83,6 +86,11 @@ async function toggleBlock() {
   if (ok) await load(() => getUserHomepage(props.userId))
 }
 
+function handleMoreCommand(command: string) {
+  if (command === 'block') void toggleBlock()
+  else if (command === 'report') reportRef.value?.open()
+}
+
 watch([() => props.userId, () => session.identity?.id], () => {
   activeTab.value = 'posts'
   void reload()
@@ -90,142 +98,124 @@ watch([() => props.userId, () => session.identity?.id], () => {
 </script>
 
 <template>
-  <section class="page-detail">
+  <section class="page-narrow stack">
     <LoadState :loading="loading && !profile" :error="error" @retry="reload">
-      <div v-if="profile" class="profile-layout">
-        <aside class="browse-rail profile-rail" aria-label="用户主页档案">
-          <article class="paper-surface profile-card">
-            <div class="profile-card__head">
+      <div v-if="profile" class="stack">
+        <header class="paper-surface profile-hero">
+          <div class="profile-hero__top">
+            <div class="profile-hero__identity">
               <UserAvatar :src="profile.avatarUrl" :name="profile.nickname" size="lg" preview />
-              <div class="profile-card__identity">
-                <h1 class="profile-card__name">{{ profile.nickname || '校园用户' }}</h1>
-                <div class="profile-card__badges">
+              <div class="profile-hero__info">
+                <div class="profile-hero__name-row">
+                  <h1 class="profile-hero__name">{{ profile.nickname || '校园用户' }}</h1>
                   <span v-if="profile.verified" class="cb-badge cb-badge--success">
                     <BadgeCheck :size="12" aria-hidden="true" />
                     已实名
                   </span>
                   <DisplayLabel :value="profile.creditLevel" :labels="creditLevels" :dot="false" />
+                  <span v-if="blocked" class="cb-badge cb-badge--danger">已拉黑</span>
+                </div>
+
+                <div class="profile-hero__meta">
+                  <span v-if="profile.campus || profile.college" class="meta-item">
+                    <MapPin :size="13" aria-hidden="true" />
+                    {{ [profile.campus, profile.college].filter(Boolean).join(' · ') }}
+                  </span>
+                  <span v-if="profile.creditScore !== undefined" class="meta-item tabular">
+                    <Shield :size="13" aria-hidden="true" />
+                    信用分 <strong>{{ profile.creditScore }}</strong> / 100
+                  </span>
+                </div>
+
+                <p v-if="profile.bio" class="preserve-lines profile-hero__bio">{{ profile.bio }}</p>
+
+                <div v-if="profile.interestTags?.length || profile.skillTags?.length" class="profile-tags">
+                  <span v-for="tag in profile.interestTags" :key="`i-${tag}`" class="cb-badge cb-badge--brand">{{ tag }}</span>
+                  <span v-for="tag in profile.skillTags" :key="`s-${tag}`" class="cb-badge cb-badge--neutral">{{ tag }}</span>
                 </div>
               </div>
             </div>
 
-            <div class="profile-card__meta">
-              <span v-if="profile.campus || profile.college" class="meta-item">
-                <MapPin :size="13" aria-hidden="true" />
-                {{ [profile.campus, profile.college].filter(Boolean).join(' · ') }}
-              </span>
-              <span v-if="profile.creditScore !== undefined" class="meta-item tabular">
-                <Shield :size="13" aria-hidden="true" />
-                信用分 <strong>{{ profile.creditScore }}</strong> / 100
-              </span>
-            </div>
-
-            <p v-if="profile.bio" class="preserve-lines profile-card__bio">{{ profile.bio }}</p>
-
-            <div v-if="profile.interestTags?.length || profile.skillTags?.length" class="profile-tags">
-              <span v-for="tag in profile.interestTags" :key="`i-${tag}`" class="cb-badge cb-badge--brand">{{ tag }}</span>
-              <span v-for="tag in profile.skillTags" :key="`s-${tag}`" class="cb-badge cb-badge--neutral">{{ tag }}</span>
-            </div>
-
-            <div class="follow-stats tabular">
-              <button
-                type="button"
-                class="follow-stat"
-                :class="{ 'is-active': activeTab === 'following' }"
-                @click="activeTab = 'following'"
-              >
-                <strong>{{ profile.followingCount ?? 0 }}</strong>
-                <span>关注</span>
-              </button>
-              <button
-                type="button"
-                class="follow-stat"
-                :class="{ 'is-active': activeTab === 'followers' }"
-                @click="activeTab = 'followers'"
-              >
-                <strong>{{ profile.followerCount ?? 0 }}</strong>
-                <span>粉丝</span>
-              </button>
-            </div>
-
-            <div class="profile-card__actions">
+            <div class="profile-hero__actions">
               <template v-if="isSelf">
-                <router-link class="paper-action paper-action--primary profile-action-full" :to="{ name: 'account' }">
-                  编辑个人资料
+                <router-link :to="{ name: 'account' }">
+                  <el-button type="primary">编辑个人资料</el-button>
                 </router-link>
               </template>
               <template v-else>
-                <div class="profile-primary-row">
-                  <button
-                    type="button"
-                    class="paper-action"
-                    :class="profile.followedByCurrentUser ? '' : 'paper-action--primary'"
-                    :disabled="busy"
-                    @click="toggleFollow"
-                  >
-                    <ArrowLeftRight v-if="profile.mutualFollow" :size="14" aria-hidden="true" />
-                    <UserCheck v-else-if="profile.followedByCurrentUser" :size="14" aria-hidden="true" />
-                    <UserPlus v-else :size="14" aria-hidden="true" />
-                    {{ profile.mutualFollow ? '互相关注' : profile.followedByCurrentUser ? '已关注' : '关注' }}
-                  </button>
-                  <ChatStartButton :peer-id="profile.userId" size="default" />
-                </div>
-                <div class="profile-secondary-row">
-                  <button
-                    v-if="session.identity"
-                    type="button"
-                    class="quiet-control profile-sub-btn"
-                    :disabled="busy"
-                    @click="toggleBlock"
-                  >
-                    <ShieldBan :size="13" aria-hidden="true" />
-                    {{ blocked ? '解除拉黑' : '拉黑' }}
-                  </button>
-                  <ReportButton target-type="USER" :target-id="profile.userId" />
-                </div>
+                <el-button
+                  :type="profile.followedByCurrentUser ? 'default' : 'primary'"
+                  :loading="busy"
+                  @click="toggleFollow"
+                >
+                  <ArrowLeftRight v-if="profile.mutualFollow" :size="14" style="margin-right: 5px" aria-hidden="true" />
+                  <UserCheck v-else-if="profile.followedByCurrentUser" :size="14" style="margin-right: 5px" aria-hidden="true" />
+                  <UserPlus v-else :size="14" style="margin-right: 5px" aria-hidden="true" />
+                  {{ profile.mutualFollow ? '互相关注' : profile.followedByCurrentUser ? '已关注' : '关注' }}
+                </el-button>
+
+                <ChatStartButton :peer-id="profile.userId" size="default" />
+
+                <el-dropdown trigger="click" placement="bottom-end" @command="handleMoreCommand">
+                  <el-button class="profile-more-btn" :disabled="busy" aria-label="更多操作" title="更多操作">
+                    <MoreHorizontal :size="16" aria-hidden="true" />
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="report">
+                        <Flag :size="14" class="menu-item-icon" aria-hidden="true" />
+                        举报该用户
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="session.identity" command="block" divided>
+                        <ShieldBan :size="14" class="menu-item-icon" :class="{ 'is-danger': !blocked }" aria-hidden="true" />
+                        <span :class="{ 'is-danger': !blocked }">{{ blocked ? '解除拉黑' : '拉黑该用户' }}</span>
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+
+                <ReportButton ref="reportRef" target-type="USER" :target-id="profile.userId" hide-trigger />
               </template>
             </div>
-          </article>
+          </div>
 
-          <section v-if="profile.reviewSummary" class="paper-surface rep-card tabular" aria-label="履约信誉画像">
-            <div class="rep-card__head">
-              <h2>履约信誉</h2>
-              <span class="rep-score">
-                <Star :size="15" aria-hidden="true" />
+          <div v-if="profile.reviewSummary" class="profile-hero__metrics tabular" aria-label="履约信誉画像">
+            <div class="hero-metric">
+              <span class="hero-metric__label">综合评分</span>
+              <span class="hero-metric__score">
+                <Star :size="14" aria-hidden="true" />
                 <strong>{{ (profile.reviewSummary.averageRating ?? 0).toFixed(1) }}</strong>
               </span>
             </div>
-            <div class="rep-card__grid">
-              <div class="rep-metric">
-                <span class="rep-metric__label">发单完成</span>
-                <strong>{{ profile.reviewSummary.requesterCompletedCount ?? 0 }} 次</strong>
-                <span class="rep-metric__sub">好评 {{ formatPercent(profile.reviewSummary.requesterPositiveRate) }}</span>
-              </div>
-              <div class="rep-metric">
-                <span class="rep-metric__label">接单完成</span>
-                <strong>{{ profile.reviewSummary.providerCompletedCount ?? 0 }} 次</strong>
-                <span class="rep-metric__sub">好评 {{ formatPercent(profile.reviewSummary.providerPositiveRate) }}</span>
-              </div>
+            <div class="hero-metric">
+              <span class="hero-metric__label">发单完成</span>
+              <strong>{{ profile.reviewSummary.requesterCompletedCount ?? 0 }} 次</strong>
+              <span class="muted">好评 {{ formatPercent(profile.reviewSummary.requesterPositiveRate) }}</span>
             </div>
-          </section>
-        </aside>
+            <div class="hero-metric">
+              <span class="hero-metric__label">接单完成</span>
+              <strong>{{ profile.reviewSummary.providerCompletedCount ?? 0 }} 次</strong>
+              <span class="muted">好评 {{ formatPercent(profile.reviewSummary.providerPositiveRate) }}</span>
+            </div>
+          </div>
+        </header>
 
-        <div :key="userId" class="browse-main stack">
+        <div :key="userId" class="stack">
           <div class="profile-tabs" role="tablist" aria-label="用户主页内容切换">
-            <button type="button" role="tab" class="tab-strip__btn" :class="{ 'is-active': activeTab === 'posts' }" :aria-selected="activeTab === 'posts'" @click="activeTab = 'posts'">
+            <button type="button" role="tab" class="profile-tab" :class="{ 'is-active': activeTab === 'posts' }" :aria-selected="activeTab === 'posts'" @click="activeTab = 'posts'">
               公开发帖
             </button>
-            <button type="button" role="tab" class="tab-strip__btn" :class="{ 'is-active': activeTab === 'tasks' }" :aria-selected="activeTab === 'tasks'" @click="activeTab = 'tasks'">
+            <button type="button" role="tab" class="profile-tab" :class="{ 'is-active': activeTab === 'tasks' }" :aria-selected="activeTab === 'tasks'" @click="activeTab = 'tasks'">
               公开发单
             </button>
-            <button type="button" role="tab" class="tab-strip__btn" :class="{ 'is-active': activeTab === 'reviews' }" :aria-selected="activeTab === 'reviews'" @click="activeTab = 'reviews'">
+            <button type="button" role="tab" class="profile-tab" :class="{ 'is-active': activeTab === 'reviews' }" :aria-selected="activeTab === 'reviews'" @click="activeTab = 'reviews'">
               收到的评价
             </button>
-            <button type="button" role="tab" class="tab-strip__btn tabular" :class="{ 'is-active': activeTab === 'following' }" :aria-selected="activeTab === 'following'" @click="activeTab = 'following'">
-              关注 {{ profile.followingCount ?? 0 }}
+            <button type="button" role="tab" class="profile-tab tabular" :class="{ 'is-active': activeTab === 'following' }" :aria-selected="activeTab === 'following'" @click="activeTab = 'following'">
+              关注 <span class="profile-tab__num">{{ profile.followingCount ?? 0 }}</span>
             </button>
-            <button type="button" role="tab" class="tab-strip__btn tabular" :class="{ 'is-active': activeTab === 'followers' }" :aria-selected="activeTab === 'followers'" @click="activeTab = 'followers'">
-              粉丝 {{ profile.followerCount ?? 0 }}
+            <button type="button" role="tab" class="profile-tab tabular" :class="{ 'is-active': activeTab === 'followers' }" :aria-selected="activeTab === 'followers'" @click="activeTab = 'followers'">
+              粉丝 <span class="profile-tab__num">{{ profile.followerCount ?? 0 }}</span>
             </button>
           </div>
 
@@ -242,43 +232,55 @@ watch([() => props.userId, () => session.identity?.id], () => {
 </template>
 
 <style scoped>
-.profile-card {
+.profile-hero {
   display: grid;
-  gap: 14px;
-  padding: 20px;
+  gap: 16px;
+  padding: 22px 24px 18px;
 }
 
-.profile-card__head {
+.profile-hero__top {
   display: flex;
-  align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
 }
 
-.profile-card__identity {
+.profile-hero__identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  flex: 1 1 360px;
+}
+
+.profile-hero__info {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
-.profile-card__name {
-  margin: 0;
-  font-size: var(--font-size-xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.profile-card__badges {
+.profile-hero__name-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-.profile-card__meta {
-  display: grid;
-  gap: 6px;
+.profile-hero__name {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.profile-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
 }
@@ -286,10 +288,10 @@ watch([() => props.userId, () => session.identity?.id], () => {
 .meta-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
-.profile-card__bio {
+.profile-hero__bio {
   margin: 0;
   font-size: var(--font-size-sm);
   line-height: 1.6;
@@ -302,127 +304,53 @@ watch([() => props.userId, () => session.identity?.id], () => {
   gap: 6px;
 }
 
-.follow-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.profile-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
-.follow-stat {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 9px 8px;
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+.profile-more-btn {
+  padding-inline: 10px;
 }
 
-.follow-stat:hover,
-.follow-stat.is-active {
-  border-color: var(--color-brand-border);
-  background: var(--color-brand-soft);
+.menu-item-icon {
+  margin-right: 7px;
+  color: var(--color-text-muted);
 }
 
-.follow-stat strong {
-  font-size: var(--font-size-lg);
-  font-weight: 700;
-  color: var(--color-text);
+.is-danger {
+  color: var(--color-danger-text);
 }
 
-.follow-stat span {
+.profile-hero__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-soft);
+  font-size: var(--font-size-sm);
+}
+
+.hero-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.hero-metric__label {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
-.profile-card__actions {
-  display: grid;
-  gap: 8px;
-}
-
-.profile-action-full {
-  width: 100%;
-}
-
-.profile-primary-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.profile-primary-row > * {
-  width: 100%;
-}
-
-.profile-secondary-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.profile-sub-btn {
-  min-height: 28px;
-  padding: 3px 10px;
-  font-size: var(--font-size-xs);
-}
-
-.rep-card {
-  display: grid;
-  gap: 12px;
-  padding: 16px 20px;
-}
-
-.rep-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.rep-card__head h2 {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.rep-score {
+.hero-metric__score {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: var(--color-gold);
-  font-size: var(--font-size-lg);
-}
-
-.rep-card__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.rep-metric {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-}
-
-.rep-metric__label {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.rep-metric strong {
-  font-size: var(--font-size-lg);
-  color: var(--color-text);
-}
-
-.rep-metric__sub {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
 }
 
 .profile-tabs {
@@ -430,10 +358,49 @@ watch([() => props.userId, () => session.identity?.id], () => {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding: 4px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  border: var(--rail-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.profile-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: color var(--transition-fast);
+}
+
+.profile-tab:hover {
+  color: var(--color-text);
+}
+
+.profile-tab.is-active {
+  color: var(--color-brand);
+  font-weight: 700;
+}
+
+.profile-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-brand);
+}
+
+.profile-tab__num {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.profile-tab.is-active .profile-tab__num {
+  color: var(--color-brand);
 }
 
 .review-panel {

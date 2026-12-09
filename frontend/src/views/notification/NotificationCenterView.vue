@@ -3,7 +3,7 @@ import { onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { ArrowRight, Bell, CheckCheck, MailOpen, Search, Trash2 } from '@lucide/vue'
+import { ArrowRight, CheckCheck, MailOpen, Search, Trash2 } from '@lucide/vue'
 import { deleteNotification, listNotifications, markAllNotificationsRead, markNotificationRead } from '@/api/notification'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
@@ -76,9 +76,8 @@ function clearSearch() {
   page.value = 1
 }
 
-function setUnreadOnly(next: boolean) {
-  if (unreadOnly.value === next) return
-  unreadOnly.value = next
+function toggleUnreadOnly() {
+  unreadOnly.value = !unreadOnly.value
   page.value = 1
 }
 
@@ -144,156 +143,133 @@ async function remove(notice: Notification) {
 </script>
 
 <template>
-  <section class="page-detail">
-    <div class="workspace-layout">
-      <aside class="browse-rail notice-rail" aria-label="通知筛选">
-        <div class="side-panel-rail side-nav">
-          <div class="side-nav__section">
-            <h2 class="side-nav__label">阅读状态</h2>
-            <button type="button" class="side-nav__item" :aria-pressed="!unreadOnly" @click="setUnreadOnly(false)">
-              <Bell :size="15" aria-hidden="true" />
-              <span>全部通知</span>
-            </button>
-            <button type="button" class="side-nav__item" :aria-pressed="unreadOnly" @click="setUnreadOnly(true)">
-              <MailOpen :size="15" aria-hidden="true" />
-              <span>仅看未读</span>
-              <span v-if="inbox.notifications" class="rail-badge tabular">{{ inbox.notifications > 99 ? '99+' : inbox.notifications }}</span>
-            </button>
-          </div>
+  <section class="page-narrow stack">
+    <header class="notice-head">
+      <div class="notice-head__left">
+        <h1 class="section-title">通知中心</h1>
+        <span class="notice-conn">
+          <span
+            class="status-dot"
+            :class="{
+              'status-dot--warn': store.status === 'connecting',
+              'status-dot--muted': store.status === 'disconnected'
+            }"
+            aria-hidden="true"
+          />
+          <span>{{ store.status === 'connected' ? '实时推送正常' : store.status === 'connecting' ? '正在重连…' : '实时连接已断开' }}</span>
+          <el-button v-if="store.status === 'disconnected'" link type="primary" size="small" @click="store.connect()">重连</el-button>
+        </span>
+      </div>
 
-          <div class="side-nav__section">
-            <h2 class="side-nav__label">消息分类</h2>
-            <button
-              v-for="tab in groupTabs"
-              :key="tab.key"
-              type="button"
-              class="side-nav__item"
-              :aria-pressed="activeGroup === tab.key"
-              @click="selectGroup(tab.key)"
-            >
-              <span>{{ tab.label }}</span>
-            </button>
-          </div>
-        </div>
+      <button
+        type="button"
+        class="quiet-control notice-readall"
+        :disabled="!inbox.notifications || busy"
+        @click="readAll"
+      >
+        <CheckCheck :size="14" aria-hidden="true" />
+        全部标为已读
+      </button>
+    </header>
 
-        <div class="paper-surface notice-rail__status">
-          <div class="notice-conn">
-            <span
-              class="status-dot"
-              :class="{
-                'status-dot--warn': store.status === 'connecting',
-                'status-dot--muted': store.status === 'disconnected'
-              }"
-              aria-hidden="true"
-            />
-            <span>{{ store.status === 'connected' ? '实时推送正常' : store.status === 'connecting' ? '正在重连…' : '实时连接已断开' }}</span>
-            <el-button v-if="store.status === 'disconnected'" link type="primary" size="small" @click="store.connect()">重连</el-button>
-          </div>
-          <button
-            type="button"
-            class="quiet-control notice-rail__readall"
-            :disabled="!inbox.notifications || busy"
-            @click="readAll"
-          >
-            <CheckCheck :size="14" aria-hidden="true" />
-            全部标为已读
-          </button>
-        </div>
-      </aside>
+    <div class="notice-toolbar">
+      <div class="notice-tabs" role="tablist" aria-label="消息分类">
+        <button
+          v-for="tab in groupTabs"
+          :key="tab.key"
+          type="button"
+          role="tab"
+          class="notice-tab"
+          :class="{ 'is-active': activeGroup === tab.key }"
+          :aria-selected="activeGroup === tab.key"
+          @click="selectGroup(tab.key)"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
 
-      <div class="browse-main stack">
-        <header class="notice-head">
-          <div class="notice-head__title">
-            <h1 class="section-title">通知中心</h1>
-            <span v-if="data?.total !== undefined" class="muted tabular notice-head__count">共 {{ data.total }} 条</span>
-          </div>
-          <form class="notice-search" @submit.prevent="submitSearch">
-            <el-input v-model="keyword" size="small" aria-label="搜索通知" placeholder="搜索通知标题或正文…" clearable @clear="clearSearch">
-              <template #prefix><Search :size="14" aria-hidden="true" /></template>
-            </el-input>
-          </form>
-        </header>
+      <div class="notice-toolbar__right">
+        <button
+          type="button"
+          class="filter-chip tabular"
+          :class="{ 'is-active': unreadOnly }"
+          :aria-pressed="unreadOnly"
+          @click="toggleUnreadOnly"
+        >
+          <MailOpen :size="13" aria-hidden="true" />
+          仅看未读<template v-if="inbox.notifications"> ({{ inbox.notifications > 99 ? '99+' : inbox.notifications }})</template>
+        </button>
 
-        <section class="paper-list">
-          <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="当前没有匹配的通知" @retry="reload">
-            <article
-              v-for="notice in data?.items"
-              :key="notice.id"
-              class="paper-list__row notice-row"
-              :class="{ 'notice-row--unread': !notice.readAt }"
-            >
-              <div class="notice-row__top">
-                <div class="actions">
-                  <span v-if="!notice.readAt" class="unread-dot" aria-label="未读" />
-                  <strong class="notice-row__title">{{ notice.title }}</strong>
-                  <span v-if="notice.type" class="notice-row__type">{{ notificationTypes[notice.type] ?? notice.type }}</span>
-                </div>
-                <time
-                  v-if="notice.createdAt"
-                  :datetime="notice.createdAt"
-                  :title="formatDateTime(notice.createdAt)"
-                  class="muted tabular"
-                >
-                  {{ formatRelativeTime(notice.createdAt) }}
-                </time>
-              </div>
-              <p class="preserve-lines notice-row__content">{{ notice.content }}</p>
-              <div class="notice-row__foot">
-                <router-link v-if="destination(notice)" class="action-link" :to="destination(notice)!" @click="void read(notice)">
-                  查看相关记录
-                  <ArrowRight :size="13" aria-hidden="true" />
-                </router-link>
-                <span v-else />
-                <div class="actions">
-                  <el-button v-if="!notice.readAt" link type="primary" size="small" :loading="busy" @click="read(notice)">
-                    标为已读
-                  </el-button>
-                  <el-button link type="danger" size="small" :disabled="busy" @click="remove(notice)">
-                    <Trash2 :size="13" style="margin-right: 2px" aria-hidden="true" />
-                    删除
-                  </el-button>
-                </div>
-              </div>
-            </article>
-          </LoadState>
-        </section>
-
-        <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
+        <form class="notice-search" @submit.prevent="submitSearch">
+          <el-input v-model="keyword" size="small" aria-label="搜索通知" placeholder="搜索通知标题或正文…" clearable @clear="clearSearch">
+            <template #prefix><Search :size="14" aria-hidden="true" /></template>
+          </el-input>
+        </form>
       </div>
     </div>
+
+    <section class="paper-list">
+      <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="当前没有匹配的通知" @retry="reload">
+        <article
+          v-for="notice in data?.items"
+          :key="notice.id"
+          class="paper-list__row notice-row"
+          :class="{ 'notice-row--unread': !notice.readAt }"
+        >
+          <div class="notice-row__top">
+            <div class="actions">
+              <span v-if="!notice.readAt" class="unread-dot" aria-label="未读" />
+              <strong class="notice-row__title">{{ notice.title }}</strong>
+              <span v-if="notice.type" class="notice-row__type">{{ notificationTypes[notice.type] ?? notice.type }}</span>
+            </div>
+            <time
+              v-if="notice.createdAt"
+              :datetime="notice.createdAt"
+              :title="formatDateTime(notice.createdAt)"
+              class="muted tabular"
+            >
+              {{ formatRelativeTime(notice.createdAt) }}
+            </time>
+          </div>
+          <p class="preserve-lines notice-row__content">{{ notice.content }}</p>
+          <div class="notice-row__foot">
+            <router-link v-if="destination(notice)" class="action-link" :to="destination(notice)!" @click="void read(notice)">
+              查看相关记录
+              <ArrowRight :size="13" aria-hidden="true" />
+            </router-link>
+            <span v-else />
+            <div class="actions">
+              <el-button v-if="!notice.readAt" link type="primary" size="small" :loading="busy" @click="read(notice)">
+                标为已读
+              </el-button>
+              <el-button link type="danger" size="small" :disabled="busy" @click="remove(notice)">
+                <Trash2 :size="13" style="margin-right: 2px" aria-hidden="true" />
+                删除
+              </el-button>
+            </div>
+          </div>
+        </article>
+      </LoadState>
+    </section>
+
+    <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
   </section>
 </template>
 
 <style scoped>
-.rail-badge {
-  margin-left: auto;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  display: inline-flex;
+.notice-head {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-badge);
-  background: var(--color-brand);
-  color: var(--color-text-on-primary);
-  font-size: 0.7rem;
-  font-weight: 700;
+  justify-content: space-between;
+  gap: 10px 16px;
 }
 
-.notice-rail__status {
-  display: grid;
-  gap: 10px;
-  padding: 12px 14px;
-}
-
-.notice-rail__readall {
-  width: 100%;
-  min-height: 30px;
-  font-size: var(--font-size-xs);
-}
-
-.notice-rail__readall:disabled {
-  opacity: 0.5;
+.notice-head__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
 }
 
 .notice-conn {
@@ -304,26 +280,71 @@ async function remove(notice: Notification) {
   color: var(--color-text-muted);
 }
 
-.notice-head {
+.notice-readall {
+  min-height: 30px;
+  font-size: var(--font-size-xs);
+}
+
+.notice-readall:disabled {
+  opacity: 0.5;
+}
+
+.notice-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.notice-head__title {
-  display: inline-flex;
-  align-items: baseline;
+.notice-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.notice-tab {
+  position: relative;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: color var(--transition-fast);
+}
+
+.notice-tab:hover {
+  color: var(--color-text);
+}
+
+.notice-tab.is-active {
+  color: var(--color-brand);
+  font-weight: 700;
+}
+
+.notice-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-brand);
+}
+
+.notice-toolbar__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-}
-
-.notice-head__count {
-  font-size: var(--font-size-xs);
+  padding-bottom: 6px;
 }
 
 .notice-search {
-  width: 240px;
+  width: 210px;
   max-width: 100%;
 }
 
@@ -376,23 +397,5 @@ async function remove(notice: Notification) {
   justify-content: space-between;
   gap: 12px;
   padding-top: 2px;
-}
-
-@media (max-width: 860px) {
-  .notice-rail .side-nav__section {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .notice-rail .side-nav__label {
-    width: 100%;
-    margin-bottom: 2px;
-  }
-
-  .notice-rail .side-nav__item {
-    width: auto;
-    padding: 6px 10px;
-  }
 }
 </style>

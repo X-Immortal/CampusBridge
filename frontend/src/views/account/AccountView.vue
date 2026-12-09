@@ -29,78 +29,92 @@ const currentItem = computed(() => navItems.find(item => item.key === section.va
 </script>
 
 <template>
-  <section class="page-detail stack">
-    <h1 class="sr-only">账户设置</h1>
-
-    <div class="settings-layout">
-      <aside class="browse-rail" aria-label="设置分组">
-        <div class="side-panel-rail side-nav">
-          <div class="side-nav__section">
-            <h2 class="side-nav__label">账户设置</h2>
-            <button
-              v-for="item in navItems"
-              :key="item.key"
-              type="button"
-              class="side-nav__item"
-              :aria-pressed="section === item.key"
-              @click="section = item.key"
-            >
-              <component :is="item.icon" :size="16" aria-hidden="true" />
-              <span>{{ item.label }}</span>
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <div class="paper-surface settings-card">
-        <header class="settings-card__head">
-          <h2>{{ currentItem.label }}</h2>
-          <p class="page-subtitle">{{ currentItem.subtitle }}</p>
-        </header>
-        <div class="settings-card__body">
-          <ProfileEditor v-if="section === 'profile'" />
-          <VerificationPanel v-else-if="section === 'verification'" />
-          <EmailSettings v-else-if="section === 'email'" />
-          <PasswordSettings v-else />
-        </div>
+  <section class="page-article stack">
+    <header class="settings-top">
+      <div class="settings-top__titles">
+        <h1 class="section-title">账户设置</h1>
+        <p class="page-subtitle">{{ currentItem.subtitle }}</p>
       </div>
-    </div>
+
+      <nav class="settings-tabs" role="tablist" aria-label="设置分组">
+        <button
+          v-for="item in navItems"
+          :key="item.key"
+          type="button"
+          role="tab"
+          class="settings-tab"
+          :class="{ 'is-active': section === item.key }"
+          :aria-selected="section === item.key"
+          @click="section = item.key"
+        >
+          <component :is="item.icon" :size="15" aria-hidden="true" />
+          <span>{{ item.label }}</span>
+        </button>
+      </nav>
+    </header>
+
+    <article class="paper-surface settings-card">
+      <ProfileEditor v-if="section === 'profile'" />
+      <VerificationPanel v-else-if="section === 'verification'" />
+      <EmailSettings v-else-if="section === 'email'" />
+      <PasswordSettings v-else />
+    </article>
   </section>
 </template>
 
 <style scoped>
-.settings-card__head {
+.settings-top {
   display: grid;
-  gap: 4px;
-  padding: 20px clamp(18px, 3vw, 28px) 16px;
-  border-bottom: 1px solid var(--color-border-soft);
+  gap: 14px;
 }
 
-.settings-card__head h2 {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: 700;
+.settings-top__titles {
+  display: grid;
+  gap: 4px;
+}
+
+.settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.settings-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: color var(--transition-fast);
+}
+
+.settings-tab:hover {
   color: var(--color-text);
 }
 
-.settings-card__body {
-  padding: 22px clamp(18px, 3vw, 28px) 28px;
+.settings-tab.is-active {
+  color: var(--color-brand);
+  font-weight: 700;
 }
 
-@media (max-width: 860px) {
-  .side-nav__section {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
+.settings-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-brand);
+}
 
-  .side-nav__label {
-    width: 100%;
-    margin-bottom: 2px;
-  }
-
-  .side-nav__item {
-    width: auto;
-  }
+.settings-card {
+  padding: 24px clamp(18px, 3vw, 28px) 28px;
 }
 </style>

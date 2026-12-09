@@ -52,7 +52,7 @@ async function refreshQualification() {
 
 <template>
   <LoadState :loading="loading" :error="error" @retry="reload">
-    <div class="stack form-panel">
+    <div class="stack">
       <el-alert
         v-if="verification?.status === 'VERIFIED'"
         type="success"

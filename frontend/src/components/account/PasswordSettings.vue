@@ -16,7 +16,7 @@ async function submit() {
 </script>
 
 <template>
-  <el-form ref="form" :model="values" label-position="top" class="form-panel" @submit.prevent="submit">
+  <el-form ref="form" :model="values" label-position="top" @submit.prevent="submit">
     <el-form-item label="当前密码" prop="oldPassword" :rules="[{ required: true, message: '请输入当前密码' }]">
       <el-input v-model="values.oldPassword" type="password" show-password autocomplete="current-password" />
     </el-form-item>
