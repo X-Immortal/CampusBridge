@@ -81,19 +81,16 @@
   background-image: none;
 }
 
-:root[data-style='modern'] .main-nav__link.is-active {
-  background: transparent;
+:root[data-style='modern'] .main-nav__link {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 clamp(10px, 1vw, 14px);
 }
 
-:root[data-style='modern'] .main-nav__link.is-active::after {
-  content: '';
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-brand);
+:root[data-style='modern'] .main-nav__link.is-active {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
 }
 
 :root[data-style='modern'] .admin-nav__item.is-active {

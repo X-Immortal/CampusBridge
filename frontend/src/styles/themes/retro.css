@@ -94,30 +94,31 @@
   border-color: var(--color-surface-muted);
 }
 
-/* 顶栏经典文件夹页签导航 */
+/* 顶栏复古标签导航（与品牌、搜索框、右侧按钮居中齐平） */
 :root:not([data-style='modern']) .main-nav {
-  align-items: flex-end;
-  gap: 2px;
+  align-items: center;
+  gap: 4px;
 }
 
 :root:not([data-style='modern']) .main-nav__link {
-  padding: 10px clamp(10px, 1vw, 15px) 11px;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 clamp(10px, 1vw, 14px);
   border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 4px 4px 0 0;
-  margin-bottom: -1px;
+  border-radius: var(--radius-control);
 }
 
 :root:not([data-style='modern']) .main-nav__link:hover {
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
 :root:not([data-style='modern']) .main-nav__link.is-active {
-  background: var(--color-bg);
+  background: var(--color-surface);
   border-color: var(--color-border-paper);
+  box-shadow: var(--shadow-xs);
   color: var(--color-brand);
-  padding-bottom: 12px;
 }
 
 /* 复古交互按键印刷按压感 */

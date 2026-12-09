@@ -69,7 +69,7 @@ function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
   if (name === 'home') return current === 'home'
   if (name === 'tasks') return ['tasks', 'task-detail', 'task-publish', 'task-draft-edit', 'task-repost'].includes(current)
-  if (name === 'posts') return ['posts', 'post-detail', 'marked-posts', 'replied-posts'].includes(current)
+  if (name === 'posts') return ['posts', 'post-detail', 'my-posts', 'marked-posts', 'replied-posts'].includes(current)
   return current === name
 }
 
@@ -295,7 +295,7 @@ function handleAccountCommand(command: string) {
 
 .site-header__left {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: clamp(14px, 2vw, 28px);
   min-height: var(--header-height);
   min-width: 0;
