@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { X } from '@lucide/vue'
 import { listMyTasks } from '@/api/account'
@@ -9,6 +9,7 @@ import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskCard from '@/components/task/TaskCard.vue'
+import { useQueryChoice } from '@/composables/useQueryChoice'
 import WorkspaceTaskNav from '@/components/task/WorkspaceTaskNav.vue'
 
 type MyRole = Query<'listMyTasks'>['role']
@@ -16,9 +17,9 @@ type MyStatus = Query<'listMyTasks'>['status']
 
 const route = useRoute()
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
-const role = ref<MyRole>(undefined)
-const status = ref<MyStatus>(undefined)
-const sortBy = ref<Query<'listMyTasks'>['sortBy']>('CREATED_AT_DESC')
+const role = useQueryChoice<NonNullable<MyRole>>('role', ['REQUESTER', 'PROVIDER'])
+const status = useQueryChoice<NonNullable<MyStatus>>('status', Object.keys(taskStatuses) as NonNullable<MyStatus>[])
+const sortBy = useQueryChoice('sort', Object.keys(taskSorts) as NonNullable<Query<'listMyTasks'>['sortBy']>[], 'CREATED_AT_DESC')
 
 const roleTabs: { value: MyRole; label: string }[] = [
   { value: undefined, label: '全部参与' },
@@ -82,7 +83,7 @@ watch([role, status, sortBy, keyword], () => { void feed.reload() }, { immediate
           type="button"
           class="filter-chip"
           :class="{ 'is-active': status === value }"
-          @click="status = status === value ? undefined : value"
+          @click="status = value"
         >
           {{ label }}
         </button>

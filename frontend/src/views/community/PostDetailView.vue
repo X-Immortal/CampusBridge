@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import BackLink from '@/components/shared/BackLink.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { ArrowLeft, Bookmark, MessageSquare, Pin, PinOff, ThumbsUp, UserRound } from '@lucide/vue'
+import { Bookmark, MessageSquare, Pin, PinOff, ThumbsUp, UserRound } from '@lucide/vue'
 import { cancelInteraction, closePost, createInteraction, deletePost, getPostDetail, reopenPost, unpinReply } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -92,9 +93,7 @@ async function remove() {
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="帖子导航">
-      <router-link class="crumb-back" :to="{ name: 'posts' }">
-        <ArrowLeft :size="15" aria-hidden="true" /> 返回校园社区
-      </router-link>
+      <BackLink :fallback="{ name: 'posts' }" label="校园社区" />
     </nav>
 
     <LoadState :loading="loading && !post" :error="error" :empty="!post" @retry="reload">

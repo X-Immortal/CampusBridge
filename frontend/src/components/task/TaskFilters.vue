@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowUp, ChevronDown, SlidersHorizontal } from '@lucide/vue'
 import type { Query } from '@/api/types'
 import { rewardTypes, taskCategories, taskSorts, taskStatuses } from '@/constants/task'
@@ -12,7 +13,16 @@ const sortBy = defineModel<Query<'listMyTasks'>['sortBy']>('sortBy', { default: 
 const emit = defineEmits<{ change: [criteria: TaskFilterState, active: ActiveTaskFilter[]] }>()
 
 const campusPresets = ['仙林', '鼓楼', '浦口', '苏州']
-const form = reactive<TaskFilterState>({})
+const route = useRoute()
+const router = useRouter()
+function readFilters(): TaskFilterState {
+  const query = route.query
+  const category = typeof query.category === 'string' && query.category in taskCategories ? query.category as TaskFilterState['category'] : undefined
+  const rewardType = typeof query.rewardType === 'string' && query.rewardType in rewardTypes ? query.rewardType as TaskFilterState['rewardType'] : undefined
+  const status = props.mine && typeof query.status === 'string' && query.status in taskStatuses ? query.status as TaskFilterState['status'] : undefined
+  return { category, rewardType, status, campus: typeof query.campus === 'string' ? query.campus : undefined, requiresProof: query.requiresProof === 'true' ? true : query.requiresProof === 'false' ? false : undefined }
+}
+const form = reactive<TaskFilterState>(readFilters())
 const popoverOpen = ref(false)
 const isDocked = ref(false)
 const showBackTop = ref(false)
@@ -55,11 +65,11 @@ const activeTags = computed<ActiveTaskFilter[]>(() => {
 })
 
 function notify() {
-  emit('change', { ...form }, activeTags.value)
+  void router.replace({ query: { ...route.query, category: form.category, rewardType: form.rewardType, status: form.status, campus: form.campus, requiresProof: form.requiresProof === undefined ? undefined : String(form.requiresProof) } })
 }
 
 function choose<Key extends keyof TaskFilterState>(key: Key, value: TaskFilterState[Key]) {
-  form[key] = form[key] === value ? undefined : value
+  form[key] = value
   notify()
 }
 
@@ -75,6 +85,11 @@ function reset() {
   form.category = undefined
   clearSecondary()
 }
+
+watch(() => route.query, () => {
+  Object.assign(form, readFilters())
+  emit('change', { ...form }, activeTags.value)
+}, { immediate: true })
 
 defineExpose({ choose, reset })
 </script>

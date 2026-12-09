@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import BackLink from '@/components/shared/BackLink.vue'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, ArrowRight, Lock, Scale } from '@lucide/vue'
+import { ArrowRight, Lock, Scale } from '@lucide/vue'
 import { getFulfillmentDetail, getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -76,12 +77,9 @@ watch(() => taskSummary.value?.id, taskId => {
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="履约导航">
-      <router-link class="crumb-back" :to="{ name: 'my-fulfillments' }">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回我的履约
-      </router-link>
+      <BackLink :fallback="{ name: 'my-fulfillments' }" label="我的任务" />
       <router-link v-if="taskSummary?.id && !loading && !error" class="crumb-link" :to="{ name: 'task-detail', params: { taskId: taskSummary.id } }">
-        查看原任务
+        任务说明
       </router-link>
     </nav>
 

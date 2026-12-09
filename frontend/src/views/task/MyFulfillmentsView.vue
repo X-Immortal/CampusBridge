@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { ArrowRight, Clock3, ExternalLink } from '@lucide/vue'
 import { listMyFulfillments } from '@/api/account'
 import type { Query, Schema } from '@/api/types'
@@ -9,14 +9,21 @@ import { fulfillmentRoles, fulfillmentStatuses, taskCategories, taskStatuses } f
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useQueryChoice } from '@/composables/useQueryChoice'
 import WorkspaceTaskNav from '@/components/task/WorkspaceTaskNav.vue'
 
 type FulfillmentRole = Query<'listMyFulfillments'>['role']
 type FulfillmentStatus = Query<'listMyFulfillments'>['status']
 
-const role = ref<FulfillmentRole>()
-const status = ref<FulfillmentStatus>()
-const page = ref(1)
+const role = useQueryChoice<NonNullable<FulfillmentRole>>('role', ['REQUESTER', 'PROVIDER'])
+const status = useQueryChoice<NonNullable<FulfillmentStatus>>('status', Object.keys(fulfillmentStatuses) as NonNullable<FulfillmentStatus>[])
+const route = useRoute()
+const router = useRouter()
+const page = computed({
+  get: () => Math.max(1, Math.floor(Number(route.query.page) || 1)),
+  set: value => { void router.replace({ query: { ...route.query, page: value > 1 ? value : undefined } }) }
+})
 const { data, loading, error, load } = useRequest<Schema<'PagedResultMyFulfillmentView'>>()
 
 const statusFilters: { value: FulfillmentStatus; label: string }[] = [
@@ -38,15 +45,11 @@ function reload() {
 }
 
 function selectRole(next?: FulfillmentRole) {
-  if (role.value === next) return
-  role.value = next
-  page.value = 1
+  void router.replace({ query: { ...route.query, role: next, page: undefined } })
 }
 
 function selectStatus(next?: FulfillmentStatus) {
-  if (status.value === next) return
-  status.value = next
-  page.value = 1
+  void router.replace({ query: { ...route.query, status: next, page: undefined } })
 }
 
 watch([role, status, page], reload, { immediate: true })

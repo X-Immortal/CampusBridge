@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useQueryChoice } from '@/composables/useQueryChoice'
+import { taskSorts } from '@/constants/task'
 import { X } from '@lucide/vue'
 import { listMyTasks } from '@/api/account'
 import { listTasks } from '@/api/task'
@@ -17,7 +19,7 @@ const filterRef = ref<InstanceType<typeof TaskFilters>>()
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const filters = shallowRef<TaskFilterState>({})
 const activeTags = shallowRef<ActiveTaskFilter[]>([])
-const sortBy = ref<Query<'listMyTasks'>['sortBy']>('CREATED_AT_DESC')
+const sortBy = useQueryChoice('sort', Object.keys(taskSorts) as NonNullable<Query<'listMyTasks'>['sortBy']>[], 'CREATED_AT_DESC')
 
 const feed = useInfiniteFeed<Schema<'TaskListItemView'>>({
   pageSize: 12,

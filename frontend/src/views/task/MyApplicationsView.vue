@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { ArrowRight, Clock3, MapPin } from '@lucide/vue'
 import { listMyApplications, withdrawApplication } from '@/api/task'
@@ -10,13 +10,14 @@ import { applicationStatuses, taskCategories, taskStatuses } from '@/constants/t
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
+import { useQueryChoice } from '@/composables/useQueryChoice'
 import WorkspaceTaskNav from '@/components/task/WorkspaceTaskNav.vue'
 
 type AppStatus = NonNullable<Schema<'TaskApplicationView'>['status']>
 
 const { data, loading, error, load } = useRequest<Schema<'MyTaskApplicationView'>[]>()
 const { busy, run } = useAction()
-const filterStatus = ref<AppStatus | undefined>(undefined)
+const filterStatus = useQueryChoice('status', Object.keys(applicationStatuses) as AppStatus[])
 
 const statusEntries = Object.entries(applicationStatuses) as [AppStatus, string][]
 

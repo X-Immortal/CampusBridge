@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useSessionStore } from '@/stores/session'
 import { ArrowRight, Clock3, MapPin } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
@@ -21,6 +22,7 @@ export interface TaskCardItem {
   rewardType?: Schema<'TaskView'>['rewardType']
   rewardAmount?: number | null
   rewardDescription?: string | null
+  providerId?: number | null
   requesterId?: number
   requesterName?: string
   currentFulfillmentId?: number | null
@@ -31,6 +33,9 @@ const props = defineProps<{
   task: TaskCardItem
   showStatus?: boolean
 }>()
+
+const session = useSessionStore()
+const canOpenProgress = computed(() => !!session.identity && [props.task.requesterId, props.task.providerId].includes(session.identity.id))
 
 const categoryLabel = computed(() => {
   const value = props.task.category
@@ -99,7 +104,7 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
       </div>
       <div class="task-card__foot-right">
         <router-link
-          v-if="showStatus && task.currentFulfillmentId"
+          v-if="showStatus && task.currentFulfillmentId && canOpenProgress"
           class="card-control action-link task-card__fulfill"
           :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
         >

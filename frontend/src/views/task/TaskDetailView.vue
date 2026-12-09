@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import BackLink from '@/components/shared/BackLink.vue'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, ArrowRight } from '@lucide/vue'
+import { ArrowRight } from '@lucide/vue'
 import { getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
@@ -34,7 +35,7 @@ const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: strin
     case 'REJECTED':
       return { tone: 'danger', text: '该任务未通过内容审核，可修改内容后通过“再来一单”重新发布。' }
     case 'CANCELLED':
-      return { tone: 'info', text: '该任务已被发布者取消，不再接受新的申请或接单。' }
+      return { tone: 'info', text: '任务已取消，招募已结束。' }
     case 'TERMINATED':
       return { tone: 'info', text: '该任务已终止，不再继续履约或招募。' }
     default:
@@ -52,10 +53,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="任务导航">
-      <router-link class="crumb-back" :to="{ name: 'tasks' }">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回任务大厅
-      </router-link>
+      <BackLink :fallback="{ name: 'tasks' }" label="任务大厅" />
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">
@@ -109,7 +107,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
                   class="paper-action paper-action--primary fulfill-shortcut"
                   :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
                 >
-                  进入当前履约
+                  查看任务进展
                   <ArrowRight :size="15" aria-hidden="true" />
                 </router-link>
                 <TaskMatchingActions :task="task" @updated="reload" />
