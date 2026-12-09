@@ -14,6 +14,7 @@ import com.campusbridge.core.credit.service.CreditLedger;
 import com.campusbridge.core.file.dto.view.FileContent;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.governance.dto.request.CreateReport;
+import com.campusbridge.core.governance.dto.request.PunishReportRequest;
 import com.campusbridge.core.governance.dto.view.MyReport;
 import com.campusbridge.core.governance.dto.view.ReportGroup;
 import com.campusbridge.core.governance.entity.ContentReport;
@@ -82,21 +83,24 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     @Override
     public ModerationDecision dismiss(long reportId, long admin, String decisionNote) {
         String note = decisionNote == null || decisionNote.isBlank() ? "举报未成立" : decisionNote;
-        return resolve(reportId, admin, DecisionAction.DISMISSED, null, note, false);
+        return resolve(reportId, admin, DecisionAction.DISMISSED, null, note, false, null);
     }
 
     @Transactional
     @Override
-    public ModerationDecision punish(long reportId, long admin, Severity severity, String decisionNote,
-                                     boolean disableAccount) {
-        if (disableAccount && (severity == null || !severity.allowsAccountDisable())) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "仅严重违规可禁用账号");
+    public ModerationDecision punish(long reportId, long admin, PunishReportRequest request) {
+        if (request.disableAccount() && !request.severity().allowsAccountDisable()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "仅严重违规可封禁账号");
         }
-        return resolve(reportId, admin, DecisionAction.PUNISHED, severity, decisionNote, disableAccount);
+        if (request.disableDays() != null && !request.disableAccount()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "指定封禁天数时须同时封禁账号");
+        }
+        return resolve(reportId, admin, DecisionAction.PUNISHED, request.severity(), request.decisionNote(),
+                request.disableAccount(), request.disableDays());
     }
 
     private ModerationDecision resolve(long reportId, long admin, DecisionAction action, Severity severity,
-                                       String decisionNote, boolean disableAccount) {
+                                       String decisionNote, boolean disableAccount, Integer disableDays) {
         var report = get(reportId);
         List<Long> pending = reports.lockPending(report.getTargetType(), report.getTargetId());
         if (!pending.contains(reportId)) {
@@ -117,7 +121,9 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
         if (punish) {
             handler(report.getTargetType()).punish(report.getTargetId(), admin, decisionNote);
             if (disableAccount) {
-                accounts.disable(report.getTargetOwnerId());
+                int reasonLength = Math.min(200, decisionNote.codePointCount(0, decisionNote.length()));
+                String reason = decisionNote.substring(0, decisionNote.offsetByCodePoints(0, reasonLength));
+                accounts.disable(report.getTargetOwnerId(), disableDays, reason);
             }
         }
         if (decisions.insert(decision) != 1) {

@@ -23,6 +23,8 @@ public class User {
     private String email;
     private UserRole role;
     private Integer enabled;
+    private LocalDateTime disabledUntil;
+    private String disabledReason;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
     @TableField(fill = FieldFill.INSERT_UPDATE)

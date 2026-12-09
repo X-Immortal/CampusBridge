@@ -8,7 +8,10 @@
 
   <sql id="participantView">
     SELECT c.id, IF(c.user_a_id = #{userId}, c.user_b_id, c.user_a_id) AS peer_user_id,
-           profile.nickname AS peer_nickname, c.last_message_id, c.last_message_at,
+           profile.nickname AS peer_nickname,
+           CASE WHEN profile.avatar_file_id IS NOT NULL
+                THEN CONCAT('/api/v1/users/', profile.user_id, '/avatar') END AS peer_avatar_url,
+           c.last_message_id, c.last_message_at,
            m.content AS last_message_preview,
            (SELECT COUNT(*) FROM messages unseen WHERE <include refid="unreadByParticipant"/>) AS unread_count,
            p.last_read_message_id, p.last_read_at, c.created_at

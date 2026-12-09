@@ -28,7 +28,8 @@ class UserMapperAccountUpdateTest {
                     CREATE TABLE users (
                       id BIGINT PRIMARY KEY, password_hash VARCHAR(100),
                       email VARCHAR(100),
-                      role VARCHAR(20), enabled INT, created_at TIMESTAMP, updated_at TIMESTAMP)
+                      role VARCHAR(20), enabled INT, disabled_until TIMESTAMP, disabled_reason VARCHAR(200),
+                      created_at TIMESTAMP, updated_at TIMESTAMP)
                     """);
             MybatisConfiguration configuration = new MybatisConfiguration(
                     new Environment("test", new JdbcTransactionFactory(), dataSource));

@@ -53,6 +53,14 @@ public class ConversationController {
                 principal.getUserId(), query.getPage(), query.getSize()));
     }
 
+    @GetMapping("/{conversationId}")
+    @Operation(summary = "读取本人会话详情")
+    public ApiResponse<ConversationView> getConversation(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive long conversationId) {
+        return ApiResponse.success(conversationService.getConversation(principal.getUserId(), conversationId));
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "创建或打开私聊")

@@ -2,17 +2,24 @@ package com.campusbridge.core.account.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.core.account.dto.view.AdminUserView;
+import com.campusbridge.core.account.dto.view.UserSearchView;
 import com.campusbridge.core.account.entity.User;
 import java.time.LocalDateTime;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface UserMapper extends BaseMapper<User> {
     default User selectSessionIdentity(Long id) {
-        return selectOne(Wrappers.<User>lambdaQuery().select(User::getId, User::getRole, User::getEnabled)
-                .eq(User::getId, id));
+        return selectOne(Wrappers.<User>lambdaQuery()
+                .select(User::getId, User::getRole, User::getEnabled, User::getDisabledUntil).eq(User::getId, id));
     }
+
+    @Select("SELECT enabled FROM users WHERE id = #{userId} /*!80000 FOR SHARE */")
+    Integer enabledForShare(long userId);
 
     @Select("SELECT * FROM users WHERE id = #{userId} FOR UPDATE")
     User selectByIdForUpdate(Long userId);
@@ -34,8 +41,32 @@ public interface UserMapper extends BaseMapper<User> {
                 .set(User::getEmail, email).set(User::getUpdatedAt, updatedAt));
     }
 
-    default int disable(long id) {
-        return update(Wrappers.<User>lambdaUpdate().eq(User::getId, id).eq(User::getEnabled, 1)
-                .set(User::getEnabled, 0));
-    }
+    @Update("""
+            UPDATE users
+            SET enabled = 0, disabled_until = TIMESTAMPADD(DAY, #{days}, NOW()), disabled_reason = #{reason}
+            WHERE id = #{id} AND role <> 'ADMIN'
+            """)
+    int disable(long id, Integer days, String reason);
+
+    @Update("""
+            UPDATE users SET enabled = 1, disabled_until = NULL, disabled_reason = NULL
+            WHERE id = #{id} AND enabled = 0
+            """)
+    int enable(long id);
+
+    @Update("""
+            UPDATE users SET enabled = 1, disabled_until = NULL, disabled_reason = NULL
+            WHERE id = #{id} AND enabled = 0 AND disabled_until <= NOW()
+            """)
+    int restoreExpired(long id);
+
+    @Update("""
+            UPDATE users SET enabled = 1, disabled_until = NULL, disabled_reason = NULL
+            WHERE enabled = 0 AND disabled_until <= NOW()
+            """)
+    int restoreExpiredAccounts();
+
+    Page<AdminUserView.Row> adminList(Page<AdminUserView.Row> page, String keyword, Boolean enabled, Boolean verified);
+
+    Page<UserSearchView> search(Page<UserSearchView> page, String keyword);
 }

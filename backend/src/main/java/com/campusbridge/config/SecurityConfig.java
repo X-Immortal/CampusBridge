@@ -84,6 +84,7 @@ public class SecurityConfig {
                                 "/api/v1/users/{id:[0-9]+}/profile", "/api/v1/users/{id:[0-9]+}/avatar",
                                 "/api/v1/users/{id:[0-9]+}/posts",
                                 "/api/v1/users/{id:[0-9]+}/tasks", "/api/v1/users/{id:[0-9]+}/review-summary",
+                                "/api/v1/users/{id:[0-9]+}/following", "/api/v1/users/{id:[0-9]+}/followers",
                                 "/api/v1/users/{id:[0-9]+}/reviews").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form.disable())

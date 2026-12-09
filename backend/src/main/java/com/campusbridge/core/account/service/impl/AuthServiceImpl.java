@@ -37,6 +37,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -53,6 +54,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtTokenIssuer tokens;
     private final ContentChecker checker;
     private final ApplicationEventPublisher events;
+    private final TransactionTemplate transactions;
 
     @Override
     public void sendCode(CodePurpose purpose, long actorId, String email, String ip) {
@@ -108,6 +110,9 @@ public class AuthServiceImpl implements AuthService {
         User user = users.byEmail(email);
         String key = user == null ? AccountDigest.sha256(email) : user.getId().toString();
         throttle.checkAccount(key);
+        if (user != null && user.getDisabledUntil() != null) {
+            users.restoreExpired(user.getId());
+        }
         try {
             var credentials = UsernamePasswordAuthenticationToken.unauthenticated(email, password);
             var login = authentication.authenticate(credentials);
@@ -121,10 +126,14 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
         throttle.succeeded(key);
-        User current = users.selectById(user.getId());
-        // A password change may have revoked existing sessions while BCrypt was running.
+        return transactions.execute(status -> openSession(user, previousCookie));
+    }
+
+    private Session openSession(User authenticated, String previousCookie) {
+        // Recheck the account after BCrypt and serialize session creation with account updates.
+        User current = users.selectByIdForUpdate(authenticated.getId());
         requireEnabled(current);
-        if (!Objects.equals(user.getPasswordHash(), current.getPasswordHash())) {
+        if (!Objects.equals(authenticated.getPasswordHash(), current.getPasswordHash())) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
         var credential = sessions.prepare(current.getId());
@@ -137,6 +146,10 @@ public class AuthServiceImpl implements AuthService {
     public Session refresh(String rawCookie) {
         var previous = sessions.validate(rawCookie);
         User user = users.selectSessionIdentity(previous.userId());
+        if (user != null && user.getDisabledUntil() != null) {
+            users.restoreExpired(previous.userId());
+            user = users.selectSessionIdentity(previous.userId());
+        }
         if (!enabled(user)) {
             sessions.logout(rawCookie);
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);

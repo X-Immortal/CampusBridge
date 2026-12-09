@@ -121,6 +121,14 @@ public class VerificationServiceImpl implements VerificationService {
                 page, size, result.getTotal());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public PagedResult<VerificationDetail> list(VerificationStatus status, String keyword, int page, int size) {
+        var result = campusVerificationMapper.selectHistory(Page.of(page, size), status, keyword);
+        return new PagedResult<>(result.getRecords().stream().map(this::detail).toList(),
+                page, size, result.getTotal());
+    }
+
     private VerificationDetail detail(CampusVerification row) {
         return new VerificationDetail(row.getId(), row.getUserId(), row.getStatus(),
                 cipher.decrypt(row.getRealNameCipher()), cipher.decrypt(row.getStudentNumberCipher()),

@@ -14,6 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 public interface ConversationService {
     PagedResult<ConversationView> listConversations(Long userId, int page, int size);
+    ConversationView getConversation(long userId, long id);
     ConversationView createConversation(Long userId, CreateConversationRequest request);
     MessagePage listMessages(Long userId, long id, Long beforeId, Long afterId, int size);
     MessageView sendMessage(Long userId, Long id, SendMessageRequest request);

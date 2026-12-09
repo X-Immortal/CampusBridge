@@ -16,6 +16,9 @@ import com.campusbridge.core.credit.mapper.UserCreditMapper;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
@@ -59,6 +62,16 @@ public class CreditLedgerImpl implements CreditLedger {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND, "信用档案不存在");
         }
         return new CreditProfile(result.getScore(), result.getLevel());
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Map<Long, CreditProfile> profiles(Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        return credits.findByUsers(userIds).stream().collect(Collectors.toMap(UserCredit::getUserId,
+                row -> new CreditProfile(row.getScore(), row.getLevel())));
     }
 
     @Override

@@ -92,8 +92,7 @@ public class GovernanceAdminController {
     public ApiResponse<ModerationDecisionView> punish(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal admin,
             @PathVariable @Positive long id, @Valid @RequestBody PunishReportRequest request) {
-        return ApiResponse.success(ModerationDecisionView.from(reports.punish(id, admin.getUserId(),
-                request.severity(), request.decisionNote(), request.disableAccount())));
+        return ApiResponse.success(ModerationDecisionView.from(reports.punish(id, admin.getUserId(), request)));
     }
 
     @GetMapping("/moderation-decisions/{id}")

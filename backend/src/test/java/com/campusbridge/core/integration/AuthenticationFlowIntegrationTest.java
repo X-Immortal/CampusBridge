@@ -4,6 +4,9 @@ import com.campusbridge.core.account.channel.CodePurpose;
 import com.campusbridge.core.account.dto.request.CreateVerificationRequest;
 import com.campusbridge.core.account.dto.request.RegisterRequest;
 import com.campusbridge.core.account.service.AuthService;
+import com.campusbridge.core.account.service.UserFollowService;
+import com.campusbridge.core.account.service.UserProfileService;
+import com.campusbridge.core.account.task.AccountDisableExpiryTask;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.account.service.VerificationService;
@@ -70,6 +73,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -97,6 +101,9 @@ class AuthenticationFlowIntegrationTest {
     @MockitoSpyBean private PasswordEncoder passwords;
     @Autowired private LoginThrottle throttle;
     @Autowired private AccountAdminService accounts;
+    @Autowired private UserFollowService follows;
+    @Autowired private UserProfileService profiles;
+    @Autowired private AccountDisableExpiryTask expiry;
     @MockitoBean private EmailSender sender;
 
     @DynamicPropertySource
@@ -164,7 +171,7 @@ class AuthenticationFlowIntegrationTest {
         mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access))
                 .andExpect(status().isOk());
         var device = auth.login(email, "passwordTest1");
-        accounts.disable(owner);
+        accounts.disable(owner, null, null);
         assertThat(sessions.active(owner, device.credential().sid())).isFalse();
         mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + device.view().accessToken()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(owner));
@@ -238,7 +245,7 @@ class AuthenticationFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("VERIFICATION_REQUIRED"));
         String access = auth.refresh(login.credential().cookie()).view().accessToken();
-        accounts.disable(owner);
+        assertThatThrownBy(() -> accounts.disable(owner, null, null)).isInstanceOf(BusinessException.class);
         mvc.perform(post("/api/v1/task-drafts").header("Authorization", "Bearer " + access)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isCreated());
@@ -391,7 +398,7 @@ class AuthenticationFlowIntegrationTest {
             if (resetPassword) {
                 auth.resetPassword(email, code, "replacement9");
             } else {
-                accounts.disable(owner);
+                accounts.disable(owner, null, null);
             }
             continueLogin.countDown();
             assertThatThrownBy(() -> login.get(8, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
@@ -400,6 +407,41 @@ class AuthenticationFlowIntegrationTest {
             assertThat(sessions.validate(previous.cookie()).sid()).isEqualTo(previous.sid());
         } finally {
             continueLogin.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void disablingAnAccountRevokesALoginThatWasAlreadyIssuingItsSession() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long user = register(email);
+        var issuingToken = new CountDownLatch(1);
+        var finishIssuance = new CountDownLatch(1);
+        doAnswer(call -> {
+            issuingToken.countDown();
+            if (!finishIssuance.await(8, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting to issue the session");
+            }
+            return call.callRealMethod();
+        }).when(tokens).issueAccessToken(eq(user), eq(UserRole.USER), eq(false), anyString());
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var login = pool.submit(() -> auth.login(email, "passwordTest1"));
+            assertThat(issuingToken.await(8, TimeUnit.SECONDS)).isTrue();
+            var disabling = new CountDownLatch(1);
+            var disable = pool.submit(() -> {
+                disabling.countDown();
+                accounts.disable(user, null, null);
+            });
+            assertThat(disabling.await(8, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> disable.get(300, TimeUnit.MILLISECONDS))
+                    .isInstanceOf(java.util.concurrent.TimeoutException.class);
+            finishIssuance.countDown();
+            var credential = login.get(8, TimeUnit.SECONDS).credential();
+            disable.get(8, TimeUnit.SECONDS);
+            assertThat(sessions.active(user, credential.sid())).isFalse();
+        } finally {
+            finishIssuance.countDown();
             pool.shutdownNow();
         }
     }
@@ -433,6 +475,211 @@ class AuthenticationFlowIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM credit_records WHERE user_id IN (?,?) "
                 + "AND event_type='FIRST_VERIFIED'", Integer.class, first, second)).isOne();
         assertThat(verification.getMyLatest(first).studentNumber()).isEqualTo(number);
+    }
+
+
+    @Test
+    void concurrentFollowNotifiesOnceAndMutualFollowDisappearsWhenEitherSideBlocks() throws Exception {
+        String firstEmail = UUID.randomUUID() + "@example.test";
+        long first = register(firstEmail);
+        long second = register(UUID.randomUUID() + "@example.test");
+        String firstSession = authorization(firstEmail);
+        String route = "/api/v1/users/" + second;
+        String avatar = profiles.updateAvatar(second, testImage());
+        mvc.perform(post("/api/v1/users/" + first + "/follow").header("Authorization", firstSession))
+                .andExpect(status().isBadRequest());
+
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var start = new CountDownLatch(1);
+            Callable<Void> follow = () -> {
+                assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
+                follows.follow(first, second);
+                return null;
+            };
+            var one = workers.submit(follow);
+            var two = workers.submit(follow);
+            start.countDown();
+            one.get(5, TimeUnit.SECONDS);
+            two.get(5, TimeUnit.SECONDS);
+        } finally {
+            workers.shutdownNow();
+        }
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM notifications WHERE receiver_id = ? AND type = 'USER_FOLLOWED'
+                    AND related_type = 'USER' AND related_id = ?
+                """, Integer.class, second, first)).isOne());
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM user_follows WHERE follower_id = ? AND followee_id = ?
+                """, Integer.class, first, second)).isOne();
+        mvc.perform(get(route + "/followers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].userId").value(first))
+                .andExpect(jsonPath("$.data.items[0].mutualFollow").value(false));
+        mvc.perform(get(route + "/profile"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.followerCount").value(1))
+                .andExpect(jsonPath("$.data.followedByCurrentUser").value(false));
+
+        follows.follow(second, first);
+        mvc.perform(get(route + "/following"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].nickname").value("测试同学"))
+                .andExpect(jsonPath("$.data.items[0].mutualFollow").value(true))
+                .andExpect(jsonPath("$.data.items[0].followedAt").exists());
+        mvc.perform(get(route + "/profile").header("Authorization", firstSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.followingCount").value(1))
+                .andExpect(jsonPath("$.data.followedByCurrentUser").value(true))
+                .andExpect(jsonPath("$.data.mutualFollow").value(true));
+        mvc.perform(get("/api/v1/users/" + first + "/profile").header("Authorization", firstSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.followedByCurrentUser").value(false))
+                .andExpect(jsonPath("$.data.mutualFollow").value(false));
+
+        mvc.perform(post("/api/v1/blocks/" + second).header("Authorization", firstSession)).andExpect(status().isOk());
+        assertThat(follows.following(first, 1, 20).items()).isEmpty();
+        assertThat(follows.followers(first, 1, 20).items()).isEmpty();
+        mvc.perform(get("/api/v1/blocks").header("Authorization", firstSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].blockedNickname").value("测试同学"))
+                .andExpect(jsonPath("$.data[0].blockedAvatarUrl").value(avatar));
+        mvc.perform(delete(route + "/follow").header("Authorization", firstSession)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/users/9223372036854775807/followers")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminAccountFiltersAndTimedDisableRestoreStateWithoutRestoringRevokedSessions() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long owner = register(email);
+        String adminEmail = UUID.randomUUID() + "@example.test";
+        long admin = register(adminEmail);
+        jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin);
+        String adminSession = authorization(adminEmail);
+        var ownerSession = auth.login(email, "passwordTest1");
+        var otherDevice = auth.login(email, "passwordTest1");
+        String actor = "Bearer " + ownerSession.view().accessToken();
+        String endpoint = "/api/v1/admin/users/" + owner;
+        mvc.perform(get("/api/v1/admin/users").header("Authorization", actor)).andExpect(status().isForbidden());
+        mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"days\":0}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/admin/users/" + admin + "/disable").header("Authorization", adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"days\":2,\"reason\":\"测试封禁\"}"))
+                .andExpect(status().isOk());
+        assertThat(sessions.active(owner, ownerSession.credential().sid())).isFalse();
+        assertThat(sessions.active(owner, otherDevice.credential().sid())).isFalse();
+        assertThatThrownBy(() -> auth.login(email, "passwordTest1")).isInstanceOf(BusinessException.class);
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                assertThat(notices(owner, "ACCOUNT_DISABLED")).isOne());
+        mvc.perform(get("/api/v1/admin/users").param("keyword", email).param("enabled", "false")
+                        .param("verified", "false").header("Authorization", adminSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].email").value(email))
+                .andExpect(jsonPath("$.data.items[0].creditScore").value(70))
+                .andExpect(jsonPath("$.data.items[0].disabledUntil").exists())
+                .andExpect(jsonPath("$.data.items[0].disabledReason").value("测试封禁"));
+
+        mvc.perform(get("/api/v1/users/search")).andExpect(status().isUnauthorized());
+        jdbc.update("UPDATE user_profiles SET nickname = '定时封禁测试同学' WHERE user_id = ?", owner);
+        mvc.perform(get("/api/v1/users/search").param("keyword", "定时封禁测试").header("Authorization", adminSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        expire(owner);
+        assertThat(auth.login(email, "passwordTest1")).isNotNull();
+        assertEnabledAndSanctionCleared(owner);
+        assertThatThrownBy(() -> auth.refresh(ownerSession.credential().cookie()))
+                .isInstanceOf(BusinessException.class);
+        mvc.perform(get("/api/v1/users/search").param("keyword", "定时封禁测试").header("Authorization", adminSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].userId").value(owner))
+                .andExpect(jsonPath("$.data.items[0].email").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.items[0].studentNumber").doesNotHaveJsonPath());
+
+        var existing = sessions.open(owner);
+        expire(owner);
+        assertThat(auth.refresh(existing.cookie())).isNotNull();
+        assertEnabledAndSanctionCleared(owner);
+        expire(owner);
+        mvc.perform(get("/api/v1/admin/users").param("keyword", email).param("enabled", "true")
+                        .header("Authorization", adminSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        assertEnabledAndSanctionCleared(owner);
+        expire(owner);
+        expiry.restoreExpiredAccounts();
+        assertEnabledAndSanctionCleared(owner);
+        assertThat(notices(owner, "ACCOUNT_ENABLED")).isZero();
+
+        mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk());
+        expiry.restoreExpiredAccounts();
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id = ?", Integer.class, owner)).isZero();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post(endpoint + "/enable").header("Authorization", adminSession)).andExpect(status().isOk());
+        }
+        assertEnabledAndSanctionCleared(owner);
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                assertThat(notices(owner, "ACCOUNT_ENABLED")).isOne());
+    }
+
+    @Test
+    void verificationHistoryFiltersByStateSchoolDepartmentAndNickname() throws Exception {
+        String adminEmail = UUID.randomUUID() + "@example.test";
+        long admin = register(adminEmail);
+        jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin);
+        String adminSession = authorization(adminEmail);
+        long student = register(UUID.randomUUID() + "@example.test");
+        String keyword = "审核" + UUID.randomUUID().toString().substring(0, 8);
+        jdbc.update("UPDATE user_profiles SET nickname = ? WHERE user_id = ?", keyword, student);
+        String studentNumber = Long.toString(System.currentTimeMillis());
+        long review = verification.submitImage(student, new CreateVerificationRequest(
+                "测试同学", studentNumber, keyword + "大学", keyword + "学院"), testImage()).id();
+        verification.review(admin, review, false, "证明材料不清晰");
+        String route = "/api/v1/admin/verifications";
+        for (String match : List.of(keyword, keyword + "大学", keyword + "学院")) {
+            mvc.perform(get(route).param("keyword", match).param("status", "REJECTED")
+                            .header("Authorization", adminSession))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.items[0].id").value(review))
+                    .andExpect(jsonPath("$.data.items[0].reviewerId").value(admin))
+                    .andExpect(jsonPath("$.data.items[0].reviewedAt").exists())
+                    .andExpect(jsonPath("$.data.items[0].rejectReason").value("证明材料不清晰"));
+        }
+        mvc.perform(get(route).param("keyword", keyword).param("status", "PENDING")
+                        .header("Authorization", adminSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    private String authorization(String email) {
+        return "Bearer " + auth.login(email, "passwordTest1").view().accessToken();
+    }
+
+    private int notices(long userId, String type) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE receiver_id = ? AND type = ?",
+                Integer.class, userId, type);
+    }
+
+    private void expire(long userId) {
+        jdbc.update("""
+                UPDATE users SET enabled = 0, disabled_until = NOW() - INTERVAL 1 SECOND, disabled_reason = '到期测试'
+                WHERE id = ?
+                """, userId);
+    }
+
+    private void assertEnabledAndSanctionCleared(long userId) {
+        assertThat(jdbc.queryForObject("""
+                SELECT enabled = 1 AND disabled_until IS NULL AND disabled_reason IS NULL
+                FROM users WHERE id = ?
+                """, Boolean.class, userId)).isTrue();
+    }
+
+    private MockMultipartFile testImage() {
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
+        return new MockMultipartFile("file", "avatar.png", "image/png", png);
     }
 
     private boolean approve(long admin, long row) {

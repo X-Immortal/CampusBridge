@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PageQuery;
 import com.campusbridge.core.common.PagedResult;
+import com.campusbridge.core.account.dto.query.VerificationQuery;
 import com.campusbridge.core.account.dto.request.ReasonRequest;
 import com.campusbridge.core.account.dto.view.VerificationReviewView;
 import com.campusbridge.core.account.dto.view.VerificationDetail;
@@ -31,6 +32,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AdminVerificationController {
     private final VerificationService verificationService;
+
+    @GetMapping("/verifications")
+    @Operation(summary = "分页查询实名审核记录")
+    public ApiResponse<PagedResult<VerificationDetail>> list(@Valid @ModelAttribute VerificationQuery query) {
+        return ApiResponse.success(verificationService.list(
+                query.getStatus(), query.getKeyword(), query.getPage(), query.getSize()));
+    }
 
     @GetMapping("/verifications/pending")
     @Operation(summary = "分页查询待审核实名认证")

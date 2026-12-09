@@ -1,5 +1,6 @@
 package com.campusbridge.core.chat.service.impl;
 
+import com.campusbridge.core.account.service.UserFollowService;
 import com.campusbridge.core.chat.dto.view.BlockStatusView;
 import com.campusbridge.core.chat.dto.view.UserBlockView;
 import com.campusbridge.core.chat.entity.UserBlock;
@@ -18,20 +19,21 @@ import java.util.List;
 public class BlockServiceImpl implements BlockService {
     private final UserBlockMapper userBlockMapper;
     private final ChatAccess access;
+    private final UserFollowService follows;
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BlockStatusView blockUser(Long currentUserId, Long blockedUserId) {
         access.lockPair(currentUserId, blockedUserId);
-        if (userBlockMapper.exists(currentUserId, blockedUserId)) {
-            return new BlockStatusView(true);
+        if (!userBlockMapper.exists(currentUserId, blockedUserId)) {
+            UserBlock block = new UserBlock();
+            block.setBlockerId(currentUserId);
+            block.setBlockedId(blockedUserId);
+            if (userBlockMapper.insert(block) != 1) {
+                throw new IllegalStateException("拉黑记录写入失败");
+            }
         }
-        UserBlock block = new UserBlock();
-        block.setBlockerId(currentUserId);
-        block.setBlockedId(blockedUserId);
-        if (userBlockMapper.insert(block) != 1) {
-            throw new IllegalStateException("拉黑记录写入失败");
-        }
+        follows.unfollowBoth(currentUserId, blockedUserId);
         return new BlockStatusView(true);
     }
 
@@ -44,7 +46,7 @@ public class BlockServiceImpl implements BlockService {
 
     @Override
     public List<UserBlockView> getBlockedUsers(Long currentUserId) {
-        return userBlockMapper.selectBlockedIds(currentUserId).stream().map(UserBlockView::from).toList();
+        return userBlockMapper.selectBlockedUsers(currentUserId);
     }
 
     @Override

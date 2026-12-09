@@ -11,6 +11,7 @@ import com.campusbridge.core.common.spi.ContentTarget;
 import com.campusbridge.core.common.spi.ReportTarget;
 import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.file.service.FileService;
+import com.campusbridge.core.governance.dto.request.PunishReportRequest;
 import com.campusbridge.core.governance.dto.request.CreateReport;
 import com.campusbridge.core.governance.enums.ReportState;
 import com.campusbridge.core.governance.enums.Severity;
@@ -115,8 +116,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         assertThat(reports.get(first).getEvidenceSnapshot()).containsEntry("nickname", "Owner");
         assertThat(reports.groups(ReportState.PENDING, ReportTarget.USER, 1, 100).items())
                 .anyMatch(group -> group.targetId() == owner && group.reportCount() == 2);
-        race(() -> reports.punish(first, admin, Severity.MODERATE, "确认违规", false),
-                () -> reports.punish(second, admin, Severity.MODERATE, "确认违规", false));
+        race(() -> reports.punish(first, admin, new PunishReportRequest(Severity.MODERATE, "确认违规", false, null)),
+                () -> reports.punish(second, admin, new PunishReportRequest(Severity.MODERATE, "确认违规", false, null)));
         long decision = reports.get(first).getModerationDecisionId();
         assertThat(reports.get(second).getModerationDecisionId()).isEqualTo(decision);
         assertThat(db.queryForObject("SELECT score FROM user_credits WHERE user_id=?", Integer.class, owner))
@@ -280,7 +281,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .andExpect(status().isNotFound());
 
         String reason = "审核发现违规。".repeat(60);
-        var decision = reports.punish(report, admin, Severity.MINOR, reason, false);
+        var decision = reports.punish(report, admin, new PunishReportRequest(Severity.MINOR, reason, false, null));
         assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
         assertThat(db.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
                 .isEqualTo("CANCELLED");
@@ -320,11 +321,17 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         db.update("UPDATE user_credits SET score=6,level='POOR' WHERE user_id=?", owner);
         var body = new CreateReport(ReportTarget.USER, owner, "严重违规", "核对账号资料");
         long id = reports.submit(reporter, body).id();
-        var result = reports.punish(id, admin, Severity.SEVERE, "核实账号违规", true);
+        var result = reports.punish(id, admin, new PunishReportRequest(Severity.SEVERE, "核实账号违规", true, 3));
         assertThat(result.getCreditDeducted()).isEqualTo(6);
         assertThat(reports.decision(result.getId()).getCreditDeducted()).isEqualTo(6);
         assertThat(db.queryForObject("SELECT score FROM user_credits WHERE user_id=?", Integer.class, owner)).isZero();
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
+        assertThat(db.queryForObject("""
+                SELECT DATEDIFF(disabled_until, NOW()) FROM users WHERE id = ?
+                """, Integer.class, owner)).isEqualTo(3);
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM notifications WHERE receiver_id = ? AND type = 'ACCOUNT_DISABLED'
+                """, Integer.class, owner)).isOne());
     }
 
     @Test
@@ -332,7 +339,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         var body = new CreateReport(ReportTarget.USER, owner, "违规", "请核实资料");
         long id = reports.submit(reporter, body).id();
         db.update("DELETE FROM user_credits WHERE user_id=?", owner);
-        assertThatThrownBy(() -> reports.punish(id, admin, Severity.SEVERE, "核实账号违规", true))
+        var request = new PunishReportRequest(Severity.SEVERE, "核实账号违规", true, null);
+        assertThatThrownBy(() -> reports.punish(id, admin, request))
                 .isInstanceOf(BusinessException.class);
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.PENDING);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM moderation_decisions WHERE target_type='USER'"

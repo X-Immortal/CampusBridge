@@ -101,6 +101,21 @@ class ChatMySqlTest {
     }
 
     @Test
+    void readingConversationDetailsPreservesTheReadWatermark() {
+        long id = open(a, b);
+        send(a, id, "incoming");
+        var detail = chat.getConversation(b, id);
+        assertThat(detail.peerUserId()).isEqualTo(a);
+        assertThat(detail.peerAvatarUrl()).isNull();
+        assertThat(detail.lastReadMessageId()).isZero();
+        assertThat(detail.unreadCount()).isOne();
+        assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
+        assertThatThrownBy(() -> chat.getConversation(outsider, id))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONVERSATION_NOT_FOUND));
+    }
+
+    @Test
     void readAllAdvancesConversationsWithUnreadMessages() {
         long id = open(a, b);
         send(a, id, "only outgoing");

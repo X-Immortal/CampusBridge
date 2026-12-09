@@ -28,6 +28,8 @@ public interface CampusVerificationMapper extends BaseMapper<CampusVerification>
                 .orderByDesc(CampusVerification::getCreatedAt, CampusVerification::getId));
     }
 
+    Page<CampusVerification> selectHistory(Page<CampusVerification> page, VerificationStatus status, String keyword);
+
     default int updatePending(CampusVerification entity) {
         return update(entity, Wrappers.<CampusVerification>lambdaUpdate()
                 .eq(CampusVerification::getId, entity.getId())

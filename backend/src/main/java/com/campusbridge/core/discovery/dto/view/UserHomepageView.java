@@ -17,5 +17,9 @@ public record UserHomepageView(
         int creditScore,
         List<String> interestTags,
         List<String> skillTags,
-        ReviewSummary reviewSummary) {
+        ReviewSummary reviewSummary,
+        long followingCount,
+        long followerCount,
+        boolean followedByCurrentUser,
+        boolean mutualFollow) {
 }

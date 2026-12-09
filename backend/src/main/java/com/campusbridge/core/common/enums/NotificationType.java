@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "站内通知的业务类型")
 public enum NotificationType {
+    ACCOUNT_DISABLED,
+    ACCOUNT_ENABLED,
     APPLICATION_ACCEPTED,
     APPLICATION_CREATED,
     APPLICATION_REJECTED,
@@ -24,6 +26,7 @@ public enum NotificationType {
     REPLY_PINNED,
     REPORT_RESOLVED,
     REVIEW_RECEIVED,
+    USER_FOLLOWED,
     VERIFICATION_REVIEWED,
     WELCOME
 }

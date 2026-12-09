@@ -4,20 +4,19 @@ import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.common.spi.ReportTarget;
 import com.campusbridge.core.file.dto.view.FileContent;
 import com.campusbridge.core.governance.dto.request.CreateReport;
+import com.campusbridge.core.governance.dto.request.PunishReportRequest;
 import com.campusbridge.core.governance.dto.view.MyReport;
 import com.campusbridge.core.governance.dto.view.ReportGroup;
 import com.campusbridge.core.governance.entity.ContentReport;
 import com.campusbridge.core.governance.entity.ModerationDecision;
 import com.campusbridge.core.governance.enums.ReportState;
-import com.campusbridge.core.governance.enums.Severity;
 
 public interface ReportDecisionService {
     MyReport submit(long userId, CreateReport body);
 
     ModerationDecision dismiss(long reportId, long admin, String decisionNote);
 
-    ModerationDecision punish(long reportId, long admin, Severity severity, String decisionNote,
-                              boolean disableAccount);
+    ModerationDecision punish(long reportId, long admin, PunishReportRequest request);
 
     ContentReport get(long id);
 

@@ -51,6 +51,16 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public ConversationView getConversation(long userId, long id) {
+        ConversationView view = conversations.view(id, userId);
+        if (view == null) {
+            throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
+        }
+        return view;
+    }
+
+    @Override
     public ConversationView createConversation(Long userId, CreateConversationRequest request) {
         long peer = request.peerUserId();
         var conversation = access.lockPair(userId, peer);

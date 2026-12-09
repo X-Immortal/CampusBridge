@@ -2,6 +2,7 @@ package com.campusbridge.core.chat.ws;
 
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.JwtTokenIssuer;
+import com.campusbridge.core.account.service.AccountAdminService;
 import com.campusbridge.core.account.service.RefreshSessions;
 import com.campusbridge.core.chat.service.ChatTicketService;
 import com.campusbridge.core.chat.dto.request.CreateConversationRequest;
@@ -10,7 +11,7 @@ import com.campusbridge.core.chat.service.ConversationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.io.InputStream;
-import java.time.Duration;
+import java.io.UncheckedIOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -56,6 +57,7 @@ class ChatSocketIntegrationTest {
     @Autowired private TransactionTemplate transactions;
     @Autowired private ObjectMapper json;
     @Autowired private RefreshSessions sessions;
+    @Autowired private AccountAdminService accounts;
     @Autowired private ChatSocket socketHandler;
     @Autowired private StringRedisTemplate redis;
     @Autowired @Qualifier("chatDeliveries") private ThreadPoolTaskExecutor chatDeliveries;
@@ -159,6 +161,38 @@ class ChatSocketIntegrationTest {
             aliceSocket.abort();
             bobSocket.abort();
             sessions.logout(deviceB.cookie());
+        }
+    }
+
+    @Test
+    void disablingAnAccountClosesReminderStreamAndChatSocketAcrossDevices() throws Exception {
+        long user = user();
+        var chatSession = sessions.open(user);
+        var streamSession = sessions.open(user);
+        var frames = new Frames();
+        var socket = connect(user, chatSession.sid(), frames);
+        try {
+            String bearer = tokens.issueAccessToken(user, UserRole.USER, false, streamSession.sid());
+            var stream = http.sendAsync(request("/api/v1/notifications/stream")
+                            .header("Authorization", "Bearer " + bearer).GET().build(),
+                    HttpResponse.BodyHandlers.ofInputStream()).get(5, TimeUnit.SECONDS);
+            assertThat(stream.statusCode()).isEqualTo(200);
+            try (InputStream body = stream.body()) {
+                var remaining = CompletableFuture.supplyAsync(() -> {
+                    try {
+                        return new String(body.readAllBytes(), StandardCharsets.UTF_8);
+                    } catch (java.io.IOException ex) {
+                        throw new UncheckedIOException(ex);
+                    }
+                });
+                accounts.disable(user, 1, "测试断开");
+                assertThat(sessions.active(user, chatSession.sid())).isFalse();
+                assertThat(sessions.active(user, streamSession.sid())).isFalse();
+                assertThat(frames.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
+                assertThat(remaining.get(5, TimeUnit.SECONDS)).contains("connected");
+            }
+        } finally {
+            socket.abort();
         }
     }
 

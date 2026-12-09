@@ -1,5 +1,6 @@
 package com.campusbridge.core.discovery.controller;
 
+import com.campusbridge.core.account.security.UserPrincipal;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PageQuery;
 import com.campusbridge.core.common.PagedResult;
@@ -9,10 +10,12 @@ import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.discovery.service.UserDiscoveryService;
 import com.campusbridge.core.task.dto.view.PublicTaskSummary;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,8 +34,10 @@ public class UserDiscoveryController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public ApiResponse<UserHomepageView> getUserHomepage(@PathVariable @Positive Long userId) {
-        return ApiResponse.success(users.getUserHomepage(userId));
+    public ApiResponse<UserHomepageView> getUserHomepage(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal viewer,
+            @PathVariable @Positive Long userId) {
+        return ApiResponse.success(users.getUserHomepage(userId, viewer == null ? null : viewer.getUserId()));
     }
 
     @GetMapping("/{userId}/posts")
