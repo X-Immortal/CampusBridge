@@ -23,6 +23,7 @@ import com.campusbridge.core.task.entity.CompletionProof;
 import com.campusbridge.core.task.entity.Task;
 import com.campusbridge.core.task.entity.TaskFulfillment;
 import com.campusbridge.core.task.enums.FulfillmentRole;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.mapper.CompletionProofFileMapper;
 import com.campusbridge.core.task.mapper.CompletionProofFileMapper.ProofFile;
 import com.campusbridge.core.task.mapper.CompletionProofMapper;
@@ -50,8 +51,9 @@ public class TaskFulfillmentReadServiceImpl implements TaskFulfillmentReadServic
     private final FileService files;
 
     @Override
-    public PagedResult<MyFulfillmentView> mine(long viewer, FulfillmentRole role, PageQuery query) {
-        var page = fulfillments.selectMine(new Page<>(query.getPage(), query.getSize()), viewer, role);
+    public PagedResult<MyFulfillmentView> mine(long viewer, FulfillmentRole role, FulfillmentStatus status,
+                                               PageQuery query) {
+        var page = fulfillments.selectMine(new Page<>(query.getPage(), query.getSize()), viewer, role, status);
         var taskIds = page.getRecords().stream().map(TaskFulfillment::getTaskId).distinct().toList();
         if (taskIds.isEmpty()) {
             return new PagedResult<>(List.of(), query.getPage(), query.getSize(), page.getTotal());

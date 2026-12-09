@@ -113,12 +113,20 @@
     <include refid="queryOrder"/>
   </select>
 
+  <sql id="providerWorkspace">
+    t.status IN ('OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED')
+    AND EXISTS (SELECT 1 FROM task_fulfillments past WHERE past.task_id = t.id AND past.provider_id = #{viewer})
+  </sql>
+
   <select id="selectWorkspace" resultType="com.campusbridge.core.task.dto.view.TaskView">
     SELECT <include refid="listColumns"/>, NULL AS route_hint, t.status, t.created_at, t.updated_at
     <include refid="detailFrom"/>
-    WHERE (t.requester_id = #{viewer}
-      OR (t.status IN ('OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED') AND EXISTS
-        (SELECT 1 FROM task_fulfillments past WHERE past.task_id = t.id AND past.provider_id = #{viewer})))
+    WHERE
+    <choose>
+      <when test="query.role != null and query.role.name() == 'REQUESTER'">t.requester_id = #{viewer}</when>
+      <when test="query.role != null and query.role.name() == 'PROVIDER'"><include refid="providerWorkspace"/></when>
+      <otherwise>(t.requester_id = #{viewer} OR (<include refid="providerWorkspace"/>))</otherwise>
+    </choose>
     <if test="query.status != null">AND t.status = #{query.status}</if>
     <include refid="queryFilters"/>
     <include refid="queryOrder"/>

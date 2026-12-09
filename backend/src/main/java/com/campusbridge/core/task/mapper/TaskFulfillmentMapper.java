@@ -18,13 +18,8 @@ public interface TaskFulfillmentMapper extends BaseMapper<TaskFulfillment> {
 
     TaskFulfillment selectReadable(long fulfillmentId, long viewer, boolean admin);
 
-    default Page<TaskFulfillment> selectMine(Page<TaskFulfillment> page, long viewer, FulfillmentRole role) {
-        return selectPage(page, Wrappers.<TaskFulfillment>lambdaQuery()
-                .and(query -> query.eq(role != FulfillmentRole.PROVIDER, TaskFulfillment::getRequesterId, viewer)
-                        .or(role == null)
-                        .eq(role != FulfillmentRole.REQUESTER, TaskFulfillment::getProviderId, viewer))
-                .orderByDesc(TaskFulfillment::getAcceptedAt, TaskFulfillment::getId));
-    }
+    Page<TaskFulfillment> selectMine(Page<TaskFulfillment> page, long viewer, FulfillmentRole role,
+                                     FulfillmentStatus status);
 
     FulfillmentParticipants participants(long taskId, Long fulfillmentId);
 

@@ -8,10 +8,11 @@ import com.campusbridge.core.task.dto.view.FulfillmentRecordView;
 import com.campusbridge.core.task.dto.view.FulfillmentView;
 import com.campusbridge.core.task.dto.view.MyFulfillmentView;
 import com.campusbridge.core.task.enums.FulfillmentRole;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
 import java.util.List;
 
 public interface TaskFulfillmentReadService {
-    PagedResult<MyFulfillmentView> mine(long viewer, FulfillmentRole role, PageQuery query);
+    PagedResult<MyFulfillmentView> mine(long viewer, FulfillmentRole role, FulfillmentStatus status, PageQuery query);
 
     List<FulfillmentView> readable(long taskId, long viewer);
 

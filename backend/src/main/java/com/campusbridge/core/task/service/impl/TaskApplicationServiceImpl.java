@@ -43,7 +43,8 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     @VerifiedAccount
     public TaskFulfillment acceptDirect(long user, long id) {
         Task task = recruiting(id, MatchingMode.DIRECT_ACCEPT);
-        return accept(task, user, user, FulfillmentEventType.DIRECT_ACCEPTED);
+        TaskFulfillment fulfillment = accept(task, user, user, FulfillmentEventType.DIRECT_ACCEPTED);
+        return fulfillments.selectReadable(fulfillment.getId(), user, false);
     }
 
     @Override

@@ -8,6 +8,7 @@ import com.campusbridge.core.task.dto.view.FulfillmentDetailView;
 import com.campusbridge.core.task.dto.view.FulfillmentView;
 import com.campusbridge.core.task.dto.view.MyFulfillmentView;
 import com.campusbridge.core.task.enums.FulfillmentRole;
+import com.campusbridge.core.task.enums.FulfillmentStatus;
 import com.campusbridge.core.task.service.TaskFulfillmentReadService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -36,8 +37,9 @@ public class FulfillmentController {
     public ApiResponse<PagedResult<MyFulfillmentView>> listMyFulfillments(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) FulfillmentRole role,
+            @RequestParam(required = false) FulfillmentStatus status,
             @Valid @ModelAttribute PageQuery query) {
-        return ApiResponse.success(fulfillments.mine(principal.getUserId(), role, query));
+        return ApiResponse.success(fulfillments.mine(principal.getUserId(), role, status, query));
     }
 
     @GetMapping("/api/v1/tasks/{taskId}/fulfillments")

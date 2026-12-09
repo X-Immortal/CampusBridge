@@ -18,6 +18,10 @@ public class TaskFulfillment {
     private Long taskId;
     private Long requesterId;
     private Long providerId;
+    @TableField(exist = false)
+    private String requesterName;
+    @TableField(exist = false)
+    private String providerName;
     private FulfillmentStatus status;
     private String withdrawReason;
     private LocalDateTime acceptedAt;
