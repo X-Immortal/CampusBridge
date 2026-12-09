@@ -30,6 +30,7 @@ watch([keyword, tag, () => props.sortBy], () => { void feed.reload() }, { immedi
 function postSummary(item: Schema<'ContentItemView'>) {
   return {
     id: item.sourceId,
+    authorId: item.authorId,
     title: item.title,
     content: item.summary,
     authorName: item.authorName,
@@ -41,6 +42,7 @@ function postSummary(item: Schema<'ContentItemView'>) {
 function taskSummary(item: Schema<'ContentItemView'>): TaskCardItem {
   return {
     id: item.sourceId,
+    requesterId: item.authorId,
     title: item.title,
     description: item.summary,
     category: item.category,

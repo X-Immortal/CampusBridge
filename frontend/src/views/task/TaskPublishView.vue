@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Coins, ShieldCheck } from '@lucide/vue'
+import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
+import { ArrowLeft, Coins, FileWarning, Save, ShieldCheck } from '@lucide/vue'
 import {
   createTask, createTaskDraft, getTaskDetail, getTaskDraft, publishTaskDraft, updateTaskDraft
 } from '@/api/task'
@@ -9,7 +9,7 @@ import { getPointAccount } from '@/api/account'
 import type { Result, Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { draftFields } from '@/composables/task/taskForm'
+import { draftFields, toDraftRequest } from '@/composables/task/taskForm'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskEditor from '@/components/task/TaskEditor.vue'
 
@@ -24,34 +24,101 @@ const draftId = computed(() => Number(route.params.draftId) || undefined)
 const previousTaskId = computed(() => Number(route.params.taskId) || undefined)
 const verified = computed(() => session.identity?.verified)
 
+const savedSnapshot = ref('')
+const leaveDialogOpen = ref(false)
+const pendingTarget = ref<RouteLocationNormalized | null>(null)
+const bypassGuard = ref(false)
+
+function serializeForm() {
+  return JSON.stringify(toDraftRequest(form.value))
+}
+
+function markClean() {
+  savedSnapshot.value = serializeForm()
+}
+
+const isDirty = computed(() => Boolean(verified.value) && savedSnapshot.value !== '' && serializeForm() !== savedSnapshot.value)
+
 async function reload() {
   form.value = draftFields()
+  savedSnapshot.value = ''
   if (!verified.value) return
   void loadPoints(getPointAccount)
   const draft = draftId.value
   const previous = previousTaskId.value
   await load(async () => {
     const source = draft ? await getTaskDraft(draft) : previous ? await getTaskDetail(previous) : undefined
-    if (draftId.value === draft && previousTaskId.value === previous) form.value = draftFields(source, Boolean(previous))
+    if (draftId.value === draft && previousTaskId.value === previous) {
+      form.value = draftFields(source, Boolean(previous))
+      markClean()
+    }
     return form.value
   })
 }
 
-async function save(body: Schema<'SaveTaskDraftRequest'>) {
-  await run(async () => {
+async function persistDraft(body: Schema<'SaveTaskDraftRequest'>, navigateToEdit = true) {
+  let savedId = draftId.value
+  const ok = await run(async () => {
     const draft = draftId.value ? await updateTaskDraft(draftId.value, body) : await createTaskDraft(body)
-    if (!draftId.value && draft.id) {
-      await router.replace({ name: 'task-draft-edit', params: { draftId: draft.id } })
-    }
+    savedId = draft.id ?? savedId
   }, '草稿已保存')
+  if (!ok) return false
+  markClean()
+  if (navigateToEdit && !draftId.value && savedId) {
+    bypassGuard.value = true
+    await router.replace({ name: 'task-draft-edit', params: { draftId: savedId } })
+  }
+  return true
+}
+
+async function save(body: Schema<'SaveTaskDraftRequest'>) {
+  await persistDraft(body, true)
 }
 
 async function publish(body: Schema<'CreateTaskRequest'>) {
   await run(async () => {
     const task = draftId.value ? await publishTaskDraft(draftId.value, body) : await createTask(body)
+    markClean()
+    bypassGuard.value = true
     await router.replace(task.id ? { name: 'task-detail', params: { taskId: task.id } } : { name: 'my-tasks' })
   })
 }
+
+function cancelLeave() {
+  leaveDialogOpen.value = false
+  pendingTarget.value = null
+}
+
+async function discardAndLeave() {
+  const target = pendingTarget.value
+  leaveDialogOpen.value = false
+  pendingTarget.value = null
+  if (!target) return
+  bypassGuard.value = true
+  await router.push(target.fullPath)
+}
+
+async function saveAndLeave() {
+  const target = pendingTarget.value
+  const ok = await persistDraft(toDraftRequest(form.value), false)
+  if (!ok) return
+  leaveDialogOpen.value = false
+  pendingTarget.value = null
+  if (!target) return
+  bypassGuard.value = true
+  await router.push(target.fullPath)
+}
+
+onBeforeRouteLeave((to) => {
+  if (bypassGuard.value) {
+    bypassGuard.value = false
+    return true
+  }
+  if (!isDirty.value) return true
+  pendingTarget.value = to
+  leaveDialogOpen.value = true
+  return false
+})
 
 watch([draftId, previousTaskId, verified], reload, { immediate: true })
 </script>
@@ -84,6 +151,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
         <article class="paper-surface publish-card">
           <header class="publish-card__head">
             <h1 class="section-title">{{ draftId ? '编辑任务草稿' : previousTaskId ? '再来一单' : '发布互助任务' }}</h1>
+            <span v-if="isDirty" class="cb-badge cb-badge--warning">有未保存的更改</span>
           </header>
           <div class="publish-card__body">
             <TaskEditor
@@ -122,6 +190,36 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
         </aside>
       </div>
     </LoadState>
+
+    <el-dialog
+      v-model="leaveDialogOpen"
+      append-to-body
+      title="离开前是否保存草稿？"
+      width="min(92vw, 440px)"
+      :close-on-click-modal="!busy"
+      @close="pendingTarget = null"
+    >
+      <div class="leave-guard">
+        <div class="leave-guard__icon" aria-hidden="true">
+          <FileWarning :size="20" />
+        </div>
+        <div class="leave-guard__copy">
+          <strong>当前页面还有尚未保存的修改</strong>
+          <p class="muted">本页采用手动保存，直接离开会丢失刚才编辑的内容。你可以一键保存为草稿后再继续前往目标页面。</p>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="leave-guard__actions">
+          <el-button :disabled="busy" @click="cancelLeave">继续编辑</el-button>
+          <el-button type="danger" plain :disabled="busy" @click="discardAndLeave">不保存离开</el-button>
+          <el-button type="primary" :loading="busy" @click="saveAndLeave">
+            <Save :size="14" style="margin-right: 5px" aria-hidden="true" />
+            保存草稿并离开
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -153,6 +251,11 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
 }
 
 .publish-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding: 20px clamp(18px, 3vw, 28px) 16px;
   border-bottom: 1px solid var(--color-border-soft);
 }
@@ -213,5 +316,46 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
   font-size: var(--font-size-xs);
   line-height: 1.65;
   color: var(--color-text-secondary);
+}
+
+.leave-guard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.leave-guard__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  flex-shrink: 0;
+}
+
+.leave-guard__copy {
+  display: grid;
+  gap: 6px;
+}
+
+.leave-guard__copy strong {
+  font-size: var(--font-size-base);
+  color: var(--color-text);
+}
+
+.leave-guard__copy p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.leave-guard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 </style>
