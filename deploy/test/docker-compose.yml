@@ -29,8 +29,6 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ../mysql/my.cnf:/etc/mysql/conf.d/campusbridge.cnf:ro
-      - ../mysql/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
-      - ../mysql/reseed_demo_data.sql:/docker-entrypoint-initdb.d/20-demo-data.sql:ro
     healthcheck:
       test:
         - CMD-SHELL
@@ -52,6 +50,7 @@ services:
       MYSQL_USERNAME: campusbridge
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 中填写 MYSQL_PASSWORD}
       SPRING_DATA_REDIS_HOST: redis
+      CAMPUSBRIDGE_DEMO_SEED_SCRIPT: /app/seed/reseed_demo_data.sql
       CAMPUSBRIDGE_SESSION_COOKIE_SECURE: ${CAMPUSBRIDGE_SESSION_COOKIE_SECURE:-false}
       CAMPUSBRIDGE_IDENTITY_SECRET: ${CAMPUSBRIDGE_IDENTITY_SECRET:-campusbridge-demo-identity-key-for-fixtures-only}
       FILE_STORAGE_ROOT: /app/uploads
@@ -67,6 +66,7 @@ services:
     volumes:
       - uploads:/app/uploads
       - ../demo-files:/app/uploads/demo:ro
+      - ../mysql/reseed_demo_data.sql:/app/seed/reseed_demo_data.sql:ro
     depends_on:
       redis:
         condition: service_healthy

@@ -1,4 +1,3 @@
-USE campusbridge;
 SET NAMES utf8mb4;
 START TRANSACTION;
 SET @seed_time=NOW();

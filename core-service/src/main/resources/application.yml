@@ -11,6 +11,9 @@ spring:
     url: ${MYSQL_URL:jdbc:mysql://localhost:3306/campusbridge?connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true}
     username: ${MYSQL_USERNAME:campusbridge}
     password: ${MYSQL_PASSWORD}
+  flyway:
+    enabled: true
+    create-schemas: false
   data:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
@@ -46,6 +49,8 @@ jwt:
   secret: ${JWT_SECRET}
 
 campusbridge:
+  demo-seed:
+    script: ${CAMPUSBRIDGE_DEMO_SEED_SCRIPT:}
   session:
     cookie-secure: ${CAMPUSBRIDGE_SESSION_COOKIE_SECURE:true}
   files:

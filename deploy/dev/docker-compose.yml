@@ -29,8 +29,6 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ../mysql/my.cnf:/etc/mysql/conf.d/campusbridge.cnf:ro
-      - ../mysql/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
-      - ../mysql/reseed_demo_data.sql:/docker-entrypoint-initdb.d/20-demo-data.sql:ro
     healthcheck:
       test:
         - CMD-SHELL

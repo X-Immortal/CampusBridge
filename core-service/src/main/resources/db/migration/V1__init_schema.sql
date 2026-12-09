@@ -1,7 +1,5 @@
 -- CampusBridge 1.0 数据库结构定义
 -- MySQL 9.7 LTS / InnoDB / utf8mb4
-CREATE SCHEMA IF NOT EXISTS campusbridge;
-USE campusbridge;
 
 -- 1. 账户、认证与文件基础表
 

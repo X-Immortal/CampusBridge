@@ -42,23 +42,19 @@ import com.campusbridge.community.service.impl.ReplyServiceImpl;
 import com.campusbridge.account.service.impl.VerificationServiceImpl;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mybatis.spring.SqlSessionTemplate;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.util.List;
 import java.time.LocalDate;
@@ -69,8 +65,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -93,18 +87,9 @@ class ContentPersistenceIntegrationTest {
         jdbc = new JdbcTemplate(dataSource);
         assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class))
                 .matches("campusbridge(?:_[a-z0-9]+)?_content_test");
-        String schema = Files.readString(Path.of("../deploy/mysql/schema.sql"))
-                .replace("CREATE SCHEMA IF NOT EXISTS campusbridge;", "")
-                .replace("USE campusbridge;", "");
-        try (Connection connection = dataSource.getConnection()) {
-            connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=0");
-            Matcher tables = Pattern.compile("CREATE TABLE \\x60([^\\x60]+)\\x60").matcher(schema);
-            while (tables.find()) {
-                connection.createStatement().execute("DROP TABLE IF EXISTS " + tables.group(1));
-            }
-            ScriptUtils.executeSqlScript(connection, new ByteArrayResource(schema.getBytes(StandardCharsets.UTF_8)));
-            connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=1");
-        }
+        Flyway flyway = Flyway.configure().dataSource(dataSource).createSchemas(false).cleanDisabled(false).load();
+        flyway.clean();
+        flyway.migrate();
         MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
         factory.setDataSource(dataSource);
         MybatisConfiguration configuration = new MybatisConfiguration();

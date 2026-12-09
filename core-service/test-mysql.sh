@@ -21,6 +21,7 @@ test_password="$(openssl rand -hex 24)"
 test_container_id="$(docker run --rm -d --label campusbridge.test=mysql \
     --tmpfs /var/lib/mysql:rw,size=1g -p 127.0.0.1::3306 \
     -e TZ=Asia/Shanghai -e MYSQL_ROOT_PASSWORD="$test_password" -e MYSQL_ROOT_HOST=% \
+    -e MYSQL_DATABASE=campusbridge_demo_test -e MYSQL_USER=campusbridge -e MYSQL_PASSWORD="$test_password" \
     -v "$project_root/deploy/mysql/my.cnf:/etc/mysql/conf.d/campusbridge.cnf:ro" \
     mysql:9.7.4)"
 
@@ -49,12 +50,41 @@ for attempt in $(seq 1 90); do
     sleep 1
 done
 
-# 正式 SQL 在临时容器内导入；业务测试分别使用独立测试库。
-mysql_test < "$project_root/deploy/mysql/schema.sql"
+mysql_test --execute='CREATE DATABASE campusbridge_task_test; CREATE DATABASE campusbridge_content_test;'
+
+
+test_binding="$(docker port "$test_container_id" 3306/tcp)"
+test_url="jdbc:mysql://127.0.0.1:${test_binding##*:}"
+test_options='connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true'
+export CAMPUSBRIDGE_TEST_MYSQL_URL="$test_url/campusbridge_task_test?$test_options"
+export CAMPUSBRIDGE_TEST_MYSQL_USER=root
+export CAMPUSBRIDGE_TEST_MYSQL_PASSWORD="$test_password"
+export CAMPUSBRIDGE_MYSQL_TEST_URL="$test_url/campusbridge_content_test?$test_options"
+export CAMPUSBRIDGE_MYSQL_TEST_USER=root
+export CAMPUSBRIDGE_MYSQL_TEST_PASSWORD="$test_password"
+export CAMPUSBRIDGE_DEMO_TEST_MYSQL_URL="$test_url/campusbridge_demo_test?$test_options"
+export CAMPUSBRIDGE_DEMO_TEST_MYSQL_USER=campusbridge
+export CAMPUSBRIDGE_DEMO_TEST_MYSQL_PASSWORD="$test_password"
+export TZ=Asia/Shanghai
+
+cd "$project_root/core-service"
+FLYWAY_URL="$CAMPUSBRIDGE_TEST_MYSQL_URL" FLYWAY_USER="$CAMPUSBRIDGE_TEST_MYSQL_USER" \
+    FLYWAY_PASSWORD="$CAMPUSBRIDGE_TEST_MYSQL_PASSWORD" FLYWAY_CREATE_SCHEMAS=false \
+    mvn -B -ntp flyway:migrate
+mvn -B -ntp clean checkstyle:check verify
+
+# 启动测试已通过专用账号将生产迁移应用到独立演示库。使用同一账号连续导入和对账。
+mysql_demo() {
+    docker exec -i "$test_container_id" sh -c \
+        'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP --host=127.0.0.1 --user="$MYSQL_USER" --default-character-set=utf8mb4 --database="$MYSQL_DATABASE" "$@"' sh "$@"
+}
+
 for pass in 1 2; do
-    mysql_test < "$project_root/deploy/mysql/reseed_demo_data.sql"
-    valid="$(mysql_test --batch --skip-column-names campusbridge <<'SQL'
-SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) = 34
+    mysql_demo < "$project_root/deploy/mysql/reseed_demo_data.sql"
+    valid="$(mysql_demo --batch --skip-column-names <<'SQL'
+SELECT (SELECT COUNT(*) FROM information_schema.tables
+        WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history' AND table_type='BASE TABLE') = 34
+  AND EXISTS (SELECT 1 FROM flyway_schema_history WHERE version='1' AND success=1)
   AND (SELECT COUNT(*) FROM users) > 0
   AND EXISTS (SELECT 1 FROM post_tags)
   AND EXISTS (SELECT 1 FROM posts p WHERE NOT EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id=p.id))
@@ -122,21 +152,3 @@ SQL
     fi
     printf 'Demo data import %s passed consistency checks\n' "$pass"
 done
-mysql_test --execute='CREATE DATABASE campusbridge_task_test; CREATE DATABASE campusbridge_content_test;'
-
-sed '/^CREATE SCHEMA IF NOT EXISTS campusbridge;$/d; /^USE campusbridge;$/d' \
-    "$project_root/deploy/mysql/schema.sql" | mysql_test campusbridge_task_test
-
-test_binding="$(docker port "$test_container_id" 3306/tcp)"
-test_url="jdbc:mysql://127.0.0.1:${test_binding##*:}"
-test_options='connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true'
-export CAMPUSBRIDGE_TEST_MYSQL_URL="$test_url/campusbridge_task_test?$test_options"
-export CAMPUSBRIDGE_TEST_MYSQL_USER=root
-export CAMPUSBRIDGE_TEST_MYSQL_PASSWORD="$test_password"
-export CAMPUSBRIDGE_MYSQL_TEST_URL="$test_url/campusbridge_content_test?$test_options"
-export CAMPUSBRIDGE_MYSQL_TEST_USER=root
-export CAMPUSBRIDGE_MYSQL_TEST_PASSWORD="$test_password"
-export TZ=Asia/Shanghai
-
-cd "$project_root/core-service"
-mvn -B -ntp clean checkstyle:check verify

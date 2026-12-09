@@ -6,13 +6,13 @@
 
 | 真表 | 关键字段与用途 | 更新时机 | 维护责任 | 敏感性 |
 |---|---|---|---|---|
-| [users](../../deploy/mysql/schema.sql#L5) | `id` 用于关联业务主体，`role` 用于权限判断，`password_hash`、`phone_cipher` 为账号凭据和隐私数据 | 注册、账号更新 | 账号模块 | 受限 |
-| [campus_verifications](../../deploy/mysql/schema.sql#L41) | `user_id`、`status` 表示认证状态，`reviewer_id` 记录审核人，`real_name_cipher`、`student_number_cipher` 保存加密身份资料 | 申请、审核 | 认证模块 | 受限 |
-| [tasks](../../deploy/mysql/schema.sql#L142) | `id`、`requester_id`、`provider_id` 标识任务和参与方，`title`、`status`、`deadline`、`reward_type` 支持展示与状态校验 | 建单、状态变化 | 任务模块 | 公开投影与内部字段分开 |
-| [task_histories](../../deploy/mysql/schema.sql#L206) | `task_id`、`operator_id`、`from_status`、`to_status` 支持状态追踪 | 状态变化 | 任务模块 | 内部 |
-| [conversations](../../deploy/mysql/schema.sql#L239) | `owner_id`、`peer_user_id` 表示会话视角，`related_type`、`related_id` 关联任务 | 创建会话、交互 | 消息模块 | 私密 |
-| [messages](../../deploy/mysql/schema.sql#L269) | `conversation_id`、`sender_id`、`content` 记录站内沟通 | 发信 | 消息模块 | 私密 |
-| [reports](../../deploy/mysql/schema.sql#L303)、[moderation_records](../../deploy/mysql/schema.sql#L319) | `reporter_id`、`target_type`、`target_id` 定位举报，`report_id`、`handler_id`、`status` 追踪处理 | 举报、审核 | 治理模块 | 受限 |
+| [users](https://github.com/X-Immortal/CampusBridge/blob/13973cde31ee2efab230bc25b91f2d3c31e55178/deploy/mysql/schema.sql#L5) | `id` 用于关联业务主体，`role` 用于权限判断，`password_hash`、`phone_cipher` 为账号凭据和隐私数据 | 注册、账号更新 | 账号模块 | 受限 |
+| [campus_verifications](https://github.com/X-Immortal/CampusBridge/blob/13973cde31ee2efab230bc25b91f2d3c31e55178/deploy/mysql/schema.sql#L41) | `user_id`、`status` 表示认证状态，`reviewer_id` 记录审核人，`real_name_cipher`、`student_number_cipher` 保存加密身份资料 | 申请、审核 | 认证模块 | 受限 |
+| [tasks](https://github.com/X-Immortal/CampusBridge/blob/13973cde31ee2efab230bc25b91f2d3c31e55178/deploy/mysql/schema.sql#L142) | `id`、`requester_id`、`provider_id` 标识任务和参与方，`title`、`status`、`deadline`、`reward_type` 支持展示与状态校验 | 建单、状态变化 | 任务模块 | 公开投影与内部字段分开 |
+| [task_histories](https://github.com/X-Immortal/CampusBridge/blob/13973cde31ee2efab230bc25b91f2d3c31e55178/deploy/mysql/schema.sql#L206) | `task_id`、`operator_id`、`from_status`、`to_status` 支持状态追踪 | 状态变化 | 任务模块 | 内部 |
+| [conversations](https://github.com/X-Immortal/CampusBridge/blob/13973cde31ee2efab230bc25b91f2d3c31e55178/deploy/mysql/schema.sql#L239) | `owner_id`、`peer_user_id` 表示会话视角，`related_type`、`related_id` 关联任务 | 创建会话、交互 | 消息模块 | 私密 |
+| [messages](https://github.com/X-Immortal/CampusBridge/blob/13973cde31ee2efab230bc25b91f2d3c31e55178/deploy/mysql/schema.sql#L269) | `conversation_id`、`sender_id`、`content` 记录站内沟通 | 发信 | 消息模块 | 私密 |
+| [reports](https://github.com/X-Immortal/CampusBridge/blob/13973cde31ee2efab230bc25b91f2d3c31e55178/deploy/mysql/schema.sql#L303)、[moderation_records](https://github.com/X-Immortal/CampusBridge/blob/13973cde31ee2efab230bc25b91f2d3c31e55178/deploy/mysql/schema.sql#L319) | `reporter_id`、`target_type`、`target_id` 定位举报，`report_id`、`handler_id`、`status` 追踪处理 | 举报、审核 | 治理模块 | 受限 |
 | [ai_event](../../backend/src/main/java/com/campusbridge/ai/events/AiSchemaInitializer.java#L28) | `seq`、`event_type`、`trace_id`、`session_id`、`payload`、`created_at` 支持助手链路诊断 | 助手及网关记录事件时 | 事件模块 | 受限，载荷按事件审查 |
 
 任务、身份、消息和审核数据使用各自的业务接口。评测样本来自 `evals/cases/`，个人记忆当前保存在服务实例内存中，实例重启后清空。持久化事件和业务资料的保留期限待项目确认。
