@@ -41,7 +41,8 @@ public class MessageReportHandler implements ReportTargetHandler {
         var fileIds = window.stream().map(Message::getFileId).filter(Objects::nonNull).distinct().toList();
         List<MessageEvidence> snapshot = window.stream().map(MessageEvidence::from).toList();
         return new Evidence(target.getSenderId(),
-                Map.of("conversationId", conversationId, "targetMessageId", targetId, "messages", snapshot), fileIds);
+                Map.of("conversationId", conversationId, "targetMessageId", targetId, "messages", snapshot,
+                        "targetContent", Objects.requireNonNullElse(target.getContent(), "")), fileIds);
     }
 
     private record MessageEvidence(long id, long senderId, MessageType type, String content, Long fileId,

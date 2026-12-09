@@ -123,7 +123,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .isEqualTo(50);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM credit_records WHERE user_id=? AND source_id=?",
                 Integer.class, owner, decision)).isOne();
-        assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).total()).isOne();
+        assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).items()).singleElement()
+                .satisfies(row -> assertThat(row.targetSummary()).isEqualTo("Owner"));
         assertThat(reports.visibleDecision(first, reporter).getId()).isEqualTo(decision);
         assertThat(reports.decision(decision).getAccountDisabled()).isFalse();
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
@@ -150,26 +151,36 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         db.update("INSERT INTO conversation_participants(conversation_id,user_id) VALUES(?,?),(?,?)",
                 conversation, owner, conversation, reporter);
         db.update("INSERT INTO messages(conversation_id,sender_id,content,created_at) VALUES"
-                + " (?,?,'前一条','2026-01-01 08:09:00'), (?,?,'原文','2026-01-01 08:10:00'),"
+                + " (?,?,'前一条','2026-01-01 08:09:00'), (?,?,?,'2026-01-01 08:10:00'),"
                 + " (?,?,'后一条','2026-01-01 08:11:00')",
-                conversation, reporter, conversation, owner, conversation, reporter);
+                conversation, reporter, conversation, owner, "原文\n第二行", conversation, reporter);
         long message = db.queryForObject(
-                "SELECT id FROM messages WHERE conversation_id=? AND content='原文'", Long.class, conversation);
+                "SELECT id FROM messages WHERE conversation_id=? AND sender_id=?", Long.class, conversation, owner);
 
         var request = new CreateReport(ReportTarget.MESSAGE, message, "不当私聊", "核对上下文");
         var response = mvc.perform(post("/api/v1/reports").header("Authorization", bearer(reporter, UserRole.USER))
                         .contentType("application/json").content(json.writeValueAsString(request)))
-                .andExpect(status().isCreated()).andReturn().getResponse();
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.targetSummary").value("原文 第二行"))
+                .andExpect(jsonPath("$.data.evidenceSnapshot").doesNotHaveJsonPath())
+                .andReturn().getResponse();
         long report = json.readTree(response.getContentAsByteArray()).path("data").path("id").asLong();
         assertThat(reports.get(report).getTargetOwnerId()).isEqualTo(owner);
 
         db.update("UPDATE messages SET content='已编辑' WHERE id=?", message);
+        mvc.perform(get("/api/v1/reports").header("Authorization", bearer(reporter, UserRole.USER)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].targetSummary").value("原文 第二行"))
+                .andExpect(jsonPath("$.data.items[0].evidenceSnapshot").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.items[0].evidenceFileIds").doesNotHaveJsonPath());
+        db.update("UPDATE reports SET evidence_snapshot=JSON_REMOVE(evidence_snapshot,'$.targetContent') WHERE id=?",
+                report);
+        assertThat(reports.mine(reporter, ReportState.PENDING, 1, 20).items()).singleElement()
+                .satisfies(row -> assertThat(row.targetSummary()).isEqualTo("原文 第二行"));
         mvc.perform(get("/api/v1/admin/reports/" + report).header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.evidenceSnapshot.targetMessageId").value(message))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages.length()").value(3))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[0].content").value("前一条"))
-                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].content").value("原文"))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].content").value("原文\n第二行"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].createdAt").value("2026-01-01T08:10:00"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[2].content").value("后一条"));
     }
