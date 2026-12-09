@@ -5,6 +5,7 @@ import { createReview, listReviews } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { fulfillmentRoles } from '@/constants/task'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -20,6 +21,8 @@ const rules = computed<FormRules>(() => ({
   rating: [{ type: 'integer', min: 1, max: 5, required: true, message: '请选择 1～5 星' }],
   comment: [{ required: form.value.rating > 0 && form.value.rating < 3, whitespace: true, message: '请填写差评原因' }]
 }))
+const { confirmDiscard } = useUnsavedChanges(() => open.value && (!!form.value.rating || !!form.value.comment?.trim()), () => open.value && busy.value)
+async function close(done?: () => void) { if (await confirmDiscard()) { open.value = false; done?.() } }
 const alreadyReviewed = computed(() => data.value?.some(review => review.reviewerId === session.identity?.id))
 
 function reload() {
@@ -69,16 +72,17 @@ watch(() => [props.taskId, props.fulfillmentId], reload, { immediate: true })
 
     <el-dialog
       v-model="open" append-to-body title="评价本次履约" width="min(92vw, 520px)"
-      :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" destroy-on-close
+      :close-on-click-modal="false" :before-close="close" :close-on-press-escape="!busy" :show-close="!busy" destroy-on-close
     >
       <el-form ref="formRef" :model="form" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
-        <el-form-item label="评分" prop="rating"><el-rate v-model="form.rating" /></el-form-item>
-        <el-form-item label="评语" prop="comment">
+        <el-form-item label="评分" prop="rating"><el-rate v-model="form.rating" show-text :texts="['很不满意', '不满意', '一般', '满意', '很满意']" /></el-form-item>
+        <p class="dialog-consequence">评价提交后不可修改。</p>
+        <el-form-item :label="form.rating > 0 && form.rating < 3 ? '差评原因' : '评语（选填）'" prop="comment">
           <el-input v-model="form.comment" type="textarea" :rows="3" maxlength="500" show-word-limit />
         </el-form-item>
         <div class="actions">
           <el-button type="primary" native-type="submit" :loading="busy">提交评价</el-button>
-          <el-button :disabled="busy" @click="open = false">取消</el-button>
+          <el-button :disabled="busy" @click="close()">取消</el-button>
         </div>
       </el-form>
     </el-dialog>

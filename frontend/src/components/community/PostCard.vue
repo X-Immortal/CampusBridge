@@ -9,6 +9,7 @@ import {
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
+import { usePostDraftsStore } from '@/stores/postDrafts'
 import { useSessionStore } from '@/stores/session'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -32,6 +33,7 @@ const visibleAnchor = ref<HTMLElement>()
 const { data: detail, load } = useRequest<Schema<'PostDetailView'>>()
 const { busy: likeBusy, run: runLike } = useAction()
 const { busy: replyBusy, run: runReply } = useAction()
+const { run: runReplyLike } = useAction()
 
 const liked = ref(false)
 const likeDelta = ref(0)
@@ -41,7 +43,11 @@ const commentsLoading = ref(false)
 const commentsError = ref('')
 const previewReplies = ref<Schema<'ReplyView'>[]>([])
 const previewTotal = ref(0)
-const draftReply = ref('')
+const drafts = usePostDraftsStore()
+const draftReply = computed({
+  get: () => drafts.texts[props.post.id ?? 0] ?? '',
+  set: text => { if (props.post.id) drafts.texts[props.post.id] = text }
+})
 const replyLikeBusyId = ref<number>()
 
 const postId = computed(() => props.post.id)
@@ -75,7 +81,6 @@ watch([visibleAnchor, () => props.post.id], ([element, id], _, cleanup) => {
   previewReplies.value = []
   previewTotal.value = 0
   commentsError.value = ''
-  draftReply.value = ''
   if (!element || !id) return
   if (typeof IntersectionObserver === 'undefined') {
     void load(() => getPostDetail(id))
@@ -163,6 +168,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
   const wasLiked = Boolean(reply.likedByCurrentUser)
   replyLikeBusyId.value = targetReplyId
   try {
+    await runReplyLike(async () => {
     if (wasLiked) {
       await unlikeReply(targetPostId, targetReplyId)
       reply.likedByCurrentUser = false
@@ -172,6 +178,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
       reply.likedByCurrentUser = true
       reply.likeCount = (reply.likeCount ?? 0) + 1
     }
+    })
   } finally {
     replyLikeBusyId.value = undefined
   }
@@ -262,7 +269,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
             @click="toggleComments"
           >
             <MessageSquare :size="15" aria-hidden="true" />
-            <span>{{ replies > 0 ? replies : '评论' }}</span>
+            <span>评论<span v-if="replies > 0"> {{ replies }}</span></span>
           </button>
 
           <button
@@ -274,7 +281,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
             @click="toggleLike"
           >
             <ThumbsUp :size="15" :fill="liked ? 'currentColor' : 'none'" aria-hidden="true" />
-            <span>{{ likes > 0 ? likes : '赞' }}</span>
+            <span>{{ liked ? '已赞' : '赞' }}<span v-if="likes > 0"> {{ likes }}</span></span>
           </button>
 
           <router-link
@@ -293,6 +300,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
               v-model="draftReply"
               size="small"
               maxlength="1000"
+              aria-label="快捷回复"
               placeholder="写下你的想法或补充…"
               :disabled="replyBusy"
             />
@@ -362,7 +370,7 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
                     @click="toggleReplyLike(reply)"
                   >
                     <ThumbsUp :size="12" :fill="reply.likedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
-                    <span>{{ reply.likeCount || '赞' }}</span>
+                    <span>赞<span v-if="reply.likeCount"> {{ reply.likeCount }}</span></span>
                   </button>
                   <router-link
                     v-if="(reply.childCount ?? 0) > 0 && postId"
@@ -602,7 +610,6 @@ a.post-card__author-name:hover {
   gap: 10px;
   margin-top: 4px;
   padding: 12px 0 2px;
-  border-top: 1px solid var(--color-border-soft);
 }
 
 .inline-composer {
@@ -722,7 +729,6 @@ a.inline-reply__author:hover {
   display: flex;
   justify-content: flex-end;
   padding-top: 6px;
-  border-top: 1px solid var(--color-divider);
   font-size: var(--font-size-xs);
 }
 

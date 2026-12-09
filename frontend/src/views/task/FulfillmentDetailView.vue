@@ -198,8 +198,8 @@ watch(() => taskSummary.value?.id, taskId => {
             <div v-if="peerId || (!isRequester && taskSummary?.id)" class="side-panel__foot">
               <ChatStartButton :peer-id="peerId" :context="taskSummary?.id ? { type: 'TASK', id: taskSummary.id } : undefined" size="small" link />
               <div class="actions">
-                <ReportButton v-if="peerId" target-type="USER" :target-id="peerId" label="举报对方" />
-                <ReportButton v-if="!isRequester && taskSummary?.id" target-type="TASK" :target-id="taskSummary.id" label="举报任务" />
+                <ReportButton :fulfillment-id="id" v-if="peerId" target-type="USER" :target-id="peerId" label="举报对方" />
+                <ReportButton :fulfillment-id="id" v-if="!isRequester && taskSummary?.id" target-type="TASK" :target-id="taskSummary.id" label="举报任务" />
               </div>
             </div>
           </section>

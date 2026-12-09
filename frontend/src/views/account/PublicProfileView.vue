@@ -10,9 +10,9 @@ import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
 import { blockUser, checkBlock, unblockUser } from '@/api/chat'
 import type { Result } from '@/api/types'
 import { creditLevels } from '@/constants/account'
-import { formatPercent } from '@/composables/presentation'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
+import { useQueryChoice } from '@/composables/useQueryChoice'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -31,7 +31,7 @@ const router = useRouter()
 const props = defineProps<{ userId: number }>()
 const { data: profile, loading, error, load } = useRequest<Result<'getUserHomepage'>>()
 const { busy, run } = useAction()
-const activeTab = ref<ProfileTab>('posts')
+const activeTab = useQueryChoice<ProfileTab>('tab', ['posts', 'tasks', 'reviews', 'following', 'followers'], 'posts')
 const blocked = ref(false)
 const reportRef = ref<InstanceType<typeof ReportButton>>()
 const isSelf = computed(() => !!session.identity && session.identity.id === props.userId)
@@ -79,7 +79,7 @@ async function toggleFollow() {
 async function toggleBlock() {
   if (!session.identity || isSelf.value) return
   if (!blocked.value) {
-    const confirmed = await ElMessageBox.confirm('拉黑后将解除关注且无法互相发送私聊。', '拉黑该用户', {
+    const confirmed = await ElMessageBox.confirm('拉黑后将解除双方关注，且无法互相发送私聊。', '拉黑该用户', {
       confirmButtonText: '确认拉黑', cancelButtonText: '取消', type: 'warning'
     }).then(() => true, () => false)
     if (!confirmed) return
@@ -102,7 +102,6 @@ function handleMoreCommand(command: string) {
 }
 
 watch([() => props.userId, () => session.identity?.id], () => {
-  activeTab.value = 'posts'
   void reload()
 }, { immediate: true })
 </script>
@@ -139,7 +138,7 @@ watch([() => props.userId, () => session.identity?.id], () => {
           </div>
         </aside>
 
-        <main class="browse-main stack">
+
           <header class="paper-surface profile-hero">
             <div class="profile-hero__top">
               <div class="profile-hero__identity">
@@ -210,14 +209,13 @@ watch([() => props.userId, () => session.identity?.id], () => {
             </div>
           </header>
 
-          <div :key="userId" class="stack">
+          <main :key="userId" class="profile-content browse-main stack">
             <PublicPostList v-if="activeTab === 'posts'" :user-id="userId" />
             <PublicTaskList v-else-if="activeTab === 'tasks'" :user-id="userId" />
             <section v-else-if="activeTab === 'reviews'" class="paper-surface review-panel">
               <PublicReviewList :user-id="userId" />
             </section>
-            <FollowListPanel v-else :user-id="userId" :kind="activeTab" />
-          </div>
+            <FollowListPanel v-else :user-id="userId" :kind="activeTab === 'followers' ? 'followers' : 'following'" />
         </main>
 
         <aside class="browse-rail browse-rail--trailing profile-side-rail" aria-label="信誉与标签">
@@ -236,20 +234,18 @@ watch([() => props.userId, () => session.identity?.id], () => {
                   <Star :size="14" aria-hidden="true" />
                   综合评分
                 </span>
-                <strong class="stat-row__val stat-row__val--gold">{{ (profile.reviewSummary.averageRating ?? 0).toFixed(1) }}</strong>
+                <strong class="stat-row__val stat-row__val--gold">{{ profile.reviewSummary.averageRating ? profile.reviewSummary.averageRating.toFixed(1) : '暂无评价' }}</strong>
               </div>
               <div v-if="profile.reviewSummary" class="stat-row">
                 <span class="stat-row__label">发单完成</span>
                 <span class="stat-row__val">
                   <strong>{{ profile.reviewSummary.requesterCompletedCount ?? 0 }}</strong> 次
-                  <span class="muted">· 好评 {{ formatPercent(profile.reviewSummary.requesterPositiveRate) }}</span>
                 </span>
               </div>
               <div v-if="profile.reviewSummary" class="stat-row">
                 <span class="stat-row__label">接单完成</span>
                 <span class="stat-row__val">
                   <strong>{{ profile.reviewSummary.providerCompletedCount ?? 0 }}</strong> 次
-                  <span class="muted">· 好评 {{ formatPercent(profile.reviewSummary.providerPositiveRate) }}</span>
                 </span>
               </div>
             </div>
@@ -272,9 +268,16 @@ watch([() => props.userId, () => session.identity?.id], () => {
 .profile-grid-shell {
   display: grid;
   align-items: start;
-  gap: 16px;
-  grid-template-columns: 196px minmax(0, 1fr) 280px;
+  gap: 24px 28px;
+  grid-template-columns: 176px minmax(0, 1fr) 272px;
+  grid-template-areas: "nav hero side" "nav content side";
 }
+
+.profile-nav-rail { grid-area: nav; }
+.profile-hero { grid-area: hero; border: 0; }
+.profile-content { grid-area: content; }
+.profile-side-rail { grid-area: side; padding: 6px; background: var(--color-surface-subtle); border-radius: var(--radius-control); }
+.profile-side-rail .side-card { border: 0; background: transparent; }
 
 .profile-nav-item {
   justify-content: space-between;
@@ -446,10 +449,10 @@ watch([() => props.userId, () => session.identity?.id], () => {
 
 @media (max-width: 1100px) {
   .profile-grid-shell {
-    grid-template-columns: 180px minmax(0, 1fr);
+    grid-template-columns: 176px minmax(0, 1fr);
+    grid-template-areas: "nav hero" "nav side" "nav content";
   }
   .profile-side-rail {
-    grid-column: 1 / -1;
     position: static;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   }
@@ -458,11 +461,16 @@ watch([() => props.userId, () => session.identity?.id], () => {
 @media (max-width: 820px) {
   .profile-grid-shell {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    grid-template-areas: "hero" "side" "nav" "content";
+    gap: 16px;
   }
   .profile-nav-rail {
     position: static;
   }
+  .profile-side-rail { gap: 0; }
+  .stat-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .stat-row { display: grid; gap: 3px; }
+  .side-card { padding: 12px; }
   .profile-nav-rail .side-nav__section {
     display: flex;
     flex-wrap: wrap;

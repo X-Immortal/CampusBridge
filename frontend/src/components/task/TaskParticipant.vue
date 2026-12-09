@@ -6,7 +6,6 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputation?: Schema<'PublicReputation'> }>()
-const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
 </script>
 
 <template>
@@ -29,10 +28,10 @@ const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFracti
       <div v-if="reputation?.reviewSummary" class="participant-card__stats tabular">
         <span class="star-stat">
           <Star :size="12" aria-hidden="true" />
-          {{ (reputation.reviewSummary.averageRating ?? 0).toFixed(1) }}
+          {{ reputation.reviewSummary.averageRating ? reputation.reviewSummary.averageRating.toFixed(1) + ' 分' : '暂无评价' }}
         </span>
-        <span>发单 {{ reputation.reviewSummary.requesterCompletedCount ?? 0 }} 次（好评 {{ percent.format(reputation.reviewSummary.requesterPositiveRate ?? 0) }}）</span>
-        <span>接单 {{ reputation.reviewSummary.providerCompletedCount ?? 0 }} 次（好评 {{ percent.format(reputation.reviewSummary.providerPositiveRate ?? 0) }}）</span>
+        <span>完成发单 {{ reputation.reviewSummary.requesterCompletedCount ?? 0 }} 次</span>
+        <span>完成接单 {{ reputation.reviewSummary.providerCompletedCount ?? 0 }} 次</span>
       </div>
     </div>
   </div>

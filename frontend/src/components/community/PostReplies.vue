@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
+import type { FormInstance, FormRules, InputInstance } from 'element-plus'
 import { ChevronDown, CornerUpLeft, Pin, PinOff, ThumbsUp, Trash2 } from '@lucide/vue'
 import {
   createReply,
@@ -17,6 +17,7 @@ import {
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatShortDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useSessionStore } from '@/stores/session'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -29,6 +30,7 @@ interface ExpandedChildrenState {
   page: number
   total: number
   loading: boolean
+  error: boolean
 }
 
 const props = defineProps<{ post: Schema<'PostView'>; pinnedReplyId?: number }>()
@@ -41,19 +43,21 @@ const publicPost = computed(() => props.post.status === 'PUBLISHED' || props.pos
 const page = ref(1)
 const pageSize = 20
 const form = ref<FormInstance>()
+const replyInput = ref<InputInstance>()
 const reply = reactive<Schema<'CreateReplyRequest'>>({ content: '' })
 const parentAuthor = ref('')
 const replyTargetRootId = ref<number | undefined>()
 const expanded = reactive<Record<number, ExpandedChildrenState>>({})
 const rules: FormRules<typeof reply> = { content: [{ required: true, whitespace: true, max: 2000, message: '请填写回复，最多 2000 字' }] }
 const { busy, run } = useAction()
+useUnsavedChanges(() => !!reply.content.trim(), () => busy.value)
 const { data, loading, error, load } = useRequest<Awaited<ReturnType<typeof listReplies>>>()
 
 async function reload() {
   await load(() => listReplies(props.post.id!, { page: page.value, size: pageSize }))
 }
 
-watch(page, () => {
+watch([page, () => props.post.id], () => {
   for (const key of Object.keys(expanded)) delete expanded[Number(key)]
   void reload()
 }, { immediate: true })
@@ -76,8 +80,9 @@ async function loadMoreChildren(root: Reply) {
   const nextPage = current ? current.page + 1 : 1
   if (current) {
     current.loading = true
+    current.error = false
   } else {
-    expanded[root.id] = { items: root.childPreview ?? [], page: 0, total: root.childCount ?? 0, loading: true }
+    expanded[root.id] = { items: root.childPreview ?? [], page: 0, total: root.childCount ?? 0, loading: true, error: false }
   }
   try {
     const res = await listReplyChildren(props.post.id, root.id, { page: nextPage, size: 20 })
@@ -88,10 +93,10 @@ async function loadMoreChildren(root: Reply) {
       items: [...prev, ...fetched.filter(i => !i.id || !seen.has(i.id))],
       page: nextPage,
       total: res.total ?? fetched.length,
-      loading: false
+      loading: false, error: false
     }
   } catch {
-    if (expanded[root.id]) expanded[root.id].loading = false
+    if (expanded[root.id]) { expanded[root.id].loading = false; expanded[root.id].error = true }
   }
 }
 
@@ -102,14 +107,17 @@ async function refreshExpandedRoot(rootId?: number) {
     items: res.items ?? [],
     page: 1,
     total: res.total ?? (res.items?.length ?? 0),
-    loading: false
+    loading: false, error: false
   }
 }
 
-function selectParent(row: Reply, rootId?: number) {
+async function selectParent(row: Reply, rootId?: number) {
+  if (busy.value) return
   reply.parentReplyId = row.id
   replyTargetRootId.value = rootId ?? row.rootReplyId ?? row.id
   parentAuthor.value = row.authorName || `楼层 #${row.id}`
+  await nextTick()
+  replyInput.value?.focus()
   form.value?.$el.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
@@ -235,7 +243,7 @@ async function removeReply(row: Reply, rootId?: number) {
                   @click="toggleLike(row)"
                 >
                   <ThumbsUp :size="13" :fill="row.likedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
-                  <span>{{ row.likeCount || '赞' }}</span>
+                  <span>赞<span v-if="row.likeCount"> {{ row.likeCount }}</span></span>
                 </button>
                 <button
                   v-if="session.identity && post.status === 'PUBLISHED'"
@@ -270,7 +278,7 @@ async function removeReply(row: Reply, rootId?: number) {
               </template>
             </div>
 
-            <div v-if="displayedChildren(row).length" class="reply-children">
+            <div v-if="displayedChildren(row).length || hasMoreChildren(row)" class="reply-children">
               <div
                 v-for="child in displayedChildren(row)"
                 :id="child.id ? `reply-${child.id}` : undefined"
@@ -309,7 +317,7 @@ async function removeReply(row: Reply, rootId?: number) {
                       @click="toggleLike(child)"
                     >
                       <ThumbsUp :size="12" :fill="child.likedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
-                      <span>{{ child.likeCount || '赞' }}</span>
+                      <span>赞<span v-if="child.likeCount"> {{ child.likeCount }}</span></span>
                     </button>
                     <button
                       v-if="session.identity && post.status === 'PUBLISHED'"
@@ -343,6 +351,7 @@ async function removeReply(row: Reply, rootId?: number) {
               >
                 <ChevronDown :size="13" aria-hidden="true" />
                 <span v-if="row.id && expanded[row.id]?.loading">加载中…</span>
+                <span v-else-if="row.id && expanded[row.id]?.error">加载失败，点击重试</span>
                 <span v-else-if="row.id && expanded[row.id]">
                   继续展开剩余 {{ expanded[row.id].total - expanded[row.id].items.length }} 条回复
                 </span>
@@ -355,7 +364,7 @@ async function removeReply(row: Reply, rootId?: number) {
       </LoadState>
 
       <div v-if="post.status === 'PUBLISHED' && session.identity" class="reply-composer">
-        <el-form ref="form" :model="reply" :rules="rules" label-position="top" @submit.prevent="saveReply">
+        <el-form ref="form" :model="reply" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="saveReply">
           <div v-if="reply.parentReplyId" class="reply-composer__quote">
             <el-tag closable @close="reply.parentReplyId = undefined; replyTargetRootId = undefined">
               正在回复 @{{ parentAuthor }}
@@ -363,6 +372,7 @@ async function removeReply(row: Reply, rootId?: number) {
           </div>
           <el-form-item label="发表回复" prop="content">
             <el-input
+              ref="replyInput"
               v-model="reply.content"
               type="textarea"
               maxlength="2000"
@@ -410,7 +420,7 @@ async function removeReply(row: Reply, rootId?: number) {
 }
 
 .reply-item + .reply-item {
-  border-top: 1px solid var(--color-divider);
+  margin-top: 12px;
 }
 
 .reply-item__author,
