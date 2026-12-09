@@ -127,7 +127,7 @@ class AuthenticationFlowIntegrationTest {
         }).when(sender).send(anyString(), anyString(), anyString());
         codes.issue(CodePurpose.REGISTER, 0, email, email);
         String body = json.writeValueAsString(Map.of("email", email, "code", code.get(), "password", "passwordTest1"));
-        var registered = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+        var registered = mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andExpect(status().isCreated()).andReturn().getResponse();
         long owner = json.readTree(registered.getContentAsByteArray()).path("data").asLong();
         assertThat(owner).isPositive();
@@ -136,10 +136,10 @@ class AuthenticationFlowIntegrationTest {
                         Integer.class, owner, "WELCOME")).isOne());
         var csrf = csrfCookie();
         String login = json.writeValueAsString(Map.of("email", email, "password", "passwordTest1"));
-        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(login))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("CSRF_VALIDATION_FAILED"));
-        var response = mvc.perform(post("/api/v1/auth/login").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+        var response = mvc.perform(post("/auth/login").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
                 .contentType(MediaType.APPLICATION_JSON).content(login)).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andReturn().getResponse();
@@ -151,36 +151,36 @@ class AuthenticationFlowIntegrationTest {
         assertThat(response.getCookie("XSRF-TOKEN").getMaxAge()).isZero();
         assertThat(refresh.isHttpOnly()).isTrue();
         assertThat(refresh.getSecure()).isTrue();
-        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
         Instant now = Instant.now();
         var claims = JwtClaimsSet.builder().subject(Long.toString(owner)).claim("role", "USER").claim("verified", false)
                 .claim("sid", refresh.getValue().split("\\.")[1])
                 .issuedAt(now.minusSeconds(1800)).expiresAt(now.minusSeconds(900)).build();
         String expired = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
-        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + expired))
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + expired))
                 .andExpect(status().isUnauthorized());
         var newCsrf = csrfCookie();
         assertThat(newCsrf.getValue()).isNotEqualTo(csrf.getValue());
-        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, newCsrf).header("X-XSRF-TOKEN", newCsrf.getValue())
+        mvc.perform(post("/auth/refresh").cookie(refresh, newCsrf).header("X-XSRF-TOKEN", newCsrf.getValue())
                         .header("Authorization", "Bearer " + expired))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
-        mvc.perform(post("/api/v1/auth/refresh").cookie(refresh, newCsrf)
+        mvc.perform(post("/auth/refresh").cookie(refresh, newCsrf)
                         .header("X-XSRF-TOKEN", newCsrf.getValue()))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + access))
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + access))
                 .andExpect(status().isOk());
         var device = auth.login(email, "passwordTest1");
         accounts.disable(owner, null, null);
         assertThat(sessions.active(owner, device.credential().sid())).isFalse();
-        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + device.view().accessToken()))
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + device.view().accessToken()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(owner));
-        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + expired))
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + expired))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("CB-REFRESH", device.credential().cookie()), newCsrf)
+        mvc.perform(post("/auth/refresh").cookie(new Cookie("CB-REFRESH", device.credential().cookie()), newCsrf)
                         .header("X-XSRF-TOKEN", newCsrf.getValue()))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/auth/login").cookie(newCsrf).header("X-XSRF-TOKEN", newCsrf.getValue())
+        mvc.perform(post("/auth/login").cookie(newCsrf).header("X-XSRF-TOKEN", newCsrf.getValue())
                         .contentType(MediaType.APPLICATION_JSON).content(login))
                 .andExpect(status().isUnauthorized());
     }
@@ -194,7 +194,7 @@ class AuthenticationFlowIntegrationTest {
         String secondEmail = UUID.randomUUID() + "@example.test";
         register(secondEmail);
         var csrf = csrfCookie();
-        var login = mvc.perform(post("/api/v1/auth/login").cookie(csrf, new Cookie("CB-REFRESH",
+        var login = mvc.perform(post("/auth/login").cookie(csrf, new Cookie("CB-REFRESH",
                         device.credential().cookie())).header("X-XSRF-TOKEN", csrf.getValue())
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(
                                 Map.of("email", secondEmail, "password", "passwordTest1"))))
@@ -210,7 +210,7 @@ class AuthenticationFlowIntegrationTest {
 
     private void logout(Cookie refresh) throws Exception {
         var csrf = csrfCookie();
-        var request = post("/api/v1/auth/logout").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
+        var request = post("/auth/logout").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
         if (refresh != null) {
             request.cookie(refresh);
         }
@@ -221,7 +221,7 @@ class AuthenticationFlowIntegrationTest {
     }
 
     private Cookie csrfCookie() throws Exception {
-        return mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk())
+        return mvc.perform(get("/auth/csrf")).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse()
                 .getCookie("XSRF-TOKEN");
     }
@@ -241,12 +241,12 @@ class AuthenticationFlowIntegrationTest {
                 String.valueOf(System.nanoTime()).substring(0, 10), "演示学校", null), image).id();
         verification.review(owner, submission, true, null);
 
-        mvc.perform(post("/api/v1/task-drafts").header("Authorization", "Bearer " + login.view().accessToken())
+        mvc.perform(post("/task-drafts").header("Authorization", "Bearer " + login.view().accessToken())
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("VERIFICATION_REQUIRED"));
         String access = auth.refresh(login.credential().cookie()).view().accessToken();
         assertThatThrownBy(() -> accounts.disable(owner, null, null)).isInstanceOf(BusinessException.class);
-        mvc.perform(post("/api/v1/task-drafts").header("Authorization", "Bearer " + access)
+        mvc.perform(post("/task-drafts").header("Authorization", "Bearer " + access)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isCreated());
         var renewed = decoder.decode(access);
@@ -290,7 +290,7 @@ class AuthenticationFlowIntegrationTest {
         for (int count = 1; count < 120; count++) {
             throttle.checkIp(ip);
         }
-        var csrf = mvc.perform(get("/api/v1/auth/csrf")).andReturn().getResponse();
+        var csrf = mvc.perform(get("/auth/csrf")).andReturn().getResponse();
         Cookie cookie = csrf.getCookie("XSRF-TOKEN");
         String token = json.readTree(csrf.getContentAsByteArray()).path("data").asText();
         loginFrom(ip, cookie, token).andExpect(status().isBadRequest());
@@ -305,7 +305,7 @@ class AuthenticationFlowIntegrationTest {
     void repeatedEmailRequestReturnsRetryAfterFromTheCooldown() throws Exception {
         String email = UUID.randomUUID() + "@example.test";
         String body = json.writeValueAsString(Map.of("email", email));
-        String path = "/api/v1/auth/register/send-code";
+        String path = "/auth/register/send-code";
 
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
         var response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
@@ -327,9 +327,9 @@ class AuthenticationFlowIntegrationTest {
         doThrow(failure).when(redis).getExpire(sessionKey, TimeUnit.MILLISECONDS);
 
         String authorization = "Bearer " + login.view().accessToken();
-        mvc.perform(get("/api/v1/users/me").header("Authorization", authorization))
+        mvc.perform(get("/users/me").header("Authorization", authorization))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(user));
-        mvc.perform(get("/api/v1/notifications/stream").header("Authorization", authorization))
+        mvc.perform(get("/notifications/stream").header("Authorization", authorization))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("AUTH_SERVICE_UNAVAILABLE"));
     }
@@ -341,7 +341,7 @@ class AuthenticationFlowIntegrationTest {
     }
 
     private ResultActions loginFrom(String ip, Cookie cookie, String token) throws Exception {
-        return mvc.perform(post("/api/v1/auth/login").cookie(cookie).header("X-XSRF-TOKEN", token)
+        return mvc.perform(post("/auth/login").cookie(cookie).header("X-XSRF-TOKEN", token)
                 .with(request -> {
                     request.setRemoteAddr(ip);
                     return request;
@@ -484,9 +484,9 @@ class AuthenticationFlowIntegrationTest {
         long first = register(firstEmail);
         long second = register(UUID.randomUUID() + "@example.test");
         String firstSession = authorization(firstEmail);
-        String route = "/api/v1/users/" + second;
+        String route = "/users/" + second;
         String avatar = profiles.updateAvatar(second, testImage());
-        mvc.perform(post("/api/v1/users/" + first + "/follow").header("Authorization", firstSession))
+        mvc.perform(post("/users/" + first + "/follow").header("Authorization", firstSession))
                 .andExpect(status().isBadRequest());
 
         var workers = Executors.newFixedThreadPool(2);
@@ -532,20 +532,20 @@ class AuthenticationFlowIntegrationTest {
                 .andExpect(jsonPath("$.data.followingCount").value(1))
                 .andExpect(jsonPath("$.data.followedByCurrentUser").value(true))
                 .andExpect(jsonPath("$.data.mutualFollow").value(true));
-        mvc.perform(get("/api/v1/users/" + first + "/profile").header("Authorization", firstSession))
+        mvc.perform(get("/users/" + first + "/profile").header("Authorization", firstSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.followedByCurrentUser").value(false))
                 .andExpect(jsonPath("$.data.mutualFollow").value(false));
 
-        mvc.perform(post("/api/v1/blocks/" + second).header("Authorization", firstSession)).andExpect(status().isOk());
+        mvc.perform(post("/blocks/" + second).header("Authorization", firstSession)).andExpect(status().isOk());
         assertThat(follows.following(first, 1, 20).items()).isEmpty();
         assertThat(follows.followers(first, 1, 20).items()).isEmpty();
-        mvc.perform(get("/api/v1/blocks").header("Authorization", firstSession))
+        mvc.perform(get("/blocks").header("Authorization", firstSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].blockedNickname").value("测试同学"))
                 .andExpect(jsonPath("$.data[0].blockedAvatarUrl").value(avatar));
         mvc.perform(delete(route + "/follow").header("Authorization", firstSession)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/v1/users/9223372036854775807/followers")).andExpect(status().isNotFound());
+        mvc.perform(get("/users/9223372036854775807/followers")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -559,12 +559,12 @@ class AuthenticationFlowIntegrationTest {
         var ownerSession = auth.login(email, "passwordTest1");
         var otherDevice = auth.login(email, "passwordTest1");
         String actor = "Bearer " + ownerSession.view().accessToken();
-        String endpoint = "/api/v1/admin/users/" + owner;
-        mvc.perform(get("/api/v1/admin/users").header("Authorization", actor)).andExpect(status().isForbidden());
+        String endpoint = "/admin/users/" + owner;
+        mvc.perform(get("/admin/users").header("Authorization", actor)).andExpect(status().isForbidden());
         mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"days\":0}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/v1/admin/users/" + admin + "/disable").header("Authorization", adminSession)
+        mvc.perform(post("/admin/users/" + admin + "/disable").header("Authorization", adminSession)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
         mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
@@ -575,7 +575,7 @@ class AuthenticationFlowIntegrationTest {
         assertThatThrownBy(() -> auth.login(email, "passwordTest1")).isInstanceOf(BusinessException.class);
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
                 assertThat(notices(owner, "ACCOUNT_DISABLED")).isOne());
-        mvc.perform(get("/api/v1/admin/users").param("keyword", email).param("enabled", "false")
+        mvc.perform(get("/admin/users").param("keyword", email).param("enabled", "false")
                         .param("verified", "false").header("Authorization", adminSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].email").value(email))
@@ -583,16 +583,16 @@ class AuthenticationFlowIntegrationTest {
                 .andExpect(jsonPath("$.data.items[0].disabledUntil").exists())
                 .andExpect(jsonPath("$.data.items[0].disabledReason").value("测试封禁"));
 
-        mvc.perform(get("/api/v1/users/search")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/users/search")).andExpect(status().isUnauthorized());
         jdbc.update("UPDATE user_profiles SET nickname = '定时封禁测试同学' WHERE user_id = ?", owner);
-        mvc.perform(get("/api/v1/users/search").param("keyword", "定时封禁测试").header("Authorization", adminSession))
+        mvc.perform(get("/users/search").param("keyword", "定时封禁测试").header("Authorization", adminSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
         expire(owner);
         assertThat(auth.login(email, "passwordTest1")).isNotNull();
         assertEnabledAndSanctionCleared(owner);
         assertThatThrownBy(() -> auth.refresh(ownerSession.credential().cookie()))
                 .isInstanceOf(BusinessException.class);
-        mvc.perform(get("/api/v1/users/search").param("keyword", "定时封禁测试").header("Authorization", adminSession))
+        mvc.perform(get("/users/search").param("keyword", "定时封禁测试").header("Authorization", adminSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].userId").value(owner))
                 .andExpect(jsonPath("$.data.items[0].email").doesNotHaveJsonPath())
@@ -603,7 +603,7 @@ class AuthenticationFlowIntegrationTest {
         assertThat(auth.refresh(existing.cookie())).isNotNull();
         assertEnabledAndSanctionCleared(owner);
         expire(owner);
-        mvc.perform(get("/api/v1/admin/users").param("keyword", email).param("enabled", "true")
+        mvc.perform(get("/admin/users").param("keyword", email).param("enabled", "true")
                         .header("Authorization", adminSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
         assertEnabledAndSanctionCleared(owner);
@@ -637,7 +637,7 @@ class AuthenticationFlowIntegrationTest {
         long review = verification.submitImage(student, new CreateVerificationRequest(
                 "测试同学", studentNumber, keyword + "大学", keyword + "学院"), testImage()).id();
         verification.review(admin, review, false, "证明材料不清晰");
-        String route = "/api/v1/admin/verifications";
+        String route = "/admin/verifications";
         for (String match : List.of(keyword, keyword + "大学", keyword + "学院")) {
             mvc.perform(get(route).param("keyword", match).param("status", "REJECTED")
                             .header("Authorization", adminSession))

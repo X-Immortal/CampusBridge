@@ -24,7 +24,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class NotificationStreamController {
     private final NotificationStreams streams;
 
-    @GetMapping(value = "/api/v1/notifications/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @GetMapping(value = "/notifications/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "订阅站内通知流", description = """
             connected 携带 ok。notification.created 与 notification.read 携带单条通知。
             notification.read-all 携带本次标记为已读的条数 updatedCount。

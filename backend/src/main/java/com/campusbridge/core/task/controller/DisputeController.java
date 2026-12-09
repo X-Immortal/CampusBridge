@@ -38,7 +38,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class DisputeController {
     private final DisputeService service;
 
-    @PostMapping(value = "/api/v1/tasks/{taskId}/disputes", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/tasks/{taskId}/disputes", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "发起履约争议")
     public ApiResponse<TaskDisputeView> open(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long taskId,
@@ -47,7 +47,7 @@ public class DisputeController {
                 service.open(user.getUserId(), taskId, data.reason(), List.of())));
     }
 
-    @PostMapping(value = "/api/v1/tasks/{taskId}/disputes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/tasks/{taskId}/disputes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "附图片发起履约争议")
     public ApiResponse<TaskDisputeView> openWithImages(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
@@ -57,14 +57,14 @@ public class DisputeController {
                 files == null ? List.of() : files)));
     }
 
-    @GetMapping("/api/v1/disputes/{id}")
+    @GetMapping("/disputes/{id}")
     @Operation(summary = "读取履约争议详情")
     public ApiResponse<DisputeView> detail(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id) {
         return ApiResponse.success(service.read(user.getUserId(), id));
     }
 
-    @PostMapping(value = "/api/v1/disputes/{id}/evidence", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/disputes/{id}/evidence", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "提交文字举证")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -78,7 +78,7 @@ public class DisputeController {
         return ApiResponse.success();
     }
 
-    @PostMapping(value = "/api/v1/disputes/{id}/evidence/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/disputes/{id}/evidence/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "提交图片举证")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -93,7 +93,7 @@ public class DisputeController {
         return ApiResponse.success();
     }
 
-    @GetMapping("/api/v1/disputes/{id}/images/{fileId}")
+    @GetMapping("/disputes/{id}/images/{fileId}")
     @Operation(summary = "读取争议举证图片")
     public ResponseEntity<Resource> image(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
                                           @PathVariable @Positive long id, @PathVariable @Positive long fileId) {
@@ -101,7 +101,7 @@ public class DisputeController {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/api/v1/admin/disputes")
+    @GetMapping("/admin/disputes")
     @Operation(summary = "分页查询履约争议")
     public ApiResponse<PagedResult<TaskDisputeView>> list(@Valid @ModelAttribute DisputeQuery query) {
         return ApiResponse.success(service.list(query.getStatus(), query.getPage(), query.getSize())
@@ -109,7 +109,7 @@ public class DisputeController {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
-    @PostMapping("/api/v1/admin/disputes/{id}/claim")
+    @PostMapping("/admin/disputes/{id}/claim")
     @Operation(summary = "认领待裁决争议")
     public ApiResponse<TaskDisputeView> claim(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id) {
@@ -117,7 +117,7 @@ public class DisputeController {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
-    @PostMapping("/api/v1/admin/disputes/{id}/ruling")
+    @PostMapping("/admin/disputes/{id}/ruling")
     @Operation(summary = "裁决履约争议")
     public ApiResponse<TaskDisputeView> resolve(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id, @Valid @RequestBody ResolveDisputeRequest decision) {

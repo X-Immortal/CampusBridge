@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "账号安全")
 @RestController
-@RequestMapping("/api/v1/account")
+@RequestMapping("/account")
 @RequiredArgsConstructor
 public class AccountController {
     private final AuthService auth;

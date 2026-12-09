@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "任务申请")
 @RestController
-@RequestMapping("/api/v1/tasks/{taskId}/applications")
+@RequestMapping("/tasks/{taskId}/applications")
 @RequiredArgsConstructor
 public class TaskApplicationController {
     private final TaskApplicationService taskApplicationService;

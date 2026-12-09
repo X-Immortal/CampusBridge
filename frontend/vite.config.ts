@@ -13,8 +13,18 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: backend, changeOrigin: true },
-      '/ws': { target: backend, ws: true }
+      '/api': {
+        target: backend,
+        changeOrigin: true,
+        ws: true,
+        configure(proxy) {
+          proxy.on('proxyReqWs', (upstream, request) => {
+            // Spring checks the browser origin against the handshake host.
+            const host = request.headers.host
+            if (host) upstream.setHeader('host', host)
+          })
+        }
+      }
     }
   }
 })

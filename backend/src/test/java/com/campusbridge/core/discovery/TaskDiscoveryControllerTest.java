@@ -56,7 +56,7 @@ class TaskDiscoveryControllerTest {
 
     @Test
     void anonymousListMasksTheSameFieldsAsTaskDetail() throws Exception {
-        mvc.perform(get("/api/v1/tasks"))
+        mvc.perform(get("/tasks"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.page").value(1))
@@ -71,7 +71,7 @@ class TaskDiscoveryControllerTest {
     @Test
     void authenticatedListKeepsExistingTaskFields() throws Exception {
         authenticate(1L);
-        mvc.perform(get("/api/v1/tasks"))
+        mvc.perform(get("/tasks"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].providerId").value(2L))
                 .andExpect(jsonPath("$.data.items[0].providerName").value("Provider"))
@@ -79,7 +79,7 @@ class TaskDiscoveryControllerTest {
     }
     @Test
     void publicQueryBindsFiltersWithoutAcceptingPrivateVisibility() throws Exception {
-        mvc.perform(get("/api/v1/tasks")
+        mvc.perform(get("/tasks")
                         .param("keyword", "parcel")
                         .param("category", "ERRAND")
                         .param("campus", "Test Campus")
@@ -102,7 +102,7 @@ class TaskDiscoveryControllerTest {
 
     @Test
     void invalidSortIsRejectedInsteadOfFallingBack() throws Exception {
-        mvc.perform(get("/api/v1/tasks").param("sortBy", "UNKNOWN"))
+        mvc.perform(get("/tasks").param("sortBy", "UNKNOWN"))
                 .andExpect(status().isBadRequest());
     }
 

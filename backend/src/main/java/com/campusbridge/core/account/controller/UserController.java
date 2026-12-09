@@ -29,7 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "用户资料")
 @RestController
-@RequestMapping("/api/v1/users")
+@RequestMapping("/users")
 @RequiredArgsConstructor
 public class UserController {
     private final UserProfileService userProfileService;

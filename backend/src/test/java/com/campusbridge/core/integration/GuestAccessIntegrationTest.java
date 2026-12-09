@@ -82,10 +82,10 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void workspaceRequiresAnAuthenticatedUser() throws Exception {
-        mockMvc.perform(get("/api/v1/users/me/tasks")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/v1/users/me/fulfillments")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/v1/tasks/10/fulfillments")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/v1/fulfillments/10")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/users/me/tasks")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/users/me/fulfillments")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/tasks/10/fulfillments")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/fulfillments/10")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -93,7 +93,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
         when(taskService.listTasks(any(TaskQuery.class), isNull()))
                 .thenReturn(new PagedResult<>(List.of(), 1, 20, 0L));
 
-        mockMvc.perform(get("/api/v1/tasks"))
+        mockMvc.perform(get("/tasks"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
     }
@@ -103,7 +103,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
         when(taskService.getTaskDetail(eq(TASK_ID), isNull()))
                 .thenReturn(publicTask());
 
-        mockMvc.perform(get("/api/v1/tasks/" + TASK_ID))
+        mockMvc.perform(get("/tasks/" + TASK_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.data.id").value(TASK_ID))
@@ -119,7 +119,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
         when(taskService.getTaskDetail(eq(TASK_ID), eq(USER_ID)))
                 .thenReturn(publicTask());
 
-        mockMvc.perform(get("/api/v1/tasks/" + TASK_ID)
+        mockMvc.perform(get("/tasks/" + TASK_ID)
                         .header("Authorization", userToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
@@ -131,13 +131,13 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     void guestCanReadPostDetail() throws Exception {
         when(postService.detail(eq(POST_ID), isNull(), eq(false))).thenReturn(null);
 
-        mockMvc.perform(get("/api/v1/posts/" + POST_ID))
+        mockMvc.perform(get("/posts/" + POST_ID))
                 .andExpect(status().isOk());
     }
 
     @Test
     void guestCannotCreateTask() throws Exception {
-        mockMvc.perform(post("/api/v1/tasks")
+        mockMvc.perform(post("/tasks")
                         .contentType("application/json")
                         .content("{\"title\":\"test\"}"))
                 .andExpect(status().isUnauthorized())
@@ -146,12 +146,12 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void guestCannotAccessMyAccount() throws Exception {
-        mockMvc.perform(get("/api/v1/users/me"))
+        mockMvc.perform(get("/users/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/posts/replied", "/api/v1/posts/marked", "/api/v1/users/me/profile"})
+    @ValueSource(strings = {"/posts/replied", "/posts/marked", "/users/me/profile"})
     void personalReadEndpointsRequireAuthentication(String path) throws Exception {
         mockMvc.perform(get(path))
                 .andExpect(status().isUnauthorized())

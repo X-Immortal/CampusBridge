@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Set;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.utils.SpringDocUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -31,18 +32,18 @@ import org.springframework.security.web.csrf.CsrfToken;
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfig {
     private static final Set<String> PUBLIC_READS = Set.of(
-            "/api/v1/tasks", "/api/v1/tasks/{taskId}", "/api/v1/posts", "/api/v1/posts/{postId}",
-            "/api/v1/posts/tags/recommended", "/api/v1/posts/{postId}/replies",
-            "/api/v1/posts/{postId}/images/{fileId}", "/api/v1/posts/{postId}/replies/{rootReplyId}/children",
-            "/api/v1/users/{userId}/profile", "/api/v1/users/{userId}/avatar", "/api/v1/users/{userId}/tasks",
-            "/api/v1/users/{userId}/posts", "/api/v1/users/{userId}/following", "/api/v1/users/{userId}/followers",
-            "/api/v1/users/{userId}/reviews", "/api/v1/users/{userId}/review-summary",
-            "/api/v1/home/recommendations", "/api/v1/content");
+            "/tasks", "/tasks/{taskId}", "/posts", "/posts/{postId}",
+            "/posts/tags/recommended", "/posts/{postId}/replies",
+            "/posts/{postId}/images/{fileId}", "/posts/{postId}/replies/{rootReplyId}/children",
+            "/users/{userId}/profile", "/users/{userId}/avatar", "/users/{userId}/tasks",
+            "/users/{userId}/posts", "/users/{userId}/following", "/users/{userId}/followers",
+            "/users/{userId}/reviews", "/users/{userId}/review-summary",
+            "/home/recommendations", "/content");
     private static final Set<String> CSRF_WRITES = Set.of(
-            "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout");
+            "/auth/login", "/auth/refresh", "/auth/logout");
 
     @Bean
-    OpenAPI campusBridgeOpenApi() {
+    OpenAPI campusBridgeOpenApi(@Value("${server.servlet.context-path:}") String contextPath) {
         SpringDocUtils.getConfig().addRequestWrapperToIgnore(UserPrincipal.class, CsrfToken.class)
                 .addAnnotationsToIgnore(AuthenticationPrincipal.class);
         var components = new Components().addSecuritySchemes("bearerAuth", new SecurityScheme()
@@ -53,7 +54,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info().title("CampusBridge HTTP API").version("1.0")
                         .description("由 Controller 与 DTO 生成。业务规则见 docs/core/srs.md。"))
-                .servers(List.of(new Server().url("/")))
+                .servers(List.of(new Server().url(contextPath.isEmpty() ? "/" : contextPath)))
                 .components(components);
     }
 
@@ -70,7 +71,7 @@ public class OpenApiConfig {
     private static void applySharedContract(String path, String verb, Operation operation) {
         var responses = operation.getResponses();
         boolean publicRead = verb.equals("GET") && PUBLIC_READS.contains(path);
-        if (!publicRead && !path.startsWith("/api/v1/auth/")) {
+        if (!publicRead && !path.startsWith("/auth/")) {
             operation.addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
             responses.putIfAbsent("401", new ApiResponse().description("未认证或访问令牌无效"));
         }
@@ -82,7 +83,7 @@ public class OpenApiConfig {
             operation.addSecurityItem(cookies);
             responses.putIfAbsent("403", new ApiResponse().description("CSRF 验证失败"));
         }
-        if (path.startsWith("/api/v1/admin/")) {
+        if (path.startsWith("/admin/")) {
             String requirement = "需要当前账号具有 ADMIN 角色。";
             operation.setDescription(operation.getDescription() == null
                     ? requirement : operation.getDescription() + "\n\n" + requirement);

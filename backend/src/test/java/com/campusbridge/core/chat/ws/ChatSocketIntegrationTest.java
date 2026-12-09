@@ -311,7 +311,7 @@ class ChatSocketIntegrationTest {
     }
 
     private WebSocket connect(long userId, String sid, Frames listener) throws Exception {
-        URI uri = URI.create("ws://127.0.0.1:" + port + "/ws/chat?ticket=" + tickets.issue(userId, sid));
+        URI uri = URI.create("ws://127.0.0.1:" + port + "/api/v1/ws/chat?ticket=" + tickets.issue(userId, sid));
         return HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(uri, listener).get(5, TimeUnit.SECONDS);
     }
 

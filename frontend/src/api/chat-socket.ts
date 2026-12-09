@@ -1,3 +1,4 @@
+import { apiPrefix } from './http'
 import type { Schema } from './types'
 
 export type ChatSignal =
@@ -12,7 +13,7 @@ export type ChatFrame =
   | { type: 'ERROR'; code: 'INVALID_SIGNAL' | 'CONVERSATION_NOT_FOUND' | 'CONVERSATION_BLOCKED' | 'INTERNAL_ERROR' }
 
 export function openChatSocket(ticket: string) {
-  const url = new URL('/ws/chat', window.location.origin)
+  const url = new URL(`${apiPrefix}/ws/chat`, window.location.origin)
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
   url.searchParams.set('ticket', ticket)
   return new WebSocket(url)

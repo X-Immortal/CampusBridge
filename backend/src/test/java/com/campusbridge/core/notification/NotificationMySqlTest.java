@@ -120,7 +120,7 @@ class NotificationMySqlTest {
         await().atMost(Duration.ofSeconds(10)).untilAsserted(
                 () -> assertThat(notifications.countUnread(receiver)).isOne());
         long id = notifications.list(receiver, new NotificationQuery()).items().get(0).id();
-        String path = "/api/v1/notifications/" + id;
+        String path = "/notifications/" + id;
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
         mvc.perform(delete(path)).andExpect(status().isUnauthorized());
         mvc.perform(get(path).header("Authorization", bearer(other))).andExpect(status().isNotFound());

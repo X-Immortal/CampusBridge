@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "公开评价")
 @RestController
-@RequestMapping("/api/v1/users/{userId}")
+@RequestMapping("/users/{userId}")
 @RequiredArgsConstructor
 public class PublicReviewController {
     private final ReviewService reviews;

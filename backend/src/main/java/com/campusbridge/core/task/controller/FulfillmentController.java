@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class FulfillmentController {
     private final TaskFulfillmentReadService fulfillments;
 
-    @GetMapping("/api/v1/users/me/fulfillments")
+    @GetMapping("/users/me/fulfillments")
     @Operation(summary = "查询本人参与的履约")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -42,7 +42,7 @@ public class FulfillmentController {
         return ApiResponse.success(fulfillments.mine(principal.getUserId(), role, status, query));
     }
 
-    @GetMapping("/api/v1/tasks/{taskId}/fulfillments")
+    @GetMapping("/tasks/{taskId}/fulfillments")
     @Operation(summary = "查询有权查看的任务履约")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -53,7 +53,7 @@ public class FulfillmentController {
         return ApiResponse.success(fulfillments.readable(taskId, principal.getUserId()));
     }
 
-    @GetMapping("/api/v1/fulfillments/{fulfillmentId}")
+    @GetMapping("/fulfillments/{fulfillmentId}")
     @Operation(summary = "读取单次履约详情")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")

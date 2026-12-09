@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChatTicketController {
     private final ChatTicketService tickets;
 
-    @PostMapping("/api/v1/chat/ws-ticket")
+    @PostMapping("/chat/ws-ticket")
     @Operation(summary = "签发一次性私聊连接票据")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")

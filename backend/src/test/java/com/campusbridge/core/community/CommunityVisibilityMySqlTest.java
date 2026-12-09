@@ -145,7 +145,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     void tagsNormalizeAndFilterPublicRepliedAndMarkedPostsAndContent() throws Exception {
         String ownerToken = "Bearer " + tokens.issueAccessToken(owner, UserRole.USER, false, SESSION);
         String peerToken = "Bearer " + tokens.issueAccessToken(peer, UserRole.USER, false, SESSION);
-        mvc.perform(post("/api/v1/posts").header("Authorization", ownerToken)
+        mvc.perform(post("/posts").header("Authorization", ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"公开测试帖子","content":"活动信息","tags":[" 自习 ","校园活动","自习"]}
@@ -158,31 +158,31 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
         jdbc.update("INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES(?,'POST',?,'MARK')",
                 peer, postId);
         posts.createPost(owner, new CreatePostRequest("待审内容", "活动签到", List.of("自习", "仅待审")));
-        mvc.perform(get("/api/v1/posts").param("tag", " 自习 "))
+        mvc.perform(get("/posts").param("tag", " 自习 "))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(postId));
-        mvc.perform(get("/api/v1/posts/replied").param("tag", "校园活动").header("Authorization", peerToken))
+        mvc.perform(get("/posts/replied").param("tag", "校园活动").header("Authorization", peerToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].post.id").value(postId));
-        mvc.perform(get("/api/v1/posts/marked").param("tag", "自习").header("Authorization", peerToken))
+        mvc.perform(get("/posts/marked").param("tag", "自习").header("Authorization", peerToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(postId));
-        mvc.perform(get("/api/v1/content").param("tag", "自习"))
+        mvc.perform(get("/content").param("tag", "自习"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].sourceId").value(postId))
                 .andExpect(jsonPath("$.data.items[0].tags.length()").value(2))
                 .andExpect(jsonPath("$.data.items[0].category").doesNotHaveJsonPath());
-        mvc.perform(get("/api/v1/content").param("tag", "自习").param("itemTypes", "TASK"))
+        mvc.perform(get("/content").param("tag", "自习").param("itemTypes", "TASK"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
-        mvc.perform(get("/api/v1/posts/tags/recommended"))
+        mvc.perform(get("/posts/tags/recommended"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[?(@ == '仅待审')]").isEmpty());
 
-        mvc.perform(put("/api/v1/posts/" + postId).header("Authorization", ownerToken)
+        mvc.perform(put("/posts/" + postId).header("Authorization", ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"公开测试帖子","content":"活动信息","tags":[]}
                                 """))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.tags").isEmpty());
-        mvc.perform(get("/api/v1/content").param("tag", "自习"))
+        mvc.perform(get("/content").param("tag", "自习"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
 
@@ -195,16 +195,16 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
         var deleted = posts.createPost(owner, new CreatePostRequest("课程公示", "活动信息", List.of("资料")));
         posts.deletePost(owner, deleted.id());
 
-        mvc.perform(get("/api/v1/users/" + owner + "/posts").param("tag", "资料"))
+        mvc.perform(get("/users/" + owner + "/posts").param("tag", "资料"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2));
-        mvc.perform(get("/api/v1/users/" + owner + "/posts").param("keyword", "课程"))
+        mvc.perform(get("/users/" + owner + "/posts").param("keyword", "课程"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value(published.id()))
                 .andExpect(jsonPath("$.data.total").value(1));
-        mvc.perform(get("/api/v1/users/999999999/posts")).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/users/me/posts")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/users/me/posts").header("Authorization", bearer(owner, UserRole.USER)))
+        mvc.perform(get("/users/999999999/posts")).andExpect(status().isNotFound());
+        mvc.perform(get("/users/me/posts")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/users/me/posts").header("Authorization", bearer(owner, UserRole.USER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
-        mvc.perform(get("/api/v1/users/me/posts").header("Authorization", bearer(owner, UserRole.USER))
+        mvc.perform(get("/users/me/posts").header("Authorization", bearer(owner, UserRole.USER))
                         .param("status", "PENDING_REVIEW"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(pending.id()));
@@ -223,7 +223,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
         assertThat(second.parentReplyId()).isEqualTo(first);
         assertThat(second.parentAuthorName()).isEqualTo("楼主");
 
-        String path = "/api/v1/posts/" + postId + "/replies";
+        String path = "/posts/" + postId + "/replies";
         interactions.likeReply(owner, postId, second.id());
         mvc.perform(get(path).header("Authorization", bearer(owner, UserRole.USER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
@@ -238,7 +238,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
         assertThatThrownBy(() -> interactions.pinReply(owner, postId, first))
                 .isInstanceOf(BusinessException.class);
         String ownerToken = bearer(owner, UserRole.USER);
-        String unpinPath = "/api/v1/posts/" + postId + "/pin";
+        String unpinPath = "/posts/" + postId + "/pin";
         mvc.perform(delete(unpinPath).header("Authorization", ownerToken)).andExpect(status().isNoContent());
         mvc.perform(post(path + "/" + root + "/pin").header("Authorization", ownerToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.pinnedReplyId").value(root));
@@ -273,7 +273,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
         byte[] data = """
                 {"title":"课程资料更新","content":"新的内容","tags":["资料"],"keepFileIds":[]}
                 """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        mvc.perform(multipart(HttpMethod.PUT, "/api/v1/posts/" + postId)
+        mvc.perform(multipart(HttpMethod.PUT, "/posts/" + postId)
                         .file(new MockMultipartFile("data", "", "application/json", data))
                         .header("Authorization", bearer(owner, UserRole.USER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.title").value("课程资料更新"));
@@ -303,7 +303,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
             interactions.pinReply(owner, postId, reply.id());
         });
 
-        String path = "/api/v1/posts/" + postId;
+        String path = "/posts/" + postId;
         mvc.perform(get(path + "/replies").param("page", "1").param("size", "50"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(51))
@@ -318,7 +318,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
                 .andExpect(jsonPath("$.data.replies").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.pinnedReply.content").value("回复 51"));
         posts.deletePost(owner, postId);
-        String archive = "/api/v1/admin/posts/" + postId;
+        String archive = "/admin/posts/" + postId;
         String adminToken = "Bearer " + tokens.issueAccessToken(admin, UserRole.ADMIN, false, SESSION);
         String ownerToken = "Bearer " + tokens.issueAccessToken(owner, UserRole.USER, false, SESSION);
         mvc.perform(get(path).header("Authorization", ownerToken)).andExpect(status().isNotFound());

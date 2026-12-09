@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "用户关注")
 @RestController
-@RequestMapping("/api/v1/users/{userId}")
+@RequestMapping("/users/{userId}")
 @RequiredArgsConstructor
 public class UserFollowController {
     private final UserFollowService follows;

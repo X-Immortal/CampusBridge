@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "站内积分")
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/v1/points")
+@RequestMapping("/points")
 public class PointController {
     private final PointService service;
 

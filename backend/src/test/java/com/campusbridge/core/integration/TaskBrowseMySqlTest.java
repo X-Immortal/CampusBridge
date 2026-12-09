@@ -77,14 +77,14 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("INSERT INTO user_profiles(user_id,nickname,interest_tags) VALUES(?, '路人', JSON_ARRAY('看书'))",
                 owner);
         jdbc.update("INSERT INTO user_credits(user_id) VALUES(?)", owner);
-        mvc.perform(get("/api/v1/users/{id}/profile", owner))
+        mvc.perform(get("/users/{id}/profile", owner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.nickname").value("路人"))
                 .andExpect(jsonPath("$.data.interestTags[0]").value("看书"))
                 .andExpect(jsonPath("$.data.creditScore").value(70))
                 .andExpect(jsonPath("$.data.reviewSummary").isMap())
                 .andExpect(jsonPath("$.data.email").doesNotExist());
-        mvc.perform(get("/api/v1/users/{id}/tasks", owner))
+        mvc.perform(get("/users/{id}/tasks", owner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(3))
                 .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
@@ -96,15 +96,15 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("INSERT INTO user_credits(user_id) VALUES (?)", provider);
         jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'可以协助')",
                 taskId, provider);
-        mvc.perform(get("/api/v1/tasks/{id}/applications", taskId).header("Authorization", bearer(owner)))
+        mvc.perform(get("/tasks/{id}/applications", taskId).header("Authorization", bearer(owner)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].applicantId").value(provider))
                 .andExpect(jsonPath("$.data[0].reviewSummary").isMap());
-        mvc.perform(get("/api/v1/tasks/{id}/applications", taskId).header("Authorization", bearer(provider)))
+        mvc.perform(get("/tasks/{id}/applications", taskId).header("Authorization", bearer(provider)))
                 .andExpect(status().isForbidden());
         jdbc.update("UPDATE tasks SET status='CANCELLED' WHERE id=?", taskId);
         jdbc.update("UPDATE task_applications SET status='CANCELLED',handled_at=NOW() WHERE task_id=?", taskId);
-        byte[] body = mvc.perform(get("/api/v1/task-applications/mine").header("Authorization", bearer(provider)))
+        byte[] body = mvc.perform(get("/task-applications/mine").header("Authorization", bearer(provider)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].application.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.data[0].task.status").value("CANCELLED"))
@@ -125,17 +125,17 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     void reviewsDistinguishMissingResourcesFromForbiddenFulfillments() throws Exception {
         long taskId = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND status='IN_PROGRESS'",
                 Long.class, owner);
-        mvc.perform(get("/api/v1/tasks/{id}/reviews", taskId).header("Authorization", bearer(provider)))
+        mvc.perform(get("/tasks/{id}/reviews", taskId).header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
-        mvc.perform(get("/api/v1/tasks/{id}/reviews", taskId).header("Authorization", bearer(user("unrelated"))))
+        mvc.perform(get("/tasks/{id}/reviews", taskId).header("Authorization", bearer(user("unrelated"))))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
-        mvc.perform(get("/api/v1/tasks/{id}/reviews", Long.MAX_VALUE).header("Authorization", bearer(owner)))
+        mvc.perform(get("/tasks/{id}/reviews", Long.MAX_VALUE).header("Authorization", bearer(owner)))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TASK_NOT_FOUND"));
-        mvc.perform(get("/api/v1/users/{id}/reviews", Long.MAX_VALUE))
+        mvc.perform(get("/users/{id}/reviews", Long.MAX_VALUE))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
-        mvc.perform(get("/api/v1/users/{id}/review-summary", Long.MAX_VALUE))
+        mvc.perform(get("/users/{id}/review-summary", Long.MAX_VALUE))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
-        mvc.perform(get("/api/v1/users/{id}/reviews", owner).param("page", "0"))
+        mvc.perform(get("/users/{id}/reviews", owner).param("page", "0"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("page"));
     }
 
@@ -145,12 +145,12 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,0)", owner);
         jdbc.update("INSERT INTO point_check_ins(user_id,check_in_date,reward_amount) VALUES(?,?,5)",
                 owner, today.minusDays(1));
-        mvc.perform(get("/api/v1/points").header("Authorization", bearer(owner)))
+        mvc.perform(get("/points").header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.checkedInToday").value(false));
-        mvc.perform(post("/api/v1/points/check-ins").header("Authorization", bearer(owner)))
+        mvc.perform(post("/points/check-ins").header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.checkedInToday").value(true))
                 .andExpect(jsonPath("$.data.balance").value(5));
-        mvc.perform(get("/api/v1/points").header("Authorization", bearer(owner)))
+        mvc.perform(get("/points").header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.checkedInToday").value(true));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM point_check_ins WHERE user_id=? AND check_in_date=?",
                 Long.class, owner, today)).isOne();
@@ -163,7 +163,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update(insert, owner, "第一笔");
         jdbc.update(insert, owner, "第二笔");
         jdbc.update(insert, provider, "他人积分");
-        mvc.perform(get("/api/v1/points/transactions").param("page", "2").param("size", "1")
+        mvc.perform(get("/points/transactions").param("page", "2").param("size", "1")
                         .header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
                 .andExpect(jsonPath("$.data.page").value(2)).andExpect(jsonPath("$.data.size").value(1))
@@ -172,38 +172,38 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
 
     @Test
     void plazaAndFeedListOnlyRecruitingTasks() throws Exception {
-        mvc.perform(get("/api/v1/tasks").param("keyword", prefix))
+        mvc.perform(get("/tasks").param("keyword", prefix))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].category").value("TUTORING"))
                 .andExpect(jsonPath("$.data.items[0].matchingMode").value("APPLICATION"))
                 .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
-        mvc.perform(get("/api/v1/content").param("keyword", prefix))
+        mvc.perform(get("/content").param("keyword", prefix))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].rewardType").value("OFFLINE"));
     }
 
     @Test
     void workspaceUsesTheSignedInAccountForOwnedAndAcceptedTasks() throws Exception {
-        mvc.perform(get("/api/v1/users/me/tasks")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix)
+        mvc.perform(get("/users/me/tasks")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix)
                         .header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
-        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix)
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix)
                         .header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].status").value("IN_PROGRESS"));
-        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix).param("role", "REQUESTER")
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix).param("role", "REQUESTER")
                         .header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
-        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix).param("role", "REQUESTER")
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix).param("role", "REQUESTER")
                         .header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
-        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix).param("role", "PROVIDER")
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix).param("role", "PROVIDER")
                         .param("status", "IN_PROGRESS").header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
-        mvc.perform(get("/api/v1/users/me/tasks").param("role", "invalid").header("Authorization", bearer(owner)))
+        mvc.perform(get("/users/me/tasks").param("role", "invalid").header("Authorization", bearer(owner)))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix)
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix)
                         .param("workspaceUserId", Long.toString(owner)).header("Authorization", bearer(user("other"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
@@ -225,8 +225,8 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("INSERT INTO completion_proofs(fulfillment_id,submitter_id,description,reject_reason,"
                 + "submitted_at,rejected_at) VALUES(?,?,?, ?,NOW() - INTERVAL 2 HOUR,NOW() - INTERVAL 1 HOUR)",
                 first, former, "earlier proof", "please add a photo");
-        String path = "/api/v1/tasks/" + taskId;
-        mvc.perform(get("/api/v1/users/me/tasks").param("keyword", prefix + "replacement").param("role", "PROVIDER")
+        String path = "/tasks/" + taskId;
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix + "replacement").param("role", "PROVIDER")
                         .header("Authorization", bearer(former)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(taskId));
@@ -242,7 +242,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get(path).header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"));
 
-        String firstPath = "/api/v1/fulfillments/" + first;
+        String firstPath = "/fulfillments/" + first;
         mvc.perform(get(firstPath).header("Authorization", bearer(former)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.fulfillment.id").value(first))
                 .andExpect(jsonPath("$.data.fulfillment.requesterName").value("发布同学"))
@@ -260,9 +260,9 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get(firstPath).header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"));
         mvc.perform(get(firstPath).header("Authorization", bearer(provider))).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/fulfillments/" + second).header("Authorization", bearer(former)))
+        mvc.perform(get("/fulfillments/" + second).header("Authorization", bearer(former)))
                 .andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/fulfillments/" + second).header("Authorization", bearer(provider)))
+        mvc.perform(get("/fulfillments/" + second).header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"))
                 .andExpect(jsonPath("$.data.submissions[0].proof.description").value("second proof"));
 
@@ -276,7 +276,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get(listPath).header("Authorization", bearer(user("reader"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
 
-        String mine = "/api/v1/users/me/fulfillments";
+        String mine = "/users/me/fulfillments";
         mvc.perform(get(mine).param("role", "PROVIDER").header("Authorization", bearer(former)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].fulfillment.id").value(first))
@@ -324,7 +324,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 new MockMultipartFile("files", "second.png", "image/png", png)).getId();
         jdbc.update("INSERT INTO completion_proof_files(proof_id,file_id,sort_order) VALUES(?,?,0),(?,?,1)",
                 proof, file, proof, secondFile);
-        String path = "/api/v1/tasks/" + taskId;
+        String path = "/tasks/" + taskId;
         String image = "/completion/" + proof + "/images/" + file;
         long dispute = jdbc.queryForObject("SELECT id FROM task_disputes WHERE fulfillment_id=?", Long.class, attempt);
         long evidence = files.save(provider, FilePurpose.DISPUTE_EVIDENCE,
@@ -334,8 +334,9 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("INSERT INTO task_dispute_files(dispute_id,uploader_id,file_id,note) "
                         + "VALUES(?,?,?,'response'),(?,?,?,'delivery')",
                 dispute, owner, secondEvidence, dispute, provider, evidence);
-        String disputePath = "/api/v1/disputes/" + dispute;
+        String disputePath = "/disputes/" + dispute;
         String disputeImage = disputePath + "/images/" + evidence;
+        String publicPrefix = "/api/v1";
         for (long reader : new long[]{owner, provider, handler}) {
             mvc.perform(get(disputeImage).header("Authorization", bearer(reader)))
                     .andExpect(status().isOk()).andExpect(content().bytes(png));
@@ -346,18 +347,19 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         }
         mvc.perform(get(path).header("Authorization", bearer(handler)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"));
-        String fulfillmentPath = "/api/v1/fulfillments/" + attempt;
+        String fulfillmentPath = "/fulfillments/" + attempt;
         mvc.perform(get(fulfillmentPath).header("Authorization", bearer(handler)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.dispute.id").value(dispute))
                 .andExpect(jsonPath("$.data.routeHint").value("private"))
-                .andExpect(jsonPath("$.data.submissions[0].attachments[0].fileUrl").value(path + image))
+                .andExpect(jsonPath("$.data.submissions[0].attachments[0].fileUrl").value(publicPrefix + path + image))
                 .andExpect(jsonPath("$.data.submissions[0].attachments[1].fileUrl")
-                        .value(path + "/completion/" + proof + "/images/" + secondFile));
+                        .value(publicPrefix + path + "/completion/" + proof + "/images/" + secondFile));
         mvc.perform(get(disputePath).header("Authorization", bearer(handler)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.images.length()").value(2))
-                .andExpect(jsonPath("$.data.images[0].file.fileUrl").value(disputeImage))
-                .andExpect(jsonPath("$.data.images[1].file.fileUrl").value(disputePath + "/images/" + secondEvidence))
+                .andExpect(jsonPath("$.data.images[0].file.fileUrl").value(publicPrefix + disputeImage))
+                .andExpect(jsonPath("$.data.images[1].file.fileUrl")
+                        .value(publicPrefix + disputePath + "/images/" + secondEvidence))
                 .andExpect(jsonPath("$.data.submissions[0].attachments.length()").value(2));
         mvc.perform(get(path + "/fulfillments").header("Authorization", bearer(handler)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));
@@ -380,7 +382,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get(path + image).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + "/reviews").header("Authorization", bearer(otherAdmin)))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
-        mvc.perform(get("/api/v1/tasks/" + task(owner, "other-task", "OPEN", 24) + image)
+        mvc.perform(get("/tasks/" + task(owner, "other-task", "OPEN", 24) + image)
                 .header("Authorization", bearer(owner))).andExpect(status().isNotFound());
     }
 
@@ -397,19 +399,19 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
             jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", attempt, id);
             jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message,status)"
                     + " VALUES(?,?,'fixture','WITHDRAWN')", id, pastApplicant);
-            String path = "/api/v1/tasks/" + id;
+            String path = "/tasks/" + id;
             for (long reader : new long[]{pastApplicant, former, admin}) {
                 mvc.perform(get(path).header("Authorization", bearer(reader)))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").doesNotExist());
             }
             mvc.perform(get(path)).andExpect(status().isNotFound());
             mvc.perform(get(path).header("Authorization", bearer(outsider))).andExpect(status().isNotFound());
-            mvc.perform(get("/api/v1/fulfillments/" + attempt).header("Authorization", bearer(former)))
+            mvc.perform(get("/fulfillments/" + attempt).header("Authorization", bearer(former)))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").doesNotExist());
         }
         for (String state : new String[]{"PENDING_REVIEW", "REJECTED"}) {
             long id = task(owner, state, state, 24);
-            String path = "/api/v1/tasks/" + id;
+            String path = "/tasks/" + id;
             mvc.perform(get(path).header("Authorization", bearer(owner))).andExpect(status().isOk());
             mvc.perform(get(path).header("Authorization", bearer(admin))).andExpect(status().isOk());
             mvc.perform(get(path).header("Authorization", bearer(outsider))).andExpect(status().isNotFound());

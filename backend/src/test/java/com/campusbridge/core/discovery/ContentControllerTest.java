@@ -24,7 +24,7 @@ class ContentControllerTest {
         ContentService service = mock(ContentService.class);
         var mvc = MockMvcBuilders.standaloneSetup(new ContentController(service)).build();
 
-        mvc.perform(get("/api/v1/content").param("itemTypes", "POST,TASK")
+        mvc.perform(get("/content").param("itemTypes", "POST,TASK")
                         .param("keyword", "资料").param("sortBy", "DEADLINE"))
                 .andExpect(status().isOk());
 
@@ -44,10 +44,10 @@ class ContentControllerTest {
         var mvc = MockMvcBuilders.standaloneSetup(new ContentController(service)).build();
 
         for (String parameter : new String[]{"itemTypes", "sortBy"}) {
-            mvc.perform(get("/api/v1/content").param(parameter, "UNKNOWN"))
+            mvc.perform(get("/content").param(parameter, "UNKNOWN"))
                     .andExpect(status().isBadRequest());
         }
-        mvc.perform(get("/api/v1/content").param("page", "0").param("size", "101"))
+        mvc.perform(get("/content").param("page", "0").param("size", "101"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }

@@ -26,7 +26,7 @@ import java.util.List;
 
 @Tag(name = "履约评价")
 @RestController
-@RequestMapping("/api/v1/tasks/{taskId}/reviews")
+@RequestMapping("/tasks/{taskId}/reviews")
 @RequiredArgsConstructor
 public class ReviewController {
 

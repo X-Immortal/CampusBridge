@@ -29,15 +29,15 @@ public class SecurityConfig {
 
     private static final PathPatternRequestMatcher.Builder PATH = PathPatternRequestMatcher.withDefaults();
     private static final RequestMatcher COOKIE_WRITES = new OrRequestMatcher(
-            PATH.matcher(HttpMethod.POST, "/api/v1/auth/login"),
-            PATH.matcher(HttpMethod.POST, "/api/v1/auth/refresh"),
-            PATH.matcher(HttpMethod.POST, "/api/v1/auth/logout"));
+            PATH.matcher(HttpMethod.POST, "/auth/login"),
+            PATH.matcher(HttpMethod.POST, "/auth/refresh"),
+            PATH.matcher(HttpMethod.POST, "/auth/logout"));
     private static final RequestMatcher PUBLIC_AUTH = new OrRequestMatcher(
-            COOKIE_WRITES, PATH.matcher(HttpMethod.GET, "/api/v1/auth/csrf"),
-            PATH.matcher(HttpMethod.POST, "/api/v1/auth/register"),
-            PATH.matcher(HttpMethod.POST, "/api/v1/auth/register/send-code"),
-            PATH.matcher(HttpMethod.POST, "/api/v1/auth/password/send-code"),
-            PATH.matcher(HttpMethod.POST, "/api/v1/auth/password/reset"));
+            COOKIE_WRITES, PATH.matcher(HttpMethod.GET, "/auth/csrf"),
+            PATH.matcher(HttpMethod.POST, "/auth/register"),
+            PATH.matcher(HttpMethod.POST, "/auth/register/send-code"),
+            PATH.matcher(HttpMethod.POST, "/auth/password/send-code"),
+            PATH.matcher(HttpMethod.POST, "/auth/password/reset"));
 
     private final JwtUserAuthenticationConverter jwtAuthenticationConverter;
     private final SecurityErrorHandler errors;
@@ -74,17 +74,17 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(PUBLIC_AUTH).permitAll()
                         .requestMatchers(HttpMethod.GET, "/ws/chat",
-                                "/api/v1/home/recommendations", "/api/v1/content",
-                                "/api/v1/tasks", "/api/v1/tasks/{id:[0-9]+}",
-                                "/api/v1/posts", "/api/v1/posts/{id:[0-9]+}", "/api/v1/posts/tags/recommended",
-                                "/api/v1/posts/{id:[0-9]+}/replies",
-                                "/api/v1/posts/{id:[0-9]+}/replies/{rootReplyId:[0-9]+}/children",
-                                "/api/v1/posts/{id:[0-9]+}/images/{fileId:[0-9]+}",
-                                "/api/v1/users/{id:[0-9]+}/profile", "/api/v1/users/{id:[0-9]+}/avatar",
-                                "/api/v1/users/{id:[0-9]+}/posts",
-                                "/api/v1/users/{id:[0-9]+}/tasks", "/api/v1/users/{id:[0-9]+}/review-summary",
-                                "/api/v1/users/{id:[0-9]+}/following", "/api/v1/users/{id:[0-9]+}/followers",
-                                "/api/v1/users/{id:[0-9]+}/reviews").permitAll()
+                                "/home/recommendations", "/content",
+                                "/tasks", "/tasks/{id:[0-9]+}",
+                                "/posts", "/posts/{id:[0-9]+}", "/posts/tags/recommended",
+                                "/posts/{id:[0-9]+}/replies",
+                                "/posts/{id:[0-9]+}/replies/{rootReplyId:[0-9]+}/children",
+                                "/posts/{id:[0-9]+}/images/{fileId:[0-9]+}",
+                                "/users/{id:[0-9]+}/profile", "/users/{id:[0-9]+}/avatar",
+                                "/users/{id:[0-9]+}/posts",
+                                "/users/{id:[0-9]+}/tasks", "/users/{id:[0-9]+}/review-summary",
+                                "/users/{id:[0-9]+}/following", "/users/{id:[0-9]+}/followers",
+                                "/users/{id:[0-9]+}/reviews").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());

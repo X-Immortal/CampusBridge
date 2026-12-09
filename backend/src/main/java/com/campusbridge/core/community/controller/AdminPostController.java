@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminPostController {
     private final PostService posts;
 
-    @GetMapping("/api/v1/admin/posts/{id}")
+    @GetMapping("/admin/posts/{id}")
     @Operation(summary = "读取管理员可见的帖子留档")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -37,7 +37,7 @@ public class AdminPostController {
         return ApiResponse.success(posts.detail(id, principal.getUserId(), true));
     }
 
-    @GetMapping("/api/v1/admin/posts/{id}/replies")
+    @GetMapping("/admin/posts/{id}/replies")
     @Operation(summary = "分页读取管理员可见的帖子回复")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")

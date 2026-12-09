@@ -72,7 +72,7 @@ class AccountFileApiIntegrationTest {
             entity.setId(10L);
             return 1;
         });
-        mvc.perform(multipart("/api/v1/verifications")
+        mvc.perform(multipart("/verifications")
                         .file(new MockMultipartFile("data", "", "application/json", DATA.getBytes()))
                         .file(new MockMultipartFile("file", "card.png", "image/png", new byte[]{1})))
                 .andExpect(status().isAccepted())
@@ -82,11 +82,11 @@ class AccountFileApiIntegrationTest {
 
     @Test
     void imageJsonAndMissingMultipartFileAreRejected() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/verifications")
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/verifications")
                         .contentType("application/json").content(DATA))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
-        mvc.perform(multipart("/api/v1/verifications")
+        mvc.perform(multipart("/verifications")
                         .file(new MockMultipartFile("data", "", "application/json", DATA.getBytes())))
                 .andExpect(status().isBadRequest());
         verify(files, never()).save(any(), any(), any());
@@ -100,13 +100,13 @@ class AccountFileApiIntegrationTest {
         entity.setStatus(VerificationStatus.PENDING);
         entity.setEvidenceFileId(30L);
         when(verifications.selectById(10L)).thenReturn(entity);
-        mvc.perform(get("/api/v1/verifications/10/image")).andExpect(status().isForbidden());
+        mvc.perform(get("/verifications/10/image")).andExpect(status().isForbidden());
         verify(files, never()).read(any());
 
         authenticate(8L, UserRole.USER);
         byte[] bytes = {1, 2, 3};
         when(files.read(30L)).thenReturn(new FileContent(new ByteArrayResource(bytes), "image/png", bytes.length));
-        mvc.perform(get("/api/v1/verifications/10/image"))
+        mvc.perform(get("/verifications/10/image"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(content().bytes(bytes));

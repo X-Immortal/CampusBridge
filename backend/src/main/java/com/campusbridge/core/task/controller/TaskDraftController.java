@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "任务与履约")
 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "需要完成校园实名认证")
 @RestController
-@RequestMapping("/api/v1/task-drafts")
+@RequestMapping("/task-drafts")
 @RequiredArgsConstructor
 public class TaskDraftController {
     private final TaskDraftService drafts;

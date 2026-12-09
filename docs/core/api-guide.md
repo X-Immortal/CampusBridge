@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.5 · **更新日期：** 2026-12-09
+**版本：** 1.6 · **更新日期：** 2026-12-09
 
 下文的 HTTP 路径均以 `/api/v1` 为前缀。请求字段、查询参数、响应类型及全部管理入口见 [OpenAPI](../openapi.yaml)。任务与履约的状态图、争议裁决表见 [SRS 第 6 节](srs.md)。
 
@@ -77,6 +77,6 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 `POST /conversations` 指定 `peerUserId`，同一对用户复用同一会话；`GET /conversations/{id}` 提供只读会话元数据（不触发已读）。`ConversationView` 附带可空 `peerAvatarUrl`。使用 `POST /conversations/{id}/messages` 提交 JSON 文字消息（`content`），使用 `POST /conversations/{id}/messages/image` 上传 `file`。两个请求均可带来源对象 `context`，同时提供 `type` 与 `id`。图片请求的 `context` 是 JSON 部分。发送消息会推进本人已读水位，也可调用 `POST /conversations/{id}/read` 主动标记。拉黑关系通过 `/blocks` 管理，`GET /blocks` 返回的 `UserBlockView` 含 `blockedNickname` 与可空 `blockedAvatarUrl`，`POST /blocks/{blockedUserId}` 同步双向解除双方关注并返回 `data.blocked`，`DELETE /blocks/{blockedUserId}` 成功时返回 204。
 
-客户端先带访问令牌调用 `POST /chat/ws-ticket`，再使用 `/ws/chat?ticket=…` 建立原生 WebSocket。票据限用一次，有效 30 秒。连接建成时核验刷新会话，随后每 20 秒按已缓存的到期时间清理失效连接。通过连接接收消息和已读回执；查询在线状态或发送输入提示时，发送带 `conversationId` 的 `PRESENCE` 或 `TYPING` 消息。断线后用 HTTP 游标补拉，再取新票据重连。
+客户端先带访问令牌调用 `POST /chat/ws-ticket`，再使用 `/api/v1/ws/chat?ticket=…` 建立原生 WebSocket。票据限用一次，有效 30 秒。连接建成时核验刷新会话，随后每 20 秒按已缓存的到期时间清理失效连接。通过连接接收消息和已读回执；查询在线状态或发送输入提示时，发送带 `conversationId` 的 `PRESENCE` 或 `TYPING` 消息。断线后用 HTTP 游标补拉，再取新票据重连。
 
 `GET /notifications` 支持类型、关键词和未读筛选，`GET /notifications/{id}` 查询本人单条通知，`DELETE /notifications/{id}` 删除本人通知。`GET /notifications/unread-count` 查询未读数，单条和全部已读分别调用 `POST /notifications/{id}/read`、`POST /notifications/read-all`。实时通知使用带 Bearer 头的 `GET /notifications/stream`。浏览器可用支持请求头的流式 fetch，监听推送并在重连时重新拉取列表和未读数。SSE 建连时按刷新会话的剩余时长设置超时，每 20 秒发送心跳注释。`connected` 的数据为 `ok`，`notification.created` 和 `notification.read` 的数据为通知对象，`notification.read-all` 的数据为含整数 `updatedCount` 的对象。通知流使用 `Cache-Control: no-store` 和 `X-Accel-Buffering: no`。会话撤销时从实时投递和信令路由移除关联连接，并关闭连接。

@@ -41,7 +41,7 @@ public class TaskController {
     private final CompletionService completionService;
     private final TaskApplicationService matching;
 
-    @PostMapping("/api/v1/tasks/{taskId}/accept")
+    @PostMapping("/tasks/{taskId}/accept")
     @Operation(summary = "直接接单")
     public ApiResponse<TaskFulfillmentView> acceptDirect(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
@@ -50,7 +50,7 @@ public class TaskController {
                 matching.acceptDirect(principal.getUserId(), taskId)));
     }
 
-    @PostMapping(value = "/api/v1/tasks", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/tasks", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "发布任务")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", useReturnTypeSchema = true)
@@ -65,7 +65,7 @@ public class TaskController {
         return ApiResponse.success(taskService.createTask(currentUserId, request));
     }
 
-    @PostMapping("/api/v1/tasks/{taskId}/cancel")
+    @PostMapping("/tasks/{taskId}/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "取消待审或招募中的任务")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -78,7 +78,7 @@ public class TaskController {
         taskService.cancelTask(principal.getUserId(), taskId);
     }
 
-    @PostMapping("/api/v1/tasks/{taskId}/provider-withdrawal")
+    @PostMapping("/tasks/{taskId}/provider-withdrawal")
     @Operation(summary = "接单者退出履约")
     public ApiResponse<TaskView> withdrawProvider(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
@@ -89,7 +89,7 @@ public class TaskController {
         return ApiResponse.success(task);
     }
 
-    @PostMapping(value = "/api/v1/tasks/{taskId}/completion", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/tasks/{taskId}/completion", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "提交文字完成凭证")
     public ApiResponse<CompletionProofView> submitCompletion(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
@@ -100,7 +100,7 @@ public class TaskController {
                 completionService.submitCompletionProof(currentUserId, taskId, request)));
     }
 
-    @PostMapping(value = "/api/v1/tasks/{taskId}/completion", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/tasks/{taskId}/completion", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "提交图文完成凭证")
     public ApiResponse<CompletionProofView> submitCompletionWithImages(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
@@ -111,7 +111,7 @@ public class TaskController {
                 principal.getUserId(), taskId, request, files == null ? List.of() : files)));
     }
 
-    @GetMapping("/api/v1/tasks/{taskId}/completion/{proofId}/images/{fileId}")
+    @GetMapping("/tasks/{taskId}/completion/{proofId}/images/{fileId}")
     @Operation(summary = "读取完成凭证图片")
     public ResponseEntity<Resource> readCompletionImage(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
@@ -121,7 +121,7 @@ public class TaskController {
         return completionService.readImage(principal.getUserId(), taskId, proofId, fileId).toResponse();
     }
 
-    @PostMapping("/api/v1/tasks/{taskId}/completion/confirm")
+    @PostMapping("/tasks/{taskId}/completion/confirm")
     @Operation(summary = "确认履约完成")
     public ApiResponse<Void> confirmCompletion(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
@@ -131,7 +131,7 @@ public class TaskController {
         return ApiResponse.success();
     }
 
-    @PostMapping("/api/v1/tasks/{taskId}/completion/reject")
+    @PostMapping("/tasks/{taskId}/completion/reject")
     @Operation(summary = "退回完成凭证")
     public ApiResponse<Void> rejectCompletion(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "内容发现")
 @RestController
-@RequestMapping("/api/v1/home")
+@RequestMapping("/home")
 @RequiredArgsConstructor
 public class HomeController {
     private final HomeService homeService;

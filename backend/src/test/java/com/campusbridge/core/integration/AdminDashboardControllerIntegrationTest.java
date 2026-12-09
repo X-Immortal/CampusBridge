@@ -59,7 +59,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
                 LocalDateTime.of(2026, 7, 1, 0, 30));
         when(adminDashboardService.getSummary()).thenReturn(summary);
 
-        mockMvc.perform(get("/api/v1/admin/dashboard/summary")
+        mockMvc.perform(get("/admin/dashboard/summary")
                         .header("Authorization", adminAuthHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
@@ -80,7 +80,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
                 List.of(5L, 8L, 6L));
         when(adminDashboardService.getTrends(3)).thenReturn(trend);
 
-        mockMvc.perform(get("/api/v1/admin/dashboard/trends")
+        mockMvc.perform(get("/admin/dashboard/trends")
                         .param("days", "3")
                         .header("Authorization", adminAuthHeader))
                 .andExpect(status().isOk())
@@ -93,7 +93,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
     @ParameterizedTest
     @ValueSource(strings = {"0", "31"})
     void trendsRejectsDaysOutsideTheRange(String days) throws Exception {
-        mockMvc.perform(get("/api/v1/admin/dashboard/trends").param("days", days)
+        mockMvc.perform(get("/admin/dashboard/trends").param("days", days)
                         .header("Authorization", adminAuthHeader))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("days"));
@@ -108,7 +108,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
                 List.of(5L, 8L, 6L, 7L, 11L, 9L, 10L));
         when(adminDashboardService.getTrends(7)).thenReturn(trend);
 
-        mockMvc.perform(get("/api/v1/admin/dashboard/trends")
+        mockMvc.perform(get("/admin/dashboard/trends")
                         .header("Authorization", adminAuthHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.days.length()").value(7));
@@ -121,7 +121,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
                 new DashboardDistributionItem("COMPLETED", 210L));
         when(adminDashboardService.getTaskStatusStats()).thenReturn(stats);
 
-        mockMvc.perform(get("/api/v1/admin/dashboard/task-status")
+        mockMvc.perform(get("/admin/dashboard/task-status")
                         .header("Authorization", adminAuthHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
@@ -137,12 +137,12 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
         when(adminDashboardService.getReportTargetTypeStats()).thenReturn(List.of(
                 new DashboardDistributionItem("TASK", 12L)));
 
-        mockMvc.perform(get("/api/v1/admin/dashboard/report-status")
+        mockMvc.perform(get("/admin/dashboard/report-status")
                         .header("Authorization", adminAuthHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].code").value("PENDING"));
 
-        mockMvc.perform(get("/api/v1/admin/dashboard/report-target-type")
+        mockMvc.perform(get("/admin/dashboard/report-target-type")
                         .header("Authorization", adminAuthHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].code").value("TASK"))
@@ -158,7 +158,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
                 new DashboardTodo(DashboardTodoType.CONTENT_REVIEW, "待审核内容", 7L, "/admin?section=content-reviews"));
         when(adminDashboardService.getTodos()).thenReturn(todos);
 
-        mockMvc.perform(get("/api/v1/admin/dashboard/todos")
+        mockMvc.perform(get("/admin/dashboard/todos")
                         .header("Authorization", adminAuthHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
@@ -170,7 +170,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
 
     @Test
     void adminEndpointRejectsMissingToken() throws Exception {
-        mockMvc.perform(get("/api/v1/admin/dashboard/summary"))
+        mockMvc.perform(get("/admin/dashboard/summary"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
@@ -179,7 +179,7 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
     void adminEndpointRejectsNonAdminRole() throws Exception {
         String userToken = "Bearer " + tokens.issueAccessToken(ADMIN_ID, UserRole.USER, true, SESSION);
 
-        mockMvc.perform(get("/api/v1/admin/dashboard/summary")
+        mockMvc.perform(get("/admin/dashboard/summary")
                         .header("Authorization", userToken))
                 .andExpect(status().isForbidden());
     }

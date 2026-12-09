@@ -61,7 +61,7 @@ class TypedResponseErrorIntegrationTest {
 
     @Test
     void invalidVerificationReturns400InsteadOfAccepted() throws Exception {
-        mvc.perform(multipart("/api/v1/verifications").file(new MockMultipartFile(
+        mvc.perform(multipart("/verifications").file(new MockMultipartFile(
                         "data", "", "application/json", "{}".getBytes())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
@@ -75,7 +75,7 @@ class TypedResponseErrorIntegrationTest {
         existing.setStatus(VerificationStatus.VERIFIED);
         when(verifications.selectLatestByUserId(7L)).thenReturn(existing);
         when(users.selectByIdForUpdate(7L)).thenReturn(new User());
-        mvc.perform(multipart("/api/v1/verifications").file(new MockMultipartFile(
+        mvc.perform(multipart("/verifications").file(new MockMultipartFile(
                         "data", "", "application/json", EMAIL_REQUEST.getBytes()))
                         .file(new MockMultipartFile("file", new byte[]{1})))
                 .andExpect(status().isConflict())
@@ -84,7 +84,7 @@ class TypedResponseErrorIntegrationTest {
 
     @Test
     void absentVerificationReturns404() throws Exception {
-        mvc.perform(get("/api/v1/verifications"))
+        mvc.perform(get("/verifications"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("VERIFICATION_NOT_FOUND"));
     }
@@ -92,7 +92,7 @@ class TypedResponseErrorIntegrationTest {
     @Test
     void databaseConnectionFailureUsesInternalError() throws Exception {
         when(verifications.selectLatestByUserId(7L)).thenThrow(new DataAccessResourceFailureException("database down"));
-        mvc.perform(get("/api/v1/verifications"))
+        mvc.perform(get("/verifications"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
     }

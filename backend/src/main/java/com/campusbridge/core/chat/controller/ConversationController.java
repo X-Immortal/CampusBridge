@@ -39,7 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "私聊")
 @RestController
-@RequestMapping("/api/v1/conversations")
+@RequestMapping("/conversations")
 @RequiredArgsConstructor
 public class ConversationController {
     private final ConversationService conversationService;

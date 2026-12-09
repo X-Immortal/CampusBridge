@@ -70,7 +70,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
     void registerReturnsUnifiedCreatedResponse() throws Exception {
         when(authService.register(any(RegisterRequest.class))).thenReturn(100L);
 
-        mockMvc.perform(post("/api/v1/auth/register")
+        mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("X-Trace-Id", "auth-registration")
                         .content("""
@@ -92,20 +92,20 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void protectedEndpointRejectsMissingJwt() throws Exception {
-        mockMvc.perform(get("/api/v1/users/me"))
+        mockMvc.perform(get("/users/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
                 .andExpect(jsonPath("$.message").value("请登录后再操作"));
     }
     @Test
     void frameworkErrorsUseSharedEnvelopeAndTraceHeader() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/nonexistent").header("Authorization",
+        mockMvc.perform(get("/auth/nonexistent").header("Authorization",
                         "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION))
                         .header("X-Trace-Id", "missing-route"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"))
                 .andExpect(jsonPath("$.meta.requestId").value("missing-route"));
-        mockMvc.perform(get("/api/v1/auth/login").header("Authorization",
+        mockMvc.perform(get("/auth/login").header("Authorization",
                         "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
@@ -120,7 +120,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
         when(userMapper.selectById(100L)).thenReturn(user);
         when(refreshSessions.active(100L, SESSION))
                 .thenThrow(new RedisConnectionFailureException("connection refused"));
-        mockMvc.perform(get("/api/v1/users/me")
+        mockMvc.perform(get("/users/me")
                         .header("Authorization",
                                 "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, true, SESSION)))
                 .andExpect(status().isOk())
@@ -130,7 +130,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void refreshTokenCannotAuthenticateProtectedRequest() throws Exception {
-        mockMvc.perform(put("/api/v1/account/password")
+        mockMvc.perform(put("/account/password")
                         .header("Authorization", "Bearer " + "100." + SESSION + ".opaque-refresh-secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"oldPassword\":\"before123\",\"newPassword\":\"after123\"}"))
@@ -140,20 +140,20 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void legacyRefreshTokenCannotAuthenticateProtectedRequest() throws Exception {
-        mockMvc.perform(get("/api/v1/users/me")
+        mockMvc.perform(get("/users/me")
                         .header("Authorization", "Bearer " + legacyToken(null)))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void accessTokenWithoutSessionCannotAuthenticate() throws Exception {
-        mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + legacyToken("USER")))
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + legacyToken("USER")))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void ordinaryHttpAccessUsesSignedIdentityWithoutAccountLookup() throws Exception {
-        mockMvc.perform(get("/api/v1/posts/replied")
+        mockMvc.perform(get("/posts/replied")
                         .header("Authorization",
                                 "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
                 .andExpect(status().isOk());
@@ -162,7 +162,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void refreshTokenOnPublicEndpointIsRejected() throws Exception {
-        mockMvc.perform(get("/api/v1/posts/10")
+        mockMvc.perform(get("/posts/10")
                         .header("Authorization", "Bearer " + "100." + SESSION + ".opaque-refresh-secret"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
@@ -171,7 +171,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void malformedPathParameterReturnsValidationError() throws Exception {
-        mockMvc.perform(get("/api/v1/users/not-a-number/profile")
+        mockMvc.perform(get("/users/not-a-number/profile")
                         .header("Authorization",
                                 "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
                 .andExpect(status().isBadRequest())
@@ -180,7 +180,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void missingUploadPartReturnsValidationError() throws Exception {
-        mockMvc.perform(multipart("/api/v1/users/me/avatar")
+        mockMvc.perform(multipart("/users/me/avatar")
                         .header("Authorization",
                                 "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, true, SESSION)))
                 .andExpect(status().isBadRequest())
@@ -190,7 +190,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
     @Test
     void concurrentRegistrationDuplicateReturnsConflictWithoutDatabaseDetails() throws Exception {
         when(authService.register(any())).thenThrow(new DuplicateKeyException("private database detail"));
-        mockMvc.perform(post("/api/v1/auth/register")
+        mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"nickname":"Alice","password":"pass12345",
                                  "email":"alice@example.edu.cn","code":"123456"}
@@ -234,7 +234,7 @@ class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
             default -> { }
         }
         String token = scenario.equals("malformed") ? "not-a-jwt" : encode(signingEncoder, claims.build());
-        mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
         verifyNoInteractions(userMapper);

@@ -30,7 +30,7 @@ import java.util.List;
 
 @Tag(name = "校园社区")
 @RestController
-@RequestMapping("/api/v1/posts")
+@RequestMapping("/posts")
 @RequiredArgsConstructor
 public class InteractionController {
     private final InteractionService interactionService;

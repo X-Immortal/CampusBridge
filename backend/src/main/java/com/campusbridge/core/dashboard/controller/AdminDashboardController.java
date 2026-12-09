@@ -22,7 +22,7 @@ import java.util.List;
 @Tag(name = "运营看板")
 @RestController
 @PreAuthorize("hasRole('ADMIN')")
-@RequestMapping("/api/v1/admin/dashboard")
+@RequestMapping("/admin/dashboard")
 @RequiredArgsConstructor
 public class AdminDashboardController {
 

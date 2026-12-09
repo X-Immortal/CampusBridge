@@ -120,11 +120,11 @@ class RequestValidationIntegrationTest {
 
     @Test
     void draftUpdateAllowsMissingPublicationFieldsButRejectsOverlongValues() throws Exception {
-        mvc.perform(put("/api/v1/task-drafts/11").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(put("/task-drafts/11").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isOk());
         verify(drafts).update(eq(7L), eq(11L), any(SaveTaskDraftRequest.class));
         org.mockito.Mockito.clearInvocations(drafts);
-        mvc.perform(put("/api/v1/task-drafts/11").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/task-drafts/11").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("location", "x".repeat(121)))))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(tasks, drafts);
@@ -132,19 +132,19 @@ class RequestValidationIntegrationTest {
 
     static Stream<Arguments> invalidPostBodies() {
         return Stream.of(
-                Arguments.of("/api/v1/auth/register", ""),
-                Arguments.of("/api/v1/auth/register",
+                Arguments.of("/auth/register", ""),
+                Arguments.of("/auth/register",
                         "{\"email\":\"invalid\",\"password\":\"Password123\",\"code\":\"123456\"}"),
-                Arguments.of("/api/v1/auth/register",
+                Arguments.of("/auth/register",
                         "{\"email\":\"student@example.test\",\"password\":\"Password123\"}"),
-                Arguments.of("/api/v1/auth/login", ""),
-                Arguments.of("/api/v1/auth/login", "{\"email\":\"student@example.test\",\"password\":\" \"}"),
-                Arguments.of("/api/v1/posts", "{\"title\":\" \",\"content\":\"text\"}"),
-                Arguments.of("/api/v1/tasks/1/applications", "{\"message\":\" \"}"),
-                Arguments.of("/api/v1/tasks/1/completion", "{}"),
-                Arguments.of("/api/v1/tasks/1/completion/reject", "{\"reason\":\" \"}"),
-                Arguments.of("/api/v1/tasks/1/reviews", "{\"rating\":0}"),
-                Arguments.of("/api/v1/tasks/1/reviews", "{\"rating\":6}")
+                Arguments.of("/auth/login", ""),
+                Arguments.of("/auth/login", "{\"email\":\"student@example.test\",\"password\":\" \"}"),
+                Arguments.of("/posts", "{\"title\":\" \",\"content\":\"text\"}"),
+                Arguments.of("/tasks/1/applications", "{\"message\":\" \"}"),
+                Arguments.of("/tasks/1/completion", "{}"),
+                Arguments.of("/tasks/1/completion/reject", "{\"reason\":\" \"}"),
+                Arguments.of("/tasks/1/reviews", "{\"rating\":0}"),
+                Arguments.of("/tasks/1/reviews", "{\"rating\":6}")
         );
     }
 
@@ -152,17 +152,17 @@ class RequestValidationIntegrationTest {
     void postTagsRejectOverLimitAndRequireAListWhenEditing() throws Exception {
         var body = json.createObjectNode().put("title", "标题").put("content", "正文");
         body.putArray("tags").add("一").add("二").add("三").add("四").add("五").add("六");
-        mvc.perform(post("/api/v1/posts").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+        mvc.perform(post("/posts").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isBadRequest());
         body.remove("tags");
-        mvc.perform(put("/api/v1/posts/1").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+        mvc.perform(put("/posts/1").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(posts);
     }
 
     @Test
     void overlongProfileBioIsRejectedAtTheBoundary() throws Exception {
-        mvc.perform(put("/api/v1/users/me/profile").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/users/me/profile").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("bio", "x".repeat(501)))))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(profiles);
@@ -170,14 +170,14 @@ class RequestValidationIntegrationTest {
 
     @Test
     void cancellationRejectsNonPositiveTaskId() throws Exception {
-        mvc.perform(post("/api/v1/tasks/0/cancel"))
+        mvc.perform(post("/tasks/0/cancel"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(tasks);
     }
 
     @Test
     void cancellationWithoutRequestBodyReachesService() throws Exception {
-        mvc.perform(post("/api/v1/tasks/1/cancel"))
+        mvc.perform(post("/tasks/1/cancel"))
                 .andExpect(status().isNoContent());
         verify(tasks).cancelTask(7L, 1L);
     }
@@ -188,7 +188,7 @@ class RequestValidationIntegrationTest {
             "{\"realName\":\"Student\",\"studentNumber\":\"123\",\"school\":\"Campus\"}"
     })
     void verificationValidationPreservesItsErrorCode(String body) throws Exception {
-        mvc.perform(multipart("/api/v1/verifications").file(new org.springframework.mock.web.MockMultipartFile(
+        mvc.perform(multipart("/verifications").file(new org.springframework.mock.web.MockMultipartFile(
                         "data", "", "application/json", body.getBytes(java.nio.charset.StandardCharsets.UTF_8))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
@@ -197,7 +197,7 @@ class RequestValidationIntegrationTest {
 
     @Test
     void postUpdateRequiresBothTitleAndContent() throws Exception {
-        mvc.perform(put("/api/v1/posts/1")
+        mvc.perform(put("/posts/1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Updated title\"}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(posts);
@@ -205,7 +205,7 @@ class RequestValidationIntegrationTest {
 
     @Test
     void completePostUpdateReachesService() throws Exception {
-        mvc.perform(put("/api/v1/posts/1").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/posts/1").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Updated title\",\"content\":\"Updated content\",\"tags\":[]}"))
                 .andExpect(status().isOk());
         verify(posts).updatePost(eq(7L), eq(1L), any(UpdatePostRequest.class));
@@ -213,15 +213,15 @@ class RequestValidationIntegrationTest {
 
     @Test
     void postStateActionsUseDedicatedEndpoints() throws Exception {
-        mvc.perform(post("/api/v1/posts/1/close")).andExpect(status().isOk());
-        mvc.perform(post("/api/v1/posts/1/reopen")).andExpect(status().isOk());
+        mvc.perform(post("/posts/1/close")).andExpect(status().isOk());
+        mvc.perform(post("/posts/1/reopen")).andExpect(status().isOk());
         verify(posts).closePost(7L, 1L);
         verify(posts).reopenPost(7L, 1L);
     }
 
     @Test
     void textAndImageMessagesBindOnlyTheirOwnPayloads() throws Exception {
-        String path = "/api/v1/conversations/8/messages";
+        String path = "/conversations/8/messages";
         var context = new MessageContext(ContentItemType.POST, 2L);
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -238,7 +238,7 @@ class RequestValidationIntegrationTest {
 
     @Test
     void disputeEvidenceUsesTextOrAtLeastOneImage() throws Exception {
-        String path = "/api/v1/disputes/8/evidence";
+        String path = "/disputes/8/evidence";
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{\"note\":\" \"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[*].field", hasItem("note")));
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"已补提交付说明\"}"))
@@ -252,7 +252,7 @@ class RequestValidationIntegrationTest {
 
     @Test
     void invalidRegistrationReturnsFieldDetailsBeforeCallingService() throws Exception {
-        mvc.perform(post("/api/v1/auth/register")
+        mvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
@@ -265,12 +265,12 @@ class RequestValidationIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"{}", "{\"title\":\"草稿\",\"deadline\":\"2000-01-01T00:00:00\"}"})
     void incompleteTaskCanBeSavedAsDraftButCannotBePublished(String body) throws Exception {
-        mvc.perform(post("/api/v1/task-drafts")
+        mvc.perform(post("/task-drafts")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
         verify(drafts).create(eq(7L), any(SaveTaskDraftRequest.class));
 
-        mvc.perform(post("/api/v1/tasks")
+        mvc.perform(post("/tasks")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field", hasItem("category")));
@@ -283,7 +283,7 @@ class RequestValidationIntegrationTest {
             "{\"title\":\"%s\"}"
     })
     void draftStillEnforcesFieldLimits(String body) throws Exception {
-        mvc.perform(post("/api/v1/task-drafts")
+        mvc.perform(post("/task-drafts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body.formatted("x".repeat(101))))
                 .andExpect(status().isBadRequest());
@@ -293,21 +293,21 @@ class RequestValidationIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"{\"rewardAmount\":10.9}", "{\"rewardType\":1}"})
     void draftRejectsInvalidJsonScalarTypes(String body) throws Exception {
-        mvc.perform(post("/api/v1/task-drafts").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/task-drafts").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(tasks, drafts);
     }
 
     @Test
     void reviewRejectsFractionalRating() throws Exception {
-        mvc.perform(post("/api/v1/tasks/1/reviews").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/tasks/1/reviews").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rating\":4.8}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(reviews);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/tasks", "/api/v1/task-drafts", "/api/v1/task-drafts/1/publish"})
+    @ValueSource(strings = {"/tasks", "/task-drafts", "/task-drafts/1/publish"})
     void taskPublicationRejectsUnsupportedAttachments(String path) throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(path)
                         .file(new org.springframework.mock.web.MockMultipartFile(
@@ -323,7 +323,7 @@ class RequestValidationIntegrationTest {
     void createAndDraftPublicationRequireEveryFormalField(String field) throws Exception {
         var body = (ObjectNode) json.readTree(submissionBody("2099-01-01T00:00:00"));
         body.remove(field);
-        for (String path : List.of("/api/v1/tasks", "/api/v1/task-drafts/1/publish")) {
+        for (String path : List.of("/tasks", "/task-drafts/1/publish")) {
             mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors[*].field", hasItem(field)));
@@ -336,7 +336,7 @@ class RequestValidationIntegrationTest {
             "{\"rewardType\":\"OFFLINE\",\"rewardDescription\":\" \"}",
             "{\"rewardType\":\"OFFLINE\",\"rewardAmount\":1}"})
     void draftsAcceptIncompleteRewardFields(String reward) throws Exception {
-        mvc.perform(post("/api/v1/task-drafts").contentType(MediaType.APPLICATION_JSON).content(reward))
+        mvc.perform(post("/task-drafts").contentType(MediaType.APPLICATION_JSON).content(reward))
                 .andExpect(status().isCreated());
         verify(drafts).create(eq(7L), any(SaveTaskDraftRequest.class));
     }
@@ -352,7 +352,7 @@ class RequestValidationIntegrationTest {
 
     @Test
     void profileChecksTagElementLength() throws Exception {
-        mvc.perform(put("/api/v1/users/me/profile")
+        mvc.perform(put("/users/me/profile")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("interestTags", List.of("x".repeat(31))))))
                 .andExpect(status().isBadRequest())
@@ -362,7 +362,7 @@ class RequestValidationIntegrationTest {
 
     @Test
     void shortPasswordIsRejectedBeforeAccountService() throws Exception {
-        mvc.perform(put("/api/v1/account/password")
+        mvc.perform(put("/account/password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"oldPassword\":\"before123\",\"newPassword\":\"12345\"}"))
                 .andExpect(status().isBadRequest())
@@ -373,7 +373,7 @@ class RequestValidationIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {" ", "　", "\t\n"})
     void whitespaceOnlyCredentialsAreRejected(String email) throws Exception {
-        mvc.perform(post("/api/v1/auth/login")
+        mvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", email, "password", "pass123"))))
                 .andExpect(status().isBadRequest())

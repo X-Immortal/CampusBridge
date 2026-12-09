@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "校园社区")
 @RestController
-@RequestMapping("/api/v1/users/me/posts")
+@RequestMapping("/users/me/posts")
 @RequiredArgsConstructor
 public class MyPostController {
     private final PostService posts;

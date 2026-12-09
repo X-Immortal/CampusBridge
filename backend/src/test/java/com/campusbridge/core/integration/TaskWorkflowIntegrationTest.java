@@ -56,28 +56,28 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
         row.setId(72L);
         row.setStatus(FulfillmentStatus.IN_PROGRESS);
         when(matching.acceptDirect(51, 25)).thenReturn(row);
-        mvc.perform(post("/api/v1/tasks/25/accept")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/tasks/25/accept").header("Authorization", bearer))
+        mvc.perform(post("/tasks/25/accept")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/tasks/25/accept").header("Authorization", bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(72))
                 .andExpect(jsonPath("$.data.status").value("IN_PROGRESS"));
     }
 
     @Test
     void draftAndFormalPublishUseDifferentValidationRules() throws Exception {
-        mvc.perform(post("/api/v1/task-drafts").header("Authorization", bearer)
+        mvc.perform(post("/task-drafts").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isCreated());
-        mvc.perform(post("/api/v1/task-drafts/25/publish").header("Authorization", bearer)
+        mvc.perform(post("/task-drafts/25/publish").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void draftsRequireAuthenticationAndVerification() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/task-drafts"))
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/task-drafts"))
                 .andExpect(status().isUnauthorized());
         String unverified = "Bearer " + tokens.issueAccessToken(51L, UserRole.USER, false, SESSION);
-        mvc.perform(post("/api/v1/task-drafts").header("Authorization", unverified)
+        mvc.perform(post("/task-drafts").header("Authorization", unverified)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("VERIFICATION_REQUIRED"));
@@ -85,18 +85,18 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
 
     @Test
     void formalTasksHaveNoEditOrResendMapping() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/tasks/25")
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/tasks/25")
                         .header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isMethodNotAllowed());
-        mvc.perform(post("/api/v1/tasks/25/resend").header("Authorization", bearer)
+        mvc.perform(post("/tasks/25/resend").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void authenticatedCancellationReturnsNoContent() throws Exception {
-        mvc.perform(post("/api/v1/tasks/25/cancel")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/tasks/25/cancel").header("Authorization", bearer))
+        mvc.perform(post("/tasks/25/cancel")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/tasks/25/cancel").header("Authorization", bearer))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
         verify(tasks).cancelTask(51L, 25L);
     }
@@ -107,20 +107,20 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
         dispute.setId(10L);
         dispute.setTaskId(25L);
         when(disputes.open(51, 25, "未完成交付", List.of())).thenReturn(dispute);
-        mvc.perform(post("/api/v1/tasks/25/disputes").header("Authorization", bearer)
+        mvc.perform(post("/tasks/25/disputes").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"未完成交付\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(10));
         verify(disputes).open(51, 25, "未完成交付", List.of());
-        mvc.perform(post("/api/v1/disputes/10/evidence").header("Authorization", bearer)
+        mvc.perform(post("/disputes/10/evidence").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"补充情况\"}"))
                 .andExpect(status().isOk());
         verify(disputes).supplement(51, 10, "补充情况", List.of());
         var image = new org.springframework.mock.web.MockMultipartFile("files", "evidence.png", "image/png",
                 new byte[]{1});
-        mvc.perform(multipart("/api/v1/disputes/10/evidence/images").file(image).header("Authorization", bearer))
+        mvc.perform(multipart("/disputes/10/evidence/images").file(image).header("Authorization", bearer))
                 .andExpect(status().isOk());
         verify(disputes).supplement(51, 10, null, List.of(image));
-        mvc.perform(post("/api/v1/admin/disputes/10/claim").header("Authorization", bearer))
+        mvc.perform(post("/admin/disputes/10/claim").header("Authorization", bearer))
                 .andExpect(status().isForbidden());
     }
 }

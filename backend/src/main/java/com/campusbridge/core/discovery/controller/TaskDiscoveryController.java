@@ -28,7 +28,7 @@ public class TaskDiscoveryController {
     private final TaskDiscoveryService tasks;
 
     @Tag(name = "任务与履约")
-    @GetMapping("/api/v1/tasks")
+    @GetMapping("/tasks")
     @Operation(summary = "查询公开招募任务")
     public ApiResponse<PagedResult<TaskListItemView>> listTasks(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
@@ -38,7 +38,7 @@ public class TaskDiscoveryController {
     }
 
     @Tag(name = "任务与履约")
-    @GetMapping("/api/v1/users/me/tasks")
+    @GetMapping("/users/me/tasks")
     @Operation(summary = "查询个人任务工作台")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -49,7 +49,7 @@ public class TaskDiscoveryController {
     }
 
     @Tag(name = "任务与履约")
-    @GetMapping("/api/v1/tasks/{taskId}")
+    @GetMapping("/tasks/{taskId}")
     @Operation(summary = "读取任务详情")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -62,7 +62,7 @@ public class TaskDiscoveryController {
     }
 
     @Tag(name = "任务申请")
-    @GetMapping("/api/v1/tasks/{taskId}/applications")
+    @GetMapping("/tasks/{taskId}/applications")
     @Operation(summary = "查询任务接单申请")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -76,7 +76,7 @@ public class TaskDiscoveryController {
     }
 
     @Tag(name = "任务申请")
-    @GetMapping("/api/v1/task-applications/mine")
+    @GetMapping("/task-applications/mine")
     @Operation(summary = "查询本人接单申请")
     public ApiResponse<List<MyTaskApplicationView>> listMyApplications(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {

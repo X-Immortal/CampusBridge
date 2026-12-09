@@ -40,10 +40,10 @@ class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture 
 
     @Test
     void notificationRoutesRequireAuthentication() throws Exception {
-        mvc.perform(get("/api/v1/notifications")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/notifications/unread-count")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/notifications/1/read")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/notifications/read-all")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/notifications")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/notifications/unread-count")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/notifications/1/read")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/notifications/read-all")).andExpect(status().isUnauthorized());
         verifyNoInteractions(notifications);
     }
 
@@ -56,7 +56,7 @@ class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture 
                 RelatedType.TASK, 9L, null, LocalDateTime.now());
         when(notifications.list(eq(1L), any(NotificationQuery.class)))
                 .thenReturn(new PagedResult<>(List.of(first, second), 1, 20, 2L));
-        mvc.perform(get("/api/v1/notifications").header("Authorization", token)
+        mvc.perform(get("/notifications").header("Authorization", token)
                         .param("types", "APPLICATION_CREATED,COMPLETION_CONFIRMED").param("unreadOnly", "true"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(2))
                 .andExpect(jsonPath("$.data.items[0].type").value("APPLICATION_CREATED"))
@@ -68,9 +68,9 @@ class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture 
     @Test
     void invalidFilterAndPaginationAreRejectedBeforeQuerying() throws Exception {
         String token = token();
-        mvc.perform(get("/api/v1/notifications").header("Authorization", token).param("types", "invalid-type"))
+        mvc.perform(get("/notifications").header("Authorization", token).param("types", "invalid-type"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/v1/notifications").header("Authorization", token).param("size", "101"))
+        mvc.perform(get("/notifications").header("Authorization", token).param("size", "101"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(notifications);
     }

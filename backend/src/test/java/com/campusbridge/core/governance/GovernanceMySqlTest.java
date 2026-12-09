@@ -135,7 +135,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                     + " AND related_type='REPORT' AND related_id IN (?,?)", Long.class, first, second);
             assertThat(recipients).containsExactlyInAnyOrder(reporter, secondReporter, owner);
         });
-        String url = "/api/v1/admin/reports/" + first + "/images/";
+        String url = "/admin/reports/" + first + "/images/";
         mvc.perform(get(url + image).header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isOk()).andExpect(content().bytes(png));
         mvc.perform(get(url + image).header("Authorization", bearer(reporter, UserRole.USER)))
@@ -159,7 +159,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 "SELECT id FROM messages WHERE conversation_id=? AND sender_id=?", Long.class, conversation, owner);
 
         var request = new CreateReport(ReportTarget.MESSAGE, message, "不当私聊", "核对上下文");
-        var response = mvc.perform(post("/api/v1/reports").header("Authorization", bearer(reporter, UserRole.USER))
+        var response = mvc.perform(post("/reports").header("Authorization", bearer(reporter, UserRole.USER))
                         .contentType("application/json").content(json.writeValueAsString(request)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.data.targetSummary").value("原文 第二行"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot").doesNotHaveJsonPath())
@@ -168,7 +168,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         assertThat(reports.get(report).getTargetOwnerId()).isEqualTo(owner);
 
         db.update("UPDATE messages SET content='已编辑' WHERE id=?", message);
-        mvc.perform(get("/api/v1/reports").header("Authorization", bearer(reporter, UserRole.USER)))
+        mvc.perform(get("/reports").header("Authorization", bearer(reporter, UserRole.USER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].targetSummary").value("原文 第二行"))
                 .andExpect(jsonPath("$.data.items[0].evidenceSnapshot").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.items[0].evidenceFileIds").doesNotHaveJsonPath());
@@ -176,7 +176,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 report);
         assertThat(reports.mine(reporter, ReportState.PENDING, 1, 20).items()).singleElement()
                 .satisfies(row -> assertThat(row.targetSummary()).isEqualTo("原文 第二行"));
-        mvc.perform(get("/api/v1/admin/reports/" + report).header("Authorization", bearer(admin, UserRole.ADMIN)))
+        mvc.perform(get("/admin/reports/" + report).header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.evidenceSnapshot.targetMessageId").value(message))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages.length()").value(3))
@@ -189,7 +189,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     @Test
     void minorUserReportLeavesAccountEnabledAndRestrictsDecisionFields() throws Exception {
         long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "违规资料", "请核对")).id();
-        String punishPath = "/api/v1/admin/reports/" + id + "/punish";
+        String punishPath = "/admin/reports/" + id + "/punish";
         mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
                         .contentType("application/json").content("{\"severity\":\"MINOR\"}"))
                 .andExpect(status().isBadRequest())
@@ -212,7 +212,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         assertThat(result.getAccountDisabled()).isFalse();
         assertThat(result.getCreditDeducted()).isEqualTo(10);
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
-        String decisionPath = "/api/v1/reports/" + id + "/decision";
+        String decisionPath = "/reports/" + id + "/decision";
         for (long viewer : List.of(reporter, owner)) {
             mvc.perform(get(decisionPath).header("Authorization", bearer(viewer, UserRole.USER)))
                     .andExpect(status().isOk())
@@ -224,7 +224,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         long stranger = user("Stranger", UserRole.USER);
         mvc.perform(get(decisionPath).header("Authorization", bearer(stranger, UserRole.USER)))
                 .andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/admin/moderation-decisions/" + result.getId())
+        mvc.perform(get("/admin/moderation-decisions/" + result.getId())
                         .header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.handlerId").value(admin));
@@ -270,14 +270,14 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
 
         long ticket = db.queryForObject(
                 "SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?", Long.class, task);
-        mvc.perform(get("/api/v1/admin/content-reviews/" + ticket)
+        mvc.perform(get("/admin/content-reviews/" + ticket)
                         .header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.textSnapshot.routeHint").value(privateText));
-        mvc.perform(get("/api/v1/admin/content-reviews/" + ticket)
+        mvc.perform(get("/admin/content-reviews/" + ticket)
                         .header("Authorization", bearer(reporter, UserRole.USER)))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/tasks/" + task).header("Authorization", bearer(reporter, UserRole.USER)))
+        mvc.perform(get("/tasks/" + task).header("Authorization", bearer(reporter, UserRole.USER)))
                 .andExpect(status().isNotFound());
 
         String reason = "审核发现违规。".repeat(60);
@@ -295,7 +295,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
 
     @Test
     void reportDescriptionMustBeProvided() throws Exception {
-        mvc.perform(post("/api/v1/reports").header("Authorization", bearer(reporter, UserRole.USER))
+        mvc.perform(post("/reports").header("Authorization", bearer(reporter, UserRole.USER))
                         .contentType("application/json")
                         .content("{\"targetType\":\"USER\",\"targetId\":" + owner + ",\"reason\":\"资料疑问\"}"))
                 .andExpect(status().isBadRequest());
@@ -305,7 +305,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     void dismissingAReportDoesNotPunishTheOwner() throws Exception {
         var body = new CreateReport(ReportTarget.USER, owner, "资料疑问", "请核对资料");
         long id = reports.submit(reporter, body).id();
-        mvc.perform(post("/api/v1/admin/reports/" + id + "/dismiss")
+        mvc.perform(post("/admin/reports/" + id + "/dismiss")
                         .header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.action").value("DISMISSED"))

@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "校园实名认证")
 @RestController
-@RequestMapping("/api/v1/verifications")
+@RequestMapping("/verifications")
 @RequiredArgsConstructor
 public class VerificationController {
 

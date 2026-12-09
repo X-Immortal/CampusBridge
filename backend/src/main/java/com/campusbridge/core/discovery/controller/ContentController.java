@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "内容发现")
 @RestController
-@RequestMapping("/api/v1/content")
+@RequestMapping("/content")
 @RequiredArgsConstructor
 public class ContentController {
     private final ContentService contentService;

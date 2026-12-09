@@ -25,7 +25,7 @@ import java.util.List;
 
 @Tag(name = "私聊")
 @RestController
-@RequestMapping("/api/v1/blocks")
+@RequestMapping("/blocks")
 @RequiredArgsConstructor
 public class BlockController {
     private final BlockService blockService;
