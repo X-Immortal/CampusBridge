@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
-import { ArrowLeft, Coins, FileWarning, Save, ShieldCheck } from '@lucide/vue'
+import { ArrowLeft, FileWarning, Save, ShieldCheck } from '@lucide/vue'
 import {
   createTask, createTaskDraft, getTaskDetail, getTaskDraft, publishTaskDraft, updateTaskDraft
 } from '@/api/task'
@@ -153,7 +153,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
     </article>
 
     <LoadState v-else :loading="loading" :error="error" @retry="reload">
-      <div class="detail-split">
+      <div class="publish-layout">
         <article class="paper-surface publish-card">
           <header class="publish-card__head">
             <h1 class="section-title">{{ draftId ? '编辑任务草稿' : previousTaskId ? '再来一单' : '发布互助任务' }}</h1>
@@ -170,30 +170,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
           </div>
         </article>
 
-        <aside class="detail-rail" aria-label="发布须知与积分余额">
-          <section v-if="points" class="paper-surface rail-panel">
-            <div class="balance-card__row">
-              <span class="balance-card__label">
-                <Coins :size="15" aria-hidden="true" />
-                当前可用积分
-              </span>
-              <strong class="balance-card__val tabular">{{ points.balance ?? 0 }}</strong>
-            </div>
-            <div class="balance-card__sub tabular">
-              <span>暂扣积分 {{ points.frozenBalance ?? 0 }}</span>
-              <router-link class="action-link" :to="{ name: 'points' }">去签到 / 明细</router-link>
-            </div>
-          </section>
 
-          <section class="paper-surface rail-panel">
-            <h2 class="rail-panel__title">发布须知</h2>
-            <ul class="guide-list">
-              <li>请勿在标题、说明或交付标准中留下微信号、QQ、手机号等站外联系方式，确认接单后可使用站内私聊沟通。</li>
-              <li>路线与取件码等私密信息请填写在“路线与交付提示”栏，仅发布者与当前接单者可见。</li>
-              <li>请勿发布需要接单同学垫付大额费用的任务。</li>
-            </ul>
-          </section>
-        </aside>
       </div>
     </LoadState>
 
@@ -230,6 +207,8 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
 </template>
 
 <style scoped>
+.publish-layout { width: min(100%, 860px); margin-inline: auto; }
+
 .verify-gate {
   padding: 22px 24px;
 }
@@ -268,60 +247,6 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
 
 .publish-card__body {
   padding: 22px clamp(18px, 3vw, 28px) 28px;
-}
-
-.rail-panel {
-  display: grid;
-  gap: 12px;
-  padding: 18px 20px;
-}
-
-.rail-panel__title {
-  margin: 0;
-  font-size: var(--font-size-base);
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.balance-card__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.balance-card__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-}
-
-.balance-card__val {
-  font-size: 1.5rem;
-  color: var(--color-gold);
-}
-
-.balance-card__sub {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border-soft);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.guide-list {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 10px;
-  font-size: var(--font-size-xs);
-  line-height: 1.65;
-  color: var(--color-text-secondary);
 }
 
 .leave-guard {

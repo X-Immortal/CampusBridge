@@ -2,8 +2,8 @@
 import { ClipboardList, FileEdit, Handshake, Send } from '@lucide/vue'
 
 const navItems = [
-  { name: 'my-tasks', label: '任务记录', icon: ClipboardList },
-  { name: 'my-fulfillments', label: '履约进度', icon: Handshake },
+  { name: 'my-fulfillments', label: '任务进展', icon: Handshake },
+  { name: 'my-tasks', label: '发布与接单记录', icon: ClipboardList },
   { name: 'task-applications', label: '接单申请', icon: Send },
   { name: 'task-drafts', label: '草稿箱', icon: FileEdit }
 ] as const

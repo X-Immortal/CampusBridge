@@ -9525,6 +9525,9 @@ components:
         completedAt:
           type: string
           format: date-time
+        confirmationTimeoutRemindedAt:
+          type: string
+          format: date-time
         id:
           type: integer
           format: int64

@@ -43,6 +43,8 @@ class OpenApiExportTest {
         assertUploadErrors(contract);
         assertNewSuccessResponses(contract);
         assertCommunityAndAccountContract(contract);
+        assertTrue(contract.at("/components/schemas/TaskFulfillmentView/properties")
+                .has("confirmationTimeoutRemindedAt"));
 
         if (Boolean.getBoolean("updateOpenApi")) {
             Files.write(CONTRACT, liveYaml);

@@ -10,15 +10,15 @@ export const rewardTypes = {
   ONLINE: '线上支付', OFFLINE: '线下协商', FREE: '无偿互助'
 } satisfies Record<NonNullable<Schema<'CreateTaskRequest'>['rewardType']>, string>
 export const taskStatuses = {
-  PENDING_REVIEW: '待审核', OPEN: '招募中', IN_PROGRESS: '履约中', COMPLETED: '已完成',
+  PENDING_REVIEW: '待审核', OPEN: '招募中', IN_PROGRESS: '进行中', COMPLETED: '已完成',
   CANCELLED: '已取消', TERMINATED: '已终止', REJECTED: '审核驳回'
 } satisfies Record<NonNullable<Schema<'TaskView'>['status']>, string>
 export const applicationStatuses = {
-  PENDING: '待处理', ACCEPTED: '已通过', REJECTED: '未入选', WITHDRAWN: '已撤回', CANCELLED: '已取消'
+  PENDING: '等待选人', ACCEPTED: '已选中', REJECTED: '未入选', WITHDRAWN: '已撤回', CANCELLED: '已取消'
 } satisfies Record<NonNullable<Schema<'TaskApplicationView'>['status']>, string>
 export const fulfillmentStatuses = {
-  IN_PROGRESS: '履约中', PENDING_CONFIRMATION: '待验收', DISPUTED: '争议中', COMPLETED: '已完成',
-  DISPUTE_COMPLETED: '争议结算', WITHDRAWN: '接单者已退出',
+  IN_PROGRESS: '进行中', PENDING_CONFIRMATION: '待验收', DISPUTED: '争议中', COMPLETED: '已完成',
+  DISPUTE_COMPLETED: '裁决完成', WITHDRAWN: '接单者已退出',
   TERMINATED_PROVIDER_BREACH: '接单者违约终止', TERMINATED_REQUESTER_BREACH: '发布者违约终止'
 } satisfies Record<NonNullable<Schema<'FulfillmentView'>['status']>, string>
 export const fulfillmentEvents = {

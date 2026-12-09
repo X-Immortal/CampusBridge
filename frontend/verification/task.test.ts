@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
-import { deadlineInFuture, fulfillmentActions } from '@/composables/task/taskState'
+import { deadlineInFuture, fulfillmentActions, withdrawalCostsCredit, automaticAcceptanceAt } from '@/composables/task/taskState'
 import { formatDateTime } from '@/composables/presentation'
 import { applicationStatuses, fulfillmentStatuses, rewardTypes, taskCategories, taskStatuses } from '@/constants/task'
 
@@ -54,6 +54,23 @@ describe('1.0 任务契约', () => {
     now = instant
     assert.equal(deadlineInFuture(deadline), false)
     assert.equal(formatDateTime(deadline), formatDateTime('2098-08-24T13:35:00Z'))
+  })
+
+  it('冷静期按秒计算且超过五分钟才扣分', () => {
+    const acceptedAt = '2098-08-24T21:35:00'
+    const boundary = Date.parse('2098-08-24T13:40:00Z')
+    assert.equal(withdrawalCostsCredit(acceptedAt, boundary), false)
+    assert.equal(withdrawalCostsCredit(acceptedAt, boundary + 999), false)
+    assert.equal(withdrawalCostsCredit(acceptedAt, boundary + 1000), true)
+  })
+
+  it('自动验收以实际提醒时间计算，退回或争议不显示旧期限', () => {
+    const pending = { status: 'PENDING_CONFIRMATION', submittedAt: '2098-08-24T21:35:00' } as const
+    assert.equal(automaticAcceptanceAt(pending), undefined)
+    const reminded = { ...pending, confirmationTimeoutRemindedAt: '2098-08-26T09:00:00' }
+    assert.equal(automaticAcceptanceAt(reminded), '2098-08-27T01:00:00.000Z')
+    assert.equal(automaticAcceptanceAt({ ...reminded, status: 'DISPUTED' }), undefined)
+    assert.equal(automaticAcceptanceAt({ ...reminded, status: 'IN_PROGRESS' }), undefined)
   })
 
   it('验收由发布者执行，退出由接单者执行，争议状态暂停普通动作', () => {

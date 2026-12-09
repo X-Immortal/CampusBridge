@@ -6,6 +6,7 @@ import ImagePicker from '@/components/shared/ImagePicker.vue'
 
 const props = defineProps<{
   title: string
+  notice?: string
   label: string
   limit: number
   busy?: boolean
@@ -47,6 +48,7 @@ async function submit() {
     v-model="visible" append-to-body :title="title" width="min(92vw, 560px)"
     :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" :before-close="close" destroy-on-close
   >
+    <p v-if="notice" class="dialog-consequence">{{ notice }}</p>
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="busy" @submit.prevent="submit">
       <el-form-item prop="text" :label="label">
         <el-input v-model="form.text" type="textarea" :rows="4" :maxlength="limit" show-word-limit />

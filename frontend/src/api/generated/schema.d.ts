@@ -4043,6 +4043,8 @@ export interface components {
             closedAt?: string;
             /** Format: date-time */
             completedAt?: string;
+            /** Format: date-time */
+            confirmationTimeoutRemindedAt?: string;
             /** Format: int64 */
             id?: number;
             /** Format: int64 */

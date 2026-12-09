@@ -80,3 +80,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 客户端先带访问令牌调用 `POST /chat/ws-ticket`，再使用 `/api/v1/ws/chat?ticket=…` 建立原生 WebSocket。票据限用一次，有效 30 秒。连接建成时核验刷新会话，随后每 20 秒按已缓存的到期时间清理失效连接。通过连接接收消息和已读回执；查询在线状态或发送输入提示时，发送带 `conversationId` 的 `PRESENCE` 或 `TYPING` 消息。断线后用 HTTP 游标补拉，再取新票据重连。
 
 `GET /notifications` 支持类型、关键词和未读筛选，`GET /notifications/{id}` 查询本人单条通知，`DELETE /notifications/{id}` 删除本人通知。`GET /notifications/unread-count` 查询未读数，单条和全部已读分别调用 `POST /notifications/{id}/read`、`POST /notifications/read-all`。实时通知使用带 Bearer 头的 `GET /notifications/stream`。浏览器可用支持请求头的流式 fetch，监听推送并在重连时重新拉取列表和未读数。SSE 建连时按刷新会话的剩余时长设置超时，每 20 秒发送心跳注释。`connected` 的数据为 `ok`，`notification.created` 和 `notification.read` 的数据为通知对象，`notification.read-all` 的数据为含整数 `updatedCount` 的对象。通知流使用 `Cache-Control: no-store` 和 `X-Accel-Buffering: no`。会话撤销时从实时投递和信令路由移除关联连接，并关闭连接。
+
+### 履约验收提醒时间
+
+`TaskFulfillmentView.confirmationTimeoutRemindedAt` 返回本次待验收提醒的实际发送时间；尚未提醒或提醒已因退回、争议而清空时为空。仅在履约为 `PENDING_CONFIRMATION` 且该字段非空时，可据此计算提醒满 24 小时的自动验收起始时间。自动验收由定时扫描执行，不能用提交时间加 48 小时替代实际提醒时间。

@@ -8,9 +8,9 @@ import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
-import { fulfillmentActions } from '@/composables/task/taskState'
+import { fulfillmentActions, automaticAcceptanceAt } from '@/composables/task/taskState'
 import { disputeRulings, disputeStatuses } from '@/constants/governance'
-import { fulfillmentStatuses, taskStatuses } from '@/constants/task'
+import { fulfillmentStatuses } from '@/constants/task'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -26,7 +26,7 @@ const route = useRoute()
 const session = useSessionStore()
 const id = computed(() => Number(route.params.fulfillmentId))
 const { data, loading, error, load } = useRequest<Schema<'FulfillmentDetailView'>>()
-const { data: taskDetail, load: loadTaskDetail } = useRequest<Schema<'TaskListItemView'>>()
+const { data: taskDetail, error: taskError, load: loadTaskDetail } = useRequest<Schema<'TaskListItemView'>>()
 const fulfillment = computed(() => data.value?.fulfillment)
 const taskSummary = computed(() => data.value?.task)
 const task = computed(() => taskDetail.value)
@@ -36,7 +36,6 @@ const isRequester = computed(() => !!session.identity && fulfillment.value?.requ
 const peerId = computed(() => isRequester.value ? fulfillment.value?.providerId : fulfillment.value?.requesterId)
 
 const userNames = computed<Record<number, string>>(() => {
-  const map: Record<number, string> = {}
   const requesterName = fulfillment.value?.requesterName ?? task.value?.requesterName
   const providerName = fulfillment.value?.providerName ?? task.value?.providerName
   if (fulfillment.value?.requesterId && requesterName) {
@@ -47,6 +46,8 @@ const userNames = computed<Record<number, string>>(() => {
   }
   return map
 })
+
+const autoAcceptAt = computed(() => fulfillment.value ? automaticAcceptanceAt(fulfillment.value) : undefined)
 
 const stepIndex = computed(() => {
   const status = fulfillment.value?.status
@@ -89,8 +90,7 @@ watch(() => taskSummary.value?.id, taskId => {
           <header class="fulfill-doc__head">
             <div class="actions">
               <DisplayLabel :value="fulfillment.status" :labels="fulfillmentStatuses" />
-              <DisplayLabel :value="taskSummary?.status" :labels="taskStatuses" :dot="false" />
-              <span class="muted tabular">履约 #{{ fulfillment.id }}</span>
+              <span class="muted tabular">接单记录 #{{ fulfillment.id }}</span>
             </div>
             <h1 class="section-title">{{ taskSummary?.title || '履约详情' }}</h1>
           </header>
@@ -100,14 +100,19 @@ watch(() => taskSummary.value?.id, taskId => {
               v-if="!isAbnormalEnd"
               :active="stepIndex"
               finish-status="success"
-              :process-status="fulfillment.status === 'DISPUTED' ? 'error' : 'process'"
+              process-status="process"
               simple
               class="fulfillment-steps"
             >
               <el-step title="已接单" />
-              <el-step :title="fulfillment.status === 'DISPUTED' ? '争议处理中' : '执行与交付'" />
-              <el-step title="验收与结算" />
+              <el-step title="执行与交付" />
+              <el-step :title="fulfillment.status === 'DISPUTED' ? '争议处理' : '验收与完成'" />
             </el-steps>
+
+            <el-alert v-if="fulfillment.status === 'PENDING_CONFIRMATION'" type="warning" :closable="false" show-icon
+              :title="autoAcceptAt ? `${formatDateTime(autoAcceptAt)} 起自动验收` : '等待发布者验收'"
+              :description="autoAcceptAt ? '到时仍未处理，将自动完成任务。' : '提交满 24 小时提醒，提醒满 24 小时自动验收。'" />
+            <CompletionSubmissions v-if="data?.submissions?.length" :submissions="data.submissions" show-authors :user-names="userNames" />
 
             <div class="participants-grid">
               <div class="participant-box">
@@ -126,6 +131,14 @@ watch(() => taskSummary.value?.id, taskId => {
                   :reputation="fulfillment.providerId === task?.providerId ? task?.providerReputation : undefined"
                 />
               </div>
+            </div>
+
+            <el-alert v-if="taskError" type="error" :title="taskError" :closable="false">
+              <el-button v-if="taskSummary?.id" link @click="loadTaskDetail(() => getTaskDetail(taskSummary!.id!))">重试加载任务说明</el-button>
+            </el-alert>
+            <div v-if="task?.description" class="doc-section">
+              <h2 class="doc-section__label">任务说明</h2>
+              <p class="preserve-lines prose-text doc-section__text">{{ task.description }}</p>
             </div>
 
             <div v-if="task?.completionStandard" class="doc-section">
@@ -151,7 +164,7 @@ watch(() => taskSummary.value?.id, taskId => {
                 <dd>{{ task.deliveryLocation }}</dd>
               </div>
               <div v-if="taskSummary?.deadline" class="meta-item">
-                <dt>截止时间</dt>
+                <dt>招募截止</dt>
                 <dd>{{ formatDateTime(taskSummary.deadline) }}</dd>
               </div>
               <div v-if="fulfillment.withdrawReason" class="meta-item meta-item--full">
@@ -178,11 +191,7 @@ watch(() => taskSummary.value?.id, taskId => {
             </div>
 
             <div class="side-panel__section">
-              <div class="rail-state-row">
-                <span class="muted">履约状态</span>
-                <DisplayLabel :value="fulfillment.status" :labels="fulfillmentStatuses" />
-              </div>
-              <FulfillmentActions :fulfillment="fulfillment" @updated="reload" />
+              <FulfillmentActions :fulfillment="fulfillment" :reward-type="taskSummary?.rewardType" @updated="reload" />
             </div>
 
             <div v-if="peerId || (!isRequester && taskSummary?.id)" class="side-panel__foot">
@@ -212,7 +221,6 @@ watch(() => taskSummary.value?.id, taskId => {
             <p class="preserve-lines dispute-card__reason">{{ dispute.reason }}</p>
           </section>
 
-          <CompletionSubmissions :submissions="data?.submissions" show-authors :user-names="userNames" />
           <FulfillmentHistory :history="data?.history" show-authors :user-names="userNames" />
           <FulfillmentReviews
             v-if="fulfillment.taskId && (fulfillment.status === 'COMPLETED' || fulfillment.status === 'DISPUTE_COMPLETED')"
@@ -231,7 +239,7 @@ watch(() => taskSummary.value?.id, taskId => {
   display: grid;
   gap: 10px;
   padding: 22px clamp(18px, 3vw, 28px) 18px;
-  border-bottom: 1px solid var(--color-border-soft);
+
 }
 
 .fulfill-doc__body {
@@ -291,7 +299,7 @@ watch(() => taskSummary.value?.id, taskId => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 20px;
   padding-top: 14px;
-  border-top: 1px solid var(--color-border-soft);
+
 }
 
 .meta-item {
@@ -374,9 +382,6 @@ watch(() => taskSummary.value?.id, taskId => {
   padding: 18px 20px;
 }
 
-.side-panel__section + .side-panel__section {
-  border-top: 1px solid var(--color-border-soft);
-}
 
 .side-panel__label {
   font-size: var(--font-size-xs);
@@ -399,7 +404,7 @@ watch(() => taskSummary.value?.id, taskId => {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 20px;
-  border-top: 1px solid var(--color-border-soft);
+
 }
 
 @media (max-width: 640px) {

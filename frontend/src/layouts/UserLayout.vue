@@ -129,7 +129,7 @@ function handleAccountCommand(command: string) {
             </template>
             <router-link
               v-if="router.hasRoute('my-tasks')"
-              :to="{ name: 'my-tasks' }"
+              :to="{ name: 'my-fulfillments' }"
               class="main-nav__link"
               :class="{ 'is-active': workspaceActive }"
             >
@@ -248,7 +248,7 @@ function handleAccountCommand(command: string) {
             </template>
             <router-link
               v-if="router.hasRoute('my-tasks')"
-              :to="{ name: 'my-tasks' }"
+              :to="{ name: 'my-fulfillments' }"
               class="mobile-nav-link"
               :class="{ 'is-active': workspaceActive }"
             >

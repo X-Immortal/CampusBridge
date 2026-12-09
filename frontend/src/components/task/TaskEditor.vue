@@ -100,8 +100,8 @@ async function publish() {
             <el-option v-for="(label, value) in taskCategories" :key="value" :label="label" :value="value" />
           </el-select>
         </el-form-item>
-        <el-form-item prop="matchingMode" label="接单模式">
-          <el-select v-model="form.matchingMode" clearable placeholder="沿用品类默认模式" style="width: 100%">
+        <el-form-item prop="matchingMode" label="如何确定接单者">
+          <el-select v-model="form.matchingMode" clearable placeholder="选择接单方式" style="width: 100%">
             <el-option v-for="(label, value) in matchingModes" :key="value" :label="label" :value="value" />
           </el-select>
         </el-form-item>
@@ -110,7 +110,7 @@ async function publish() {
         <el-input v-model="form.title" maxlength="100" show-word-limit placeholder="一句话说明需要帮忙的事情，例如：仙林菜鸟驿站代取快递至 9 栋" />
       </el-form-item>
       <el-form-item prop="description" label="任务说明">
-        <el-input v-model="form.description" type="textarea" :rows="4" maxlength="2000" show-word-limit placeholder="说明物品大小、时间要求、注意事项等" />
+        <el-input v-model="form.description" type="textarea" :rows="4" maxlength="2000" show-word-limit placeholder="说明具体需求和时间要求；请使用站内沟通，不填写联系方式" />
       </el-form-item>
     </fieldset>
 
@@ -167,7 +167,7 @@ async function publish() {
           :rows="2"
           maxlength="300"
           show-word-limit
-          placeholder="取件码、宿舍门牌等私密信息请写在此处，仅发布者与当前活跃履约接单者可见"
+          placeholder="取件码、门牌等；接单后向对方显示"
         />
       </el-form-item>
     </fieldset>
@@ -184,9 +184,14 @@ async function publish() {
         <el-form-item prop="rewardAmount" label="线上报酬金额（元）">
           <div>
             <el-input-number v-model="form.rewardAmount" :min="1" :max="2147483647" :precision="0" controls-position="right" />
-            <p class="reward-hint">1 积分 = ¥1，发布时暂扣，验收后结算。</p>
+
           </div>
         </el-form-item>
+        <div class="payment-channel">
+          <span>支付方式</span><strong>站内积分</strong>
+          <span class="tabular">需 {{ form.rewardAmount ?? '—' }} 积分 · 可用 {{ availablePoints ?? '—' }}</span>
+          <span class="muted">1 积分 = ¥1，发布时托管，验收后结算。</span>
+        </div>
         <el-alert
           v-if="insufficientPoints"
           type="warning"
@@ -225,6 +230,7 @@ async function publish() {
     </fieldset>
 
     <div class="editor-footer">
+      <span class="publish-consequence">发布后不能修改内容</span>
       <el-button :disabled="busy" @click="emit('save', toDraftRequest(form))">保存到草稿箱</el-button>
       <el-button type="primary" native-type="submit" :loading="busy" :disabled="insufficientPoints">确认发布任务</el-button>
     </div>
@@ -232,6 +238,9 @@ async function publish() {
 </template>
 
 <style scoped>
+.payment-channel { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 14px 16px; background: var(--color-surface-subtle); border-radius: var(--radius-control); margin-bottom: 12px; }
+.publish-consequence { margin-right: auto; align-self: center; color: var(--color-text-secondary); }
+
 .reward-hint { margin: 6px 0 0; color: var(--color-text-secondary); line-height: 1.55; }
 .task-editor-form {
   display: grid;
@@ -248,7 +257,7 @@ async function publish() {
 
 .form-group + .form-group {
   padding-top: 20px;
-  border-top: 1px solid var(--color-border-soft);
+
 }
 
 .form-group__title {
@@ -315,7 +324,7 @@ async function publish() {
   justify-content: flex-end;
   gap: 10px;
   padding-top: 16px;
-  border-top: 1px solid var(--color-border-soft);
+
 }
 
 @media (max-width: 640px) {

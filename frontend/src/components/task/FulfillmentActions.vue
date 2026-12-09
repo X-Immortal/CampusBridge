@@ -5,11 +5,11 @@ import { useRouter } from 'vue-router'
 import type { Schema } from '@/api/types'
 import { confirmCompletion, openDispute, rejectCompletion, submitCompletion, withdrawProvider } from '@/api/task'
 import { useAction } from '@/composables/useRequest'
-import { fulfillmentActions } from '@/composables/task/taskState'
+import { fulfillmentActions, withdrawalCostsCredit } from '@/composables/task/taskState'
 import { useSessionStore } from '@/stores/session'
 import TextAndImagesDialog from './TextAndImagesDialog.vue'
 
-const props = defineProps<{ fulfillment: Schema<'TaskFulfillmentView'> }>()
+const props = defineProps<{ fulfillment: Schema<'TaskFulfillmentView'>; rewardType?: Schema<'TaskView'>['rewardType'] }>()
 const emit = defineEmits<{ updated: [] }>()
 const session = useSessionStore()
 const router = useRouter()
@@ -32,28 +32,29 @@ async function confirm() {
   const taskId = props.fulfillment.taskId
   if (!taskId) return
   try {
-    await ElMessageBox.confirm('确认验收后将立即完成任务并发放任务报酬。', '确认交付', {
+    await ElMessageBox.confirm(props.rewardType === 'ONLINE' ? '确认后任务完成，托管报酬将结算给接单者。' : '确认后任务完成，双方可互相评价。', '确认交付', {
       type: 'info', confirmButtonText: '确认验收', cancelButtonText: '取消'
     })
   } catch {
     return
   }
-  if (await run(() => confirmCompletion(taskId), '已确认交付并结算')) emit('updated')
+  if (await run(() => confirmCompletion(taskId), props.rewardType === 'ONLINE' ? '已验收并结算报酬' : '任务已验收完成')) emit('updated')
 }
 
 async function reasonAction(action: 'reject' | 'withdraw') {
   const taskId = props.fulfillment.taskId
   if (!taskId) return
   const rejecting = action === 'reject'
+  const costsCredit = withdrawalCostsCredit(props.fulfillment.acceptedAt)
   let reason: string
   try {
     const result = await ElMessageBox.prompt(
-      rejecting ? '请说明需要重交的具体内容。' : '请填写退出原因。接单超过 5 分钟冷静期后退出将扣除 6 信用分。',
-      rejecting ? '退回交付凭证' : '退出当前履约',
+      rejecting ? '请说明需要重交的具体内容。' : (costsCredit ? '本次退出将扣除 6 信用分。请填写退出原因。' : '目前仍在接单后 5 分钟冷静期内，退出不扣信用分；超过冷静期扣 6 分。'),
+      rejecting ? '退回交付凭证' : '退出接单',
       {
         type: 'warning',
         inputType: 'textarea',
-        confirmButtonText: rejecting ? '确认退回' : '确认退出',
+        confirmButtonText: rejecting ? '退回重交' : costsCredit ? '退出并扣 6 分' : '确认退出',
         cancelButtonText: '取消',
         inputValidator: value => !!value?.trim() && value.trim().length <= 300 || '请输入 1～300 字原因'
       }
@@ -61,6 +62,10 @@ async function reasonAction(action: 'reject' | 'withdraw') {
     reason = result.value.trim()
   } catch {
     return
+  }
+  if (!rejecting && !costsCredit && withdrawalCostsCredit(props.fulfillment.acceptedAt)) {
+    const confirmed = await ElMessageBox.confirm('冷静期已结束，本次退出将扣除 6 信用分。', '退出接单', { confirmButtonText: '退出并扣 6 分', cancelButtonText: '继续任务', type: 'warning' }).then(() => true, () => false)
+    if (!confirmed) return
   }
   const request = () => rejecting ? rejectCompletion(taskId, { reason }) : withdrawProvider(taskId, { reason })
   if (await run(request, rejecting ? '已退回交付，等待接单者重交' : '已退出本次履约')) emit('updated')
@@ -83,12 +88,12 @@ async function startDispute(reason: string, files: File[]) {
     <el-button v-if="actions.submit" type="primary" class="full-btn" :loading="busy" @click="submission = true">提交交付凭证</el-button>
     <el-button v-if="actions.confirm" type="primary" class="full-btn" :loading="busy" @click="confirm">确认验收完成</el-button>
     <el-button v-if="actions.reject" class="full-btn" :disabled="busy" @click="reasonAction('reject')">退回重交</el-button>
-    <el-button v-if="actions.withdraw" type="warning" plain class="full-btn" :disabled="busy" @click="reasonAction('withdraw')">退出履约</el-button>
-    <el-button v-if="actions.dispute" type="danger" plain class="full-btn" :disabled="busy" @click="dispute = true">发起履约争议</el-button>
+    <el-button v-if="actions.withdraw" type="warning" plain class="full-btn" :disabled="busy" @click="reasonAction('withdraw')">退出接单</el-button>
+    <el-button v-if="actions.dispute" type="danger" plain class="full-btn" :disabled="busy" @click="dispute = true">申请争议处理</el-button>
   </div>
-  <p v-else class="muted no-action-note">当前状态暂无可执行的操作。</p>
+
   <TextAndImagesDialog v-model="submission" title="提交交付凭证" label="交付说明" :limit="1000" :busy="busy" @submit="submit" />
-  <TextAndImagesDialog v-model="dispute" title="发起履约争议" label="争议原因" :limit="500" :busy="busy" @submit="startDispute" />
+  <TextAndImagesDialog v-model="dispute" title="申请争议处理" notice="提交后暂停自动验收与结算，由管理员作出最终裁决。" label="争议原因" :limit="500" :busy="busy" @submit="startDispute" />
 </template>
 
 <style scoped>

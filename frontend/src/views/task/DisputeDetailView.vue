@@ -43,21 +43,16 @@ const peerId = computed(() => {
 
 const userNames = computed<Record<number, string>>(() => {
   const map: Record<number, string> = {}
-  if (fulfillment.value?.requesterId && task.value?.requesterName) {
-    map[fulfillment.value.requesterId] = task.value.requesterName
+  if (fulfillment.value?.requesterId && fulfillment.value.requesterName) {
+    map[fulfillment.value.requesterId] = fulfillment.value.requesterName
   }
-  if (fulfillment.value?.providerId && task.value?.providerName) {
-    map[fulfillment.value.providerId] = task.value.providerName
+  if (fulfillment.value?.providerId && fulfillment.value.providerName) {
+    map[fulfillment.value.providerId] = fulfillment.value.providerName
   }
   return map
 })
 
-const mayAddEvidence = computed(() => dispute.value?.status === 'OPEN' && (
-  !session.isAdmin || (
-    !!fulfillment.value &&
-    isFulfillmentParticipant(fulfillment.value, session.identity?.id)
-  )
-))
+const mayAddEvidence = computed(() => dispute.value?.status === 'OPEN' && !!fulfillment.value && isFulfillmentParticipant(fulfillment.value, session.identity?.id))
 
 function reload() {
   return load(() => getDispute(id.value))
@@ -91,12 +86,12 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
         :to="{ name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } }"
       >
         <ArrowLeft :size="15" aria-hidden="true" />
-        返回履约详情
+        返回任务进展
       </router-link>
       <router-link v-if="dispute?.taskId" class="crumb-link" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
-        查看原任务
+        任务说明
       </router-link>
-      <router-link class="crumb-link" :to="{ name: 'my-fulfillments' }">我的履约</router-link>
+      <router-link class="crumb-link" :to="{ name: 'my-fulfillments' }">任务进展</router-link>
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">
@@ -117,7 +112,7 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
                 <span class="participant-box__role">发布者</span>
                 <TaskParticipant
                   :user-id="fulfillment.requesterId"
-                  :name="task?.requesterName"
+                  :name="fulfillment.requesterName"
                   :reputation="task?.requesterReputation"
                 />
               </div>
@@ -125,8 +120,8 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
                 <span class="participant-box__role">接单者</span>
                 <TaskParticipant
                   :user-id="fulfillment.providerId"
-                  :name="task?.providerName"
-                  :reputation="task?.providerReputation"
+                  :name="fulfillment.providerName"
+                  :reputation="fulfillment.providerId === task?.providerId ? task?.providerReputation : undefined"
                 />
               </div>
             </div>
@@ -158,7 +153,7 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
                 <span class="muted">当前状态</span>
                 <DisplayLabel :value="dispute.status" :labels="disputeStatuses" />
               </div>
-              <p class="side-panel__hint">
+              <p v-if="dispute.status === 'OPEN'" class="side-panel__hint">
                 争议期间暂停自动确认，裁决前可补充举证。
               </p>
               <el-button v-if="mayAddEvidence" type="primary" style="width: 100%" @click="dialog = true">

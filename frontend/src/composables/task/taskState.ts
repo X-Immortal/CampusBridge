@@ -26,3 +26,13 @@ export function fulfillmentActions(fulfillment: Fulfillment, userId?: number) {
     review: participant && (fulfillment.status === 'COMPLETED' || fulfillment.status === 'DISPUTE_COMPLETED')
   }
 }
+
+export function withdrawalCostsCredit(acceptedAt?: string, now = Date.now()) {
+  return Math.floor(now / 1000) * 1000 > campusTimestamp(acceptedAt) + 5 * 60_000
+}
+
+export function automaticAcceptanceAt(fulfillment: Fulfillment) {
+  if (fulfillment.status !== 'PENDING_CONFIRMATION') return undefined
+  const reminded = campusTimestamp(fulfillment.confirmationTimeoutRemindedAt)
+  return Number.isFinite(reminded) ? new Date(reminded + 24 * 3_600_000).toISOString() : undefined
+}
