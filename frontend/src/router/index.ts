@@ -38,7 +38,14 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
       { path: '/admin', component: AdminLayout, meta: { auth: true, admin: true }, children: adminRoutes },
       { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/system/NotFound.vue') }
     ],
-    scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 })
+    scrollBehavior: (to, from, saved) => {
+      if (saved) return saved
+      if (to.hash && document.getElementById(to.hash.slice(1))) {
+        const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-offset')) || 60
+        return { el: to.hash, top: header + 16 }
+      }
+      return to.path === from.path ? false : { top: 0 }
+    }
   })
 
   router.beforeEach(async (to) => {

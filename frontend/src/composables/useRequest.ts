@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearFeedMemory } from './feedMemory'
 import { ref, shallowRef } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -35,6 +36,7 @@ export function useAction() {
   async function run(action: () => Promise<unknown>, message?: string) {
     if (busy.value) return false
     busy.value = true
+    clearFeedMemory()
     try {
       await action()
       if (message) ElMessage.success(message)

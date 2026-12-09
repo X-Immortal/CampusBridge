@@ -6,6 +6,7 @@ import { listMyPosts } from '@/api/account'
 import { listPosts, getMarkedPosts, listMyRepliedPosts } from '@/api/community'
 import type { Query, Schema } from '@/api/types'
 import { postStatuses } from '@/constants/community'
+import { useQueryChoice } from '@/composables/useQueryChoice'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import { usePostTopics } from '@/composables/postTopics'
 import { useSessionStore } from '@/stores/session'
@@ -26,8 +27,8 @@ const router = useRouter()
 
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
-const status = ref<Query<'listPosts'>['status']>()
-const myStatus = ref<MyPostStatus>()
+const status = useQueryChoice<NonNullable<Query<'listPosts'>['status']>>('status', ['PUBLISHED', 'CLOSED'])
+const myStatus = useQueryChoice<NonNullable<MyPostStatus>>('status', ['PUBLISHED', 'PENDING_REVIEW', 'REJECTED', 'CLOSED', 'HIDDEN'])
 const editing = ref(false)
 const { topics, loadTopics } = usePostTopics()
 void loadTopics()
@@ -49,6 +50,7 @@ const currentRouteName = computed(() => {
 })
 
 const feed = useInfiniteFeed<PostFeedRow>({
+  cacheKey: () => JSON.stringify(['posts', props.initialTab, keyword.value, tag.value, status.value, myStatus.value]),
   pageSize: 12,
   getKey: item => item.post?.id ?? Math.random(),
   fetchPage: async (page, size) => {
@@ -70,10 +72,9 @@ const feed = useInfiniteFeed<PostFeedRow>({
 })
 
 function chooseSquareStatus(next?: Query<'listPosts'>['status']) {
-  status.value = next
   if (props.initialTab !== 'square') {
-    void router.push({ name: 'posts', query: { q: keyword.value, tag: tag.value } })
-  }
+    void router.push({ name: 'posts', query: { q: keyword.value, tag: tag.value, status: next } })
+  } else status.value = next
 }
 
 function topic(next?: string) {
@@ -89,7 +90,7 @@ function onSaved(post: Schema<'PostView'>) {
   if (post.id) void router.push({ name: 'post-detail', params: { postId: post.id } })
 }
 
-watch([() => props.initialTab, keyword, tag, status, myStatus], () => { void feed.reload() }, { immediate: true })
+watch([() => props.initialTab, keyword, tag, status, myStatus], () => { void feed.restore() }, { immediate: true })
 watch(() => route.query.new, value => {
   if (value !== '1') return
   start()

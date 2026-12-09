@@ -1,4 +1,6 @@
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useSessionStore } from '@/stores/session'
+import { clearFeedMemory, feedRevision, getFeedSnapshot, saveFeedSnapshot } from './feedMemory'
 import { errorMessage } from '@/composables/useRequest'
 
 export interface FeedPageResult<T> {
@@ -9,10 +11,13 @@ export interface FeedPageResult<T> {
 }
 
 export function useInfiniteFeed<T>(options: {
+  cacheKey?: () => string
   pageSize?: number
   getKey: (item: T) => string | number
   fetchPage: (page: number, size: number) => Promise<FeedPageResult<T>>
 }) {
+  const session = useSessionStore()
+  const cacheKey = () => options.cacheKey ? `${session.sessionVersion}:${options.cacheKey()}` : undefined
   const pageSize = options.pageSize ?? 12
   const items = shallowRef<T[]>([])
   const total = ref<number>()
@@ -26,6 +31,8 @@ export function useInfiniteFeed<T>(options: {
 
   async function runFetch(nextPage: number, append: boolean) {
     const seq = ++requestSeq
+    const key = cacheKey()
+    const revision = feedRevision()
     if (append) {
       loadingMore.value = true
       loadMoreError.value = ''
@@ -60,6 +67,7 @@ export function useInfiniteFeed<T>(options: {
       } else {
         hasMore.value = incoming.length >= pageSize
       }
+      if (key && revision === feedRevision()) saveFeedSnapshot(key, { items: items.value, total: total.value, page: page.value, hasMore: hasMore.value })
     } catch (err) {
       if (seq !== requestSeq) return
       const message = errorMessage(err)
@@ -81,6 +89,21 @@ export function useInfiniteFeed<T>(options: {
     return runFetch(1, false)
   }
 
+  function restore() {
+    const key = cacheKey()
+    const snapshot = key ? getFeedSnapshot<T>(key) : undefined
+    if (!snapshot) return reload()
+    requestSeq++
+    items.value = snapshot.items
+    total.value = snapshot.total
+    page.value = snapshot.page
+    hasMore.value = snapshot.hasMore
+    loading.value = loadingMore.value = false
+    error.value = loadMoreError.value = ''
+  }
+
+  watch(() => session.sessionVersion, () => { clearFeedMemory(); void reload() })
+
   function loadMore() {
     if (loading.value || loadingMore.value || !hasMore.value) return
     return runFetch(page.value + 1, true)
@@ -98,6 +121,7 @@ export function useInfiniteFeed<T>(options: {
     hasMore,
     empty,
     reload,
+    restore,
     loadMore
   }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import BackLink from '@/components/shared/BackLink.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { Bookmark, MessageSquare, Pin, PinOff, ThumbsUp, UserRound } from '@lucide/vue'
@@ -51,6 +51,12 @@ watch([id, () => session.sessionVersion], () => {
   editing.value = false
   void reload()
 }, { immediate: true })
+
+watch([() => post.value?.id, () => route.hash], async () => {
+  if (!post.value?.id || !route.hash) return
+  await nextTick()
+  document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: 'start' })
+})
 
 const chatContext = computed<Schema<'MessageContext'>>(() => ({ type: 'POST', id: id.value }))
 

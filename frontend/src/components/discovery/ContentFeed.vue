@@ -20,12 +20,13 @@ const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 
 const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
+  cacheKey: () => JSON.stringify(['discovery', keyword.value, tag.value, props.sortBy]),
   pageSize: 12,
   getKey: item => `${item.itemType}-${item.sourceId}`,
   fetchPage: (page, size) => listContent({ keyword: keyword.value, tag: tag.value, sortBy: props.sortBy, page, size })
 })
 
-watch([keyword, tag, () => props.sortBy], () => { void feed.reload() }, { immediate: true })
+watch([keyword, tag, () => props.sortBy], () => { void feed.restore() }, { immediate: true })
 
 function postSummary(item: Schema<'ContentItemView'>) {
   return {

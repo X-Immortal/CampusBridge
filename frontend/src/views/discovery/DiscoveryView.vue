@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useQueryChoice } from '@/composables/useQueryChoice'
 import { useRoute, useRouter } from 'vue-router'
 import { CalendarCheck, CheckCircle2, Clock3, Flame, PenLine } from '@lucide/vue'
 import { checkIn, getPointAccount } from '@/api/account'
@@ -15,7 +16,7 @@ const route = useRoute()
 const router = useRouter()
 const { busy, run } = useAction()
 const checkedIn = ref(false)
-const sortBy = ref<Query<'listContent'>['sortBy']>('CREATED_AT')
+const sortBy = useQueryChoice<NonNullable<Query<'listContent'>['sortBy']>>('sort', ['CREATED_AT', 'DEADLINE'], 'CREATED_AT')
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 const login = computed(() => ({ name: 'login', query: { redirect: route.fullPath } }))
 const { topics, loadTopics } = usePostTopics()

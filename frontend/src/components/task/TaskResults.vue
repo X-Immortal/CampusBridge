@@ -22,6 +22,7 @@ const activeTags = shallowRef<ActiveTaskFilter[]>([])
 const sortBy = useQueryChoice('sort', Object.keys(taskSorts) as NonNullable<Query<'listMyTasks'>['sortBy']>[], 'CREATED_AT_DESC')
 
 const feed = useInfiniteFeed<Schema<'TaskListItemView'>>({
+  cacheKey: () => JSON.stringify(['tasks', props.mine, filters.value, keyword.value, sortBy.value]),
   pageSize: 12,
   getKey: task => task.id ?? Math.random(),
   fetchPage: (page, size) => {
@@ -40,7 +41,7 @@ function removeTag(key: keyof TaskFilterState) {
   filterRef.value?.choose(key, undefined)
 }
 
-watch([filters, sortBy, keyword], () => { void feed.reload() }, { immediate: true })
+watch([filters, sortBy, keyword], () => { void feed.restore() }, { immediate: true })
 </script>
 
 <template>

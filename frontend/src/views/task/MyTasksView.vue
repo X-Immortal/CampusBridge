@@ -30,6 +30,7 @@ const roleTabs: { value: MyRole; label: string }[] = [
 const statusEntries = Object.entries(taskStatuses) as [NonNullable<MyStatus>, string][]
 
 const feed = useInfiniteFeed<Schema<'TaskListItemView'>>({
+  cacheKey: () => JSON.stringify(['my-tasks', role.value, status.value, sortBy.value, keyword.value]),
   pageSize: 12,
   getKey: task => task.id ?? Math.random(),
   fetchPage: (page, size) => listMyTasks({
@@ -42,7 +43,7 @@ const feed = useInfiniteFeed<Schema<'TaskListItemView'>>({
   })
 })
 
-watch([role, status, sortBy, keyword], () => { void feed.reload() }, { immediate: true })
+watch([role, status, sortBy, keyword], () => { void feed.restore() }, { immediate: true })
 </script>
 
 <template>
