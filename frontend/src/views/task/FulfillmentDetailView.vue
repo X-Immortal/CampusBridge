@@ -36,6 +36,7 @@ const isRequester = computed(() => !!session.identity && fulfillment.value?.requ
 const peerId = computed(() => isRequester.value ? fulfillment.value?.providerId : fulfillment.value?.requesterId)
 
 const userNames = computed<Record<number, string>>(() => {
+  const map: Record<number, string> = {}
   const requesterName = fulfillment.value?.requesterName ?? task.value?.requesterName
   const providerName = fulfillment.value?.providerName ?? task.value?.providerName
   if (fulfillment.value?.requesterId && requesterName) {
