@@ -8,6 +8,8 @@ import com.campusbridge.core.file.enums.FilePurpose;
 import com.campusbridge.core.task.enums.RewardType;
 import com.campusbridge.core.task.enums.TaskCategory;
 import com.campusbridge.core.file.service.FileService;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.UUID;
 import org.springframework.mock.web.MockMultipartFile;
@@ -26,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -134,6 +137,23 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
         mvc.perform(get("/api/v1/users/{id}/reviews", owner).param("page", "0"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("page"));
+    }
+
+    @Test
+    void pointAccountUsesTheBeijingDateForCheckInStatus() throws Exception {
+        var today = LocalDate.now(ZoneId.of("Asia/Shanghai"));
+        jdbc.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,0)", owner);
+        jdbc.update("INSERT INTO point_check_ins(user_id,check_in_date,reward_amount) VALUES(?,?,5)",
+                owner, today.minusDays(1));
+        mvc.perform(get("/api/v1/points").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.checkedInToday").value(false));
+        mvc.perform(post("/api/v1/points/check-ins").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.checkedInToday").value(true))
+                .andExpect(jsonPath("$.data.balance").value(5));
+        mvc.perform(get("/api/v1/points").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.checkedInToday").value(true));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM point_check_ins WHERE user_id=? AND check_in_date=?",
+                Long.class, owner, today)).isOne();
     }
 
     @Test

@@ -30,14 +30,14 @@ public class PointController {
     @Operation(summary = "查询本人积分账户")
     public ApiResponse<PointAccountView> account(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        return ApiResponse.success(PointAccountView.from(service.account(principal.getUserId())));
+        return ApiResponse.success(service.account(principal.getUserId()));
     }
 
     @PostMapping("/check-ins")
     @Operation(summary = "每日签到领取积分")
     public ApiResponse<PointAccountView> checkIn(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        return ApiResponse.success(PointAccountView.from(service.checkIn(principal.getUserId())));
+        return ApiResponse.success(service.checkIn(principal.getUserId()));
     }
 
     @GetMapping("/transactions")

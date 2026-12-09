@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
+import com.campusbridge.core.payment.dto.view.PointAccountView;
 import com.campusbridge.core.payment.dto.view.PointTransactionView;
 import com.campusbridge.core.common.event.AccountRegistered;
 import com.campusbridge.core.common.event.FirstVerificationApproved;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PointServiceImpl implements PointService {
     private static final int CHECK_IN_POINTS = 5;
+    private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
     private final PointAccountMapper accounts;
     private final PointCheckInMapper checkIns;
     private final PointTransactionMapper transactions;
@@ -56,9 +58,9 @@ public class PointServiceImpl implements PointService {
 
     @Transactional
     @Override
-    public PointAccount checkIn(long userId) {
+    public PointAccountView checkIn(long userId) {
         PointAccount account = points.lock(userId);
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Shanghai"));
+        LocalDate today = LocalDate.now(BEIJING);
         try {
             if (checkIns.insertCheckIn(userId, today, CHECK_IN_POINTS) != 1) {
                 throw new IllegalStateException("签到记录写入失败");
@@ -66,13 +68,14 @@ public class PointServiceImpl implements PointService {
         } catch (DuplicateKeyException duplicate) {
             throw new BusinessException(ErrorCode.ALREADY_CHECKED_IN_TODAY);
         }
-        return points.change(account, CHECK_IN_POINTS, 0, PointTransaction.Type.DAILY_CHECK_IN, null,
-                PointBizType.CHECK_IN, null, "每日签到 " + today);
+        PointAccount updated = points.change(account, CHECK_IN_POINTS, 0, PointTransaction.Type.DAILY_CHECK_IN,
+                null, PointBizType.CHECK_IN, null, "每日签到 " + today);
+        return PointAccountView.from(updated, true);
     }
 
     @Override
-    public PointAccount account(long userId) {
-        PointAccount account = accounts.account(userId);
+    public PointAccountView account(long userId) {
+        PointAccountView account = accounts.view(userId, LocalDate.now(BEIJING));
         if (account == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND, "积分账户不存在");
         }
