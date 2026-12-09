@@ -5,60 +5,79 @@ import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
 import com.campusbridge.account.entity.User;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.mapper.UserMapper;
-import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
 import org.apache.ibatis.mapping.Environment;
-import org.apache.ibatis.session.SqlSession;
-import org.apache.ibatis.session.SqlSessionFactory;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
-import java.sql.Connection;
-import java.sql.Statement;
+import java.sql.DriverManager;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class UserMapperAccountUpdateTest {
     @Test
-    void accountUpdatesPreserveConcurrentDisableAndRoleChange() throws Exception {
-        UnpooledDataSource dataSource = new UnpooledDataSource(
-                "org.h2.Driver", "jdbc:h2:mem:user_account_updates;MODE=MySQL", "sa", "");
-        try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
-            sql.execute("""
-                    CREATE TABLE users (
-                      id BIGINT PRIMARY KEY, password_hash VARCHAR(100),
-                      email VARCHAR(100),
-                      role VARCHAR(20), enabled INT, disabled_until TIMESTAMP, disabled_reason VARCHAR(200),
-                      created_at TIMESTAMP, updated_at TIMESTAMP)
-                    """);
-            MybatisConfiguration configuration = new MybatisConfiguration(
+    void accountUpdatesPreserveAnInterveningDisableAndRoleChange() throws Exception {
+        String mysqlUrl = System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL");
+        boolean mysql = mysqlUrl != null && !mysqlUrl.isBlank();
+        try (var connection = mysql
+                ? DriverManager.getConnection(mysqlUrl,
+                        System.getenv().getOrDefault("CAMPUSBRIDGE_TEST_MYSQL_USER", "root"),
+                        System.getenv().getOrDefault("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD", ""))
+                : DriverManager.getConnection("jdbc:h2:mem:user_account_updates;MODE=MySQL", "sa", "")) {
+            var dataSource = new SingleConnectionDataSource(connection, true);
+            var db = new JdbcTemplate(dataSource);
+            if (mysql) {
+                assertThat(connection.getCatalog()).endsWith("_test");
+            } else {
+                db.execute("""
+                        CREATE TABLE users (
+                          id BIGINT AUTO_INCREMENT PRIMARY KEY, password_hash VARCHAR(255) NOT NULL,
+                          email VARCHAR(120) NOT NULL, role VARCHAR(20), enabled INT,
+                          disabled_until TIMESTAMP, disabled_reason VARCHAR(200),
+                          created_at TIMESTAMP, updated_at TIMESTAMP)
+                        """);
+            }
+
+            var configuration = new MybatisConfiguration(
                     new Environment("test", new JdbcTransactionFactory(), dataSource));
             configuration.setMapUnderscoreToCamelCase(true);
             configuration.addMapper(UserMapper.class);
-            SqlSessionFactory factory = new MybatisSqlSessionFactoryBuilder().build(configuration);
-            try (SqlSession session = factory.openSession(true)) {
+            try (var session = new MybatisSqlSessionFactoryBuilder().build(configuration).openSession(false)) {
                 UserMapper users = session.getMapper(UserMapper.class);
-                User created = new User();
-                created.setId(1L);
-                created.setEmail("admin@example.test");
+                var created = new User();
+                String emailPrefix = UUID.randomUUID().toString();
+                LocalDateTime now = LocalDateTime.now().withNano(0);
+                created.setEmail(emailPrefix + "@example.test");
+                created.setPasswordHash("original-password-hash");
                 created.setRole(UserRole.ADMIN);
                 created.setEnabled(1);
-                assertThat(users.insert(created)).isEqualTo(1);
-                try (var result = sql.executeQuery("SELECT role FROM users WHERE id = 1")) {
-                    assertThat(result.next()).isTrue();
-                    assertThat(result.getString(1)).isEqualTo("ADMIN");
-                }
+                created.setCreatedAt(now);
+                created.setUpdatedAt(now);
+                assertThat(users.insert(created)).isOne();
+                long id = created.getId();
+                assertThat(db.queryForObject("SELECT role FROM users WHERE id=?", String.class, id))
+                        .isEqualTo("ADMIN");
+                assertThat(users.selectById(id).getEnabled()).isOne();
 
-                assertThat(users.selectById(1L).getEnabled()).isEqualTo(1);
-                sql.execute("UPDATE users SET role = 'USER', enabled = 0 WHERE id = 1");
-                LocalDateTime now = LocalDateTime.now();
-                assertThat(users.updatePassword(1L, "new-password-hash", now)).isEqualTo(1);
-                assertThat(users.updateEmail(1L, "new@example.test", now)).isEqualTo(1);
-                User current = users.selectById(1L);
+                LocalDateTime disabledUntil = now.plusDays(1);
+                db.update("""
+                        UPDATE users SET role='USER', enabled=0, disabled_until=?, disabled_reason='test ban'
+                        WHERE id=?
+                        """, disabledUntil, id);
+                String updatedEmail = emailPrefix + "-new@example.test";
+                assertThat(users.updatePassword(id, "new-password-hash", now)).isOne();
+                assertThat(users.updateEmail(id, updatedEmail, now)).isOne();
+
+                User current = users.selectById(id);
                 assertThat(current.getEnabled()).isZero();
                 assertThat(current.getRole()).isEqualTo(UserRole.USER);
+                assertThat(current.getDisabledUntil()).isEqualTo(disabledUntil);
+                assertThat(current.getDisabledReason()).isEqualTo("test ban");
                 assertThat(current.getPasswordHash()).isEqualTo("new-password-hash");
-                assertThat(current.getEmail()).isEqualTo("new@example.test");
+                assertThat(current.getEmail()).isEqualTo(updatedEmail);
             }
         }
     }

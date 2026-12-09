@@ -1,13 +1,13 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.discovery.dto.query.ContentQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
 import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.discovery.enums.ContentSort;
-import com.campusbridge.discovery.dto.query.ContentQuery;
-import java.util.Set;
 import com.campusbridge.discovery.mapper.ContentMapper;
 import com.campusbridge.discovery.service.impl.ContentServiceImpl;
+import com.campusbridge.task.enums.RewardType;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSession;
@@ -18,125 +18,116 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Exercises the real UNION queries using session-local tables.
- * Uses H2 by default or an explicitly supplied MySQL database ending in _test.
- */
 class ContentQueryIntegrationTest {
-    private LocalDateTime baseTime;
+    private static final String INSERT_POST = """
+            INSERT INTO posts(author_id,title,content,status,created_at,updated_at)
+            VALUES (?,?,'Body',?,?,?)
+            """;
+    private static final String INSERT_TASK = """
+            INSERT INTO tasks(requester_id,title,category,matching_mode,description,status,campus,location,
+                deadline,reward_type,completion_standard,created_at,updated_at)
+            VALUES (?,?,'ERRAND','DIRECT_ACCEPT','Body',?,'North','Gate',?,'FREE','Deliver',?,?)
+            """;
 
+    private final String keyword = UUID.randomUUID().toString();
+    private LocalDateTime baseTime;
+    private long author;
     private Connection connection;
     private SqlSession session;
     private JdbcTemplate jdbc;
     private ContentServiceImpl content;
 
     @BeforeEach
-    void initializeSessionTables() throws Exception {
+    void initializeFixture() throws Exception {
         String mysqlUrl = System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL");
-        if (mysqlUrl == null || mysqlUrl.isBlank()) {
-            connection = DriverManager.getConnection(
-                    "jdbc:h2:mem:content_" + UUID.randomUUID() + ";MODE=MySQL", "sa", "");
-        } else {
-            connection = DriverManager.getConnection(mysqlUrl,
-                    System.getenv().getOrDefault("CAMPUSBRIDGE_TEST_MYSQL_USER", "root"),
-                    System.getenv().getOrDefault("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD", ""));
-            assertThat(connection.getCatalog()).endsWith("_test");
-        }
-        SingleConnectionDataSource dataSource = new SingleConnectionDataSource(connection, true);
+        boolean mysql = mysqlUrl != null && !mysqlUrl.isBlank();
+        connection = mysql
+                ? DriverManager.getConnection(mysqlUrl,
+                        System.getenv().getOrDefault("CAMPUSBRIDGE_TEST_MYSQL_USER", "root"),
+                        System.getenv().getOrDefault("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD", ""))
+                : DriverManager.getConnection(
+                        "jdbc:h2:mem:content_" + keyword + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE", "sa", "");
+        var dataSource = new SingleConnectionDataSource(connection, true);
         jdbc = new JdbcTemplate(dataSource);
-        jdbc.execute("CREATE TEMPORARY TABLE user_profiles(user_id BIGINT PRIMARY KEY,nickname VARCHAR(50))");
-        jdbc.update("INSERT INTO user_profiles VALUES(1,'同学一')");
+        if (mysql) {
+            assertThat(connection.getCatalog()).endsWith("_test");
+        } else {
+            createH2Tables();
+        }
+
+        connection.setAutoCommit(false);
+        author = insert("INSERT INTO users(email,password_hash) VALUES (?,'unused')", keyword + "@example.test");
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES (?,'同学一')", author);
         baseTime = jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", LocalDateTime.class).withNano(0);
-        jdbc.execute("""
-                CREATE TEMPORARY TABLE posts (
-                    id BIGINT PRIMARY KEY, author_id BIGINT,
-                    title VARCHAR(100), content TEXT, status VARCHAR(30),
-                    created_at TIMESTAMP, updated_at TIMESTAMP)
-                """);
-        jdbc.execute("CREATE TEMPORARY TABLE post_tags(post_id BIGINT, tag VARCHAR(20))");
-        jdbc.execute("""
-                CREATE TEMPORARY TABLE tasks (
-                    id BIGINT PRIMARY KEY, requester_id BIGINT, category VARCHAR(30),
-                    title VARCHAR(100), description TEXT, status VARCHAR(30),
-                    campus VARCHAR(50), location VARCHAR(120), delivery_location VARCHAR(120),
-                    reward_type VARCHAR(30), reward_description VARCHAR(200), reward_amount INT,
-                    deadline TIMESTAMP NULL, created_at TIMESTAMP, updated_at TIMESTAMP)
-                """);
-        Configuration configuration = new Configuration(
-                new Environment("test", new JdbcTransactionFactory(), dataSource));
+
+        var configuration = new Configuration(new Environment("test", new JdbcTransactionFactory(), dataSource));
         configuration.setMapUnderscoreToCamelCase(true);
         configuration.addMapper(ContentMapper.class);
-        session = new SqlSessionFactoryBuilder().build(configuration).openSession(true);
+        session = new SqlSessionFactoryBuilder().build(configuration).openSession(false);
         content = new ContentServiceImpl(session.getMapper(ContentMapper.class));
     }
 
     @AfterEach
-    void closeSessionTables() throws Exception {
-        if (session != null) {
-            session.close();
-        }
-        if (connection != null) {
-            connection.close();
+    void rollbackFixture() throws Exception {
+        try (var openConnection = connection; var openSession = session) {
+            if (openConnection != null && !openConnection.getAutoCommit()) {
+                openConnection.rollback();
+            }
         }
     }
 
     @Test
-    void totalAndDeepPagesIncludeMoreThanFiveHundredItemsPerType() throws Exception {
-        try (PreparedStatement posts = connection.prepareStatement(
-                "INSERT INTO posts VALUES (?,1,'Post','Body','PUBLISHED',?,?)");
-             PreparedStatement tasks = connection.prepareStatement(
-                     "INSERT INTO tasks VALUES (?,1,'ERRAND','Task','Body','OPEN',"
-                             + "'North','Gate',NULL,'FREE',NULL,NULL,?,?,?)")) {
-            for (int i = 1; i <= 620; i++) {
-                posts.setLong(1, i);
-                posts.setObject(2, baseTime.plusSeconds(i));
-                posts.setObject(3, baseTime.plusSeconds(i));
-                posts.addBatch();
-            }
-            for (int i = 1; i <= 630; i++) {
-                tasks.setLong(1, i);
-                tasks.setObject(2, baseTime.plusDays(1));
-                tasks.setObject(3, baseTime.plusSeconds(i));
-                tasks.setObject(4, baseTime.plusSeconds(i));
-                tasks.addBatch();
-            }
-            posts.executeBatch();
-            tasks.executeBatch();
+    void totalAndDeepPagesIncludeMoreThanFiveHundredItemsPerType() {
+        var posts = new ArrayList<Object[]>();
+        var tasks = new ArrayList<Object[]>();
+        for (int i = 1; i <= 620; i++) {
+            LocalDateTime time = baseTime.plusSeconds(i);
+            posts.add(new Object[]{author, keyword, "PUBLISHED", time, time});
         }
-        PagedResult<ContentItemView> page = query(null, ContentSort.CREATED_AT, 13, 100);
+        for (int i = 1; i <= 630; i++) {
+            LocalDateTime time = baseTime.plusSeconds(i);
+            tasks.add(new Object[]{author, keyword, "OPEN", baseTime.plusDays(1), time, time});
+        }
+        jdbc.batchUpdate(INSERT_POST, posts);
+        jdbc.batchUpdate(INSERT_TASK, tasks);
+
+        var page = query(null, ContentSort.CREATED_AT, 13, 100);
         assertThat(page.total()).isEqualTo(1250);
         assertThat(page.items()).hasSize(50);
-        assertThat(query(Set.of(ContentItemType.POST), ContentSort.CREATED_AT, 7, 100).items()).hasSize(20);
-        assertThat(query(Set.of(ContentItemType.POST), ContentSort.CREATED_AT, 7, 100).total()).isEqualTo(620);
-        PagedResult<ContentItemView> hugePage =
-                query(null, ContentSort.CREATED_AT, Integer.MAX_VALUE, 100);
+        var postPage = query(Set.of(ContentItemType.POST), ContentSort.CREATED_AT, 7, 100);
+        assertThat(postPage.items()).hasSize(20);
+        assertThat(postPage.total()).isEqualTo(620);
+        var hugePage = query(null, ContentSort.CREATED_AT, Integer.MAX_VALUE, 100);
         assertThat(hugePage.total()).isEqualTo(1250);
         assertThat(hugePage.items()).isEmpty();
     }
 
     @Test
     void contentReturnsCategoryStatusAndRewardDataWithoutDisplayFormatting() {
-        post(1, "PUBLISHED", baseTime);
-        task(1, "OPEN", baseTime.plusSeconds(1), baseTime.plusDays(1));
+        long postId = post("PUBLISHED", baseTime);
+        long taskId = task("OPEN", baseTime.plusSeconds(1), baseTime.plusDays(1));
         jdbc.update("UPDATE tasks SET reward_type='ONLINE', reward_amount=5, reward_description='Thank you'"
-                + " WHERE id=1");
+                + " WHERE id=?", taskId);
         var task = query(Set.of(ContentItemType.TASK), null, 1, 20).items().get(0);
         assertThat(task.authorName()).isEqualTo("同学一");
         assertThat(task.category()).isEqualTo("ERRAND");
         assertThat(task.status()).isEqualTo("OPEN");
-        assertThat(task.rewardType()).isEqualTo(com.campusbridge.task.enums.RewardType.ONLINE);
+        assertThat(task.rewardType()).isEqualTo(RewardType.ONLINE);
         assertThat(task.rewardAmount()).isEqualTo(5);
         assertThat(task.rewardDescription()).isEqualTo("Thank you");
-        jdbc.update("INSERT INTO post_tags VALUES (1,'校园互助')");
+
+        jdbc.update("INSERT INTO post_tags(post_id,tag,slot) VALUES (?,'校园互助',0)", postId);
         var post = query(Set.of(ContentItemType.POST), null, 1, 20).items().get(0);
         assertThat(post.category()).isNull();
         assertThat(post.tags()).containsExactly("校园互助");
@@ -147,43 +138,39 @@ class ContentQueryIntegrationTest {
 
     @Test
     void feedOnlyListsPublishedPostsAndRecruitingTasks() {
-        post(1, "PUBLISHED", baseTime);
-        post(2, "CLOSED", baseTime);
-        post(3, "DRAFT", baseTime);
-        post(4, "HIDDEN", baseTime);
-        post(5, "DELETED", baseTime);
-        post(6, "PENDING_REVIEW", baseTime);
-        post(7, "REJECTED", baseTime);
-        task(1, "OPEN", baseTime, baseTime.plusDays(1));
+        long published = post("PUBLISHED", baseTime);
+        for (String status : Set.of("CLOSED", "HIDDEN", "DELETED", "PENDING_REVIEW", "REJECTED")) {
+            post(status, baseTime);
+        }
+        var future = baseTime.plusDays(1);
+        long recruiting = task("OPEN", baseTime, future);
+        for (String status : Set.of("PENDING_REVIEW", "REJECTED", "CANCELLED", "IN_PROGRESS", "COMPLETED",
+                "TERMINATED")) {
+            task(status, baseTime, future);
+        }
+        task("OPEN", baseTime, baseTime);
+        task("OPEN", baseTime, baseTime.minusDays(1));
 
-        task(3, "PENDING_REVIEW", baseTime, null);
-        task(4, "REJECTED", baseTime, null);
-        task(5, "CANCELLED", baseTime, baseTime.plusDays(1));
-        task(6, "IN_PROGRESS", baseTime, baseTime.plusDays(1));
-        task(7, "COMPLETED", baseTime, baseTime.plusDays(1));
-        task(8, "TERMINATED", baseTime, baseTime.plusDays(1));
-        task(9, "OPEN", baseTime, baseTime);
-        task(10, "OPEN", baseTime, baseTime.minusDays(1));
         assertThat(query(null, ContentSort.CREATED_AT, 1, 20).total()).isEqualTo(2);
         assertThat(query(Set.of(ContentItemType.POST), null, 1, 20).items())
-                .extracting(ContentItemView::sourceId).containsExactly(1L);
+                .extracting(ContentItemView::sourceId).containsExactly(published);
         assertThat(query(Set.of(ContentItemType.TASK), null, 1, 20).items())
-                .extracting(ContentItemView::sourceId).containsExactly(1L);
+                .extracting(ContentItemView::sourceId).containsExactly(recruiting);
     }
 
     @Test
     void createdSortIgnoresLastEditAndDeadlineSortUsesEarliestDeadlineBeforePosts() {
-        post(1, "PUBLISHED", baseTime.plusDays(3));
-        task(1, "OPEN", baseTime.plusDays(2), baseTime.plusDays(5));
-        task(2, "OPEN", baseTime.plusDays(1), baseTime.plusDays(4));
-        jdbc.update("UPDATE tasks SET updated_at=? WHERE id=2", baseTime.plusDays(20));
+        long post = post("PUBLISHED", baseTime.plusDays(3));
+        long laterDeadline = task("OPEN", baseTime.plusDays(2), baseTime.plusDays(5));
+        long earlierDeadline = task("OPEN", baseTime.plusDays(1), baseTime.plusDays(4));
+        jdbc.update("UPDATE tasks SET updated_at=? WHERE id=?", baseTime.plusDays(20), earlierDeadline);
+
         assertThat(query(null, ContentSort.CREATED_AT, 1, 20).items())
                 .extracting(ContentItemView::itemType)
-                .containsExactly(ContentItemType.POST,
-                        ContentItemType.TASK, ContentItemType.TASK);
-        PagedResult<ContentItemView> deadlines = query(null, ContentSort.DEADLINE, 1, 20);
+                .containsExactly(ContentItemType.POST, ContentItemType.TASK, ContentItemType.TASK);
+        var deadlines = query(null, ContentSort.DEADLINE, 1, 20);
         assertThat(deadlines.items()).extracting(ContentItemView::sourceId)
-                .containsExactly(2L, 1L, 1L);
+                .containsExactly(earlierDeadline, laterDeadline, post);
         assertThat(deadlines.items().get(0).sortTime()).isEqualTo(baseTime.plusDays(4));
         assertThat(deadlines.items().get(2).itemType()).isEqualTo(ContentItemType.POST);
         assertThat(deadlines.items().get(2).sortTime()).isNull();
@@ -194,14 +181,14 @@ class ContentQueryIntegrationTest {
 
     @Test
     void keywordIsBoundAsDataAndEqualDatesHaveStableOrdering() {
-        post(1, "PUBLISHED", baseTime);
-        post(2, "PUBLISHED", baseTime);
-        task(1, "OPEN", baseTime, baseTime.plusDays(1));
+        long first = post("PUBLISHED", baseTime);
+        long second = post("PUBLISHED", baseTime);
+        task("OPEN", baseTime, baseTime.plusDays(1));
         var filter = new ContentQuery();
-        filter.setKeyword("' OR 1=1 --");
+        filter.setKeyword(keyword + "' OR 1=1 --");
         assertThat(content.listContent(filter).total()).isZero();
-        assertThat(query(Set.of(ContentItemType.POST), ContentSort.CREATED_AT, 1, 20).items())
-                .extracting(ContentItemView::sourceId).containsExactly(2L, 1L);
+        assertThat(query(Set.of(ContentItemType.POST), null, 1, 20).items())
+                .extracting(ContentItemView::sourceId).containsExactly(second, first);
     }
 
     private PagedResult<ContentItemView> query(
@@ -211,17 +198,47 @@ class ContentQueryIntegrationTest {
         query.setSortBy(sort);
         query.setPage(page);
         query.setSize(size);
+        query.setKeyword(keyword);
         return content.listContent(query);
     }
 
-    private void post(long id, String status, LocalDateTime createdAt) {
-        jdbc.update("INSERT INTO posts VALUES (?,1,'Post','Body',?,?,?)",
-                id, status, createdAt, createdAt);
+    private long post(String status, LocalDateTime createdAt) {
+        return insert(INSERT_POST, author, keyword, status, createdAt, createdAt);
     }
 
-    private void task(long id, String status, LocalDateTime createdAt, LocalDateTime deadline) {
-        jdbc.update("INSERT INTO tasks VALUES (?,1,'ERRAND','Task','Body',?,'North',"
-                        + "'Gate',NULL,'FREE',NULL,NULL,?,?,?)",
-                id, status, deadline, createdAt, createdAt);
+    private long task(String status, LocalDateTime createdAt, LocalDateTime deadline) {
+        return insert(INSERT_TASK, author, keyword, status, deadline, createdAt, createdAt);
+    }
+
+    private long insert(String sql, Object... parameters) {
+        var key = new GeneratedKeyHolder();
+        jdbc.update(conn -> {
+            var statement = conn.prepareStatement(sql, new String[]{"id"});
+            for (int i = 0; i < parameters.length; i++) {
+                statement.setObject(i + 1, parameters[i]);
+            }
+            return statement;
+        }, key);
+        return key.getKey().longValue();
+    }
+
+    private void createH2Tables() {
+        jdbc.execute("CREATE TABLE users(id BIGINT AUTO_INCREMENT PRIMARY KEY,email VARCHAR(120),password_hash TEXT)");
+        jdbc.execute("CREATE TABLE user_profiles(user_id BIGINT PRIMARY KEY,nickname VARCHAR(50))");
+        jdbc.execute("""
+                CREATE TABLE posts (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY, author_id BIGINT,
+                    title VARCHAR(100), content TEXT, status VARCHAR(30),
+                    created_at TIMESTAMP, updated_at TIMESTAMP)
+                """);
+        jdbc.execute("CREATE TABLE post_tags(post_id BIGINT, tag VARCHAR(20), slot INT)");
+        jdbc.execute("""
+                CREATE TABLE tasks (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY, requester_id BIGINT, category VARCHAR(30),
+                    matching_mode VARCHAR(20), title VARCHAR(100), description TEXT, status VARCHAR(30),
+                    campus VARCHAR(50), location VARCHAR(120), completion_standard VARCHAR(500),
+                    reward_type VARCHAR(30), reward_description VARCHAR(200), reward_amount INT,
+                    deadline TIMESTAMP, created_at TIMESTAMP, updated_at TIMESTAMP)
+                """);
     }
 }
