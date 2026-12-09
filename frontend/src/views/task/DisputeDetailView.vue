@@ -159,7 +159,7 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
                 <DisplayLabel :value="dispute.status" :labels="disputeStatuses" />
               </div>
               <p class="side-panel__hint">
-                争议处理期间将暂停自动确认计时并暂缓发放报酬；裁决前双方均可补充文字或图片举证。
+                争议期间暂停自动确认，裁决前可补充举证。
               </p>
               <el-button v-if="mayAddEvidence" type="primary" style="width: 100%" @click="dialog = true">
                 <PlusCircle :size="15" style="margin-right: 4px" aria-hidden="true" />

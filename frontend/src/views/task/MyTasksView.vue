@@ -47,30 +47,24 @@ watch([role, status, sortBy, keyword], () => { void feed.reload() }, { immediate
 <template>
   <WorkspaceTaskNav>
     <header class="ws-head">
+      <h1 class="sr-only">任务记录</h1>
       <div class="ws-head__top">
-        <div class="ws-head__title">
-          <h1 class="section-title">我的任务</h1>
-          <span v-if="feed.total.value !== undefined" class="ws-count tabular">{{ feed.total.value }}</span>
+        <div class="segment-group" role="group" aria-label="按参与角色筛选">
+          <button
+            v-for="tab in roleTabs"
+            :key="tab.label"
+            type="button"
+            class="segment-btn"
+            :class="{ 'is-active': role === tab.value }"
+            @click="role = tab.value"
+          >
+            {{ tab.label }}
+          </button>
         </div>
 
-        <div class="ws-head__controls">
-          <div class="segment-group" role="group" aria-label="按参与角色筛选">
-            <button
-              v-for="tab in roleTabs"
-              :key="tab.label"
-              type="button"
-              class="segment-btn"
-              :class="{ 'is-active': role === tab.value }"
-              @click="role = tab.value"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
-
-          <el-select v-model="sortBy" size="small" aria-label="排序方式" class="ws-sort">
-            <el-option v-for="(label, value) in taskSorts" :key="value" :label="label" :value="value" />
-          </el-select>
-        </div>
+        <el-select v-model="sortBy" size="small" aria-label="排序方式" class="ws-sort">
+          <el-option v-for="(label, value) in taskSorts" :key="value" :label="label" :value="value" />
+        </el-select>
       </div>
 
       <div class="ws-chips" role="group" aria-label="按任务状态筛选">
@@ -140,25 +134,6 @@ watch([role, status, sortBy, keyword], () => { void feed.reload() }, { immediate
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-}
-
-.ws-head__title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.ws-count {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.ws-head__controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 
 .ws-sort {

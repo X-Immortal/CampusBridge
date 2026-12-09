@@ -55,12 +55,8 @@ watch([role, status, page], reload, { immediate: true })
 <template>
   <WorkspaceTaskNav>
     <header class="ws-head">
+      <h1 class="sr-only">履约进度</h1>
       <div class="ws-head__top">
-        <div class="ws-head__title">
-          <h1 class="section-title">我的履约</h1>
-          <span v-if="data?.total !== undefined" class="ws-count tabular">{{ data.total }}</span>
-        </div>
-
         <div class="segment-group" role="group" aria-label="按履约角色筛选">
           <button type="button" class="segment-btn" :class="{ 'is-active': !role }" @click="selectRole(undefined)">全部</button>
           <button
@@ -151,18 +147,6 @@ watch([role, status, page], reload, { immediate: true })
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-}
-
-.ws-head__title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.ws-count {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
 }
 
 .ws-chips {

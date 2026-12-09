@@ -121,7 +121,7 @@ function handleAccountCommand(command: string) {
               class="main-nav__link"
               :class="{ 'is-active': workspaceActive }"
             >
-              工作台
+              我的任务
             </router-link>
           </nav>
         </div>
@@ -240,7 +240,7 @@ function handleAccountCommand(command: string) {
               class="mobile-nav-link"
               :class="{ 'is-active': workspaceActive }"
             >
-              工作台
+              我的任务
             </router-link>
             <router-link
               v-if="router.hasRoute('task-publish')"

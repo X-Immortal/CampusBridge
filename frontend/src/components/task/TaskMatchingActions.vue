@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
@@ -17,6 +17,10 @@ const route = useRoute()
 const session = useSessionStore()
 const { busy, run } = useAction()
 const { data, loading, error, load } = useRequest<Schema<'MyTaskApplicationView'>[]>()
+const applying = ref(false)
+const applyMessage = ref('')
+const applyError = ref('')
+
 const owner = computed(() => !!session.identity && props.task.requesterId === session.identity.id)
 const recruiting = computed(() => props.task.status === 'OPEN' && deadlineInFuture(props.task.deadline))
 const ownApplication = computed(() => data.value?.find(item => item.task?.id === props.task.id)?.application)
@@ -43,13 +47,6 @@ async function cancel() {
 async function take() {
   const id = props.task.id
   if (!id) return
-  try {
-    await ElMessageBox.confirm('接单后将立即开始履约，请确认能在截止前完成。', '确认直接接单', {
-      type: 'info', confirmButtonText: '立即接单', cancelButtonText: '再想想'
-    })
-  } catch {
-    return
-  }
   await run(async () => {
     const fulfillment = await acceptDirect(id)
     if (fulfillment.id) {
@@ -60,38 +57,44 @@ async function take() {
   }, '已接单，进入履约详情')
 }
 
-async function apply() {
+function startApply() {
+  applying.value = true
+  applyMessage.value = ''
+  applyError.value = ''
+}
+
+function cancelApply() {
+  applying.value = false
+  applyMessage.value = ''
+  applyError.value = ''
+}
+
+async function submitApply() {
   const id = props.task.id
   if (!id) return
-  let message: string
-  try {
-    const result = await ElMessageBox.prompt('请简要说明你的时间安排或完成方式（1～300 字）。', '申请承接任务', {
-      inputType: 'textarea',
-      confirmButtonText: '提交申请',
-      cancelButtonText: '取消',
-      inputValidator: value => !!value?.trim() && value.trim().length <= 300 || '请输入 1～300 字申请留言'
-    })
-    message = result.value.trim()
-  } catch {
+  const message = applyMessage.value.trim()
+  if (!message || message.length > 300) {
+    applyError.value = '请输入 1～300 字申请留言'
     return
   }
-  if (await run(() => createApplication(id, { message }), '申请已提交')) await reloadApplications()
+  applyError.value = ''
+  if (await run(() => createApplication(id, { message }), '申请已提交')) {
+    applying.value = false
+    applyMessage.value = ''
+    await reloadApplications()
+  }
 }
 
 async function withdraw() {
   const id = ownApplication.value?.id
   if (!id) return
-  try {
-    await ElMessageBox.confirm('确认撤回本次接单申请？', '撤回申请', {
-      type: 'warning', confirmButtonText: '撤回申请', cancelButtonText: '取消'
-    })
-  } catch {
-    return
-  }
   if (await run(() => withdrawApplication(id), '申请已撤回')) await reloadApplications()
 }
 
-watch(() => [props.task.id, session.identity?.id], reloadApplications, { immediate: true })
+watch(() => [props.task.id, session.identity?.id], () => {
+  applying.value = false
+  void reloadApplications()
+}, { immediate: true })
 </script>
 
 <template>
@@ -122,24 +125,44 @@ watch(() => [props.task.id, session.identity?.id], reloadApplications, { immedia
           :to="{ name: 'account', query: { section: 'verification' } }"
           class="quiet-control"
         >完成校园实名后可接单</router-link>
-        <el-button
+        <el-popconfirm
           v-else-if="task.matchingMode === 'DIRECT_ACCEPT'"
-          type="primary"
-          class="full-btn"
-          :loading="busy"
-          @click="take"
+          title="确认直接接单并开始履约？"
+          confirm-button-text="立即接单"
+          cancel-button-text="取消"
+          @confirm="take"
         >
-          直接接单
-        </el-button>
-        <el-button
-          v-else-if="task.matchingMode === 'APPLICATION' && mayApply"
-          type="primary"
-          class="full-btn"
-          :loading="busy"
-          @click="apply"
-        >
-          {{ ownApplication ? '重新申请接单' : '申请承接任务' }}
-        </el-button>
+          <template #reference>
+            <el-button type="primary" class="full-btn" :loading="busy">直接接单</el-button>
+          </template>
+        </el-popconfirm>
+        <template v-else-if="task.matchingMode === 'APPLICATION' && mayApply">
+          <el-button
+            v-if="!applying"
+            type="primary"
+            class="full-btn"
+            :loading="busy"
+            @click="startApply"
+          >
+            {{ ownApplication ? '重新申请接单' : '申请承接任务' }}
+          </el-button>
+          <form v-else class="apply-box" @submit.prevent="submitApply">
+            <el-input
+              v-model="applyMessage"
+              type="textarea"
+              :rows="3"
+              maxlength="300"
+              show-word-limit
+              placeholder="简述时间安排或完成方式…"
+              :disabled="busy"
+            />
+            <p v-if="applyError" class="apply-box__error">{{ applyError }}</p>
+            <div class="apply-box__actions">
+              <el-button type="primary" native-type="submit" size="small" :loading="busy">提交申请</el-button>
+              <el-button size="small" :disabled="busy" @click="cancelApply">取消</el-button>
+            </div>
+          </form>
+        </template>
       </template>
 
       <div v-if="session.identity && ownApplication" class="application-state">
@@ -147,9 +170,18 @@ watch(() => [props.task.id, session.identity?.id], reloadApplications, { immedia
         <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />
       </div>
 
-      <el-button v-if="pending && session.identity" class="full-btn" :loading="busy" @click="withdraw">
-        撤回申请
-      </el-button>
+      <el-popconfirm
+        v-if="pending && session.identity"
+        title="确认撤回本次接单申请？"
+        confirm-button-text="撤回"
+        cancel-button-text="取消"
+        confirm-button-type="danger"
+        @confirm="withdraw"
+      >
+        <template #reference>
+          <el-button class="full-btn" :loading="busy">撤回申请</el-button>
+        </template>
+      </el-popconfirm>
 
       <el-alert v-if="error && recruiting" type="error" :title="error" :closable="false">
         <el-button link type="primary" @click="reloadApplications">重试</el-button>
@@ -168,11 +200,33 @@ watch(() => [props.task.id, session.identity?.id], reloadApplications, { immedia
   width: 100%;
 }
 
+.apply-box {
+  display: grid;
+  gap: 8px;
+}
+
+.apply-box__error {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-danger-text);
+}
+
+.apply-box__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .application-state {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.matching-prompt { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+
+.matching-prompt {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
 </style>

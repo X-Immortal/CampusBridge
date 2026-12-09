@@ -64,6 +64,7 @@ watch([filters, sortBy, keyword], () => { void feed.reload() }, { immediate: tru
       >
         {{ tag.label }} <X :size="13" aria-hidden="true" />
       </button>
+      <el-button v-if="activeTags.length" link type="primary" size="small" @click="filterRef?.reset()">清除全部</el-button>
     </div>
 
     <LoadState

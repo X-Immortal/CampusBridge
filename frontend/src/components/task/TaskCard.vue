@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Clock3, MapPin } from '@lucide/vue'
+import { ArrowRight, Clock3, MapPin } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
 import { matchingModes, taskCategories, taskStatuses } from '@/constants/task'
@@ -23,6 +23,7 @@ export interface TaskCardItem {
   rewardDescription?: string | null
   requesterId?: number
   requesterName?: string
+  currentFulfillmentId?: number | null
   createdAt?: string
 }
 
@@ -96,9 +97,18 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
         <UserAvatar :name="task.requesterName" size="xs" />
         <strong>{{ task.requesterName || '同学' }}</strong>
       </div>
-      <time v-if="task.createdAt" :datetime="task.createdAt" :title="formatDateTime(task.createdAt)">
-        {{ formatRelativeTime(task.createdAt) }}
-      </time>
+      <div class="task-card__foot-right">
+        <router-link
+          v-if="showStatus && task.currentFulfillmentId"
+          class="card-control action-link task-card__fulfill"
+          :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
+        >
+          进入履约 <ArrowRight :size="13" aria-hidden="true" />
+        </router-link>
+        <time v-else-if="task.createdAt" :datetime="task.createdAt" :title="formatDateTime(task.createdAt)">
+          {{ formatRelativeTime(task.createdAt) }}
+        </time>
+      </div>
     </footer>
   </article>
 </template>
@@ -242,5 +252,15 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
 
 .task-card__author--link:hover strong {
   color: var(--color-brand);
+}
+
+.task-card__foot-right {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.task-card__fulfill {
+  font-size: var(--font-size-xs);
 }
 </style>

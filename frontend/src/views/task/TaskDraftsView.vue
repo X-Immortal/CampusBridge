@@ -37,12 +37,7 @@ watch(() => session.identity?.verified, reload, { immediate: true })
 
 <template>
   <WorkspaceTaskNav>
-    <header class="ws-head">
-      <div class="ws-head__title">
-        <h1 class="section-title">草稿箱</h1>
-        <span v-if="data" class="ws-count tabular">{{ data.length }}</span>
-      </div>
-    </header>
+    <h1 class="sr-only">草稿箱</h1>
 
     <section v-if="!session.identity?.verified" class="paper-surface verify-prompt">
       <span>完成校园实名认证后可保存和发布任务草稿。</span>
@@ -82,18 +77,6 @@ watch(() => session.identity?.verified, reload, { immediate: true })
 </template>
 
 <style scoped>
-.ws-head__title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.ws-count {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
 .verify-prompt {
   display: flex;
   flex-wrap: wrap;

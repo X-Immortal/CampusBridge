@@ -138,7 +138,6 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
         <ShieldCheck :size="24" class="verify-gate__icon" aria-hidden="true" />
         <div class="verify-gate__copy">
           <strong>完成校园实名认证后即可发布任务</strong>
-          <p class="muted">实名核验保障双方履约安全，首次通过认证还将获得 100 初始积分。</p>
         </div>
         <router-link :to="{ name: 'account', query: { section: 'verification' } }">
           <el-button type="primary">前往实名认证</el-button>
@@ -204,8 +203,8 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
           <FileWarning :size="20" />
         </div>
         <div class="leave-guard__copy">
-          <strong>当前页面还有尚未保存的修改</strong>
-          <p class="muted">本页采用手动保存，直接离开会丢失刚才编辑的内容。你可以一键保存为草稿后再继续前往目标页面。</p>
+          <strong>当前修改尚未保存</strong>
+          <p class="muted">离开前是否保存为草稿？</p>
         </div>
       </div>
 

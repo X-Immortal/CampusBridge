@@ -48,13 +48,7 @@ onMounted(reload)
 <template>
   <WorkspaceTaskNav>
     <header class="ws-head">
-      <div class="ws-head__top">
-        <div class="ws-head__title">
-          <h1 class="section-title">我的申请</h1>
-          <span v-if="data" class="ws-count tabular">{{ filteredItems.length }}</span>
-        </div>
-      </div>
-
+      <h1 class="sr-only">接单申请</h1>
       <div class="ws-chips" role="group" aria-label="按申请状态筛选">
         <button
           type="button"
@@ -141,26 +135,6 @@ onMounted(reload)
 .ws-head {
   display: grid;
   gap: 10px;
-}
-
-.ws-head__top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.ws-head__title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.ws-count {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
 }
 
 .ws-chips {
