@@ -13,6 +13,7 @@ import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.governance.dto.request.PunishReportRequest;
 import com.campusbridge.governance.dto.request.CreateReport;
+import com.campusbridge.governance.dto.view.MyReport;
 import com.campusbridge.governance.enums.ReportState;
 import com.campusbridge.governance.enums.Severity;
 import com.campusbridge.governance.enums.TicketStatus;
@@ -57,6 +58,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.awaitility.Awaitility.await;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -146,11 +148,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
 
     @Test
     void messageReportPersistsAnImmutableConversationSnapshot() throws Exception {
-        db.update("INSERT INTO conversations(user_a_id,user_b_id) VALUES(?,?)", owner, reporter);
-        long conversation = db.queryForObject(
-                "SELECT id FROM conversations WHERE user_a_id=? AND user_b_id=?", Long.class, owner, reporter);
-        db.update("INSERT INTO conversation_participants(conversation_id,user_id) VALUES(?,?),(?,?)",
-                conversation, owner, conversation, reporter);
+        long conversation = conversationBetweenOwnerAndReporter();
         db.update("INSERT INTO messages(conversation_id,sender_id,content,created_at) VALUES"
                 + " (?,?,'前一条','2026-01-01 08:09:00'), (?,?,?,'2026-01-01 08:10:00'),"
                 + " (?,?,'后一条','2026-01-01 08:11:00')",
@@ -335,6 +333,73 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     @Test
+    void severeReportAppliesFullPenaltyAndPersistsRequestedBanDuration() throws Exception {
+        long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "严重违规", "请核对")).id();
+        String reason = "核实有严重违规";
+        LocalDateTime before = db.queryForObject("SELECT NOW()", LocalDateTime.class);
+        mvc.perform(post("/admin/reports/" + id + "/punish")
+                        .header("Authorization", bearer(admin, UserRole.ADMIN))
+                        .contentType("application/json")
+                        .content("""
+                                {"severity":"SEVERE","disableAccount":true,"disableDays":7,"decisionNote":"核实有严重违规"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.creditDeducted").value(35))
+                .andExpect(jsonPath("$.data.accountDisabled").value(true));
+
+        var report = reports.get(id);
+        assertThat(report.getStatus()).isEqualTo(ReportState.PUNISHED);
+        assertThat(reports.decision(report.getModerationDecisionId()).getSeverity()).isEqualTo(Severity.SEVERE);
+        assertThat(db.queryForObject("SELECT score FROM user_credits WHERE user_id=?", Integer.class, owner))
+                .isEqualTo(35);
+        assertThat(db.queryForObject("SELECT disabled_reason FROM users WHERE id=?", String.class, owner))
+                .isEqualTo(reason);
+        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
+        LocalDateTime after = db.queryForObject("SELECT NOW()", LocalDateTime.class);
+        assertThat(db.queryForObject("SELECT disabled_until FROM users WHERE id=?", LocalDateTime.class, owner))
+                .isBetween(before.plusDays(7), after.plusDays(7));
+    }
+
+    @Test
+    void myReportsSummarizeAllTargetTypesFromStoredSnapshots() {
+        db.update("INSERT INTO posts(author_id,title,content) VALUES (?,'帖子标题','帖子正文')", owner);
+        long post = db.queryForObject("SELECT id FROM posts WHERE author_id=?", Long.class, owner);
+        String longReply = "回".repeat(85);
+        db.update("INSERT INTO replies(post_id,author_id,content) VALUES (?,?,?)", post, owner, longReply);
+        long reply = db.queryForObject("SELECT id FROM replies WHERE post_id=?", Long.class, post);
+        db.update("""
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                    completion_standard,requester_id,title,status)
+                VALUES ('ERRAND','DIRECT_ACCEPT','任务正文','校区','地点',NOW() + INTERVAL 1 DAY,'FREE',
+                    '送达',?,'任务标题','OPEN')
+                """, owner);
+        long task = db.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, owner);
+        long conversation = conversationBetweenOwnerAndReporter();
+        db.update("INSERT INTO messages(conversation_id,sender_id,content) VALUES (?,?,?)",
+                conversation, owner, "第一行\n第二行");
+        long message = db.queryForObject("SELECT id FROM messages WHERE conversation_id=?", Long.class, conversation);
+
+        reports.submit(reporter, new CreateReport(ReportTarget.POST, post, "举报", "请核对"));
+        reports.submit(reporter, new CreateReport(ReportTarget.REPLY, reply, "举报", "请核对"));
+        reports.submit(reporter, new CreateReport(ReportTarget.TASK, task, "举报", "请核对"));
+        reports.submit(reporter, new CreateReport(ReportTarget.MESSAGE, message, "举报", "请核对"));
+        reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "举报", "请核对"));
+
+        db.update("UPDATE posts SET title='新帖子标题' WHERE id=?", post);
+        db.update("UPDATE messages SET content='消息已修改' WHERE id=?", message);
+        db.update("UPDATE user_profiles SET nickname='新昵称' WHERE user_id=?", owner);
+
+        assertThat(reports.mine(reporter, null, 1, 20).items())
+                .extracting(MyReport::targetType, MyReport::targetId, MyReport::targetSummary)
+                .containsExactlyInAnyOrder(
+                        tuple(ReportTarget.POST, post, "帖子标题"),
+                        tuple(ReportTarget.REPLY, reply, "回".repeat(79) + "…"),
+                        tuple(ReportTarget.TASK, task, "任务标题"),
+                        tuple(ReportTarget.MESSAGE, message, "第一行 第二行"),
+                        tuple(ReportTarget.USER, owner, "Owner"));
+    }
+
+    @Test
     void failedPenaltyRollsBackTheAccountDecisionAndReport() {
         var body = new CreateReport(ReportTarget.USER, owner, "违规", "请核实资料");
         long id = reports.submit(reporter, body).id();
@@ -453,6 +518,15 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
             assertThat(conflict.getErrorCode().getHttpStatus().value()).isEqualTo(409);
             return false;
         }
+    }
+
+    private long conversationBetweenOwnerAndReporter() {
+        db.update("INSERT INTO conversations(user_a_id,user_b_id) VALUES(?,?)", owner, reporter);
+        long conversation = db.queryForObject(
+                "SELECT id FROM conversations WHERE user_a_id=? AND user_b_id=?", Long.class, owner, reporter);
+        db.update("INSERT INTO conversation_participants(conversation_id,user_id) VALUES(?,?),(?,?)",
+                conversation, owner, conversation, reporter);
+        return conversation;
     }
 
     private long user(String label, UserRole role) {

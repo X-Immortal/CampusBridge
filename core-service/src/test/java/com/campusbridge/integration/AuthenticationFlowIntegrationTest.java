@@ -61,6 +61,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -607,17 +608,11 @@ class AuthenticationFlowIntegrationTest {
                         .header("Authorization", adminSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
         assertEnabledAndSanctionCleared(owner);
-        expire(owner);
-        expiry.restoreExpiredAccounts();
-        assertEnabledAndSanctionCleared(owner);
-        assertThat(notices(owner, "ACCOUNT_ENABLED")).isZero();
-
         mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\" 　\"}"))
                 .andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT disabled_reason FROM users WHERE id = ?", String.class, owner))
                 .isNull();
-        expiry.restoreExpiredAccounts();
         assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id = ?", Integer.class, owner)).isZero();
         for (int attempt = 0; attempt < 2; attempt++) {
             mvc.perform(post(endpoint + "/enable").header("Authorization", adminSession)).andExpect(status().isOk());
@@ -625,6 +620,36 @@ class AuthenticationFlowIntegrationTest {
         assertEnabledAndSanctionCleared(owner);
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
                 assertThat(notices(owner, "ACCOUNT_ENABLED")).isOne());
+    }
+
+    @Test
+    @Transactional
+    void expiryScanRestoresOnlyExpiredTimedBans() {
+        long expired = register(UUID.randomUUID() + "@example.test");
+        long active = register(UUID.randomUUID() + "@example.test");
+        long permanent = register(UUID.randomUUID() + "@example.test");
+
+        accounts.disable(expired, 1, "到期限时封禁");
+        accounts.disable(active, 3, "未到期限时封禁");
+        accounts.disable(permanent, null, "永久封禁");
+        expire(expired);
+        assertThat(jdbc.queryForObject("""
+                SELECT enabled = 0 AND disabled_until <= NOW() AND disabled_reason IS NOT NULL
+                FROM users WHERE id = ?
+                """, Boolean.class, expired)).isTrue();
+        var activeBan = jdbc.queryForMap("SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?",
+                active);
+        var permanentBan = jdbc.queryForMap(
+                "SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?", permanent);
+
+        expiry.restoreExpiredAccounts();
+        expiry.restoreExpiredAccounts();
+
+        assertEnabledAndSanctionCleared(expired);
+        assertThat(jdbc.queryForMap("SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?", active))
+                .isEqualTo(activeBan);
+        assertThat(jdbc.queryForMap("SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?",
+                permanent)).isEqualTo(permanentBan);
     }
 
     @Test

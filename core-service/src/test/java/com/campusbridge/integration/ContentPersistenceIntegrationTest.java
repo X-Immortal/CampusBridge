@@ -11,7 +11,12 @@ import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.campusbridge.config.TimeFieldFillHandler;
 import com.campusbridge.config.MybatisPlusConfig;
 import com.campusbridge.community.dto.request.CreateReplyRequest;
-import com.campusbridge.dashboard.dto.view.CategoryCount;
+import com.campusbridge.dashboard.dto.view.DashboardDistributionItem;
+import com.campusbridge.dashboard.dto.view.DashboardSummary;
+import com.campusbridge.dashboard.dto.view.DashboardTodo;
+import com.campusbridge.dashboard.dto.view.DashboardTrend;
+import com.campusbridge.dashboard.enums.DashboardTodoType;
+import com.campusbridge.dashboard.service.impl.AdminDashboardServiceImpl;
 import com.campusbridge.account.entity.CampusVerification;
 import com.campusbridge.community.dto.view.PostView;
 import com.campusbridge.community.entity.Post;
@@ -56,7 +61,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.util.List;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -67,6 +74,7 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 
 /** Runs the checked-in schema and MyBatis SQL against an explicitly selected disposable MySQL database. */
@@ -146,26 +154,88 @@ class ContentPersistenceIntegrationTest {
     }
 
     @Test
-    void dashboardProjectsDatesAndCountsIntoTypedRows() {
-        jdbc.update("UPDATE users SET created_at='2026-01-01 12:00:00'");
-        jdbc.update("UPDATE posts SET created_at='2026-01-01 12:00:00'");
-        jdbc.update("INSERT INTO reports(reporter_id,target_type,target_id,reason,description,"
-                + "evidence_snapshot,status)"
-                + " VALUES(1,'POST',10,'Test report','Check the post',JSON_OBJECT(),'PENDING')");
-        try (SqlSession session = sessions.openSession(true)) {
-            AdminDashboardMapper mapper = session.getMapper(AdminDashboardMapper.class);
-            var users = mapper.countNewUsersByDay(LocalDateTime.of(2026, 1, 1, 0, 0));
-            assertThat(users).hasSize(1);
-            assertThat(users.get(0).day()).isEqualTo(java.time.LocalDate.of(2026, 1, 1));
-            assertThat(users.get(0).count()).isEqualTo(2L);
-            var posts = mapper.countNewPostsByDay(LocalDateTime.of(2026, 1, 1, 0, 0));
-            assertThat(posts.get(0).count()).isEqualTo(1L);
-            assertThat(mapper.countReportsByStatus()).extracting(CategoryCount::category)
-                    .containsExactly("PENDING");
-            assertThat(mapper.countReportsByTargetType()).extracting(CategoryCount::category)
-                    .containsExactly("POST");
-            assertThat(mapper.countReportsByTargetType().get(0).count()).isEqualTo(1L);
-        }
+    void dashboardAggregatesSummaryTrendsDistributionsAndTodos() {
+        LocalDate today = LocalDate.now();
+        LocalDateTime firstDay = today.minusDays(2).atTime(12, 0);
+        LocalDateTime lastDay = today.atTime(12, 0);
+        var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        transaction.executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            seedDashboardRows(jdbc, firstDay, lastDay);
+            var dashboard = new AdminDashboardServiceImpl(new SqlSessionTemplate(sessions)
+                    .getMapper(AdminDashboardMapper.class));
+
+            var summary = dashboard.getSummary();
+            assertThat(summary.updatedAt()).isNotNull();
+            assertThat(summary).isEqualTo(new DashboardSummary(
+                    2L, 1L, 4L, 2L, 1L, 2L, 1L, 2L, 3L, 1L, summary.updatedAt()));
+            var day = DateTimeFormatter.ofPattern("MM-dd");
+            assertThat(dashboard.getTrends(3)).isEqualTo(new DashboardTrend(
+                    List.of(today.minusDays(2).format(day), today.minusDays(1).format(day), today.format(day)),
+                    List.of(1L, 0L, 1L), List.of(2L, 0L, 1L), List.of(1L, 0L, 1L)));
+            assertThat(dashboard.getTaskStatusStats()).containsExactlyInAnyOrder(
+                    new DashboardDistributionItem("OPEN", 1L), new DashboardDistributionItem("IN_PROGRESS", 1L),
+                    new DashboardDistributionItem("COMPLETED", 1L), new DashboardDistributionItem("CANCELLED", 1L));
+            assertThat(dashboard.getReportStatusStats()).containsExactlyInAnyOrder(
+                    new DashboardDistributionItem("PENDING", 2L), new DashboardDistributionItem("DISMISSED", 1L));
+            assertThat(dashboard.getReportTargetTypeStats()).containsExactlyInAnyOrder(
+                    new DashboardDistributionItem("POST", 1L), new DashboardDistributionItem("TASK", 2L));
+            assertThat(dashboard.getTodos()).extracting(DashboardTodo::type, DashboardTodo::count)
+                    .containsExactlyInAnyOrder(
+                            tuple(DashboardTodoType.VERIFICATION, 1L), tuple(DashboardTodoType.REPORT, 2L),
+                            tuple(DashboardTodoType.CONTENT_REVIEW, 3L), tuple(DashboardTodoType.DISPUTED_TASK, 1L));
+        });
+    }
+
+    private void seedDashboardRows(JdbcTemplate db, LocalDateTime firstDay, LocalDateTime lastDay) {
+        db.update("UPDATE users SET created_at=? WHERE id=1", firstDay);
+        db.update("UPDATE users SET created_at=? WHERE id=2", lastDay);
+        db.update("UPDATE posts SET created_at=? WHERE id=10", firstDay);
+        db.update("""
+                INSERT INTO posts(id,author_id,title,content,status,created_at)
+                VALUES (11,1,'Closed','Body','CLOSED',?), (12,1,'Deleted','Body','DELETED',?)
+                """, lastDay, lastDay);
+        db.update("""
+                INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,deadline,
+                    reward_type,completion_standard,status,created_at)
+                VALUES (20,1,'ERRAND','DIRECT_ACCEPT','Open','Body','Campus','Gate',NOW(),'FREE','Deliver','OPEN',?),
+                    (21,1,'ERRAND','DIRECT_ACCEPT','Active','Body','Campus','Gate',NOW(),'FREE','Deliver',
+                        'IN_PROGRESS',?),
+                    (22,1,'ERRAND','DIRECT_ACCEPT','Done','Body','Campus','Gate',NOW(),'FREE','Deliver','COMPLETED',?),
+                    (23,1,'ERRAND','DIRECT_ACCEPT','Closed','Body','Campus','Gate',NOW(),'FREE','Deliver','CANCELLED',?)
+                """, firstDay, firstDay, lastDay, firstDay.minusDays(1));
+        db.update("""
+                INSERT INTO task_fulfillments(id,task_id,requester_id,provider_id,status)
+                VALUES (30,21,1,2,'DISPUTED'), (31,22,1,2,'DISPUTE_COMPLETED')
+                """);
+        db.update("UPDATE tasks SET current_fulfillment_id=30 WHERE id=21");
+        db.update("UPDATE tasks SET current_fulfillment_id=31 WHERE id=22");
+        db.update("""
+                INSERT INTO task_disputes(fulfillment_id,task_id,initiator_id,initiator_role,reason,status)
+                VALUES (30,21,1,'REQUESTER','Test','OPEN'), (31,22,1,'REQUESTER','Test','RESOLVED')
+                """);
+        db.update("""
+                INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size)
+                VALUES (40,1,'VERIFICATION','dashboard-proof.png','proof.png','image/png',1)
+                """);
+        db.update("""
+                INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,student_number_hash,
+                    school,evidence_file_id,status)
+                VALUES (1,'fixture','fixture',SHA2('dashboard-1',256),'School',40,'VERIFIED'),
+                    (1,'fixture','fixture',SHA2('dashboard-2',256),'School',40,'REJECTED'),
+                    (2,'fixture','fixture',SHA2('dashboard-3',256),'School',40,'PENDING')
+                """);
+        db.update("""
+                INSERT INTO reports(reporter_id,target_type,target_id,reason,description,evidence_snapshot,status)
+                VALUES (2,'POST',10,'Test','Check the post',JSON_OBJECT(),'PENDING'),
+                    (2,'TASK',20,'Test','Check the task',JSON_OBJECT(),'PENDING'),
+                    (2,'TASK',23,'Test','Check the task',JSON_OBJECT(),'DISMISSED')
+                """);
+        db.update("""
+                INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,status)
+                VALUES ('POST',10,1,JSON_OBJECT(),'Test','APPROVED'), ('POST',10,1,JSON_OBJECT(),'Test','PENDING'),
+                    ('POST',11,1,JSON_OBJECT(),'Test','PENDING'), ('TASK',20,1,JSON_OBJECT(),'Test','PENDING')
+                """);
     }
 
     @Test
