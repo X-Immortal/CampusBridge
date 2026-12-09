@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbridge.discovery.mapper.ContentMapper">
+  <resultMap id="contentItem" type="com.campusbridge.discovery.dto.view.ContentItemView">
+    <constructor>
+      <arg name="itemType" column="item_type" javaType="com.campusbridge.common.enums.ContentItemType"/>
+      <arg name="sourceId" column="source_id" javaType="java.lang.Long"/>
+      <arg name="title" column="title" javaType="java.lang.String"/>
+      <arg name="summary" column="summary" javaType="java.lang.String"/>
+      <arg name="authorId" column="author_id" javaType="java.lang.Long"/>
+      <arg name="authorName" column="author_name" javaType="java.lang.String"/>
+      <arg name="category" column="category" javaType="java.lang.String"/>
+      <arg name="tags" column="tags" javaType="java.util.List"
+           typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+      <arg name="status" column="status" javaType="java.lang.String"/>
+      <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
+      <arg name="sortTime" column="sort_time" javaType="java.time.LocalDateTime"/>
+      <arg name="rewardType" column="reward_type" javaType="com.campusbridge.task.enums.RewardType"/>
+      <arg name="rewardAmount" column="reward_amount" javaType="java.lang.Integer"/>
+      <arg name="rewardDescription" column="reward_description" javaType="java.lang.String"/>
+    </constructor>
+  </resultMap>
+
+
+  <sql id="postFilters">
+    p.status = 'PUBLISHED'
+    <if test="tag != null">
+      AND EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id = p.id AND pt.tag = #{tag})
+    </if>
+    <if test="keyword != null">
+      AND (p.title LIKE CONCAT('%', #{keyword}, '%') OR p.content LIKE CONCAT('%', #{keyword}, '%'))
+    </if>
+  </sql>
+
+  <sql id="taskFilters">
+    t.status = 'OPEN' AND t.deadline &gt; CURRENT_TIMESTAMP
+    <if test="keyword != null">
+      AND (t.title LIKE CONCAT('%', #{keyword}, '%') OR t.description LIKE CONCAT('%', #{keyword}, '%'))
+    </if>
+  </sql>
+
+  <sql id="contentRows">
+    <if test="includePosts">
+      SELECT 'POST' AS item_type, p.id AS source_id, p.title,
+        CASE WHEN CHAR_LENGTH(p.content) &gt; 120 THEN CONCAT(LEFT(p.content, 120), '...')
+          ELSE p.content END AS summary,
+        p.author_id, NULL AS category, p.status AS status,
+        p.created_at,
+        <choose>
+          <when test="orderByDeadline">NULL AS sort_time,</when>
+          <otherwise>p.created_at AS sort_time,</otherwise>
+        </choose>
+        NULL AS reward_type, NULL AS reward_amount, NULL AS reward_description, NULL AS deadline
+      FROM posts p WHERE <include refid="postFilters"/>
+    </if>
+    <if test="includePosts and includeTasks">UNION ALL</if>
+    <if test="includeTasks">
+      SELECT 'TASK' AS item_type, t.id AS source_id, t.title,
+        CASE WHEN CHAR_LENGTH(t.description) &gt; 120 THEN CONCAT(LEFT(t.description, 120), '...')
+          ELSE t.description END AS summary,
+        t.requester_id AS author_id, t.category AS category, t.status AS status,
+        t.created_at,
+        <choose>
+          <when test="orderByDeadline">t.deadline AS sort_time,</when>
+          <otherwise>t.created_at AS sort_time,</otherwise>
+        </choose>
+        t.reward_type, t.reward_amount, t.reward_description,
+        t.deadline
+      FROM tasks t WHERE <include refid="taskFilters"/>
+    </if>
+  </sql>
+
+  <select id="selectPage" resultMap="contentItem">
+    SELECT item_type, source_id, title, summary, author_id, profile.nickname AS author_name, category,
+      <choose>
+        <when test="includePosts">
+          CASE WHEN item_type = 'POST' THEN
+            (SELECT JSON_ARRAYAGG(pt.tag) FROM post_tags pt WHERE pt.post_id = content.source_id)
+          END AS tags,
+        </when>
+        <otherwise>NULL AS tags,</otherwise>
+      </choose>
+      status, content.created_at, sort_time, reward_type, reward_amount, reward_description
+    FROM (<include refid="contentRows"/>) content
+    LEFT JOIN user_profiles profile ON profile.user_id = content.author_id
+    <choose>
+      <when test="orderByDeadline">
+        ORDER BY CASE WHEN deadline IS NULL THEN 1 ELSE 0 END, deadline ASC,
+          content.created_at DESC, item_type ASC, source_id DESC
+      </when>
+      <otherwise>ORDER BY content.created_at DESC, item_type ASC, source_id DESC</otherwise>
+    </choose>
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT SUM(matches) FROM (
+      <if test="includePosts">
+        SELECT COUNT(*) AS matches FROM posts p WHERE <include refid="postFilters"/>
+      </if>
+      <if test="includePosts and includeTasks">UNION ALL</if>
+      <if test="includeTasks">
+        SELECT COUNT(*) AS matches FROM tasks t WHERE <include refid="taskFilters"/>
+      </if>
+    ) counts
+  </select>
+
+</mapper>

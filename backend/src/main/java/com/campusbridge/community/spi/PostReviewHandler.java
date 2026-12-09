@@ -1,0 +1,39 @@
+package com.campusbridge.community.spi;
+
+import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.spi.ContentReviewHandler;
+import com.campusbridge.common.spi.ContentTarget;
+import com.campusbridge.community.enums.PostStatus;
+import com.campusbridge.community.mapper.PostMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+@Component
+@Transactional
+@RequiredArgsConstructor
+public class PostReviewHandler implements ContentReviewHandler {
+    private final PostMapper posts;
+
+    @Override
+    public ContentTarget targetType() {
+        return ContentTarget.POST;
+    }
+
+    @Override
+    public void approve(long targetId, long adminId) {
+        decide(targetId, PostStatus.PUBLISHED);
+    }
+
+    @Override
+    public void reject(long targetId, long adminId, String reason) {
+        decide(targetId, PostStatus.REJECTED);
+    }
+
+    private void decide(long targetId, PostStatus next) {
+        if (posts.transition(targetId, PostStatus.PENDING_REVIEW, next) != 1) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "帖子已不在待审状态");
+        }
+    }
+}

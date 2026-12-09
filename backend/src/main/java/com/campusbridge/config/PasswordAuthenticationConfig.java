@@ -1,6 +1,6 @@
 package com.campusbridge.config;
 
-import com.campusbridge.core.account.mapper.UserMapper;
+import com.campusbridge.account.mapper.UserMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;

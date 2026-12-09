@@ -1,7 +1,7 @@
 package com.campusbridge.config;
 
-import com.campusbridge.core.chat.ws.ChatHandshake;
-import com.campusbridge.core.chat.ws.ChatSocket;
+import com.campusbridge.chat.ws.ChatHandshake;
+import com.campusbridge.chat.ws.ChatSocket;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

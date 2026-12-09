@@ -1,0 +1,247 @@
+package com.campusbridge.integration;
+
+import com.campusbridge.account.dto.request.RegisterRequest;
+import com.campusbridge.account.entity.User;
+import com.campusbridge.account.enums.UserRole;
+import com.campusbridge.account.mapper.UserMapper;
+import com.campusbridge.account.service.AuthService;
+import com.campusbridge.community.service.PostService;
+import com.campusbridge.account.security.JwtTokenIssuer;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import javax.crypto.spec.SecretKeySpec;
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = "security.jwt.required=false")
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+class AuthControllerIntegrationTest extends AuthenticatedSessionFixture {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private AuthService authService;
+
+    @MockitoBean
+    private UserMapper userMapper;
+
+    @MockitoBean
+    private PostService postService;
+
+    @Autowired
+    private JwtTokenIssuer tokens;
+
+    @Autowired
+    private JwtEncoder encoder;
+
+    @Test
+    void registerReturnsUnifiedCreatedResponse() throws Exception {
+        when(authService.register(any(RegisterRequest.class))).thenReturn(100L);
+
+        mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Trace-Id", "auth-registration")
+                        .content("""
+                                {
+                                  "nickname": "Alice",
+                                  "password": "Campus@12345",
+                                  "email": "alice@example.edu.cn",
+                                  "code": "123456"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.message").value("OK"))
+                .andExpect(jsonPath("$.data").value(100))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("X-Trace-Id", "auth-registration"))
+                .andExpect(jsonPath("$.meta.requestId").value("auth-registration"));
+    }
+
+    @Test
+    void protectedEndpointRejectsMissingJwt() throws Exception {
+        mockMvc.perform(get("/users/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
+                .andExpect(jsonPath("$.message").value("请登录后再操作"));
+    }
+    @Test
+    void frameworkErrorsUseSharedEnvelopeAndTraceHeader() throws Exception {
+        mockMvc.perform(get("/auth/nonexistent").header("Authorization",
+                        "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION))
+                        .header("X-Trace-Id", "missing-route"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"))
+                .andExpect(jsonPath("$.meta.requestId").value("missing-route"));
+        mockMvc.perform(get("/auth/login").header("Authorization",
+                        "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+    }
+
+    @Test
+    void accessTokenAuthenticatesOrdinaryRequestsDuringRedisUnavailability() throws Exception {
+        User user = new User();
+        user.setId(100L);
+        user.setRole(UserRole.USER);
+        user.setEnabled(1);
+        when(userMapper.selectById(100L)).thenReturn(user);
+        when(refreshSessions.active(100L, SESSION))
+                .thenThrow(new RedisConnectionFailureException("connection refused"));
+        mockMvc.perform(get("/users/me")
+                        .header("Authorization",
+                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, true, SESSION)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(100));
+        verifyNoInteractions(refreshSessions);
+    }
+
+    @Test
+    void refreshTokenCannotAuthenticateProtectedRequest() throws Exception {
+        mockMvc.perform(put("/account/password")
+                        .header("Authorization", "Bearer " + "100." + SESSION + ".opaque-refresh-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"oldPassword\":\"before123\",\"newPassword\":\"after123\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.meta.requestId").exists());
+    }
+
+    @Test
+    void legacyRefreshTokenCannotAuthenticateProtectedRequest() throws Exception {
+        mockMvc.perform(get("/users/me")
+                        .header("Authorization", "Bearer " + legacyToken(null)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void accessTokenWithoutSessionCannotAuthenticate() throws Exception {
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + legacyToken("USER")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void ordinaryHttpAccessUsesSignedIdentityWithoutAccountLookup() throws Exception {
+        mockMvc.perform(get("/posts/replied")
+                        .header("Authorization",
+                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
+                .andExpect(status().isOk());
+        verifyNoInteractions(userMapper);
+    }
+
+    @Test
+    void refreshTokenOnPublicEndpointIsRejected() throws Exception {
+        mockMvc.perform(get("/posts/10")
+                        .header("Authorization", "Bearer " + "100." + SESSION + ".opaque-refresh-secret"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+        verifyNoInteractions(postService);
+    }
+
+    @Test
+    void malformedPathParameterReturnsValidationError() throws Exception {
+        mockMvc.perform(get("/users/not-a-number/profile")
+                        .header("Authorization",
+                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void missingUploadPartReturnsValidationError() throws Exception {
+        mockMvc.perform(multipart("/users/me/avatar")
+                        .header("Authorization",
+                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, true, SESSION)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void concurrentRegistrationDuplicateReturnsConflictWithoutDatabaseDetails() throws Exception {
+        when(authService.register(any())).thenThrow(new DuplicateKeyException("private database detail"));
+        mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nickname":"Alice","password":"pass12345",
+                                 "email":"alice@example.edu.cn","code":"123456"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RESOURCE_CONFLICT"))
+                .andExpect(jsonPath("$.errors").isEmpty());
+    }
+
+    private String legacyToken(String role) {
+        var claims = JwtClaimsSet.builder().subject("100").claim("accountId", 100L)
+                .expiresAt(Instant.now().plusSeconds(60));
+        if (role != null) {
+            claims.claim("role", role);
+        }
+        return encode(encoder, claims.build());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"malformed", "expired", "not-yet-valid", "wrong-signature",
+            "invalid-subject", "missing-expiry", "unknown-role", "missing-verified",
+            "invalid-verified", "invalid-session"})
+    void invalidTokensAreRejectedByResourceServer(String scenario) throws Exception {
+        Instant now = Instant.now();
+        var claims = JwtClaimsSet.builder().subject("100").claim("verified", false)
+                .claim("role", "USER").claim("sid", SESSION).issuedAt(now.minusSeconds(600))
+                .expiresAt(now.plusSeconds(300));
+        JwtEncoder signingEncoder = encoder;
+        switch (scenario) {
+            case "expired" -> claims.expiresAt(now.minusSeconds(2));
+            case "not-yet-valid" -> claims.notBefore(now.plusSeconds(120));
+            case "wrong-signature" -> signingEncoder = new NimbusJwtEncoder(new ImmutableSecret<>(
+                    new SecretKeySpec("different-test-secret-at-least-32-bytes"
+                            .getBytes(StandardCharsets.UTF_8), "HmacSHA256")));
+            case "invalid-subject" -> claims.subject("-1");
+            case "missing-expiry" -> claims.claims(values -> values.remove("exp"));
+            case "unknown-role" -> claims.claim("role", "OTHER");
+            case "missing-verified" -> claims.claims(values -> values.remove("verified"));
+            case "invalid-verified" -> claims.claim("verified", "true");
+            case "invalid-session" -> claims.claim("sid", "missing");
+            default -> { }
+        }
+        String token = scenario.equals("malformed") ? "not-a-jwt" : encode(signingEncoder, claims.build());
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+        verifyNoInteractions(userMapper);
+    }
+
+    private String encode(JwtEncoder signingEncoder, JwtClaimsSet claims) {
+        return signingEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+    }
+}

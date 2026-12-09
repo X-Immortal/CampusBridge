@@ -1,0 +1,129 @@
+package com.campusbridge.review.service.impl;
+
+import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.enums.NotificationType;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.account.service.AccountReadService;
+import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.FieldValidationException;
+import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.contentcheck.ContentChecker;
+import com.campusbridge.common.event.NotificationRequested;
+import com.campusbridge.common.spi.RelatedType;
+import com.campusbridge.credit.enums.CreditEvent;
+import com.campusbridge.credit.service.CreditLedger;
+import com.campusbridge.review.dto.request.CreateReviewRequest;
+import com.campusbridge.review.dto.view.PublicReputation;
+import com.campusbridge.review.dto.view.PublicReviewView;
+import com.campusbridge.review.dto.view.ReviewSummary;
+import com.campusbridge.review.dto.view.ReviewView;
+import com.campusbridge.review.entity.Review;
+import com.campusbridge.review.enums.RevieweeRole;
+import com.campusbridge.review.mapper.ReviewMapper;
+import com.campusbridge.review.service.ReviewService;
+import com.campusbridge.task.service.TaskFulfillmentReadService;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional
+@Service
+@RequiredArgsConstructor
+public class ReviewServiceImpl implements ReviewService {
+    private final ReviewMapper reviews;
+    private final TaskFulfillmentReadService fulfillments;
+    private final AccountReadService accounts;
+    private final ContentChecker checker;
+    private final CreditLedger credit;
+    private final ApplicationEventPublisher events;
+    private final ApiPaths apiPaths;
+
+    @Override
+    public Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request) {
+        var fulfillment = fulfillments.participants(taskId, request.fulfillmentId());
+        if (fulfillment == null) {
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
+        }
+        boolean requester = fulfillment.requesterId() == reviewerId;
+        if (!requester && fulfillment.providerId() != reviewerId) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
+        }
+        long recipient = requester ? fulfillment.providerId() : fulfillment.requesterId();
+        if (!fulfillment.status().isReviewable()) {
+            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "履约尚未完成");
+        }
+        int rating = request.rating();
+        String comment = request.comment();
+        if (rating <= 2 && (comment == null || comment.isBlank())) {
+            throw new FieldValidationException("comment", "低分评价须填写原因");
+        }
+        var result = checker.check(ContentChecker.Mode.IMMEDIATE, comment);
+        if (result.verdict() == ContentChecker.Verdict.REJECT) {
+            throw new BusinessException(ErrorCode.CONTENT_BLOCKED, result.reason());
+        }
+        Review review = new Review();
+        review.setTaskId(taskId);
+        review.setFulfillmentId(fulfillment.id());
+        review.setReviewerId(reviewerId);
+        review.setRevieweeId(recipient);
+        review.setRevieweeRole(requester ? RevieweeRole.PROVIDER : RevieweeRole.REQUESTER);
+        review.setRating(rating);
+        review.setComment(comment);
+        try {
+            if (reviews.insert(review) != 1) {
+                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "评价保存失败");
+            }
+        } catch (DuplicateKeyException ex) {
+            throw new BusinessException(ErrorCode.DUPLICATE_REVIEW);
+        }
+        var adjustment = CreditEvent.forRating(rating);
+        if (adjustment != null) {
+            credit.apply(recipient, reviewerId, adjustment, review.getId());
+        }
+        events.publishEvent(new NotificationRequested(recipient, NotificationType.REVIEW_RECEIVED, "收到履约评价",
+                "对方给出了 " + rating + " 星评价", RelatedType.FULFILLMENT, fulfillment.id()));
+        return review;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReviewView> listReviews(long taskId, long viewer, Long fulfillmentId) {
+        return reviews.selectByFulfillmentIds(fulfillments.forReviews(taskId, viewer, fulfillmentId)).stream()
+                .map(ReviewView::from).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PagedResult<PublicReviewView> publicReviews(long userId, int page, int size) {
+        requireUser(userId);
+        var result = reviews.publicReviews(new Page<>(page, size), userId);
+        return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
+                page, size, result.getTotal());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReviewSummary publicSummary(long userId) {
+        requireUser(userId);
+        PublicReputation reputation = publicReputations(Set.of(userId)).get(userId);
+        return reputation == null ? new ReviewSummary(0, 0, 0, 0, 0) : reputation.reviewSummary();
+    }
+
+    private void requireUser(long userId) {
+        if (!accounts.exists(userId)) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, PublicReputation> publicReputations(Set<Long> userIds) {
+        return userIds.isEmpty() ? Map.of() : reviews.publicReputations(userIds);
+    }
+}

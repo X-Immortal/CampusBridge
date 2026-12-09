@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbridge.account.mapper.UserMapper">
+  <sql id="verified">
+    EXISTS(SELECT 1 FROM campus_verifications v WHERE v.user_id = u.id AND v.status = 'VERIFIED')
+  </sql>
+
+  <select id="adminList" resultType="com.campusbridge.account.dto.view.AdminUserView$Row">
+    SELECT u.id AS user_id, p.nickname, p.avatar_file_id,
+           u.email, u.role, <include refid="verified"/> AS verified,
+           u.enabled, u.disabled_until, u.disabled_reason, u.created_at
+    FROM users u
+    LEFT JOIN user_profiles p ON p.user_id = u.id
+    <where>
+      <if test="keyword != null and !keyword.isBlank()">
+        AND (LOCATE(#{keyword}, u.email) > 0 OR LOCATE(#{keyword}, p.nickname) > 0)
+      </if>
+      <if test="enabled != null">AND u.enabled = #{enabled}</if>
+      <if test="verified != null">AND (<include refid="verified"/>) = #{verified}</if>
+    </where>
+    ORDER BY u.created_at DESC, u.id DESC
+  </select>
+
+  <select id="search" resultType="com.campusbridge.account.dto.view.UserSearchView$Row">
+    SELECT u.id AS user_id, p.nickname, p.avatar_file_id,
+           p.campus, <include refid="verified"/> AS verified
+    FROM users u
+    JOIN user_profiles p ON p.user_id = u.id
+    WHERE u.enabled = 1
+    <if test="keyword != null and !keyword.isBlank()">
+      AND LOCATE(#{keyword}, p.nickname) > 0
+    </if>
+    ORDER BY p.nickname, u.id
+  </select>
+</mapper>

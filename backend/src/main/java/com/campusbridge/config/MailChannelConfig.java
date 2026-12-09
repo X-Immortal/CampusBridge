@@ -1,6 +1,6 @@
 package com.campusbridge.config;
 
-import com.campusbridge.core.common.spi.EmailSender;
+import com.campusbridge.common.spi.EmailSender;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.http.HttpClient;
 import java.time.Duration;

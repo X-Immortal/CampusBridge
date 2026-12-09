@@ -2,7 +2,7 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 20s
   application:
-    name: campusbridge
+    name: campusbridge-core-service
   # Spring Boot datasource — configure via CI/CD variables or environment
   datasource:
     hikari:
@@ -34,7 +34,7 @@ spring:
 
 # MyBatis-Plus
 mybatis-plus:
-  mapper-locations: classpath*:com/campusbridge/core/*/mapper/*.xml
+  mapper-locations: classpath*:com/campusbridge/*/mapper/*.xml
   global-config:
     db-config:
       # 实体写入包含空值，允许编辑时清除可选字段。
@@ -63,7 +63,7 @@ server:
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
 
 springdoc:
-  packages-to-scan: com.campusbridge.core
+  packages-to-scan: com.campusbridge
   override-with-generic-response: false
   default-flat-param-object: true
   writer-with-order-by-keys: true

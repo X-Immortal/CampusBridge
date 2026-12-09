@@ -1,7 +1,7 @@
 package com.campusbridge.config;
 
-import com.campusbridge.core.account.security.JwtUserAuthenticationConverter;
-import com.campusbridge.core.account.security.SecurityErrorHandler;
+import com.campusbridge.account.security.JwtUserAuthenticationConverter;
+import com.campusbridge.account.security.SecurityErrorHandler;
 import jakarta.servlet.DispatcherType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;

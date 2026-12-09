@@ -1,0 +1,127 @@
+package com.campusbridge.integration;
+
+import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.GlobalExceptionHandler;
+import com.campusbridge.account.controller.VerificationController;
+import com.campusbridge.account.entity.CampusVerification;
+import com.campusbridge.account.entity.User;
+import com.campusbridge.account.enums.UserRole;
+import com.campusbridge.account.security.IdentityCipher;
+import com.campusbridge.account.enums.VerificationStatus;
+import com.campusbridge.file.dto.view.FileContent;
+import com.campusbridge.file.service.FileService;
+import com.campusbridge.file.entity.StoredFile;
+import com.campusbridge.account.mapper.CampusVerificationMapper;
+import com.campusbridge.account.mapper.UserMapper;
+import com.campusbridge.account.security.UserPrincipal;
+import org.springframework.context.ApplicationEventPublisher;
+import com.campusbridge.account.service.impl.VerificationServiceImpl;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class AccountFileApiIntegrationTest {
+    private static final String DATA = """
+            {"realName":"Test Student","studentNumber":"12345678",
+             "school":"Test Campus"}
+            """;
+    private CampusVerificationMapper verifications;
+    private UserMapper users;
+    private FileService files;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        verifications = mock(CampusVerificationMapper.class);
+        users = mock(UserMapper.class);
+        files = mock(FileService.class);
+        VerificationServiceImpl service = new VerificationServiceImpl(
+                verifications, users, files, new IdentityCipher("test-only"),
+                mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
+        mvc = MockMvcBuilders.standaloneSetup(new VerificationController(service))
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        authenticate(7L, UserRole.USER);
+    }
+
+    @Test
+    void multipartSubmitsImageAndDataInOneRequest() throws Exception {
+        when(users.selectByIdForUpdate(7L)).thenReturn(new User());
+        StoredFile file = new StoredFile();
+        file.setId(30L);
+        when(files.save(any(), any(), any())).thenReturn(file);
+        when(verifications.insert(any(CampusVerification.class))).thenAnswer(call -> {
+            CampusVerification entity = call.getArgument(0);
+            entity.setId(10L);
+            return 1;
+        });
+        mvc.perform(multipart("/verifications")
+                        .file(new MockMultipartFile("data", "", "application/json", DATA.getBytes()))
+                        .file(new MockMultipartFile("file", "card.png", "image/png", new byte[]{1})))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.data.id").value(10))
+                .andExpect(jsonPath("$.data.status").value("PENDING"));
+    }
+
+    @Test
+    void imageJsonAndMissingMultipartFileAreRejected() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/verifications")
+                        .contentType("application/json").content(DATA))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+        mvc.perform(multipart("/verifications")
+                        .file(new MockMultipartFile("data", "", "application/json", DATA.getBytes())))
+                .andExpect(status().isBadRequest());
+        verify(files, never()).save(any(), any(), any());
+    }
+
+    @Test
+    void privateImageReadChecksOwnershipAndDisablesCaching() throws Exception {
+        CampusVerification entity = new CampusVerification();
+        entity.setId(10L);
+        entity.setUserId(8L);
+        entity.setStatus(VerificationStatus.PENDING);
+        entity.setEvidenceFileId(30L);
+        when(verifications.selectById(10L)).thenReturn(entity);
+        mvc.perform(get("/verifications/10/image")).andExpect(status().isForbidden());
+        verify(files, never()).read(any());
+
+        authenticate(8L, UserRole.USER);
+        byte[] bytes = {1, 2, 3};
+        when(files.read(30L)).thenReturn(new FileContent(new ByteArrayResource(bytes), "image/png", bytes.length));
+        mvc.perform(get("/verifications/10/image"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().bytes(bytes));
+    }
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void authenticate(Long userId, UserRole role) {
+        UserPrincipal principal = new UserPrincipal(userId, null, role, true);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
+    }
+}

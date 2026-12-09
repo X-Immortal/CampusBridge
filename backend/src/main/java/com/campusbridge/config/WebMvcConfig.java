@@ -1,6 +1,6 @@
 package com.campusbridge.config;
 
-import com.campusbridge.core.account.security.LoginIpInterceptor;
+import com.campusbridge.account.security.LoginIpInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;

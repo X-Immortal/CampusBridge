@@ -1,0 +1,101 @@
+package com.campusbridge.task.service.impl;
+
+import com.campusbridge.account.security.VerifiedAccount;
+import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.ErrorCode;
+import com.campusbridge.task.dto.request.CreateTaskRequest;
+import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
+import com.campusbridge.task.dto.view.TaskDraftView;
+import com.campusbridge.task.dto.view.TaskView;
+import com.campusbridge.task.entity.TaskDraft;
+import com.campusbridge.task.mapper.TaskDraftMapper;
+import com.campusbridge.task.service.TaskDraftService;
+import com.campusbridge.task.service.TaskService;
+import com.campusbridge.task.service.TaskWorkflow;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class TaskDraftServiceImpl implements TaskDraftService {
+    private final TaskDraftMapper drafts;
+    private final TaskService tasks;
+
+    @Override
+    @VerifiedAccount
+    @Transactional(readOnly = true)
+    public List<TaskDraftView> list(long requesterId) {
+        return drafts.selectOwned(requesterId).stream().map(TaskDraftView::from).toList();
+    }
+
+    @Override
+    @VerifiedAccount
+    @Transactional(readOnly = true)
+    public TaskDraftView get(long requesterId, long draftId) {
+        return TaskDraftView.from(owned(requesterId, draftId, false));
+    }
+
+    @Override
+    @VerifiedAccount
+    public TaskDraftView create(long requesterId, SaveTaskDraftRequest request) {
+        var draft = new TaskDraft();
+        draft.setRequesterId(requesterId);
+        apply(draft, request);
+        TaskWorkflow.require(drafts.insert(draft) == 1);
+        return TaskDraftView.from(draft);
+    }
+
+    @Override
+    @VerifiedAccount
+    public TaskDraftView update(long requesterId, long draftId, SaveTaskDraftRequest request) {
+        var draft = owned(requesterId, draftId, true);
+        apply(draft, request);
+        TaskWorkflow.require(drafts.updateById(draft) == 1);
+        return TaskDraftView.from(draft);
+    }
+
+    @Override
+    @VerifiedAccount
+    public void delete(long requesterId, long draftId) {
+        owned(requesterId, draftId, true);
+        TaskWorkflow.require(drafts.deleteById(draftId) == 1);
+    }
+
+    @Override
+    @VerifiedAccount
+    public TaskView publish(long requesterId, long draftId, CreateTaskRequest request) {
+        owned(requesterId, draftId, true);
+        var task = tasks.createTask(requesterId, request);
+        TaskWorkflow.require(drafts.deleteById(draftId) == 1);
+        return task;
+    }
+
+    private TaskDraft owned(long requesterId, long draftId, boolean lock) {
+        var draft = drafts.selectOwned(requesterId, draftId, lock);
+        if (draft == null) {
+            throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
+        }
+        return draft;
+    }
+
+    private void apply(TaskDraft draft, SaveTaskDraftRequest request) {
+        draft.setCategory(request.category());
+        draft.setMatchingMode(request.matchingMode() == null && request.category() != null
+                ? request.category().defaultMatchingMode() : request.matchingMode());
+        draft.setTitle(request.title());
+        draft.setDescription(request.description());
+        draft.setCampus(request.campus());
+        draft.setLocation(request.location());
+        draft.setDeliveryLocation(request.deliveryLocation());
+        draft.setDeadline(request.deadline());
+        draft.setRewardType(request.rewardType());
+        draft.setRewardAmount(request.rewardAmount());
+        draft.setRewardDescription(request.rewardDescription());
+        draft.setCompletionStandard(request.completionStandard());
+        draft.setRequiresProof(Boolean.TRUE.equals(request.requiresProof()));
+        draft.setRouteHint(request.routeHint());
+    }
+}

@@ -1,0 +1,21 @@
+package com.campusbridge.task.service;
+
+import com.campusbridge.task.dto.request.CreateTaskRequest;
+import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
+import com.campusbridge.task.dto.view.TaskDraftView;
+import com.campusbridge.task.dto.view.TaskView;
+import java.util.List;
+
+public interface TaskDraftService {
+    List<TaskDraftView> list(long requesterId);
+
+    TaskDraftView get(long requesterId, long draftId);
+
+    TaskDraftView create(long requesterId, SaveTaskDraftRequest request);
+
+    TaskDraftView update(long requesterId, long draftId, SaveTaskDraftRequest request);
+
+    void delete(long requesterId, long draftId);
+
+    TaskView publish(long requesterId, long draftId, CreateTaskRequest request);
+}

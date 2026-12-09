@@ -1,0 +1,8 @@
+package com.campusbridge.common.event;
+
+import com.campusbridge.common.enums.NotificationType;
+import com.campusbridge.common.spi.RelatedType;
+
+public record NotificationRequested(long receiverId, NotificationType type, String title, String content,
+                                    RelatedType relatedType, Long relatedId) {
+}
