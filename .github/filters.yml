@@ -1,5 +1,5 @@
-backend:
-  - 'backend/**'
+core_service:
+  - 'core-service/**'
   - 'deploy/mysql/**'
   - 'docs/openapi.yaml'
   - '.github/workflows/ci.yml'
@@ -18,14 +18,14 @@ frontend:
 config:
   - '.github/**'
   - 'deploy/**'
-  - 'backend/test-mysql.sh'
+  - 'core-service/test-mysql.sh'
   - '!**/*.md'
 
-backend_image:
-  - 'backend/src/main/**'
-  - 'backend/pom.xml'
-  - 'backend/Dockerfile'
-  - 'backend/.dockerignore'
+core_service_image:
+  - 'core-service/src/main/**'
+  - 'core-service/pom.xml'
+  - 'core-service/Dockerfile'
+  - 'core-service/.dockerignore'
   - '.github/workflows/deploy.yml'
 
 frontend_image:

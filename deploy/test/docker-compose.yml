@@ -42,8 +42,8 @@ services:
       retries: 30
       start_period: 40s
 
-  backend:
-    build: ../../backend
+  core-service:
+    build: ../../core-service
     restart: unless-stopped
     stop_grace_period: 30s
     environment:
@@ -92,7 +92,7 @@ services:
     depends_on:
       frontend:
         condition: service_healthy
-      backend:
+      core-service:
         condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ && wget -q -O /dev/null 'http://127.0.0.1/api/v1/content?size=1'"]

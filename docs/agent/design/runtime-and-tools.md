@@ -1,15 +1,15 @@
 # Agent 运行时、认证衔接与业务工具详细设计
 
-**版本：** 1.0 · **更新日期：** 2026-12-09
+**版本：** 1.1 · **更新日期：** 2026-12-09
 
-**用途：** 依据 [2.0 总体架构设计](../architecture.md) 与 [1.0 OpenAPI 契约](../../openapi.yaml)，定义 Python Agent Service（`agent/`）的代码组织、1.0 原生客户端刷新认证扩展、OpenAPI Python Client 封装边界、首阶段精选业务工具目录、Skills 渐进式披露机制以及模型与上下文运行策略。
+**用途：** 依据 [2.0 总体架构设计](../architecture.md) 与 [1.0 OpenAPI 契约](../../openapi.yaml)，定义 Python Agent Service（`agent-service/`）的代码组织、1.0 原生客户端刷新认证扩展、OpenAPI Python Client 封装边界、首阶段精选业务工具目录、Skills 渐进式披露机制以及模型与上下文运行策略。
 
-## 1. `agent/` 代码目录与模块依赖
+## 1. `agent-service/` 代码目录与模块依赖
 
-Python Agent Service 存放于仓库根目录 `agent/`，采用 `uv` 管理依赖，源码置于 `src/campusbridge_agent/`，模块按六层架构保持单向依赖：
+Python Agent Service 存放于仓库根目录 `agent-service/`，采用 `uv` 管理依赖，源码置于 `src/campusbridge_agent/`，模块按六层架构保持单向依赖：
 
 ```text
-agent/
+agent-service/
 ├── pyproject.toml                       # uv 项目配置、依赖声明、Ruff 与 pytest 配置
 ├── uv.lock
 ├── skills/                              # Git 管理的领域与操作知识（渐进式披露）
@@ -52,7 +52,7 @@ agent/
 
 ## 2. 跨服务认证与 1.0 原生客户端刷新扩展
 
-### 2.1 1.0 原生客户端刷新接口扩展（`backend/` 轻量补充）
+### 2.1 1.0 原生客户端刷新接口扩展（`core-service/` 轻量补充）
 
 1.0 现有 Web 登录与刷新入口（`/api/v1/auth/login`、`/refresh`、`/logout`）继续保持 `CB-REFRESH` Cookie + CSRF 双提交不变。为适配 HarmonyOS（及后续 Android）原生客户端，在 1.0 `account` 模块补充一组平行的原生客户端认证入口，**复用同一套账号校验、双维登录限流、Redis 7 天刷新会话存储、Lua 原子轮换、旧凭据重放撤销与 `SessionRevoked` 事件**：
 
@@ -137,7 +137,7 @@ agent/
 
 ### 5.1 四个核心领域 Skill 规划
 
-所有领域与操作知识以 Markdown 存放于 `agent/skills/` 并纳入 Git 版本管理：
+所有领域与操作知识以 Markdown 存放于 `agent-service/skills/` 并纳入 Git 版本管理：
 
 | Skill 名称 | 摘要职责（`description`） | `references/` 核心参考内容 |
 | --- | --- | --- |
@@ -148,9 +148,9 @@ agent/
 
 ### 5.2 渐进式加载与缓存保护机制
 
-1. **System Prompt 仅注入轻量索引**：启动时扫描 `agent/skills/*/SKILL.md` 的 YAML Frontmatter（`name`、`description`），生成固定排序的简短技能目录（约 300 Token）写入 System Prompt。System Prompt 在整个会话期间保持静态不变。
+1. **System Prompt 仅注入轻量索引**：启动时扫描 `agent-service/skills/*/SKILL.md` 的 YAML Frontmatter（`name`、`description`），生成固定排序的简短技能目录（约 300 Token）写入 System Prompt。System Prompt 在整个会话期间保持静态不变。
 2. **按需加载不破坏前缀缓存**：当模型识别当前意图命中某个 Skill 时，调用只读工具 `load_skill(skill_name, reference_file=None)`，将对应 `SKILL.md` 正文或指定 `references/*.md` 作为普通 ToolMessage 返回上下文。由于不动态改写 System Prompt 和工具定义列表，模型供应商的前缀缓存（Prompt Cache）得以完整保留。
-3. **知识一致性维护**：1.0 业务规则或 `docs/openapi.yaml` 变更时，通过 Coding Agent 对照 [1.0 SRS](../../core/srs.md) 与新 OpenAPI 审查并同步更新 `agent/skills/`，保持单一业务真相源。
+3. **知识一致性维护**：1.0 业务规则或 `docs/openapi.yaml` 变更时，通过 Coding Agent 对照 [1.0 SRS](../../core/srs.md) 与新 OpenAPI 审查并同步更新 `agent-service/skills/`，保持单一业务真相源。
 
 ## 6. 模型配置与上下文工程运行策略
 

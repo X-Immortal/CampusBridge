@@ -20,9 +20,9 @@ services:
       retries: 20
     logging: *logging
 
-  backend:
-    image: ${BACKEND_IMAGE:-campusbridge-backend:demo}
-    build: ../../backend
+  core-service:
+    image: ${CORE_SERVICE_IMAGE:-campusbridge-core-service:demo}
+    build: ../../core-service
     restart: unless-stopped
     stop_grace_period: 30s
     ports:

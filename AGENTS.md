@@ -10,7 +10,7 @@
 - `docs/core/development.md`：配置、启动、数据库和验证操作。
 - `docs/core/open-questions.md`：尚未由产品或部署者裁决的规则。
 - `deploy/mysql/schema.sql`：完整数据库结构。
-- Controller、DTO 与 `docs/openapi.yaml`：实际接口定义。通过 `OpenApiExportTest` 重新导出，勿手工改生成文件。
+- `core-service/src/main/java/com/campusbridge/`：业务服务源码。Controller、DTO 与 `docs/openapi.yaml` 定义实际接口。通过 `OpenApiExportTest` 重新导出，勿手工改生成文件。
 - `docs/reviews/`：实现差距、问题、修复证据和验证结果；按当前任务读取对应评审，业务待决项引用 docs/core/open-questions.md。
 - `docs/coursework/`：2.0 设计、M1～M4 阶段交付、协作记录及答辩材料。仅在任务明确涉及这些内容时读取，不作为 1.0 开发规格。
 - `docs/archive/`：只供追溯的原课程材料，不作为当前实现依据。
@@ -26,13 +26,13 @@
 7. 本项目为课程项目，开发与演示数据可重建。数据库结构变更直接更新 `deploy/mysql/schema.sql`，同步演示数据脚本和相关测试，通过重建数据库验证；不维护增量迁移脚本或旧数据兼容逻辑。
 8. 按改动风险执行验证，优先定向测试；权限、事务和并发变更要覆盖拒绝路径与数据库行为。MockMvc 加 mock 服务的测试不能替代真实数据库验收。
 
-运行和验证命令见 `docs/core/development.md`。报告实际修改、验证结果与未解决问题，不把历史测试结果当作当前结果。
+从仓库根目录运行 `bash core-service/test-mysql.sh` 验证后端。启动、配置和其他验证命令见 `docs/core/development.md`。报告实际修改、验证结果与未解决问题，不把历史测试结果当作当前结果。
 
 ## Git 提交约定
 
-- 新提交使用统一格式：类型(范围): 中文说明。例如：refactor(backend): 拆分实体与DTO。
+- 新提交使用统一格式：类型(范围): 中文说明。例如：refactor(core-service): 拆分实体与 DTO。
 - 类型按改动目的选择：feat（功能）、fix（缺陷）、refactor（重构）、docs（文档）、test（测试）、build（构建与依赖）、ci（流水线）、chore（其他维护）。
-- 范围填写业务模块或工程区域，如 auth、task、backend、frontend、config；使用稳定名称，不以阶段编号代替范围。
+- 范围填写业务模块或工程区域，如 auth、task、core-service、frontend、config；使用稳定名称，不以阶段编号代替范围。
 - 标题写明具体动作与对象，默认单行。只有需要解释原因或兼容影响时才补充正文，不附加固定摘要或测试模板。
 - 一个提交围绕一个完整目的组织；同一行为变更所需的代码、测试和契约说明一并提交。
 - 提交前仍检查近期完整提交信息；新提交的格式以本节为准。历史提交保持原样，修改已发布提交或重写分支历史须有当次明确授权。

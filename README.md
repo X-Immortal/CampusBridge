@@ -2,12 +2,11 @@
 
 CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务、校园认证、私聊与站内通知，以及评价积分和管理员处理。任务按“发布—申请—选人—履约—确认—评价”流转；现金报酬作为协商信息记录。
 
-在此基础上，2.0 版本增加了契约驱动的 AI 任务助手与鸿蒙客户端（HarmonyOS / ArkTS）：通过多轮澄清追问、声明式白名单卡片、`Preview → Confirm → Execute → Record` 确认令牌、SSE 流式事件与评测门禁，在不改动 1.0 业务接口的前提下提供辅助建单与履约体验。
+2.0 设计采用独立的 Python 助手服务（`agent-service/`），通过 1.0 业务接口为鸿蒙客户端提供辅助建单与履约能力。
 
 ## 技术栈与模块组成
 
-- **1.0 业务后端（`backend/`，`com.campusbridge.core`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS，验证码邮件使用 SMTP，图片使用本地持久卷存储。
-- **2.0 助手后端（`backend/`，`com.campusbridge.ai`）**：会话编排（`agent`）、模型路由/配额/缓存网关（`gateway`）、本体与约束校验（`ontology`/`policy`/`schema`）、确认令牌工具网关（`tool`）、个人记忆（`memory`）及事件血缘（`events`）。
+- **1.0 业务服务（`core-service/`，`com.campusbridge`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS 和 Redis。验证码邮件支持 HTTP、SMTP 和本地日志，图片使用本地持久卷存储。
 - **Web 前端（`frontend/`）**：Vue 3、Vite、Vue Router。
 - **鸿蒙客户端（`app/`）**：HarmonyOS（Target SDK 6.0.2 / API 22）ArkTS 应用，包含助手对话页、任务列表与详情页及平板断点适配。
 - **共享契约（`contract/`）**：TypeScript 定义的 SSE `StreamEvent` 信封、声明式 UI Schema 与白名单校验，以及本地 Mock SSE 服务。
@@ -17,8 +16,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 
 | 目录 | 说明 |
 | --- | --- |
-| `backend/` | Spring Boot 后端服务（1.0 业务接口 + 2.0 AI 助手与网关） |
-| `backend/src/main/java/com/campusbridge/core/` | 1.0 按业务模块组织，模块内再按 Controller、Service、Mapper、实体与 DTO 分层 |
+| `core-service/` | Spring Boot 1.0 业务服务，源码根包为 `com.campusbridge`，按业务模块组织 |
 | `frontend/` | Vue 3 + Vite Web 客户端 |
 | `app/` | HarmonyOS ArkTS 客户端工程 |
 | `contract/` | 前后端与鸿蒙端共用的协议类型、白名单及 Mock SSE |
@@ -42,7 +40,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 
 [OpenAPI](docs/openapi.yaml) 与 [数据库 Schema](deploy/mysql/schema.sql) 保留在现有生成和维护位置。代码与规格的差距见[工程评审](docs/reviews/README.md)，工程执行约定见 [AGENTS.md](AGENTS.md)。
 
-2.0 设计、M1～M4 阶段交付、协作记录与答辩材料集中在[课程材料](docs/coursework/README.md)；原 P0～P4 材料保存在[历史归档](docs/archive/README.md)。
+2.0 的双服务架构见 [Agent 架构设计](docs/agent/architecture.md)。M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursework/README.md)。原 P0～P4 材料见[历史归档](docs/archive/README.md)。
 
 ## Docker 环境
 
@@ -67,7 +65,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 以下命令均从仓库根目录执行，分别放在两个终端：
 
 ```bash
-(cd backend && mvn spring-boot:run)
+(cd core-service && mvn spring-boot:run)
 ```
 
 ```bash
@@ -76,21 +74,15 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 
 前端默认 `http://localhost:5173`，后端默认 `http://localhost:8080`；开发代理将 `/api` 转发到后端。
 
-### 2.0 鸿蒙端与 AI 助手联调
-
-无需外部数据库和模型密钥时，可使用 `demo` profile（内置 H2 与规则基线模式）快速启动后端，配合 DevEco Studio（API 22 模拟器）运行 `app/` 工程。详细步骤、端口反代（`scripts/emulator-net.ps1`）及模型环境变量配置见 [2.0 本地运行手册](docs/coursework/RUNBOOK.md)。
-
 修改 `contract/src/` 后可通过 `scripts/sync-contract.ps1` 同步至 `app/`。
 
 ## 验证入口
 
 ```bash
-(cd backend && mvn test)
-(cd backend && mvn checkstyle:check)
+bash core-service/test-mysql.sh
 (cd frontend && npm test && npm run lint && npm run build)
 (cd contract && npm run check)
 (cd evals && node run.mjs --dry-run)
 ```
 
-- 启动本地服务后，可执行 `(cd evals && node run.mjs --live http://127.0.0.1:8080)` 运行 40 条端到端评测。
-- MySQL 并发与持久化测试需要专用测试库，命令及数据清理范围见[运行说明](docs/core/development.md#62-真实-mysql-测试)。修改接口后重新执行 OpenAPI 导出；测试执行记录与未覆盖范围见评审。
+- MySQL 并发与持久化测试需要专用测试库，命令及数据清理范围见[运行说明](docs/core/development.md#构建测试和契约导出)。修改接口后重新执行 OpenAPI 导出；测试执行记录与未覆盖范围见评审。

@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.1 · **更新日期：** 2026-12-09
+**版本：** 1.2 · **更新日期：** 2026-12-09
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、双服务职责边界、Agent Harness 核心技术选型、业务工具工程、领域知识与本体定位、记忆与数据存储、上下文工程、模型管理、生成式 UI 协议链路、服务集成安全边界与关键架构决策（ADR）。
 
@@ -10,7 +10,7 @@
 
 ### 1.1 双后端服务架构（已确定）
 
-CampusBridge 2.0 采用 **独立 Business Service + 独立 Agent Service** 的双后端架构，两者在代码仓库中分目录存放、独立构建与独立部署：业务后端沿用现有 `backend/` 目录，新建 Python Agent 服务存放于根目录 `agent/`（与 `backend/`、`frontend/`、`app/`、`docs/agent/` 保持对称）。服务独立部署不意味着引入复杂微服务基础设施（如服务网格、注册中心或分布式事务框架）。
+CampusBridge 2.0 采用 **独立 Business Service + 独立 Agent Service** 的双后端架构，两者在代码仓库中分目录存放、独立构建与独立部署：业务后端位于 `core-service/`，Python Agent 服务的工程目录为 `agent-service/`。
 
 ```mermaid
 flowchart TB
@@ -21,7 +21,7 @@ flowchart TB
 
     Gateway["Nginx 网关"]
 
-    subgraph Biz["Business Service（1.0 延续，backend/）"]
+    subgraph Biz["Business Service（1.0，core-service/）"]
         Spring["Java 17 · Spring Boot 3 · Spring Security · MyBatis-Plus<br/>确定性业务 · 认证授权 · 事务一致性 · SSE/WS"]
         MySQL[("MySQL<br/>1.0 业务数据")]
         Redis[("Redis<br/>刷新会话 · 限流 · 验证码 · WS票据")]
@@ -31,7 +31,7 @@ flowchart TB
         Spring --> Uploads
     end
 
-    subgraph Agent["Agent Service（2.0 新建，agent/）"]
+    subgraph Agent["Agent Service（2.0，agent-service/）"]
         FastAPI["Python · FastAPI · AG-UI 端点"]
         Harness["Agent Harness<br/>LangChain · LangGraph · Middleware<br/>Tools · Skills · Context · A2UI"]
         SDK["OpenAPI 生成的 Python Business Client"]
@@ -63,7 +63,7 @@ flowchart TB
 ### 1.3 当前部署范围与现有实现改造原则
 
 - **云端优先（已确定）**：当前阶段优先建设云端 Agent Harness，不以端侧本地 Agent 或云端/本地混合执行作为主要架构驱动力。
-- **1.0 保留与 2.0 独立建设（已确定）**：1.0 业务后端（`backend/` 中 `core` 业务域）是新系统的确定性底座，予以保留并按需补充业务能力；仓库中原有的 2.0 Java 侧手工编排、手工模型客户端、内存会话/记忆存储、自定义卡片协议与自定义 UI 渲染器不具有必须保留或兼容的架构地位，新 2.0 架构不围绕旧实现叠建适配层，待新服务就绪后可直接替换或移除。
+- **独立建设 Agent Service**。1.0 业务服务通过现有接口向 Agent Service 提供业务能力。模型调用、会话与记忆、交互协议由 Agent Service 负责。
 
 ## 2. 工程技术栈与框架选型
 
@@ -86,7 +86,7 @@ flowchart TB
 
 ### 2.2 配套工程工具选型（已确定）
 
-首阶段 Agent Service（`agent/`）采用以下工程配套工具：
+首阶段 Agent Service（`agent-service/`）采用以下工程配套工具：
 
 - `uv`：Python 环境、虚拟环境与依赖锁管理。
 - `httpx`：异步 HTTP 客户端与跨服务调用传输层。
@@ -134,7 +134,7 @@ flowchart TB
 1.0 业务后端通过 `OpenApiExportTest` 自动维护单一权威契约 [docs/openapi.yaml](../openapi.yaml)（当前为 OpenAPI 3.1.0，共 108 个路径端点）。2.0 采用如下分层接入链路：
 
 ```text
-Java 业务实现（backend/） → OpenAPI 契约（docs/openapi.yaml） → 自动生成 Python API Client → 语义化 Agent Tools
+Java 业务实现（core-service/） → OpenAPI 契约（docs/openapi.yaml） → 自动生成 Python API Client → 语义化 Agent Tools
 ```
 
 - **底层传输自动化**：利用 OpenAPI 代码生成工具产出强类型 Python API Client，减少手写 HTTP 请求、路径拼接与 Pydantic 请求/响应模型带来的重复工作与契约漂移风险。

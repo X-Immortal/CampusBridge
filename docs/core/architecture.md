@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.9 · **更新日期：** 2026-12-09
+**版本：** 2.10 · **更新日期：** 2026-12-09
 
 本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、模块依赖、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
 
@@ -29,34 +29,31 @@ CampusBridge 采用前后端分离的模块化单体架构。任务招募、单�
 flowchart TB
     Web[浏览器] -->|HTTPS| Gateway[Nginx]
     Gateway -->|页面与资源| Front[前端静态服务]
-    Gateway -->|API · SSE · WebSocket 升级| Core
-    subgraph App[Spring Boot 单体]
-        AI[2.0 助手] -->|HTTP| Core[1.0 业务接口]
-    end
+    Gateway -->|API · SSE · WebSocket 升级| Core["core-service<br/>Spring Boot 业务服务"]
     Core --> DB[(MySQL)]
     Core --> Cache[(Redis)]
     Core --> Disk[(上传持久卷)]
     Core -.->|事务外| Mail[邮件服务]
 ```
 
-Nginx 将静态页面请求转发给前端静态服务，将 `/api/` 下的请求转发给后端。Spring Boot 通过 servlet 上下文路径 `/api/v1` 提供 HTTP、SSE 和 WebSocket 入口。Nginx 对 `/api/v1/notifications/stream` 关闭代理缓冲并延长读超时，对 `/api/v1/ws/chat` 转发协议升级头。本地上传持久卷仅挂载给后端进程，不直接对外暴露静态目录，所有图片访问经过业务权限校验后由后端输出流返回。
+Nginx 将静态页面请求转发给前端静态服务，将 `/api/` 下的请求转发给 `core-service`。Spring Boot 通过 servlet 上下文路径 `/api/v1` 提供 HTTP、SSE 和 WebSocket 入口。Nginx 对 `/api/v1/notifications/stream` 关闭代理缓冲并延长读超时，对 `/api/v1/ws/chat` 转发协议升级头。本地上传持久卷仅挂载给后端进程，不直接对外暴露静态目录，所有图片访问经过业务权限校验后由后端输出流返回。
 
 ### 2.1 后端顶层包结构
 
-源码根包为 `com.campusbridge`，隔离 1.0 业务底座（`core`）与 2.0 助手入口（`ai`）：
+`core-service/` 的源码根包为 `com.campusbridge`。顶层包含启动类、应用配置和 13 个模块。
 
 | 包或入口 | 职责 |
 | --- | --- |
-| `core` | 1.0 业务与基础模块；模块内部统一按 `controller`、`service`、`service.impl`、`mapper`、`entity`、`dto`、`enums` 分层，接口类型与实现分离 |
-| `ai` | 2.0 助手编排、模型网关与工具适配；通过 HTTP 客户端调用 1.0 业务接口，经身份适配器读取当前认证主体 |
+| `CampusBridgeApplication` | 启动 Spring Boot 应用 |
 | `config` | 应用级 Security、JWT、Redis、WebSocket、MVC、OpenAPI、异步执行器与 MyBatis-Plus 配置 |
-| `filter` | 全链路请求追踪过滤器（生成 `X-Request-Id`） |
+| `common` | 公共响应、异常映射、请求追踪（`X-Trace-Id`）、事件与 SPI 契约及文本检查 |
+| 12 个业务模块 | 直接位于 `com.campusbridge` 下，模块内按 Controller、Service、Mapper、实体和 DTO 分层 |
 
-`core` 不依赖 `ai`，且模块架构约束测试（`CorePackageBoundaryTest`、`AgentBoundaryTest`）保证包边界与单向依赖不被破坏。
+`PackageBoundaryTest` 校验顶层包登记、Controller 与持久化层的职责边界，以及模块间的单向依赖。
 
 ## 3. 1.0 模块职责与单向依赖
 
-| 依赖层级 | 模块（`core` 下包名） | 公开业务能力 | 写入归属的数据表 |
+| 依赖层级 | 模块（`com.campusbridge` 下包名） | 公开业务能力 | 写入归属的数据表 |
 | --- | --- | --- | --- |
 | 公共基础 | `common` | 公共响应、分页、异常映射、事件与 SPI 契约、文本检查 | 无 |
 | 数据基础 | `credit` | 平台信用分与信用等级、记账及互刷频控 | `user_credits`、`credit_records` |
@@ -74,7 +71,7 @@ Nginx 将静态页面请求转发给前端静态服务，将 `/api/` 下的请�
 
 ### 3.1 模块依赖与协作方向
 
-箭头由引用模块指向可依赖的下一层，各模块可引用任意更低层的公开契约。`CorePackageBoundaryTest` 扫描 Java 与 Mapper XML 的模块引用，验证依赖方向与完整有向图无环。
+箭头由引用模块指向可依赖的下一层，各模块可引用任意更低层的公开契约。`PackageBoundaryTest` 扫描 Java 与 Mapper XML 的模块引用，验证依赖方向与完整有向图无环。
 
 ```mermaid
 flowchart TB

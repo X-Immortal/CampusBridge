@@ -138,5 +138,5 @@ export CAMPUSBRIDGE_MYSQL_TEST_USER=root
 export CAMPUSBRIDGE_MYSQL_TEST_PASSWORD="$test_password"
 export TZ=Asia/Shanghai
 
-cd "$project_root/backend"
+cd "$project_root/core-service"
 mvn -B -ntp clean checkstyle:check verify

@@ -5,11 +5,11 @@ test -f .env
 
 # 未更新的服务继续使用服务器 .env 中记录的镜像。
 services=()
-if [[ -n "${BACKEND_IMAGE:-}" ]]; then
-  export BACKEND_IMAGE
-  services+=(backend)
+if [[ -n "${CORE_SERVICE_IMAGE:-}" ]]; then
+  export CORE_SERVICE_IMAGE
+  services+=(core-service)
 else
-  unset BACKEND_IMAGE
+  unset CORE_SERVICE_IMAGE
 fi
 if [[ -n "${FRONTEND_IMAGE:-}" ]]; then
   export FRONTEND_IMAGE
@@ -29,7 +29,7 @@ if (( ${#services[@]} > 0 )); then
 fi
 
 docker compose config --quiet
-docker compose up -d --no-build --pull never --wait
+docker compose up -d --no-build --pull never --remove-orphans --wait
 curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 3 \
   --connect-timeout 3 --max-time 10 'http://127.0.0.1:18100/api/v1/content?size=1' >/dev/null
 curl --fail --silent --show-error http://127.0.0.1:18101/ >/dev/null
@@ -48,6 +48,6 @@ save_image() {
     printf '\n%s=%s\n' "$key" "$value" >> .env
   fi
 }
-if [[ -n "${BACKEND_IMAGE:-}" ]]; then save_image BACKEND_IMAGE "$BACKEND_IMAGE"; fi
+if [[ -n "${CORE_SERVICE_IMAGE:-}" ]]; then save_image CORE_SERVICE_IMAGE "$CORE_SERVICE_IMAGE"; fi
 if [[ -n "${FRONTEND_IMAGE:-}" ]]; then save_image FRONTEND_IMAGE "$FRONTEND_IMAGE"; fi
 echo 'CampusBridge 服务更新与 HTTPS 健康检查完成。'

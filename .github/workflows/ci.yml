@@ -21,10 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      backend: ${{ steps.filter.outputs.backend }}
+      core_service: ${{ steps.filter.outputs.core_service }}
       frontend: ${{ steps.filter.outputs.frontend }}
       config: ${{ steps.filter.outputs.config }}
-      backend_image: ${{ steps.filter.outputs.backend_image }}
+      core_service_image: ${{ steps.filter.outputs.core_service_image }}
       frontend_image: ${{ steps.filter.outputs.frontend_image }}
       deployment: ${{ steps.filter.outputs.deployment }}
     steps:
@@ -44,10 +44,10 @@ jobs:
           predicate-quantifier: some-with-excludes
           filters: .github/filters.yml
 
-  backend:
-    name: Backend checks and MySQL tests
+  core-service:
+    name: Core service checks and MySQL tests
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
+    if: needs.changes.outputs.core_service == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -57,9 +57,9 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-          cache-dependency-path: backend/pom.xml
+          cache-dependency-path: core-service/pom.xml
       - name: Check style, test with temporary MySQL and package
-        run: bash backend/test-mysql.sh
+        run: bash core-service/test-mysql.sh
 
   frontend:
     name: Frontend checks and build
@@ -95,7 +95,7 @@ jobs:
           # actionlint 1.7.12 尚未识别 GitHub 已支持的 queue 属性。
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 \
             -ignore '^unexpected key "queue" for "concurrency" section\.'
-          shellcheck backend/test-mysql.sh .github/scripts/deploy.sh
+          shellcheck core-service/test-mysql.sh .github/scripts/deploy.sh
       - name: Validate Compose files
         env:
           MYSQL_ROOT_PASSWORD: ci-example-root-password
@@ -109,12 +109,12 @@ jobs:
 
   deploy:
     name: Deploy affected services
-    needs: [changes, backend, frontend, config]
+    needs: [changes, core-service, frontend, config]
     if: >-
       always() && !cancelled() && github.ref == 'refs/heads/main' &&
       needs.changes.result == 'success' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
-      (needs.changes.outputs.backend_image == 'true' ||
+      (needs.changes.outputs.core_service_image == 'true' ||
        needs.changes.outputs.frontend_image == 'true' ||
        needs.changes.outputs.deployment == 'true')
     permissions:
@@ -122,6 +122,6 @@ jobs:
       packages: write
     uses: ./.github/workflows/deploy.yml
     with:
-      backend: ${{ needs.changes.outputs.backend_image == 'true' }}
+      core_service: ${{ needs.changes.outputs.core_service_image == 'true' }}
       frontend: ${{ needs.changes.outputs.frontend_image == 'true' }}
     secrets: inherit

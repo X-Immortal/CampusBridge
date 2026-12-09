@@ -3,7 +3,7 @@ name: Deploy
 on:
   workflow_call:
     inputs:
-      backend:
+      core_service:
         required: true
         type: boolean
       frontend:
@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Login to GHCR
-        if: inputs.backend || inputs.frontend
+        if: inputs.core_service || inputs.frontend
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
@@ -31,22 +31,24 @@ jobs:
       - name: Build and push affected images
         id: images
         env:
-          BUILD_BACKEND: ${{ inputs.backend }}
+          BUILD_CORE_SERVICE: ${{ inputs.core_service }}
           BUILD_FRONTEND: ${{ inputs.frontend }}
         run: |
           registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
-          for component in backend frontend; do
-            if [ "$component" = backend ]; then
-              enabled="$BUILD_BACKEND"
+          for component in core-service frontend; do
+            if [ "$component" = core-service ]; then
+              enabled="$BUILD_CORE_SERVICE"
+              output=CORE_SERVICE_IMAGE
             else
               enabled="$BUILD_FRONTEND"
+              output=FRONTEND_IMAGE
             fi
             [ "$enabled" = true ] || continue
             image="$registry/campusbridge-$component:sha-$GITHUB_SHA"
             docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" "$component"
             docker push "$image"
-            echo "$component=$image" >> "$GITHUB_OUTPUT"
+            echo "$output=$image" >> "$GITHUB_OUTPUT"
           done
 
       - name: Configure SSH
@@ -64,8 +66,8 @@ jobs:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
           PROJECT_DIR: ${{ secrets.SERVER_PROJECT_DIR }}
-          BACKEND_IMAGE: ${{ steps.images.outputs.backend }}
-          FRONTEND_IMAGE: ${{ steps.images.outputs.frontend }}
+          CORE_SERVICE_IMAGE: ${{ steps.images.outputs.CORE_SERVICE_IMAGE }}
+          FRONTEND_IMAGE: ${{ steps.images.outputs.FRONTEND_IMAGE }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ github.token }}
         run: |
@@ -73,8 +75,8 @@ jobs:
           tar --exclude='.env' -cf - deploy/prod deploy/database deploy/mysql deploy/demo-files \
             | ssh -o BatchMode=yes "$remote" "tar -xf - -C '$PROJECT_DIR'"
           {
-            printf 'export PROJECT_DIR=%q BACKEND_IMAGE=%q FRONTEND_IMAGE=%q GHCR_USER=%q GHCR_TOKEN=%q\n' \
-              "$PROJECT_DIR" "$BACKEND_IMAGE" "$FRONTEND_IMAGE" "$GHCR_USER" "$GHCR_TOKEN"
+            printf 'export PROJECT_DIR=%q CORE_SERVICE_IMAGE=%q FRONTEND_IMAGE=%q GHCR_USER=%q GHCR_TOKEN=%q\n' \
+              "$PROJECT_DIR" "$CORE_SERVICE_IMAGE" "$FRONTEND_IMAGE" "$GHCR_USER" "$GHCR_TOKEN"
             cat .github/scripts/deploy.sh
           } | ssh -o BatchMode=yes "$remote" bash -s
 

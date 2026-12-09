@@ -1,19 +1,19 @@
 # 开发、配置与验证
 
-**版本：** 1.2 · **更新日期：** 2026-12-09
+**版本：** 1.3 · **更新日期：** 2026-12-09
 
 ## 本地运行
 
 后端使用 Java 17、Maven、MySQL 9.7.4 和 Redis 8.2。以下命令从仓库根目录执行。WSL 可用 `export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` 选择 JDK，然后用 `mvn -version` 核对 Java 版本。
 
 1. 复制 `deploy/dev/.env.example` 为同目录的 `.env`，填写 `MYSQL_ROOT_PASSWORD` 和 `MYSQL_PASSWORD`。运行 `(cd deploy/dev && docker compose up -d --wait)`。MySQL、Redis 默认分别监听本机 3306、6379，修改映射时同步调整 Java 进程的连接地址。
-2. 复制 `backend/src/main/resources/application-local.example.yml` 为同目录的 `application-local.yml`。填入应用数据库密码及用 `openssl rand -hex 32` 生成的 JWT 密钥。本地模板选择日志邮件通道、演示实名加密密钥，并允许 HTTP 联调接收会话 Cookie。该覆盖文件被 Git 忽略，并排除在 JAR、镜像和 test profile 之外。
+2. 复制 `core-service/src/main/resources/application-local.example.yml` 为同目录的 `application-local.yml`。填入应用数据库密码及用 `openssl rand -hex 32` 生成的 JWT 密钥。本地模板选择日志邮件通道、演示实名加密密钥，并允许 HTTP 联调接收会话 Cookie。该覆盖文件被 Git 忽略，并排除在 JAR、镜像和 test profile 之外。
 3. 复制与演示库配套的文件，并启动后端。
 
 ```bash
-mkdir -p backend/runtime/uploads/demo
-cp deploy/demo-files/*.png backend/runtime/uploads/demo/
-(cd backend && mvn spring-boot:run)
+mkdir -p core-service/runtime/uploads/demo
+cp deploy/demo-files/*.png core-service/runtime/uploads/demo/
+(cd core-service && mvn spring-boot:run)
 ```
 
 后端默认监听 8080。前端开发服务器可用 `(cd frontend && npm ci && npm run dev)` 启动。接口联调按 [API 使用说明](api-guide.md) 进行。
@@ -66,9 +66,9 @@ Compose 的 `.env` 只影响该 Compose 项目。本机 Java 进程通过自身�
 ## 构建、测试和契约导出
 
 ```bash
-(cd backend && mvn checkstyle:check test)
-bash backend/test-mysql.sh
-(cd backend && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)
+(cd core-service && mvn checkstyle:check test)
+bash core-service/test-mysql.sh
+(cd core-service && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)
 ```
 
 第一条运行常规门禁。第二条需要 Docker、OpenSSL、JDK 17 和 Maven，临时启动 MySQL 与 Redis，导入正式结构及演示数据，为事务、权限和并发测试建立隔离库，然后运行 `mvn -B -ntp clean checkstyle:check verify`。端口由 Docker 自动分配，结束时删除本次容器及临时数据。第三条核对后端 `GET /api/v1/v3/api-docs` 与 `GET /api/v1/v3/api-docs.yaml` 描述的契约一致，并逐字节比对 YAML 与 [仓库契约](../openapi.yaml)。公共契约变更后，给第三条命令追加 Maven 参数 `-DupdateOpenApi=true` 重新导出，再运行原命令核对结果。
@@ -81,4 +81,4 @@ bash backend/test-mysql.sh
 | `CAMPUSBRIDGE_MYSQL_TEST_URL`、`CAMPUSBRIDGE_MYSQL_TEST_USER`、`CAMPUSBRIDGE_MYSQL_TEST_PASSWORD` | 内容持久化测试专用库 `campusbridge_content_test` |
 | `SPRING_DATA_REDIS_PORT`、`CAMPUSBRIDGE_TEST_REDIS_PORT` | 本机独立测试 Redis 的映射端口 |
 
-按环境变量启用的 MySQL 和 Redis 测试在依赖缺失时会跳过；查看 Surefire 的具体用例及跳过数。助手的 `demo` profile 使用随 JAR 提供的内存 H2 驱动及 `db/demo-schema.sql` 与 `db/demo-data.sql`，登录和刷新会话仍使用 Redis。
+按环境变量启用的 MySQL 和 Redis 测试在依赖缺失时会跳过；查看 Surefire 的具体用例及跳过数。
