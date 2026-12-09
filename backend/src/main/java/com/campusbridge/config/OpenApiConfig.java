@@ -1,6 +1,7 @@
 package com.campusbridge.config;
 
 import com.campusbridge.core.account.security.UserPrincipal;
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.ErrorResponse;
 import io.swagger.v3.core.converter.ModelConverters;
@@ -21,7 +22,6 @@ import java.util.List;
 import java.util.Set;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.utils.SpringDocUtils;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -43,7 +43,7 @@ public class OpenApiConfig {
             "/auth/login", "/auth/refresh", "/auth/logout");
 
     @Bean
-    OpenAPI campusBridgeOpenApi(@Value("${server.servlet.context-path:}") String contextPath) {
+    OpenAPI campusBridgeOpenApi(ApiPaths apiPaths) {
         SpringDocUtils.getConfig().addRequestWrapperToIgnore(UserPrincipal.class, CsrfToken.class)
                 .addAnnotationsToIgnore(AuthenticationPrincipal.class);
         var components = new Components().addSecuritySchemes("bearerAuth", new SecurityScheme()
@@ -54,7 +54,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info().title("CampusBridge HTTP API").version("1.0")
                         .description("由 Controller 与 DTO 生成。业务规则见 docs/core/srs.md。"))
-                .servers(List.of(new Server().url(contextPath.isEmpty() ? "/" : contextPath)))
+                .servers(List.of(new Server().url(apiPaths.serverUrl())))
                 .components(components);
     }
 

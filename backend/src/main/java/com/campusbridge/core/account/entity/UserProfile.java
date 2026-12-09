@@ -36,7 +36,4 @@ public class UserProfile {
     private LocalDateTime createdAt;
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
-    public String getAvatarUrl() {
-        return avatarFileId == null ? null : "/api/v1/users/" + userId + "/avatar";
-    }
 }

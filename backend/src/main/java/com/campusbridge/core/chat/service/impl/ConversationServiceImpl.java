@@ -16,6 +16,7 @@ import com.campusbridge.core.chat.mapper.ConversationMapper;
 import com.campusbridge.core.chat.mapper.MessageMapper;
 import com.campusbridge.core.chat.service.ChatAccess;
 import com.campusbridge.core.chat.service.ConversationService;
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -43,21 +44,23 @@ public class ConversationServiceImpl implements ConversationService {
     private final ChatAccess access;
     private final FileService files;
     private final ApplicationEventPublisher events;
+    private final ApiPaths apiPaths;
 
     @Override
     public PagedResult<ConversationView> listConversations(Long userId, int page, int size) {
         var result = conversations.list(new Page<>(page, size), userId);
-        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+        return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
+                page, size, result.getTotal());
     }
 
     @Override
     @Transactional(readOnly = true)
     public ConversationView getConversation(long userId, long id) {
-        ConversationView view = conversations.view(id, userId);
-        if (view == null) {
+        var row = conversations.view(id, userId);
+        if (row == null) {
             throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
         }
-        return view;
+        return row.toView(apiPaths);
     }
 
     @Override
@@ -79,7 +82,7 @@ public class ConversationServiceImpl implements ConversationService {
             }
             append(id, userId, peer, MessageType.TEXT, content, null, request.context());
         }
-        return conversations.view(id, userId);
+        return getConversation(userId, id);
     }
 
     @Override
@@ -124,7 +127,7 @@ public class ConversationServiceImpl implements ConversationService {
         if (unread) {
             events.publishEvent(ChatDelivery.read(peer, id, sender, message.getId()));
         }
-        MessageView view = MessageView.from(message);
+        MessageView view = MessageView.from(message, apiPaths);
         events.publishEvent(ChatDelivery.sent(peer, view));
         return view;
     }
@@ -142,7 +145,8 @@ public class ConversationServiceImpl implements ConversationService {
             Collections.reverse(page);
         }
         acknowledge(userId, conversation);
-        return new MessagePage(page.stream().map(MessageView::from).toList(), rows.size() > size);
+        var items = page.stream().map(message -> MessageView.from(message, apiPaths)).toList();
+        return new MessagePage(items, rows.size() > size);
     }
 
     @Override
@@ -157,7 +161,7 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     public ConversationView markConversationRead(Long userId, Long id) {
         acknowledge(userId, access.lockOwned(id, userId));
-        return conversations.view(id, userId);
+        return getConversation(userId, id);
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.campusbridge.core.community.service.impl;
 import com.campusbridge.core.community.enums.InteractionTargetType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.security.CurrentCaller;
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.FieldValidationException;
@@ -62,17 +63,18 @@ public class PostServiceImpl implements PostService {
     private final PostFileMapper postFileMapper;
     private final ContentChecker checker;
     private final ApplicationEventPublisher events;
+    private final ApiPaths apiPaths;
 
     @Override
     @Transactional(readOnly = true)
     public List<PostView> hotPosts(int limit) {
-        return postMapper.selectHotPosts(limit);
+        return postMapper.selectHotPosts(limit).stream().map(row -> row.toView(apiPaths)).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<PostView> recentPublishedPosts(int limit) {
-        return postMapper.selectRecentPublishedPosts(limit);
+        return postMapper.selectRecentPublishedPosts(limit).stream().map(row -> row.toView(apiPaths)).toList();
     }
 
     @Override
@@ -118,15 +120,16 @@ public class PostServiceImpl implements PostService {
         var fileIds = saveImages(userId, List.of(), files);
         insertImages(post.getId(), fileIds);
         requestReview(post, tags, check, fileIds);
-        return postMapper.selectDetailById(post.getId());
+        return findPost(post.getId());
     }
 
     @Override
     public PagedResult<PostView> listPosts(
             String keyword, String tag, PostStatus status, int page, int size) {
-        Page<PostView> result = postMapper.selectWithFilters(
+        var result = postMapper.selectWithFilters(
                 new Page<>(page, size), normalizeTagFilter(tag), status, keyword);
-        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+        return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
+                page, size, result.getTotal());
     }
 
     @Override
@@ -135,7 +138,8 @@ public class PostServiceImpl implements PostService {
             String keyword, String tag, PostStatus status, int page, int size) {
         var result = postMapper.selectByAuthor(Page.of(page, size), authorId, publicOnly,
                 normalizeTagFilter(tag), status, keyword);
-        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+        return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
+                page, size, result.getTotal());
     }
 
     @Override
@@ -145,16 +149,16 @@ public class PostServiceImpl implements PostService {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
 
-        Page<PostView> result = postMapper.selectRepliedByUser(
+        var result = postMapper.selectRepliedByUser(
                 new Page<>(page, size), userId, normalizeTagFilter(tag), status, keyword);
-        List<PostView> posts = result.getRecords();
+        var posts = result.getRecords();
         if (posts.isEmpty()) {
             return new PagedResult<>(Collections.emptyList(), page, size, result.getTotal());
         }
 
-        List<Long> postIds = posts.stream().map(PostView::id).toList();
+        List<Long> postIds = posts.stream().map(PostView.Row::id).toList();
         Map<Long, List<ReplyView>> repliesByPostId = replyMapper.selectByAuthorAndPostIds(userId, postIds)
-                .stream()
+                .stream().map(row -> row.toView(apiPaths))
                 .collect(Collectors.groupingBy(ReplyView::postId));
 
         List<MyReplyPostView> items = posts.stream()
@@ -166,7 +170,7 @@ public class PostServiceImpl implements PostService {
                             .max(LocalDateTime::compareTo)
                             .orElse(null);
                     return new MyReplyPostView(
-                            post,
+                            post.toView(apiPaths),
                             replies,
                             lastReplyAt,
                             (long) replies.size());
@@ -181,19 +185,21 @@ public class PostServiceImpl implements PostService {
         requireReadablePost(postId, currentUserId, archive);
         if (archive) {
             var result = replyMapper.selectArchive(Page.of(page, size), postId, currentUserId);
-            return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+            return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
+                    page, size, result.getTotal());
         }
 
         var result = replyMapper.selectRoots(Page.of(page, size), postId, currentUserId);
         if (result.getRecords().isEmpty()) {
             return new PagedResult<>(List.of(), page, size, result.getTotal());
         }
-        var rootIds = result.getRecords().stream().map(ReplyView::id).toList();
+        var rootIds = result.getRecords().stream().map(ReplyView.Row::id).toList();
         var previews = replyMapper.selectChildPreviews(postId, rootIds, currentUserId).stream()
+                .map(row -> row.toView(apiPaths))
                 .collect(Collectors.groupingBy(ReplyView::rootReplyId));
         var counts = replyMapper.selectChildCounts(postId, rootIds).stream()
                 .collect(Collectors.toMap(ReplyMapper.ChildCount::rootReplyId, ReplyMapper.ChildCount::childCount));
-        var roots = result.getRecords().stream().map(root -> root.withChildren(
+        var roots = result.getRecords().stream().map(root -> root.toView(apiPaths,
                 counts.getOrDefault(root.id(), 0L), previews.getOrDefault(root.id(), List.of()))).toList();
         return new PagedResult<>(roots, page, size, result.getTotal());
     }
@@ -208,11 +214,17 @@ public class PostServiceImpl implements PostService {
             throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
         }
         var result = replyMapper.selectChildren(Page.of(page, size), postId, rootId, viewer);
-        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+        return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
+                page, size, result.getTotal());
+    }
+
+    private PostView findPost(long postId) {
+        var row = postMapper.selectDetailById(postId);
+        return row == null ? null : row.toView(apiPaths);
     }
 
     private PostView requireReadablePost(long postId, Long currentUserId, boolean archive) {
-        PostView post = postMapper.selectDetailById(postId);
+        PostView post = findPost(postId);
         if (post == null || !readable(post.status(), post.authorId(), currentUserId, archive)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
@@ -237,9 +249,10 @@ public class PostServiceImpl implements PostService {
         }
         var fileIds = postFileMapper.selectFileIds(postId);
         var metadata = fileService.metadataByIds(fileIds);
-        var images = fileIds.stream().map(id -> FileView.from(metadata.get(id), imageUrl(postId, id))).toList();
+        var images = fileIds.stream()
+                .map(id -> FileView.from(metadata.get(id), apiPaths.postImage(postId, id))).toList();
         return new PostDetailView(post, likedByCurrentUser, markedByCurrentUser,
-                post.pinnedReplyId(), pinned, images);
+                post.pinnedReplyId(), pinned == null ? null : pinned.toView(apiPaths), images);
     }
 
     @Override
@@ -278,7 +291,7 @@ public class PostServiceImpl implements PostService {
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
             requestReview(post, tags, check, postFileMapper.selectFileIds(postId));
         }
-        return postMapper.selectDetailById(postId);
+        return findPost(postId);
     }
 
     @Override
@@ -296,7 +309,7 @@ public class PostServiceImpl implements PostService {
         if (post.getStatus() != expected || postMapper.transition(postId, expected, next) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能切换帖子状态");
         }
-        return postMapper.selectDetailById(postId);
+        return findPost(postId);
     }
 
     @Override
@@ -320,10 +333,6 @@ public class PostServiceImpl implements PostService {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return fileService.read(fileId);
-    }
-
-    private String imageUrl(Long postId, Long fileId) {
-        return "/api/v1/posts/" + postId + "/images/" + fileId;
     }
 
     private boolean readable(PostStatus status, long author, Long viewer, boolean archive) {

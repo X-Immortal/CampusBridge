@@ -1,5 +1,6 @@
 package com.campusbridge.core.community;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -61,11 +62,11 @@ class PostIntegrityTest {
         postFiles = mock(PostFileMapper.class);
         service = new PostServiceImpl(
                 posts, mock(PostTagMapper.class), replies, interactions, files, postFiles, new ContentChecker(),
-                mock(ApplicationEventPublisher.class));
+                mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
         replyService = new ReplyServiceImpl(replies, posts,
-                mock(ApplicationEventPublisher.class), new ContentChecker());
+                mock(ApplicationEventPublisher.class), new ContentChecker(), new ApiPaths("/api/v1"));
         interactionService = new InteractionServiceImpl(interactions, posts, replies,
-                mock(ApplicationEventPublisher.class));
+                mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
     }
 
     @Test
@@ -200,8 +201,8 @@ class PostIntegrityTest {
         verify(interactions, never()).insert(any(PostInteraction.class));
     }
 
-    private PostView view(PostStatus status) {
-        return new PostView(10L, 1L, null, null, List.of(), "Question", "Details", status,
+    private PostView.Row view(PostStatus status) {
+        return new PostView.Row(10L, 1L, null, null, List.of(), "Question", "Details", status,
                 0, 0, 0, null, null, null);
     }
 

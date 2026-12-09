@@ -1,5 +1,6 @@
 package com.campusbridge.core.integration;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.security.UserPrincipal;
 import org.junit.jupiter.api.AfterEach;
@@ -98,7 +99,7 @@ class RequestValidationIntegrationTest {
                         new TaskApplicationController(applications),
                         new VerificationController(verifications),
                         new AuthController(auth, CookieCsrfTokenRepository.withHttpOnlyFalse(),
-                                new SessionCookie(new SessionProperties())),
+                                new SessionCookie(new SessionProperties(), new ApiPaths("/api/v1"))),
                         new AccountController(auth),
                         new TaskController(tasks, completions, applications), new TaskDraftController(drafts),
                         new UserController(profiles))

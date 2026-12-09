@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.community.mapper.PostMapper">
-  <resultMap id="postView" type="com.campusbridge.core.community.dto.view.PostView">
+  <resultMap id="postView" type="com.campusbridge.core.community.dto.view.PostView$Row">
     <constructor>
       <idArg name="id" column="id" javaType="java.lang.Long"/>
       <arg name="authorId" column="author_id" javaType="java.lang.Long"/>
       <arg name="authorName" column="author_name" javaType="java.lang.String"/>
-      <arg name="authorAvatarUrl" column="author_avatar_url" javaType="java.lang.String"/>
+      <arg name="avatarFileId" column="avatar_file_id" javaType="java.lang.Long"/>
       <arg name="tags" column="tags" javaType="java.util.List"
            typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
       <arg name="title" column="title" javaType="java.lang.String"/>
@@ -23,8 +23,7 @@
 
   <sql id="viewColumns">
     p.id, p.author_id, up.nickname AS author_name,
-    CASE WHEN up.avatar_file_id IS NOT NULL THEN CONCAT('/api/v1/users/', p.author_id, '/avatar')
-      ELSE NULL END AS author_avatar_url,
+    up.avatar_file_id,
     (SELECT JSON_ARRAYAGG(pt.tag) FROM post_tags pt WHERE pt.post_id = p.id) AS tags,
     p.title, p.content, p.status,
     p.reply_count, p.like_count, p.mark_count, p.pinned_reply_id, p.created_at, p.updated_at

@@ -1,5 +1,6 @@
 package com.campusbridge.core.file.service.impl;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.file.mapper.FileMapper;
 
 
@@ -115,10 +116,11 @@ class AccountFilePersistenceIntegrationTest {
         profiles = new UserProfileServiceImpl(session.getMapper(UserMapper.class),
                 session.getMapper(UserProfileMapper.class),
                 mock(CreditLedger.class), new ContentChecker(), new IdentityCipher("test-only"),
-                mock(ApplicationEventPublisher.class), session.getMapper(CampusVerificationMapper.class), files);
+                mock(ApplicationEventPublisher.class), session.getMapper(CampusVerificationMapper.class),
+                files, new ApiPaths("/api/v1"));
         verification = new VerificationServiceImpl(session.getMapper(CampusVerificationMapper.class),
                 session.getMapper(UserMapper.class), files, new IdentityCipher("test-only"),
-                mock(ApplicationEventPublisher.class));
+                mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
         transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
     }
 

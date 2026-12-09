@@ -1,5 +1,6 @@
 package com.campusbridge.core.community.service.impl;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.common.BusinessException;
@@ -30,6 +31,7 @@ public class ReplyServiceImpl implements ReplyService {
     private final PostMapper postMapper;
     private final ApplicationEventPublisher events;
     private final ContentChecker checker;
+    private final ApiPaths apiPaths;
 
     @Override
     public ReplyView createReply(Long userId, Long postId, CreateReplyRequest request) {
@@ -73,7 +75,8 @@ public class ReplyServiceImpl implements ReplyService {
 
         notifyReplyCreated(post, reply, parentReply);
 
-        return replyMapper.selectReply(postId, reply.getId(), userId);
+        var row = replyMapper.selectReply(postId, reply.getId(), userId);
+        return row == null ? null : row.toView(apiPaths);
     }
 
     @Override

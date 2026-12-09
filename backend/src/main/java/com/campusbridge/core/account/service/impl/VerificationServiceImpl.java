@@ -1,6 +1,7 @@
 package com.campusbridge.core.account.service.impl;
 
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.common.BusinessException;
@@ -43,6 +44,7 @@ public class VerificationServiceImpl implements VerificationService {
     private final FileService fileService;
     private final IdentityCipher cipher;
     private final ApplicationEventPublisher events;
+    private final ApiPaths apiPaths;
 
     @Override
     @Transactional
@@ -132,7 +134,7 @@ public class VerificationServiceImpl implements VerificationService {
     private VerificationDetail detail(CampusVerification row) {
         return new VerificationDetail(row.getId(), row.getUserId(), row.getStatus(),
                 cipher.decrypt(row.getRealNameCipher()), cipher.decrypt(row.getStudentNumberCipher()),
-                row.getSchool(), row.getDepartment(), "/api/v1/verifications/" + row.getId() + "/image",
+                row.getSchool(), row.getDepartment(), apiPaths.verificationImage(row.getId()),
                 row.getRejectReason(), row.getReviewerId(), row.getCreatedAt(), row.getReviewedAt());
     }
 

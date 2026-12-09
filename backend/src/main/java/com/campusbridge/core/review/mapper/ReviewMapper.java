@@ -25,7 +25,7 @@ public interface ReviewMapper extends BaseMapper<Review> {
                 .orderByAsc(Review::getCreatedAt, Review::getId));
     }
 
-    Page<PublicReviewView> publicReviews(Page<PublicReviewView> page, @Param("userId") long userId);
+    Page<PublicReviewView.Row> publicReviews(Page<PublicReviewView.Row> page, @Param("userId") long userId);
 
     @MapKey("userId")
     Map<Long, PublicReputation> publicReputations(@Param("userIds") Set<Long> userIds);

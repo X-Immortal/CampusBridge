@@ -1,6 +1,7 @@
 package com.campusbridge.core.task.service.impl;
 
 import com.campusbridge.core.account.security.VerifiedAccount;
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -38,6 +39,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     private final TaskApplicationMapper applications;
     private final TaskFulfillmentMapper fulfillments;
     private final TaskMapper tasks;
+    private final ApiPaths apiPaths;
 
     @Override
     @VerifiedAccount
@@ -125,7 +127,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         TaskWorkflow.owner(owner, task.getRequesterId());
-        return queries.candidates(taskId);
+        return queries.candidates(taskId).stream().map(row -> row.toView(apiPaths)).toList();
     }
 
     private TaskApplication application(long id) {

@@ -1,5 +1,6 @@
 package com.campusbridge.core.integration;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.GlobalExceptionHandler;
 import com.campusbridge.core.account.controller.VerificationController;
 import com.campusbridge.core.account.entity.CampusVerification;
@@ -54,7 +55,8 @@ class AccountFileApiIntegrationTest {
         users = mock(UserMapper.class);
         files = mock(FileService.class);
         VerificationServiceImpl service = new VerificationServiceImpl(
-                verifications, users, files, new IdentityCipher("test-only"), mock(ApplicationEventPublisher.class));
+                verifications, users, files, new IdentityCipher("test-only"),
+                mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
         mvc = MockMvcBuilders.standaloneSetup(new VerificationController(service))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler()).build();

@@ -1,5 +1,6 @@
 package com.campusbridge.core.account;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.account.entity.CampusVerification;
 import com.campusbridge.core.account.enums.VerificationStatus;
 import com.campusbridge.core.account.mapper.CampusVerificationMapper;
@@ -29,7 +30,8 @@ class VerificationSafetyTest {
     void failedConditionalUpdateDoesNotGrantRewards() {
         var rows = mock(CampusVerificationMapper.class);
         var events = mock(ApplicationEventPublisher.class);
-        var service = new VerificationServiceImpl(rows, null, null, new IdentityCipher("test"), events);
+        var service = new VerificationServiceImpl(rows, null, null, new IdentityCipher("test"), events,
+                new ApiPaths("/api/v1"));
         var row = new CampusVerification();
         row.setId(3L);
         row.setUserId(7L);

@@ -1,5 +1,6 @@
 package com.campusbridge.core.account;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.core.account.entity.User;
 import com.campusbridge.core.account.entity.UserProfile;
@@ -28,7 +29,7 @@ class BE03UserProfileServiceImplTest {
     private final CreditLedger credit = mock(CreditLedger.class);
     private final UserProfileServiceImpl service = new UserProfileServiceImpl(users, profiles,
             credit, new ContentChecker(), new IdentityCipher("test"), null,
-            mock(CampusVerificationMapper.class), null);
+            mock(CampusVerificationMapper.class), null, new ApiPaths("/api/v1"));
 
     @Test
     void profileUpdatesCheckPublicTextAndStoreTags() {

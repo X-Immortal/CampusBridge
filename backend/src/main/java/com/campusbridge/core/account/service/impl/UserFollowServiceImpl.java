@@ -7,6 +7,7 @@ import com.campusbridge.core.account.mapper.UserFollowMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.service.AccountReadService;
 import com.campusbridge.core.account.service.UserFollowService;
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -27,6 +28,7 @@ public class UserFollowServiceImpl implements UserFollowService {
     private final UserMapper users;
     private final AccountReadService accounts;
     private final ApplicationEventPublisher events;
+    private final ApiPaths apiPaths;
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -78,7 +80,8 @@ public class UserFollowServiceImpl implements UserFollowService {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
         var result = follows.selectConnections(Page.of(page, size), userId, following);
-        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+        return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
+                page, size, result.getTotal());
     }
 
     @Override

@@ -15,7 +15,7 @@ public interface UserFollowMapper {
     @Delete("DELETE FROM user_follows WHERE follower_id = #{follower} AND followee_id = #{followee}")
     int delete(long follower, long followee);
 
-    Page<UserFollowView> selectConnections(Page<UserFollowView> page, long userId, boolean following);
+    Page<UserFollowView.Row> selectConnections(Page<UserFollowView.Row> page, long userId, boolean following);
 
     UserFollowSummary selectSummary(long userId, Long viewer);
 }

@@ -28,22 +28,22 @@ public interface ReplyMapper extends BaseMapper<Reply> {
     @Update("UPDATE replies SET like_count=like_count+#{delta} WHERE id=#{id} AND like_count+#{delta} >= 0")
     int adjustLikeCount(long id, int delta);
 
-    Page<ReplyView> selectRoots(Page<ReplyView> page, long postId, Long viewer);
+    Page<ReplyView.Row> selectRoots(Page<ReplyView.Row> page, long postId, Long viewer);
 
-    Page<ReplyView> selectArchive(Page<ReplyView> page, long postId, Long viewer);
+    Page<ReplyView.Row> selectArchive(Page<ReplyView.Row> page, long postId, Long viewer);
 
-    Page<ReplyView> selectChildren(Page<ReplyView> page, long postId, long rootId, Long viewer);
+    Page<ReplyView.Row> selectChildren(Page<ReplyView.Row> page, long postId, long rootId, Long viewer);
 
-    List<ReplyView> selectChildPreviews(long postId, List<Long> rootIds, Long viewer);
+    List<ReplyView.Row> selectChildPreviews(long postId, List<Long> rootIds, Long viewer);
 
     List<ChildCount> selectChildCounts(long postId, List<Long> rootIds);
 
-    ReplyView selectReply(long postId, long replyId, Long viewer);
+    ReplyView.Row selectReply(long postId, long replyId, Long viewer);
 
     record ChildCount(long rootReplyId, long childCount) {
     }
 
-    List<ReplyView> selectByAuthorAndPostIds(
+    List<ReplyView.Row> selectByAuthorAndPostIds(
             @Param("authorId") Long authorId,
             @Param("postIds") List<Long> postIds);
 

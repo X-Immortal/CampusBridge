@@ -17,7 +17,7 @@ import java.util.List;
 @Mapper
 public interface PostMapper extends BaseMapper<Post> {
 
-    PostView selectDetailById(Long id);
+    PostView.Row selectDetailById(Long id);
 
     @Select("SELECT * FROM posts WHERE id=#{id} FOR UPDATE")
     Post lock(long id);
@@ -32,17 +32,17 @@ public interface PostMapper extends BaseMapper<Post> {
             """)
     int removeVisibleReplies(long id, long replyId, long visibleCount);
 
-    Page<PostView> selectWithFilters(
-            Page<PostView> page,
+    Page<PostView.Row> selectWithFilters(
+            Page<PostView.Row> page,
             @Param("tag") String tag,
             @Param("status") PostStatus status,
             @Param("keyword") String keyword);
 
-    Page<PostView> selectByAuthor(Page<PostView> page, long userId, boolean publicOnly,
+    Page<PostView.Row> selectByAuthor(Page<PostView.Row> page, long userId, boolean publicOnly,
                                   String tag, PostStatus status, String keyword);
 
-    Page<PostView> selectRepliedByUser(
-            Page<PostView> page,
+    Page<PostView.Row> selectRepliedByUser(
+            Page<PostView.Row> page,
             @Param("userId") Long userId,
             @Param("tag") String tag,
             @Param("status") PostStatus status,
@@ -84,9 +84,9 @@ public interface PostMapper extends BaseMapper<Post> {
                 .ne(Post::getStatus, PostStatus.DELETED));
     }
 
-    List<PostView> selectHotPosts(@Param("size") Integer size);
+    List<PostView.Row> selectHotPosts(@Param("size") Integer size);
 
-    List<PostView> selectMarkedByUser(@Param("userId") Long userId, @Param("tag") String tag);
+    List<PostView.Row> selectMarkedByUser(@Param("userId") Long userId, @Param("tag") String tag);
 
-    List<PostView> selectRecentPublishedPosts(@Param("limit") int limit);
+    List<PostView.Row> selectRecentPublishedPosts(@Param("limit") int limit);
 }

@@ -21,11 +21,10 @@
         </constructor>
     </resultMap>
 
-    <select id="publicReviews" resultType="com.campusbridge.core.review.dto.view.PublicReviewView">
+    <select id="publicReviews" resultType="com.campusbridge.core.review.dto.view.PublicReviewView$Row">
         SELECT r.id, r.task_id, t.title AS task_title, r.reviewer_id,
                COALESCE(p.nickname, '校园用户') AS reviewer_nickname,
-               CASE WHEN p.avatar_file_id IS NOT NULL THEN CONCAT('/api/v1/users/',r.reviewer_id,'/avatar')
-               END AS reviewer_avatar_url,
+               p.avatar_file_id,
                EXISTS(SELECT 1 FROM campus_verifications cv
                       WHERE cv.verified_user_id = r.reviewer_id) AS reviewer_verified,
                r.reviewee_role, r.rating, r.comment, r.created_at

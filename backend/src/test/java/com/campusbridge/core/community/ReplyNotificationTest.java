@@ -1,5 +1,6 @@
 package com.campusbridge.core.community;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
@@ -26,7 +27,7 @@ class ReplyNotificationTest {
     private final ReplyMapper replies = mock(ReplyMapper.class);
     private final ApplicationEventPublisher notifications = mock(ApplicationEventPublisher.class);
     private final ReplyServiceImpl service = new ReplyServiceImpl(replies, posts,
-            notifications, new ContentChecker());
+            notifications, new ContentChecker(), new ApiPaths("/api/v1"));
 
     @BeforeEach
     void setUp() {

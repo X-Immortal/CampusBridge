@@ -1,5 +1,6 @@
 package com.campusbridge.core.integration;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.GlobalExceptionHandler;
 import com.campusbridge.core.account.controller.VerificationController;
 import com.campusbridge.core.account.entity.CampusVerification;
@@ -50,7 +51,7 @@ class TypedResponseErrorIntegrationTest {
 
         VerificationServiceImpl verificationService = new VerificationServiceImpl(
                 verifications, users, mock(FileService.class), new IdentityCipher("test-only"),
-                mock(ApplicationEventPublisher.class));
+                mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
         VerificationController verificationController = new VerificationController(verificationService);
 
         mvc = MockMvcBuilders.standaloneSetup(verificationController)

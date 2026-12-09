@@ -1,5 +1,6 @@
 package com.campusbridge.core.account.security;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.config.SessionProperties;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -12,10 +13,11 @@ import org.springframework.stereotype.Component;
 public class SessionCookie {
     public static final String NAME = "CB-REFRESH";
     private final SessionProperties properties;
+    private final ApiPaths apiPaths;
 
     public void write(HttpServletResponse response, String value, long remainingSeconds) {
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(NAME, value)
-                .path("/api/v1/auth").secure(properties.isCookieSecure()).httpOnly(true)
+                .path(apiPaths.refreshCookiePath()).secure(properties.isCookieSecure()).httpOnly(true)
                 .sameSite("Strict").maxAge(remainingSeconds).build().toString());
     }
 

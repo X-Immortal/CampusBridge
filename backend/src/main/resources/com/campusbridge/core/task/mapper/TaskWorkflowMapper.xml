@@ -11,10 +11,9 @@
     ORDER BY t.id LIMIT 100
   </select>
 
-  <select id="candidates" resultType="com.campusbridge.core.task.dto.view.TaskApplicationCandidateView">
+  <select id="candidates" resultType="com.campusbridge.core.task.dto.view.TaskApplicationCandidateView$Row">
     SELECT a.id AS application_id,a.applicant_id,p.nickname,
-        CASE WHEN p.avatar_file_id IS NOT NULL
-             THEN CONCAT('/api/v1/users/',a.applicant_id,'/avatar') END AS avatar_url,
+        p.avatar_file_id,
         p.bio,p.campus,p.college,c.level AS credit_level,c.score AS credit_score,
         a.message,a.status,a.created_at
     FROM task_applications a LEFT JOIN user_profiles p ON p.user_id=a.applicant_id

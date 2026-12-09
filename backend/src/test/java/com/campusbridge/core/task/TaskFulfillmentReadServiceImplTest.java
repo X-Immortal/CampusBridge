@@ -1,5 +1,6 @@
 package com.campusbridge.core.task;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.file.entity.StoredFile;
 import com.campusbridge.core.file.service.FileService;
@@ -16,9 +17,9 @@ import com.campusbridge.core.task.mapper.TaskMapper;
 import com.campusbridge.core.task.service.impl.TaskFulfillmentReadServiceImpl;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -38,7 +39,14 @@ class TaskFulfillmentReadServiceImplTest {
     @Mock private CompletionProofFileMapper proofFiles;
     @Mock private FulfillmentHistoryMapper histories;
     @Mock private FileService files;
-    @InjectMocks private TaskFulfillmentReadServiceImpl service;
+
+    private TaskFulfillmentReadServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        service = new TaskFulfillmentReadServiceImpl(tasks, fulfillments, disputes, proofs, proofFiles,
+                histories, files, new ApiPaths(" /custom/api/ "));
+    }
 
     @Test
     void batchesAttachmentLinksAndMetadataWhileKeepingEachProofsProtectedUrls() {
@@ -66,10 +74,10 @@ class TaskFulfillmentReadServiceImplTest {
         assertThat(record.submissions()).extracting(CompletionSubmissionView::proof)
                 .extracting(proof -> proof.id()).containsExactly(21L, 20L);
         assertThat(record.submissions().get(0).attachments()).extracting(attachment -> attachment.fileUrl())
-                .containsExactly("/api/v1/tasks/10/completion/21/images/31",
-                        "/api/v1/tasks/10/completion/21/images/30");
+                .containsExactly("/custom/api/tasks/10/completion/21/images/31",
+                        "/custom/api/tasks/10/completion/21/images/30");
         assertThat(record.submissions().get(1).attachments()).extracting(attachment -> attachment.fileUrl())
-                .containsExactly("/api/v1/tasks/10/completion/20/images/30");
+                .containsExactly("/custom/api/tasks/10/completion/20/images/30");
         verify(proofFiles).selectForProofs(proofIds);
         verify(files).metadataByIds(fileIds);
         verifyNoMoreInteractions(proofFiles, files);

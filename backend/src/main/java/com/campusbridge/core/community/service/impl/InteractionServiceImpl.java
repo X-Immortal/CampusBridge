@@ -1,5 +1,6 @@
 package com.campusbridge.core.community.service.impl;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.community.dto.view.PostView;
 import java.util.List;
@@ -37,6 +38,7 @@ public class InteractionServiceImpl implements InteractionService {
     private final PostMapper postMapper;
     private final ReplyMapper replyMapper;
     private final ApplicationEventPublisher events;
+    private final ApiPaths apiPaths;
 
     @Override
     public PostInteractionView createInteraction(
@@ -169,6 +171,7 @@ public class InteractionServiceImpl implements InteractionService {
     }
     @Override
     public List<PostView> getMarkedPosts(Long userId, String tag) {
-        return postMapper.selectMarkedByUser(userId, tag == null || tag.isBlank() ? null : tag.strip());
+        return postMapper.selectMarkedByUser(userId, tag == null || tag.isBlank() ? null : tag.strip()).stream()
+                .map(row -> row.toView(apiPaths)).toList();
     }
 }

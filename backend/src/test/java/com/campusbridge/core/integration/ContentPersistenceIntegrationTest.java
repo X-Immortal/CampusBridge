@@ -1,5 +1,6 @@
 package com.campusbridge.core.integration;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.file.service.FileService;
 import com.campusbridge.core.community.mapper.PostFileMapper;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
@@ -11,8 +12,8 @@ import com.campusbridge.config.TimeFieldFillHandler;
 import com.campusbridge.config.MybatisPlusConfig;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
 import com.campusbridge.core.dashboard.dto.view.CategoryCount;
-import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.account.entity.CampusVerification;
+import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.account.entity.UserProfile;
 import com.campusbridge.core.community.enums.PostInteractionType;
@@ -175,7 +176,7 @@ class ContentPersistenceIntegrationTest {
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper mapper = session.getMapper(PostMapper.class);
             var page = mapper.selectWithFilters(new Page<>(1, 20), null, null, null);
-            assertThat(page.getRecords()).extracting(PostView::id).containsExactly(10L);
+            assertThat(page.getRecords()).extracting(PostView.Row::id).containsExactly(10L);
             assertThat(page.getTotal()).isEqualTo(1);
             assertThat(mapper.selectWithFilters(new Page<>(1, 20), null, PostStatus.HIDDEN,
                     null).getRecords()).isEmpty();
@@ -203,7 +204,7 @@ class ContentPersistenceIntegrationTest {
             assertThat(posts.getTotal()).isEqualTo(2);
             var replied = mapper.selectRepliedByUser(new Page<>(1, 20), 2L, "快递",
                     PostStatus.PUBLISHED, "Parcel");
-            assertThat(replied.getRecords()).extracting(PostView::id).containsExactly(12L, 11L);
+            assertThat(replied.getRecords()).extracting(PostView.Row::id).containsExactly(12L, 11L);
             assertThat(replied.getTotal()).isEqualTo(2);
             assertThat(replied.getRecords().get(1).tags()).containsExactlyInAnyOrder("快递", "校园");
             var missing = mapper.selectRepliedByUser(new Page<>(1, 20), 2L, "快递",
@@ -271,7 +272,7 @@ class ContentPersistenceIntegrationTest {
         SqlSessionTemplate template = new SqlSessionTemplate(sessions);
         ReplyServiceImpl service = new ReplyServiceImpl(
                 template.getMapper(ReplyMapper.class), template.getMapper(PostMapper.class),
-                mock(ApplicationEventPublisher.class), new ContentChecker());
+                mock(ApplicationEventPublisher.class), new ContentChecker(), new ApiPaths("/api/v1"));
         TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -294,7 +295,7 @@ class ContentPersistenceIntegrationTest {
         SqlSessionTemplate template = new SqlSessionTemplate(sessions);
         var service = new InteractionServiceImpl(template.getMapper(PostInteractionMapper.class),
                 template.getMapper(PostMapper.class), template.getMapper(ReplyMapper.class),
-                mock(ApplicationEventPublisher.class));
+                mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
         var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         var start = new CountDownLatch(1);
         var pool = Executors.newFixedThreadPool(2);
@@ -394,7 +395,7 @@ class ContentPersistenceIntegrationTest {
             PostMapper posts = session.getMapper(PostMapper.class);
             InteractionServiceImpl service = new InteractionServiceImpl(
                     session.getMapper(PostInteractionMapper.class), posts, session.getMapper(ReplyMapper.class),
-                    mock(ApplicationEventPublisher.class));
+                    mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
             service.pinReply(1L, 10L, 20L);
             assertThat(jdbc.queryForObject("SELECT pinned_reply_id FROM posts WHERE id=10", Long.class))
                     .isEqualTo(20);
@@ -455,7 +456,7 @@ class ContentPersistenceIntegrationTest {
         jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(1,'Student')");
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper posts = session.getMapper(PostMapper.class);
-            PostView view = posts.selectDetailById(10L);
+            var view = posts.selectDetailById(10L);
             assertThat(view.authorName()).isEqualTo("Student");
             Post post = posts.selectById(10L);
             assertThat(post.getTitle()).isEqualTo("Original");
@@ -491,7 +492,7 @@ class ContentPersistenceIntegrationTest {
         try (SqlSession session = sessions.openSession(true)) {
             VerificationServiceImpl service = new VerificationServiceImpl(
                     session.getMapper(CampusVerificationMapper.class), session.getMapper(UserMapper.class),
-                    mock(FileService.class), cipher, mock(ApplicationEventPublisher.class));
+                    mock(FileService.class), cipher, mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
             var page = service.listPending(2, 1);
             assertThat(page.total()).isEqualTo(2);
             assertThat(page.items()).extracting(VerificationDetail::realName).containsExactly("row1");
@@ -509,7 +510,7 @@ class ContentPersistenceIntegrationTest {
         try (SqlSession session = sessions.openSession(true)) {
             ReplyMapper replies = session.getMapper(ReplyMapper.class);
             assertThat(replies.selectRoots(new Page<>(1, 20, false), 10L, null).getRecords())
-                    .extracting(com.campusbridge.core.community.dto.view.ReplyView::authorName)
+                    .extracting(com.campusbridge.core.community.dto.view.ReplyView.Row::authorName)
                     .containsExactly("Reader");
             assertThat(replies.selectById(20L).getAuthorId()).isEqualTo(2L);
         }

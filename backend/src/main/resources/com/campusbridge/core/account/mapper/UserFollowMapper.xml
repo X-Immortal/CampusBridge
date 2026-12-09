@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.core.account.mapper.UserFollowMapper">
-  <select id="selectConnections" resultType="com.campusbridge.core.account.dto.view.UserFollowView">
+  <select id="selectConnections" resultType="com.campusbridge.core.account.dto.view.UserFollowView$Row">
     SELECT p.user_id, p.nickname,
-           CASE WHEN p.avatar_file_id IS NOT NULL THEN CONCAT('/api/v1/users/', p.user_id, '/avatar') END AS avatar_url,
+           p.avatar_file_id,
            EXISTS(SELECT 1 FROM campus_verifications v WHERE v.user_id = p.user_id AND v.status = 'VERIFIED')
                AS verified,
            (reciprocal.follower_id IS NOT NULL) AS mutual_follow, f.created_at AS followed_at

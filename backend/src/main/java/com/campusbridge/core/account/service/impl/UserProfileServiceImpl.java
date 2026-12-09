@@ -1,5 +1,6 @@
 package com.campusbridge.core.account.service.impl;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.account.dto.request.UpdateUserProfileRequest;
@@ -40,6 +41,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     private final ApplicationEventPublisher events;
     private final CampusVerificationMapper campusVerificationMapper;
     private final FileService fileService;
+    private final ApiPaths apiPaths;
 
     @Override
     public UserView getCurrentUser(Long currentUserId) {
@@ -88,7 +90,8 @@ public class UserProfileServiceImpl implements UserProfileService {
     public PublicUserProfile getPublicProfile(long userId) {
         requireUser(userId);
         UserProfile profile = requireProfile(userId);
-        return new PublicUserProfile(profile.getUserId(), profile.getNickname(), profile.getAvatarUrl(),
+        return new PublicUserProfile(profile.getUserId(), profile.getNickname(),
+                apiPaths.avatar(profile.getUserId(), profile.getAvatarFileId()),
                 profile.getBio(), profile.getCampus(), profile.getCollege(),
                 tagsOrEmpty(profile.getInterestTags()), tagsOrEmpty(profile.getSkillTags()));
     }
@@ -107,7 +110,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         if (previous != null && !previous.equals(saved.getId())) {
             events.publishEvent(new AvatarReplaced(previous));
         }
-        return profile.getAvatarUrl();
+        return apiPaths.avatar(profile.getUserId(), profile.getAvatarFileId());
     }
 
     @Override
@@ -171,7 +174,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                 profile.getBio(),
                 profile.getCampus(),
                 profile.getCollege(),
-                profile.getAvatarUrl(),
+                apiPaths.avatar(profile.getUserId(), profile.getAvatarFileId()),
                 maskedNumber(verification),
                 tagsOrEmpty(profile.getInterestTags()),
                 tagsOrEmpty(profile.getSkillTags()),

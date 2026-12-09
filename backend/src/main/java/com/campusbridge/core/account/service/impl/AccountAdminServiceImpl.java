@@ -7,6 +7,7 @@ import com.campusbridge.core.account.enums.UserRole;
 import com.campusbridge.core.account.event.AccountSessionsInvalidated;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.service.AccountAdminService;
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -25,6 +26,7 @@ public class AccountAdminServiceImpl implements AccountAdminService {
     private final UserMapper users;
     private final CreditLedger credits;
     private final ApplicationEventPublisher events;
+    private final ApiPaths apiPaths;
 
     @Override
     @Transactional
@@ -32,7 +34,8 @@ public class AccountAdminServiceImpl implements AccountAdminService {
         users.restoreExpiredAccounts();
         var result = users.adminList(Page.of(page, size), keyword, enabled, verified);
         var profiles = credits.profiles(result.getRecords().stream().map(AdminUserView.Row::userId).toList());
-        var items = result.getRecords().stream().map(user -> user.withCredit(profiles.get(user.userId()))).toList();
+        var items = result.getRecords().stream()
+                .map(user -> user.toView(profiles.get(user.userId()), apiPaths)).toList();
         return new PagedResult<>(items, page, size, result.getTotal());
     }
 

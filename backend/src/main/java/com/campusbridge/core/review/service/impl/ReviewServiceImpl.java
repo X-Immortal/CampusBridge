@@ -1,5 +1,6 @@
 package com.campusbridge.core.review.service.impl;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.service.AccountReadService;
@@ -41,6 +42,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final ContentChecker checker;
     private final CreditLedger credit;
     private final ApplicationEventPublisher events;
+    private final ApiPaths apiPaths;
 
     @Override
     public Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request) {
@@ -101,7 +103,8 @@ public class ReviewServiceImpl implements ReviewService {
     public PagedResult<PublicReviewView> publicReviews(long userId, int page, int size) {
         requireUser(userId);
         var result = reviews.publicReviews(new Page<>(page, size), userId);
-        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+        return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
+                page, size, result.getTotal());
     }
 
     @Override

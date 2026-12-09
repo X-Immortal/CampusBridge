@@ -59,8 +59,8 @@ public interface ConversationMapper extends BaseMapper<Conversation> {
 
     boolean hasUnread(@Param("id") long id, @Param("userId") long userId);
 
-    Page<ConversationView> list(Page<ConversationView> page, long userId);
-    ConversationView view(long id, long userId);
+    Page<ConversationView.Row> list(Page<ConversationView.Row> page, long userId);
+    ConversationView.Row view(long id, long userId);
 
     long unread(@Param("userId") long userId);
 }

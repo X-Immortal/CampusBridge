@@ -1,5 +1,6 @@
 package com.campusbridge.core.chat.service.impl;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.account.service.UserFollowService;
 import com.campusbridge.core.chat.dto.view.BlockStatusView;
 import com.campusbridge.core.chat.dto.view.UserBlockView;
@@ -20,6 +21,7 @@ public class BlockServiceImpl implements BlockService {
     private final UserBlockMapper userBlockMapper;
     private final ChatAccess access;
     private final UserFollowService follows;
+    private final ApiPaths apiPaths;
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -46,7 +48,7 @@ public class BlockServiceImpl implements BlockService {
 
     @Override
     public List<UserBlockView> getBlockedUsers(Long currentUserId) {
-        return userBlockMapper.selectBlockedUsers(currentUserId);
+        return userBlockMapper.selectBlockedUsers(currentUserId).stream().map(row -> row.toView(apiPaths)).toList();
     }
 
     @Override

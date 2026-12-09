@@ -3,6 +3,7 @@ package com.campusbridge.core.task.service.impl;
 import com.campusbridge.core.task.service.DisputeService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.security.CurrentCaller;
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
@@ -46,6 +47,7 @@ public class DisputeServiceImpl implements DisputeService {
     private final FileService files;
     private final CreditLedger credit;
     private final FulfillmentOutcome outcome;
+    private final ApiPaths apiPaths;
 
     @Override
     public TaskDispute open(long user, long taskId, String reason, List<MultipartFile> images) {
@@ -99,9 +101,9 @@ public class DisputeServiceImpl implements DisputeService {
         var detail = details.readRecord(row.getFulfillmentId(), user);
         var evidence = disputes.files(id);
         var metadata = files.metadataByIds(evidence.stream().map(EvidenceFile::fileId).toList());
-        String imagesUrl = "/api/v1/disputes/" + id + "/images/";
         var images = evidence.stream().map(file -> new DisputeView.Evidence(file.uploaderId(), file.note(),
-                file.createdAt(), FileView.from(metadata.get(file.fileId()), imagesUrl + file.fileId()))).toList();
+                file.createdAt(), FileView.from(metadata.get(file.fileId()),
+                        apiPaths.disputeImage(id, file.fileId())))).toList();
         return new DisputeView(TaskDisputeView.from(row), images, detail.history(), detail.submissions());
     }
 

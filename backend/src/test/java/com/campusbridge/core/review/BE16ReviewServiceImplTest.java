@@ -1,5 +1,6 @@
 package com.campusbridge.core.review;
 
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
@@ -36,7 +37,7 @@ class BE16ReviewServiceImplTest {
     private final CreditLedger ledger = mock(CreditLedger.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ReviewServiceImpl service = new ReviewServiceImpl(mapper, fulfillments,
-            mock(AccountReadService.class), new ContentChecker(), ledger, events);
+            mock(AccountReadService.class), new ContentChecker(), ledger, events, new ApiPaths("/api/v1"));
 
     @Test
     void ruledCompletionAllowsEitherParticipantToReviewTheirCounterparty() {

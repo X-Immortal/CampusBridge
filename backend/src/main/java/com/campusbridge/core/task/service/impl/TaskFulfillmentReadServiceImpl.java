@@ -2,6 +2,7 @@ package com.campusbridge.core.task.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.account.security.CurrentCaller;
+import com.campusbridge.core.common.ApiPaths;
 import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PageQuery;
@@ -49,6 +50,7 @@ public class TaskFulfillmentReadServiceImpl implements TaskFulfillmentReadServic
     private final CompletionProofFileMapper proofFiles;
     private final FulfillmentHistoryMapper histories;
     private final FileService files;
+    private final ApiPaths apiPaths;
 
     @Override
     public PagedResult<MyFulfillmentView> mine(long viewer, FulfillmentRole role, FulfillmentStatus status,
@@ -114,9 +116,9 @@ public class TaskFulfillmentReadServiceImpl implements TaskFulfillmentReadServic
         var byProof = links.stream().collect(Collectors.groupingBy(ProofFile::proofId));
         var metadata = files.metadataByIds(links.stream().map(ProofFile::fileId).distinct().toList());
         var views = submissions.stream().map(proof -> {
-            String imagesUrl = "/api/v1/tasks/" + row.getTaskId() + "/completion/" + proof.getId() + "/images/";
             var images = byProof.getOrDefault(proof.getId(), List.of()).stream()
-                    .map(link -> FileView.from(metadata.get(link.fileId()), imagesUrl + link.fileId())).toList();
+                    .map(link -> FileView.from(metadata.get(link.fileId()),
+                            apiPaths.completionImage(row.getTaskId(), proof.getId(), link.fileId()))).toList();
             return new CompletionSubmissionView(CompletionProofView.from(proof), images);
         }).toList();
         return new FulfillmentRecordView(history, views);

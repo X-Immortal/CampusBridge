@@ -4,8 +4,7 @@
   <sql id="viewColumns">
     r.id, r.post_id, r.author_id, r.root_reply_id, r.parent_reply_id, r.content, r.status,
     r.like_count, r.created_at, author.nickname AS author_name,
-    CASE WHEN author.avatar_file_id IS NOT NULL THEN CONCAT('/api/v1/users/', r.author_id, '/avatar')
-      ELSE NULL END AS author_avatar_url,
+    author.avatar_file_id,
     parent_author.nickname AS parent_author_name,
     liked.user_id IS NOT NULL AS liked_by_current_user
   </sql>
@@ -22,7 +21,7 @@
     <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">#{rootId}</foreach>
   </sql>
 
-  <select id="selectRoots" resultType="com.campusbridge.core.community.dto.view.ReplyView">
+  <select id="selectRoots" resultType="com.campusbridge.core.community.dto.view.ReplyView$Row">
     SELECT <include refid="viewColumns"/>
     FROM replies r
     <include refid="viewJoins"/>
@@ -30,7 +29,7 @@
     ORDER BY r.created_at, r.id
   </select>
 
-  <select id="selectArchive" resultType="com.campusbridge.core.community.dto.view.ReplyView">
+  <select id="selectArchive" resultType="com.campusbridge.core.community.dto.view.ReplyView$Row">
     SELECT <include refid="viewColumns"/>
     FROM replies r
     <include refid="viewJoins"/>
@@ -38,7 +37,7 @@
     ORDER BY r.created_at, r.id
   </select>
 
-  <select id="selectChildren" resultType="com.campusbridge.core.community.dto.view.ReplyView">
+  <select id="selectChildren" resultType="com.campusbridge.core.community.dto.view.ReplyView$Row">
     SELECT <include refid="viewColumns"/>
     FROM replies r
     <include refid="viewJoins"/>
@@ -46,7 +45,7 @@
     ORDER BY r.created_at, r.id
   </select>
 
-  <select id="selectChildPreviews" resultType="com.campusbridge.core.community.dto.view.ReplyView">
+  <select id="selectChildPreviews" resultType="com.campusbridge.core.community.dto.view.ReplyView$Row">
     SELECT <include refid="viewColumns"/>
     FROM (
       SELECT child.*,
@@ -68,14 +67,14 @@
     GROUP BY root_reply_id
   </select>
 
-  <select id="selectReply" resultType="com.campusbridge.core.community.dto.view.ReplyView">
+  <select id="selectReply" resultType="com.campusbridge.core.community.dto.view.ReplyView$Row">
     SELECT <include refid="viewColumns"/>
     FROM replies r
     <include refid="viewJoins"/>
     WHERE r.post_id = #{postId} AND r.id = #{replyId}
   </select>
 
-  <select id="selectByAuthorAndPostIds" resultType="com.campusbridge.core.community.dto.view.ReplyView">
+  <select id="selectByAuthorAndPostIds" resultType="com.campusbridge.core.community.dto.view.ReplyView$Row">
     <bind name="viewer" value="authorId"/>
     SELECT <include refid="viewColumns"/>
     FROM replies r
