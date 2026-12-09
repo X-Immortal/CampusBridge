@@ -15,6 +15,7 @@ import com.campusbridge.core.community.enums.PostStatus;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
 import com.campusbridge.core.community.service.ReplyService;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -42,25 +43,25 @@ public class ReplyServiceImpl implements ReplyService {
         }
 
         Reply parentReply = null;
+        Long rootReplyId = null;
         if (request.parentReplyId() != null) {
-            parentReply = replyMapper.selectById(request.parentReplyId());
+            parentReply = replyMapper.lock(request.parentReplyId());
             if (parentReply == null || !postId.equals(parentReply.getPostId())
-                    || parentReply.getStatus() != ReplyStatus.PUBLISHED) {
-                throw new BusinessException(
-                        ErrorCode.INVALID_REQUEST,
-                        "parent reply does not belong to this post");
+                    || parentReply.getStatus() != ReplyStatus.PUBLISHED || !hasPublishedRoot(parentReply)) {
+                throw new BusinessException(ErrorCode.INVALID_REQUEST, "被回复的内容不可见");
             }
+            rootReplyId = parentReply.getRootReplyId() == null ? parentReply.getId() : parentReply.getRootReplyId();
         }
 
         Reply reply = new Reply();
         reply.setPostId(postId);
         reply.setAuthorId(userId);
+        reply.setRootReplyId(rootReplyId);
         reply.setParentReplyId(request.parentReplyId());
         reply.setContent(request.content());
         reply.setStatus(ReplyStatus.PUBLISHED);
         reply.setLikeCount(0);
 
-        // Lock the parent before the child insert acquires its foreign-key shared lock.
         if (postMapper.incrementReplyCount(postId) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "Post no longer accepts replies");
         }
@@ -72,7 +73,63 @@ public class ReplyServiceImpl implements ReplyService {
 
         notifyReplyCreated(post, reply, parentReply);
 
-        return ReplyView.from(reply);
+        return replyMapper.selectReply(postId, reply.getId(), userId);
+    }
+
+    @Override
+    public void deleteReply(long userId, long postId, long replyId) {
+        Reply reply = lockForRemoval(postId, replyId);
+        if (!Objects.equals(reply.getAuthorId(), userId)) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
+        }
+        if (reply.getStatus() != ReplyStatus.PUBLISHED) {
+            throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
+        }
+        remove(reply, ReplyStatus.DELETED);
+    }
+
+    @Override
+    public void hideReply(long postId, long replyId) {
+        Reply reply = lockForRemoval(postId, replyId);
+        if (reply.getStatus() == ReplyStatus.PUBLISHED) {
+            remove(reply, ReplyStatus.HIDDEN);
+        }
+    }
+
+    private Reply lockForRemoval(long postId, long replyId) {
+        if (postMapper.lock(postId) == null) {
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
+        }
+        Reply reply = replyMapper.lock(replyId);
+        if (reply == null || reply.getPostId() != postId) {
+            throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
+        }
+        return reply;
+    }
+
+    private void remove(Reply reply, ReplyStatus next) {
+        if (replyMapper.remove(reply.getId(), next) != 1) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
+        }
+        if (!hasPublishedRoot(reply)) {
+            return;
+        }
+
+        long visibleCount = 1;
+        if (reply.getRootReplyId() == null) {
+            visibleCount += replyMapper.countPublishedChildren(reply.getPostId(), reply.getId());
+        }
+        if (postMapper.removeVisibleReplies(reply.getPostId(), reply.getId(), visibleCount) != 1) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
+        }
+    }
+
+    private boolean hasPublishedRoot(Reply reply) {
+        if (reply.getRootReplyId() == null) {
+            return true;
+        }
+        Reply root = replyMapper.lock(reply.getRootReplyId());
+        return root != null && root.getStatus() == ReplyStatus.PUBLISHED;
     }
 
     private void notifyReplyCreated(Post post, Reply reply, Reply parentReply) {

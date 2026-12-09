@@ -23,6 +23,9 @@ public interface PostService {
     PagedResult<PostView> listPosts(
             String keyword, String tag, PostStatus status, int page, int size);
 
+    PagedResult<PostView> listByAuthor(long authorId, boolean publicOnly,
+                                        String keyword, String tag, PostStatus status, int page, int size);
+
     PagedResult<MyReplyPostView> listPostsRepliedByUser(
             Long userId, String keyword, String tag, PostStatus status, int page, int size);
 
@@ -38,7 +41,11 @@ public interface PostService {
 
     PagedResult<ReplyView> listReplies(long postId, Long viewer, int page, int size, boolean archive);
 
+    PagedResult<ReplyView> listChildren(long postId, long rootId, Long viewer, int page, int size);
+
     PostView updatePost(Long userId, Long postId, UpdatePostRequest request);
+
+    PostView updatePost(Long userId, Long postId, UpdatePostRequest request, List<MultipartFile> files);
 
     PostView closePost(Long userId, Long postId);
 

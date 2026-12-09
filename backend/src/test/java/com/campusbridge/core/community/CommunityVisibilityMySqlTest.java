@@ -5,7 +5,10 @@ import com.campusbridge.core.account.security.JwtTokenIssuer;
 import com.campusbridge.core.integration.AuthenticatedSessionFixture;
 import com.campusbridge.core.integration.TestCaller;
 import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
+import com.campusbridge.core.common.enums.NotificationType;
 import com.campusbridge.core.common.event.ContentReviewRequested;
+import com.campusbridge.core.common.event.NotificationRequested;
 import com.campusbridge.core.common.spi.ReportTarget;
 import com.campusbridge.core.community.dto.request.CreatePostRequest;
 import com.campusbridge.core.community.dto.request.CreateReplyRequest;
@@ -30,7 +33,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -40,7 +45,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -120,10 +127,10 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
         long firstTicket = pendingTicket(pending.id());
         assertThat(tickets.get(firstTicket).getTextSnapshot()).containsEntry("tags", List.of("签到"));
         assertThat(tickets.decide(firstTicket, admin, false, "需要修改").getStatus()).isEqualTo(TicketStatus.REJECTED);
-        var updated = posts.updatePost(owner, pending.id(), new UpdatePostRequest("标题", "已按规则修改", List.of()));
+        var updated = posts.updatePost(owner, pending.id(), new UpdatePostRequest("标题", "已按规则修改", List.of(), null));
         assertThat(updated.status()).isEqualTo(PostStatus.PUBLISHED);
         assertThat(updated.tags()).isEmpty();
-        updated = posts.updatePost(owner, pending.id(), new UpdatePostRequest("标题", "代取证相关讨论", List.of("讨论")));
+        updated = posts.updatePost(owner, pending.id(), new UpdatePostRequest("标题", "代取证相关讨论", List.of("讨论"), null));
         assertThat(updated.status()).isEqualTo(PostStatus.PENDING_REVIEW);
         long nextTicket = pendingTicket(pending.id());
         assertThat(nextTicket).isNotEqualTo(firstTicket);
@@ -179,6 +186,103 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
 
+    @Test
+    void homepageAndOwnerPostListsApplyTheirOwnVisibilityAndFilters() throws Exception {
+        var published = posts.createPost(owner, new CreatePostRequest("课程资料", "活动信息", List.of("资料")));
+        var closed = posts.createPost(owner, new CreatePostRequest("图书交接", "活动信息", List.of("资料")));
+        posts.closePost(owner, closed.id());
+        var pending = posts.createPost(owner, new CreatePostRequest("课程提醒", "活动签到", List.of("资料")));
+        var deleted = posts.createPost(owner, new CreatePostRequest("课程公示", "活动信息", List.of("资料")));
+        posts.deletePost(owner, deleted.id());
+
+        mvc.perform(get("/api/v1/users/" + owner + "/posts").param("tag", "资料"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2));
+        mvc.perform(get("/api/v1/users/" + owner + "/posts").param("keyword", "课程"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value(published.id()))
+                .andExpect(jsonPath("$.data.total").value(1));
+        mvc.perform(get("/api/v1/users/999999999/posts")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/users/me/posts")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/users/me/posts").header("Authorization", bearer(owner, UserRole.USER)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
+        mvc.perform(get("/api/v1/users/me/posts").header("Authorization", bearer(owner, UserRole.USER))
+                        .param("status", "PENDING_REVIEW"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(pending.id()));
+    }
+
+    @Test
+    void threadedRepliesKeepDirectParentAndFoldWhenTheRootIsDeleted() throws Exception {
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES (?, '楼主'), (?, '同学')", owner, peer);
+        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of())).id();
+        long root = replies.createReply(peer, postId, new CreateReplyRequest(null, "一级回复")).id();
+        long first = replies.createReply(owner, postId, new CreateReplyRequest(root, "第一条")).id();
+        var second = replies.createReply(peer, postId, new CreateReplyRequest(first, "第二条"));
+        replies.createReply(owner, postId, new CreateReplyRequest(root, "第三条"));
+        replies.createReply(peer, postId, new CreateReplyRequest(root, "第四条"));
+        assertThat(second.rootReplyId()).isEqualTo(root);
+        assertThat(second.parentReplyId()).isEqualTo(first);
+        assertThat(second.parentAuthorName()).isEqualTo("楼主");
+
+        String path = "/api/v1/posts/" + postId + "/replies";
+        interactions.likeReply(owner, postId, second.id());
+        mvc.perform(get(path).header("Authorization", bearer(owner, UserRole.USER)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].childCount").value(4))
+                .andExpect(jsonPath("$.data.items[0].childPreview.length()").value(3))
+                .andExpect(jsonPath("$.data.items[0].childPreview[1].likedByCurrentUser").value(true));
+        mvc.perform(get(path + "/" + root + "/children").param("page", "2").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(4))
+                .andExpect(jsonPath("$.data.items[0].parentAuthorName").value("楼主"))
+                .andExpect(jsonPath("$.data.items[0].likedByCurrentUser").value(false));
+
+        assertThatThrownBy(() -> interactions.pinReply(owner, postId, first))
+                .isInstanceOf(BusinessException.class);
+        String ownerToken = bearer(owner, UserRole.USER);
+        String unpinPath = "/api/v1/posts/" + postId + "/pin";
+        mvc.perform(delete(unpinPath).header("Authorization", ownerToken)).andExpect(status().isNoContent());
+        mvc.perform(post(path + "/" + root + "/pin").header("Authorization", ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.pinnedReplyId").value(root));
+        mvc.perform(post(path + "/" + root + "/pin").header("Authorization", ownerToken))
+                .andExpect(status().isOk());
+        assertThat(events.stream(NotificationRequested.class)
+                .filter(event -> event.type() == NotificationType.REPLY_PINNED)).hasSize(1);
+        mvc.perform(delete(path + "/" + root).header("Authorization", ownerToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(path + "/" + root).header("Authorization", bearer(peer, UserRole.USER)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(path + "/" + root + "/children")).andExpect(status().isNotFound());
+        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        assertThat(posts.detail(postId, null, false).pinnedReplyId()).isNull();
+        assertThat(posts.detail(postId, null, false).post().replyCount()).isZero();
+        assertThatThrownBy(() -> interactions.likeReply(peer, postId, first)).isInstanceOfSatisfying(
+                BusinessException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.REPLY_NOT_FOUND));
+        assertThatThrownBy(() -> replies.createReply(owner, postId, new CreateReplyRequest(first, "不可回复")))
+                .isInstanceOf(BusinessException.class);
+
+        var adminReplies = posts.listReplies(postId, asCaller(admin, UserRole.ADMIN, false), 1, 10, true);
+        assertThat(adminReplies.total()).isEqualTo(5L);
+        assertThat(adminReplies.items().get(2).parentAuthorName()).isEqualTo("楼主");
+        replies.deleteReply(owner, postId, first);
+        assertThat(posts.detail(postId, null, false).post().replyCount()).isZero();
+    }
+
+    @Test
+    void multipartPostEditAcceptsDataWithoutNewFiles() throws Exception {
+        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of())).id();
+        byte[] data = """
+                {"title":"课程资料更新","content":"新的内容","tags":["资料"],"keepFileIds":[]}
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        mvc.perform(multipart(HttpMethod.PUT, "/api/v1/posts/" + postId)
+                        .file(new MockMultipartFile("data", "", "application/json", data))
+                        .header("Authorization", bearer(owner, UserRole.USER)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.title").value("课程资料更新"));
+    }
+
+    private String bearer(long userId, UserRole role) {
+        return "Bearer " + tokens.issueAccessToken(userId, role, false, SESSION);
+    }
+
     private long pendingTicket(long postId) {
         return jdbc.queryForObject("""
                 SELECT id FROM content_review_tickets
@@ -196,7 +300,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
         var page = posts.listReplies(postId, null, 2, 50, false);
         assertThat(page.items()).singleElement().satisfies(reply -> {
             assertThat(reply.content()).isEqualTo("回复 51");
-            interactions.acceptReply(owner, postId, reply.id());
+            interactions.pinReply(owner, postId, reply.id());
         });
 
         String path = "/api/v1/posts/" + postId;
@@ -212,7 +316,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
         mvc.perform(get(path))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.replies").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.acceptedReply.content").value("回复 51"));
+                .andExpect(jsonPath("$.data.pinnedReply.content").value("回复 51"));
         posts.deletePost(owner, postId);
         String archive = "/api/v1/admin/posts/" + postId;
         String adminToken = "Bearer " + tokens.issueAccessToken(admin, UserRole.ADMIN, false, SESSION);
@@ -223,7 +327,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
         mvc.perform(get(archive).header("Authorization", adminToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.post.status").value("DELETED"))
                 .andExpect(jsonPath("$.data.replies").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.acceptedReply.content").value("回复 51"));
+                .andExpect(jsonPath("$.data.pinnedReply.content").value("回复 51"));
         mvc.perform(get(archive + "/replies").header("Authorization", ownerToken)).andExpect(status().isForbidden());
         mvc.perform(get(archive + "/replies").param("page", "0").header("Authorization", adminToken))
                 .andExpect(status().isBadRequest());
@@ -235,19 +339,20 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     }
 
     @Test
-    void reportsCaptureContentAndHidingTheAcceptedReplyUpdatesPostCounters() {
+    void reportsCaptureContentAndHidingThePinnedReplyUpdatesPostCounters() {
         var post = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of("课程交流")));
         long postId = post.id();
         assertThatThrownBy(() -> replies.createReply(peer, postId, new CreateReplyRequest(null, "加我")))
                 .isInstanceOf(BusinessException.class);
         var reply = replies.createReply(peer, postId, new CreateReplyRequest(null, "图书馆有参考书"));
-        interactions.acceptReply(owner, postId, reply.id());
+        replies.createReply(owner, postId, new CreateReplyRequest(reply.id(), "感谢提醒"));
+        interactions.pinReply(owner, postId, reply.id());
         assertThat(replyReport.snapshot(reply.id(), owner).content()).containsEntry("content", "图书馆有参考书");
         replyReport.punish(reply.id(), admin, "违规");
-        assertThat(posts.detail(postId, owner, false).post().acceptedReplyId()).isNull();
+        assertThat(posts.detail(postId, owner, false).post().pinnedReplyId()).isNull();
         assertThat(posts.detail(postId, owner, false).post().replyCount()).isZero();
         long reportId = reports.submit(peer, new CreateReport(ReportTarget.POST, postId, "核对", "请核对原文")).id();
-        posts.updatePost(owner, postId, new UpdatePostRequest("求助", "更新内容", List.of("校园生活")));
+        posts.updatePost(owner, postId, new UpdatePostRequest("求助", "更新内容", List.of("校园生活"), null));
         assertThat(reports.get(reportId).getEvidenceSnapshot())
                 .containsEntry("title", "求助").containsEntry("tags", List.of("课程交流"));
         assertThat(postReport.snapshot(postId, peer).content()).containsEntry("tags", List.of("校园生活"));

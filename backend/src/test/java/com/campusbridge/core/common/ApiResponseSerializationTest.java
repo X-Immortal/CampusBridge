@@ -59,7 +59,7 @@ class ApiResponseSerializationTest {
 
     @Test
     void nestedPaginationRetainsTypedItemsDuringJsonRoundTrip() throws Exception {
-        var post = new PostView(7L, null, null, null, "校园活动", null, null,
+        var post = new PostView(7L, null, null, null, null, "校园活动", null, null,
                 null, null, null, null, null, null);
         ApiResponse<PagedResult<PostView>> response =
                 ApiResponse.success(new PagedResult<>(List.of(post), 1, 20, 1L));

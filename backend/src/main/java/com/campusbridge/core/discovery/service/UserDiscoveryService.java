@@ -6,6 +6,9 @@ import com.campusbridge.core.common.BusinessException;
 import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.discovery.dto.view.UserHomepageView;
+import com.campusbridge.core.community.dto.view.PostView;
+import com.campusbridge.core.community.enums.PostStatus;
+import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.review.service.ReviewService;
 import com.campusbridge.core.task.dto.view.PublicTaskSummary;
 import com.campusbridge.core.task.service.PublicTaskSummaryService;
@@ -22,6 +25,7 @@ public class UserDiscoveryService {
     private final AccountReadService accounts;
     private final ReviewService reviews;
     private final PublicTaskSummaryService tasks;
+    private final PostService posts;
 
     public UserHomepageView getUserHomepage(long userId) {
         var profile = profiles.getPublicProfile(userId);
@@ -32,9 +36,19 @@ public class UserDiscoveryService {
     }
 
     public PagedResult<PublicTaskSummary> publicTasks(long userId, int page, int size) {
+        requireUser(userId);
+        return tasks.list(userId, page, size);
+    }
+
+    public PagedResult<PostView> publicPosts(long userId,
+            String keyword, String tag, PostStatus status, int page, int size) {
+        requireUser(userId);
+        return posts.listByAuthor(userId, true, keyword, tag, status, page, size);
+    }
+
+    private void requireUser(long userId) {
         if (!accounts.exists(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
-        return tasks.list(userId, page, size);
     }
 }

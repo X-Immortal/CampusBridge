@@ -1,10 +1,8 @@
 package com.campusbridge.core.common;
 
-import com.campusbridge.core.community.dto.view.AcceptedReplyView;
+import com.campusbridge.core.community.dto.view.PinnedReplyView;
 import com.campusbridge.core.chat.dto.view.ConversationView;
 import com.campusbridge.core.community.dto.view.PostView;
-import com.campusbridge.core.community.entity.Post;
-import com.campusbridge.core.community.entity.Reply;
 import com.campusbridge.core.community.dto.view.ReplyView;
 import com.campusbridge.core.task.dto.view.TaskView;
 import com.campusbridge.core.discovery.dto.view.TaskListItemView;
@@ -75,17 +73,20 @@ class ViewSerializationTest {
                         "requesterReputation", "providerReputation", "status", "createdAt", "updatedAt");
         var task = TaskView.from(new Task());
         return Stream.of(
-                Arguments.of(new AcceptedReplyView(1L, 2L), List.of(
-                        "postId", "acceptedReplyId")),
+                Arguments.of(new PinnedReplyView(1L, 2L), List.of(
+                        "postId", "pinnedReplyId")),
                 Arguments.of(task, taskFields.stream()
                         .filter(field -> !field.endsWith("Reputation")).toList()),
                 Arguments.of(new TaskListItemView(task, null, null), taskFields),
-                Arguments.of(PostView.from(new Post(), List.of()), List.of(
-                        "id", "authorId", "authorName", "tags", "title", "content", "status", "replyCount",
-                        "likeCount", "markCount", "acceptedReplyId", "createdAt", "updatedAt")),
-                Arguments.of(ReplyView.from(new Reply()), List.of(
-                        "id", "postId", "authorId", "parentReplyId", "content", "status", "likeCount", "createdAt",
-                        "authorName")),
+                Arguments.of(new PostView(null, null, null, null, List.of(), null, null, null,
+                        null, null, null, null, null, null), List.of(
+                        "id", "authorId", "authorName", "authorAvatarUrl", "tags", "title", "content",
+                        "status", "replyCount", "likeCount", "markCount", "pinnedReplyId", "createdAt", "updatedAt")),
+                Arguments.of(new ReplyView(null, null, null, null, null, null, null, null, null,
+                        null, null, null, false), List.of(
+                        "id", "postId", "authorId", "rootReplyId", "parentReplyId", "content", "status", "likeCount",
+                        "createdAt", "authorName", "authorAvatarUrl", "parentAuthorName", "likedByCurrentUser",
+                        "childCount", "childPreview")),
                 Arguments.of(new ConversationView(null, null, null, null, null, null, null, null, null, null),
                         List.of("id", "peerUserId", "peerNickname", "lastMessageId", "lastReadMessageId",
                         "lastMessageAt", "lastMessagePreview", "unreadCount", "lastReadAt", "createdAt")));

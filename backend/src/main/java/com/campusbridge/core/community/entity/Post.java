@@ -26,7 +26,7 @@ public class Post {
     private Integer replyCount;
     private Integer likeCount;
     private Integer markCount;
-    private Long acceptedReplyId;
+    private Long pinnedReplyId;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
     @TableField(fill = FieldFill.INSERT_UPDATE)

@@ -38,7 +38,7 @@ class HomeControllerTest {
 
     @Test
     void recommendationsExposeOnlyPublicTaskAndPostFields() {
-        var post = new PostView(1L, 2L, "同学甲", null, "热门帖子", null, null,
+        var post = new PostView(1L, 2L, "同学甲", null, null, "热门帖子", null, null,
                 null, null, null, null, null, null);
         var task = new Task();
         task.setId(3L);

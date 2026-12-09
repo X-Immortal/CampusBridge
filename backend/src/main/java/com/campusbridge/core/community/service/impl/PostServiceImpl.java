@@ -17,6 +17,8 @@ import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.community.entity.PostInteraction;
 import com.campusbridge.core.community.enums.PostInteractionType;
 import com.campusbridge.core.community.enums.PostStatus;
+import com.campusbridge.core.community.enums.ReplyStatus;
+import com.campusbridge.core.file.event.PostImagesRemoved;
 import com.campusbridge.core.community.mapper.PostInteractionMapper;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.PostTagMapper;
@@ -42,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -112,14 +115,10 @@ public class PostServiceImpl implements PostService {
                     "Failed to create post");
         }
         insertTags(post.getId(), tags);
-        for (int i = 0; i < files.size(); i++) {
-            Long fileId = fileService.save(userId, FilePurpose.POST, files.get(i)).getId();
-            if (postFileMapper.insert(post.getId(), fileId, i) != 1) {
-                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to save post image reference");
-            }
-        }
-        requestReview(post, tags, check);
-        return PostView.from(post, tags);
+        var fileIds = saveImages(userId, List.of(), files);
+        insertImages(post.getId(), fileIds);
+        requestReview(post, tags, check, fileIds);
+        return postMapper.selectDetailById(post.getId());
     }
 
     @Override
@@ -127,6 +126,15 @@ public class PostServiceImpl implements PostService {
             String keyword, String tag, PostStatus status, int page, int size) {
         Page<PostView> result = postMapper.selectWithFilters(
                 new Page<>(page, size), normalizeTagFilter(tag), status, keyword);
+        return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PagedResult<PostView> listByAuthor(long authorId, boolean publicOnly,
+            String keyword, String tag, PostStatus status, int page, int size) {
+        var result = postMapper.selectByAuthor(Page.of(page, size), authorId, publicOnly,
+                normalizeTagFilter(tag), status, keyword);
         return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
     }
 
@@ -171,7 +179,35 @@ public class PostServiceImpl implements PostService {
     @Transactional(readOnly = true)
     public PagedResult<ReplyView> listReplies(long postId, Long currentUserId, int page, int size, boolean archive) {
         requireReadablePost(postId, currentUserId, archive);
-        var result = replyMapper.selectByPostId(Page.of(page, size), postId);
+        if (archive) {
+            var result = replyMapper.selectArchive(Page.of(page, size), postId, currentUserId);
+            return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
+        }
+
+        var result = replyMapper.selectRoots(Page.of(page, size), postId, currentUserId);
+        if (result.getRecords().isEmpty()) {
+            return new PagedResult<>(List.of(), page, size, result.getTotal());
+        }
+        var rootIds = result.getRecords().stream().map(ReplyView::id).toList();
+        var previews = replyMapper.selectChildPreviews(postId, rootIds, currentUserId).stream()
+                .collect(Collectors.groupingBy(ReplyView::rootReplyId));
+        var counts = replyMapper.selectChildCounts(postId, rootIds).stream()
+                .collect(Collectors.toMap(ReplyMapper.ChildCount::rootReplyId, ReplyMapper.ChildCount::childCount));
+        var roots = result.getRecords().stream().map(root -> root.withChildren(
+                counts.getOrDefault(root.id(), 0L), previews.getOrDefault(root.id(), List.of()))).toList();
+        return new PagedResult<>(roots, page, size, result.getTotal());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PagedResult<ReplyView> listChildren(long postId, long rootId, Long viewer, int page, int size) {
+        requireReadablePost(postId, viewer, false);
+        var root = replyMapper.selectById(rootId);
+        if (root == null || root.getPostId() != postId
+                || root.getRootReplyId() != null || root.getStatus() != ReplyStatus.PUBLISHED) {
+            throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
+        }
+        var result = replyMapper.selectChildren(Page.of(page, size), postId, rootId, viewer);
         return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
     }
 
@@ -187,8 +223,8 @@ public class PostServiceImpl implements PostService {
     @Transactional(readOnly = true)
     public PostDetailView detail(long postId, Long currentUserId, boolean archive) {
         var post = requireReadablePost(postId, currentUserId, archive);
-        var accepted = post.acceptedReplyId() == null
-                ? null : replyMapper.selectPublishedReply(postId, post.acceptedReplyId());
+        var pinned = post.pinnedReplyId() == null
+                ? null : replyMapper.selectReply(postId, post.pinnedReplyId(), currentUserId);
         boolean likedByCurrentUser = false;
         boolean markedByCurrentUser = false;
         if (currentUserId != null) {
@@ -203,11 +239,16 @@ public class PostServiceImpl implements PostService {
         var metadata = fileService.metadataByIds(fileIds);
         var images = fileIds.stream().map(id -> FileView.from(metadata.get(id), imageUrl(postId, id))).toList();
         return new PostDetailView(post, likedByCurrentUser, markedByCurrentUser,
-                post.acceptedReplyId(), accepted, images);
+                post.pinnedReplyId(), pinned, images);
     }
 
     @Override
     public PostView updatePost(Long userId, Long postId, UpdatePostRequest request) {
+        return updatePost(userId, postId, request, null);
+    }
+
+    @Override
+    public PostView updatePost(Long userId, Long postId, UpdatePostRequest request, List<MultipartFile> files) {
         Post post = ownPost(userId, postId);
         PostStatus expectedStatus = post.getStatus();
         if (!expectedStatus.isEditableByAuthor()) {
@@ -230,7 +271,13 @@ public class PostServiceImpl implements PostService {
         }
         postTags.deleteByPostId(postId);
         insertTags(postId, tags);
-        requestReview(post, tags, check);
+        if (request.keepFileIds() != null || files != null) {
+            replaceImages(userId, postId, request.keepFileIds() == null ? List.of() : request.keepFileIds(),
+                    files == null ? List.of() : files);
+        }
+        if (check.verdict() == ContentChecker.Verdict.REVIEW) {
+            requestReview(post, tags, check, postFileMapper.selectFileIds(postId));
+        }
         return postMapper.selectDetailById(postId);
     }
 
@@ -343,11 +390,46 @@ public class PostServiceImpl implements PostService {
         return result;
     }
 
-    private void requestReview(Post post, List<String> tags, ContentChecker.Result check) {
+    private void replaceImages(long userId, long postId, List<Long> keep, List<MultipartFile> files) {
+        List<Long> previous = postFileMapper.selectFileIds(postId);
+        if (new HashSet<>(keep).size() != keep.size() || !previous.containsAll(keep)) {
+            throw new FieldValidationException("keepFileIds", "只能保留本帖已有且不重复的图片");
+        }
+        if (keep.size() + files.size() > MAX_ATTACHMENT_COUNT) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "最多提交 9 张图片");
+        }
+        var next = saveImages(userId, keep, files);
+        if (!next.equals(previous)) {
+            postFileMapper.deleteByPostId(postId);
+            insertImages(postId, next);
+            var removed = previous.stream().filter(id -> !keep.contains(id)).toList();
+            if (!removed.isEmpty()) {
+                events.publishEvent(new PostImagesRemoved(removed));
+            }
+        }
+    }
+
+    private List<Long> saveImages(long userId, List<Long> keep, List<MultipartFile> files) {
+        List<Long> ids = new ArrayList<>(keep);
+        for (var upload : files) {
+            ids.add(fileService.save(userId, FilePurpose.POST, upload).getId());
+        }
+        return ids;
+    }
+
+    private void insertImages(long postId, List<Long> ids) {
+        for (int i = 0; i < ids.size(); i++) {
+            if (postFileMapper.insert(postId, ids.get(i), i) != 1) {
+                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to save post image reference");
+            }
+        }
+    }
+
+    private void requestReview(Post post, List<String> tags, ContentChecker.Result check, List<Long> fileIds) {
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
             events.publishEvent(new ContentReviewRequested(ContentTarget.POST, post.getId(), post.getAuthorId(),
                     Map.of("title", post.getTitle(), "content", post.getContent(), "tags", tags),
-                    postFileMapper.selectFileIds(post.getId()), check.reason()));
+                    fileIds, check.reason()));
         }
     }
 }

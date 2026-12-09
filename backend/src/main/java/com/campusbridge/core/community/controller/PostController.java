@@ -111,7 +111,7 @@ public class PostController {
         return ApiResponse.success(postService.detail(postId, currentUserId, false));
     }
 
-    @PutMapping("/{postId}")
+    @PutMapping(value = "/{postId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "编辑帖子标题、正文与话题标签")
     public ApiResponse<PostView> updatePost(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
@@ -119,6 +119,16 @@ public class PostController {
             @Valid @RequestBody UpdatePostRequest request) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(postService.updatePost(currentUserId, postId, request));
+    }
+
+    @PutMapping(value = "/{postId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "编辑图文帖子")
+    public ApiResponse<PostView> updatePostWithImages(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive Long postId,
+            @Valid @RequestPart("data") UpdatePostRequest request,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        return ApiResponse.success(postService.updatePost(principal.getUserId(), postId, request, files));
     }
 
     @PostMapping("/{postId}/close")
@@ -167,6 +177,26 @@ public class PostController {
             @Valid @ModelAttribute PageQuery query) {
         Long viewer = principal == null ? null : principal.getUserId();
         return ApiResponse.success(postService.listReplies(postId, viewer, query.getPage(), query.getSize(), false));
+    }
+
+    @GetMapping("/{postId}/replies/{rootReplyId}/children")
+    @Operation(summary = "分页读取楼中楼回复")
+    public ApiResponse<PagedResult<ReplyView>> listChildren(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive Long postId, @PathVariable @Positive Long rootReplyId,
+            @Valid @ModelAttribute PageQuery query) {
+        Long viewer = principal == null ? null : principal.getUserId();
+        return ApiResponse.success(postService.listChildren(postId, rootReplyId, viewer,
+                query.getPage(), query.getSize()));
+    }
+
+    @DeleteMapping("/{postId}/replies/{replyId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "删除本人回复")
+    public void deleteReply(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive Long postId, @PathVariable @Positive Long replyId) {
+        replyService.deleteReply(principal.getUserId(), postId, replyId);
     }
 
     @PostMapping("/{postId}/replies")

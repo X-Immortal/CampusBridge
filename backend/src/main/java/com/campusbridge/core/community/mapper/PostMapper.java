@@ -26,17 +26,20 @@ public interface PostMapper extends BaseMapper<Post> {
     int transition(long id, PostStatus expected, PostStatus next);
 
     @Update("""
-            UPDATE posts SET reply_count=GREATEST(0,reply_count-1),
-              accepted_reply_id=CASE WHEN accepted_reply_id=#{replyId} THEN NULL ELSE accepted_reply_id END
-            WHERE id=#{id}
+            UPDATE posts SET reply_count=reply_count-#{visibleCount},
+              pinned_reply_id=CASE WHEN pinned_reply_id=#{replyId} THEN NULL ELSE pinned_reply_id END
+            WHERE id=#{id} AND reply_count >= #{visibleCount}
             """)
-    int hideReply(long id, long replyId);
+    int removeVisibleReplies(long id, long replyId, long visibleCount);
 
     Page<PostView> selectWithFilters(
             Page<PostView> page,
             @Param("tag") String tag,
             @Param("status") PostStatus status,
             @Param("keyword") String keyword);
+
+    Page<PostView> selectByAuthor(Page<PostView> page, long userId, boolean publicOnly,
+                                  String tag, PostStatus status, String keyword);
 
     Page<PostView> selectRepliedByUser(
             Page<PostView> page,
@@ -66,9 +69,9 @@ public interface PostMapper extends BaseMapper<Post> {
     int adjustInteractionCount(@Param("id") Long id, @Param("type") PostInteractionType type,
             @Param("delta") int delta);
 
-    default int updateAcceptedReply(Long id, Long replyId) {
+    default int updatePinnedReply(Long id, Long replyId) {
         return update(null, Wrappers.<Post>lambdaUpdate()
-                .set(Post::getAcceptedReplyId, replyId)
+                .set(Post::getPinnedReplyId, replyId)
                 .eq(Post::getId, id)
                 .in(Post::getStatus, PostStatus.PUBLISHED, PostStatus.CLOSED));
     }

@@ -12,7 +12,7 @@ import com.campusbridge.core.common.event.NotificationRequested;
 import com.campusbridge.core.common.spi.RelatedType;
 import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.core.community.dto.request.CreatePostInteractionRequest;
-import com.campusbridge.core.community.dto.view.AcceptedReplyView;
+import com.campusbridge.core.community.dto.view.PinnedReplyView;
 import com.campusbridge.core.community.dto.view.PostInteractionView;
 import com.campusbridge.core.community.entity.Post;
 import com.campusbridge.core.community.entity.PostInteraction;
@@ -45,74 +45,113 @@ public class InteractionServiceImpl implements InteractionService {
 
         Post post = requirePostExists(postId);
 
-        PostInteraction existing = interactionMapper.selectByUserTargetType(
-                userId, InteractionTargetType.POST, postId, type);
-        if (existing != null) {
-            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT,
-                    "Already interacted with this post");
+        var interaction = insertInteraction(userId, InteractionTargetType.POST, postId, type);
+        updatePostCount(post, type, 1);
+        return interaction;
+    }
+
+    @Override
+    public void cancelInteraction(Long userId, Long postId, PostInteractionType type) {
+        Post post = requirePostExists(postId);
+        deleteInteraction(userId, InteractionTargetType.POST, postId, type);
+        updatePostCount(post, type, -1);
+    }
+
+    @Override
+    public PinnedReplyView pinReply(Long userId, Long postId, Long replyId) {
+        Post post = requireOwnPost(userId, postId);
+        Reply reply = requirePublishedReply(postId, replyId);
+        if (reply.getRootReplyId() != null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "仅可置顶一级回复");
         }
 
+        if (!replyId.equals(post.getPinnedReplyId())) {
+            writePin(postId, replyId);
+            if (!userId.equals(reply.getAuthorId())) {
+                events.publishEvent(new NotificationRequested(reply.getAuthorId(), NotificationType.REPLY_PINNED,
+                        "回复已被置顶", post.getTitle(), RelatedType.POST, postId));
+            }
+        }
+        return new PinnedReplyView(postId, replyId);
+    }
+
+    @Override
+    public void unpinReply(Long userId, Long postId) {
+        Post post = requireOwnPost(userId, postId);
+        if (post.getPinnedReplyId() != null) {
+            writePin(postId, null);
+        }
+    }
+
+    @Override
+    public PostInteractionView likeReply(Long userId, Long postId, Long replyId) {
+        requirePostExists(postId);
+        requirePublishedReply(postId, replyId);
+        var interaction = insertInteraction(userId, InteractionTargetType.REPLY, replyId, PostInteractionType.LIKE);
+        updateReplyLikeCount(replyId, 1);
+        return interaction;
+    }
+
+    @Override
+    public void unlikeReply(Long userId, Long postId, Long replyId) {
+        requirePostExists(postId);
+        requirePublishedReply(postId, replyId);
+        deleteInteraction(userId, InteractionTargetType.REPLY, replyId, PostInteractionType.LIKE);
+        updateReplyLikeCount(replyId, -1);
+    }
+
+    private PostInteractionView insertInteraction(long userId, InteractionTargetType targetType, long targetId,
+                                                  PostInteractionType type) {
         PostInteraction interaction = new PostInteraction();
         interaction.setUserId(userId);
-        interaction.setTargetType(InteractionTargetType.POST);
-        interaction.setTargetId(postId);
+        interaction.setTargetType(targetType);
+        interaction.setTargetId(targetId);
         interaction.setType(type);
-
         try {
             if (interactionMapper.insert(interaction) != 1) {
                 throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to create interaction");
             }
         } catch (DuplicateKeyException ex) {
-            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "Already interacted with this post");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "已经执行过该操作");
         }
-
-        updatePostCount(post, type, 1);
         return PostInteractionView.from(interaction);
     }
 
-    @Override
-    public void cancelInteraction(Long userId, Long postId, PostInteractionType type) {
-        requirePostExists(postId);
-
-        int deleted = interactionMapper.deleteByUserTargetType(
-                userId, InteractionTargetType.POST, postId, type);
-        if (deleted == 0) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST,
-                    "Interaction not found");
-        }
-
-        Post post = postMapper.selectById(postId);
-        if (post != null) {
-            updatePostCount(post, type, -1);
+    private void deleteInteraction(long userId, InteractionTargetType targetType, long targetId,
+                                   PostInteractionType type) {
+        if (interactionMapper.deleteByUserTargetType(userId, targetType, targetId, type) != 1) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "互动记录不存在");
         }
     }
 
-    @Override
-    public AcceptedReplyView acceptReply(Long userId, Long postId, Long replyId) {
+    private void updateReplyLikeCount(long replyId, int delta) {
+        if (replyMapper.adjustLikeCount(replyId, delta) != 1) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
+        }
+    }
+
+    private Reply requirePublishedReply(Long postId, long replyId) {
+        Reply reply = replyMapper.lock(replyId);
+        if (reply == null || !postId.equals(reply.getPostId()) || reply.getStatus() != ReplyStatus.PUBLISHED
+                || (reply.getRootReplyId() != null
+                    && replyMapper.lock(reply.getRootReplyId()).getStatus() != ReplyStatus.PUBLISHED)) {
+            throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
+        }
+        return reply;
+    }
+
+    private Post requireOwnPost(Long userId, Long postId) {
         Post post = requirePostExists(postId);
         if (!userId.equals(post.getAuthorId())) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
+        return post;
+    }
 
-        Reply reply = replyMapper.selectById(replyId);
-        if (reply == null || reply.getStatus() != ReplyStatus.PUBLISHED) {
-            throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
+    private void writePin(Long postId, Long replyId) {
+        if (postMapper.updatePinnedReply(postId, replyId) != 1) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
-        if (!reply.getPostId().equals(postId)) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST,
-                    "Reply does not belong to this post");
-        }
-
-        if (postMapper.updateAcceptedReply(postId, replyId) != 1) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR,
-                    "Failed to accept reply");
-        }
-
-        if (!userId.equals(reply.getAuthorId()) && !replyId.equals(post.getAcceptedReplyId())) {
-            events.publishEvent(new NotificationRequested(reply.getAuthorId(), NotificationType.REPLY_ACCEPTED,
-                    "回复已被采纳", post.getTitle(), RelatedType.POST, postId));
-        }
-        return new AcceptedReplyView(postId, replyId);
     }
 
     private Post requirePostExists(Long postId) {

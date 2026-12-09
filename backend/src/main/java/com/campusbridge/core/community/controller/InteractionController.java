@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.community.dto.request.CreatePostInteractionRequest;
-import com.campusbridge.core.community.dto.view.AcceptedReplyView;
+import com.campusbridge.core.community.dto.view.PinnedReplyView;
 import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.community.dto.view.PostInteractionView;
 import com.campusbridge.core.community.enums.PostInteractionType;
@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -58,14 +57,43 @@ public class InteractionController {
         interactionService.cancelInteraction(currentUserId, postId, type);
     }
 
-    @PostMapping("/{postId}/replies/{replyId}/accept")
-    @Operation(summary = "采纳帖子回复")
-    public ApiResponse<AcceptedReplyView> acceptReply(
+    @PostMapping("/{postId}/replies/{replyId}/pin")
+    @Operation(summary = "置顶帖子回复")
+    public ApiResponse<PinnedReplyView> pinReply(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
             @PathVariable @Positive Long replyId) {
         Long currentUserId = principal.getUserId();
-        return ApiResponse.success(interactionService.acceptReply(currentUserId, postId, replyId));
+        return ApiResponse.success(interactionService.pinReply(currentUserId, postId, replyId));
+    }
+
+    @DeleteMapping("/{postId}/pin")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "取消回复置顶")
+    public void unpinReply(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive Long postId) {
+        interactionService.unpinReply(principal.getUserId(), postId);
+    }
+
+    @PostMapping("/{postId}/replies/{replyId}/like")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "点赞回复")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    public ApiResponse<PostInteractionView> likeReply(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive Long postId, @PathVariable @Positive Long replyId) {
+        return ApiResponse.success(interactionService.likeReply(principal.getUserId(), postId, replyId));
+    }
+
+    @DeleteMapping("/{postId}/replies/{replyId}/like")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "取消回复点赞")
+    public void unlikeReply(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable @Positive Long postId, @PathVariable @Positive Long replyId) {
+        interactionService.unlikeReply(principal.getUserId(), postId, replyId);
     }
 
     @GetMapping("/marked")

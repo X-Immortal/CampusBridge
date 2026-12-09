@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.core.community.dto.view.ReplyView;
 import com.campusbridge.core.community.entity.Reply;
+import com.campusbridge.core.community.enums.ReplyStatus;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
@@ -13,12 +15,33 @@ import java.util.List;
 @Mapper
 public interface ReplyMapper extends BaseMapper<Reply> {
 
-    @Update("UPDATE replies SET status='HIDDEN' WHERE id=#{id} AND status='PUBLISHED'")
-    int hide(long id);
+    @Select("SELECT * FROM replies WHERE id=#{id} FOR UPDATE")
+    Reply lock(long id);
 
-    Page<ReplyView> selectByPostId(Page<ReplyView> page, @Param("postId") Long postId);
+    @Update("UPDATE replies SET status=#{next} WHERE id=#{id} AND status='PUBLISHED'")
+    int remove(long id, ReplyStatus next);
 
-    ReplyView selectPublishedReply(@Param("postId") long postId, @Param("replyId") long replyId);
+    @Select("SELECT COUNT(*) FROM replies WHERE post_id=#{postId} AND root_reply_id=#{rootId} "
+            + "AND status='PUBLISHED' FOR UPDATE")
+    long countPublishedChildren(long postId, long rootId);
+
+    @Update("UPDATE replies SET like_count=like_count+#{delta} WHERE id=#{id} AND like_count+#{delta} >= 0")
+    int adjustLikeCount(long id, int delta);
+
+    Page<ReplyView> selectRoots(Page<ReplyView> page, long postId, Long viewer);
+
+    Page<ReplyView> selectArchive(Page<ReplyView> page, long postId, Long viewer);
+
+    Page<ReplyView> selectChildren(Page<ReplyView> page, long postId, long rootId, Long viewer);
+
+    List<ReplyView> selectChildPreviews(long postId, List<Long> rootIds, Long viewer);
+
+    List<ChildCount> selectChildCounts(long postId, List<Long> rootIds);
+
+    ReplyView selectReply(long postId, long replyId, Long viewer);
+
+    record ChildCount(long rootReplyId, long childCount) {
+    }
 
     List<ReplyView> selectByAuthorAndPostIds(
             @Param("authorId") Long authorId,

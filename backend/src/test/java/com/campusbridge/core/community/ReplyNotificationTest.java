@@ -37,7 +37,10 @@ class ReplyNotificationTest {
         post.setStatus(PostStatus.PUBLISHED);
         when(posts.lock(7L)).thenReturn(post);
         when(posts.incrementReplyCount(7L)).thenReturn(1);
-        when(replies.insert(any(Reply.class))).thenReturn(1);
+        when(replies.insert(any(Reply.class))).thenAnswer(invocation -> {
+            invocation.<Reply>getArgument(0).setId(20L);
+            return 1;
+        });
     }
 
     @Test
@@ -54,7 +57,7 @@ class ReplyNotificationTest {
         parent.setPostId(7L);
         parent.setAuthorId(40L);
         parent.setStatus(ReplyStatus.PUBLISHED);
-        when(replies.selectById(19L)).thenReturn(parent);
+        when(replies.lock(19L)).thenReturn(parent);
         service.createReply(30L, 7L, request(19L));
         verify(notifications).publishEvent(new NotificationRequested(40, NotificationType.POST_REPLY, "你的回复收到新回复",
                 "帖子“Campus post”：A new reply", RelatedType.POST, 7L));

@@ -71,7 +71,7 @@ class PostIntegrityTest {
     @Test
     void editingCannotBypassPublishModeration() {
         when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
-        UpdatePostRequest request = new UpdatePostRequest("Updated title", "Details", List.of("代考"));
+        UpdatePostRequest request = new UpdatePostRequest("Updated title", "Details", List.of("代考"), null);
         assertThatThrownBy(() -> service.updatePost(1L, 10L, request)).isInstanceOf(BusinessException.class);
         verify(posts, never()).updateContent(any(), any());
     }
@@ -104,21 +104,21 @@ class PostIntegrityTest {
 
     @Test
     void anonymousOrOtherUserCannotReadHiddenPost() {
-        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN), List.of()));
+        when(posts.selectDetailById(10L)).thenReturn(view(PostStatus.HIDDEN));
         assertThatThrownBy(() -> service.detail(10L, null, false)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.detail(10L, 2L, false)).isInstanceOf(BusinessException.class);
     }
 
     @Test
     void ownerCanReadHiddenPost() {
-        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.HIDDEN), List.of()));
+        when(posts.selectDetailById(10L)).thenReturn(view(PostStatus.HIDDEN));
         assertThat(service.detail(10L, 1L, false).post().id()).isEqualTo(10L);
-        verify(replies, never()).selectByPostId(any(), anyLong());
+        verify(replies, never()).selectRoots(any(), anyLong(), any());
     }
 
     @Test
     void deletedPostIsNotReadableEvenByAuthor() {
-        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.DELETED), List.of()));
+        when(posts.selectDetailById(10L)).thenReturn(view(PostStatus.DELETED));
         assertThatThrownBy(() -> service.detail(10L, 1L, false)).isInstanceOf(BusinessException.class);
     }
 
@@ -146,7 +146,7 @@ class PostIntegrityTest {
         var second = new StoredFile();
         second.setId(3L);
         var fileIds = List.of(4L, 3L);
-        when(posts.selectDetailById(10L)).thenReturn(PostView.from(post(PostStatus.PUBLISHED), List.of()));
+        when(posts.selectDetailById(10L)).thenReturn(view(PostStatus.PUBLISHED));
         when(postFiles.selectFileIds(10L)).thenReturn(fileIds);
         when(files.metadataByIds(fileIds)).thenReturn(Map.of(3L, second, 4L, first));
 
@@ -169,7 +169,10 @@ class PostIntegrityTest {
     @Test
     void replyUsesAtomicCountAndRejectsClosedPosts() {
         when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED), post(PostStatus.CLOSED));
-        when(replies.insert(any(Reply.class))).thenReturn(1);
+        when(replies.insert(any(Reply.class))).thenAnswer(invocation -> {
+            invocation.<Reply>getArgument(0).setId(20L);
+            return 1;
+        });
         when(posts.incrementReplyCount(10L)).thenReturn(1);
         var request = new CreateReplyRequest(null, "Reply");
         replyService.createReply(2L, 10L, request);
@@ -179,22 +182,27 @@ class PostIntegrityTest {
     }
 
     @Test
-    void acceptingReplyDoesNotInsertUnsupportedInteractionType() {
+    void pinningReplyDoesNotCreateAReaction() {
         when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
         Reply reply = new Reply();
         reply.setId(20L);
         reply.setPostId(10L);
         reply.setStatus(ReplyStatus.PUBLISHED);
         reply.setAuthorId(2L);
-        when(replies.selectById(20L)).thenReturn(reply);
-        when(posts.updateAcceptedReply(10L, 20L)).thenReturn(1);
+        when(replies.lock(20L)).thenReturn(reply);
+        when(posts.updatePinnedReply(10L, 20L)).thenReturn(1);
 
-        var result = interactionService.acceptReply(1L, 10L, 20L);
+        var result = interactionService.pinReply(1L, 10L, 20L);
         assertThat(result.postId()).isEqualTo(10L);
-        assertThat(result.acceptedReplyId()).isEqualTo(20L);
+        assertThat(result.pinnedReplyId()).isEqualTo(20L);
 
-        verify(posts).updateAcceptedReply(10L, 20L);
+        verify(posts).updatePinnedReply(10L, 20L);
         verify(interactions, never()).insert(any(PostInteraction.class));
+    }
+
+    private PostView view(PostStatus status) {
+        return new PostView(10L, 1L, null, null, List.of(), "Question", "Details", status,
+                0, 0, 0, null, null, null);
     }
 
     private Post post(PostStatus status) {

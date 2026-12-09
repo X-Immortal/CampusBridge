@@ -4,6 +4,6 @@ import com.campusbridge.core.file.dto.view.FileView;
 import java.util.List;
 
 public record PostDetailView(PostView post, Boolean likedByCurrentUser,
-                             Boolean markedByCurrentUser, Long acceptedReplyId, ReplyView acceptedReply,
+                             Boolean markedByCurrentUser, Long pinnedReplyId, ReplyView pinnedReply,
                              List<FileView> images) {
 }

@@ -9,6 +9,7 @@ import com.campusbridge.core.community.entity.Reply;
 import com.campusbridge.core.community.enums.ReplyStatus;
 import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
+import com.campusbridge.core.community.service.ReplyService;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReplyReportHandler implements ReportTargetHandler {
     private final PostMapper posts;
     private final ReplyMapper replies;
+    private final ReplyService replyService;
 
     @Override
     public ReportTarget targetType() {
@@ -31,9 +33,11 @@ public class ReplyReportHandler implements ReportTargetHandler {
     public Evidence snapshot(long targetId, long reporterId) {
         Reply initial = requireReply(targetId);
         Post post = posts.lock(initial.getPostId());
-        Reply reply = requireReply(targetId);
+        Reply reply = replies.lock(targetId);
         if (post == null || !post.getStatus().isPubliclyVisible()
-                || reply.getStatus() != ReplyStatus.PUBLISHED) {
+                || reply == null || reply.getStatus() != ReplyStatus.PUBLISHED
+                || (reply.getRootReplyId() != null
+                    && replies.lock(reply.getRootReplyId()).getStatus() != ReplyStatus.PUBLISHED)) {
             throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
         }
         return new Evidence(reply.getAuthorId(), Map.of("content", reply.getContent(), "postId", post.getId(),
@@ -43,10 +47,7 @@ public class ReplyReportHandler implements ReportTargetHandler {
     @Override
     public void punish(long targetId, long adminId, String reason) {
         Reply reply = requireReply(targetId);
-        posts.lock(reply.getPostId());
-        if (replies.hide(targetId) == 1 && posts.hideReply(reply.getPostId(), targetId) != 1) {
-            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
-        }
+        replyService.hideReply(reply.getPostId(), targetId);
     }
 
     private Reply requireReply(long id) {

@@ -25,6 +25,8 @@ import com.campusbridge.core.community.mapper.PostMapper;
 import com.campusbridge.core.community.mapper.ReplyMapper;
 import com.campusbridge.core.account.mapper.UserMapper;
 import com.campusbridge.core.account.mapper.UserProfileMapper;
+import com.campusbridge.core.common.BusinessException;
+import com.campusbridge.core.common.ErrorCode;
 import com.campusbridge.core.common.contentcheck.ContentChecker;
 import com.campusbridge.core.account.security.IdentityCipher;
 import com.campusbridge.core.account.dto.view.VerificationDetail;
@@ -58,6 +60,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -285,6 +288,47 @@ class ContentPersistenceIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM replies WHERE post_id=10", Integer.class)).isEqualTo(20);
     }
 
+    @Test
+    void concurrentReplyLikesFromOneUserCreateOneInteractionAndIncrementOnce() throws Exception {
+        jdbc.update("INSERT INTO replies(id,post_id,author_id,content) VALUES(20,10,2,'Reply')");
+        SqlSessionTemplate template = new SqlSessionTemplate(sessions);
+        var service = new InteractionServiceImpl(template.getMapper(PostInteractionMapper.class),
+                template.getMapper(PostMapper.class), template.getMapper(ReplyMapper.class),
+                mock(ApplicationEventPublisher.class));
+        var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> first = pool.submit(() -> raceReplyLike(start, transaction, service));
+            Future<Boolean> second = pool.submit(() -> raceReplyLike(start, transaction, service));
+            start.countDown();
+            assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true, false);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT like_count FROM replies WHERE id=20", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM post_interactions WHERE target_type='REPLY'",
+                Integer.class)).isEqualTo(1);
+        transaction.executeWithoutResult(status -> service.unlikeReply(1L, 10L, 20L));
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> service.unlikeReply(1L, 10L, 20L)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST));
+        assertThat(jdbc.queryForObject("SELECT like_count FROM replies WHERE id=20", Integer.class)).isZero();
+    }
+
+    private boolean raceReplyLike(CountDownLatch start, TransactionTemplate transaction,
+                                  InteractionServiceImpl service) throws InterruptedException {
+        assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
+        try {
+            transaction.execute(status -> service.likeReply(1L, 10L, 20L));
+            return true;
+        } catch (BusinessException error) {
+            assertThat(error.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_CONFLICT);
+            return false;
+        }
+    }
+
     private void createReplies(
             CountDownLatch start, TransactionTemplate transaction, ReplyServiceImpl service, Long authorId) {
         try {
@@ -344,15 +388,15 @@ class ContentPersistenceIntegrationTest {
     }
 
     @Test
-    void replyAcceptanceAndPostDeletionRespectActualForeignKeysAndEnums() {
+    void replyPinningAndPostDeletionRespectActualForeignKeysAndEnums() {
         jdbc.update("INSERT INTO replies(id,post_id,author_id,content) VALUES(20,10,2,'Reply')");
         try (SqlSession session = sessions.openSession(true)) {
             PostMapper posts = session.getMapper(PostMapper.class);
             InteractionServiceImpl service = new InteractionServiceImpl(
                     session.getMapper(PostInteractionMapper.class), posts, session.getMapper(ReplyMapper.class),
                     mock(ApplicationEventPublisher.class));
-            service.acceptReply(1L, 10L, 20L);
-            assertThat(jdbc.queryForObject("SELECT accepted_reply_id FROM posts WHERE id=10", Long.class))
+            service.pinReply(1L, 10L, 20L);
+            assertThat(jdbc.queryForObject("SELECT pinned_reply_id FROM posts WHERE id=10", Long.class))
                     .isEqualTo(20);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM post_interactions", Integer.class)).isZero();
             assertThat(posts.markDeletedById(10L)).isEqualTo(1);
@@ -464,7 +508,7 @@ class ContentPersistenceIntegrationTest {
                 + "VALUES(20,10,2,'Reply','PUBLISHED')");
         try (SqlSession session = sessions.openSession(true)) {
             ReplyMapper replies = session.getMapper(ReplyMapper.class);
-            assertThat(replies.selectByPostId(new Page<>(1, 20, false), 10L).getRecords())
+            assertThat(replies.selectRoots(new Page<>(1, 20, false), 10L, null).getRecords())
                     .extracting(com.campusbridge.core.community.dto.view.ReplyView::authorName)
                     .containsExactly("Reader");
             assertThat(replies.selectById(20L).getAuthorId()).isEqualTo(2L);

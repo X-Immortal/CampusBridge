@@ -79,8 +79,10 @@ public class SecurityConfig {
                                 "/api/v1/tasks", "/api/v1/tasks/{id:[0-9]+}",
                                 "/api/v1/posts", "/api/v1/posts/{id:[0-9]+}", "/api/v1/posts/tags/recommended",
                                 "/api/v1/posts/{id:[0-9]+}/replies",
+                                "/api/v1/posts/{id:[0-9]+}/replies/{rootReplyId:[0-9]+}/children",
                                 "/api/v1/posts/{id:[0-9]+}/images/{fileId:[0-9]+}",
                                 "/api/v1/users/{id:[0-9]+}/profile", "/api/v1/users/{id:[0-9]+}/avatar",
+                                "/api/v1/users/{id:[0-9]+}/posts",
                                 "/api/v1/users/{id:[0-9]+}/tasks", "/api/v1/users/{id:[0-9]+}/review-summary",
                                 "/api/v1/users/{id:[0-9]+}/reviews").permitAll()
                         .anyRequest().authenticated())

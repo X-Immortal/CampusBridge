@@ -21,6 +21,7 @@ public class Reply {
     private Long id;
     private Long postId;
     private Long authorId;
+    private Long rootReplyId;
     private Long parentReplyId;
     private String content;
     private ReplyStatus status;

@@ -4,6 +4,8 @@ import com.campusbridge.core.common.ApiResponse;
 import com.campusbridge.core.common.PageQuery;
 import com.campusbridge.core.common.PagedResult;
 import com.campusbridge.core.discovery.dto.view.UserHomepageView;
+import com.campusbridge.core.community.dto.query.PostQuery;
+import com.campusbridge.core.community.dto.view.PostView;
 import com.campusbridge.core.discovery.service.UserDiscoveryService;
 import com.campusbridge.core.task.dto.view.PublicTaskSummary;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +33,14 @@ public class UserDiscoveryController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<UserHomepageView> getUserHomepage(@PathVariable @Positive Long userId) {
         return ApiResponse.success(users.getUserHomepage(userId));
+    }
+
+    @GetMapping("/{userId}/posts")
+    @Operation(summary = "分页查询用户公开帖子")
+    public ApiResponse<PagedResult<PostView>> publicPosts(@PathVariable @Positive long userId,
+            @Valid @ModelAttribute PostQuery query) {
+        return ApiResponse.success(users.publicPosts(userId, query.getKeyword(), query.getTag(), query.getStatus(),
+                query.getPage(), query.getSize()));
     }
 
     @GetMapping("/{userId}/tasks")

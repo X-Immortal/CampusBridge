@@ -1,6 +1,7 @@
 package com.campusbridge.core.file.task;
 
 import com.campusbridge.core.file.event.AvatarReplaced;
+import com.campusbridge.core.file.event.PostImagesRemoved;
 import com.campusbridge.core.file.mapper.FileMapper;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -42,10 +43,19 @@ public class FileCleanup {
 
     @TransactionalEventListener
     public void avatarReplaced(AvatarReplaced event) {
+        scheduleCollection(List.of(event.oldFileId()));
+    }
+
+    @TransactionalEventListener
+    public void postImagesRemoved(PostImagesRemoved event) {
+        scheduleCollection(event.fileIds());
+    }
+
+    private void scheduleCollection(List<Long> ids) {
         try {
-            executor.execute(() -> collect(event.oldFileId()));
+            executor.execute(() -> ids.forEach(this::collect));
         } catch (RejectedExecutionException ex) {
-            log.warn("头像清理队列已满，文件 {} 将在每日扫描时重试", event.oldFileId());
+            log.warn("文件清理队列已满，文件 {} 将在每日扫描时重试", ids);
         }
     }
 
