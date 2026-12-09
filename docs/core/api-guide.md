@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.4 · **更新日期：** 2026-12-09
+**版本：** 1.5 · **更新日期：** 2026-12-09
 
 下文的 HTTP 路径均以 `/api/v1` 为前缀。请求字段、查询参数、响应类型及全部管理入口见 [OpenAPI](../openapi.yaml)。任务与履约的状态图、争议裁决表见 [SRS 第 6 节](srs.md)。
 
@@ -13,7 +13,7 @@
 5. 实名申请使用 `POST /verifications`，以 multipart 的 `data` JSON 部分提交姓名、学号、学校和可选院系，`file` 提交一张证明图。本人通过 `GET /verifications` 查状态和材料，或用 `DELETE /verifications/current` 撤回待审申请。管理员通过 `GET /admin/verifications` 按状态（`PENDING` / `VERIFIED` / `REJECTED`）及关键词分页查询实名审核记录（保留待审查询入口），并在 `/admin/verifications/{id}/approve`、`/reject` 下审批。审核通过后，客户端可立即续期取得带有新实名资格的访问令牌。学号首次核准授予 100 积分和 5 信用分。
 6. 管理端通过 `GET /admin/users` 按关键词（邮箱/昵称）、账号状态与实名状态分页检索用户，通过 `POST /admin/users/{userId}/disable`（支持可选封禁天数与原因，留空为永久封禁，禁止封禁管理员账号）与 `POST /admin/users/{userId}/enable` 手动封禁和解禁账号。封禁同步撤销全部刷新会话并关闭 SSE/WebSocket；封禁与解禁均向目标用户发送站内通知。
 
-本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号的公开基础信息（用于发起私聊等场景）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、信用及履约评价画像；其 `/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供公开发帖、公开发单记录、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
+本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号的公开基础信息（用于发起私聊等场景），通过 `POST /users/{id}/follow` 与 `DELETE /users/{id}/follow` 关注或取消关注其他已启用用户（首次关注向对方发送关联关注者主页的站内通知）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、信用、履约评价画像及关注数、粉丝数、当前用户关注态与互关标记；其 `/following`、`/followers`、`/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供关注列表、粉丝列表（含昵称、可空头像、实名标记与互关标记）、公开发帖、公开发单记录、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
 
 ## JSON、分页与文件
 
@@ -75,7 +75,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ## 私聊与通知
 
-`POST /conversations` 指定 `peerUserId`，同一对用户复用同一会话；`GET /conversations/{id}` 提供只读会话元数据（不触发已读）。`ConversationView` 附带可空 `peerAvatarUrl`。使用 `POST /conversations/{id}/messages` 提交 JSON 文字消息（`content`），使用 `POST /conversations/{id}/messages/image` 上传 `file`。两个请求均可带来源对象 `context`，同时提供 `type` 与 `id`。图片请求的 `context` 是 JSON 部分。发送消息会推进本人已读水位，也可调用 `POST /conversations/{id}/read` 主动标记。拉黑关系通过 `/blocks` 管理，`GET /blocks` 返回的 `UserBlockView` 含 `blockedNickname` 与可空 `blockedAvatarUrl`，`POST /blocks/{blockedUserId}` 返回 `data.blocked`，`DELETE /blocks/{blockedUserId}` 成功时返回 204。
+`POST /conversations` 指定 `peerUserId`，同一对用户复用同一会话；`GET /conversations/{id}` 提供只读会话元数据（不触发已读）。`ConversationView` 附带可空 `peerAvatarUrl`。使用 `POST /conversations/{id}/messages` 提交 JSON 文字消息（`content`），使用 `POST /conversations/{id}/messages/image` 上传 `file`。两个请求均可带来源对象 `context`，同时提供 `type` 与 `id`。图片请求的 `context` 是 JSON 部分。发送消息会推进本人已读水位，也可调用 `POST /conversations/{id}/read` 主动标记。拉黑关系通过 `/blocks` 管理，`GET /blocks` 返回的 `UserBlockView` 含 `blockedNickname` 与可空 `blockedAvatarUrl`，`POST /blocks/{blockedUserId}` 同步双向解除双方关注并返回 `data.blocked`，`DELETE /blocks/{blockedUserId}` 成功时返回 204。
 
 客户端先带访问令牌调用 `POST /chat/ws-ticket`，再使用 `/ws/chat?ticket=…` 建立原生 WebSocket。票据限用一次，有效 30 秒。连接建成时核验刷新会话，随后每 20 秒按已缓存的到期时间清理失效连接。通过连接接收消息和已读回执；查询在线状态或发送输入提示时，发送带 `conversationId` 的 `PRESENCE` 或 `TYPING` 消息。断线后用 HTTP 游标补拉，再取新票据重连。
 

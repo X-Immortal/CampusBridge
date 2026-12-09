@@ -1,6 +1,6 @@
 # CampusBridge 1.0 架构图册
 
-**版本：** 2.6 · **更新日期：** 2026-12-09
+**版本：** 2.7 · **更新日期：** 2026-12-09
 
 ## 核心数据总 ER 图
 
@@ -21,6 +21,7 @@ erDiagram
     direction LR
     users["账号"]
     user_profiles["公开资料"]
+    user_follows["关注关系"]
     campus_verifications["实名申请"]
     point_accounts["积分账户"]
     point_check_ins["签到"]
@@ -54,6 +55,7 @@ erDiagram
     notifications["站内通知"]
 
     users ||--|| user_profiles : 拥有
+    users ||--o{ user_follows : 关注
     users ||--o{ campus_verifications : 提交
     users ||--|| point_accounts : 拥有
     point_accounts ||--o{ point_check_ins : 记录

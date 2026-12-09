@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.7 · **更新日期：** 2026-12-09
+**版本：** 2.8 · **更新日期：** 2026-12-09
 
 本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、模块依赖、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
 
@@ -61,7 +61,7 @@ HTTP 与 WebSocket 入口均由独立 Nginx 承担。Nginx 将静态页面路由
 | 公共基础 | `common` | 公共响应、分页、异常映射、事件与 SPI 契约、文本检查 | 无 |
 | 数据基础 | `credit` | 平台信用分与信用等级、记账及互刷频控 | `user_credits`、`credit_records` |
 | 数据基础 | `file` | 图片校验、关联文件读写与清理 | `files` 及本地上传卷 |
-| 账号 | `account` | 邮箱注册、认证会话、公开资料与搜人、校园实名查询与审批、后台用户检索及限时/永久封禁解禁 | `users`、`user_profiles`、`campus_verifications` 及 Redis 会话、限流和验证码 |
+| 账号 | `account` | 邮箱注册、认证会话、公开资料、单向关注与搜人、校园实名查询与审批、后台用户检索及限时/永久封禁解禁 | `users`、`user_profiles`、`user_follows`、`campus_verifications` 及 Redis 会话、限流和验证码 |
 | 通用业务 | `payment` | 托管支付、站内积分、每日签到与签到状态 | `payment_orders`、`point_accounts`、`point_check_ins`、`point_transactions` |
 | 通用业务 | `chat` | 私聊、只读会话详情、拉黑与实时通道 | `conversations`、`conversation_participants`、`messages`、`user_blocks` 及 Redis 握手票据 |
 | 通用业务 | `community` | 帖子（含图文编辑与话题标签）、两级楼中楼回复、点赞、收藏与作者置顶 | `posts`、`post_tags`、`post_files`、`replies`、`post_interactions` |
@@ -184,7 +184,7 @@ flowchart TB
   - 列表视图与状态接口直接附带前端渲染必需且单次查表即可得到的轻量字段：`PostView` / `ReplyView` / `ConversationView` 附可空头像 URL；`UserBlockView` 附 `blockedNickname` 与可空 `blockedAvatarUrl`；`ReplyView` 附 `parentAuthorName` 与 `likedByCurrentUser`；`MyReport` 附单行 `targetSummary`（不塞完整证据快照）；`PointAccountView` 附 `checkedInToday`；`TaskFulfillmentView` 附该次履约对应的 `requesterName` 与 `providerName`（不从父任务借用当前接单者姓名，防止历史退出履约错位）。
   - 单条详情接口保持边界精瘦，不为了单页便利塞胖无关嵌套：`FulfillmentDetailView.task` 保持基础 `PublicTaskSummary`（任务报酬、地点与完成标准由前端按 `taskId` 组合读取）；`PostDetailView` 不内嵌回复列表，仅返回帖子本体、附件、点赞收藏态与 `pinnedReply`。
 - 任务大厅与统一内容流在数据库查询层限定任务条件为 `status = 'OPEN' AND deadline > NOW()`，已接单、已结束或过期任务不进入可接大厅。个人任务工作台支持按参与角色（发布者 / 接单者）筛选，个人履约列表支持按角色与履约状态（如 `DISPUTED`）筛选。
-- 用户公开主页查询返回该用户公开发布的帖子（`PUBLISHED`、`CLOSED`）、公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，公开视图与公开用户搜索均省略登录邮箱、实名材料、任务交付提示及履约凭证；本人发帖列表覆盖除 `DELETED` 外的全部状态。
+- 用户公开主页查询返回该用户的关注数、粉丝数、当前用户关注态与互关标记、公开发布的帖子（`PUBLISHED`、`CLOSED`）、公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，并提供关注与粉丝分页列表；公开视图与公开用户搜索均省略登录邮箱、实名材料、任务交付提示及履约凭证；本人发帖列表覆盖除 `DELETED` 外的全部状态。
 - 任务详情接口只返回任务本体、发布者与当前接单者公开信息、评价画像及按当前权限投影的 `routeHint`；单次履约列表与履约详情由独立受保护接口按履约参与关系授权，与父任务当前状态解耦；互评由评价模块接口按任务与可选履约编号提供。
 - 社区回复采用**两级楼中楼分页**：公开主列表按一级回复（`root_reply_id IS NULL` 且 `status = 'PUBLISHED'`）升序分页，每条附带子回复总数及前 2～3 条已发布子回复预览，另提供按 `root_reply_id` 分页展开剩余楼中楼的接口；一级回复被删除或隐藏后，公开端整楼折叠不展示。管理留档端保留独立只读入口查阅已删除帖子的回复。
 
@@ -196,7 +196,7 @@ flowchart TB
 
 | 对象 | 核心约束与设计目的 |
 | --- | --- |
-| `users` & `user_profiles` | `users.email` 全局唯一且严格私有；`password_hash` 存 BCrypt；`enabled`、`disabled_until`（可空，非空表示限时封禁到期时间）与 `disabled_reason` 记录账号启用与封禁信息；`user_profiles` 维护昵称、简介、日常活动校区、院系、头像与标签，不存手机号或公开联系方式 |
+| `users`、`user_profiles` & `user_follows` | `users.email` 全局唯一且严格私有；`password_hash` 存 BCrypt；`enabled`、`disabled_until`（可空，非空表示限时封禁到期时间）与 `disabled_reason` 记录账号启用与封禁信息；`user_profiles` 维护昵称、简介、日常活动校区、院系、头像与标签，不存手机号或公开联系方式；`user_follows` 以 `(follower_id, followee_id)` 联合主键防重并约束 `follower_id <> followee_id`，归属 `account` 模块，支持 `chat` 拉黑时单向调用同步双向解除关注 |
 | `campus_verifications` | 生成列 `verified_student_number_hash` 与 `verified_user_id` 分别建唯一索引，确保已认证学号全局唯一且每人仅一次有效认证 |
 | `point_accounts` & `payment_orders` | 积分账户 `balance >= 0`、`frozen_balance >= 0` 检查约束（1.0 按 `1 积分 = ¥1` 承载站内支付渠道）；支付单 `(biz_type, biz_id)` 唯一索引确保每条 `ONLINE` 任务至多一笔托管单 |
 | `posts`、`post_tags`、`replies` & `post_interactions` | `posts` 维护 `pinned_reply_id`（每帖至多置顶一条已发布一级回复）与可见回复计数；`post_tags` 独立存储每帖 0～5 个去重话题标签并参与三档文本检查与筛选；`replies` 通过 `root_reply_id`（一级回复为 `NULL`）与 `parent_reply_id` 表达两级楼中楼并维护 `like_count`；`post_interactions` 的 `target_type` 覆盖 `POST`（`LIKE` / `MARK`）与 `REPLY`（仅 `LIKE`） |
@@ -224,6 +224,7 @@ flowchart TB
 | 帖子编辑（含改图） | 锁定帖子并重新三档检查；更新标题、正文、`post_tags` 与 `post_files`（命中 `REVIEW` 同事务建工单） | 异步清理不再被业务表或治理快照引用的旧图 |
 | 回复删除、隐藏与作者置顶 | 校验归属或一级回复约束；删除/隐藏一级回复时同事务清空关联 `pinned_reply_id` 并扣减该楼公开可见回复数 | 回复被置顶时发送站内通知 |
 | 账号封禁与解禁 | 校验非管理员目标；更新 `users.enabled`、`disabled_until` 与 `disabled_reason` | 封禁后撤销全部刷新会话并同步断连 SSE/WS；异步发送封禁/解禁通知 |
+| 关注与拉黑联动 | 关注校验非本人且目标启用并幂等写入 `user_follows`；拉黑时由 `chat` 单向调用 `account` 同事务双向解除双方 `user_follows` | 首次关注提交后异步发送新增关注通知（关联关注者主页） |
 | 招募结束 | 在任务行锁下迁移至 `CANCELLED`，批量取消 `PENDING` 申请并设置处理时间（待审撤回或下架同步关闭待审工单） | 按状态迁移发送通知 |
 | 抢单或申请选人 | 锁定任务校验未到期 `OPEN`、更新申请状态、新建 `IN_PROGRESS` 履约、更新任务当前履约指向、写履约历史 | 接单/选人通知 |
 | 提交完成凭证 | 锁定任务与履约校验接单者与状态、写入凭证与文件元数据、履约迁移 `PENDING_CONFIRMATION`、清空待确认提醒时间、写履约历史 | 待确认通知（失败清理新文件） |
