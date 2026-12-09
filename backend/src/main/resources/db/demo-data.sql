@@ -15,3 +15,12 @@ VALUES(1,'FIRST_VERIFIED',5,75,'首次实名','VERIFICATION',1);
 INSERT INTO point_accounts(user_id,balance) VALUES(1,100),(999,0);
 INSERT INTO point_transactions(user_id,type,balance_delta,balance_after,frozen_after,biz_type,biz_id,remark)
 VALUES(1,'INITIAL_VERIFICATION',100,100,0,'VERIFICATION',1,'首次实名奖励');
+INSERT INTO user_follows(follower_id,followee_id) VALUES(1,999),(999,1);
+INSERT INTO posts(id,author_id,title,content,reply_count) VALUES
+  (1,1,'图书馆自习区有插座吗？','准备带电脑去写作业，想找离插座近的位置。',2);
+INSERT INTO replies(id,post_id,author_id,content,like_count) VALUES
+  (1,1,999,'二楼靠窗一排有插座，进门向左走。',1);
+INSERT INTO replies(id,post_id,author_id,parent_reply_id,root_reply_id,content) VALUES
+  (2,1,1,1,1,'找到了，谢谢！');
+UPDATE posts SET pinned_reply_id=1 WHERE id=1;
+INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES(1,'REPLY',1,'LIKE');

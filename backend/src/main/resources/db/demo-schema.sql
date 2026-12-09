@@ -5,11 +5,14 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   role VARCHAR(64) NOT NULL DEFAULT 'USER',
   enabled TINYINT NOT NULL DEFAULT 1,
+  disabled_until DATETIME NULL,
+  disabled_reason VARCHAR(200) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   CONSTRAINT uk_users_email UNIQUE (email),
-  KEY idx_users_role_enabled (role, enabled)
+  KEY idx_users_role_enabled (role, enabled),
+  KEY idx_users_enabled_disabled_until (enabled, disabled_until)
 );
 
 CREATE TABLE IF NOT EXISTS files (
@@ -42,6 +45,18 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   CONSTRAINT uk_user_profiles_user_id UNIQUE (user_id),
   CONSTRAINT fk_user_profiles_user FOREIGN KEY (user_id) REFERENCES users (id),
   CONSTRAINT fk_user_profiles_avatar FOREIGN KEY (avatar_file_id) REFERENCES files (id)
+);
+
+CREATE TABLE IF NOT EXISTS user_follows (
+  follower_id BIGINT NOT NULL,
+  followee_id BIGINT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (follower_id, followee_id),
+  KEY idx_user_follows_followee_created (followee_id, created_at),
+  KEY idx_user_follows_follower_created (follower_id, created_at),
+  CONSTRAINT fk_user_follows_follower FOREIGN KEY (follower_id) REFERENCES users (id),
+  CONSTRAINT fk_user_follows_followee FOREIGN KEY (followee_id) REFERENCES users (id),
+  CONSTRAINT ck_user_follows_distinct CHECK (follower_id <> followee_id)
 );
 
 CREATE TABLE IF NOT EXISTS campus_verifications (
@@ -176,10 +191,11 @@ CREATE TABLE IF NOT EXISTS posts (
   reply_count INT NOT NULL DEFAULT 0,
   like_count INT NOT NULL DEFAULT 0,
   mark_count INT NOT NULL DEFAULT 0,
-  accepted_reply_id BIGINT NULL,
+  pinned_reply_id BIGINT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  KEY idx_posts_pinned_reply (pinned_reply_id),
   CONSTRAINT fk_posts_author FOREIGN KEY (author_id) REFERENCES users (id)
 );
 
@@ -210,20 +226,23 @@ CREATE TABLE IF NOT EXISTS replies (
   post_id BIGINT NOT NULL,
   author_id BIGINT NOT NULL,
   parent_reply_id BIGINT NULL,
+  root_reply_id BIGINT NULL,
   content TEXT NOT NULL,
   status VARCHAR(64) NOT NULL DEFAULT 'PUBLISHED',
   like_count INT NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  KEY idx_replies_post_root_status_created (post_id, root_reply_id, status, created_at, id),
   CONSTRAINT fk_replies_post FOREIGN KEY (post_id) REFERENCES posts (id),
   CONSTRAINT fk_replies_author FOREIGN KEY (author_id) REFERENCES users (id),
-  CONSTRAINT fk_replies_parent FOREIGN KEY (parent_reply_id) REFERENCES replies (id)
+  CONSTRAINT fk_replies_parent FOREIGN KEY (parent_reply_id) REFERENCES replies (id),
+  CONSTRAINT fk_replies_root FOREIGN KEY (root_reply_id) REFERENCES replies (id)
 );
 
 CREATE TABLE IF NOT EXISTS post_interactions (
   id BIGINT NOT NULL AUTO_INCREMENT,
   user_id BIGINT NOT NULL,
-  target_type VARCHAR(64) NOT NULL,
+  target_type ENUM('POST','REPLY') NOT NULL,
   target_id BIGINT NOT NULL,
   type VARCHAR(64) NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -5,9 +5,10 @@ SET @seed_time=NOW();
 
 UPDATE tasks SET current_fulfillment_id=NULL WHERE current_fulfillment_id IS NOT NULL;
 UPDATE conversations SET last_message_id=NULL WHERE last_message_id IS NOT NULL;
-UPDATE posts SET accepted_reply_id=NULL WHERE accepted_reply_id IS NOT NULL;
+UPDATE posts SET pinned_reply_id=NULL WHERE pinned_reply_id IS NOT NULL;
 DELETE FROM notifications;
 DELETE FROM user_blocks;
+DELETE FROM user_follows;
 DELETE FROM conversation_participants;
 DELETE FROM messages;
 DELETE FROM conversations;
@@ -25,7 +26,8 @@ DELETE FROM task_drafts;
 DELETE FROM task_applications;
 DELETE FROM tasks;
 DELETE FROM post_interactions;
-UPDATE replies SET parent_reply_id=NULL WHERE parent_reply_id IS NOT NULL;
+UPDATE replies SET parent_reply_id=NULL, root_reply_id=NULL
+WHERE parent_reply_id IS NOT NULL OR root_reply_id IS NOT NULL;
 DELETE FROM replies;
 DELETE FROM post_files;
 DELETE FROM post_tags;
@@ -77,6 +79,14 @@ INSERT INTO users(id,email,password_hash,role) VALUES
   (30, 'anran@campusbridge.test', @password_hash, 'USER');
 
 UPDATE users SET created_at=@seed_time - INTERVAL (35 + MOD(id*7,23)) DAY;
+
+INSERT INTO user_follows(follower_id,followee_id,created_at) VALUES
+  (2,3,@seed_time - INTERVAL 6 DAY),
+  (3,2,@seed_time - INTERVAL 5 DAY),
+  (4,2,@seed_time - INTERVAL 4 DAY),
+  (5,2,@seed_time - INTERVAL 8 HOUR),
+  (2,5,@seed_time - INTERVAL 6 HOUR),
+  (27,3,@seed_time - INTERVAL 2 HOUR);
 
 INSERT INTO user_profiles(user_id,nickname,campus,college,bio,interest_tags,skill_tags) VALUES
   (1, '平台管理员', '仙林', '软件学院', '轮值处理校园认证、帖子审核和履约争议。材料不齐时会把需要核对的房间号、时间或交接记录写进处理意见。', JSON_ARRAY('治理', '审核'), JSON_ARRAY('协调', '值班')),
@@ -355,44 +365,47 @@ INSERT INTO post_tags(post_id, tag, slot) VALUES
 
 INSERT INTO post_files(post_id,file_id,sort_order) VALUES (1,29,0),(10,33,0),(11,34,0),(50,35,0);
 
-INSERT INTO replies(id, post_id, author_id, parent_reply_id, content, created_at) VALUES
-  (1, 1, 3, NULL, '西门进去先别排取药的队，往左边导诊台走。我上次就是在那里刷预约单取的号，机器在柱子后面，从门外看不见。', @seed_time - INTERVAL 177 HOUR),
-  (2, 1, 2, 1, '找到了，确实被柱子挡住了。谢谢你特地说了一句先别排队，已经把这条标成答案了。', @seed_time - INTERVAL 175 HOUR),
-  (3, 2, 14, NULL, '我下学期要修这门，想翻一下下册的例句。要是书还在，午饭后我带个布袋过去。', @seed_time - INTERVAL 6 HOUR),
-  (4, 2, 10, 3, '在的，我把两本都带着。笔记最多的那几页夹了票根，你可以先看那里。', @seed_time - INTERVAL 4 HOUR),
-  (5, 3, 18, NULL, '我做过排队观察。我们当时把“去窗口问菜价又离开”和“排到一半离开”分开记，数据才说得通。', @seed_time - INTERVAL 23 HOUR),
-  (6, 3, 17, 5, '这个区分很有用！我们原表只有进和出两列。下次一起吃饭的时候能带那张空表吗？', @seed_time - INTERVAL 20 HOUR),
-  (7, 5, 5, NULL, '我印节目单也遇过，先关掉自动增强再扫一次。我们那台的自动模式会把浅灰当成纸纹一起去掉。', @seed_time - INTERVAL 9 HOUR),
-  (8, 6, 2, NULL, '我有六十厘米的白银双面板，夹子不够的话也能带一个。拍完可以直接还到读书会的柜子。', @seed_time - INTERVAL 8 HOUR),
-  (9, 6, 5, 8, '白面就行！我带夹子。到排练厅先拍一张黑衣服的看看，再决定摆哪边。', @seed_time - INTERVAL 7 HOUR),
-  (10, 7, 25, NULL, '我认鸟不行，但可以负责记方位。之前记天象时用手绘桥和树的位置，比回去看“左边第二棵”好认。', @seed_time - INTERVAL 16 HOUR),
-  (11, 9, 3, NULL, '可以在透明文件袋上画一根箭头，下面换两张不同的方格纸。推过去时不用反复擦掉原向量。', @seed_time - INTERVAL 12 HOUR),
-  (12, 10, 6, NULL, '刚从看台那边推车回来。地砖已经不积水了，排水口旁边还有泥，图里蓝色那条线好走。', @seed_time - INTERVAL 1 HOUR),
-  (13, 11, 17, NULL, '靠楼梯的第二排我昨天下午用过，临过道的两个都有电。窗边最后一个孔松，充电头得扶着。', @seed_time - INTERVAL 3 HOUR),
-  (14, 11, 2, 13, '收到，我先把第二排补上。窗边那个我下次带台灯再试，免得把松动标成可用。', @seed_time - INTERVAL 2 HOUR),
-  (15, 11, 23, NULL, '谢谢这张图，约自习的时候终于能说清“坐哪一排”了。周末我帮你看东边隔间。', @seed_time - INTERVAL 1 HOUR),
-  (16, 12, 20, NULL, '先看影子再看门房可能更好辨认。旧展册里有一张同角度的，我去阅览室时帮你比对一下。', @seed_time - INTERVAL 49 HOUR),
-  (17, 13, 22, NULL, '能不能先量一下键帽内侧两根卡脚的间距？我那块报废键盘还在，尺寸对的话可以把方向键留给你。', @seed_time - INTERVAL 7 HOUR),
-  (18, 14, 24, NULL, '我带过第一次来看病的交换生，他们最容易犹豫的是检验窗口前的岔路。我可以按卡片从头走一次。', @seed_time - INTERVAL 59 HOUR),
-  (19, 15, 2, NULL, '这种节奏挺适合我。可以带自己的题吗？我最近想把数据库课记混的几个概念讲顺。', @seed_time - INTERVAL 24 HOUR),
-  (20, 15, 23, 19, '当然，最后五分钟轮流讲就行。遇上没人学过的课反而好，讲清楚才算真懂。', @seed_time - INTERVAL 21 HOUR),
-  (21, 17, 4, NULL, '刚坐过一次末班车，等车时间其实记不准，但我知道上一节课几点下课。问具体经历会让我好回答很多。', @seed_time - INTERVAL 10 HOUR),
-  (22, 20, 8, NULL, '我被问过“汤自己盛”，一开始以为要另买汤。把窗口说的和旁边同学补充的分两列，口气会更自然。', @seed_time - INTERVAL 17 HOUR),
-  (23, 21, 9, NULL, '我的货架正好只空左侧，吃过晚饭能过去试一下吗？要是会碰后轮就不勉强。', @seed_time - INTERVAL 3 HOUR),
-  (24, 23, 5, NULL, '南看台最上面两阶有栏杆，我拍校运会时是往下挪三阶才避开顶棚。你先试偏西的楼梯。', @seed_time - INTERVAL 5 HOUR),
-  (25, 24, 6, NULL, '量了下我的那根，两个铆钉之间是十四厘米。我带整把伞来，省得拆完发现拿错。', @seed_time - INTERVAL 97 HOUR),
-  (26, 26, 4, NULL, '我把五块放外层，一块放内层，另外用一张纸记开摊时带了多少。收摊时先扣掉这笔才是当天流水。', @seed_time - INTERVAL 23 HOUR),
-  (27, 30, 10, NULL, '上册每章头两页有铅笔字，下册全空。这种我会贴张纸写明使用情况，让下一位自己选。', @seed_time - INTERVAL 19 HOUR),
-  (28, 32, 21, NULL, '我有同一页在两种纸上的印样，灰边在哑粉上明显得多。可以先比纸，再决定要不要重新导出。', @seed_time - INTERVAL 65 HOUR),
-  (29, 34, 13, NULL, '想要两块做工具托盘，厚一点的就行。我带刀垫过去现场裁小，边角一并带走。', @seed_time - INTERVAL 39 HOUR),
-  (30, 36, 19, NULL, '我们把杯子摆成短斜线，一次只补一列。比斜线更重要的是留一小段空桌面给递水的人放手。', @seed_time - INTERVAL 31 HOUR),
-  (31, 38, 3, NULL, '工具盒里有细的黑管，换一块板就够了。需要的话我顺手带热风枪，在实验台上一起收缩。', @seed_time - INTERVAL 30 HOUR),
-  (32, 41, 26, NULL, '我的表里“费用发生”和“实际付给谁”分两列。垫付只算一次支出，还款那行只冲掉欠款就不会翻倍。', @seed_time - INTERVAL 9 HOUR),
-  (33, 43, 14, NULL, '我现在约人会写“门口右手边有石阶”，再发一张门牌附近的图。光发红门确实很容易等错。', @seed_time - INTERVAL 63 HOUR),
-  (34, 47, 24, NULL, '半分钟那张可以把沙漏画成快空了，远处就算读不清字也能认出来。我愿意坐后排试一遍。', @seed_time - INTERVAL 54 HOUR),
-  (35, 50, 5, NULL, '从三米外先看到的是白底那排。三和八的上半截太像，试试把三的中间横画短些。', @seed_time - INTERVAL 42 HOUR);
+INSERT INTO replies(id, post_id, author_id, parent_reply_id, root_reply_id, content, created_at) VALUES
+  (1, 1, 3, NULL, NULL, '西门进去先别排取药的队，往左边导诊台走。我上次就是在那里刷预约单取的号，机器在柱子后面，从门外看不见。', @seed_time - INTERVAL 177 HOUR),
+  (2, 1, 2, 1, 1, '找到了，确实被柱子挡住了。谢谢你特地说了一句先别排队，我把这条置顶，其他同学也能先看到。', @seed_time - INTERVAL 175 HOUR),
+  (3, 2, 14, NULL, NULL, '我下学期要修这门，想翻一下下册的例句。要是书还在，午饭后我带个布袋过去。', @seed_time - INTERVAL 6 HOUR),
+  (4, 2, 10, 3, 3, '在的，我把两本都带着。笔记最多的那几页夹了票根，你可以先看那里。', @seed_time - INTERVAL 4 HOUR),
+  (5, 3, 18, NULL, NULL, '我做过排队观察。我们当时把“去窗口问菜价又离开”和“排到一半离开”分开记，数据才说得通。', @seed_time - INTERVAL 23 HOUR),
+  (6, 3, 17, 5, 5, '这个区分很有用！我们原表只有进和出两列。下次一起吃饭的时候能带那张空表吗？', @seed_time - INTERVAL 20 HOUR),
+  (7, 5, 5, NULL, NULL, '我印节目单也遇过，先关掉自动增强再扫一次。我们那台的自动模式会把浅灰当成纸纹一起去掉。', @seed_time - INTERVAL 9 HOUR),
+  (8, 6, 2, NULL, NULL, '我有六十厘米的白银双面板，夹子不够的话也能带一个。拍完可以直接还到读书会的柜子。', @seed_time - INTERVAL 8 HOUR),
+  (9, 6, 5, 8, 8, '白面就行！我带夹子。到排练厅先拍一张黑衣服的看看，再决定摆哪边。', @seed_time - INTERVAL 7 HOUR),
+  (10, 7, 25, NULL, NULL, '我认鸟不行，但可以负责记方位。之前记天象时用手绘桥和树的位置，比回去看“左边第二棵”好认。', @seed_time - INTERVAL 16 HOUR),
+  (11, 9, 3, NULL, NULL, '可以在透明文件袋上画一根箭头，下面换两张不同的方格纸。推过去时不用反复擦掉原向量。', @seed_time - INTERVAL 12 HOUR),
+  (12, 10, 6, NULL, NULL, '刚从看台那边推车回来。地砖已经不积水了，排水口旁边还有泥，图里蓝色那条线好走。', @seed_time - INTERVAL 1 HOUR),
+  (13, 11, 17, NULL, NULL, '靠楼梯的第二排我昨天下午用过，临过道的两个都有电。窗边最后一个孔松，充电头得扶着。', @seed_time - INTERVAL 3 HOUR),
+  (14, 11, 2, 13, 13, '收到，我先把第二排补上。窗边那个我下次带台灯再试，免得把松动标成可用。', @seed_time - INTERVAL 2 HOUR),
+  (15, 11, 23, NULL, NULL, '谢谢这张图，约自习的时候终于能说清“坐哪一排”了。周末我帮你看东边隔间。', @seed_time - INTERVAL 1 HOUR),
+  (16, 12, 20, NULL, NULL, '先看影子再看门房可能更好辨认。旧展册里有一张同角度的，我去阅览室时帮你比对一下。', @seed_time - INTERVAL 49 HOUR),
+  (17, 13, 22, NULL, NULL, '能不能先量一下键帽内侧两根卡脚的间距？我那块报废键盘还在，尺寸对的话可以把方向键留给你。', @seed_time - INTERVAL 7 HOUR),
+  (18, 14, 24, NULL, NULL, '我带过第一次来看病的交换生，他们最容易犹豫的是检验窗口前的岔路。我可以按卡片从头走一次。', @seed_time - INTERVAL 59 HOUR),
+  (19, 15, 2, NULL, NULL, '这种节奏挺适合我。可以带自己的题吗？我最近想把数据库课记混的几个概念讲顺。', @seed_time - INTERVAL 24 HOUR),
+  (20, 15, 23, 19, 19, '当然，最后五分钟轮流讲就行。遇上没人学过的课反而好，讲清楚才算真懂。', @seed_time - INTERVAL 21 HOUR),
+  (21, 17, 4, NULL, NULL, '刚坐过一次末班车，等车时间其实记不准，但我知道上一节课几点下课。问具体经历会让我好回答很多。', @seed_time - INTERVAL 10 HOUR),
+  (22, 20, 8, NULL, NULL, '我被问过“汤自己盛”，一开始以为要另买汤。把窗口说的和旁边同学补充的分两列，口气会更自然。', @seed_time - INTERVAL 17 HOUR),
+  (23, 21, 9, NULL, NULL, '我的货架正好只空左侧，吃过晚饭能过去试一下吗？要是会碰后轮就不勉强。', @seed_time - INTERVAL 3 HOUR),
+  (24, 23, 5, NULL, NULL, '南看台最上面两阶有栏杆，我拍校运会时是往下挪三阶才避开顶棚。你先试偏西的楼梯。', @seed_time - INTERVAL 5 HOUR),
+  (25, 24, 6, NULL, NULL, '量了下我的那根，两个铆钉之间是十四厘米。我带整把伞来，省得拆完发现拿错。', @seed_time - INTERVAL 97 HOUR),
+  (26, 26, 4, NULL, NULL, '我把五块放外层，一块放内层，另外用一张纸记开摊时带了多少。收摊时先扣掉这笔才是当天流水。', @seed_time - INTERVAL 23 HOUR),
+  (27, 30, 10, NULL, NULL, '上册每章头两页有铅笔字，下册全空。这种我会贴张纸写明使用情况，让下一位自己选。', @seed_time - INTERVAL 19 HOUR),
+  (28, 32, 21, NULL, NULL, '我有同一页在两种纸上的印样，灰边在哑粉上明显得多。可以先比纸，再决定要不要重新导出。', @seed_time - INTERVAL 65 HOUR),
+  (29, 34, 13, NULL, NULL, '想要两块做工具托盘，厚一点的就行。我带刀垫过去现场裁小，边角一并带走。', @seed_time - INTERVAL 39 HOUR),
+  (30, 36, 19, NULL, NULL, '我们把杯子摆成短斜线，一次只补一列。比斜线更重要的是留一小段空桌面给递水的人放手。', @seed_time - INTERVAL 31 HOUR),
+  (31, 38, 3, NULL, NULL, '工具盒里有细的黑管，换一块板就够了。需要的话我顺手带热风枪，在实验台上一起收缩。', @seed_time - INTERVAL 30 HOUR),
+  (32, 41, 26, NULL, NULL, '我的表里“费用发生”和“实际付给谁”分两列。垫付只算一次支出，还款那行只冲掉欠款就不会翻倍。', @seed_time - INTERVAL 9 HOUR),
+  (33, 43, 14, NULL, NULL, '我现在约人会写“门口右手边有石阶”，再发一张门牌附近的图。光发红门确实很容易等错。', @seed_time - INTERVAL 63 HOUR),
+  (34, 47, 24, NULL, NULL, '半分钟那张可以把沙漏画成快空了，远处就算读不清字也能认出来。我愿意坐后排试一遍。', @seed_time - INTERVAL 54 HOUR),
+  (35, 50, 5, NULL, NULL, '从三米外先看到的是白底那排。三和八的上半截太像，试试把三的中间横画短些。', @seed_time - INTERVAL 42 HOUR),
+  (36, 1, 3, 2, 1, '我今天路过时看见导诊台旁边也贴了西门平面图，可以顺手拍张图记位置。', @seed_time - INTERVAL 172 HOUR),
+  (37, 1, 4, 1, 1, '昨天我也是从西门进去的，早上人少，先找导诊台很省时间。', @seed_time - INTERVAL 170 HOUR),
+  (38, 1, 2, 36, 1, '我下次去的时候留意一下，也把平面图的位置补进帖文。', @seed_time - INTERVAL 168 HOUR);
 
-UPDATE posts SET accepted_reply_id=1 WHERE id=1;
+UPDATE posts SET pinned_reply_id=1 WHERE id=1;
 
 INSERT INTO post_interactions(user_id,target_type,target_id,type,created_at)
 SELECT r.author_id,'POST',p.id,'LIKE',MIN(r.created_at)
@@ -429,12 +442,23 @@ INSERT INTO post_interactions(user_id,target_type,target_id,type,created_at) VAL
   (7,'POST',14,'MARK',@seed_time - INTERVAL 3675 MINUTE),
   (9,'POST',7,'MARK',@seed_time - INTERVAL 1155 MINUTE),
   (10,'POST',50,'LIKE',@seed_time - INTERVAL 2775 MINUTE),
-  (22,'POST',13,'MARK',@seed_time - INTERVAL 495 MINUTE);
+  (22,'POST',13,'MARK',@seed_time - INTERVAL 495 MINUTE),
+  (2,'REPLY',1,'LIKE',@seed_time - INTERVAL 175 HOUR),
+  (4,'REPLY',1,'LIKE',@seed_time - INTERVAL 170 HOUR),
+  (3,'REPLY',2,'LIKE',@seed_time - INTERVAL 172 HOUR);
+
+UPDATE replies r SET like_count=(
+  SELECT COUNT(*) FROM post_interactions i WHERE i.target_type='REPLY' AND i.target_id=r.id AND i.type='LIKE'
+);
 
 UPDATE posts p SET
-  reply_count=(SELECT COUNT(*) FROM replies r WHERE r.post_id=p.id),
-  like_count=(SELECT COUNT(*) FROM post_interactions i WHERE i.target_id=p.id AND i.type='LIKE'),
-  mark_count=(SELECT COUNT(*) FROM post_interactions i WHERE i.target_id=p.id AND i.type='MARK'),
+  reply_count=(SELECT COUNT(*) FROM replies r LEFT JOIN replies root ON root.id=r.root_reply_id
+               WHERE r.post_id=p.id AND r.status='PUBLISHED'
+                 AND (r.root_reply_id IS NULL OR root.status='PUBLISHED')),
+  like_count=(SELECT COUNT(*) FROM post_interactions i
+              WHERE i.target_type='POST' AND i.target_id=p.id AND i.type='LIKE'),
+  mark_count=(SELECT COUNT(*) FROM post_interactions i
+              WHERE i.target_type='POST' AND i.target_id=p.id AND i.type='MARK'),
   updated_at=COALESCE((SELECT MAX(r.created_at) FROM replies r WHERE r.post_id=p.id),p.created_at);
 
 INSERT INTO tasks(id, requester_id, category, matching_mode, title, description, campus, location, delivery_location,
@@ -658,11 +682,14 @@ SELECT IFNULL(parent.author_id,p.author_id),'POST_REPLY',IF(parent.id IS NULL,'�
 FROM replies r JOIN posts p ON p.id=r.post_id LEFT JOIN replies parent ON parent.id=r.parent_reply_id
 WHERE r.author_id <> IFNULL(parent.author_id,p.author_id);
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,read_at,created_at) VALUES
-  (3,'REPLY_ACCEPTED','回复已被采纳','陈月采纳了你指引西门取号位置的回复。','POST',1,@seed_time - INTERVAL 174 HOUR,@seed_time - INTERVAL 175 HOUR),
+  (3,'REPLY_PINNED','回复已被置顶','陈月置顶了你指引西门取号位置的回复。','POST',1,@seed_time - INTERVAL 174 HOUR,@seed_time - INTERVAL 175 HOUR),
   (3,'FULFILLMENT_COMPLETED','任务已完成','陈月确认已收到六张展签，托管报酬已结算。','FULFILLMENT',1,@seed_time - INTERVAL 147 HOUR,@seed_time - INTERVAL 148 HOUR),
-  (3,'REVIEW_RECEIVED','收到履约评价','陈月给展签交接打了五星。','REVIEW',1,@seed_time - INTERVAL 143 HOUR,@seed_time - INTERVAL 145 HOUR),
+  (3,'REVIEW_RECEIVED','收到履约评价','陈月给展签交接打了五星。','FULFILLMENT',1,@seed_time - INTERVAL 143 HOUR,@seed_time - INTERVAL 145 HOUR),
   (2,'APPLICATION_CREATED','收到新的任务申请','宋然申请协助调整读书会海报，带来了缩印样张。','TASK',8,@seed_time - INTERVAL 7 HOUR,@seed_time - INTERVAL 8 HOUR),
   (2,'APPLICATION_CREATED','收到新的任务申请','周婷申请协助试印，可以带一张剧社的旧节目单作对照。','TASK',8,NULL,@seed_time - INTERVAL 3 HOUR),
   (3,'DIRECT_ACCEPTED','有人接下了你的任务','任可已接单，准备和你一起排查外接屏唤醒问题。','FULFILLMENT',4,NULL,@seed_time - INTERVAL 4 HOUR),
   (2,'PROOF_SUBMITTED','完成凭证待确认','梁帆已把三本预订书送到交换摊，提交了交付说明。','FULFILLMENT',5,NULL,@seed_time - INTERVAL 2 HOUR);
+INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,created_at)
+SELECT f.followee_id,'USER_FOLLOWED','新增关注',CONCAT(p.nickname,'关注了你。'),'USER',f.follower_id,f.created_at
+FROM user_follows f JOIN user_profiles p ON p.user_id=f.follower_id;
 COMMIT;

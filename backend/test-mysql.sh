@@ -54,18 +54,44 @@ mysql_test < "$project_root/deploy/mysql/schema.sql"
 for pass in 1 2; do
     mysql_test < "$project_root/deploy/mysql/reseed_demo_data.sql"
     valid="$(mysql_test --batch --skip-column-names campusbridge <<'SQL'
-SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) = 33
+SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()) = 34
   AND (SELECT COUNT(*) FROM users) > 0
   AND EXISTS (SELECT 1 FROM post_tags)
   AND EXISTS (SELECT 1 FROM posts p WHERE NOT EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id=p.id))
+  AND EXISTS (SELECT 1 FROM posts WHERE pinned_reply_id IS NOT NULL)
+  AND EXISTS (SELECT 1 FROM replies WHERE parent_reply_id<>root_reply_id)
+  AND EXISTS (SELECT 1 FROM post_interactions WHERE target_type='REPLY' AND type='LIKE')
+  AND EXISTS (
+    SELECT 1 FROM user_follows f
+    JOIN user_follows reverse_follow ON reverse_follow.follower_id=f.followee_id
+      AND reverse_follow.followee_id=f.follower_id)
+  AND EXISTS (
+    SELECT 1 FROM user_follows f
+    WHERE NOT EXISTS (SELECT 1 FROM user_follows reverse_follow
+                      WHERE reverse_follow.follower_id=f.followee_id AND reverse_follow.followee_id=f.follower_id))
   AND NOT EXISTS (
-    SELECT 1 FROM posts p
-    WHERE p.reply_count<>(SELECT COUNT(*) FROM replies r WHERE r.post_id=p.id AND r.status='PUBLISHED')
-       OR p.like_count<>(SELECT COUNT(*) FROM post_interactions i WHERE i.target_id=p.id AND i.type='LIKE')
-       OR p.mark_count<>(SELECT COUNT(*) FROM post_interactions i WHERE i.target_id=p.id AND i.type='MARK'))
+    SELECT 1 FROM posts p LEFT JOIN replies pinned ON pinned.id=p.pinned_reply_id
+    WHERE (p.pinned_reply_id IS NOT NULL
+           AND (pinned.id IS NULL OR pinned.post_id<>p.id OR pinned.root_reply_id IS NOT NULL
+                OR pinned.status<>'PUBLISHED'))
+       OR p.reply_count<>(SELECT COUNT(*) FROM replies r LEFT JOIN replies root ON root.id=r.root_reply_id
+                         WHERE r.post_id=p.id AND r.status='PUBLISHED'
+                           AND (r.root_reply_id IS NULL OR root.status='PUBLISHED'))
+       OR p.like_count<>(SELECT COUNT(*) FROM post_interactions i
+                         WHERE i.target_type='POST' AND i.target_id=p.id AND i.type='LIKE')
+       OR p.mark_count<>(SELECT COUNT(*) FROM post_interactions i
+                         WHERE i.target_type='POST' AND i.target_id=p.id AND i.type='MARK'))
   AND NOT EXISTS (
-    SELECT 1 FROM replies r JOIN replies parent ON parent.id=r.parent_reply_id
-    WHERE parent.post_id<>r.post_id OR parent.created_at>r.created_at)
+    SELECT 1 FROM replies r
+    LEFT JOIN replies parent ON parent.id=r.parent_reply_id
+    LEFT JOIN replies root ON root.id=r.root_reply_id
+    WHERE ((r.parent_reply_id IS NULL) <> (r.root_reply_id IS NULL))
+       OR (parent.id IS NOT NULL AND
+           (parent.post_id<>r.post_id OR parent.created_at>r.created_at
+            OR NOT (r.root_reply_id <=> COALESCE(parent.root_reply_id,parent.id))))
+       OR (root.id IS NOT NULL AND (root.post_id<>r.post_id OR root.root_reply_id IS NOT NULL))
+       OR r.like_count<>(SELECT COUNT(*) FROM post_interactions i
+                         WHERE i.target_type='REPLY' AND i.target_id=r.id AND i.type='LIKE'))
   AND NOT EXISTS (
     SELECT 1 FROM conversations c JOIN messages m ON m.id=c.last_message_id
     WHERE m.conversation_id<>c.id OR m.created_at<>c.last_message_at
@@ -94,6 +120,7 @@ SQL
         echo "Demo data failed consistency checks on import $pass" >&2
         exit 1
     fi
+    printf 'Demo data import %s passed consistency checks\n' "$pass"
 done
 mysql_test --execute='CREATE DATABASE campusbridge_task_test; CREATE DATABASE campusbridge_content_test;'
 

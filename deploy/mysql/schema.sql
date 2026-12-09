@@ -11,11 +11,14 @@ CREATE TABLE `users` (
   `password_hash` VARCHAR(255) NOT NULL COMMENT 'BCrypt 密码哈希',
   `role` ENUM('USER','ADMIN') NOT NULL DEFAULT 'USER' COMMENT '角色',
   `enabled` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '账号启用状态',
+  `disabled_until` DATETIME NULL COMMENT '限时封禁到期时间，封禁时空值表示永久',
+  `disabled_reason` VARCHAR(200) NULL COMMENT '封禁原因',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_users_email` (`email`),
-  KEY `idx_users_role_enabled` (`role`, `enabled`)
+  KEY `idx_users_role_enabled` (`role`, `enabled`),
+  KEY `idx_users_enabled_disabled_until` (`enabled`, `disabled_until`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户账号主表';
 
 CREATE TABLE `files` (
@@ -51,6 +54,18 @@ CREATE TABLE `user_profiles` (
   CONSTRAINT `fk_user_profiles_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_user_profiles_avatar` FOREIGN KEY (`avatar_file_id`) REFERENCES `files` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户公开资料';
+
+CREATE TABLE `user_follows` (
+  `follower_id` BIGINT UNSIGNED NOT NULL,
+  `followee_id` BIGINT UNSIGNED NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`follower_id`, `followee_id`),
+  KEY `idx_user_follows_followee_created` (`followee_id`, `created_at`),
+  KEY `idx_user_follows_follower_created` (`follower_id`, `created_at`),
+  CONSTRAINT `fk_user_follows_follower` FOREIGN KEY (`follower_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_user_follows_followee` FOREIGN KEY (`followee_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `ck_user_follows_distinct` CHECK (`follower_id` <> `followee_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户单向关注关系';
 
 CREATE TABLE `campus_verifications` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -200,13 +215,13 @@ CREATE TABLE `posts` (
   `reply_count` INT NOT NULL DEFAULT 0,
   `like_count` INT NOT NULL DEFAULT 0,
   `mark_count` INT NOT NULL DEFAULT 0,
-  `accepted_reply_id` BIGINT UNSIGNED NULL COMMENT '被采纳回复ID',
+  `pinned_reply_id` BIGINT UNSIGNED NULL COMMENT '作者置顶回复ID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_posts_author` (`author_id`, `created_at`),
   KEY `idx_posts_status_created` (`status`, `created_at`),
-  KEY `idx_posts_accepted_reply` (`accepted_reply_id`),
+  KEY `idx_posts_pinned_reply` (`pinned_reply_id`),
   CONSTRAINT `fk_posts_author` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='社区求助问答与信息交流帖子';
 
@@ -237,23 +252,26 @@ CREATE TABLE `replies` (
   `post_id` BIGINT UNSIGNED NOT NULL,
   `author_id` BIGINT UNSIGNED NOT NULL,
   `parent_reply_id` BIGINT UNSIGNED NULL,
+  `root_reply_id` BIGINT UNSIGNED NULL COMMENT '所属一级回复ID，一级回复自身为空',
   `content` TEXT NOT NULL,
   `status` ENUM('PUBLISHED','HIDDEN','DELETED') NOT NULL DEFAULT 'PUBLISHED',
   `like_count` INT NOT NULL DEFAULT 0,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_replies_post_created` (`post_id`, `created_at`, `id`),
+  KEY `idx_replies_post_root_status_created` (`post_id`, `root_reply_id`, `status`, `created_at`, `id`),
   KEY `idx_replies_author` (`author_id`),
   KEY `idx_replies_parent` (`parent_reply_id`),
   CONSTRAINT `fk_replies_post` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`),
   CONSTRAINT `fk_replies_author` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`),
-  CONSTRAINT `fk_replies_parent` FOREIGN KEY (`parent_reply_id`) REFERENCES `replies` (`id`)
+  CONSTRAINT `fk_replies_parent` FOREIGN KEY (`parent_reply_id`) REFERENCES `replies` (`id`),
+  CONSTRAINT `fk_replies_root` FOREIGN KEY (`root_reply_id`) REFERENCES `replies` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子回复';
 
 CREATE TABLE `post_interactions` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` BIGINT UNSIGNED NOT NULL,
-  `target_type` ENUM('POST') NOT NULL,
+  `target_type` ENUM('POST','REPLY') NOT NULL,
   `target_id` BIGINT UNSIGNED NOT NULL,
   `type` ENUM('LIKE','MARK') NOT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -261,7 +279,7 @@ CREATE TABLE `post_interactions` (
   UNIQUE KEY `uk_post_interactions_user_target_type` (`user_id`, `target_type`, `target_id`, `type`),
   KEY `idx_post_interactions_target` (`target_type`, `target_id`, `type`),
   CONSTRAINT `fk_post_interactions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子点赞与收藏';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子点赞收藏与回复点赞';
 
 -- 5. 1 对 1 协作任务、个人草稿箱、单次履约、内嵌争议与互评
 
