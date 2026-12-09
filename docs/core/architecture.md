@@ -1,8 +1,8 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.10 · **更新日期：** 2026-12-09
+**版本：** 2.11 · **更新日期：** 2026-12-09
 
-本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、模块依赖、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构由 [Schema](../../deploy/mysql/schema.sql) 维护。
+本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、模块依赖、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构与增量演进由 [Flyway 迁移脚本](../../core-service/src/main/resources/db/migration/) 维护。
 
 ## 1. 架构目标与技术选择
 
@@ -14,7 +14,7 @@ CampusBridge 采用前后端分离的模块化单体架构。任务招募、单�
 | 应用服务端 | Java 17、Spring Boot 3、Spring MVC | 单体进程提供 REST API、SSE 推送与原生 WebSocket 通道 |
 | 安全认证 | Spring Security、JWT、BCrypt、Cookie CSRF | 访问令牌记录签发时的角色与实名资格（15 分钟），Redis 刷新会话管理续期和撤销（7 天） |
 | 会话与限流存储 | Spring Data Redis | 各模块通过 Store 接口访问刷新会话、双维限流、验证码及一次性 WS 票据。实现类直接使用 `StringRedisTemplate`，多步原子操作使用独立 Lua 脚本 |
-| 持久化 | MyBatis-Plus、MySQL 9.7 LTS / InnoDB | 单表 CRUD 与分页使用 BaseMapper 与 Lambda Wrapper；行锁、原子条件更新与多表聚合使用显式 SQL |
+| 持久化 | MyBatis-Plus、MySQL 9.7 LTS / InnoDB、Flyway | 单表 CRUD 与分页使用 BaseMapper 与 Lambda Wrapper；行锁、原子条件更新与多表聚合使用显式 SQL；库表结构与增量迁移由 Flyway 在服务启动时自动执行 |
 | 文本检查 | `sensitive-word`（自定义词库封装） | 关闭默认内置大词库，按红线直拦、联系方式、疑似待审拆分自定义词库与白名单 |
 | 文件存储 | 本地文件系统持久卷 + MySQL 元数据 | 文件模块统一校验图片、生成存储路径并处理事务回滚清理 |
 | 邮件投递 | `EmailSender` 通道抽象（HTTP 邮件 API / SMTP / 本地日志） | 注册、忘密、换绑邮箱验证码投递，通过配置切换具体渠道 |
@@ -46,7 +46,7 @@ Nginx 将静态页面请求转发给前端静态服务，将 `/api/` 下的请�
 | --- | --- |
 | `CampusBridgeApplication` | 启动 Spring Boot 应用 |
 | `config` | 应用级 Security、JWT、Redis、WebSocket、MVC、OpenAPI、异步执行器与 MyBatis-Plus 配置 |
-| `common` | 公共响应、异常映射、请求追踪（`X-Trace-Id`）、事件与 SPI 契约及文本检查 |
+| `common` | 公共响应、路径、分页、异常映射、请求追踪（`X-Trace-Id`）、Redis 调用封装、事件与 SPI 契约及文本检查，按职责分子包组织 |
 | 12 个业务模块 | 直接位于 `com.campusbridge` 下，模块内按 Controller、Service、Mapper、实体和 DTO 分层 |
 
 `PackageBoundaryTest` 校验顶层包登记、Controller 与持久化层的职责边界，以及模块间的单向依赖。

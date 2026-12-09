@@ -9,7 +9,7 @@
 - `docs/core/api-guide.md`：当前接口公共结构、调用顺序及动态载荷的兼容说明。
 - `docs/core/development.md`：配置、启动、数据库和验证操作。
 - `docs/core/open-questions.md`：尚未由产品或部署者裁决的规则。
-- `deploy/mysql/schema.sql`：完整数据库结构。
+- `core-service/src/main/resources/db/migration/`：Flyway 数据库迁移脚本（以 `V1__init_schema.sql` 起步，后续结构与数据变更按增量版本追加）。
 - `core-service/src/main/java/com/campusbridge/`：业务服务源码。Controller、DTO 与 `docs/openapi.yaml` 定义实际接口。通过 `OpenApiExportTest` 重新导出，勿手工改生成文件。
 - `docs/reviews/`：实现差距、问题、修复证据和验证结果；按当前任务读取对应评审，业务待决项引用 docs/core/open-questions.md。
 - `docs/coursework/`：2.0 设计、M1～M4 阶段交付、协作记录及答辩材料。仅在任务明确涉及这些内容时读取，不作为 1.0 开发规格。
@@ -23,7 +23,7 @@
 4. 状态变更、积分、历史和站内通知保持同一业务动作的一致性。并发写入使用条件更新、行锁与数据库约束，并检查影响行数。
 5. 使用 WSL 工具链和 WSL Git；Java 编译目标为 17。在本仓库完成并验证独立逻辑单元后，可在确认当前分支（含 `main` 与工作分支）与远端同步且无未合并上游冲突后直接提交并推送（覆盖全局规范中多人协作仓库常规推送前的确认要求）；仅涉及重写已推送历史（强推、变基共享分支）或删除远端分支等不可逆操作时先确认。
 6. 私密配置与凭据通过环境变量或已忽略的本地配置提供。测试数据使用明确的非真实账号。
-7. 本项目为课程项目，开发与演示数据可重建。数据库结构变更直接更新 `deploy/mysql/schema.sql`，同步演示数据脚本和相关测试，通过重建数据库验证；不维护增量迁移脚本或旧数据兼容逻辑。
+7. 数据库结构与伴随的老数据迁移由 Flyway 统一管理（`core-service/src/main/resources/db/migration/V*__*.sql`）。已发布的迁移脚本不再回改，后续表结构变更及必要的数据迁移追加新版本脚本并在 `core-service` 启动时自动执行；`deploy/mysql/reseed_demo_data.sql` 保持与最新结构同步，仅用于本地开发、测试环境空库初始化和显式触发的演示库重灌。
 8. 按改动风险执行验证，优先定向测试；权限、事务和并发变更要覆盖拒绝路径与数据库行为。MockMvc 加 mock 服务的测试不能替代真实数据库验收。
 
 从仓库根目录运行 `bash core-service/test-mysql.sh` 验证后端。启动、配置和其他验证命令见 `docs/core/development.md`。报告实际修改、验证结果与未解决问题，不把历史测试结果当作当前结果。

@@ -2,53 +2,42 @@
 
 目标域名为 `campusbridge.trueisdui.online`。宿主机 Nginx 负责 HTTPS、API、通知 SSE 和聊天 WebSocket；`frontend` 和 `core-service` 分别绑定 `127.0.0.1:18101`、`127.0.0.1:18100`。服务器部署根目录为 `/home/latrommI/campusbridge`，保留仓库 `deploy/` 的相对结构。
 
-数据库由 `deploy/database/docker-compose.yml` 独立管理，运行 MySQL 9.7.4，使用专属数据卷及 `campusbridge-database` 网络，不发布宿主机端口。应用由本目录的 Compose 管理，仅 `core-service` 接入数据库网络；Redis 仅在应用网络内提供服务，Redis 数据与上传文件分别持久化到命名卷。两套 Compose 的启停与升级独立。容器日志每个服务最多保留三份 10 MB 文件。
+## 共享 MySQL 边界与服务编排
 
-数据库网络使用 `MYSQL_SUBNET` 指定网段，默认 `10.239.0.0/24`；迁移前核对目标主机路由与 Docker 网络，按需在数据库 `.env` 调整。
+应用编排位于本目录（`deploy/prod/docker-compose.yml`），管理 `core-service`、`frontend` 和本应用专用 `redis`；Redis 数据与上传文件分别持久化到命名卷，容器日志每个服务最多保留三份 10 MB 文件。
 
-## 配置与镜像
+MySQL 实例独立于应用编排，既可使用仓库内的 `deploy/database/docker-compose.yml` 单独运行，也可接入服务器上与其他应用共享的 MySQL 9.7 LTS 实例（按库隔离）。持续部署**不接管** `deploy/database` 容器启停与全局 `my.cnf` 配置。
 
-在 `deploy/database` 与 `deploy/prod` 分别复制 `.env.example` 为 `.env`，执行 `chmod 600 .env`。使用 `openssl rand -hex 32` 分别生成数据库 root 密码、应用数据库密码和 JWT 密钥。两份 `.env` 的 `MYSQL_PASSWORD` 保持一致，root 密码只放在数据库目录。用 `CORE_SERVICE_IMAGE` 和 `FRONTEND_IMAGE` 指定发布镜像。
+- `deploy/prod/docker-compose.yml` 支持通过 `MYSQL_URL`、`MYSQL_USERNAME` 和 `MYSQL_DOCKER_NETWORK` 环境变量覆盖连接地址、账号及外部 Docker 网络（默认接入 `campusbridge-database` 网络的 `mysql:3306/campusbridge`）。
+- 所有业务读写、升级前备份与演示重置操作严格限定在 `campusbridge` 专属库及仅授予 `campusbridge.*` 权限的专属账号内，不执行 `CREATE DATABASE`、`DROP DATABASE` 或依赖全局 `PROCESS` 权限的操作。
+- 使用 `deploy/database` 独立运行时，其网络通过 `MYSQL_SUBNET` 指定网段（默认 `10.239.0.0/24`）；迁移前核对目标主机路由与 Docker 网络，按需在 `deploy/database/.env` 调整。
 
-实名密钥使用模板中的公开演示值，与种子数据中的虚构身份配套；JWT 和数据库密码独立随机生成。此数据集仅用于课程演示，不录入真实实名材料。邮件填写 JoyLink 所用 HTTP 服务的根地址和授权凭据；留空时预置账号可以登录，但注册、找回密码与换邮箱不能发件。
+## 配置文件与部署状态分离
 
-首次可在本地构建镜像，避免在服务器保留 Maven、Node 构建缓存。从已配置 `.env` 的本地 `deploy/prod` 目录执行：
+为避免自动同步密钥配置时覆盖未重建服务的镜像标签，生产目录将**环境配置**与**已部署镜像状态**拆分为两个文件：
 
-```bash
-docker compose config --quiet
-docker compose build core-service frontend
-# 使用 .env.example 的默认镜像名时，可直接流式传输，无需保存镜像归档。
-docker image save campusbridge-core-service:demo campusbridge-frontend:demo \
-  | gzip | ssh latrommI@162.251.93.244 'gunzip | docker image load'
-```
+- `deploy/prod/.env`（`chmod 600`）：仅保存应用密钥、数据库连接及邮件/网络覆盖配置。日常由 CD 从 GitHub Secrets 整份覆盖生成，不再手工上服务器维护；废弃键（如旧 `BACKEND_IMAGE`）会随整份覆盖自然清除。
+- `deploy/prod/.deployed-images.env`（`chmod 600`）：单独记录最近一次健康检查通过的 `CORE_SERVICE_IMAGE` 与 `FRONTEND_IMAGE`（适配按需构建与 `sha-<commit>` 不可变标签）。仅在本次发布健康检查全部通过后更新。
 
-服务器使用同一提交的部署文件；`.env` 在服务器单独配置。保留 `deploy/prod`、`deploy/database`、`deploy/mysql` 与 `deploy/demo-files` 的相对路径。若镜像标签已修改，传输命令同步使用对应标签。
-
-## 初始化与启动
-
-先在服务器部署根目录独立启动数据库：
+所有生产 Compose 命令统一显式加载两份文件：
 
 ```bash
-cd deploy/database
-docker compose up -d --wait
+docker compose --env-file .env --env-file .deployed-images.env up -d --no-build --pull never --remove-orphans --wait
 ```
 
-数据库就绪后，在 `deploy/prod` 目录启动应用：
+实名密钥在演示环境使用与种子数据配套的公开演示值；JWT 和数据库密码应独立使用 `openssl rand -hex 32` 生成。邮件填写 HTTP 发件服务的根地址和授权凭据；留空时预置账号可以登录，但注册、找回密码与换邮箱不能发件。
 
-```bash
-docker compose up -d --no-build --remove-orphans --wait
-curl --fail --retry 20 --retry-all-errors --retry-delay 3 \
-  'http://127.0.0.1:18100/api/v1/content?size=1'
-curl --fail http://127.0.0.1:18101/
-```
+## 数据库迁移与演示数据
 
-MySQL 官方入口仅在空数据卷上创建数据库及应用账号，依次导入 `deploy/mysql/schema.sql`、`deploy/mysql/reseed_demo_data.sql`；已有卷启动时不会重新灌入数据。应用的 `--wait` 检查 Redis 与前端健康状态。后续 HTTP 请求确认 `core-service` 就绪。
+- **表结构与增量迁移**：完整建表与后续结构/数据变更由 Flyway（`core-service/src/main/resources/db/migration/V*__*.sql`）管理，`core-service` 启动时自动执行，无需手工登录 MySQL 执行 DDL。
+- **不自动重灌演示数据**：生产环境默认关闭 `campusbridge.demo-seed.script`，普通版本发布不会清空或覆盖线上数据，也不会清空 Redis 或上传文件。
+- **配套静态图**：`deploy/demo-files` 只读挂载至上传卷的 `demo/` 子目录，与 `deploy/mysql/reseed_demo_data.sql` 中的文件引用配套；用户新上传文件写入 `uploads` 命名卷。
+- **账号与场景**：预置账号与演示场景见[开发说明的账号与数据](../../docs/core/development.md#账号与数据)。
 
-`deploy/demo-files` 只读挂载至上传卷的 `demo/` 子目录，与 SQL 中的文件引用配套；新上传文件写入上传卷。更新镜像不会重新导入演示数据，也不会清空数据库、Redis 或上传文件。
+## 首次手工准备（数据库与 HTTPS）
 
-## HTTPS 入口
-
-首次签发证书时，从服务器仓库的 `deploy/prod` 目录执行：
+1. **准备数据库与最小权限账号**：若使用独立容器，在服务器 `deploy/database` 复制 `.env.example` 为 `.env`（`chmod 600`），填好密码后运行 `docker compose up -d --wait`；若接入共享 MySQL，提前创建空库 `campusbridge` 及仅授予 `campusbridge.*` 权限的应用账号。
+2. **首次签发 HTTPS 证书**（从服务器 `deploy/prod` 目录执行）：
 
 ```bash
 sudo mkdir -p /var/www/letsencrypt
@@ -60,18 +49,48 @@ sudo cp nginx/campusbridge.conf /etc/nginx/sites-available/campusbridge
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-证书续期沿用宿主机已有的 Certbot 定时任务及 Nginx reload hook。检查 `https://campusbridge.trueisdui.online/` 和 `/api/v1/content?size=1`，再通过浏览器验证登录、刷新页面保持登录、图片读取、通知与聊天连接。服务器会话 Cookie 固定启用 `Secure`。
+证书续期沿用宿主机已有的 Certbot 定时任务及 Nginx reload hook。会话 Cookie 在生产环境固定启用 `Secure`。
 
-## 演示账号与场景
+## 持续部署与演示重置自动化
 
-账号、演示密码和各角色的操作场景见[开发说明的账号与数据](../../docs/core/development.md#账号与数据)。任务按数据导入时间生成各自的招募截止时间。
+CI 仅由 `main` 的 push 触发，按改动运行对应检查。所有相关检查成功后调用 `.github/workflows/deploy.yml`，将受影响服务发布为 `ghcr.io/x-immortal/campusbridge-core-service:sha-<commit>` 或 `ghcr.io/x-immortal/campusbridge-frontend:sha-<commit>`，随后通过 SSH 同步部署文件并执行 `.github/scripts/deploy.sh`。发布任务排队执行，不取消进行中的部署。
 
-在 `deploy/prod` 执行 `docker compose down` 只停止应用，数据库继续运行。数据库启停与备份在 `deploy/database` 单独操作；普通 `down` 保留各自的数据卷。需要重置演示时停止应用，在明确允许丢弃数据后重建数据库卷，并同步重置本项目 Redis 与上传卷。迁移时同时携带数据库、上传数据和两份私密配置，并先启动数据库再启动应用。
+### 日常发布流程（`push` 到 `main`）
 
-## 持续部署
+1. 同步 `deploy/prod`、`deploy/mysql`、`deploy/demo-files` 到服务器部署目录。
+2. 按 GitHub Secrets 整份生成并覆盖 `deploy/prod/.env`（`chmod 600`）；首次部署若缺少 `.deployed-images.env` 则先初始化为空文件。
+3. 使用专属最小权限账号对目标单库执行 `mysqldump --no-tablespaces --single-transaction` 备份，压缩保存至 `$PROJECT_DIR/backups/`（`chmod 600`），自动保留最近 5 份。
+4. 登录 GHCR（临时配置结束后删除），拉取本次更新的镜像，使用 `--env-file .env --env-file .deployed-images.env` 执行 `docker compose up -d --no-build --pull never --remove-orphans --wait`；`core-service` 启动时由 Flyway 自动应用新增迁移。
+5. 检查本机后端（`127.0.0.1:18100/api/v1/content?size=1`）与前端（`127.0.0.1:18101/`）就绪后，同步宿主机 Nginx 配置（`nginx -t` 并 `reload`），再验证 `https://campusbridge.trueisdui.online/api/v1/content?size=1`。
+6. 全部检查通过后，将本次发布的镜像标签原子写入 `deploy/prod/.deployed-images.env`。
 
-CI 仅由 `main` 的 push 触发，按改动运行对应检查。所有相关检查成功后调用 `deploy.yml`。受影响的服务发布为 `ghcr.io/x-immortal/campusbridge-core-service:sha-<commit>` 或 `ghcr.io/x-immortal/campusbridge-frontend:sha-<commit>`。SSH 同步部署文件后执行 `.github/scripts/deploy.sh`。发布任务排队执行，不取消进行中的部署。
+### 手动部署与重置演示数据（`workflow_dispatch`）
 
-脚本拉取本次镜像，通过 `--remove-orphans` 清理该 Compose 项目内已从配置移除的容器，并更新应用服务。HTTPS 健康检查通过后，脚本将已发布的镜像标签写入服务器应用 `.env` 的相应变量。GHCR 凭据仅写入本次临时 Docker 配置，结束后删除。数据库 Compose 不由 CD 启停，SQL 变更不自动执行，演示数据不会在每次发布时重置。
+在 GitHub Actions 中针对 `main` 分支可手动触发部署工作流，提供 `reset_demo_db`（默认 `false`）勾选开关：
 
-GitHub Actions 使用 `SERVER_HOST`、`SERVER_USER`、`SERVER_SSH_KEY`、`SERVER_KNOWN_HOSTS`、`SERVER_PROJECT_DIR` 五个仓库 Secret；SSH 使用项目专用密钥并固定服务器主机公钥。镜像发布与远端拉取使用该次工作流的 `GITHUB_TOKEN`。数据库密码、JWT、实名密钥和邮件凭据只保存在服务器 `.env` 中。
+- **`reset_demo_db=false`**：不改库内数据，仅同步最新仓库配置、GitHub Secrets（`.env`）、Nginx 配置并平滑更新应用容器（适用于修改 Secrets 或仅同步配置）。
+- **`reset_demo_db=true`**：自动执行完整演示重置流程：
+  1. 对目标单库执行 `mysqldump --no-tablespaces --single-transaction` 备份并保留最近 5 份；
+  2. 停止 `core-service`；
+  3. 仅删除目标库内所有表（含 `flyway_schema_history`，不执行 `DROP DATABASE`）；
+  4. 启动 `core-service` 并等待就绪检查通过，由 Flyway 重新执行全部迁移建表；
+  5. 向目标库导入最新 `deploy/mysql/reseed_demo_data.sql`；
+  6. 清空本应用独立 Redis（`redis-cli FLUSHDB`）；
+  7. 重启 `core-service`，更新 Nginx 并完成最终 HTTPS 健康检查。
+
+从旧版非 Flyway 数据库首次切换时，配齐下方 GitHub Secrets 后在 `main` 分支执行一次 `reset_demo_db=true` 的手动部署即可完成切换与演示数据对齐。
+
+### GitHub Secrets 清单
+
+| Secret | 是否必填 | 用途 |
+| --- | --- | --- |
+| `SERVER_HOST`、`SERVER_USER`、`SERVER_SSH_KEY`、`SERVER_KNOWN_HOSTS`、`SERVER_PROJECT_DIR` | 必填 | SSH 连接与服务器部署根目录，使用项目专用密钥并固定主机公钥 |
+| `MYSQL_PASSWORD` | 必填 | `campusbridge` 专属数据库账号密码 |
+| `JWT_SECRET` | 必填 | 至少 32 字节的 JWT 签名密钥 |
+| `CAMPUSBRIDGE_IDENTITY_SECRET` | 必填 | 实名材料加密与查重密钥（演示数据集使用配套演示密钥） |
+| `MYSQL_URL` | 可选 | 覆盖默认 JDBC 地址（接入共享 MySQL 或自定义库名时填写） |
+| `MYSQL_USERNAME` | 可选 | 覆盖默认应用数据库用户名（默认 `campusbridge`） |
+| `MYSQL_DOCKER_NETWORK` | 可选 | 覆盖默认外部 Docker 数据库网络名（默认 `campusbridge-database`） |
+| `CAMPUSBRIDGE_MAIL_API_BASE`、`CAMPUSBRIDGE_MAIL_API_KEY` | 可选 | HTTP 邮件服务根地址与授权凭据 |
+
+镜像发布与远端拉取继续使用该次工作流的 `GITHUB_TOKEN`。

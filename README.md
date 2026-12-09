@@ -20,7 +20,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 | `frontend/` | Vue 3 + Vite Web 客户端 |
 | `app/` | HarmonyOS ArkTS 客户端工程 |
 | `contract/` | 前后端与鸿蒙端共用的协议类型、白名单及 Mock SSE |
-| `deploy/` | MySQL 表结构、演示数据及 Docker Compose（`dev` / `test`）配置 |
+| `deploy/` | 演示数据脚本及 Docker Compose（`dev` / `test` / `prod` / `database`）配置 |
 | `docs/` | 核心文档、工程评审、课程材料和历史归档，分目录维护 |
 | `evals/` | AI 助手评测集、并发压测、故障注入与红队测试 |
 | `evidence/` | 阶段联调与模拟器验证留存证据 |
@@ -35,10 +35,10 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 | [需求规格](docs/core/srs.md) | 业务范围、角色权限、状态规则与验收条件 |
 | [系统架构](docs/core/architecture.md) | 技术选择、模块职责、数据归属与一致性设计 |
 | [接口使用说明](docs/core/api-guide.md) | 公共响应、调用顺序与文件提交方案 |
-| [开发与运行](docs/core/development.md) | 配置、启动、数据库重建与验证命令 |
+| [开发与运行](docs/core/development.md) | 配置、启动、数据库迁移与验证命令 |
 | [待决事项](docs/core/open-questions.md) | 尚需确定的业务规则与部署选择 |
 
-[OpenAPI](docs/openapi.yaml) 与 [数据库 Schema](deploy/mysql/schema.sql) 保留在现有生成和维护位置。代码与规格的差距见[工程评审](docs/reviews/README.md)，工程执行约定见 [AGENTS.md](AGENTS.md)。
+[OpenAPI](docs/openapi.yaml) 与 [Flyway 迁移脚本](core-service/src/main/resources/db/migration/) 保留在现有生成和维护位置。代码与规格的差距见[工程评审](docs/reviews/README.md)，工程执行约定见 [AGENTS.md](AGENTS.md)。
 
 2.0 的双服务架构见 [Agent 架构设计](docs/agent/architecture.md)。M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursework/README.md)。原 P0～P4 材料见[历史归档](docs/archive/README.md)。
 
@@ -54,7 +54,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 (cd deploy/test && docker compose up -d --build --wait)
 ```
 
-`test` 默认访问 `http://localhost:8080`；`dev` 的前后端启动方式见下文。两套环境使用独立数据库卷，首次启动自动导入表结构和演示数据。`admin`、`chenyue` 等演示账号的密码为 `password`。完整登录邮箱、角色场景和数据重建步骤见[账号与数据](docs/core/development.md#账号与数据)。
+`test` 默认访问 `http://localhost:8080`；`dev` 的前后端启动方式见下文。两套环境使用独立数据库卷，首次空库启动 `core-service` 时由 Flyway 自动建表并自动导入演示数据。`admin`、`chenyue` 等演示账号的密码为 `password`。完整登录邮箱、角色场景和数据重建步骤见[账号与数据](docs/core/development.md#账号与数据)。
 
 ## 本地启动
 

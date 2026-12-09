@@ -7,7 +7,7 @@
 | [需求规格](core/srs.md) | 业务范围、角色权限、状态规则与验收条件 |
 | [系统架构](core/architecture.md) | 模块职责、数据归属、核心流程与一致性设计 |
 | [接口使用说明](core/api-guide.md) | 公共响应、关键调用顺序与文件提交方案 |
-| [开发与运行](core/development.md) | 配置、启动、数据库重建及验证命令 |
+| [开发与运行](core/development.md) | 配置、启动、数据库迁移及验证命令 |
 | [待决事项](core/open-questions.md) | 尚未确定的业务规则与部署选择 |
 
 ## 2.0 Agent 需求与总体架构
@@ -32,6 +32,6 @@
 | [coursework/](coursework/README.md) | 2.0 设计、M1～M4 阶段交付、协作与答辩材料 |
 | [archive/](archive/README.md) | 原 P0～P4 课程材料及完整性清单，只供历史追溯 |
 | [openapi.yaml](openapi.yaml) | 由 Controller/DTO 导出的实际接口契约 |
-| [数据库 Schema](../deploy/mysql/schema.sql) | 完整数据库结构 |
+| [数据库迁移脚本](../core-service/src/main/resources/db/migration/) | Flyway 维护的完整数据库结构与增量迁移 |
 
 课程材料和历史归档不作为 1.0 开发规格。工程评审用于记录实现与规格的差距，不代替核心文档。文件存储的实现与验证见[本地文件存储实施与验证](reviews/local-file-storage-gap.md)。

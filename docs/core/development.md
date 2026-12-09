@@ -1,14 +1,14 @@
 # 开发、配置与验证
 
-**版本：** 1.3 · **更新日期：** 2026-12-09
+**版本：** 1.4 · **更新日期：** 2026-12-09
 
 ## 本地运行
 
 后端使用 Java 17、Maven、MySQL 9.7.4 和 Redis 8.2。以下命令从仓库根目录执行。WSL 可用 `export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` 选择 JDK，然后用 `mvn -version` 核对 Java 版本。
 
-1. 复制 `deploy/dev/.env.example` 为同目录的 `.env`，填写 `MYSQL_ROOT_PASSWORD` 和 `MYSQL_PASSWORD`。运行 `(cd deploy/dev && docker compose up -d --wait)`。MySQL、Redis 默认分别监听本机 3306、6379，修改映射时同步调整 Java 进程的连接地址。
-2. 复制 `core-service/src/main/resources/application-local.example.yml` 为同目录的 `application-local.yml`。填入应用数据库密码及用 `openssl rand -hex 32` 生成的 JWT 密钥。本地模板选择日志邮件通道、演示实名加密密钥，并允许 HTTP 联调接收会话 Cookie。该覆盖文件被 Git 忽略，并排除在 JAR、镜像和 test profile 之外。
-3. 复制与演示库配套的文件，并启动后端。
+1. 复制 `deploy/dev/.env.example` 为同目录的 `.env`，填写 `MYSQL_ROOT_PASSWORD` 和 `MYSQL_PASSWORD`。运行 `(cd deploy/dev && docker compose up -d --wait)`，启动空的 `campusbridge` 数据库与 Redis。MySQL、Redis 默认分别监听本机 3306、6379，修改映射时同步调整 Java 进程的连接地址。
+2. 复制 `core-service/src/main/resources/application-local.example.yml` 为同目录的 `application-local.yml`。填入应用数据库密码及用 `openssl rand -hex 32` 生成的 JWT 密钥。本地模板选择日志邮件通道、演示实名加密密钥，允许 HTTP 联调接收会话 Cookie，并将 `campusbridge.demo-seed.script` 指向 `../deploy/mysql/reseed_demo_data.sql`。该覆盖文件被 Git 忽略，并排除在 JAR、镜像和 test profile 之外。
+3. 复制与演示库配套的文件，并启动后端。首次在空库启动时，Flyway 自动建表并应用迁移，随后在 `users` 表为空时自动导入演示数据；库中已有数据时自动跳过，日常重启不会覆盖本地测试数据。
 
 ```bash
 mkdir -p core-service/runtime/uploads/demo
@@ -27,13 +27,13 @@ cp deploy/demo-files/*.png core-service/runtime/uploads/demo/
 (cd deploy/test && docker compose ps)
 ```
 
-默认入口为 `http://localhost:8080`，测试 Compose 默认关闭 Cookie 的 `Secure` 属性以支持本机 HTTP 联调。网关将 `/api/`、通知事件流与 `/api/v1/ws/chat` 转发到后端，其他路径交给前端。MySQL 和 Redis 的宿主机调试端口分别为 3307 和 6380，仅绑定回环接口。Compose 内部使用 `mysql:3306`、`redis:6379`。
+默认入口为 `http://localhost:8080`，测试 Compose 默认关闭 Cookie 的 `Secure` 属性以支持本机 HTTP 联调，并只读挂载 `deploy/mysql/reseed_demo_data.sql` 供 `core-service` 在 Flyway 建表后的空库自动导入。网关将 `/api/`、通知事件流与 `/api/v1/ws/chat` 转发到后端，其他路径交给前端。MySQL 和 Redis 的宿主机调试端口分别为 3307 和 6380，仅绑定回环接口。Compose 内部使用 `mysql:3306`、`redis:6379`。
 
-服务器课程演示使用 [服务器部署说明](../../deploy/prod/README.md) 中的两套独立编排：`deploy/database` 管理 MySQL 及数据卷，`deploy/prod` 管理前后端和 Redis。后端通过独立数据库网络连接 MySQL，宿主机 Nginx 终止 TLS，Cookie 固定启用 `Secure`。CD 只更新应用，数据库单独管理。
+服务器演示部署见 [服务器部署说明](../../deploy/prod/README.md)。应用编排位于 `deploy/prod`，可连接独立 `deploy/database` 或与其他应用共享的 MySQL 实例（按 `campusbridge` 专属库与最小权限账号隔离）。CD 不接管数据库容器启停与全局 `my.cnf`，升级前自动对单库做 `mysqldump` 备份，服务启动时由 Flyway 自动执行结构与数据迁移；应用 `.env` 由 GitHub Secrets 自动生成，已部署镜像标签独立记录在 `.deployed-images.env`。宿主机 Nginx 终止 TLS，Cookie 固定启用 `Secure`，生产环境不开启启动期演示数据自动导入。
 
 ### 账号与数据
 
-首次使用空卷时，MySQL 按顺序执行 [建表脚本](../../deploy/mysql/schema.sql) 与[演示数据脚本](../../deploy/mysql/reseed_demo_data.sql)。演示密码统一为 `password`。在登录页展开“使用演示账号”，选择学生身份即可填入邮箱和密码。
+首次在空库启动 `core-service` 时，Flyway 先执行 [数据库迁移脚本](../../core-service/src/main/resources/db/migration/) 建表；本地开发与容器测试在配置 `campusbridge.demo-seed.script` 且 `users` 表为空时自动导入 [演示数据脚本](../../deploy/mysql/reseed_demo_data.sql)。演示密码统一为 `password`。在登录页展开“使用演示账号”，选择学生身份即可填入邮箱和密码。
 
 | 账号 | 登录后可演示的场景 |
 | --- | --- |
@@ -50,7 +50,8 @@ cp deploy/demo-files/*.png core-service/runtime/uploads/demo/
 
 | 配置 | 用途 |
 | --- | --- |
-| `MYSQL_URL`、`MYSQL_USERNAME`、`MYSQL_PASSWORD` | JDBC 地址、应用账号与密码。默认库为 `campusbridge`，服务按北京时间运行，HikariCP 连接使用 READ COMMITTED |
+| `MYSQL_URL`、`MYSQL_USERNAME`、`MYSQL_PASSWORD` | JDBC 地址、应用账号与密码。默认库为 `campusbridge`，服务按北京时间运行，HikariCP 连接使用 READ COMMITTED，支持在共享 MySQL 实例场景按环境变量覆盖 |
+| `CAMPUSBRIDGE_DEMO_SEED_SCRIPT` | 控制 `campusbridge.demo-seed.script`，默认空（关闭）。配置脚本路径后，`core-service` 在 Flyway 迁移完成且 `users` 表为空时自动导入演示数据；已有数据时跳过，生产环境不开启 |
 | `SPRING_DATA_REDIS_HOST`、`SPRING_DATA_REDIS_PORT` | Redis 主机和端口，默认本机 6379。邮箱验证码、限流、刷新会话与聊天握手票据依赖 Redis。各套 Compose 使用 `noeviction` 策略 |
 | `CAMPUSBRIDGE_SESSION_COOKIE_SECURE` | 控制 `campusbridge.session.cookie-secure`。默认 `true`，为 `CB-REFRESH` 和 `XSRF-TOKEN` 设置 `Secure`。仅本地 HTTP 联调或测试设为 `false`，测试 Compose 从同名环境变量传入后端 |
 | `JWT_SECRET` | 至少 32 字节的签名密钥。访问令牌有效 15 分钟，刷新会话绝对有效期 7 天 |
@@ -71,13 +72,13 @@ bash core-service/test-mysql.sh
 (cd core-service && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)
 ```
 
-第一条运行常规门禁。第二条需要 Docker、OpenSSL、JDK 17 和 Maven，临时启动 MySQL 与 Redis，导入正式结构及演示数据，为事务、权限和并发测试建立隔离库，然后运行 `mvn -B -ntp clean checkstyle:check verify`。端口由 Docker 自动分配，结束时删除本次容器及临时数据。第三条核对后端 `GET /api/v1/v3/api-docs` 与 `GET /api/v1/v3/api-docs.yaml` 描述的契约一致，并逐字节比对 YAML 与 [仓库契约](../openapi.yaml)。公共契约变更后，给第三条命令追加 Maven 参数 `-DupdateOpenApi=true` 重新导出，再运行原命令核对结果。
+第一条运行常规门禁。第二条需要 Docker、OpenSSL、JDK 17 和 Maven，临时启动 MySQL 与 Redis，通过 Flyway 执行迁移、导入演示数据并验证一致性，为事务、权限和并发测试建立隔离库，然后运行 `mvn -B -ntp clean checkstyle:check verify`。端口由 Docker 自动分配，结束时删除本次容器及临时数据。第三条核对后端 `GET /api/v1/v3/api-docs` 与 `GET /api/v1/v3/api-docs.yaml` 描述的契约一致，并逐字节比对 YAML 与 [仓库契约](../openapi.yaml)。公共契约变更后，给第三条命令追加 Maven 参数 `-DupdateOpenApi=true` 重新导出，再运行原命令核对结果。
 
 手动定向验证时仅使用可重建的专用数据库。部分用例会重建整个测试库。
 
 | 环境变量 | 值或约束 |
 | --- | --- |
-| `CAMPUSBRIDGE_TEST_MYSQL_URL`、`CAMPUSBRIDGE_TEST_MYSQL_USER`、`CAMPUSBRIDGE_TEST_MYSQL_PASSWORD` | 先导入正式 schema 的独立数据库，库名以 `_test` 结尾 |
+| `CAMPUSBRIDGE_TEST_MYSQL_URL`、`CAMPUSBRIDGE_TEST_MYSQL_USER`、`CAMPUSBRIDGE_TEST_MYSQL_PASSWORD` | 已完成 Flyway 迁移的独立数据库，库名以 `_test` 结尾 |
 | `CAMPUSBRIDGE_MYSQL_TEST_URL`、`CAMPUSBRIDGE_MYSQL_TEST_USER`、`CAMPUSBRIDGE_MYSQL_TEST_PASSWORD` | 内容持久化测试专用库 `campusbridge_content_test` |
 | `SPRING_DATA_REDIS_PORT`、`CAMPUSBRIDGE_TEST_REDIS_PORT` | 本机独立测试 Redis 的映射端口 |
 
