@@ -126,7 +126,8 @@ public class VerificationServiceImpl implements VerificationService {
     @Override
     @Transactional(readOnly = true)
     public PagedResult<VerificationDetail> list(VerificationStatus status, String keyword, int page, int size) {
-        var result = campusVerificationMapper.selectHistory(Page.of(page, size), status, keyword);
+        String filter = keyword == null || keyword.isBlank() ? null : keyword.strip();
+        var result = campusVerificationMapper.selectHistory(Page.of(page, size), status, filter);
         return new PagedResult<>(result.getRecords().stream().map(this::detail).toList(),
                 page, size, result.getTotal());
     }

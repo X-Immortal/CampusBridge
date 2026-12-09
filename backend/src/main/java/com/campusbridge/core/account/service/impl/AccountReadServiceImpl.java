@@ -35,7 +35,8 @@ public class AccountReadServiceImpl implements AccountReadService {
 
     @Override
     public PagedResult<UserSearchView> search(String keyword, int page, int size) {
-        var result = users.search(Page.of(page, size), keyword);
+        String filter = keyword == null || keyword.isBlank() ? null : keyword.strip();
+        var result = users.search(Page.of(page, size), filter);
         return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
                 page, size, result.getTotal());
     }

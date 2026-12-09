@@ -568,14 +568,14 @@ class AuthenticationFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
         mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"days\":2,\"reason\":\"测试封禁\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"days\":2,\"reason\":\"  测试封禁　\"}"))
                 .andExpect(status().isOk());
         assertThat(sessions.active(owner, ownerSession.credential().sid())).isFalse();
         assertThat(sessions.active(owner, otherDevice.credential().sid())).isFalse();
         assertThatThrownBy(() -> auth.login(email, "passwordTest1")).isInstanceOf(BusinessException.class);
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
                 assertThat(notices(owner, "ACCOUNT_DISABLED")).isOne());
-        mvc.perform(get("/admin/users").param("keyword", email).param("enabled", "false")
+        mvc.perform(get("/admin/users").param("keyword", " " + email + " ").param("enabled", "false")
                         .param("verified", "false").header("Authorization", adminSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].email").value(email))
@@ -585,14 +585,14 @@ class AuthenticationFlowIntegrationTest {
 
         mvc.perform(get("/users/search")).andExpect(status().isUnauthorized());
         jdbc.update("UPDATE user_profiles SET nickname = '定时封禁测试同学' WHERE user_id = ?", owner);
-        mvc.perform(get("/users/search").param("keyword", "定时封禁测试").header("Authorization", adminSession))
+        mvc.perform(get("/users/search").param("keyword", "　定时封禁测试 ").header("Authorization", adminSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
         expire(owner);
         assertThat(auth.login(email, "passwordTest1")).isNotNull();
         assertEnabledAndSanctionCleared(owner);
         assertThatThrownBy(() -> auth.refresh(ownerSession.credential().cookie()))
                 .isInstanceOf(BusinessException.class);
-        mvc.perform(get("/users/search").param("keyword", "定时封禁测试").header("Authorization", adminSession))
+        mvc.perform(get("/users/search").param("keyword", "　定时封禁测试 ").header("Authorization", adminSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].userId").value(owner))
                 .andExpect(jsonPath("$.data.items[0].email").doesNotHaveJsonPath())
@@ -603,7 +603,7 @@ class AuthenticationFlowIntegrationTest {
         assertThat(auth.refresh(existing.cookie())).isNotNull();
         assertEnabledAndSanctionCleared(owner);
         expire(owner);
-        mvc.perform(get("/admin/users").param("keyword", email).param("enabled", "true")
+        mvc.perform(get("/admin/users").param("keyword", " " + email + " ").param("enabled", "true")
                         .header("Authorization", adminSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
         assertEnabledAndSanctionCleared(owner);
@@ -613,7 +613,10 @@ class AuthenticationFlowIntegrationTest {
         assertThat(notices(owner, "ACCOUNT_ENABLED")).isZero();
 
         mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
-                        .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk());
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\" 　\"}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT disabled_reason FROM users WHERE id = ?", String.class, owner))
+                .isNull();
         expiry.restoreExpiredAccounts();
         assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id = ?", Integer.class, owner)).isZero();
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -639,7 +642,7 @@ class AuthenticationFlowIntegrationTest {
         verification.review(admin, review, false, "证明材料不清晰");
         String route = "/admin/verifications";
         for (String match : List.of(keyword, keyword + "大学", keyword + "学院")) {
-            mvc.perform(get(route).param("keyword", match).param("status", "REJECTED")
+            mvc.perform(get(route).param("keyword", " " + match + "　").param("status", "REJECTED")
                             .header("Authorization", adminSession))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.total").value(1))

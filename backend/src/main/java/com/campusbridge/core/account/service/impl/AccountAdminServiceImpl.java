@@ -32,7 +32,8 @@ public class AccountAdminServiceImpl implements AccountAdminService {
     @Transactional
     public PagedResult<AdminUserView> list(String keyword, Boolean enabled, Boolean verified, int page, int size) {
         users.restoreExpiredAccounts();
-        var result = users.adminList(Page.of(page, size), keyword, enabled, verified);
+        String filter = keyword == null || keyword.isBlank() ? null : keyword.strip();
+        var result = users.adminList(Page.of(page, size), filter, enabled, verified);
         var profiles = credits.profiles(result.getRecords().stream().map(AdminUserView.Row::userId).toList());
         var items = result.getRecords().stream()
                 .map(user -> user.toView(profiles.get(user.userId()), apiPaths)).toList();
@@ -46,12 +47,13 @@ public class AccountAdminServiceImpl implements AccountAdminService {
         if (target.getRole() == UserRole.ADMIN) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED, "不能封禁管理员账号");
         }
-        if (users.disable(userId, days, reason) != 1) {
+        String detail = reason == null || reason.isBlank() ? null : reason.strip();
+        if (users.disable(userId, days, detail) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
         events.publishEvent(new AccountSessionsInvalidated(userId, null));
         String duration = days == null ? "你的账号已被永久封禁。" : "你的账号已被封禁 " + days + " 天。";
-        notify(userId, NotificationType.ACCOUNT_DISABLED, "账号封禁", reason == null ? duration : duration + reason);
+        notify(userId, NotificationType.ACCOUNT_DISABLED, "账号封禁", detail == null ? duration : duration + detail);
     }
 
     @Override
