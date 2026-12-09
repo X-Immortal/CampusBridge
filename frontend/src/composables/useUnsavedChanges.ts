@@ -1,0 +1,24 @@
+import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import { ElMessageBox } from 'element-plus'
+
+export function useUnsavedChanges(dirty: () => boolean, busy: () => boolean = () => false) {
+  let pending: Promise<boolean> | undefined
+  function confirmDiscard() {
+    if (busy()) return Promise.resolve(false)
+    if (!dirty()) return Promise.resolve(true)
+    pending ??= ElMessageBox.confirm('当前输入尚未保存，离开后将丢失。', '放弃未保存的内容？', {
+      confirmButtonText: '放弃修改', cancelButtonText: '继续编辑', type: 'warning',
+      closeOnClickModal: false, distinguishCancelAndClose: true
+    }).then(() => true, () => false).finally(() => { pending = undefined })
+    return pending
+  }
+  function beforeUnload(event: BeforeUnloadEvent) {
+    if (dirty() || busy()) { event.preventDefault(); event.returnValue = '' }
+  }
+  onMounted(() => window.addEventListener('beforeunload', beforeUnload))
+  onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+  onBeforeRouteLeave(confirmDiscard)
+  onBeforeRouteUpdate(confirmDiscard)
+  return { confirmDiscard }
+}

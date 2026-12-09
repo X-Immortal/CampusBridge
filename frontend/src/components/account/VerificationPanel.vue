@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { FormInstance } from 'element-plus'
 import { cancelCurrentVerification, getMyVerification, submitVerification } from '@/api/account'
 import type { Schema } from '@/api/types'
 import { ApiError } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { verificationStatuses } from '@/constants/account'
 import { formatDateTime } from '@/composables/presentation'
@@ -28,6 +29,15 @@ const reload = () => load(async () => {
     throw cause
   }
 })
+const initial = ref(JSON.stringify(form))
+useUnsavedChanges(() => verification.value?.status !== 'PENDING' && verification.value?.status !== 'VERIFIED' && (JSON.stringify(form) !== initial.value || files.value.length > 0), () => busy.value)
+watch(verification, value => {
+  if (value?.status === 'VERIFIED' && !session.identity?.verified) void refreshQualification()
+  if (value?.status === 'REJECTED') {
+    Object.assign(form, { realName: value.realName ?? '', school: value.school ?? '', studentNumber: value.studentNumber ?? '', department: value.department ?? '' })
+    initial.value = JSON.stringify(form)
+  }
+})
 void reload()
 
 async function submit() {
@@ -46,7 +56,7 @@ async function withdraw() {
 }
 
 async function refreshQualification() {
-  await run(() => session.renewSession(), '实名资格已刷新')
+  await run(() => session.renewSession())
 }
 </script>
 
@@ -103,10 +113,10 @@ async function refreshQualification() {
       </div>
       <div v-else-if="verification?.status === 'VERIFIED'" class="actions">
         <el-button v-if="!session.identity?.verified" type="primary" :loading="busy" @click="refreshQualification">
-          刷新当前会话实名资格
+          重新同步认证状态
         </el-button>
       </div>
-      <el-form v-else ref="detailForm" :model="form" label-position="top" @submit.prevent="submit">
+      <el-form v-else ref="detailForm" :model="form" :disabled="busy" label-position="top" @submit.prevent="submit">
         <div class="verify-grid">
           <el-form-item label="真实姓名" prop="realName" :rules="[{ required: true, min: 2, max: 20, message: '请输入 2 至 20 字的真实姓名' }]">
             <el-input v-model.trim="form.realName" maxlength="20" placeholder="与校园卡一致" />

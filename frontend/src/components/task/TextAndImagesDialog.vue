@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import ImagePicker from '@/components/shared/ImagePicker.vue'
 
 const props = defineProps<{
@@ -24,6 +25,11 @@ const rules = computed<FormRules>(() => ({
   }]
 }))
 
+const { confirmDiscard } = useUnsavedChanges(() => visible.value && (!!form.value.text.trim() || files.value.length > 0), () => visible.value && !!props.busy)
+async function close(done?: () => void) {
+  if (await confirmDiscard()) { visible.value = false; done?.() }
+}
+
 watch(visible, value => {
   if (value) {
     form.value = { text: '' }
@@ -39,7 +45,7 @@ async function submit() {
 <template>
   <el-dialog
     v-model="visible" append-to-body :title="title" width="min(92vw, 560px)"
-    :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" destroy-on-close
+    :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" :before-close="close" destroy-on-close
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="busy" @submit.prevent="submit">
       <el-form-item prop="text" :label="label">
@@ -49,7 +55,7 @@ async function submit() {
         <ImagePicker v-model="files" :limit="9" />
       </el-form-item>
       <div class="actions">
-        <el-button :disabled="busy" @click="visible = false">取消</el-button>
+        <el-button :disabled="busy" @click="close()">取消</el-button>
         <el-button type="primary" native-type="submit" :loading="busy">提交</el-button>
       </div>
     </el-form>

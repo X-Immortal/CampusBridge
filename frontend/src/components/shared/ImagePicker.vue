@@ -3,7 +3,7 @@ import { ElMessage } from 'element-plus'
 import type { UploadUserFile } from 'element-plus'
 import { ref } from 'vue'
 
-const props = withDefaults(defineProps<{ limit?: number }>(), { limit: 1 })
+const props = withDefaults(defineProps<{ limit?: number; disabled?: boolean }>(), { limit: 1 })
 const files = defineModel<File[]>({ required: true })
 const entries = ref<UploadUserFile[]>([])
 
@@ -22,6 +22,8 @@ defineExpose({ clear: () => { entries.value = []; files.value = [] } })
   <el-upload
     v-model:file-list="entries"
     :auto-upload="false"
+    list-type="picture"
+    :disabled="props.disabled"
     :limit="props.limit"
     :multiple="props.limit > 1"
     accept="image/*"
@@ -29,6 +31,6 @@ defineExpose({ clear: () => { entries.value = []; files.value = [] } })
     :on-remove="update"
     :on-exceed="() => ElMessage.warning(`最多选择 ${props.limit} 张图片`)"
   >
-    <el-button>选择图片</el-button>
+    <el-button :disabled="props.disabled">选择图片</el-button>
   </el-upload>
 </template>

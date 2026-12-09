@@ -32,8 +32,6 @@ function submitReject() {
   }
   error.value = ''
   emit('reject', text)
-  rejecting.value = false
-  reason.value = ''
 }
 </script>
 

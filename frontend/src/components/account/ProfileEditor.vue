@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance } from 'element-plus'
 import { getMyProfile, updateMyProfile, uploadAvatar } from '@/api/account'
@@ -13,6 +14,7 @@ import { nicknameRules } from '@/constants/validation'
 const inbox = useInboxStore()
 const form = ref<FormInstance>()
 const files = ref<File[]>([])
+const avatarUrl = ref<string>()
 const picker = ref<InstanceType<typeof ImagePicker>>()
 const defaultCampuses = ['仙林', '鼓楼', '浦口', '苏州']
 const values = reactive<Schema<'UpdateUserProfileRequest'>>({ nickname: '', bio: '', campus: '', college: '', interestTags: [], skillTags: [] })
@@ -27,8 +29,12 @@ const campusOptions = computed(() => {
   return defaultCampuses
 })
 
+const clean = ref('')
+useUnsavedChanges(() => !!clean.value && (JSON.stringify(values) !== clean.value || files.value.length > 0), () => busy.value)
+
 watch(profile, (current) => {
   if (!current) return
+  avatarUrl.value = current.avatarUrl
   Object.assign(values, {
     nickname: current.nickname ?? '',
     bio: current.bio ?? '',
@@ -37,6 +43,7 @@ watch(profile, (current) => {
     interestTags: current.interestTags ?? [],
     skillTags: current.skillTags ?? []
   })
+  clean.value = JSON.stringify(values)
 })
 
 async function saveProfile() {
@@ -52,7 +59,8 @@ async function saveAvatar() {
   if (!file) return
   if (await run(async () => {
     await uploadAvatar(file)
-    await reload()
+    const updated = await getMyProfile()
+    avatarUrl.value = updated.avatarUrl
     void inbox.refreshProfile()
   }, '头像已更新')) picker.value?.clear()
 }
@@ -63,16 +71,16 @@ async function saveAvatar() {
     <div class="profile-editor">
       <div class="avatar-row">
         <div class="avatar-row__identity">
-          <UserAvatar :src="profile?.avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />
+          <UserAvatar :src="avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />
           <strong>个人头像</strong>
         </div>
         <div class="actions">
-          <ImagePicker ref="picker" v-model="files" />
+          <ImagePicker ref="picker" v-model="files" :disabled="busy" />
           <el-button v-if="files.length" type="primary" size="small" :loading="busy" @click="saveAvatar">确认上传</el-button>
         </div>
       </div>
 
-      <el-form ref="form" :model="values" label-position="top" @submit.prevent="saveProfile">
+      <el-form ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="saveProfile">
         <div class="profile-grid">
           <el-form-item label="昵称" prop="nickname" :rules="[{ required: true, message: '请输入昵称' }, ...nicknameRules]">
             <el-input v-model.trim="values.nickname" maxlength="20" show-word-limit />

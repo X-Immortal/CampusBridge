@@ -75,7 +75,7 @@ async function toggleBlock() {
   const peerId = data.value?.peerUserId
   if (!peerId) return
   if (!blocked.value) {
-    const confirmed = await ElMessageBox.confirm('拉黑后，双方将无法发送新消息。', '拉黑用户', {
+    const confirmed = await ElMessageBox.confirm('拉黑后双方无法私聊，并解除双方关注。', '拉黑用户', {
       confirmButtonText: '确认拉黑', cancelButtonText: '取消', type: 'warning'
     }).then(() => true, () => false)
     if (!confirmed) return

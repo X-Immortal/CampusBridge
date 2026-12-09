@@ -170,7 +170,7 @@ async function review(reason?: string) {
           <span v-else class="muted">暂无证明图片</span>
         </div>
 
-        <ReviewActions v-if="selected.status === 'PENDING'" :busy="busy" :reason-limit="200" @approve="review()" @reject="review" />
+        <ReviewActions :key="selected.id" v-if="selected.status === 'PENDING'" :busy="busy" :reason-limit="200" @approve="review()" @reject="review" />
       </aside>
     </div>
   </section>

@@ -4,6 +4,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { X } from '@lucide/vue'
 import { createPost, updatePost } from '@/api/community'
 import type { Schema } from '@/api/types'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
 import { usePostTopics } from '@/composables/postTopics'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
@@ -39,10 +40,18 @@ const imagesChanged = computed(() => {
     || initialIds.some((id, idx) => id !== currentIds[idx])
 })
 
+const initial = ref('')
+const snapshot = () => JSON.stringify(data)
+const { confirmDiscard } = useUnsavedChanges(() => open.value && (snapshot() !== initial.value || imagesChanged.value), () => open.value && busy.value)
+async function close(done?: () => void) {
+  if (await confirmDiscard()) { open.value = false; done?.() }
+}
+
 watch(open, visible => {
   if (!visible) return
   if (!props.suggestions) void loadTopics()
   Object.assign(data, { title: props.post?.title ?? '', content: props.post?.content ?? '', tags: [...(props.post?.tags ?? [])] })
+  initial.value = snapshot()
   keptImages.value = [...(props.existingImages ?? [])]
   files.value = []
   picker.value?.clear()
@@ -75,10 +84,10 @@ async function save() {
 </script>
 
 <template>
-  <el-dialog v-model="open" append-to-body :title="post ? '编辑帖子' : '发布帖子'" width="min(94vw, 660px)" :close-on-click-modal="!busy">
-    <el-form ref="form" :model="data" :rules="rules" label-position="top" @submit.prevent="save">
+  <el-dialog v-model="open" append-to-body :title="post ? '编辑帖子' : '发布帖子'" width="min(94vw, 660px)" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" :before-close="close">
+    <el-form ref="form" :model="data" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="save">
       <el-form-item label="标题" prop="title"><el-input v-model="data.title" maxlength="100" show-word-limit /></el-form-item>
-      <el-form-item label="正文" prop="content"><el-input v-model="data.content" type="textarea" :rows="6" maxlength="5000" show-word-limit /></el-form-item>
+      <el-form-item label="正文" prop="content"><el-input v-model="data.content" type="textarea" :autosize="{ minRows: 8, maxRows: 16 }" maxlength="5000" show-word-limit /></el-form-item>
       <el-form-item label="话题标签（选填）">
         <PostTagInput v-if="open" ref="tagInput" v-model="data.tags" :suggestions="suggestions ?? topics" />
       </el-form-item>
@@ -105,7 +114,7 @@ async function save() {
 
       <div class="actions">
         <el-button type="primary" native-type="submit" :loading="busy">{{ post ? '保存修改' : '发布' }}</el-button>
-        <el-button :disabled="busy" @click="open = false">取消</el-button>
+        <el-button :disabled="busy" @click="close()">取消</el-button>
       </div>
     </el-form>
   </el-dialog>

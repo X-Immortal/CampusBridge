@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { ArrowLeft, Coins, FileWarning, Save, ShieldCheck } from '@lucide/vue'
 import {
@@ -109,11 +109,18 @@ async function saveAndLeave() {
   await router.push(target.fullPath)
 }
 
+function beforeUnload(event: BeforeUnloadEvent) {
+  if (isDirty.value || busy.value) { event.preventDefault(); event.returnValue = '' }
+}
+onMounted(() => window.addEventListener('beforeunload', beforeUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+
 onBeforeRouteLeave((to) => {
   if (bypassGuard.value) {
     bypassGuard.value = false
     return true
   }
+  if (busy.value) return false
   if (!isDirty.value) return true
   pendingTarget.value = to
   leaveDialogOpen.value = true
