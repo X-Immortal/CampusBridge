@@ -107,7 +107,7 @@ watch([filters, sortBy, keyword], () => { void feed.reload() }, { immediate: tru
 .task-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 24px;
 }
 
 @media (max-width: 1120px) {

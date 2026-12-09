@@ -71,7 +71,7 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
           <router-link v-if="item.id" class="ranking__post" :to="{ name: 'post-detail', params: { postId: item.id } }">
             <span class="ranking__index tabular" :class="{ 'is-top': index < 3 }">{{ index + 1 }}</span>
             <span class="ranking__title">{{ item.title }}</span>
-            <small class="tabular">{{ item.replyCount ?? 0 }}</small>
+            <small class="tabular">{{ item.replyCount ?? 0 }} 回复</small>
           </router-link>
         </li>
       </ul>

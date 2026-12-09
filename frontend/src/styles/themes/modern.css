@@ -15,8 +15,8 @@
   /* 炭墨文字层级 */
   --color-text: #181c24;
   --color-text-secondary: #485060;
-  --color-text-muted: #71798b;
-  --color-text-placeholder: #979fb0;
+  --color-text-muted: #626b7d;
+  --color-text-placeholder: #687185;
 
   /* 轻盈现代描边 */
   --color-border-ink: #c2c8d6;
@@ -53,7 +53,7 @@
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
   --shadow-btn: 0 1px 3px rgba(122, 40, 135, 0.22);
-  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.025);
+  --shadow-card: none;
   --shadow-card-hover: 0 8px 22px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.04);
   --shadow-dropdown: 0 12px 30px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
   --shadow-modal: 0 22px 52px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06);

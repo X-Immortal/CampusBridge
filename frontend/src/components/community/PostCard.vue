@@ -392,16 +392,17 @@ async function toggleReplyLike(reply: Schema<'ReplyView'>) {
 .post-card {
   position: relative;
   overflow: hidden;
+  border: 0;
+  box-shadow: none;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .post-card:hover {
-  border-color: var(--color-brand-border);
-  box-shadow: var(--shadow-card-hover);
+  box-shadow: none;
 }
 
 .post-card__main {
-  padding: 16px 20px 14px;
+  padding: 12px 4px 20px;
 }
 
 .post-card__head {
@@ -453,7 +454,7 @@ a.post-card__author-name:hover {
 
 .post-card__body {
   margin-top: 10px;
-  padding-left: 52px;
+  padding-left: 0;
   display: grid;
   gap: 8px;
 }

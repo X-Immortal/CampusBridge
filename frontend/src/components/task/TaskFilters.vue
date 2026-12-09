@@ -277,24 +277,15 @@ defineExpose({ choose, reset })
 <style scoped>
 .task-sticky-bar {
   position: sticky;
-  top: var(--header-height);
+  top: var(--header-offset, 60px);
   z-index: 25;
-  margin-inline: -6px;
-  padding: 6px 6px 10px;
-  border-radius: var(--radius-card);
-  border: 1px solid transparent;
-  background: transparent;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast),
-    box-shadow var(--transition-fast), padding var(--transition-fast);
+  margin-inline: calc(-1 * clamp(16px, 3vw, 28px));
+  padding: 14px clamp(16px, 3vw, 28px);
+  background: var(--color-surface);
 }
 
 .task-sticky-bar.is-docked {
-  top: calc(var(--header-height) + 8px);
-  padding: 8px 14px;
-  background: var(--color-shell);
-  backdrop-filter: var(--shell-blur);
-  border: var(--card-border);
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 4px 8px -6px rgba(35, 25, 45, 0.25);
 }
 
 .task-sticky-bar__row {
@@ -324,12 +315,6 @@ defineExpose({ choose, reset })
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
-.task-sticky-bar.is-docked .cat-tab {
-  height: 30px;
-  padding: 0 12px;
-  font-size: var(--font-size-xs);
-}
-
 .cat-tab:hover {
   border-color: var(--color-brand-border);
   color: var(--color-brand);
@@ -354,12 +339,8 @@ defineExpose({ choose, reset })
   align-items: center;
   gap: 4px;
   padding-right: 4px;
-  border-right: 1px solid var(--color-border-soft);
-  transition: opacity var(--transition-fast);
-}
 
-.task-sticky-bar.is-docked .campus-quick {
-  display: none;
+  transition: opacity var(--transition-fast);
 }
 
 .campus-pill {

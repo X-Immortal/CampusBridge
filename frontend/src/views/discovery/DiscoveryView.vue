@@ -91,38 +91,38 @@ function toggleTopic(next?: string) {
         </div>
       </aside>
 
-      <div class="browse-main">
+      <div class="browse-main discovery-feed">
         <ContentFeed :sort-by="sortBy" @topic="toggleTopic" />
       </div>
 
-      <aside class="browse-rail browse-rail--trailing discovery-rail" aria-label="签到与榜单">
-        <section class="paper-surface discovery-quick">
-          <div class="discovery-quick__checkin">
-            <div class="discovery-quick__copy">
-              <strong>每日签到</strong>
-              <span>{{ checkedIn ? '今日积分已到账' : '每日签到领 5 积分' }}</span>
-            </div>
-            <button
-              v-if="session.identity"
-              type="button"
-              class="checkin-btn"
-              :class="{ 'is-done': checkedIn }"
-              :disabled="busy || checkedIn"
-              @click="quickCheckIn"
-            >
-              <CheckCircle2 v-if="checkedIn" :size="14" aria-hidden="true" />
-              <CalendarCheck v-else :size="14" aria-hidden="true" />
-              {{ checkedIn ? '已签到' : '签到 +5' }}
-            </button>
-            <router-link v-else class="checkin-btn" :to="login">
-              <CalendarCheck :size="14" aria-hidden="true" /> 去签到
-            </router-link>
+      <section class="discovery-quick" aria-label="签到与发布">
+        <div class="discovery-quick__checkin">
+          <div class="discovery-quick__copy">
+            <strong>每日签到</strong>
+            <span>{{ checkedIn ? '今日积分已到账' : '每日签到领 5 积分' }}</span>
           </div>
-          <router-link class="discovery-quick__post" :to="{ name: 'posts', query: { new: '1' } }">
-            <PenLine :size="14" aria-hidden="true" /> 写一条校园动态或求助
+          <button
+            v-if="session.identity"
+            type="button"
+            class="checkin-btn"
+            :class="{ 'is-done': checkedIn }"
+            :disabled="busy || checkedIn"
+            @click="quickCheckIn"
+          >
+            <CheckCircle2 v-if="checkedIn" :size="14" aria-hidden="true" />
+            <CalendarCheck v-else :size="14" aria-hidden="true" />
+            {{ checkedIn ? '已签到' : '签到 +5' }}
+          </button>
+          <router-link v-else class="checkin-btn" :to="login">
+            <CalendarCheck :size="14" aria-hidden="true" /> 去签到
           </router-link>
-        </section>
+        </div>
+        <router-link class="discovery-quick__post" :to="{ name: 'posts', query: { new: '1' } }">
+          <PenLine :size="14" aria-hidden="true" /> 发布动态
+        </router-link>
+      </section>
 
+      <aside class="browse-rail browse-rail--trailing discovery-rail" aria-label="校园榜单">
         <RecommendationsPanel />
       </aside>
     </div>
@@ -130,17 +130,32 @@ function toggleTopic(next?: string) {
 </template>
 
 <style scoped>
+.discovery-layout {
+  grid-template-areas: 'nav quick rail' 'nav feed rail';
+  grid-template-rows: auto 1fr;
+  row-gap: 20px;
+}
+.discovery-nav { grid-area: nav; }
+.discovery-feed { grid-area: feed; }
+.discovery-quick { grid-area: quick; }
+.discovery-rail { grid-area: rail; }
+
 .discovery-quick {
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-card);
 }
 
 .discovery-quick__checkin {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 16px;
 }
 
 .discovery-quick__copy {
@@ -207,7 +222,24 @@ function toggleTopic(next?: string) {
   color: var(--color-brand);
 }
 
+@media (max-width: 1080px) {
+  .discovery-layout {
+    grid-template-areas: 'nav quick' 'nav feed' 'rail rail';
+  }
+}
 @media (max-width: 860px) {
+  .discovery-layout {
+    grid-template-areas: 'quick' 'nav' 'feed' 'rail';
+    row-gap: 16px;
+  }
+  .discovery-nav .side-nav__section + .side-nav__section {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .discovery-nav .side-nav__topic { flex-shrink: 0; }
+  .discovery-nav .side-nav__section + .side-nav__section .side-nav__label { display: none; }
+  .discovery-quick__copy span { display: none; }
+
   .discovery-nav .side-nav {
     gap: 10px;
   }

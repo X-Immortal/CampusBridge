@@ -47,12 +47,6 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
   <article class="paper-surface task-card">
     <div class="task-card__top">
       <div class="task-card__main">
-        <div class="task-card__kicker">
-          <span class="task-card__category">{{ categoryLabel }}</span>
-          <span v-if="task.matchingMode" class="task-card__mode">{{ matchingModes[task.matchingMode] }}</span>
-          <DisplayLabel v-if="showStatus && task.status" :value="task.status" :labels="taskStatuses" />
-        </div>
-
         <h2 class="task-card__title">
           <router-link v-if="task.id" class="card-link" :to="{ name: 'task-detail', params: { taskId: task.id } }">
             {{ task.title || '查看任务' }}
@@ -66,6 +60,12 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
       <div class="task-card__bounty">
         <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
       </div>
+    </div>
+
+    <div class="task-card__metadata">
+      <span class="task-card__category">{{ categoryLabel }}</span>
+      <span v-if="task.matchingMode" class="task-card__mode">{{ matchingModes[task.matchingMode] }}</span>
+      <DisplayLabel v-if="showStatus && task.status" :value="task.status" :labels="taskStatuses" />
     </div>
 
     <div v-if="place || deadline" class="task-card__facts">
@@ -103,7 +103,7 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
           class="card-control action-link task-card__fulfill"
           :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
         >
-          进入履约 <ArrowRight :size="13" aria-hidden="true" />
+          查看进展 <ArrowRight :size="13" aria-hidden="true" />
         </router-link>
         <time v-else-if="task.createdAt" :datetime="task.createdAt" :title="formatDateTime(task.createdAt)">
           {{ formatRelativeTime(task.createdAt) }}
@@ -120,14 +120,15 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  padding: 15px 18px 13px;
+  padding: 20px;
+  border: 0;
+  background: var(--color-surface-subtle);
+  box-shadow: none;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
 .task-card:hover {
-  border-color: var(--color-brand-border);
-  box-shadow: var(--shadow-card-hover);
-  transform: translateY(-1px);
+  background: var(--color-surface-hover);
 }
 
 .task-card__top {
@@ -144,7 +145,7 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
   flex: 1;
 }
 
-.task-card__kicker {
+.task-card__metadata {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -192,7 +193,7 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
   color: var(--color-text-secondary);
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   overflow: hidden;
 }
 

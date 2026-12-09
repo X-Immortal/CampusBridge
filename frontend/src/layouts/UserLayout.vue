@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import BrandLogo from '@/components/shared/BrandLogo.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Bell,
@@ -32,6 +32,18 @@ const inbox = useInboxStore()
 const notifications = useNotificationStore()
 const chat = useChatConnection()
 const mobileOpen = ref(false)
+const headerElement = ref<HTMLElement>()
+let headerObserver: ResizeObserver | undefined
+onMounted(() => {
+  headerObserver = new ResizeObserver(([entry]) => {
+    if (entry) document.documentElement.style.setProperty('--header-offset', `${entry.target.getBoundingClientRect().height}px`)
+  })
+  if (headerElement.value) headerObserver.observe(headerElement.value)
+})
+onUnmounted(() => {
+  headerObserver?.disconnect()
+  document.documentElement.style.removeProperty('--header-offset')
+})
 
 watch(() => session.identity ? session.sessionVersion : undefined, (version, _, onCleanup) => {
   if (version === undefined) return
@@ -97,7 +109,7 @@ function handleAccountCommand(command: string) {
 
 <template>
   <div class="user-shell">
-    <header class="site-header">
+    <header ref="headerElement" class="site-header">
       <div class="site-header__inner">
         <div class="site-header__left">
           <router-link class="site-brand" to="/" aria-label="CampusBridge">

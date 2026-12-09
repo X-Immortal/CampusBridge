@@ -17,7 +17,7 @@
   --color-text: #1f1b26;
   --color-text-secondary: #4c4558;
   --color-text-muted: #756d82;
-  --color-text-placeholder: #9790a4;
+  --color-text-placeholder: #756d82;
 
   /* 边框与分割线（紫石板中性墨线，克制锐利） */
   --color-border-ink: #645a73;
@@ -54,7 +54,7 @@
   --shadow-xs: 1px 1px 0 rgba(56, 44, 76, 0.11);
   --shadow-sm: 2px 2px 0 rgba(56, 44, 76, 0.11);
   --shadow-btn: 2px 2px 0 rgba(74, 30, 88, 0.16);
-  --shadow-card: 2px 2px 0 rgba(56, 44, 76, 0.11);
+  --shadow-card: none;
   --shadow-card-hover: 3px 3px 0 rgba(74, 30, 88, 0.18);
   --shadow-dropdown: 3px 3px 0 rgba(56, 44, 76, 0.16);
   --shadow-modal: 4px 4px 0 rgba(56, 44, 76, 0.2);
