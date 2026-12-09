@@ -1,44 +1,58 @@
+<script setup lang="ts">
+import { ClipboardList, FileEdit, Handshake, Send } from '@lucide/vue'
+
+const navItems = [
+  { name: 'my-tasks', label: '我的任务', icon: ClipboardList },
+  { name: 'my-fulfillments', label: '我的履约', icon: Handshake },
+  { name: 'task-applications', label: '我的申请', icon: Send },
+  { name: 'task-drafts', label: '草稿箱', icon: FileEdit }
+] as const
+</script>
+
 <template>
-  <nav class="workspace-nav" aria-label="任务工作台">
-    <router-link class="workspace-tab" :to="{ name: 'my-tasks' }">我的任务</router-link>
-    <router-link class="workspace-tab" :to="{ name: 'task-drafts' }">草稿箱</router-link>
-    <router-link class="workspace-tab" :to="{ name: 'task-applications' }">我的申请</router-link>
-    <router-link class="workspace-tab" :to="{ name: 'my-fulfillments' }">我的履约</router-link>
-  </nav>
+  <section class="page-detail">
+    <div class="workspace-layout">
+      <aside class="browse-rail workspace-rail" aria-label="工作台导航">
+        <nav class="side-panel-rail side-nav">
+          <div class="side-nav__section">
+            <h2 class="side-nav__label">工作台</h2>
+            <router-link
+              v-for="item in navItems"
+              :key="item.name"
+              :to="{ name: item.name }"
+              class="side-nav__item"
+              active-class="is-active"
+            >
+              <component :is="item.icon" :size="16" aria-hidden="true" />
+              <span>{{ item.label }}</span>
+            </router-link>
+          </div>
+        </nav>
+      </aside>
+
+      <div class="browse-main stack">
+        <slot />
+      </div>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.workspace-nav {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  background: var(--color-surface);
-  border: var(--card-border);
-  border-radius: var(--radius-control);
-  box-shadow: var(--shadow-xs);
-  width: fit-content;
-}
+@media (max-width: 860px) {
+  .workspace-rail .side-nav__section {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
 
-.workspace-tab {
-  padding: 6px 15px;
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
+  .workspace-rail .side-nav__label {
+    width: 100%;
+    margin-bottom: 2px;
+  }
 
-.workspace-tab:hover {
-  color: var(--color-text);
-  background: var(--color-surface-hover);
-}
-
-.workspace-tab.router-link-active {
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  border-color: var(--color-brand-border);
-  font-weight: 700;
+  .workspace-rail .side-nav__item {
+    width: auto;
+    padding: 6px 12px;
+  }
 }
 </style>

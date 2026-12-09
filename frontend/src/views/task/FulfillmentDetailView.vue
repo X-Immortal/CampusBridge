@@ -36,11 +36,13 @@ const peerId = computed(() => isRequester.value ? fulfillment.value?.providerId 
 
 const userNames = computed<Record<number, string>>(() => {
   const map: Record<number, string> = {}
-  if (fulfillment.value?.requesterId && task.value?.requesterName) {
-    map[fulfillment.value.requesterId] = task.value.requesterName
+  const requesterName = fulfillment.value?.requesterName ?? task.value?.requesterName
+  const providerName = fulfillment.value?.providerName ?? task.value?.providerName
+  if (fulfillment.value?.requesterId && requesterName) {
+    map[fulfillment.value.requesterId] = requesterName
   }
-  if (fulfillment.value?.providerId && task.value?.providerName) {
-    map[fulfillment.value.providerId] = task.value.providerName
+  if (fulfillment.value?.providerId && providerName) {
+    map[fulfillment.value.providerId] = providerName
   }
   return map
 })
@@ -114,7 +116,7 @@ watch(() => taskSummary.value?.id, taskId => {
                 <span class="participant-box__role">发布者</span>
                 <TaskParticipant
                   :user-id="fulfillment.requesterId"
-                  :name="task?.requesterName"
+                  :name="fulfillment.requesterName ?? task?.requesterName"
                   :reputation="task?.requesterReputation"
                 />
               </div>
@@ -122,8 +124,8 @@ watch(() => taskSummary.value?.id, taskId => {
                 <span class="participant-box__role">接单者</span>
                 <TaskParticipant
                   :user-id="fulfillment.providerId"
-                  :name="task?.providerName"
-                  :reputation="task?.providerReputation"
+                  :name="fulfillment.providerName ?? task?.providerName"
+                  :reputation="fulfillment.providerId === task?.providerId ? task?.providerReputation : undefined"
                 />
               </div>
             </div>
