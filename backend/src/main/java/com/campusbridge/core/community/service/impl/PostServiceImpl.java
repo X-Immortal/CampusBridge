@@ -285,7 +285,7 @@ public class PostServiceImpl implements PostService {
         postTags.deleteByPostId(postId);
         insertTags(postId, tags);
         if (request.keepFileIds() != null || files != null) {
-            replaceImages(userId, postId, request.keepFileIds() == null ? List.of() : request.keepFileIds(),
+            replaceImages(userId, postId, request.keepFileIds(),
                     files == null ? List.of() : files);
         }
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
@@ -399,8 +399,9 @@ public class PostServiceImpl implements PostService {
         return result;
     }
 
-    private void replaceImages(long userId, long postId, List<Long> keep, List<MultipartFile> files) {
+    private void replaceImages(long userId, long postId, List<Long> keepFileIds, List<MultipartFile> files) {
         List<Long> previous = postFileMapper.selectFileIds(postId);
+        List<Long> keep = keepFileIds == null ? previous : keepFileIds;
         if (new HashSet<>(keep).size() != keep.size() || !previous.containsAll(keep)) {
             throw new FieldValidationException("keepFileIds", "只能保留本帖已有且不重复的图片");
         }

@@ -81,7 +81,7 @@ public class ReplyServiceImpl implements ReplyService {
 
     @Override
     public void deleteReply(long userId, long postId, long replyId) {
-        Reply reply = lockForRemoval(postId, replyId);
+        Reply reply = lockForRemoval(postId, replyId, true);
         if (!Objects.equals(reply.getAuthorId(), userId)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
@@ -93,14 +93,15 @@ public class ReplyServiceImpl implements ReplyService {
 
     @Override
     public void hideReply(long postId, long replyId) {
-        Reply reply = lockForRemoval(postId, replyId);
+        Reply reply = lockForRemoval(postId, replyId, false);
         if (reply.getStatus() == ReplyStatus.PUBLISHED) {
             remove(reply, ReplyStatus.HIDDEN);
         }
     }
 
-    private Reply lockForRemoval(long postId, long replyId) {
-        if (postMapper.lock(postId) == null) {
+    private Reply lockForRemoval(long postId, long replyId, boolean publicPostOnly) {
+        Post post = postMapper.lock(postId);
+        if (post == null || (publicPostOnly && !post.getStatus().isPubliclyVisible())) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         Reply reply = replyMapper.lock(replyId);

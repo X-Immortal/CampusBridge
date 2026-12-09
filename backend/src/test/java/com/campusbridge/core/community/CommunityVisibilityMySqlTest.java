@@ -19,15 +19,21 @@ import com.campusbridge.core.community.service.PostService;
 import com.campusbridge.core.community.service.ReplyService;
 import com.campusbridge.core.community.spi.PostReportHandler;
 import com.campusbridge.core.community.spi.ReplyReportHandler;
+import com.campusbridge.core.file.dto.view.FileView;
 import com.campusbridge.core.governance.dto.request.CreateReport;
 import com.campusbridge.core.governance.enums.TicketStatus;
 import com.campusbridge.core.governance.service.ReportDecisionService;
 import com.campusbridge.core.governance.service.ReviewTicketService;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -268,15 +274,59 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     }
 
     @Test
-    void multipartPostEditAcceptsDataWithoutNewFiles() throws Exception {
-        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of())).id();
+    void multipartPostEditCanExplicitlyClearImagesWithoutUploadingNewFiles() throws Exception {
+        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of()),
+                List.of(postImage())).id();
         byte[] data = """
                 {"title":"课程资料更新","content":"新的内容","tags":["资料"],"keepFileIds":[]}
-                """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                """.getBytes(StandardCharsets.UTF_8);
         mvc.perform(multipart(HttpMethod.PUT, "/posts/" + postId)
                         .file(new MockMultipartFile("data", "", "application/json", data))
                         .header("Authorization", bearer(owner, UserRole.USER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.title").value("课程资料更新"));
+        assertThat(posts.detail(postId, null, false).images()).isEmpty();
+    }
+
+    @Test
+    void multipartPostEditAppendsImagesWhenKeepFileIdsIsOmittedAndEnforcesTheTotalLimit() throws Exception {
+        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of()),
+                Collections.nCopies(8, postImage())).id();
+        var previousIds = posts.detail(postId, null, false).images().stream().map(FileView::id).toList();
+        byte[] data = """
+                {"title":"课程资料更新","content":"新的内容","tags":["资料"]}
+                """.getBytes(StandardCharsets.UTF_8);
+        var edit = multipart(HttpMethod.PUT, "/posts/" + postId)
+                .file(new MockMultipartFile("data", "", "application/json", data))
+                .file(postImage())
+                .header("Authorization", bearer(owner, UserRole.USER));
+        mvc.perform(edit).andExpect(status().isOk());
+        var nextIds = posts.detail(postId, null, false).images().stream().map(FileView::id).toList();
+        assertThat(nextIds).hasSize(9).doesNotHaveDuplicates();
+        assertThat(nextIds.subList(0, previousIds.size())).containsExactlyElementsOf(previousIds);
+        mvc.perform(edit).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PostStatus.class, names = {"DELETED", "HIDDEN", "PENDING_REVIEW", "REJECTED"})
+    void replyAuthorCannotDeleteFromAnInvisiblePost(PostStatus postStatus) throws Exception {
+        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of())).id();
+        long replyId = replies.createReply(peer, postId, new CreateReplyRequest(null, "图书馆有参考书")).id();
+        jdbc.update("UPDATE posts SET status = ? WHERE id = ?", postStatus.name(), postId);
+
+        mvc.perform(delete("/posts/" + postId + "/replies/" + replyId)
+                        .header("Authorization", bearer(peer, UserRole.USER)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));
+        assertThat(jdbc.queryForObject("SELECT status FROM replies WHERE id = ?", String.class, replyId))
+                .isEqualTo("PUBLISHED");
+        replyReport.punish(replyId, admin, "违规");
+        assertThat(jdbc.queryForObject("SELECT status FROM replies WHERE id = ?", String.class, replyId))
+                .isEqualTo("HIDDEN");
+    }
+
+    private MockMultipartFile postImage() {
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
+        return new MockMultipartFile("files", "post.png", "image/png", png);
     }
 
     private String bearer(long userId, UserRole role) {
