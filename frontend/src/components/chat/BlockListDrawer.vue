@@ -31,7 +31,7 @@ async function remove(id?: number) {
       <div class="block-list">
         <article v-for="row in data" :key="row.id ?? row.blockedId" class="block-row">
           <div class="block-row__user">
-            <UserAvatar name="屏" size="sm" />
+            <UserAvatar :src="row.blockedAvatarUrl" :name="row.blockedNickname || '屏'" size="sm" />
             <div class="block-row__meta">
               <router-link
                 v-if="row.blockedId && router.hasRoute('user-profile')"
@@ -39,9 +39,9 @@ async function remove(id?: number) {
                 :to="{ name: 'user-profile', params: { userId: row.blockedId } }"
                 @click="open = false"
               >
-                查看已拉黑用户主页
+                {{ row.blockedNickname || '查看已拉黑用户主页' }}
               </router-link>
-              <span v-else class="link-title">已拉黑用户</span>
+              <span v-else class="link-title">{{ row.blockedNickname || '已拉黑用户' }}</span>
               <time v-if="row.createdAt" :datetime="row.createdAt" class="muted tabular">
                 拉黑于 {{ formatDateTime(row.createdAt) }}
               </time>

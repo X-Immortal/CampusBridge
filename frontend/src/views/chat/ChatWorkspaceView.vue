@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CheckCheck, MessageSquare, ShieldBan } from '@lucide/vue'
+import { CheckCheck, MessageSquare, MessageSquarePlus, ShieldBan } from '@lucide/vue'
 import { listConversations, markAllConversationsRead } from '@/api/chat'
 import { formatRelativeTime } from '@/composables/presentation'
 import ChatThread from '@/components/chat/ChatThread.vue'
 import BlockListDrawer from '@/components/chat/BlockListDrawer.vue'
+import UserChatPicker from '@/components/chat/UserChatPicker.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
@@ -21,6 +22,7 @@ const inbox = useInboxStore()
 const socket = useChatConnection()
 const page = ref(1)
 const blockDrawer = ref(false)
+const pickerOpen = ref(false)
 const blockRevision = ref(0)
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listConversations>>>()
 const { busy, run } = useAction()
@@ -68,6 +70,10 @@ async function readAll() {
             </span>
           </div>
           <div class="chat-sidebar__tools">
+            <button type="button" class="paper-action paper-action--primary chat-tool-btn" @click="pickerOpen = true">
+              <MessageSquarePlus :size="14" aria-hidden="true" />
+              找人私聊
+            </button>
             <button
               type="button"
               class="quiet-control chat-tool-btn"
@@ -77,9 +83,8 @@ async function readAll() {
               <CheckCheck :size="14" aria-hidden="true" />
               全部已读
             </button>
-            <button type="button" class="quiet-control chat-tool-btn" @click="blockDrawer = true">
+            <button type="button" class="quiet-control chat-tool-btn chat-tool-btn--icon" title="拉黑名单" aria-label="拉黑名单" @click="blockDrawer = true">
               <ShieldBan :size="14" aria-hidden="true" />
-              拉黑名单
             </button>
           </div>
         </div>
@@ -94,7 +99,7 @@ async function readAll() {
                 :class="{ 'conversation-link--selected': entry.id === conversationId }"
                 :to="{ name: 'conversation-detail', params: { conversationId: entry.id } }"
               >
-                <UserAvatar :name="entry.peerNickname" size="sm" />
+                <UserAvatar :src="entry.peerAvatarUrl" :name="entry.peerNickname" size="sm" />
                 <div class="conversation-info">
                   <div class="conversation-row-top">
                     <strong class="conversation-peer">{{ entry.peerNickname || '同学' }}</strong>
@@ -130,8 +135,11 @@ async function readAll() {
               如需联系新同学，可在对方的任务详情、帖子详情或个人主页点击「发私信」直接发起会话。
             </p>
             <div class="actions">
+              <button type="button" class="paper-action paper-action--primary" @click="pickerOpen = true">
+                <MessageSquarePlus :size="15" aria-hidden="true" />
+                搜索同学发起私聊
+              </button>
               <router-link class="quiet-control" :to="{ name: 'tasks' }">逛任务大厅</router-link>
-              <router-link class="quiet-control" :to="{ name: 'posts' }">逛校园社区</router-link>
             </div>
           </div>
         </div>
@@ -139,6 +147,7 @@ async function readAll() {
     </div>
 
     <BlockListDrawer v-model="blockDrawer" @changed="blockRevision++" />
+    <UserChatPicker v-model="pickerOpen" @started="synchronize" />
   </section>
 </template>
 
@@ -203,6 +212,11 @@ async function readAll() {
   min-height: 30px;
   padding: 4px 10px;
   font-size: var(--font-size-xs);
+}
+
+.chat-tool-btn--icon {
+  flex: 0 0 auto;
+  padding: 4px 9px;
 }
 
 .chat-tool-btn:disabled {

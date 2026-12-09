@@ -123,7 +123,7 @@ void reload()
           <router-link class="mobile-back" :to="{ name: 'conversations' }" aria-label="返回会话列表">
             <ArrowLeft :size="17" aria-hidden="true" />
           </router-link>
-          <UserAvatar :name="data.peerNickname" size="sm" />
+          <UserAvatar :src="data.peerAvatarUrl" :name="data.peerNickname" size="sm" />
           <div class="thread-header__meta">
             <router-link
               v-if="data.peerUserId && router.hasRoute('user-profile')"
