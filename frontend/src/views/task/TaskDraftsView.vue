@@ -58,7 +58,7 @@ watch(() => session.identity?.verified, reload, { immediate: true })
             </span>
           </div>
 
-          <h2 class="draft-card__title">{{ draft.title || '未命名草稿' }}</h2>
+          <h2 class="draft-card__title"><router-link class="link-title" :to="{ name: 'task-draft-edit', params: { draftId: draft.id } }">{{ draft.title || '未命名草稿' }}</router-link></h2>
 
           <footer class="draft-card__foot">
             <router-link :to="{ name: 'task-draft-edit', params: { draftId: draft.id } }" class="quiet-control draft-edit-btn">
@@ -91,10 +91,12 @@ watch(() => session.identity?.verified, reload, { immediate: true })
 .draft-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 20px;
 }
 
 .draft-card {
+  border: 0;
+  background: var(--color-surface-subtle);
   display: flex;
   flex-direction: column;
   gap: 10px;

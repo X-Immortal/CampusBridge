@@ -7,7 +7,6 @@ import { pointTransactionTypes } from '@/constants/account'
 import { formatDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import LoadState from '@/components/shared/LoadState.vue'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 
 const cursors = ref<(number | undefined)[]>([undefined])
 const before = computed(() => cursors.value.at(-1))
@@ -57,8 +56,8 @@ function formatDelta(delta?: number | null) {
         <article v-for="row in transactions?.items ?? []" :key="row.id" class="paper-list__row ledger-row">
           <div class="ledger-row__main">
             <div class="ledger-row__title">
-              <DisplayLabel :value="row.type" :labels="pointTransactionTypes" :dot="false" />
-              <span v-if="row.remark" class="ledger-row__remark">{{ row.remark }}</span>
+              <strong>{{ row.type ? pointTransactionTypes[row.type] : '积分变动' }}</strong>
+              <router-link v-if="row.bizType === 'TASK' && row.bizId" class="action-link" :to="{ name: 'task-detail', params: { taskId: row.bizId } }">对应任务</router-link>
             </div>
             <time v-if="row.createdAt" :datetime="row.createdAt" class="muted tabular ledger-row__time">
               {{ formatDateTime(row.createdAt) }}
@@ -292,5 +291,11 @@ function formatDelta(delta?: number | null) {
   gap: 12px;
   padding: 12px 20px;
   border-top: 1px solid var(--color-border-soft);
+}
+@media (max-width: 600px) {
+  .ledger-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .ledger-row__main { min-width: 0; }
+  .ledger-row__deltas { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  .ledger-row__amounts { max-width: 130px; text-align: right; }
 }
 </style>

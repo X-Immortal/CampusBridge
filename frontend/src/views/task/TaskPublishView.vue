@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { ArrowLeft, FileWarning, Save, ShieldCheck } from '@lucide/vue'
 import {
   createTask, createTaskDraft, getTaskDetail, getTaskDraft, publishTaskDraft, updateTaskDraft
@@ -115,7 +115,7 @@ function beforeUnload(event: BeforeUnloadEvent) {
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 
-onBeforeRouteLeave((to) => {
+function guardLeave(to: RouteLocationNormalized) {
   if (bypassGuard.value) {
     bypassGuard.value = false
     return true
@@ -125,7 +125,9 @@ onBeforeRouteLeave((to) => {
   pendingTarget.value = to
   leaveDialogOpen.value = true
   return false
-})
+}
+onBeforeRouteLeave(guardLeave)
+onBeforeRouteUpdate((to, from) => to.path === from.path ? true : guardLeave(to))
 
 watch([draftId, previousTaskId, verified], reload, { immediate: true })
 </script>

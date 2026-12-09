@@ -16,7 +16,7 @@ const drafts = useChatDraftsStore()
 const data = ref({ content: drafts.texts[props.conversationId] ?? '' })
 watch(() => data.value.content, content => { drafts.texts[props.conversationId] = content }, { flush: 'sync' })
 const rules: FormRules<{ content: string }> = {
-  content: [{ required: true, whitespace: true, max: 2000, message: '请填写消息，最多 2000 字' }]
+  content: [{ required: true, whitespace: true, max: 2000, message: '请填写消息，最多 2000 字', trigger: 'submit' }]
 }
 const files = ref<File[]>([])
 const picker = ref<InstanceType<typeof ImagePicker>>()
@@ -69,11 +69,12 @@ function handleKeydown(event: Event | KeyboardEvent) {
       <el-form-item prop="content" class="composer__field">
         <el-input
           v-model="data.content"
+          aria-label="私聊消息"
           type="textarea"
           :rows="2"
           resize="none"
           maxlength="2000"
-          placeholder="输入消息…（Ctrl + Enter 快捷发送）"
+          placeholder="输入消息…"
           @input="$emit('typing', $event)"
           @keydown="handleKeydown"
         />
@@ -85,7 +86,7 @@ function handleKeydown(event: Event | KeyboardEvent) {
         </div>
         <div class="actions">
           <span class="composer__hint mono muted">Ctrl + Enter</span>
-          <el-button type="primary" size="small" native-type="submit" :loading="busy">
+          <el-button type="primary" size="small" native-type="submit" :loading="busy" :disabled="!data.content.trim()">
             <Send :size="13" style="margin-right: 4px" aria-hidden="true" />
             发送
           </el-button>

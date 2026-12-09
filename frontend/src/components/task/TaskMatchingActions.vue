@@ -6,6 +6,7 @@ import type { Schema } from '@/api/types'
 import { acceptDirect, cancelTask, createApplication, listMyApplications, withdrawApplication } from '@/api/task'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { deadlineInFuture } from '@/composables/task/taskState'
 import { applicationStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -20,6 +21,7 @@ const { data, loading, error, load } = useRequest<Schema<'MyTaskApplicationView'
 const applying = ref(false)
 const applyMessage = ref('')
 const applyError = ref('')
+const { confirmDiscard } = useUnsavedChanges(() => applying.value && !!applyMessage.value.trim(), () => busy.value && applying.value)
 
 const owner = computed(() => !!session.identity && props.task.requesterId === session.identity.id)
 const recruiting = computed(() => props.task.status === 'OPEN' && deadlineInFuture(props.task.deadline))
@@ -63,7 +65,8 @@ function startApply() {
   applyError.value = ''
 }
 
-function cancelApply() {
+async function cancelApply() {
+  if (!await confirmDiscard()) return
   applying.value = false
   applyMessage.value = ''
   applyError.value = ''

@@ -18,6 +18,7 @@ const actions = computed(() => fulfillmentActions(props.fulfillment, session.ide
 const hasAnyAction = computed(() => actions.value.submit || actions.value.confirm || actions.value.reject || actions.value.withdraw || actions.value.dispute)
 const submission = ref(false)
 const dispute = ref(false)
+const reasons = { reject: '', withdraw: '' }
 
 async function submit(description: string, files: File[]) {
   const taskId = props.fulfillment.taskId
@@ -54,12 +55,14 @@ async function reasonAction(action: 'reject' | 'withdraw') {
       {
         type: 'warning',
         inputType: 'textarea',
+        inputValue: reasons[action],
         confirmButtonText: rejecting ? '退回重交' : costsCredit ? '退出并扣 6 分' : '确认退出',
         cancelButtonText: '取消',
         inputValidator: value => !!value?.trim() && value.trim().length <= 300 || '请输入 1～300 字原因'
       }
     )
     reason = result.value.trim()
+    reasons[action] = reason
   } catch {
     return
   }
@@ -68,7 +71,10 @@ async function reasonAction(action: 'reject' | 'withdraw') {
     if (!confirmed) return
   }
   const request = () => rejecting ? rejectCompletion(taskId, { reason }) : withdrawProvider(taskId, { reason })
-  if (await run(request, rejecting ? '已退回交付，等待接单者重交' : '已退出本次履约')) emit('updated')
+  if (await run(request, rejecting ? '已退回交付，等待接单者重交' : '已退出本次履约')) {
+    reasons[action] = ''
+    emit('updated')
+  }
 }
 
 async function startDispute(reason: string, files: File[]) {

@@ -251,7 +251,6 @@ watch(() => taskSummary.value?.id, taskId => {
 
 .fulfillment-steps {
   border-radius: var(--radius-control);
-  border: 1px solid var(--color-border-soft);
   background: var(--color-surface-subtle);
 }
 
@@ -264,10 +263,7 @@ watch(() => taskSummary.value?.id, taskId => {
 .participant-box {
   display: grid;
   gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+  padding: 12px 0;
 }
 
 .participant-box__role {
@@ -412,5 +408,13 @@ watch(() => taskSummary.value?.id, taskId => {
   .meta-grid {
     grid-template-columns: 1fr;
   }
+}
+@media (max-width: 600px) {
+  .fulfillment-steps { padding: 14px 8px; }
+  .fulfillment-steps :deep(.el-step.is-simple) { flex-direction: column; gap: 7px; }
+  .fulfillment-steps :deep(.el-step__head) { padding-right: 0; }
+  .fulfillment-steps :deep(.el-step__main) { justify-content: center; }
+  .fulfillment-steps :deep(.el-step__title) { max-width: none; white-space: nowrap; font-size: var(--font-size-xs); }
+  .fulfillment-steps :deep(.el-step__arrow) { display: none; }
 }
 </style>

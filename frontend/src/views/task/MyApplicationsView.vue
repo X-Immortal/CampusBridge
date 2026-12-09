@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSessionStore } from '@/stores/session'
 import { computed, onMounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { ArrowRight, Clock3, MapPin } from '@lucide/vue'
@@ -6,7 +7,7 @@ import { listMyApplications, withdrawApplication } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { applicationStatuses, taskCategories, taskStatuses } from '@/constants/task'
+import { applicationStatuses, taskCategories } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
@@ -15,6 +16,7 @@ import WorkspaceTaskNav from '@/components/task/WorkspaceTaskNav.vue'
 
 type AppStatus = NonNullable<Schema<'TaskApplicationView'>['status']>
 
+const session = useSessionStore()
 const { data, loading, error, load } = useRequest<Schema<'MyTaskApplicationView'>[]>()
 const { busy, run } = useAction()
 const filterStatus = useQueryChoice('status', Object.keys(applicationStatuses) as AppStatus[])
@@ -65,7 +67,7 @@ onMounted(reload)
           type="button"
           class="filter-chip"
           :class="{ 'is-active': filterStatus === value }"
-          @click="filterStatus = filterStatus === value ? undefined : value"
+          @click="filterStatus = value"
         >
           {{ label }}
         </button>
@@ -84,7 +86,6 @@ onMounted(reload)
           <div class="app-card__top">
             <div class="app-card__badges">
               <DisplayLabel :value="application?.status" :labels="applicationStatuses" />
-              <DisplayLabel v-if="task?.status" :value="task.status" :labels="taskStatuses" :dot="false" />
             </div>
             <TaskReward :type="task?.rewardType" :amount="task?.rewardAmount" :description="task?.rewardDescription" />
           </div>
@@ -107,11 +108,11 @@ onMounted(reload)
             <span v-if="application?.handledAt" class="muted tabular">处理于 {{ formatDateTime(application.handledAt) }}</span>
             <div class="actions app-card__actions">
               <router-link
-                v-if="application?.status === 'ACCEPTED' && task?.currentFulfillmentId"
+                v-if="application?.status === 'ACCEPTED' && task?.currentFulfillmentId && task.providerId === session.identity?.id"
                 class="action-link card-control"
                 :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
               >
-                进入履约 <ArrowRight :size="13" aria-hidden="true" />
+                查看任务进展 <ArrowRight :size="13" aria-hidden="true" />
               </router-link>
               <el-button
                 v-if="application?.status === 'PENDING'"
@@ -148,10 +149,12 @@ onMounted(reload)
 .app-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 20px;
 }
 
 .app-card {
+  border: 0;
+  background: var(--color-surface-subtle);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -194,9 +197,10 @@ onMounted(reload)
 
 .app-card__msg {
   margin: 0;
-  padding: 8px 10px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   line-height: 1.55;

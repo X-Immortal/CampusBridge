@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ElMessageBox } from 'element-plus'
-import { onScopeDispose, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import {
   ArrowRight, Bell, CheckCheck, ClipboardList, MailOpen,
@@ -13,7 +13,6 @@ import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { notificationTypes } from '@/constants/inbox'
 import { useNotificationStore } from '@/stores/notification'
 import { useInboxStore } from '@/stores/inbox'
 
@@ -24,11 +23,16 @@ type GroupKey = 'all' | 'task' | 'community' | 'social' | 'system'
 const router = useRouter()
 const store = useNotificationStore()
 const inbox = useInboxStore()
-const page = ref(1)
-const keyword = ref('')
-const submittedKeyword = ref('')
-const activeGroup = ref<GroupKey>('all')
-const unreadOnly = ref(false)
+const route = useRoute()
+const page = computed({
+  get: () => Math.max(1, Math.floor(Number(route.query.page) || 1)),
+  set: value => { void router.replace({ query: { ...route.query, page: value > 1 ? value : undefined } }) }
+})
+const submittedKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q : '')
+const keyword = ref(submittedKeyword.value)
+const activeGroup = computed<GroupKey>(() => ['task', 'community', 'social', 'system'].includes(String(route.query.group)) ? route.query.group as GroupKey : 'all')
+const unreadOnly = computed(() => route.query.unread === '1')
+watch(submittedKeyword, value => { keyword.value = value })
 let refreshTimer: ReturnType<typeof setTimeout> | undefined
 
 const groupTypeMap: Record<Exclude<GroupKey, 'all'>, NotificationType[]> = {
@@ -69,25 +73,21 @@ watch(() => store.revision, () => {
 onScopeDispose(() => clearTimeout(refreshTimer))
 
 function submitSearch() {
-  submittedKeyword.value = keyword.value.trim()
-  page.value = 1
+  void router.replace({ query: { ...route.query, q: keyword.value.trim() || undefined, page: undefined } })
 }
-
 function clearSearch() {
   keyword.value = ''
-  submittedKeyword.value = ''
-  page.value = 1
+  submitSearch()
 }
-
 function toggleUnreadOnly() {
-  unreadOnly.value = !unreadOnly.value
-  page.value = 1
+  void router.replace({ query: { ...route.query, unread: unreadOnly.value ? undefined : '1', page: undefined } })
 }
-
 function selectGroup(next: GroupKey) {
-  if (activeGroup.value === next) return
-  activeGroup.value = next
-  page.value = 1
+  void router.replace({ query: { ...route.query, group: next === 'all' ? undefined : next, page: undefined } })
+}
+function actionLabel(type: Notification['relatedType']) {
+  const labels = { USER: '查看主页', VERIFICATION: '查看审核结果', POST: '查看讨论', TASK: '查看任务', FULFILLMENT: '查看任务进展', DISPUTE: '查看争议进展', REPORT: '查看处理结果', REVIEW: '查看评价', CONTENT_REVIEW: '查看审核结果' }
+  return type ? labels[type] : '查看详情'
 }
 
 function destination(notice: Notification): RouteLocationRaw | undefined {
@@ -217,7 +217,6 @@ async function remove(notice: Notification) {
               <div class="actions">
                 <span v-if="!notice.readAt" class="unread-dot" aria-label="未读" />
                 <strong class="notice-row__title">{{ notice.title }}</strong>
-                <span v-if="notice.type" class="notice-row__type">{{ notificationTypes[notice.type] ?? notice.type }}</span>
               </div>
               <time
                 v-if="notice.createdAt"
@@ -231,7 +230,7 @@ async function remove(notice: Notification) {
             <p class="preserve-lines notice-row__content">{{ notice.content }}</p>
             <div class="notice-row__foot">
               <router-link v-if="destination(notice)" class="action-link" :to="destination(notice)!" @click="void read(notice)">
-                查看详情
+                {{ actionLabel(notice.relatedType) }}
                 <ArrowRight :size="13" aria-hidden="true" />
               </router-link>
               <span v-else />
@@ -304,7 +303,6 @@ async function remove(notice: Notification) {
 
 .notice-row--unread {
   background: var(--color-surface-subtle);
-  box-shadow: inset 3px 0 0 var(--color-brand);
 }
 
 .notice-row__top {

@@ -248,7 +248,8 @@ function focusSearch() {
 .chat-frame {
   display: grid;
   grid-template-columns: 316px minmax(0, 1fr);
-  height: clamp(560px, calc(100vh - 144px), 820px);
+  height: calc(100dvh - var(--header-offset, 60px) - 48px);
+  min-height: 420px;
   background: var(--color-surface);
   border: var(--card-border);
   border-radius: var(--radius-card);
@@ -450,8 +451,8 @@ function focusSearch() {
 @media (max-width: 780px) {
   .chat-frame {
     grid-template-columns: 1fr;
-    height: calc(100vh - 130px);
-    min-height: 480px;
+    height: calc(100dvh - var(--header-offset, 60px) - 28px);
+    min-height: 360px;
   }
 
   .chat-frame--has-active .chat-sidebar {
