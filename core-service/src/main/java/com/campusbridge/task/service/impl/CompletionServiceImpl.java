@@ -1,8 +1,8 @@
 package com.campusbridge.task.service.impl;
 
 import com.campusbridge.account.security.CurrentCaller;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.credit.enums.CreditEvent;
 import com.campusbridge.credit.service.CreditLedger;

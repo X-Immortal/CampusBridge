@@ -1,13 +1,13 @@
 package com.campusbridge.integration;
 
-import com.campusbridge.common.ApiPaths;
-import com.campusbridge.common.GlobalExceptionHandler;
+import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.common.web.GlobalExceptionHandler;
 import com.campusbridge.account.controller.VerificationController;
 import com.campusbridge.account.entity.CampusVerification;
 import com.campusbridge.account.enums.VerificationStatus;
 import com.campusbridge.account.mapper.CampusVerificationMapper;
 import com.campusbridge.account.mapper.UserMapper;
-import com.campusbridge.common.TraceIdFilter;
+import com.campusbridge.common.web.TraceIdFilter;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.account.security.IdentityCipher;
 import org.springframework.context.ApplicationEventPublisher;

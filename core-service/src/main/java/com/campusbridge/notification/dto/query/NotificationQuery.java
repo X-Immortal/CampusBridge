@@ -2,7 +2,7 @@ package com.campusbridge.notification.dto.query;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.common.enums.NotificationType;
-import com.campusbridge.common.PageQuery;
+import com.campusbridge.common.page.PageQuery;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;

@@ -3,7 +3,7 @@ package com.campusbridge.account.store.impl;
 import com.campusbridge.account.channel.CodePurpose;
 import com.campusbridge.account.session.AccountDigest;
 import com.campusbridge.account.store.EmailCodeStore;
-import com.campusbridge.common.RedisCommand;
+import com.campusbridge.common.store.RedisCommand;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;

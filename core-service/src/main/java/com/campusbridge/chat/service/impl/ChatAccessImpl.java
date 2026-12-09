@@ -5,8 +5,8 @@ import com.campusbridge.chat.entity.Conversation;
 import com.campusbridge.chat.mapper.ConversationMapper;
 import com.campusbridge.chat.mapper.UserBlockMapper;
 import com.campusbridge.chat.service.ChatAccess;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

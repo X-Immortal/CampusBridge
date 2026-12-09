@@ -3,7 +3,7 @@ package com.campusbridge.community.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.community.dto.request.CreatePostInteractionRequest;
 import com.campusbridge.community.dto.view.PinnedReplyView;
 import com.campusbridge.community.dto.view.PostView;

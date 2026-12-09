@@ -1,7 +1,7 @@
 package com.campusbridge.task.controller;
 
 import com.campusbridge.account.security.UserPrincipal;
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.task.dto.view.TaskDraftView;

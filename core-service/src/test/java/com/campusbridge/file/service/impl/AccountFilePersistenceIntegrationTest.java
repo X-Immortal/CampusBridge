@@ -1,6 +1,6 @@
 package com.campusbridge.file.service.impl;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.file.mapper.FileMapper;
 
 
@@ -9,7 +9,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.campusbridge.config.TimeFieldFillHandler;
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.account.dto.request.CreateVerificationRequest;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.IdentityCipher;

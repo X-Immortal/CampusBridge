@@ -7,7 +7,7 @@ import com.campusbridge.account.dto.view.VerificationReviewView;
 import com.campusbridge.account.dto.view.VerificationSubmissionView;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.enums.VerificationStatus;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.file.dto.view.FileContent;
 import org.springframework.web.multipart.MultipartFile;
 

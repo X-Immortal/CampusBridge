@@ -1,6 +1,6 @@
 package com.campusbridge.account.security;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.config.SessionProperties;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;

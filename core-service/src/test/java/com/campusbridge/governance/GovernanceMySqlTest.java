@@ -2,8 +2,8 @@ package com.campusbridge.governance;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.ContentReviewRequested;
 import com.campusbridge.common.event.ContentReviewWithdrawn;
 import com.campusbridge.common.spi.ContentReviewHandler;

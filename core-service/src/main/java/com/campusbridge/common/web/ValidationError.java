@@ -1,4 +1,4 @@
-package com.campusbridge.common;
+package com.campusbridge.common.web;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

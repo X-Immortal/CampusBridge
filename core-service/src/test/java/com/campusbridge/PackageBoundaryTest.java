@@ -27,6 +27,9 @@ class PackageBoundaryTest {
             "controller", "service", "mapper", "entity", "dto", "enums", "security", "event", "spi",
             "store", "session", "stream", "ws", "channel", "task", "validation", "support");
 
+    private static final Set<String> COMMON_PACKAGES = Set.of(
+            "web", "error", "page", "store", "contentcheck", "enums", "event", "spi");
+
     private static final Pattern CONFIGURATION = Pattern.compile(
             "(?m)^\\s*@(?:org\\.springframework\\.context\\.annotation\\.)?Configuration(?:\\s|\\()");
     private static final Pattern SERVICE_STORAGE_TYPES = Pattern.compile(
@@ -130,11 +133,11 @@ class PackageBoundaryTest {
                 if (!MODULES.contains(module)) {
                     continue;
                 }
-                if (!module.equals("common") && (relative.getNameCount() < 3
-                        || !LAYERS.contains(relative.getName(1).toString()))) {
-                    violations.add(relative + " must belong to a layer inside its module");
-                }
                 String layer = relative.getNameCount() > 2 ? relative.getName(1).toString() : "";
+                Set<String> allowedPackages = module.equals("common") ? COMMON_PACKAGES : LAYERS;
+                if (!allowedPackages.contains(layer)) {
+                    violations.add(relative + " must belong to one of " + new TreeSet<>(allowedPackages));
+                }
                 String source = Files.readString(file);
                 checkModuleReferences(relative, module, source, violations);
                 checkStorageBoundaries(relative, layer, source, violations);

@@ -1,6 +1,6 @@
 package com.campusbridge.chat.dto.view;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import java.time.LocalDateTime;
 
 public record UserBlockView(Long id, Long blockerId, Long blockedId, String blockedNickname,

@@ -1,7 +1,7 @@
 package com.campusbridge.task;
 
-import com.campusbridge.common.ApiPaths;
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.file.entity.StoredFile;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.task.dto.view.CompletionSubmissionView;

@@ -1,9 +1,7 @@
-package com.campusbridge.common;
+package com.campusbridge.common.web;
 
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.ErrorResponse;
-import com.campusbridge.common.GlobalExceptionHandler;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

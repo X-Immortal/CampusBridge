@@ -1,8 +1,8 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.account.enums.UserRole;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.governance.service.ReviewTicketService;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.task.dto.request.CreateTaskRequest;

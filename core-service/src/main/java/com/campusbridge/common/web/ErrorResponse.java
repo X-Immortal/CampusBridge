@@ -1,5 +1,6 @@
-package com.campusbridge.common;
+package com.campusbridge.common.web;
 
+import com.campusbridge.common.error.ErrorCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;

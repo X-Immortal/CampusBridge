@@ -1,8 +1,8 @@
 package com.campusbridge.account.service.impl;
 
-import com.campusbridge.common.ApiPaths;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.account.dto.view.PublicUserProfile;
 import com.campusbridge.account.dto.view.UserProfileView;

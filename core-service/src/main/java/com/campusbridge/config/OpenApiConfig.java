@@ -1,9 +1,9 @@
 package com.campusbridge.config;
 
 import com.campusbridge.account.security.UserPrincipal;
-import com.campusbridge.common.ApiPaths;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.ErrorResponse;
+import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.web.ErrorResponse;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;

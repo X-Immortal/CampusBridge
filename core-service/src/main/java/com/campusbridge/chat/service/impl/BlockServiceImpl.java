@@ -1,6 +1,6 @@
 package com.campusbridge.chat.service.impl;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.account.service.UserFollowService;
 import com.campusbridge.chat.dto.view.BlockStatusView;
 import com.campusbridge.chat.dto.view.UserBlockView;

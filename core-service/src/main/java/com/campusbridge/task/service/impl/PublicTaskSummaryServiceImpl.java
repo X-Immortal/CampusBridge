@@ -2,7 +2,7 @@ package com.campusbridge.task.service.impl;
 
 import com.campusbridge.task.service.PublicTaskSummaryService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.view.PublicTaskSummary;
 import com.campusbridge.task.mapper.TaskMapper;
 import lombok.RequiredArgsConstructor;

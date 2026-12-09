@@ -3,7 +3,7 @@ package com.campusbridge.review.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.review.dto.request.CreateReviewRequest;
 import com.campusbridge.review.dto.view.ReviewView;
 import com.campusbridge.review.service.ReviewService;

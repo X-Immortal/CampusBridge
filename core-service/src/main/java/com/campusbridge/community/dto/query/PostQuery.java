@@ -1,6 +1,6 @@
 package com.campusbridge.community.dto.query;
 
-import com.campusbridge.common.PageQuery;
+import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.community.enums.PostStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;

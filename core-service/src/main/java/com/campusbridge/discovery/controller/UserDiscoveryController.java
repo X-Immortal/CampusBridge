@@ -1,9 +1,9 @@
 package com.campusbridge.discovery.controller;
 
 import com.campusbridge.account.security.UserPrincipal;
-import com.campusbridge.common.ApiResponse;
-import com.campusbridge.common.PageQuery;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.web.ApiResponse;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.discovery.dto.view.UserHomepageView;
 import com.campusbridge.community.dto.query.PostQuery;
 import com.campusbridge.community.dto.view.PostView;

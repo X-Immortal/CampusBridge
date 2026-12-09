@@ -3,7 +3,7 @@
 <mapper namespace="com.campusbridge.discovery.mapper.ContentMapper">
   <resultMap id="contentItem" type="com.campusbridge.discovery.dto.view.ContentItemView">
     <constructor>
-      <arg name="itemType" column="item_type" javaType="com.campusbridge.common.enums.ContentItemType"/>
+      <arg name="itemType" column="item_type" javaType="com.campusbridge.discovery.enums.ContentItemType"/>
       <arg name="sourceId" column="source_id" javaType="java.lang.Long"/>
       <arg name="title" column="title" javaType="java.lang.String"/>
       <arg name="summary" column="summary" javaType="java.lang.String"/>

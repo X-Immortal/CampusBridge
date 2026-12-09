@@ -1,6 +1,6 @@
 package com.campusbridge.task.dto.view;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.credit.enums.CreditLevel;
 import com.campusbridge.task.enums.ApplicationStatus;
 

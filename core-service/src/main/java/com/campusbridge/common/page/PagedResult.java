@@ -1,4 +1,4 @@
-package com.campusbridge.common;
+package com.campusbridge.common.page;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;

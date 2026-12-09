@@ -3,7 +3,7 @@ package com.campusbridge.dashboard.controller;
 import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.dashboard.dto.view.DashboardDistributionItem;
 import com.campusbridge.dashboard.dto.view.DashboardSummary;
 import com.campusbridge.dashboard.dto.view.DashboardTodo;

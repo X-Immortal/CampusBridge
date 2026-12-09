@@ -1,6 +1,6 @@
 package com.campusbridge.review;
 
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.credit.enums.CreditLevel;
 import com.campusbridge.credit.service.CreditLedger;
 import com.campusbridge.review.dto.request.CreateReviewRequest;

@@ -3,7 +3,7 @@ package com.campusbridge.task.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.task.dto.view.TaskApplicationView;
 import com.campusbridge.task.service.TaskApplicationService;
 import com.campusbridge.account.security.UserPrincipal;

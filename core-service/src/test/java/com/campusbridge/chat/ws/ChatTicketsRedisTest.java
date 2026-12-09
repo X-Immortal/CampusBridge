@@ -2,8 +2,8 @@ package com.campusbridge.chat.ws;
 
 import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.chat.service.ChatTicketService;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;

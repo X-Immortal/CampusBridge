@@ -1,5 +1,7 @@
-package com.campusbridge.common;
+package com.campusbridge.common.store;
 
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import io.lettuce.core.RedisCommandTimeoutException;
 import java.util.function.Supplier;
 import org.springframework.dao.QueryTimeoutException;

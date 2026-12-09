@@ -1,6 +1,6 @@
 package com.campusbridge.account.dto.view;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import java.time.LocalDateTime;
 
 public record UserFollowView(long userId, String nickname, String avatarUrl, boolean verified,

@@ -2,7 +2,7 @@ package com.campusbridge.account.service.impl;
 
 import com.campusbridge.account.service.LoginThrottle;
 import com.campusbridge.account.store.LoginAttemptStore;
-import com.campusbridge.common.LoginRateLimitException;
+import com.campusbridge.common.error.LoginRateLimitException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

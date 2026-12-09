@@ -1,6 +1,6 @@
 package com.campusbridge.task.dto.query;
 
-import com.campusbridge.common.PageQuery;
+import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.task.enums.DisputeStatus;
 import lombok.Getter;
 import lombok.Setter;

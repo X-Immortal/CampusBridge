@@ -1,14 +1,14 @@
 package com.campusbridge.community.service.impl;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.community.dto.view.PostView;
 import java.util.List;
 
 import com.campusbridge.community.enums.InteractionTargetType;
 import com.campusbridge.community.enums.ReplyStatus;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
 import org.springframework.context.ApplicationEventPublisher;

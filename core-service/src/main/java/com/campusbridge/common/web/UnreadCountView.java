@@ -1,3 +1,3 @@
-package com.campusbridge.common.dto.view;
+package com.campusbridge.common.web;
 
 public record UnreadCountView(long unreadCount) {}

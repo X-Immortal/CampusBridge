@@ -1,8 +1,8 @@
 package com.campusbridge.integration;
 
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.discovery.dto.view.ContentItemView;
-import com.campusbridge.common.enums.ContentItemType;
+import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.discovery.enums.ContentSort;
 import com.campusbridge.discovery.dto.query.ContentQuery;
 import java.util.Set;

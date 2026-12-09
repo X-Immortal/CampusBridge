@@ -1,9 +1,9 @@
 package com.campusbridge.task.controller;
 
 import com.campusbridge.account.security.UserPrincipal;
-import com.campusbridge.common.ApiResponse;
-import com.campusbridge.common.PageQuery;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.web.ApiResponse;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.view.FulfillmentDetailView;
 import com.campusbridge.task.dto.view.FulfillmentView;
 import com.campusbridge.task.dto.view.MyFulfillmentView;

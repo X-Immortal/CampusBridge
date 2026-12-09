@@ -16,12 +16,12 @@ import com.campusbridge.chat.mapper.ConversationMapper;
 import com.campusbridge.chat.mapper.MessageMapper;
 import com.campusbridge.chat.service.ChatAccess;
 import com.campusbridge.chat.service.ConversationService;
-import com.campusbridge.common.ApiPaths;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.PagedResult;
-import com.campusbridge.common.dto.view.UnreadCountView;
-import com.campusbridge.common.enums.ContentItemType;
+import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.web.UnreadCountView;
+import com.campusbridge.chat.enums.MessageContextType;
 import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.service.FileService;
@@ -78,7 +78,7 @@ public class ConversationServiceImpl implements ConversationService {
         if (request.initialMessage() != null || request.context() != null) {
             String content = request.initialMessage();
             if (content == null) {
-                content = request.context().type() == ContentItemType.POST ? "来自帖子" : "来自任务";
+                content = request.context().type() == MessageContextType.POST ? "来自帖子" : "来自任务";
             }
             append(id, userId, peer, MessageType.TEXT, content, null, request.context());
         }

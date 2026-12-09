@@ -1,6 +1,6 @@
 package com.campusbridge.integration;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.UserPrincipal;
 import org.junit.jupiter.api.AfterEach;
@@ -9,7 +9,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 
-import com.campusbridge.common.GlobalExceptionHandler;
+import com.campusbridge.common.web.GlobalExceptionHandler;
 import com.campusbridge.account.controller.AccountController;
 import com.campusbridge.config.SessionProperties;
 import com.campusbridge.config.JsonConfig;
@@ -17,8 +17,8 @@ import com.campusbridge.chat.controller.ConversationController;
 import com.campusbridge.chat.dto.request.MessageContext;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
 import com.campusbridge.chat.service.ConversationService;
-import com.campusbridge.common.TraceIdFilter;
-import com.campusbridge.common.enums.ContentItemType;
+import com.campusbridge.common.web.TraceIdFilter;
+import com.campusbridge.chat.enums.MessageContextType;
 import com.campusbridge.task.controller.DisputeController;
 import com.campusbridge.task.service.DisputeService;
 import com.campusbridge.account.controller.AuthController;
@@ -224,7 +224,7 @@ class RequestValidationIntegrationTest {
     @Test
     void textAndImageMessagesBindOnlyTheirOwnPayloads() throws Exception {
         String path = "/conversations/8/messages";
-        var context = new MessageContext(ContentItemType.POST, 2L);
+        var context = new MessageContext(MessageContextType.POST, 2L);
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"content":"约在校门口","context":{"type":"POST","id":2}}

@@ -1,10 +1,10 @@
 package com.campusbridge.task.service.impl;
 
 import com.campusbridge.account.security.VerifiedAccount;
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.enums.NotificationType;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.task.dto.view.TaskApplicationWithTask;

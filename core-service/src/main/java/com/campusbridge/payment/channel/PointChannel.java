@@ -1,8 +1,8 @@
 package com.campusbridge.payment.channel;
 
 import com.campusbridge.payment.enums.PointBizType;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.payment.entity.PaymentOrder;
 import com.campusbridge.payment.entity.PointAccount;
 import com.campusbridge.payment.entity.PointTransaction.Type;

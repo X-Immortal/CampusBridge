@@ -1,6 +1,6 @@
 package com.campusbridge.integration;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.community.mapper.PostFileMapper;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
@@ -26,8 +26,8 @@ import com.campusbridge.community.mapper.PostMapper;
 import com.campusbridge.community.mapper.ReplyMapper;
 import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.mapper.UserProfileMapper;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.dto.view.VerificationDetail;

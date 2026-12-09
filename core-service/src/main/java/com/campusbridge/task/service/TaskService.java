@@ -3,7 +3,7 @@ package com.campusbridge.task.service;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;

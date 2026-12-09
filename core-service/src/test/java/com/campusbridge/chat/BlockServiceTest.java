@@ -6,7 +6,7 @@ import com.campusbridge.chat.mapper.ConversationMapper;
 import com.campusbridge.chat.mapper.UserBlockMapper;
 import com.campusbridge.chat.service.ChatAccess;
 import com.campusbridge.chat.service.impl.ChatAccessImpl;
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 

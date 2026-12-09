@@ -1,6 +1,5 @@
-package com.campusbridge.common;
+package com.campusbridge.common.contentcheck;
 
-import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.contentcheck.ContentChecker.Mode;
 import com.campusbridge.common.contentcheck.ContentChecker.Verdict;
 import org.junit.jupiter.api.Test;

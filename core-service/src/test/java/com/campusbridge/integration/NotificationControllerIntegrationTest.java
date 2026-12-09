@@ -1,7 +1,7 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.notification.dto.query.NotificationQuery;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.notification.dto.view.NotificationView;
 import com.campusbridge.common.spi.RelatedType;

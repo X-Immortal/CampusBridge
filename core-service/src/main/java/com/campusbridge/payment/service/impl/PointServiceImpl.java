@@ -4,9 +4,9 @@ import com.campusbridge.payment.enums.PointBizType;
 import com.campusbridge.payment.service.PointService;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.payment.dto.view.PointAccountView;
 import com.campusbridge.payment.dto.view.PointTransactionView;
 import com.campusbridge.common.event.AccountRegistered;

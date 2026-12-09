@@ -2,7 +2,7 @@ package com.campusbridge.account.store.impl;
 
 import com.campusbridge.account.session.RefreshSessionKey;
 import com.campusbridge.account.store.RefreshSessionStore;
-import com.campusbridge.common.RedisCommand;
+import com.campusbridge.common.store.RedisCommand;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;

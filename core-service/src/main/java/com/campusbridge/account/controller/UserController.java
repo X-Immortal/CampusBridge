@@ -3,7 +3,7 @@ package com.campusbridge.account.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.account.dto.view.AvatarView;
 import com.campusbridge.account.dto.view.UserProfileView;

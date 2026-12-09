@@ -1,8 +1,8 @@
 package com.campusbridge.discovery.dto.query;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import com.campusbridge.common.PageQuery;
-import com.campusbridge.common.enums.ContentItemType;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.discovery.enums.ContentSort;
 import java.util.Set;
 import lombok.Getter;

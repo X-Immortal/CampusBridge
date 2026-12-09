@@ -1,9 +1,9 @@
 package com.campusbridge.notification.service.impl;
 
 import com.campusbridge.notification.enums.NotificationStreamEvent;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.notification.dto.query.NotificationQuery;
 import com.campusbridge.notification.dto.view.NotificationView;
 import com.campusbridge.notification.dto.view.ReadAllNotificationsView;

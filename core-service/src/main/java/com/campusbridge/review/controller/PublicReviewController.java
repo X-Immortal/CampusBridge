@@ -2,9 +2,9 @@ package com.campusbridge.review.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.campusbridge.common.ApiResponse;
-import com.campusbridge.common.PageQuery;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.web.ApiResponse;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.review.dto.view.PublicReviewView;
 import com.campusbridge.review.dto.view.ReviewSummary;
 import com.campusbridge.review.service.ReviewService;

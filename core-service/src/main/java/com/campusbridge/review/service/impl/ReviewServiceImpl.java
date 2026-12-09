@@ -1,13 +1,13 @@
 package com.campusbridge.review.service.impl;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.service.AccountReadService;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.FieldValidationException;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.error.FieldValidationException;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;

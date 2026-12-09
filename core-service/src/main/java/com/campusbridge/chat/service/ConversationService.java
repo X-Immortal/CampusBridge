@@ -7,8 +7,8 @@ import com.campusbridge.chat.dto.view.ConversationView;
 import com.campusbridge.chat.dto.view.MessagePage;
 import com.campusbridge.chat.dto.view.ReadAllConversationsView;
 import com.campusbridge.chat.dto.view.MessageView;
-import com.campusbridge.common.PagedResult;
-import com.campusbridge.common.dto.view.UnreadCountView;
+import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.web.UnreadCountView;
 import com.campusbridge.file.dto.view.FileContent;
 import org.springframework.web.multipart.MultipartFile;
 

@@ -1,6 +1,6 @@
 package com.campusbridge.task.service;
 
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.task.dto.view.DisputeView;
 import com.campusbridge.task.entity.TaskDispute;

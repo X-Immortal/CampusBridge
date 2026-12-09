@@ -1,6 +1,6 @@
 package com.campusbridge.account.dto.view;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.credit.dto.view.CreditProfile;
 import com.campusbridge.credit.enums.CreditLevel;

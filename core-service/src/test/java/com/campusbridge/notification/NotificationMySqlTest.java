@@ -3,7 +3,7 @@ package com.campusbridge.notification;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.common.enums.NotificationType;
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.notification.dto.query.NotificationQuery;

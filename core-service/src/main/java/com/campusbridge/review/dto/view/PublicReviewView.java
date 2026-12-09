@@ -1,6 +1,6 @@
 package com.campusbridge.review.dto.view;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.review.enums.RevieweeRole;
 import java.time.LocalDateTime;
 

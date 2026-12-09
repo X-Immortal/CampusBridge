@@ -8,7 +8,7 @@ import com.campusbridge.file.dto.view.FileView;
 import com.campusbridge.file.entity.StoredFile;
 
 
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

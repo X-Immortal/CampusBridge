@@ -1,7 +1,7 @@
 package com.campusbridge.chat.store.impl;
 
 import com.campusbridge.chat.store.ChatTicketStore;
-import com.campusbridge.common.RedisCommand;
+import com.campusbridge.common.store.RedisCommand;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;

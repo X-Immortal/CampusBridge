@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.campusbridge.common.enums.ContentItemType;
+import com.campusbridge.chat.enums.MessageContextType;
 import com.campusbridge.chat.enums.MessageType;
 import lombok.Data;
 import java.time.LocalDateTime;
@@ -20,7 +20,7 @@ public class Message {
     private MessageType type;
     private String content;
     private Long fileId;
-    private ContentItemType contextType;
+    private MessageContextType contextType;
     private Long contextId;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

@@ -1,7 +1,7 @@
 package com.campusbridge.account.security;
 
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.ErrorResponse;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.web.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

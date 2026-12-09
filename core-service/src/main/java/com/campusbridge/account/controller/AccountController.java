@@ -9,7 +9,7 @@ import com.campusbridge.account.dto.request.EmailCodeRequest;
 import com.campusbridge.account.dto.request.EmailRequest;
 import com.campusbridge.account.security.UserPrincipal;
 import com.campusbridge.account.service.AuthService;
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

@@ -1,6 +1,6 @@
 package com.campusbridge.governance.service;
 
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.governance.dto.request.CreateReport;

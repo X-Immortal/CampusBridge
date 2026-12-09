@@ -1,6 +1,6 @@
 package com.campusbridge.account;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.account.entity.User;
 import com.campusbridge.account.entity.UserProfile;
@@ -9,7 +9,7 @@ import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.mapper.UserProfileMapper;
 import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.service.impl.UserProfileServiceImpl;
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.credit.dto.view.CreditProfile;
 import com.campusbridge.credit.enums.CreditLevel;

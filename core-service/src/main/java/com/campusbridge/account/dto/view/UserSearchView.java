@@ -1,6 +1,6 @@
 package com.campusbridge.account.dto.view;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 
 public record UserSearchView(long userId, String nickname, String avatarUrl, String campus, boolean verified) {
 

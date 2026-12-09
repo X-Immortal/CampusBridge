@@ -2,7 +2,7 @@ package com.campusbridge.discovery;
 
 import com.campusbridge.discovery.service.impl.HomeServiceImpl;
 
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.discovery.controller.HomeController;
 import com.campusbridge.discovery.dto.view.HomeRecommendationsView;
 import com.campusbridge.discovery.dto.view.TaskListItemView;

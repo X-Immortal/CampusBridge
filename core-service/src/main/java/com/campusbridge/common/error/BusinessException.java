@@ -1,4 +1,4 @@
-package com.campusbridge.common;
+package com.campusbridge.common.error;
 
 import lombok.Getter;
 

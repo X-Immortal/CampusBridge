@@ -2,8 +2,8 @@ package com.campusbridge.payment.service.impl;
 
 import com.campusbridge.payment.service.EscrowService;
 
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.payment.channel.PaymentChannel;
 import com.campusbridge.payment.entity.PaymentOrder;
 import com.campusbridge.payment.mapper.PaymentOrderMapper;

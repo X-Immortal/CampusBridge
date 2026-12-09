@@ -1,8 +1,8 @@
 package com.campusbridge.task.service;
 
 import com.campusbridge.common.enums.NotificationType;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.entity.TaskFulfillment;

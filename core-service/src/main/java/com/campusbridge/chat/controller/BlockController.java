@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.chat.service.BlockService;
 
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.chat.dto.view.BlockStatusView;
 import com.campusbridge.chat.dto.view.UserBlockView;
 import com.campusbridge.account.security.UserPrincipal;

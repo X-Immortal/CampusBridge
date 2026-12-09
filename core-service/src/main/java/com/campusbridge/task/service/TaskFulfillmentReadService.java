@@ -1,7 +1,7 @@
 package com.campusbridge.task.service;
 
-import com.campusbridge.common.PageQuery;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.view.FulfillmentDetailView;
 import com.campusbridge.task.dto.view.FulfillmentParticipants;
 import com.campusbridge.task.dto.view.FulfillmentRecordView;

@@ -1,6 +1,6 @@
 package com.campusbridge.notification.service;
 
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.notification.dto.query.NotificationQuery;
 import com.campusbridge.notification.dto.view.NotificationView;
 import com.campusbridge.notification.dto.view.ReadAllNotificationsView;

@@ -1,6 +1,6 @@
 package com.campusbridge.payment;
 
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.event.AccountRegistered;
 import com.campusbridge.common.event.FirstVerificationApproved;
 import com.campusbridge.payment.service.EscrowService;

@@ -1,6 +1,6 @@
 package com.campusbridge.community;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.community.enums.ReplyStatus;
 import com.campusbridge.community.dto.request.CreateReplyRequest;

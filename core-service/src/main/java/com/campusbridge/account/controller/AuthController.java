@@ -11,7 +11,7 @@ import com.campusbridge.account.dto.request.ResetPasswordRequest;
 import com.campusbridge.account.dto.view.LoginView;
 import com.campusbridge.account.security.SessionCookie;
 import com.campusbridge.account.service.AuthService;
-import com.campusbridge.common.ApiResponse;
+import com.campusbridge.common.web.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;

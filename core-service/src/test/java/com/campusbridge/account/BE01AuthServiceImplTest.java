@@ -4,7 +4,7 @@ import com.campusbridge.account.dto.request.RegisterRequest;
 import com.campusbridge.account.entity.User;
 import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.service.impl.AuthServiceImpl;
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import org.junit.jupiter.api.Test;
 

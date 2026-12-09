@@ -2,7 +2,7 @@ package com.campusbridge.discovery.dto.view;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
-import com.campusbridge.common.enums.ContentItemType;
+import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.task.enums.RewardType;
 
 import java.time.LocalDateTime;

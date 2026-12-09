@@ -1,6 +1,6 @@
 package com.campusbridge.payment.service;
 
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.event.AccountRegistered;
 import com.campusbridge.common.event.FirstVerificationApproved;
 import com.campusbridge.payment.dto.view.PointAccountView;

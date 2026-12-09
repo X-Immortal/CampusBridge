@@ -2,8 +2,8 @@ package com.campusbridge.task.service.impl;
 
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.account.service.AccountReadService;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.task.entity.FulfillmentHistory;

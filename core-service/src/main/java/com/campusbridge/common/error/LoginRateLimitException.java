@@ -1,4 +1,4 @@
-package com.campusbridge.common;
+package com.campusbridge.common.error;
 
 public class LoginRateLimitException extends RateLimitException {
     public LoginRateLimitException(long retryAfterSeconds) {

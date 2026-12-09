@@ -1,7 +1,7 @@
 package com.campusbridge.account.service;
 
 import com.campusbridge.account.dto.view.UserSearchView;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 
 public interface AccountReadService {
     boolean exists(long userId);

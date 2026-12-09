@@ -1,6 +1,6 @@
 package com.campusbridge.payment.dto.query;
 
-import com.campusbridge.common.PageQuery;
+import com.campusbridge.common.page.PageQuery;
 import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;

@@ -2,7 +2,7 @@ package com.campusbridge.account.store.impl;
 
 import com.campusbridge.account.session.AccountDigest;
 import com.campusbridge.account.store.LoginAttemptStore;
-import com.campusbridge.common.RedisCommand;
+import com.campusbridge.common.store.RedisCommand;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;

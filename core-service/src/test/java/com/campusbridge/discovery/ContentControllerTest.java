@@ -1,7 +1,7 @@
 package com.campusbridge.discovery;
 
 import com.campusbridge.discovery.controller.ContentController;
-import com.campusbridge.common.enums.ContentItemType;
+import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.discovery.enums.ContentSort;
 import com.campusbridge.discovery.dto.query.ContentQuery;
 import com.campusbridge.discovery.service.ContentService;

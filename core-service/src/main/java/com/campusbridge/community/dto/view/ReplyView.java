@@ -1,6 +1,6 @@
 package com.campusbridge.community.dto.view;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.community.enums.ReplyStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 

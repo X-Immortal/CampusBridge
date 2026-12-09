@@ -1,8 +1,8 @@
 package com.campusbridge.account.spi;
 
 import com.campusbridge.account.mapper.UserProfileMapper;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.common.spi.ReportTargetHandler;
 import java.util.List;

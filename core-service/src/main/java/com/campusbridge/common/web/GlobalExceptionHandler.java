@@ -1,5 +1,9 @@
-package com.campusbridge.common;
+package com.campusbridge.common.web;
 
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.error.FieldValidationException;
+import com.campusbridge.common.error.RateLimitException;
 import org.springframework.security.access.AccessDeniedException;
 import java.util.ArrayList;
 import java.util.List;

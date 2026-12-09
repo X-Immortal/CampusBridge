@@ -2,11 +2,11 @@ package com.campusbridge.task.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.security.CurrentCaller;
-import com.campusbridge.common.ApiPaths;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.PageQuery;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.file.dto.view.FileView;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.task.dto.view.CompletionProofView;

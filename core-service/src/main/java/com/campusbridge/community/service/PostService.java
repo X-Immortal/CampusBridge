@@ -1,6 +1,6 @@
 package com.campusbridge.community.service;
 
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.community.dto.request.CreatePostRequest;
 import com.campusbridge.community.dto.request.UpdatePostRequest;
 import com.campusbridge.community.dto.view.MyReplyPostView;

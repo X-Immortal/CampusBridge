@@ -10,7 +10,7 @@ import com.campusbridge.account.task.AccountDisableExpiryTask;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.account.service.VerificationService;
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.account.service.EmailCodes;
 import com.campusbridge.account.service.AccountAdminService;
 import com.campusbridge.account.service.RefreshSessions;

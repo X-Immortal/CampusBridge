@@ -1,6 +1,6 @@
 package com.campusbridge.account.dto.query;
 
-import com.campusbridge.common.PageQuery;
+import com.campusbridge.common.page.PageQuery;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;

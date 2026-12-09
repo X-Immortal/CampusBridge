@@ -12,7 +12,7 @@ import com.campusbridge.discovery.controller.TaskDiscoveryController;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
 import com.campusbridge.discovery.service.TaskDiscoveryService;
 import com.campusbridge.task.dto.query.TaskQuery;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;

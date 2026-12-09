@@ -1,5 +1,6 @@
-package com.campusbridge.common;
+package com.campusbridge.common.web;
 
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.community.dto.view.PinnedReplyView;
 import com.campusbridge.chat.dto.view.ConversationView;
 import com.campusbridge.community.dto.view.PostView;

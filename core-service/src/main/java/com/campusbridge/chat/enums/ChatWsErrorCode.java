@@ -1,6 +1,6 @@
 package com.campusbridge.chat.enums;
 
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.ErrorCode;
 
 public enum ChatWsErrorCode {
     INVALID_SIGNAL, CONVERSATION_NOT_FOUND, CONVERSATION_BLOCKED, INTERNAL_ERROR;

@@ -1,11 +1,8 @@
-package com.campusbridge.common;
+package com.campusbridge.common.web;
 
-import com.campusbridge.common.ApiResponse;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.ErrorResponse;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.community.dto.view.PostView;
-import com.campusbridge.common.dto.view.UnreadCountView;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

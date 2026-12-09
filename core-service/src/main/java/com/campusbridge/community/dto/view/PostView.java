@@ -1,6 +1,6 @@
 package com.campusbridge.community.dto.view;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.community.enums.PostStatus;
 import java.time.LocalDateTime;

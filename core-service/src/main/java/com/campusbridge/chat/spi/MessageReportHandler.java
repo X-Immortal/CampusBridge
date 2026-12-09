@@ -3,9 +3,9 @@ package com.campusbridge.chat.spi;
 import com.campusbridge.chat.entity.Message;
 import com.campusbridge.chat.enums.MessageType;
 import com.campusbridge.chat.mapper.MessageMapper;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.enums.ContentItemType;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.chat.enums.MessageContextType;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.common.spi.ReportTargetHandler;
 import java.time.LocalDateTime;
@@ -46,7 +46,7 @@ public class MessageReportHandler implements ReportTargetHandler {
     }
 
     private record MessageEvidence(long id, long senderId, MessageType type, String content, Long fileId,
-                                   ContentItemType contextType, Long contextId, LocalDateTime createdAt) {
+                                   MessageContextType contextType, Long contextId, LocalDateTime createdAt) {
         private static MessageEvidence from(Message message) {
             return new MessageEvidence(message.getId(), message.getSenderId(), message.getType(), message.getContent(),
                     message.getFileId(), message.getContextType(), message.getContextId(), message.getCreatedAt());

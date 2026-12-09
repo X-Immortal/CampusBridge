@@ -1,4 +1,4 @@
-package com.campusbridge.common;
+package com.campusbridge.common.web;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

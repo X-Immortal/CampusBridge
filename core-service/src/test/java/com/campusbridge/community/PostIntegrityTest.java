@@ -1,10 +1,10 @@
 package com.campusbridge.community;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.community.enums.ReplyStatus;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
-import com.campusbridge.common.FieldValidationException;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.error.FieldValidationException;
 import com.campusbridge.community.dto.request.CreatePostRequest;
 import com.campusbridge.community.dto.request.CreateReplyRequest;
 import com.campusbridge.community.dto.request.UpdatePostRequest;

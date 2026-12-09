@@ -2,8 +2,8 @@ package com.campusbridge.notification.stream.impl;
 
 import com.campusbridge.notification.enums.NotificationStreamEvent;
 import com.campusbridge.account.service.AuthService;
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.SessionRevoked;
 import com.campusbridge.notification.event.NotificationChanged;
 import com.campusbridge.notification.stream.NotificationStreams;

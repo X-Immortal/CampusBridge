@@ -1,8 +1,8 @@
 package com.campusbridge.community.controller;
 
 import com.campusbridge.account.security.UserPrincipal;
-import com.campusbridge.common.ApiResponse;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.web.ApiResponse;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.community.dto.query.PostQuery;
 import com.campusbridge.community.dto.view.PostView;
 import com.campusbridge.community.service.PostService;

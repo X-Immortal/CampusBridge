@@ -1,4 +1,4 @@
-package com.campusbridge.common;
+package com.campusbridge.common.web;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

@@ -1,6 +1,6 @@
 package com.campusbridge.discovery.service;
 
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.discovery.dto.view.MyTaskApplicationView;
 import com.campusbridge.discovery.dto.view.TaskCandidateView;
 import com.campusbridge.discovery.dto.view.TaskListItemView;

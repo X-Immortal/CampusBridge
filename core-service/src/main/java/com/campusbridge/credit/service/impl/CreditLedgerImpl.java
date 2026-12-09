@@ -2,8 +2,8 @@ package com.campusbridge.credit.service.impl;
 
 import com.campusbridge.credit.service.CreditLedger;
 
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.AccountRegistered;
 import com.campusbridge.common.event.FirstVerificationApproved;
 import com.campusbridge.credit.dto.view.CreditProfile;

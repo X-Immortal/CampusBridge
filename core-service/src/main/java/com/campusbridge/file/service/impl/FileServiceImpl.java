@@ -7,8 +7,8 @@ import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.file.mapper.FileMapper;
 
-import com.campusbridge.common.BusinessException;
-import com.campusbridge.common.ErrorCode;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;

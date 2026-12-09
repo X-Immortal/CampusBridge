@@ -2,7 +2,7 @@ package com.campusbridge.account.service;
 
 import com.campusbridge.account.dto.view.UserFollowSummary;
 import com.campusbridge.account.dto.view.UserFollowView;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.page.PagedResult;
 
 public interface UserFollowService {
     void follow(long follower, long followee);

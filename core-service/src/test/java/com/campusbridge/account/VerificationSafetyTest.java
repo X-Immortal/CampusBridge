@@ -1,12 +1,12 @@
 package com.campusbridge.account;
 
-import com.campusbridge.common.ApiPaths;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.account.entity.CampusVerification;
 import com.campusbridge.account.enums.VerificationStatus;
 import com.campusbridge.account.mapper.CampusVerificationMapper;
 import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.service.impl.VerificationServiceImpl;
-import com.campusbridge.common.BusinessException;
+import com.campusbridge.common.error.BusinessException;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 

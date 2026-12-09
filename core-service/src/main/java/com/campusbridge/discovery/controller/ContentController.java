@@ -2,8 +2,8 @@ package com.campusbridge.discovery.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.campusbridge.common.ApiResponse;
-import com.campusbridge.common.PagedResult;
+import com.campusbridge.common.web.ApiResponse;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.discovery.dto.query.ContentQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
 import com.campusbridge.discovery.service.ContentService;
