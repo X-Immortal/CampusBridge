@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import { ArrowLeft, CheckCheck, Flag, MoreHorizontal, ShieldBan, UserRound } from '@lucide/vue'
 import { blockUser, checkBlock, markConversationRead, unblockUser } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -30,6 +30,7 @@ const {
 } = useChatThread(id)
 const blocked = ref(false)
 const threadPanel = ref<HTMLElement>()
+const reportRef = ref<InstanceType<typeof ReportButton>>()
 
 const context = computed<Schema<'MessageContext'> | undefined>(() => {
   const { contextType, contextId } = route.query
@@ -91,6 +92,18 @@ async function toggleBlock() {
   })
 }
 
+function handleCommand(command: string) {
+  if (command === 'profile' && data.value?.peerUserId && router.hasRoute('user-profile')) {
+    void router.push({ name: 'user-profile', params: { userId: data.value.peerUserId } })
+  } else if (command === 'read') {
+    void markRead()
+  } else if (command === 'report') {
+    reportRef.value?.open()
+  } else if (command === 'block') {
+    void toggleBlock()
+  }
+}
+
 function sent(message: Schema<'MessageView'>) {
   merge([message])
   void catchUp()
@@ -125,23 +138,54 @@ void reload()
           </router-link>
           <UserAvatar :src="data.peerAvatarUrl" :name="data.peerNickname" size="sm" />
           <div class="thread-header__meta">
-            <router-link
-              v-if="data.peerUserId && router.hasRoute('user-profile')"
-              class="link-title"
-              :to="{ name: 'user-profile', params: { userId: data.peerUserId } }"
-            >
-              {{ data.peerNickname || '同学' }}
-            </router-link>
-            <strong v-else>{{ data.peerNickname || '同学' }}</strong>
+            <div class="thread-header__name-row">
+              <router-link
+                v-if="data.peerUserId && router.hasRoute('user-profile')"
+                class="link-title"
+                :to="{ name: 'user-profile', params: { userId: data.peerUserId } }"
+              >
+                {{ data.peerNickname || '同学' }}
+              </router-link>
+              <strong v-else>{{ data.peerNickname || '同学' }}</strong>
+              <span v-if="blocked" class="cb-badge cb-badge--danger">已拉黑</span>
+            </div>
             <span v-if="!blocked && typingLabel" class="thread-header__status">{{ typingLabel }}</span>
           </div>
         </div>
-        <div class="actions">
-          <el-button link size="small" :loading="busy" @click="markRead">标为已读</el-button>
-          <ReportButton v-if="data.peerUserId" target-type="USER" :target-id="data.peerUserId" />
-          <el-button link size="small" :type="blocked ? 'primary' : 'danger'" :loading="busy" @click="toggleBlock">
-            {{ blocked ? '解除拉黑' : '拉黑' }}
-          </el-button>
+
+        <div class="thread-header__tools">
+          <router-link
+            v-if="data.peerUserId && router.hasRoute('user-profile')"
+            class="quiet-control thread-tool-btn"
+            :to="{ name: 'user-profile', params: { userId: data.peerUserId } }"
+          >
+            <UserRound :size="14" aria-hidden="true" />
+            <span>主页</span>
+          </router-link>
+
+          <el-dropdown trigger="click" placement="bottom-end" @command="handleCommand">
+            <button type="button" class="quiet-control thread-more-btn" :disabled="busy" aria-label="更多会话操作" title="更多操作">
+              <MoreHorizontal :size="16" aria-hidden="true" />
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="read">
+                  <CheckCheck :size="14" class="menu-item-icon" aria-hidden="true" />
+                  标为已读
+                </el-dropdown-item>
+                <el-dropdown-item v-if="data.peerUserId" command="report" divided>
+                  <Flag :size="14" class="menu-item-icon" aria-hidden="true" />
+                  举报对方
+                </el-dropdown-item>
+                <el-dropdown-item v-if="data.peerUserId" command="block">
+                  <ShieldBan :size="14" class="menu-item-icon" :class="{ 'is-danger': !blocked }" aria-hidden="true" />
+                  <span :class="{ 'is-danger': !blocked }">{{ blocked ? '解除拉黑' : '拉黑对方' }}</span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+
+          <ReportButton ref="reportRef" v-if="data.peerUserId" target-type="USER" :target-id="data.peerUserId" hide-trigger />
         </div>
       </header>
 
@@ -198,6 +242,7 @@ void reload()
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .mobile-back {
@@ -216,12 +261,46 @@ void reload()
 
 .thread-header__meta {
   display: grid;
+  gap: 2px;
   line-height: 1.25;
+}
+
+.thread-header__name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .thread-header__status {
   font-size: var(--font-size-xs);
   color: var(--color-brand);
+}
+
+.thread-header__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.thread-tool-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: var(--font-size-xs);
+}
+
+.thread-more-btn {
+  min-height: 30px;
+  width: 32px;
+  padding: 0;
+}
+
+.menu-item-icon {
+  margin-right: 7px;
+  color: var(--color-text-muted);
+}
+
+.is-danger {
+  color: var(--color-danger-text);
 }
 
 .thread-alert {

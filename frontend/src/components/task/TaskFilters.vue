@@ -2,12 +2,13 @@
 import { computed, reactive } from 'vue'
 import { RotateCcw } from '@lucide/vue'
 import type { Query } from '@/api/types'
-import { rewardTypes, taskCategories, taskStatuses } from '@/constants/task'
+import { rewardTypes, taskCategories, taskSorts, taskStatuses } from '@/constants/task'
 
 export type TaskFilterState = Omit<Query<'listMyTasks'>, 'page' | 'size' | 'keyword' | 'sortBy'>
 export type ActiveTaskFilter = { key: keyof TaskFilterState; label: string }
 
 const props = defineProps<{ mine?: boolean }>()
+const sortBy = defineModel<Query<'listMyTasks'>['sortBy']>('sortBy', { default: 'CREATED_AT_DESC' })
 const emit = defineEmits<{ change: [criteria: TaskFilterState, active: ActiveTaskFilter[]] }>()
 
 const campusPresets = ['仙林', '鼓楼', '浦口', '苏州']
@@ -18,7 +19,7 @@ const activeTags = computed<ActiveTaskFilter[]>(() => {
   if (form.category) tags.push({ key: 'category', label: taskCategories[form.category] })
   if (form.rewardType) tags.push({ key: 'rewardType', label: rewardTypes[form.rewardType] })
   if (form.campus) tags.push({ key: 'campus', label: form.campus })
-  if (form.requiresProof !== undefined) tags.push({ key: 'requiresProof', label: form.requiresProof ? '建议附图' : '无附图要求' })
+  if (form.requiresProof !== undefined) tags.push({ key: 'requiresProof', label: form.requiresProof ? '建议附图' : '不限附图' })
   if (props.mine && form.status) tags.push({ key: 'status', label: taskStatuses[form.status] })
   return tags
 })
@@ -45,140 +46,234 @@ defineExpose({ choose, reset })
 </script>
 
 <template>
-  <div class="side-panel-rail side-nav task-filter-rail" aria-label="筛选任务">
-    <div class="side-nav__section">
-      <div class="filter-head">
-        <h2 class="side-nav__label">任务品类</h2>
-        <button v-if="activeTags.length" type="button" class="filter-reset" @click="reset">
-          <RotateCcw :size="12" aria-hidden="true" /> 重置
+  <section class="paper-surface task-filter-bar" aria-label="筛选与排序任务">
+    <div class="task-filter-bar__top">
+      <div class="segment-group task-cat-tabs" role="group" aria-label="任务品类">
+        <button
+          type="button"
+          class="segment-btn"
+          :class="{ 'is-active': !form.category }"
+          :aria-pressed="!form.category"
+          @click="choose('category', undefined)"
+        >
+          全部品类
         </button>
-      </div>
-      <div class="filter-group" role="group" aria-label="任务品类">
-        <button type="button" class="side-nav__item" :aria-pressed="!form.category" @click="choose('category', undefined)">全部品类</button>
         <button
           v-for="(label, value) in taskCategories"
           :key="value"
           type="button"
-          class="side-nav__item"
+          class="segment-btn"
+          :class="{ 'is-active': form.category === value }"
           :aria-pressed="form.category === value"
           @click="choose('category', value)"
         >
           {{ label }}
         </button>
       </div>
-    </div>
 
-    <div class="side-nav__section">
-      <h2 class="side-nav__label">报酬方式</h2>
-      <div class="filter-group" role="group" aria-label="报酬方式">
-        <button
-          v-for="(label, value) in rewardTypes"
-          :key="value"
-          type="button"
-          class="side-nav__item"
-          :aria-pressed="form.rewardType === value"
-          @click="choose('rewardType', value)"
-        >
-          {{ label }}
+      <div class="task-filter-bar__controls">
+        <div class="sort-pills" role="group" aria-label="任务排序">
+          <button
+            v-for="(label, value) in taskSorts"
+            :key="value"
+            type="button"
+            class="sort-pill"
+            :class="{ 'is-active': sortBy === value }"
+            :aria-pressed="sortBy === value"
+            @click="sortBy = value"
+          >
+            {{ label }}
+          </button>
+        </div>
+
+        <button v-if="activeTags.length" type="button" class="filter-reset-btn" @click="reset">
+          <RotateCcw :size="13" aria-hidden="true" />
+          重置
         </button>
       </div>
     </div>
 
-    <div class="side-nav__section">
-      <h2 class="side-nav__label">校区</h2>
-      <div class="filter-group filter-group--two" role="group" aria-label="校区">
-        <button
-          v-for="campus in campusPresets"
-          :key="campus"
-          type="button"
-          class="side-nav__item side-nav__item--compact"
-          :aria-pressed="form.campus === campus"
-          @click="choose('campus', campus)"
-        >
-          {{ campus }}
-        </button>
+    <div class="task-filter-bar__rows">
+      <div class="filter-facet" role="group" aria-label="报酬方式">
+        <span class="filter-facet__label">报酬</span>
+        <div class="filter-facet__chips">
+          <button
+            v-for="(label, value) in rewardTypes"
+            :key="value"
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': form.rewardType === value }"
+            :aria-pressed="form.rewardType === value"
+            @click="choose('rewardType', value)"
+          >
+            {{ label }}
+          </button>
+        </div>
       </div>
-    </div>
 
-    <div class="side-nav__section">
-      <h2 class="side-nav__label">交付凭证</h2>
-      <div class="filter-group" role="group" aria-label="交付凭证">
-        <button type="button" class="side-nav__item" :aria-pressed="form.requiresProof === true" @click="choose('requiresProof', true)">建议附图</button>
-        <button type="button" class="side-nav__item" :aria-pressed="form.requiresProof === false" @click="choose('requiresProof', false)">不限附图</button>
+      <div class="filter-facet" role="group" aria-label="校区">
+        <span class="filter-facet__label">校区</span>
+        <div class="filter-facet__chips">
+          <button
+            v-for="campus in campusPresets"
+            :key="campus"
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': form.campus === campus }"
+            :aria-pressed="form.campus === campus"
+            @click="choose('campus', campus)"
+          >
+            {{ campus }}
+          </button>
+        </div>
       </div>
-    </div>
 
-    <div v-if="mine" class="side-nav__section">
-      <h2 class="side-nav__label">任务状态</h2>
-      <div class="filter-group" role="group" aria-label="任务状态">
-        <button
-          v-for="(label, value) in taskStatuses"
-          :key="value"
-          type="button"
-          class="side-nav__item"
-          :aria-pressed="form.status === value"
-          @click="choose('status', value)"
-        >
-          {{ label }}
-        </button>
+      <div class="filter-facet" role="group" aria-label="交付凭证">
+        <span class="filter-facet__label">凭证</span>
+        <div class="filter-facet__chips">
+          <button
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': form.requiresProof === true }"
+            :aria-pressed="form.requiresProof === true"
+            @click="choose('requiresProof', true)"
+          >
+            建议附图
+          </button>
+          <button
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': form.requiresProof === false }"
+            :aria-pressed="form.requiresProof === false"
+            @click="choose('requiresProof', false)"
+          >
+            不限附图
+          </button>
+        </div>
+      </div>
+
+      <div v-if="mine" class="filter-facet" role="group" aria-label="任务状态">
+        <span class="filter-facet__label">状态</span>
+        <div class="filter-facet__chips">
+          <button
+            v-for="(label, value) in taskStatuses"
+            :key="value"
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': form.status === value }"
+            :aria-pressed="form.status === value"
+            @click="choose('status', value)"
+          >
+            {{ label }}
+          </button>
+        </div>
       </div>
     </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.filter-head {
+.task-filter-bar {
+  display: grid;
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+.task-filter-bar__top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px 16px;
 }
 
-.filter-head .side-nav__label {
-  margin-bottom: 6px;
+.task-cat-tabs {
+  flex-wrap: wrap;
 }
 
-.filter-reset {
+.task-filter-bar__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sort-pills {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
-  margin-bottom: 6px;
-  border: 0;
+}
+
+.sort-pill {
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: var(--color-brand);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
+  font-weight: 500;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.sort-pill:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.sort-pill.is-active {
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-border);
+  color: var(--color-brand);
   font-weight: 600;
 }
 
-.filter-reset:hover {
-  text-decoration: underline;
-}
-
-.filter-group {
-  display: grid;
-  gap: 2px;
-}
-
-.filter-group--two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.filter-reset-btn {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  transition: color var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.side-nav__item--compact {
-  justify-content: center;
-  padding-inline: 8px;
+.filter-reset-btn:hover {
+  color: var(--color-brand);
+  border-color: var(--color-brand-border);
+  background: var(--color-brand-soft);
 }
 
-@media (max-width: 860px) {
-  .filter-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .filter-group .side-nav__item {
-    width: auto;
-    padding: 5px 10px;
-  }
+.task-filter-bar__rows {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.filter-facet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.filter-facet__label {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.filter-facet__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 </style>

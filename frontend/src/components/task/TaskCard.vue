@@ -21,6 +21,7 @@ export interface TaskCardItem {
   rewardType?: Schema<'TaskView'>['rewardType']
   rewardAmount?: number | null
   rewardDescription?: string | null
+  requesterId?: number
   requesterName?: string
   createdAt?: string
 }
@@ -83,7 +84,15 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
     </div>
 
     <footer class="task-card__foot">
-      <div class="task-card__author">
+      <router-link
+        v-if="task.requesterId"
+        class="card-control task-card__author task-card__author--link"
+        :to="{ name: 'user-profile', params: { userId: task.requesterId } }"
+      >
+        <UserAvatar :name="task.requesterName" size="xs" />
+        <strong>{{ task.requesterName || '同学' }}</strong>
+      </router-link>
+      <div v-else class="task-card__author">
         <UserAvatar :name="task.requesterName" size="xs" />
         <strong>{{ task.requesterName || '同学' }}</strong>
       </div>
@@ -229,5 +238,9 @@ const place = computed(() => [props.task.campus, props.task.location].filter(Boo
 .task-card__author strong {
   font-weight: 600;
   color: var(--color-text-secondary);
+}
+
+.task-card__author--link:hover strong {
+  color: var(--color-brand);
 }
 </style>

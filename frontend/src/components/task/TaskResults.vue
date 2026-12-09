@@ -5,7 +5,6 @@ import { X } from '@lucide/vue'
 import { listMyTasks } from '@/api/account'
 import { listTasks } from '@/api/task'
 import type { Query, Schema } from '@/api/types'
-import { taskSorts } from '@/constants/task'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -43,149 +42,80 @@ watch([filters, sortBy, keyword], () => { void feed.reload() }, { immediate: tru
 </script>
 
 <template>
-  <div class="browse-layout--tasks">
-    <aside class="browse-rail">
-      <TaskFilters ref="filterRef" :mine="props.mine" @change="onFilterChange" />
-    </aside>
+  <div class="task-hall-board stack">
+    <TaskFilters ref="filterRef" v-model:sort-by="sortBy" :mine="props.mine" @change="onFilterChange" />
 
-    <div class="browse-main">
-      <div class="task-results-bar">
-        <div class="task-results-bar__left">
-          <div class="sort-strip" role="group" aria-label="任务排序">
-            <button
-              v-for="(label, value) in taskSorts"
-              :key="value"
-              type="button"
-              class="sort-strip__btn"
-              :aria-pressed="sortBy === value"
-              @click="sortBy = value"
-            >
-              {{ label }}
-            </button>
-          </div>
-          <router-link
-            v-if="keyword"
-            class="filter-token"
-            :aria-label="'清除搜索 ' + keyword"
-            :to="{ path: route.path, query: { ...route.query, q: undefined } }"
-          >
-            搜索：{{ keyword }} <X :size="13" aria-hidden="true" />
-          </router-link>
-          <button
-            v-for="tag in activeTags"
-            :key="tag.key"
-            type="button"
-            class="filter-token"
-            :aria-label="'移除 ' + tag.label"
-            @click="removeTag(tag.key)"
-          >
-            {{ tag.label }} <X :size="13" aria-hidden="true" />
-          </button>
-        </div>
+    <div v-if="keyword || activeTags.length" class="active-tokens" aria-label="已选筛选条件">
+      <router-link
+        v-if="keyword"
+        class="filter-token"
+        :aria-label="'清除搜索 ' + keyword"
+        :to="{ path: route.path, query: { ...route.query, q: undefined } }"
+      >
+        搜索：{{ keyword }} <X :size="13" aria-hidden="true" />
+      </router-link>
+      <button
+        v-for="tag in activeTags"
+        :key="tag.key"
+        type="button"
+        class="filter-token"
+        :aria-label="'移除 ' + tag.label"
+        @click="removeTag(tag.key)"
+      >
+        {{ tag.label }} <X :size="13" aria-hidden="true" />
+      </button>
+    </div>
 
-        <span v-if="feed.total.value !== undefined" class="task-results-bar__total tabular">
-          共 <strong>{{ feed.total.value }}</strong> 个任务
-        </span>
+    <LoadState
+      :loading="feed.loading.value"
+      :error="feed.error.value"
+      :empty="feed.empty.value"
+      empty-text="没有找到相关任务"
+      @retry="feed.reload"
+    >
+      <div class="task-grid">
+        <TaskCard v-for="task in feed.items.value" :key="task.id" :task="task" :show-status="props.mine" />
       </div>
 
-      <LoadState
+      <InfiniteFeedFooter
+        :count="feed.items.value.length"
+        :total="feed.total.value"
+        :has-more="feed.hasMore.value"
         :loading="feed.loading.value"
-        :error="feed.error.value"
-        :empty="feed.empty.value"
-        empty-text="没有找到相关任务"
-        @retry="feed.reload"
-      >
-        <div class="task-grid">
-          <TaskCard v-for="task in feed.items.value" :key="task.id" :task="task" :show-status="props.mine" />
-        </div>
-
-        <InfiniteFeedFooter
-          :count="feed.items.value.length"
-          :total="feed.total.value"
-          :has-more="feed.hasMore.value"
-          :loading="feed.loading.value"
-          :loading-more="feed.loadingMore.value"
-          :error="feed.loadMoreError.value"
-          item-label="个任务"
-          @load-more="feed.loadMore"
-        />
-      </LoadState>
-    </div>
+        :loading-more="feed.loadingMore.value"
+        :error="feed.loadMoreError.value"
+        item-label="个任务"
+        @load-more="feed.loadMore"
+      />
+    </LoadState>
   </div>
 </template>
 
 <style scoped>
-.task-results-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-bottom: 10px;
-  padding: 2px 2px 6px;
+.task-hall-board {
+  min-width: 0;
 }
 
-.task-results-bar__left {
+.active-tokens {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-}
-
-.sort-strip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sort-strip__btn {
-  position: relative;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
-}
-
-.sort-strip__btn:hover {
-  color: var(--color-text);
-}
-
-.sort-strip__btn[aria-pressed='true'] {
-  color: var(--color-brand);
-  font-weight: 700;
-}
-
-.sort-strip__btn[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 2px;
-  background: var(--color-brand);
-}
-
-.task-results-bar__total {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.task-results-bar__total strong {
-  color: var(--color-text);
-  font-weight: 700;
 }
 
 .task-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1120px) {
+  .task-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
   .task-grid {
     grid-template-columns: minmax(0, 1fr);
   }

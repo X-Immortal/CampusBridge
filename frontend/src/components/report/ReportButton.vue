@@ -11,6 +11,7 @@ const props = defineProps<{
   targetType: Schema<'CreateReport'>['targetType']
   targetId?: number
   label?: string
+  hideTrigger?: boolean
 }>()
 
 const quickReasons = ['广告引流 / 联系方式违规', '虚假或误导信息', '言语骚扰 / 人身攻击', '爽约或违约行为', '其他违规内容']
@@ -51,10 +52,12 @@ async function submit() {
     form.value?.resetFields()
   }, '举报已提交，我们会在审核后通过站内通知告知处理结果')
 }
+
+defineExpose({ open })
 </script>
 
 <template>
-  <el-button v-if="targetId" link @click="open">{{ label || '举报' }}</el-button>
+  <el-button v-if="targetId && !hideTrigger" link @click="open">{{ label || '举报' }}</el-button>
   <el-dialog v-model="visible" append-to-body title="提交举报" width="min(92vw, 540px)" :close-on-click-modal="!busy">
     <el-form ref="form" :model="data" :rules="rules" label-position="top" @submit.prevent="submit">
       <div class="reason-presets" role="group" aria-label="常见举报原因">
