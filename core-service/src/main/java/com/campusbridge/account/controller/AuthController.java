@@ -2,13 +2,19 @@ package com.campusbridge.account.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.account.channel.CodePurpose;
 import com.campusbridge.account.dto.request.EmailRequest;
 import com.campusbridge.account.dto.request.LoginRequest;
 import com.campusbridge.account.dto.request.RegisterRequest;
 import com.campusbridge.account.dto.request.ResetPasswordRequest;
+import com.campusbridge.account.dto.request.TokenLoginRequest;
+import com.campusbridge.account.dto.request.TokenLogoutRequest;
+import com.campusbridge.account.dto.request.TokenRefreshRequest;
 import com.campusbridge.account.dto.view.LoginView;
+import com.campusbridge.account.dto.view.TokenLoginView;
 import com.campusbridge.account.security.SessionCookie;
 import com.campusbridge.account.service.AuthService;
 import com.campusbridge.common.web.ApiResponse;
@@ -18,6 +24,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -111,6 +118,58 @@ public class AuthController {
         sessionCookie.clear(response);
         csrfTokens.saveToken(null, request, response);
         return ApiResponse.success();
+    }
+
+    @PostMapping(value = "/token/login", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "原生客户端登录并建立刷新会话",
+            description = "传入原 refreshToken 可在登录成功后撤销对应的旧会话。")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true,
+            headers = @Header(name = HttpHeaders.CACHE_CONTROL,
+                    schema = @Schema(type = "string", allowableValues = "no-store")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "凭据错误或账号已禁用")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "429")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
+    public ApiResponse<TokenLoginView> tokenLogin(@Valid @RequestBody TokenLoginRequest body,
+                                                  HttpServletResponse response) {
+        noStore(response);
+        return issuedToken(auth.login(body.email(), body.password(), body.refreshToken()));
+    }
+
+    @PostMapping(value = "/token/refresh", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "轮换原生客户端刷新令牌",
+            description = "已消费的刷新令牌被再次使用时撤销对应会话。")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true,
+            headers = @Header(name = HttpHeaders.CACHE_CONTROL,
+                    schema = @Schema(type = "string", allowableValues = "no-store")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+            description = "刷新令牌无效、过期、被重放或账号已禁用")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
+    public ApiResponse<TokenLoginView> tokenRefresh(@Valid @RequestBody TokenRefreshRequest body,
+                                                    HttpServletResponse response) {
+        noStore(response);
+        return issuedToken(auth.refresh(body.refreshToken()));
+    }
+
+    @PostMapping(value = "/token/logout", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "撤销原生客户端刷新会话",
+            description = "缺失、无效或过期的刷新令牌均返回成功。")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true,
+            headers = @Header(name = HttpHeaders.CACHE_CONTROL,
+                    schema = @Schema(type = "string", allowableValues = "no-store")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
+    public ApiResponse<Void> tokenLogout(@RequestBody(required = false) TokenLogoutRequest body,
+                                         HttpServletResponse response) {
+        noStore(response);
+        auth.logout(body == null ? null : body.refreshToken());
+        return ApiResponse.success();
+    }
+
+    private ApiResponse<TokenLoginView> issuedToken(AuthService.Session session) {
+        return ApiResponse.success(new TokenLoginView(session.view().accessToken(), session.view().expiresIn(),
+                session.credential().cookie(), session.credential().remainingSeconds()));
     }
 
     private void noStore(HttpServletResponse response) {

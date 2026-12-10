@@ -29,6 +29,9 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
 
+import static org.springframework.http.MediaType.ALL_VALUE;
+import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
+
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfig {
     private static final Set<String> PUBLIC_READS = Set.of(
@@ -100,11 +103,23 @@ public class OpenApiConfig {
         responses.forEach((status, response) -> {
             if (status.matches("[45]\\d{2}")) {
                 documentError(Integer.parseInt(status), response);
+            } else if (status.matches("2\\d{2}") && !status.equals("204")) {
+                documentJsonSuccess(response);
             }
         });
         var noContent = responses.get("204");
         if (noContent != null) {
             noContent.setContent(null);
+        }
+    }
+
+    private static void documentJsonSuccess(ApiResponse response) {
+        var content = response.getContent();
+        var wildcard = content == null ? null : content.get(ALL_VALUE);
+        if (wildcard != null && wildcard.getSchema() != null
+                && !"binary".equals(wildcard.getSchema().getFormat())) {
+            content.remove(ALL_VALUE);
+            content.putIfAbsent(APPLICATION_JSON_VALUE, wildcard);
         }
     }
 

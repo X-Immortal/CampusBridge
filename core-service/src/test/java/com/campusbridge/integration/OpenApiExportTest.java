@@ -42,6 +42,8 @@ class OpenApiExportTest {
                 .anyMatch(entry -> entry.getKey().startsWith("/api/v1/")));
         assertUploadErrors(contract);
         assertNewSuccessResponses(contract);
+        assertSuccessMediaTypes(contract);
+        assertTokenAuthContract(contract);
         assertCommunityAndAccountContract(contract);
 
         if (Boolean.getBoolean("updateOpenApi")) {
@@ -81,6 +83,54 @@ class OpenApiExportTest {
                 .at("/delete/responses").has("204"));
     }
 
+    private void assertSuccessMediaTypes(JsonNode contract) {
+        contract.path("paths").forEach(path -> path.forEach(operation -> {
+            String id = operation.path("operationId").asText();
+            operation.path("responses").properties().forEach(entry -> {
+                String status = entry.getKey();
+                var response = entry.getValue();
+                if (status.equals("204")) {
+                    assertFalse(response.has("content"), id);
+                } else if (status.startsWith("2")) {
+                    var content = response.path("content");
+                    if (id.equals("stream")) {
+                        assertTrue(content.has("text/event-stream"), id);
+                    } else if ("binary".equals(content.at("/*~1*/schema/format").asText())) {
+                        assertFalse(content.has("application/json"), id);
+                    } else {
+                        assertTrue(content.has("application/json"), id);
+                        assertFalse(content.has("*/*"), id);
+                    }
+                }
+            });
+        }));
+        assertEquals("binary", contract.path("paths").path("/posts/{postId}/images/{fileId}")
+                .at("/get/responses/200/content/*~1*/schema/format").asText());
+    }
+
+    private void assertTokenAuthContract(JsonNode contract) {
+        var paths = contract.path("paths");
+        for (String action : List.of("login", "refresh", "logout")) {
+            var operation = paths.path("/auth/token/" + action).path("post");
+            assertFalse(operation.has("security"), action);
+            assertTrue(operation.at("/requestBody/content").has("application/json"), action);
+            assertEquals(!action.equals("logout"), operation.at("/requestBody/required").asBoolean(), action);
+            assertEquals("no-store",
+                    operation.at("/responses/200/headers/Cache-Control/schema/enum/0").asText(), action);
+            assertSuccessSchema(contract, "/auth/token/" + action, "post", "200");
+        }
+
+        var schemas = contract.at("/components/schemas");
+        assertEquals("#/components/schemas/TokenLoginView",
+                schemas.at("/ApiResponseTokenLoginView/properties/data/$ref").asText());
+        var view = schemas.at("/TokenLoginView/properties");
+        for (String field : List.of("accessToken", "expiresIn", "refreshToken", "refreshExpiresIn")) {
+            assertTrue(view.has(field), field);
+        }
+        assertTrue(paths.path("/auth/token/refresh").at("/post/responses").has("401"));
+        assertTrue(paths.path("/auth/token/login").at("/post/responses").has("429"));
+    }
+
     private void assertCommunityAndAccountContract(JsonNode contract) {
         var paths = contract.path("paths");
         for (String path : List.of("/users/{userId}/posts", "/users/{userId}/followers",
@@ -100,9 +150,7 @@ class OpenApiExportTest {
 
     private void assertSuccessSchema(JsonNode contract, String path, String method, String status) {
         var response = contract.path("paths").path(path).path(method).path("responses").path(status);
-        var mediaTypes = response.path("content").elements();
-        assertTrue(mediaTypes.hasNext(), method + " " + path);
-        assertTrue(mediaTypes.next().path("schema").has("$ref"), method + " " + path);
+        assertTrue(response.at("/content/application~1json/schema").has("$ref"), method + " " + path);
     }
 
     private byte[] load(String path) throws Exception {

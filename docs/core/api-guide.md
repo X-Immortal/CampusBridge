@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.6 · **更新日期：** 2026-12-09
+**版本：** 1.7 · **更新日期：** 2026-12-11
 
 下文的 HTTP 路径均以 `/api/v1` 为前缀。请求字段、查询参数、响应类型及全部管理入口见 [OpenAPI](../openapi.yaml)。任务与履约的状态图、争议裁决表见 [SRS 第 6 节](srs.md)。
 
@@ -15,9 +15,25 @@
 
 本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号的公开基础信息（用于发起私聊等场景），通过 `POST /users/{id}/follow` 与 `DELETE /users/{id}/follow` 关注或取消关注其他已启用用户（首次关注向对方发送关联关注者主页的站内通知）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、信用、履约评价画像及关注数、粉丝数、当前用户关注态与互关标记；其 `/following`、`/followers`、`/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供关注列表、粉丝列表（含昵称、可空头像、实名标记与互关标记）、公开发帖、公开发单记录、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
 
+## 原生客户端认证
+
+原生客户端可匿名调用以下 JSON 接口。令牌通过请求体和响应体传递，无需 Cookie 或 CSRF 凭据。三个接口均使用 `Cache-Control: no-store`。
+
+| 路径 | 请求 JSON | 成功响应 |
+| --- | --- | --- |
+| `POST /auth/token/login` | `email`、`password`、可选的 `refreshToken` | `200 ApiResponse<TokenLoginView>`。传入旧令牌可在登录成功后撤销对应会话。其他设备的会话独立保留 |
+| `POST /auth/token/refresh` | 必填且非空白的 `refreshToken` | `200 ApiResponse<TokenLoginView>`。轮换刷新令牌，并按最新角色和实名资格签发访问令牌 |
+| `POST /auth/token/logout` | 请求体可省略，也可提交可选的 `refreshToken` | `200 ApiResponse<Void>`。有效令牌撤销对应会话并断开关联 SSE 与 WebSocket，令牌缺失、无效或过期时仍返回成功 |
+
+`TokenLoginView` 含 `accessToken`、`expiresIn`（900 秒）、`refreshToken`、`refreshExpiresIn`（刷新会话剩余秒数）。刷新会话从登录起最多有效七天，轮换不延长会话期限。同一设备同时只发起一个刷新请求，成功后用新令牌替换旧令牌。无效、过期或被重放的刷新令牌返回 `401 AUTHENTICATION_REQUIRED`，重放已消费的令牌时还会撤销整条会话。
+
+登录与 Web 共用来源 IP 限流、账号失败冷却与封禁规则。账号封禁期间，登录和刷新均返回 `401 AUTHENTICATION_REQUIRED`。限时封禁到期后可重新登录，仍有效的刷新会话也可触发账号恢复。已被撤销的会话需要重新登录。
+
+`accessToken` 仅驻留内存，通过 `Authorization: Bearer <accessToken>` 访问受保护资源。HarmonyOS 客户端将 `refreshToken` 保存于系统保护的凭据存储（Asset Store / HUKS）。
+
 ## JSON、分页与文件
 
-普通成功响应含 `code`、`message`、`data` 和 `meta`，成功码为 `SUCCESS`。错误响应含 `code`、`message`、`errors` 和 `meta`。`meta.requestId` 与响应头 `X-Trace-Id` 相同。HTTP 204 无响应体，图片接口返回媒体字节，事件流使用 `text/event-stream`。
+普通成功响应使用 `application/json`，含 `code`、`message`、`data` 和 `meta`，成功码为 `SUCCESS`。错误响应含 `code`、`message`、`errors` 和 `meta`。`meta.requestId` 与响应头 `X-Trace-Id` 相同。HTTP 204 无响应体，图片接口返回媒体字节，事件流使用 `text/event-stream`。
 
 JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用名称字符串。小数传给整数字段或用数字表示枚举时返回 HTTP 400。
 

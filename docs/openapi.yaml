@@ -18,7 +18,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -75,7 +75,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -114,7 +114,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -176,7 +176,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultReviewTicketView"
           description: OK
@@ -212,7 +212,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReviewTicketView"
           description: OK
@@ -248,7 +248,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReviewTicketView"
           description: OK
@@ -334,7 +334,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReviewTicketView"
           description: OK
@@ -362,7 +362,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListDashboardDistributionItem"
           description: OK
@@ -390,7 +390,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListDashboardDistributionItem"
           description: OK
@@ -418,7 +418,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseDashboardSummary"
           description: OK
@@ -446,7 +446,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListDashboardDistributionItem"
           description: OK
@@ -474,7 +474,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListDashboardTodo"
           description: OK
@@ -512,7 +512,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseDashboardTrend"
           description: OK
@@ -576,7 +576,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultTaskDisputeView"
           description: OK
@@ -612,7 +612,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskDisputeView"
           description: OK
@@ -654,7 +654,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskDisputeView"
           description: OK
@@ -690,7 +690,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseModerationDecisionView"
           description: OK
@@ -726,7 +726,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostDetailView"
           description: OK
@@ -795,7 +795,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultReplyView"
           description: OK
@@ -885,7 +885,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultReportView"
           description: OK
@@ -956,7 +956,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultReportGroup"
           description: OK
@@ -992,7 +992,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReportView"
           description: OK
@@ -1033,7 +1033,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseModerationDecisionView"
           description: OK
@@ -1137,7 +1137,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseModerationDecisionView"
           description: OK
@@ -1222,7 +1222,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultAdminUserView"
           description: OK
@@ -1264,7 +1264,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -1300,7 +1300,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -1367,7 +1367,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultVerificationDetail"
           description: OK
@@ -1417,7 +1417,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultVerificationDetail"
           description: OK
@@ -1453,7 +1453,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVerificationReviewView"
           description: OK
@@ -1519,7 +1519,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVerificationReviewView"
           description: OK
@@ -1570,7 +1570,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseString"
           description: OK
@@ -1595,7 +1595,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseLoginView"
           description: OK
@@ -1653,7 +1653,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -1687,7 +1687,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -1718,7 +1718,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -1767,7 +1767,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseLoginView"
           description: OK
@@ -1808,7 +1808,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseLong"
           description: Created
@@ -1851,7 +1851,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -1888,13 +1888,153 @@ paths:
       summary: 发送注册验证码
       tags:
       - 登录与注册
+  /auth/token/login:
+    post:
+      description: 传入原 refreshToken 可在登录成功后撤销对应的旧会话。
+      operationId: tokenLogin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenLoginRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseTokenLoginView"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 凭据错误或账号已禁用
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求过于频繁，请稍后重试
+          headers:
+            Retry-After:
+              description: 等待秒数
+              schema:
+                type: integer
+                format: int32
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
+      summary: 原生客户端登录并建立刷新会话
+      tags:
+      - 登录与注册
+  /auth/token/logout:
+    post:
+      description: 缺失、无效或过期的刷新令牌均返回成功。
+      operationId: tokenLogout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenLogoutRequest"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
+      summary: 撤销原生客户端刷新会话
+      tags:
+      - 登录与注册
+  /auth/token/refresh:
+    post:
+      description: 已消费的刷新令牌被再次使用时撤销对应会话。
+      operationId: tokenRefresh
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenRefreshRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseTokenLoginView"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 刷新令牌无效、过期、被重放或账号已禁用
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
+      summary: 轮换原生客户端刷新令牌
+      tags:
+      - 登录与注册
   /blocks:
     get:
       operationId: getBlockedUsers
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListUserBlockView"
           description: OK
@@ -1923,7 +2063,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseBlockStatusView"
           description: OK
@@ -1976,7 +2116,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseBlockStatusView"
           description: OK
@@ -1997,7 +2137,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseChatTicketView"
           description: OK
@@ -2077,7 +2217,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultContentItemView"
           description: OK
@@ -2118,7 +2258,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultConversationView"
           description: OK
@@ -2144,7 +2284,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseConversationView"
           description: Created
@@ -2165,7 +2305,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReadAllConversationsView"
           description: OK
@@ -2186,7 +2326,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseUnreadCountView"
           description: OK
@@ -2215,7 +2355,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseConversationView"
           description: OK
@@ -2266,7 +2406,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseMessagePage"
           description: OK
@@ -2318,7 +2458,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseMessageView"
           description: Created
@@ -2378,7 +2518,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseMessageView"
           description: Created
@@ -2468,7 +2608,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseConversationView"
           description: OK
@@ -2497,7 +2637,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseDisputeView"
           description: OK
@@ -2532,7 +2672,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -2602,7 +2742,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -2698,7 +2838,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseFulfillmentDetailView"
           description: OK
@@ -2731,7 +2871,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseHomeRecommendationsView"
           description: OK
@@ -2813,7 +2953,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultNotificationView"
           description: OK
@@ -2840,7 +2980,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReadAllNotificationsView"
           description: OK
@@ -2894,7 +3034,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseUnreadCountView"
           description: OK
@@ -2959,7 +3099,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseNotificationView"
           description: OK
@@ -3000,7 +3140,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseNotificationView"
           description: OK
@@ -3033,7 +3173,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePointAccountView"
           description: OK
@@ -3054,7 +3194,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePointAccountView"
           description: OK
@@ -3104,7 +3244,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultPointTransactionView"
           description: OK
@@ -3178,7 +3318,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultPostView"
           description: OK
@@ -3209,7 +3349,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostView"
           description: Created
@@ -3243,7 +3383,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListPostView"
           description: OK
@@ -3311,7 +3451,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultMyReplyPostView"
           description: OK
@@ -3332,7 +3472,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListString"
           description: OK
@@ -3377,7 +3517,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostDetailView"
           description: OK
@@ -3416,7 +3556,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostView"
           description: OK
@@ -3451,7 +3591,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostView"
           description: OK
@@ -3571,7 +3711,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostInteractionView"
           description: Created
@@ -3625,7 +3765,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostView"
           description: OK
@@ -3699,7 +3839,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultReplyView"
           description: OK
@@ -3737,7 +3877,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReplyView"
           description: Created
@@ -3836,7 +3976,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePostInteractionView"
           description: Created
@@ -3878,7 +4018,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePinnedReplyView"
           description: OK
@@ -3935,7 +4075,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultReplyView"
           description: OK
@@ -3980,7 +4120,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultMyReport"
           description: OK
@@ -4006,7 +4146,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseMyReport"
           description: Created
@@ -4035,7 +4175,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReportDecisionView"
           description: OK
@@ -4056,7 +4196,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListMyTaskApplicationView"
           description: OK
@@ -4085,7 +4225,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskApplicationView"
           description: OK
@@ -4106,7 +4246,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListTaskDraftView"
           description: OK
@@ -4138,7 +4278,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskDraftView"
           description: Created
@@ -4221,7 +4361,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskDraftView"
           description: OK
@@ -4273,7 +4413,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskDraftView"
           description: OK
@@ -4326,7 +4466,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskView"
           description: OK
@@ -4443,7 +4583,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultTaskListItemView"
           description: OK
@@ -4461,7 +4601,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskView"
           description: Created
@@ -4514,7 +4654,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskListItemView"
           description: OK
@@ -4547,7 +4687,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskFulfillmentView"
           description: OK
@@ -4576,7 +4716,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListTaskCandidateView"
           description: OK
@@ -4628,7 +4768,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskApplicationView"
           description: Created
@@ -4664,7 +4804,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskApplicationView"
           description: OK
@@ -4761,7 +4901,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseCompletionProofView"
           description: OK
@@ -4796,7 +4936,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -4831,7 +4971,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -4923,7 +5063,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskDisputeView"
           description: OK
@@ -4958,7 +5098,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListFulfillmentView"
           description: OK
@@ -5005,7 +5145,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskView"
           description: OK
@@ -5041,7 +5181,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseListReviewView"
           description: OK
@@ -5093,7 +5233,7 @@ paths:
       responses:
         "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReviewView"
           description: Created
@@ -5144,7 +5284,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseUserView"
           description: OK
@@ -5176,7 +5316,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseAvatarView"
           description: OK
@@ -5248,7 +5388,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultMyFulfillmentView"
           description: OK
@@ -5322,7 +5462,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultPostView"
           description: OK
@@ -5343,7 +5483,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseUserProfileView"
           description: OK
@@ -5369,7 +5509,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseUserProfileView"
           description: OK
@@ -5478,7 +5618,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultTaskListItemView"
           description: OK
@@ -5534,7 +5674,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultUserSearchView"
           description: OK
@@ -5609,7 +5749,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
@@ -5659,7 +5799,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultUserFollowView"
           description: OK
@@ -5701,7 +5841,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultUserFollowView"
           description: OK
@@ -5768,7 +5908,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultPostView"
           description: OK
@@ -5789,7 +5929,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseUserHomepageView"
           description: OK
@@ -5822,7 +5962,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseReviewSummary"
           description: OK
@@ -5870,7 +6010,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultPublicReviewView"
           description: OK
@@ -5924,7 +6064,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResultPublicTaskSummary"
           description: OK
@@ -5949,7 +6089,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVerificationDetail"
           description: OK
@@ -5989,7 +6129,7 @@ paths:
       responses:
         "202":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVerificationSubmissionView"
           description: Accepted
@@ -6034,7 +6174,7 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiResponseVerificationCancelledView"
           description: OK
@@ -6967,6 +7107,18 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/TaskView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseTokenLoginView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/TokenLoginView"
         message:
           type: string
         meta:
@@ -9738,6 +9890,56 @@ components:
         updatedAt:
           type: string
           format: date-time
+    TokenLoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 120
+          minLength: 0
+        password:
+          type: string
+          maxLength: 72
+          minLength: 0
+        refreshToken:
+          type: string
+      required:
+      - email
+      - password
+    TokenLoginView:
+      type: object
+      description: 原生客户端认证令牌及其剩余有效秒数
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+          example: 900
+        refreshExpiresIn:
+          type: integer
+          format: int64
+        refreshToken:
+          type: string
+      required:
+      - accessToken
+      - expiresIn
+      - refreshExpiresIn
+      - refreshToken
+    TokenLogoutRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+      required:
+      - refreshToken
     UnreadCountView:
       type: object
       properties:
