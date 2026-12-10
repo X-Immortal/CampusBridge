@@ -4,32 +4,56 @@ import { useRoute } from 'vue-router'
 import { useQueryChoice } from '@/composables/useQueryChoice'
 import { taskSorts } from '@/constants/task'
 import { X } from '@lucide/vue'
-import { listMyTasks } from '@/api/account'
 import { listTasks } from '@/api/task'
+import { campusTimestamp } from '@/composables/presentation'
 import type { Query, Schema } from '@/api/types'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import TaskCard from './TaskCard.vue'
 import TaskFilters, { type ActiveTaskFilter, type TaskFilterState } from './TaskFilters.vue'
+import TaskRow from './TaskRow.vue'
 
-const props = defineProps<{ mine?: boolean }>()
 const route = useRoute()
 const filterRef = ref<InstanceType<typeof TaskFilters>>()
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const filters = shallowRef<TaskFilterState>({})
 const activeTags = shallowRef<ActiveTaskFilter[]>([])
-const sortBy = useQueryChoice('sort', Object.keys(taskSorts) as NonNullable<Query<'listMyTasks'>['sortBy']>[], 'CREATED_AT_DESC')
+const sortBy = useQueryChoice('sort', Object.keys(taskSorts) as NonNullable<Query<'listTasks'>['sortBy']>[], 'DEADLINE_ASC')
 
 const feed = useInfiniteFeed<Schema<'TaskListItemView'>>({
-  cacheKey: () => JSON.stringify(['tasks', props.mine, filters.value, keyword.value, sortBy.value]),
+  cacheKey: () => JSON.stringify(['tasks', filters.value, keyword.value, sortBy.value]),
   pageSize: 12,
-  getKey: task => task.id ?? Math.random(),
-  fetchPage: (page, size) => {
-    const { status, ...common } = filters.value
-    const params = { ...common, sortBy: sortBy.value, keyword: keyword.value, page, size }
-    return props.mine ? listMyTasks({ ...params, status }) : listTasks(params)
+  getKey: task => task.id ?? 0,
+  fetchPage: (page, size) => listTasks({
+    ...filters.value,
+    sortBy: sortBy.value,
+    keyword: keyword.value,
+    page,
+    size
+  })
+})
+
+const dayMs = 86_400_000
+const buckets = [
+  { key: 'today', title: '今天截止', within: dayMs },
+  { key: 'soon', title: '三天内截止', within: 3 * dayMs },
+  { key: 'week', title: '一周内截止', within: 7 * dayMs },
+  { key: 'later', title: '一周以后', within: Number.POSITIVE_INFINITY }
+] as const
+
+const grouped = computed(() => sortBy.value === 'DEADLINE_ASC')
+const groups = computed(() => {
+  const items = feed.items.value
+  if (!grouped.value) return [{ key: 'all', title: '', items }]
+  const now = Date.now()
+  const result = buckets.map(bucket => ({ key: bucket.key as string, title: bucket.title as string, items: [] as typeof items }))
+  for (const task of items) {
+    const instant = campusTimestamp(task.deadline)
+    const remaining = Number.isNaN(instant) ? Number.POSITIVE_INFINITY : instant - now
+    const index = buckets.findIndex(bucket => remaining < bucket.within)
+    result[index < 0 ? result.length - 1 : index].items.push(task)
   }
+  return result.filter(group => group.items.length > 0)
 })
 
 function onFilterChange(next: TaskFilterState, active: ActiveTaskFilter[]) {
@@ -45,8 +69,15 @@ watch([filters, sortBy, keyword], () => { void feed.restore() }, { immediate: tr
 </script>
 
 <template>
-  <div class="task-hall-board stack">
-    <TaskFilters ref="filterRef" v-model:sort-by="sortBy" :mine="props.mine" @change="onFilterChange" />
+  <div class="task-hall-board">
+    <header class="hall-head">
+      <h1 class="hall-head__title">任务大厅</h1>
+      <p v-if="feed.total.value !== undefined" class="hall-head__count tabular">
+        共 {{ feed.total.value }} 个可接任务
+      </p>
+    </header>
+
+    <TaskFilters ref="filterRef" v-model:sort-by="sortBy" @change="onFilterChange" />
 
     <div v-if="keyword || activeTags.length" class="active-tokens" aria-label="已选筛选条件">
       <router-link
@@ -74,11 +105,25 @@ watch([filters, sortBy, keyword], () => { void feed.restore() }, { immediate: tr
       :loading="feed.loading.value"
       :error="feed.error.value"
       :empty="feed.empty.value"
-      empty-text="没有找到相关任务"
+      empty-text="没有符合条件的任务，换个品类或校区看看"
       @retry="feed.reload"
     >
-      <div class="task-grid">
-        <TaskCard v-for="task in feed.items.value" :key="task.id" :task="task" :show-status="props.mine" />
+      <div class="task-groups">
+        <section v-for="group in groups" :key="group.key" class="task-group" :aria-label="group.title || undefined">
+          <header v-if="group.title" class="task-group__head">
+            <h2 class="task-group__title">{{ group.title }}</h2>
+            <span class="task-group__count tabular">{{ group.items.length }}</span>
+          </header>
+
+          <div class="task-group__rows">
+            <TaskRow
+              v-for="task in group.items"
+              :key="task.id"
+              :task="task"
+              :relative="!group.title"
+            />
+          </div>
+        </section>
       </div>
 
       <InfiniteFeedFooter
@@ -100,28 +145,74 @@ watch([filters, sortBy, keyword], () => { void feed.restore() }, { immediate: tr
   min-width: 0;
 }
 
+.hall-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 2px 0 4px;
+}
+
+.hall-head__title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+
+.hall-head__count {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
 .active-tokens {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  padding: 4px 0 2px;
 }
 
-.task-grid {
+.task-groups {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  gap: 10px;
 }
 
-@media (max-width: 1120px) {
-  .task-grid {
+.task-group__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 16px 14px 4px;
+}
+
+.task-group:first-child .task-group__head {
+  padding-top: 6px;
+}
+
+.task-group__title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--color-text);
+}
+
+.task-group__count {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.task-group__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 64px;
+}
+
+@media (min-width: 1180px) {
+  .task-group__rows {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 680px) {
-  .task-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

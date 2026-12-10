@@ -3,25 +3,36 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowUp, ChevronDown, SlidersHorizontal } from '@lucide/vue'
 import type { Query } from '@/api/types'
-import { rewardTypes, taskCategories, taskSorts, taskStatuses } from '@/constants/task'
+import { rewardTypes, taskCategories, taskSorts } from '@/constants/task'
 
-export type TaskFilterState = Omit<Query<'listMyTasks'>, 'page' | 'size' | 'keyword' | 'sortBy'>
+export type TaskFilterState = {
+  category?: Query<'listTasks'>['category']
+  rewardType?: Query<'listTasks'>['rewardType']
+  campus?: string
+  requiresProof?: boolean
+}
 export type ActiveTaskFilter = { key: keyof TaskFilterState; label: string }
 
-const props = defineProps<{ mine?: boolean }>()
-const sortBy = defineModel<Query<'listMyTasks'>['sortBy']>('sortBy', { default: 'CREATED_AT_DESC' })
+const campusPresets = ['仙林', '鼓楼', '浦口', '苏州']
+
+const sortBy = defineModel<Query<'listTasks'>['sortBy']>('sortBy', { default: 'DEADLINE_ASC' })
 const emit = defineEmits<{ change: [criteria: TaskFilterState, active: ActiveTaskFilter[]] }>()
 
-const campusPresets = ['仙林', '鼓楼', '浦口', '苏州']
 const route = useRoute()
 const router = useRouter()
+
 function readFilters(): TaskFilterState {
   const query = route.query
   const category = typeof query.category === 'string' && query.category in taskCategories ? query.category as TaskFilterState['category'] : undefined
   const rewardType = typeof query.rewardType === 'string' && query.rewardType in rewardTypes ? query.rewardType as TaskFilterState['rewardType'] : undefined
-  const status = props.mine && typeof query.status === 'string' && query.status in taskStatuses ? query.status as TaskFilterState['status'] : undefined
-  return { category, rewardType, status, campus: typeof query.campus === 'string' ? query.campus : undefined, requiresProof: query.requiresProof === 'true' ? true : query.requiresProof === 'false' ? false : undefined }
+  return {
+    category,
+    rewardType,
+    campus: typeof query.campus === 'string' && query.campus ? query.campus : undefined,
+    requiresProof: query.requiresProof === 'true' ? true : query.requiresProof === 'false' ? false : undefined
+  }
 }
+
 const form = reactive<TaskFilterState>(readFilters())
 const popoverOpen = ref(false)
 const isDocked = ref(false)
@@ -29,7 +40,7 @@ const showBackTop = ref(false)
 
 function handleScroll() {
   const y = window.scrollY
-  isDocked.value = y > 56
+  isDocked.value = y > 44
   showBackTop.value = y > 480
 }
 
@@ -49,12 +60,16 @@ onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll)
 })
 
+const campus = computed<string | undefined>({
+  get: () => form.campus,
+  set: value => choose('campus', value || undefined)
+})
+
 const secondaryTags = computed<ActiveTaskFilter[]>(() => {
   const tags: ActiveTaskFilter[] = []
   if (form.rewardType) tags.push({ key: 'rewardType', label: rewardTypes[form.rewardType] })
   if (form.campus) tags.push({ key: 'campus', label: form.campus })
   if (form.requiresProof !== undefined) tags.push({ key: 'requiresProof', label: form.requiresProof ? '建议附图' : '不限附图' })
-  if (props.mine && form.status) tags.push({ key: 'status', label: taskStatuses[form.status] })
   return tags
 })
 
@@ -65,7 +80,15 @@ const activeTags = computed<ActiveTaskFilter[]>(() => {
 })
 
 function notify() {
-  void router.replace({ query: { ...route.query, category: form.category, rewardType: form.rewardType, status: form.status, campus: form.campus, requiresProof: form.requiresProof === undefined ? undefined : String(form.requiresProof) } })
+  void router.replace({
+    query: {
+      ...route.query,
+      category: form.category,
+      rewardType: form.rewardType,
+      campus: form.campus,
+      requiresProof: form.requiresProof === undefined ? undefined : String(form.requiresProof)
+    }
+  })
 }
 
 function choose<Key extends keyof TaskFilterState>(key: Key, value: TaskFilterState[Key]) {
@@ -77,7 +100,6 @@ function clearSecondary() {
   form.rewardType = undefined
   form.campus = undefined
   form.requiresProof = undefined
-  form.status = undefined
   notify()
 }
 
@@ -95,12 +117,8 @@ defineExpose({ choose, reset })
 </script>
 
 <template>
-  <section
-    class="task-sticky-bar"
-    :class="{ 'is-docked': isDocked }"
-    aria-label="筛选与排序任务"
-  >
-    <div class="task-sticky-bar__row">
+  <section class="hall-bar" :class="{ 'is-docked': isDocked }" aria-label="筛选与排序任务">
+    <div class="hall-bar__row">
       <div class="cat-tabs" role="group" aria-label="任务品类">
         <button
           type="button"
@@ -125,25 +143,22 @@ defineExpose({ choose, reset })
       </div>
 
       <div class="bar-controls">
-        <div class="campus-quick" role="group" aria-label="快捷校区筛选">
-          <button
-            v-for="campus in campusPresets"
-            :key="campus"
-            type="button"
-            class="campus-pill"
-            :class="{ 'is-active': form.campus === campus }"
-            :aria-pressed="form.campus === campus"
-            @click="choose('campus', campus)"
-          >
-            {{ campus }}
-          </button>
-        </div>
+        <el-select
+          v-model="campus"
+          size="small"
+          class="campus-select"
+          placeholder="全部校区"
+          aria-label="校区"
+          clearable
+        >
+          <el-option v-for="item in campusPresets" :key="item" :label="item" :value="item" />
+        </el-select>
 
         <el-popover
           v-model:visible="popoverOpen"
           trigger="click"
           placement="bottom-end"
-          width="min(560px, calc(100vw - 32px))"
+          width="min(420px, calc(100vw - 32px))"
           :show-arrow="false"
           popper-class="task-filter-popover"
         >
@@ -151,11 +166,11 @@ defineExpose({ choose, reset })
             <button
               type="button"
               class="quiet-control filter-trigger"
-              :class="{ 'is-active': popoverOpen || secondaryTags.length > 0 }"
+              :class="{ 'is-active': popoverOpen || secondaryTags.some(tag => tag.key !== 'campus') }"
               :aria-expanded="popoverOpen"
             >
               <SlidersHorizontal :size="14" aria-hidden="true" />
-              <span>筛选<template v-if="secondaryTags.length"> · {{ secondaryTags.length }}</template></span>
+              <span>筛选</span>
               <ChevronDown :size="13" class="filter-trigger__caret" :class="{ 'is-open': popoverOpen }" aria-hidden="true" />
             </button>
           </template>
@@ -186,30 +201,6 @@ defineExpose({ choose, reset })
             </div>
 
             <div class="popover-group">
-              <span class="popover-group__label">所在校区</span>
-              <div class="popover-group__opts">
-                <button
-                  type="button"
-                  class="popover-opt"
-                  :class="{ 'is-active': !form.campus }"
-                  @click="choose('campus', undefined)"
-                >
-                  不限
-                </button>
-                <button
-                  v-for="campus in campusPresets"
-                  :key="campus"
-                  type="button"
-                  class="popover-opt"
-                  :class="{ 'is-active': form.campus === campus }"
-                  @click="choose('campus', campus)"
-                >
-                  {{ campus }}
-                </button>
-              </div>
-            </div>
-
-            <div class="popover-group">
               <span class="popover-group__label">交付凭证</span>
               <div class="popover-group__opts">
                 <button
@@ -226,7 +217,7 @@ defineExpose({ choose, reset })
                   :class="{ 'is-active': form.requiresProof === true }"
                   @click="choose('requiresProof', true)"
                 >
-                  建议附图
+                  需要附图
                 </button>
                 <button
                   type="button"
@@ -234,31 +225,7 @@ defineExpose({ choose, reset })
                   :class="{ 'is-active': form.requiresProof === false }"
                   @click="choose('requiresProof', false)"
                 >
-                  不限附图
-                </button>
-              </div>
-            </div>
-
-            <div v-if="mine" class="popover-group">
-              <span class="popover-group__label">任务状态</span>
-              <div class="popover-group__opts">
-                <button
-                  type="button"
-                  class="popover-opt"
-                  :class="{ 'is-active': !form.status }"
-                  @click="choose('status', undefined)"
-                >
-                  不限
-                </button>
-                <button
-                  v-for="(label, value) in taskStatuses"
-                  :key="value"
-                  type="button"
-                  class="popover-opt"
-                  :class="{ 'is-active': form.status === value }"
-                  @click="choose('status', value)"
-                >
-                  {{ label }}
+                  不需要附图
                 </button>
               </div>
             </div>
@@ -290,40 +257,49 @@ defineExpose({ choose, reset })
 </template>
 
 <style scoped>
-.task-sticky-bar {
+.hall-bar {
   position: sticky;
   top: var(--header-offset, 60px);
   z-index: 25;
   margin-inline: calc(-1 * clamp(16px, 3vw, 28px));
-  padding: 14px clamp(16px, 3vw, 28px);
+  padding: 12px clamp(16px, 3vw, 28px);
   background: var(--color-surface);
+  transition: padding var(--transition-base), box-shadow var(--transition-base);
 }
 
-.task-sticky-bar.is-docked {
-  box-shadow: 0 4px 8px -6px rgba(35, 25, 45, 0.25);
+.hall-bar.is-docked {
+  padding-block: 7px;
+  box-shadow: 0 1px 0 var(--color-border-soft), 0 6px 12px -10px rgba(35, 25, 45, 0.4);
 }
 
-.task-sticky-bar__row {
+.hall-bar__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
+  gap: 8px 16px;
 }
 
 .cat-tabs {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cat-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .cat-tab {
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border-soft);
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: transparent;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-weight: 500;
@@ -331,8 +307,8 @@ defineExpose({ choose, reset })
 }
 
 .cat-tab:hover {
-  border-color: var(--color-brand-border);
-  color: var(--color-brand);
+  color: var(--color-text);
+  background: var(--color-surface-hover);
 }
 
 .cat-tab.is-active {
@@ -347,39 +323,11 @@ defineExpose({ choose, reset })
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
-.campus-quick {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding-right: 4px;
-
-  transition: opacity var(--transition-fast);
-}
-
-.campus-pill {
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.campus-pill:hover {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.campus-pill.is-active {
-  background: var(--color-brand-soft);
-  border-color: var(--color-brand-border);
-  color: var(--color-brand);
-  font-weight: 600;
+.campus-select {
+  width: 108px;
 }
 
 .filter-trigger {
@@ -405,7 +353,7 @@ defineExpose({ choose, reset })
 }
 
 .sort-select {
-  width: 126px;
+  width: 128px;
 }
 
 .popover-facets {
@@ -494,17 +442,30 @@ defineExpose({ choose, reset })
   transform: translateY(-1px);
 }
 
-@media (max-width: 900px) {
-  .campus-quick {
-    display: none;
+@media (max-width: 620px) {
+  .hall-bar__row {
+    gap: 8px;
   }
-}
 
-@media (max-width: 560px) {
+  .bar-controls {
+    width: 100%;
+  }
+
+  .campus-select {
+    flex: 1 1 96px;
+    width: auto;
+  }
+
+  .sort-select {
+    flex: 1 1 116px;
+    width: auto;
+  }
+
   .popover-group {
     grid-template-columns: 1fr;
     gap: 6px;
   }
+
   .popover-group__label {
     padding-top: 0;
   }

@@ -50,6 +50,28 @@ export function formatDeadlineStatus(value?: string | null) {
   return { text: `${shortDateTime.format(instant)} 截止`, urgent: false, expired: false }
 }
 
+const clock = new Intl.DateTimeFormat('zh-CN', {
+  hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai', hour12: false,
+})
+const dayStamp = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Shanghai',
+})
+const monthDay = new Intl.DateTimeFormat('zh-CN', {
+  month: 'numeric', day: 'numeric', timeZone: 'Asia/Shanghai',
+})
+
+/** 截止时刻：近两天说“今天/明天 + 时分”，更远说“月日 + 时分”。 */
+export function formatDeadlineMoment(value?: string | null) {
+  const instant = campusTimestamp(value)
+  if (Number.isNaN(instant)) return '—'
+  const now = Date.now()
+  const target = dayStamp.format(instant)
+  const time = clock.format(instant)
+  if (target === dayStamp.format(now)) return `今天 ${time}`
+  if (target === dayStamp.format(now + 86_400_000)) return `明天 ${time}`
+  return `${monthDay.format(instant)} ${time}`
+}
+
 export function formatPercent(value?: number | null) {
   return value == null ? '—' : percent.format(value)
 }
