@@ -87,3 +87,27 @@ class Threads:
         )
         async with self.engine.begin() as connection:
             return (await connection.execute(statement)).scalar_one_or_none() is not None
+
+    async def set_active_draft(self, context: AgentRuntimeContext, draft_id: int | None) -> None:
+        statement = (
+            update(threads)
+            .where(
+                *self._owned(context),
+                threads.c.thread_id == context.thread_id,
+            )
+            .values(active_draft_id=draft_id, updated_at=func.now())
+        )
+        async with self.engine.begin() as connection:
+            await connection.execute(statement)
+
+    async def touch(self, context: AgentRuntimeContext, preview: str | None) -> None:
+        statement = (
+            update(threads)
+            .where(
+                *self._owned(context),
+                threads.c.thread_id == context.thread_id,
+            )
+            .values(last_message_preview=preview, updated_at=func.now())
+        )
+        async with self.engine.begin() as connection:
+            await connection.execute(statement)

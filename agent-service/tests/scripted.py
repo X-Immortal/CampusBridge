@@ -1,0 +1,205 @@
+import json
+from collections import deque
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import httpx2
+from conftest import auth_headers
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+from pydantic import PrivateAttr
+
+from campusbridge_agent.main import create_app
+from campusbridge_agent.models.registry import ModelRegistry
+
+PREFIX = "/api/agent/v1"
+
+
+class ScriptedModel(BaseChatModel):
+    _replies: deque = PrivateAttr(default_factory=deque)
+    _calls: list = PrivateAttr(default_factory=list)
+
+    @property
+    def _llm_type(self):
+        return "scripted"
+
+    @property
+    def calls(self):
+        return self._calls
+
+    def enqueue(self, *messages: AIMessage):
+        self._replies.extend(messages)
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+    def _next(self, messages):
+        self._calls.append(messages)
+        return self._replies.popleft() if self._replies else AIMessage(content="处理完成")
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        return ChatResult(generations=[ChatGeneration(message=self._next(messages))])
+
+    async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+        message = self._next(messages)
+        if message.content:
+            for character in message.content:
+                yield ChatGenerationChunk(message=AIMessageChunk(content=character))
+        for index, call in enumerate(message.tool_calls):
+            yield ChatGenerationChunk(
+                message=AIMessageChunk(
+                    content="",
+                    tool_call_chunks=[
+                        {
+                            "name": call["name"],
+                            "args": json.dumps(call["args"], ensure_ascii=False),
+                            "id": call["id"],
+                            "index": index,
+                        }
+                    ],
+                )
+            )
+
+
+def tool_call(name, args, call_id="scripted-tool"):
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
+
+
+def success(data):
+    return httpx2.Response(200, json={"code": "SUCCESS", "message": "OK", "data": data})
+
+
+def task_fields():
+    return {
+        "category": "ERRAND",
+        "matchingMode": "DIRECT_ACCEPT",
+        "title": "代取快递",
+        "description": "把纸箱送到图书馆",
+        "campus": "东校区",
+        "location": "菜鸟驿站",
+        "deadline": (datetime.now(UTC) + timedelta(days=1)).replace(microsecond=0).isoformat(),
+        "rewardType": "ONLINE",
+        "rewardAmount": 10,
+        "requiresProof": False,
+        "completionStandard": "送到后发消息",
+    }
+
+
+class BusinessStub:
+    def __init__(self):
+        self.calls = []
+        self.drafts = {}
+        self.publish_requests = []
+        self.expire_publishes = 0
+        self.task = {**task_fields(), "id": 69, "requesterId": 101, "status": "OPEN"}
+
+    def save(self, draft_id, fields):
+        fields = {
+            **fields,
+            "id": draft_id,
+            "requesterId": 101,
+            "updatedAt": datetime.now(UTC).isoformat(),
+        }
+        self.drafts[draft_id] = fields
+        return fields
+
+    async def respond(self, request):
+        method = request.method
+        path = request.url.path.removeprefix("/api/v1")
+        kwargs = json.loads(request.content) if request.content else {}
+        self.calls.append((method, path, kwargs, request.headers["Authorization"]))
+        if path == "/task-drafts" and method == "POST":
+            return success(self.save(100 + len(self.drafts), kwargs))
+        if path == "/task-drafts" and method == "GET":
+            return success(list(self.drafts.values()))
+        if path.startswith("/task-drafts/"):
+            draft_id = int(path.split("/")[2])
+            if draft_id not in self.drafts:
+                return httpx2.Response(404, json={"code": "DRAFT_NOT_FOUND"})
+            if path.endswith("/publish"):
+                self.publish_requests.append(kwargs)
+                if self.expire_publishes:
+                    self.expire_publishes -= 1
+                    return httpx2.Response(401, json={"code": "AUTHENTICATION_REQUIRED"})
+                self.drafts.pop(draft_id)
+                return success({**self.task, **kwargs})
+            if method == "PUT":
+                return success(self.save(draft_id, kwargs))
+            return success(self.drafts[draft_id])
+        if path == "/points":
+            return success({"balance": 50, "frozenBalance": 0, "checkedInToday": True})
+        if path == "/tasks/69":
+            return success(self.task)
+        if path == "/tasks/69/cancel":
+            self.task["status"] = "CANCELLED"
+            return httpx2.Response(204)
+        raise AssertionError(f"Unexpected mock Business API call: {method} {path}")
+
+
+def app_with_model(settings, model, stub, embeddings=None):
+    return create_app(
+        settings,
+        models=ModelRegistry(main_agent=model, summarization=model, embedding=embeddings),
+        business_transport=httpx2.MockTransport(stub.respond),
+    )
+
+
+def http_client(app):
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent")
+
+
+async def create_thread(client, headers=None, **body):
+    response = await client.post(f"{PREFIX}/threads", json=body, headers=headers or auth_headers())
+    assert response.status_code == 200, response.text
+    return response.json()["data"]["threadId"]
+
+
+async def run(client, thread_id, message=None, *, resume=None, headers=None, **body):
+    payload = {
+        "threadId": thread_id,
+        "runId": f"run_{len(message or '')}_{id(body)}",
+        "messages": [{"id": "user-test", "role": "user", "content": message}] if message else [],
+        **body,
+    }
+    if resume is not None:
+        payload["resume"] = resume
+    response = await client.post(
+        f"{PREFIX}/threads/{thread_id}/runs/stream",
+        json=payload,
+        headers=headers or auth_headers(),
+    )
+    if response.status_code != 200:
+        return response, []
+    events = [
+        json.loads(line.removeprefix("data: "))
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    return response, events
+
+
+def approval(events, decision="approve"):
+    finished = events[-1]
+    assert finished["type"] == "RUN_FINISHED", events
+    assert finished["outcome"]["type"] == "interrupt", events
+    interrupt = finished["outcome"]["interrupts"][0]
+    return [
+        {
+            "interruptId": interrupt["id"],
+            "status": "resolved",
+            "payload": {
+                "approvalId": interrupt["metadata"]["approvalId"],
+                "stateVersion": interrupt["metadata"]["stateVersion"],
+                "decisions": [{"type": decision}],
+            },
+        }
+    ]
+
+
+async def post_draft(client, thread_id, state_version, fields, headers=None):
+    return await client.put(
+        f"{PREFIX}/threads/{thread_id}/draft",
+        headers=headers or auth_headers(),
+        json={"clientStateVersion": state_version, "fields": fields},
+    )

@@ -13,6 +13,8 @@ class AgentRuntimeContext:
     trace_id: str
     thread_id: str | None = None
     run_id: str | None = None
+    approved_id: str | None = None
+    auth_retry_count: int = 0
 
 
 def authenticate(

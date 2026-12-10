@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx2
 from fastapi import APIRouter, FastAPI, Request
@@ -7,14 +8,23 @@ from psycopg import Error as PostgresError
 from psycopg_pool import PoolTimeout
 
 from campusbridge_agent.api.responses import ApiError, install_responses, reply
+from campusbridge_agent.api.runs import router as runs_router
 from campusbridge_agent.api.threads import router as threads_router
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
+from campusbridge_agent.harness.agent import build_agent
 from campusbridge_agent.memory.database import open_database
+from campusbridge_agent.memory.draft_sync import DraftSyncService
+from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.threads import Threads
+from campusbridge_agent.models.registry import ModelRegistry
+from campusbridge_agent.skills.catalog import SkillCatalog
+from campusbridge_agent.tools.tasks import task_tools
+from campusbridge_agent.ui.tools import ask_user, show_ui, update_ui
 
 router = APIRouter(prefix="/api/agent/v1")
 router.include_router(threads_router)
+router.include_router(runs_router)
 
 
 @router.get("/health")
@@ -42,13 +52,16 @@ def create_app(
     settings: Settings | None = None,
     *,
     embeddings: Embeddings | None = None,
+    models: ModelRegistry | None = None,
     business_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         resolved = settings or Settings()
         app.state.settings = resolved
-        async with open_database(resolved, embeddings) as database:
+        registry = models or ModelRegistry.from_settings(resolved)
+        app.state.models = registry
+        async with open_database(resolved, embeddings or registry.embedding) as database:
             business = BusinessApi(
                 str(resolved.business_api_base_url), transport=business_transport
             )
@@ -56,6 +69,19 @@ def create_app(
             app.state.threads = Threads(database.engine)
             app.state.business = business
             try:
+                app.state.drafts = DraftSyncService(business, app.state.threads)
+                app.state.executions = Executions(database.engine)
+                app.state.runs = {}
+                tools, preflight = task_tools(business, app.state.drafts)
+                skills = SkillCatalog(Path.cwd() / "skills")
+                app.state.graph = build_agent(
+                    database,
+                    registry,
+                    tools,
+                    preflight,
+                    skills,
+                    [show_ui, update_ui, ask_user],
+                )
                 yield
             finally:
                 await business.close()
