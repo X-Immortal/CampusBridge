@@ -12,8 +12,11 @@ Python Agent Service 存放于仓库根目录 `agent-service/`，采用 `uv` 管
 
 ```text
 agent-service/
+├── Dockerfile                           # 多阶段构建（uv + Python 3.13），与 core-service/frontend 规范一致
+├── .dockerignore
 ├── pyproject.toml                       # uv 项目配置、Python >=3.12,<3.14、依赖声明、Ruff 与 pytest 配置
 ├── uv.lock
+├── test-postgres.sh                     # 临时启动 pgvector 容器运行集成测试的门禁脚本（对称 core-service/test-mysql.sh）
 ├── skills/                              # Git 管理的领域与操作知识（渐进式披露）
 │   ├── task-publishing/
 │   │   ├── SKILL.md
@@ -77,14 +80,14 @@ agent-service/
 
 | 外部路径（控制器映射） | 请求 JSON（`application/json`） | 成功响应 `ApiResponse<T>` | 响应头与幂等/安全行为 |
 | --- | --- | --- | --- |
-| `POST /api/v1/auth/native/login`（`/auth/native/login`） | `NativeLoginRequest`：`email`（必填）、`password`（必填）、`refreshToken`（选填，同设备重新登录时传入旧令牌用于撤销原会话） | `200` `NativeLoginView`：`{ "accessToken": string, "expiresIn": 900, "refreshToken": string, "refreshExpiresIn": int }` | `Cache-Control: no-store`；不写 `CB-REFRESH` Cookie；不撤销其他设备的独立会话；失败错误码同 Web（`INVALID_CREDENTIALS` / `LOGIN_RATE_LIMITED` / `AUTH_SERVICE_UNAVAILABLE`） |
-| `POST /api/v1/auth/native/refresh`（`/auth/native/refresh`） | `NativeRefreshRequest`：`refreshToken`（必填，非空白） | `200` `NativeLoginView`：`{ "accessToken": string, "expiresIn": 900, "refreshToken": string, "refreshExpiresIn": int }` | `Cache-Control: no-store`；按账号最新 `role`/`verified` 签发新 JWT 并原子轮换 `refreshToken`；`refreshExpiresIn` 取剩余绝对有效秒数（与 7 天绝对上限一致）；无效/过期/被重放均返回 `401 AUTHENTICATION_REQUIRED`（重放时撤销整条会话） |
-| `POST /api/v1/auth/native/logout`（`/auth/native/logout`） | `NativeLogoutRequest`（可选体）：`refreshToken`（选填） | `200` `ApiResponse<Void>` | `Cache-Control: no-store`；幂等：`refreshToken` 缺失、无效或已过期仍返回 `200`；有效时撤销该刷新会话并发布 `SessionRevoked` 断开关联 SSE/WebSocket |
+| `POST /api/v1/auth/token/login`（`/auth/token/login`） | `TokenLoginRequest`：`email`（必填）、`password`（必填）、`refreshToken`（选填，同设备重新登录时传入旧令牌用于撤销原会话） | `200` `TokenLoginView`：`{ "accessToken": string, "expiresIn": 900, "refreshToken": string, "refreshExpiresIn": int }` | `Cache-Control: no-store`；不写 `CB-REFRESH` Cookie；不撤销其他设备的独立会话；失败错误码同 Web（`INVALID_CREDENTIALS` / `LOGIN_RATE_LIMITED` / `AUTH_SERVICE_UNAVAILABLE`） |
+| `POST /api/v1/auth/token/refresh`（`/auth/token/refresh`） | `TokenRefreshRequest`：`refreshToken`（必填，非空白） | `200` `TokenLoginView`：`{ "accessToken": string, "expiresIn": 900, "refreshToken": string, "refreshExpiresIn": int }` | `Cache-Control: no-store`；按账号最新 `role`/`verified` 签发新 JWT 并原子轮换 `refreshToken`；`refreshExpiresIn` 取剩余绝对有效秒数（与 7 天绝对上限一致）；无效/过期/被重放均返回 `401 AUTHENTICATION_REQUIRED`（重放时撤销整条会话） |
+| `POST /api/v1/auth/token/logout`（`/auth/token/logout`） | `TokenLogoutRequest`（可选体）：`refreshToken`（选填） | `200` `ApiResponse<Void>` | `Cache-Control: no-store`；幂等：`refreshToken` 缺失、无效或已过期仍返回 `200`；有效时撤销该刷新会话并发布 `SessionRevoked` 断开关联 SSE/WebSocket |
 
 **`core-service/` 改动精确落点**：
 
-1. **`AuthController`（或同包 `NativeAuthController`）**：新增 `/auth/native/{login,refresh,logout}`，调用 `auth.login(...)` / `auth.refresh(...)` / `auth.logout(...)`，从 `AuthService.Session` 直接读取 `session.credential().cookie()` 与 `session.credential().remainingSeconds()` 组装 `NativeLoginView`。
-2. **`SecurityConfig`**：将三个 `/auth/native/*` 路径加入 `PUBLIC_AUTH`（开放匿名访问且跳过 Bearer 解析），**严禁加入 `COOKIE_WRITES`**（不触发浏览器 Cookie CSRF 校验，因无 Cookie 自动携带风险）。
+1. **`AuthController`（或同包 `TokenAuthController`）**：新增 `/auth/token/{login,refresh,logout}`，调用 `auth.login(...)` / `auth.refresh(...)` / `auth.logout(...)`，从 `AuthService.Session` 直接读取 `session.credential().cookie()` 与 `session.credential().remainingSeconds()` 组装 `TokenLoginView`。
+2. **`SecurityConfig`**：将三个 `/auth/token/*` 路径加入 `PUBLIC_AUTH`（开放匿名访问且跳过 Bearer 解析），**严禁加入 `COOKIE_WRITES`**（不触发浏览器 Cookie CSRF 校验，因无 Cookie 自动携带风险）。
 3. **`OpenApiConfig`**：因路径以 `/auth/` 开头且不在 `CSRF_WRITES`，自动不附加 `bearerAuth` 与 CSRF 安全要求；同步配置 `springdoc.default-produces-media-type=application/json`（或在 `OpenApiConfig` 将 2xx JSON 响应统一声明为 `application/json`）并重新运行 `OpenApiExportTest` 导出 `docs/openapi.yaml`。
 4. **客户端存储要求**：HarmonyOS 端将 `refreshToken` 存于受系统保护的凭据存储（Asset Store / HUKS），`accessToken` 仅驻留内存。
 

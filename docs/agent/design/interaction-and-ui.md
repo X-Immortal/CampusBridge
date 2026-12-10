@@ -207,15 +207,17 @@ flowchart TB
 
 ## 6. 部署拓扑扩展、可观测性与分级验证
 
-### 6.1 容器编排与 Nginx 网关扩展
+### 6.1 容器编排、Nginx 网关与 CI 集成（对齐仓库现有规范）
 
-在现有 `deploy/` 体系中独立新增 `agent-service` 编排配置（不改动 1.0 MySQL Flyway 迁移库与 Redis 数据卷）：
+沿用仓库 `deploy/{dev,test,database,prod}` 与 `.github/` 分层规范，首阶段同步建设 **Docker 容器化与 CI 门禁**，**生产部署与 CD（`deploy/prod/`、`.github/workflows/deploy.yml`）待 `agent-service` 主体完成后再接入**：
 
-- **新增容器服务**：
-  - `agent-service`：基于 `uv`（Python 3.13）构建的 FastAPI/Uvicorn 服务，容器内监听 `8000`，连接 `core-service` 与专属 PostgreSQL；
-  - `agent-postgres`：官方 `pgvector/pgvector:pg16` 镜像，独立持久化数据卷 `agent_pg_data`；
-  - `langfuse`（可选可观测 profile）：自托管 Langfuse 服务，供本地联调与链路观测。
-- **Nginx 路由规则**：保留 1.0 的 `/api/v1/`（含 `/api/v1/ws/chat` 与 `/api/v1/notifications/stream`），新增 `location /api/agent/` 反向代理至 `http://agent-service:8000`，对 `/runs/stream` 显式配置 `proxy_http_version 1.1`、`proxy_buffering off`、`chunked_transfer_encoding on` 与 `proxy_read_timeout 300s`。
+- **`agent-service/` 镜像构建**：提供多阶段 `agent-service/Dockerfile`（`uv` + Python 3.13，仅安装锁定运行依赖，非 root 用户运行）与 `agent-service/.dockerignore`，风格与 `core-service/Dockerfile`、`frontend/Dockerfile` 对齐。
+- **开发环境（`deploy/dev/`）**：在 `deploy/dev/docker-compose.yml` 与 `.env.example` 中补充 `agent-postgres`（`pgvector/pgvector:pg16`，本机调试端口仅绑定 `127.0.0.1:5432`、独立数据卷 `agent_pg_data`）与可选 `langfuse` profile，供本机直接运行 `uv run uvicorn` 联调。
+- **容器演示/集成环境（`deploy/test/`）**：在 `deploy/test/docker-compose.yml` 与 `.env.example` 中新增 `agent-service`（容器内监听 `8000`）与 `agent-postgres`（宿主机调试端口绑定 `127.0.0.1:5433`），同步在 `deploy/test/nginx/default.conf` 保留 1.0 的 `/api/v1/`（含 `/api/v1/ws/chat` 与 `/api/v1/notifications/stream`）并新增 `location /api/agent/` 反向代理至 `http://agent-service:8000`（显式配置 `proxy_http_version 1.1`、`proxy_buffering off`、`chunked_transfer_encoding on` 与 `proxy_read_timeout 300s`）。
+- **CI 门禁（`.github/filters.yml` + `.github/workflows/ci.yml`）**：
+  1. 在 `.github/filters.yml` 新增 `agent_service` 路径过滤器（监听 `agent-service/**`、`docs/openapi.yaml`、CI 配置文件，排除 `**/*.md`）；
+  2. 在 `.github/workflows/ci.yml` 新增 `agent-service` job：安装 `uv` 与 Python 3.13，执行 `uv sync --locked`、`uv run ruff check`、`uv run pytest tests/unit` 及临时 `pgvector` 集成测试脚本 `bash agent-service/test-postgres.sh`（对称 `core-service/test-mysql.sh`）；
+  3. 同步将 `agent-service/test-postgres.sh` 纳入 `config` job 的 `shellcheck` 检查，并确保 `deploy/dev` 与 `deploy/test` 的 `docker compose --env-file ... config --quiet` 校验持续通过。
 - **配置与密钥边界**：`AGENT_DATABASE_URL`、`BUSINESS_API_BASE_URL`、`JWT_SECRET`（与 `core-service` 共享同一密钥）、四槽位模型配置与 `LANGFUSE_*` 全部经外部 `.env` 注入，仓库仅保留 `.env.example` 模板。
 
 ### 6.2 可观测性（Langfuse v5）
@@ -231,5 +233,5 @@ flowchart TB
 | 验证层级 | 目录与方式 | 核心覆盖范围 |
 | --- | --- | --- |
 | **静态检查与单元测试** | `Ruff` + `pytest tests/unit/` | JWT 本地验签与过期拒绝、OpenAPI 客户端规范化与错误转译、工具输出裁剪、草稿 `updatedAt` 冲突合并、A2UI v0.9 白名单校验、审批参数锁定与旧 `stateVersion` 拒绝 |
-| **真实双库集成测试** | `pytest tests/integration/`（真实 PostgreSQL+pgvector 与 `core-service` 测试实例） | Checkpointer 中断挂起与刷新令牌后 `RunAgentInput.resume` 恢复、`AsyncPostgresStore` 跨用户隔离与 `pgvector` 精确近邻检索、`PUT /threads/{id}/draft` 与对话双路径实时同步 `task_drafts`、`core-service` `/auth/native/*` 轮换与重放撤销、`agent_write_executions` 并发防重 |
+| **真实双库集成测试** | `pytest tests/integration/`（真实 PostgreSQL+pgvector 与 `core-service` 测试实例） | Checkpointer 中断挂起与刷新令牌后 `RunAgentInput.resume` 恢复、`AsyncPostgresStore` 跨用户隔离与 `pgvector` 精确近邻检索、`PUT /threads/{id}/draft` 与对话双路径实时同步 `task_drafts`、`core-service` `/auth/token/*` 轮换与重放撤销、`agent_write_executions` 并发防重 |
 | **核心业务行为评测** | `pytest tests/evals/`（配合 Langfuse 评测记录） | 口语澄清→表单/对话双向修改草稿→审批发布、未实名拦截引导、已发任务取消自动预填重发、历史过时余额不替代实时查询、候选人对比选人、履约验收/冷静期退出提醒、提示注入防越权与隐私不泄露 |
