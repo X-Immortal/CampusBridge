@@ -181,7 +181,7 @@ agent-service/
 
 ### 5.2 渐进式加载与缓存保护机制
 
-1. **System Prompt 仅注入轻量索引**：启动时扫描 `agent-service/skills/*/SKILL.md` 的 YAML Frontmatter（`name`、`description`），生成固定排序的简短技能目录（约 300 Token）写入静态 System Prompt。
+1. **System Prompt 仅注入轻量索引**：启动时从源码项目目录或已安装包读取 `*/SKILL.md`。可通过 `SKILLS_DIR` 指定目录，缺少任一核心技能时启动失败。服务按文件名排序 YAML Frontmatter 中的 `name` 和 `description`，生成写入静态 System Prompt 的技能索引。
 2. **按需加载不破坏前缀缓存**：模型识别当前意图命中某个 Skill 时，调用只读工具 `load_skill(skill_name, reference_file=None)`，将对应 `SKILL.md` 或 `references/*.md` 作为 ToolMessage 返回上下文，不修改静态 System Prompt 与工具定义列表，保留模型供应商前缀缓存（Prompt Cache）。
 3. **知识一致性维护**：1.0 业务规则或 `docs/openapi.yaml` 更新时，对照 [1.0 SRS](../../core/srs.md) 与新契约同步更新 `agent-service/skills/`。
 

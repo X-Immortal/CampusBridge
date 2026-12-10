@@ -6,6 +6,7 @@ ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY src ./src
+COPY skills ./skills
 RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.13-slim
@@ -14,7 +15,6 @@ RUN useradd --system --uid 10001 --no-create-home agent
 COPY --from=build /app/.venv /app/.venv
 COPY alembic.ini ./
 COPY migrations ./migrations
-COPY skills ./skills
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER 10001
 EXPOSE 8000

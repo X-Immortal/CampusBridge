@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Literal
 
 from pydantic import AnyHttpUrl, BaseModel, Field, PostgresDsn, SecretStr, field_validator
@@ -29,6 +30,7 @@ class Settings(BaseSettings):
     agent_database_url: PostgresDsn
     business_api_base_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:8080")
     business_health_check: bool = False
+    skills_dir: Path | None = None
     jwt_secret: SecretStr
     main_agent: ChatModelSettings | None = None
     main_agent_fallback: ChatModelSettings | None = None
@@ -39,6 +41,13 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: AnyHttpUrl | None = None
+
+    def skill_path(self) -> Path:
+        package = Path(__file__).resolve().parents[1]
+        if package.parent.name == "src":
+            root = package.parents[1]
+            return root / (self.skills_dir or "skills")
+        return package / (self.skills_dir or "skills/data")
 
     @field_validator("jwt_secret")
     @classmethod

@@ -1,5 +1,4 @@
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import httpx2
 from fastapi import APIRouter, FastAPI, Request
@@ -64,6 +63,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         resolved = settings or Settings()
+        skills = SkillCatalog(resolved.skill_path())
         app.state.settings = resolved
         registry = models or ModelRegistry.from_settings(resolved)
         app.state.models = registry
@@ -89,7 +89,6 @@ def create_app(
                 app.state.runs = {}
                 tools = ToolRegistry.build(business, app.state.drafts)
                 app.state.tools = tools
-                skills = SkillCatalog(Path.cwd() / "skills")
                 app.state.graph = build_agent(
                     database,
                     registry,
