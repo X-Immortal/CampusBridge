@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import re
 from contextlib import suppress
 from dataclasses import replace
@@ -7,6 +8,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from ag_ui.core import (
+    EventType,
     ResumeEntry,
     RunAgentInput,
     RunErrorEvent,
@@ -18,19 +20,23 @@ from ag_ui.encoder import EventEncoder
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage
+from langsmith import tracing_context
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 from pydantic.alias_generators import to_camel
+from sqlalchemy.exc import SQLAlchemyError
 
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime
 from campusbridge_agent.api.responses import ApiError, reply
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.api.threads import graph_config, open_interrupts
+from campusbridge_agent.auth.ephemeral import delivery_hints
+from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.harness.approval import param_digest
 from campusbridge_agent.memory.schema import ExecutionStatus
-from campusbridge_agent.tools.common import strip_credentials
 from campusbridge_agent.ui.adapter import CampusUiAgent
 
 router = APIRouter(prefix="/threads", tags=["runs"])
+logger = logging.getLogger(__name__)
 RUN_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
 
@@ -132,6 +138,12 @@ async def prepare_resume(state, body, context, snapshot):
     retry_count = (
         raw.value.get("retryCount", 0) if raw.value.get("type") == "authentication_required" else 0
     )
+    logger.info(
+        "Approval decision trace_id=%s action=%s decision=%s",
+        context.trace_id,
+        pending["action_name"],
+        decision,
+    )
     context = replace(context, approved_id=pending["approval_id"], auth_retry_count=retry_count)
     return (
         [
@@ -203,19 +215,33 @@ async def produce_events(request: Request, input, context, snapshot, replay):
         )
         return
 
-    callbacks = state.trace_callbacks(context) if hasattr(state, "trace_callbacks") else []
+    callbacks = state.tracing.callbacks(context.trace_id, context.thread_id, context.user_id)
     agent = CampusUiAgent(state.graph, context, config={"callbacks": callbacks})
     queue: asyncio.Queue = asyncio.Queue(maxsize=16)
     finished = object()
     key = (context.user_id, input.thread_id, input.run_id)
 
     async def stream():
+        ephemeral = delivery_hints.set([])
         try:
-            async for event in agent.events(input, snapshot):
-                await queue.put(encoder.encode(event))
+            with tracing_context(enabled=False):
+                async for event in agent.events(input, snapshot):
+                    await queue.put(encoder.encode(event))
+                    if (
+                        input.messages
+                        and event.type == EventType.RUN_FINISHED
+                        and event.outcome
+                        and event.outcome.type == "success"
+                    ):
+                        state.memories.schedule(context, input.messages[-1].content)
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "Agent response failed trace_id=%s error_type=%s",
+                context.trace_id,
+                type(exc).__name__,
+            )
             await queue.put(
                 encoder.encode(
                     RunErrorEvent(
@@ -226,8 +252,16 @@ async def produce_events(request: Request, input, context, snapshot, replay):
             )
         else:
             if input.messages:
-                await state.threads.touch(context, input.messages[-1].content[:160])
+                try:
+                    await state.threads.touch(context, input.messages[-1].content[:160])
+                except SQLAlchemyError as exc:
+                    logger.warning(
+                        "Thread index update failed trace_id=%s error_type=%s",
+                        context.trace_id,
+                        type(exc).__name__,
+                    )
         finally:
+            delivery_hints.reset(ephemeral)
             if not asyncio.current_task().cancelling():
                 await queue.put(finished)
 

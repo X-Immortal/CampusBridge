@@ -105,6 +105,11 @@ jobs:
           test -z "$(git status --porcelain -- src/campusbridge_agent/clients/generated)"
       - name: Check style and test with temporary PostgreSQL
         run: bash agent-service/test-postgres.sh
+      - name: Evaluate agent behavior
+        working-directory: agent-service
+        run: uv run --locked pytest tests/evals
+      - name: Build agent image
+        run: docker build -t campusbridge-agent-service:ci agent-service
 
   config:
     name: Validate workflow and deployment configuration

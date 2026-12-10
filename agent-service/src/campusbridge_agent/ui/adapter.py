@@ -3,8 +3,14 @@ import logging
 from ag_ui.core import EventType, RunErrorEvent, StateDeltaEvent, StateSnapshotEvent
 from ag_ui_langgraph import LangGraphAgent
 
+from campusbridge_agent.auth.ephemeral import delivery_hints
 from campusbridge_agent.ui.catalog import Delete, SurfaceRef, activity
-from campusbridge_agent.ui.surfaces import DRAFT_SURFACE_ID, approval_operations, draft_operations
+from campusbridge_agent.ui.surfaces import (
+    DRAFT_SURFACE_ID,
+    approval_operations,
+    delivery_operations,
+    draft_operations,
+)
 
 # The adapter's exception trace can contain provider request details.
 logging.getLogger("ag_ui_langgraph.agent").disabled = True
@@ -42,6 +48,11 @@ class CampusUiAgent(LangGraphAgent):
         config = {"configurable": {"thread_id": input.thread_id}}
 
         async for event in self.run(input):
+            if hints := delivery_hints.get():
+                for hint in hints:
+                    surface_id, operations = delivery_operations(hint)
+                    yield activity(surface_id, operations)
+                hints.clear()
             if event.type == EventType.RUN_STARTED:
                 yield event
                 yield StateSnapshotEvent(snapshot=previous)

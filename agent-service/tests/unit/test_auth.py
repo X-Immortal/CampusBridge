@@ -2,7 +2,7 @@ from dataclasses import FrozenInstanceError
 
 import jwt
 import pytest
-from conftest import JWT_SECRET, access_token
+from support import JWT_SECRET, access_token
 
 from campusbridge_agent.auth import authenticate
 

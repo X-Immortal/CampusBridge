@@ -4,11 +4,11 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import httpx2
-from conftest import auth_headers
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import PrivateAttr
+from support import auth_headers
 
 from campusbridge_agent.main import create_app
 from campusbridge_agent.models.registry import ModelRegistry
@@ -92,6 +92,9 @@ class BusinessStub:
         self.drafts = {}
         self.publish_requests = []
         self.expire_publishes = 0
+        self.balance = 50
+        self.checked_in_today = True
+        self.routes = {}
         self.task = {**task_fields(), "id": 69, "requesterId": 101, "status": "OPEN"}
 
     def save(self, draft_id, fields):
@@ -109,6 +112,14 @@ class BusinessStub:
         path = request.url.path.removeprefix("/api/v1")
         kwargs = json.loads(request.content) if request.content else {}
         self.calls.append((method, path, kwargs, request.headers["Authorization"]))
+        if (method, path) in self.routes:
+            return success(self.routes[(method, path)])
+        if path == "/notifications/unread-count":
+            return success({"unreadCount": 0})
+        if path in {"/notifications", "/users/me/tasks", "/users/me/fulfillments"}:
+            return success({"items": [], "page": 1, "size": 10, "total": 0})
+        if path == "/task-applications/mine":
+            return success([])
         if path == "/task-drafts" and method == "POST":
             return success(self.save(100 + len(self.drafts), kwargs))
         if path == "/task-drafts" and method == "GET":
@@ -128,7 +139,13 @@ class BusinessStub:
                 return success(self.save(draft_id, kwargs))
             return success(self.drafts[draft_id])
         if path == "/points":
-            return success({"balance": 50, "frozenBalance": 0, "checkedInToday": True})
+            return success(
+                {
+                    "balance": self.balance,
+                    "frozenBalance": 0,
+                    "checkedInToday": self.checked_in_today,
+                }
+            )
         if path == "/tasks/69":
             return success(self.task)
         if path == "/tasks/69/cancel":

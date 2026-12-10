@@ -1,14 +1,13 @@
-{
-  "catalogId": "https://campusbridge.local/a2ui/v0_9/campus_catalog.json",
-  "extends": "https://a2ui.org/specification/v0_9/basic_catalog.json",
-  "components": {
+{"catalogId": "https://campusbridge.local/a2ui/v0_9/campus_catalog.json",
+ "extends": "https://a2ui.org/specification/v0_9/basic_catalog.json",
+ "components": {
     "Column": {"properties": ["children", "align", "justify"], "required": ["children"]},
     "Row": {"properties": ["children", "align", "justify"], "required": ["children"]},
     "Card": {"properties": ["child"], "required": ["child"]},
     "List": {"properties": ["children", "direction"], "required": ["children"]},
     "Tabs": {"properties": ["children", "tabs"]},
     "Divider": {"properties": ["axis"]},
-    "Text": {"properties": ["text", "variant"], "required": ["text"]},
+    "Text": {"properties": ["text", "variant"], "required": ["text"], "types": {"text": "string"}},
     "Badge": {"properties": ["text", "variant"], "required": ["text"]},
     "Icon": {"properties": ["name"], "required": ["name"]},
     "Image": {"properties": ["url", "alt", "fit", "variant"], "required": ["url"]},
@@ -20,9 +19,12 @@
     "DateTimeInput": {"properties": ["label", "value", "enableDate", "enableTime"]},
     "Slider": {"properties": ["label", "value", "min", "max", "step"]},
     "Button": {"properties": ["child", "action", "variant", "primary"], "required": ["child", "action"]},
-    "TaskDraftEditor": {"properties": ["draftId", "persisted", "stateVersion", "fields", "missingFields", "missingRequiredFields"], "required": ["fields", "stateVersion"]},
-    "TaskCard": {"properties": ["taskId", "title", "category", "matchingMode", "rewardType", "rewardAmount", "rewardDescription", "campus", "location", "deadline", "status", "publisherCreditLevel"], "required": ["taskId", "title"]},
-    "TaskList": {"properties": ["items", "matchReasons", "total", "hasMore", "actions"], "required": ["items"]},
-    "ApprovalConfirmPanel": {"properties": ["interruptId", "approvalId", "stateVersion", "actionTitle", "summaryRows", "riskNotice"], "required": ["interruptId", "approvalId", "stateVersion", "actionTitle", "summaryRows", "riskNotice"]}
-  }
+    "TaskDraftEditor": {"properties": ["draftId", "persisted", "stateVersion", "fields", "missingFields", "missingRequiredFields"], "required": ["fields", "stateVersion"], "types": {"draftId": "integer", "stateVersion": "integer", "persisted": "boolean", "fields": "object", "missingFields": "array", "missingRequiredFields": "array"}},
+    "TaskCard": {"properties": ["taskId", "title", "category", "matchingMode", "rewardType", "rewardAmount", "rewardDescription", "campus", "location", "deadline", "status", "publisherCreditLevel"], "required": ["taskId", "title"], "types": {"taskId": "integer", "title": "string", "rewardAmount": "integer", "requiresProof": "boolean"}},
+    "TaskList": {"properties": ["items", "matchReasons", "total", "hasMore", "actions"], "required": ["items"], "types": {"items": "array", "total": "integer", "hasMore": "boolean"}},
+    "ApprovalConfirmPanel": {"properties": ["interruptId", "approvalId", "stateVersion", "actionTitle", "summaryRows", "riskNotice"], "required": ["interruptId", "approvalId", "stateVersion", "actionTitle", "summaryRows", "riskNotice"], "types": {"interruptId": "string", "approvalId": "string", "stateVersion": "integer", "actionTitle": "string", "summaryRows": "array", "riskNotice": "string"}},
+    "ApplicantComparison": {"properties": ["taskId", "applicants", "actions"], "required": ["taskId", "applicants"], "types": {"taskId": "integer", "applicants": "array"}},
+    "UserCreditBadge": {"properties": ["userId", "nickname", "verified", "creditScore", "creditLevel", "averageRating", "followedByCurrentUser", "mutualFollow", "requesterCompletedCount", "providerCompletedCount", "requesterPositiveRate", "providerPositiveRate"], "required": ["userId", "nickname", "creditLevel"], "types": {"userId": "integer", "nickname": "string", "creditScore": "integer", "creditLevel": "string", "verified": "boolean", "averageRating": "number"}},
+    "FulfillmentTracker": {"properties": ["fulfillmentId", "taskId", "status", "coolingPeriodEndsAt", "reminderAt", "autoConfirmAt", "routeHint", "routeHintAvailable", "latestProof", "rejectReason", "actions"], "required": ["fulfillmentId", "taskId", "status"], "types": {"fulfillmentId": "integer", "taskId": "integer", "status": "string", "routeHint": "string", "routeHintAvailable": "boolean"}}
+ }
 }

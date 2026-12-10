@@ -1,4 +1,6 @@
 import json
+import logging
+import re
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from typing import Any
@@ -10,6 +12,8 @@ from campusbridge_agent.clients.generated.api.discovery import list_content
 from campusbridge_agent.clients.generated.client import Client
 from campusbridge_agent.clients.generated.types import Response
 
+logger = logging.getLogger(__name__)
+ERROR_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,79}")
 _request_context: ContextVar[AgentRuntimeContext | None] = ContextVar(
     "business_context", default=None
 )
@@ -57,11 +61,21 @@ async def _check_response(response: httpx2.Response) -> None:
         404: "RESOURCE_NOT_FOUND",
         409: "BUSINESS_CONFLICT",
     }
+    code = error.get("code")
+    if not isinstance(code, str) or not ERROR_CODE.fullmatch(code):
+        code = defaults.get(response.status_code, "BUSINESS_API_ERROR")
+    context = _request_context.get()
+    logger.info(
+        "Business API refused request trace_id=%s status=%s code=%s",
+        context.trace_id if context else None,
+        response.status_code,
+        code,
+    )
     raise BusinessApiError(
         response.status_code
         if response.status_code in {400, 401, 403, 404, 409, 422, 429}
         else 502,
-        error.get("code") or defaults.get(response.status_code, "BUSINESS_API_ERROR"),
+        code,
         error.get("message") or "校园服务无法完成请求",
         error.get("errors"),
     )
@@ -79,8 +93,11 @@ class _GeneratedResponse(httpx2.Response):
     def json(self, **kwargs: Any) -> Any:
         # Spring may serialize optional DTO fields as null, while OpenAPI marks them absent.
         payload = super().json(**kwargs)
-        if isinstance(payload, dict) and payload.get("data") is not None:
-            payload["data"] = _omit_nullable_fields(payload["data"])
+        if isinstance(payload, dict) and "data" in payload:
+            if payload["data"] is None:
+                payload.pop("data")
+            else:
+                payload["data"] = _omit_nullable_fields(payload["data"])
         return payload
 
 

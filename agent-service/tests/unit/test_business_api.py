@@ -57,3 +57,19 @@ async def test_shared_pool_keeps_concurrent_request_credentials_separate():
         await asyncio.gather(check(42), check(43))
     finally:
         await business.close()
+
+
+async def test_an_empty_verification_is_valid_optional_data():
+    from campusbridge_agent.clients.generated.api.verifications import get_my_verification
+
+    business = BusinessApi(
+        "http://business",
+        transport=httpx2.MockTransport(
+            lambda request: httpx2.Response(200, json={"code": "SUCCESS", "data": None}),
+        ),
+    )
+    try:
+        context = AgentRuntimeContext(1, "session", "USER", False, "test-only-token", "trace-one")
+        assert await business.call(get_my_verification.asyncio_detailed, context) is None
+    finally:
+        await business.close()

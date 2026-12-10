@@ -197,6 +197,8 @@ class DraftSyncService:
             except BusinessApiError as exc:
                 if exc.http_status != 404:
                     raise
+                if current and current.draft_id != draft_id:
+                    raise DraftSyncError("DRAFT_NOT_FOUND", "指定草稿不存在") from exc
                 preview = DraftFields.model_validate(base)
                 raise DraftSyncError(
                     "DRAFT_NOT_FOUND",

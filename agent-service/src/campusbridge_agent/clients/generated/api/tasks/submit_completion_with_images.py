@@ -12,7 +12,7 @@ from ...models.submit_completion_request import SubmitCompletionRequest
 from ...models.submit_completion_with_images_files_body import (
     SubmitCompletionWithImagesFilesBody,
 )
-from ...types import UNSET, Response
+from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(

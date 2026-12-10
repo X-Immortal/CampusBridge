@@ -1,0 +1,70 @@
+from campusbridge_agent.clients.business_api import BusinessApi
+from campusbridge_agent.harness.approval import ApproveOrReject
+from campusbridge_agent.memory.draft_sync import DraftSyncService
+from campusbridge_agent.tools.registry import ToolRegistry
+from campusbridge_agent.ui.catalog import CATALOG
+
+READ_TOOLS = {
+    "get_my_account_overview",
+    "get_user_public_profile",
+    "get_my_pending_briefing",
+    "search_open_tasks",
+    "get_task_detail",
+    "list_my_tasks",
+    "list_my_task_drafts",
+    "list_task_applications",
+    "list_my_fulfillments",
+    "get_fulfillment_detail",
+    "search_community_posts",
+}
+LOW_RISK_TOOLS = {"daily_check_in", "sync_task_draft"}
+HIGH_IMPACT_TOOLS = {
+    "delete_task_draft",
+    "publish_task",
+    "cancel_task",
+    "accept_task_directly",
+    "submit_task_application",
+    "withdraw_task_application",
+    "select_task_applicant",
+    "submit_completion_proof",
+    "handle_completion_proof",
+    "withdraw_from_fulfillment",
+    "manage_task_dispute",
+    "submit_fulfillment_review",
+    "publish_community_post",
+}
+
+
+async def test_all_business_tools_and_approve_or_reject_registry():
+    business = BusinessApi("http://business")
+    try:
+        registry = ToolRegistry.build(business, DraftSyncService(business, None))
+        assert len(registry.tools) == 26
+        assert {
+            tool.name for tool in registry.tools
+        } == READ_TOOLS | LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS
+        for tool in registry.tools:
+            assert "runtime" not in tool.tool_call_schema.model_fields
+            assert "bearer_token" not in tool.tool_call_schema.model_fields
+        middleware = ApproveOrReject(registry.preflight)
+        assert middleware.interrupt_mode == "batched"
+        assert len(middleware.interrupt_on) == 13
+        assert middleware.interrupt_on.keys() == HIGH_IMPACT_TOOLS
+        assert all(
+            config["allowed_decisions"] == ["approve", "reject"]
+            for config in middleware.interrupt_on.values()
+        )
+    finally:
+        await business.close()
+
+
+def test_all_business_components_are_catalogued():
+    assert {
+        "TaskCard",
+        "TaskList",
+        "TaskDraftEditor",
+        "ApplicantComparison",
+        "UserCreditBadge",
+        "FulfillmentTracker",
+        "ApprovalConfirmPanel",
+    } <= CATALOG["components"].keys()

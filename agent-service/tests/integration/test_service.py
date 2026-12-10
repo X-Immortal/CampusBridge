@@ -2,10 +2,10 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from conftest import auth_headers
 from langgraph.checkpoint.base import empty_checkpoint
 from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
+from support import auth_headers
 
 from campusbridge_agent.memory.schema import threads, write_executions
 

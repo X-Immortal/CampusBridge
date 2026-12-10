@@ -1,5 +1,4 @@
 import pytest
-from conftest import auth_headers
 from langchain_core.messages import AIMessage
 from scripted import (
     PREFIX,
@@ -14,6 +13,7 @@ from scripted import (
     task_fields,
     tool_call,
 )
+from support import auth_headers
 
 
 @pytest.fixture
@@ -90,7 +90,7 @@ async def test_unverified_user_has_local_preview_and_no_business_draft_call(agen
     state = (await client.get(f"{PREFIX}/threads/{thread}", headers=headers)).json()["data"]
     assert state["activeDraft"]["persisted"] is False
     assert state["activeDraft"]["draftId"] is None
-    assert stub.calls == []
+    assert not [call for call in stub.calls if call[1].startswith("/task-drafts")]
 
 
 async def test_form_edit_invalidates_previous_approval_without_business_write(agent):

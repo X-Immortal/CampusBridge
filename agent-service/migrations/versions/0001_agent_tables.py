@@ -34,7 +34,9 @@ def upgrade():
         "agent_write_executions",
         sa.Column("execution_key", sa.String(64), primary_key=True),
         sa.Column("user_id", sa.BigInteger, nullable=False),
-        sa.Column("thread_id", sa.String(64), sa.ForeignKey("agent_threads.thread_id"), nullable=False),
+        sa.Column(
+            "thread_id", sa.String(64), sa.ForeignKey("agent_threads.thread_id"), nullable=False
+        ),
         sa.Column("approval_id", sa.String(128), nullable=False),
         sa.Column("action_name", sa.String(100), nullable=False),
         sa.Column("param_digest", sa.String(64), nullable=False),

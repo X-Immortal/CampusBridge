@@ -18,7 +18,49 @@ from pydantic import (
 CATALOG_ID = "https://campusbridge.local/a2ui/v0_9/campus_catalog.json"
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
 POINTER = re.compile(r"^(?:/(?:[^~]|~[01])*)?$")
+PROPERTY_TYPES = {
+    "integer": (int,),
+    "number": (int, float),
+    "string": (str,),
+    "boolean": (bool,),
+    "array": (list,),
+    "object": (dict,),
+}
 CATALOG = json.loads(Path(__file__).with_name("campus_catalog.json").read_text(encoding="utf-8"))
+
+
+def check_action(action: JsonValue) -> None:
+    if not isinstance(action, dict) or len(action) != 1:
+        raise ValueError("Invalid A2UI action")
+    if "event" in action:
+        event = action["event"]
+        if (
+            not isinstance(event, dict)
+            or not isinstance(event.get("context", {}), dict)
+            or set(event) - {"name", "context"}
+        ):
+            raise ValueError("Invalid A2UI event action")
+        TypeAdapter(Identifier).validate_python(event.get("name"))
+    elif "functionCall" in action:
+        function = action["functionCall"]
+        if not isinstance(function, dict) or function.get("call") not in {
+            "toggle",
+            "navigateNative",
+            "saveTaskDraft",
+        }:
+            raise ValueError("Unknown local A2UI function")
+        args = function.get("args", {})
+        if not isinstance(args, dict):
+            raise ValueError("Invalid local A2UI function arguments")
+        if function["call"] == "navigateNative" and args.get("page") not in {
+            "verification",
+            "privateChat",
+            "taskDrafts",
+            "taskDetail",
+        }:
+            raise ValueError("Unknown CampusBridge destination")
+    else:
+        raise ValueError("A2UI action is outside the supported catalog")
 
 
 class Component(BaseModel):
@@ -44,7 +86,7 @@ class Component(BaseModel):
             if value is not None:
                 adapter = TypeAdapter(Identifier if key == "child" else list[Identifier])
                 adapter.validate_python(value)
-        for value in props.values():
+        for name, value in props.items():
             if isinstance(value, dict) and "path" in value:
                 if (
                     set(value) != {"path"}
@@ -52,6 +94,11 @@ class Component(BaseModel):
                     or not POINTER.fullmatch(value["path"])
                 ):
                     raise ValueError("Invalid data-model binding")
+            elif name in schema.get("types", {}) and value is not None:
+                if type(value) not in PROPERTY_TYPES[schema["types"][name]]:
+                    raise ValueError("Component property has the wrong type")
+        if self.component == "Button":
+            check_action(props["action"])
         return self
 
 

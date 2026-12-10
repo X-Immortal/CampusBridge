@@ -2,7 +2,6 @@ import asyncio
 import json
 from contextlib import suppress
 
-from conftest import auth_headers
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -13,6 +12,7 @@ from scripted import (
     run,
     tool_call,
 )
+from support import auth_headers
 
 from campusbridge_agent.ui.catalog import Operations
 

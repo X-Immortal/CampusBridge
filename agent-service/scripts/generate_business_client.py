@@ -53,6 +53,21 @@ def normalize(document: dict) -> None:
                     content.setdefault(media_type, schema)
 
 
+def fix_optional_multi_media_body_imports(output: Path) -> None:
+    # 0.30.0 can omit Unset from endpoints combining optional JSON and multipart bodies.
+    for endpoint in (output / "api").glob("*/*.py"):
+        text = endpoint.read_text(encoding="utf-8")
+        if "| Unset = UNSET" in text and "from ...types import UNSET, Response\n" in text:
+            endpoint.write_text(
+                text.replace(
+                    "from ...types import UNSET, Response\n",
+                    "from ...types import UNSET, Response, Unset\n",
+                    1,
+                ),
+                encoding="utf-8",
+            )
+
+
 def main() -> None:
     document = yaml.safe_load((PROJECT.parent / "docs/openapi.yaml").read_text(encoding="utf-8"))
     normalize(document)
@@ -75,6 +90,7 @@ def main() -> None:
             ],
             check=True,
         )
+        fix_optional_multi_media_body_imports(output)
         for generated_file in output.rglob("*"):
             if generated_file.is_file():
                 target_file = TARGET / generated_file.relative_to(output)
