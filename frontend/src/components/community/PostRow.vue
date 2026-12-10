@@ -4,10 +4,12 @@ import { MessageSquare, Pin, ThumbsUp } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { formatRelativeTime } from '@/composables/presentation'
 import { postStatuses } from '@/constants/community'
+import BusinessImage from '@/components/shared/BusinessImage.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 type PostRowData = Pick<Schema<'PostView'>, 'id' | 'authorId' | 'title' | 'authorName' | 'authorAvatarUrl' |
-  'createdAt' | 'content' | 'tags' | 'status' | 'replyCount' | 'likeCount' | 'pinnedReplyId'>
+  'createdAt' | 'content' | 'tags' | 'status' | 'replyCount' | 'likeCount' | 'pinnedReplyId' |
+  'coverUrl' | 'imageCount'>
 
 const props = withDefaults(defineProps<{
   post: PostRowData
@@ -21,6 +23,7 @@ const title = computed(() => props.post.title?.trim() || '无标题帖子')
 const excerpt = computed(() => props.post.content?.replace(/\s+/g, ' ').trim() ?? '')
 const tags = computed(() => (props.post.tags ?? []).slice(0, 2))
 const pinned = computed(() => Boolean(props.post.pinnedReplyId))
+const imageCount = computed(() => props.post.imageCount ?? 0)
 const statusLabel = computed(() => {
   const value = props.post.status
   return props.showStatus && value && value !== 'PUBLISHED' ? postStatuses[value] : undefined
@@ -70,6 +73,17 @@ const statusLabel = computed(() => {
       </p>
     </div>
 
+    <figure v-if="post.coverUrl" class="post-row__cover" :class="{ 'has-many': imageCount > 1 }">
+      <BusinessImage
+        :src="post.coverUrl"
+        :alt="`${title}的配图`"
+        :preview="false"
+        direct
+        class="post-row__cover-img"
+      />
+      <figcaption v-if="imageCount > 1" class="post-row__cover-count tabular">{{ imageCount }} 图</figcaption>
+    </figure>
+
     <div class="post-row__counts">
       <span v-if="post.replyCount" class="post-row__count" :title="`${post.replyCount} 条回复`">
         <MessageSquare :size="12" aria-hidden="true" />
@@ -87,7 +101,7 @@ const statusLabel = computed(() => {
 .post-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px;
+  grid-template-columns: minmax(0, 1fr) auto 48px;
   align-items: center;
   gap: 16px;
   padding: 14px 12px;
@@ -201,6 +215,34 @@ a.post-row__author:hover {
   font-weight: 600;
 }
 
+.post-row__cover {
+  position: relative;
+  width: 120px;
+  height: 80px;
+  margin: 0;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--color-surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.post-row__cover-img {
+  width: 100%;
+  height: 100%;
+}
+
+.post-row__cover-count {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: rgb(0 0 0 / 0.56);
+  color: #fff;
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
 .post-row__counts {
   display: grid;
   justify-items: end;
@@ -218,12 +260,61 @@ a.post-row__author:hover {
 
 @media (max-width: 700px) {
   .post-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 12px;
+    grid-template-columns: minmax(0, 1fr) auto 48px;
+    gap: 6px 10px;
     padding: 13px 10px;
   }
 
+  .post-row__cover {
+    width: 88px;
+    height: 64px;
+  }
+
+  .post-row__main {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .post-row__cover {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+
   .post-row__counts {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .post-row__cover {
+  position: relative;
+  width: 120px;
+  height: 80px;
+  margin: 0;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--color-surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.post-row__cover-img {
+  width: 100%;
+  height: 100%;
+}
+
+.post-row__cover-count {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: rgb(0 0 0 / 0.56);
+  color: #fff;
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
+.post-row__counts {
     grid-template-columns: auto auto;
     align-items: center;
     gap: 8px;
