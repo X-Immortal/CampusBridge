@@ -114,7 +114,7 @@ public class PostServiceImpl implements PostService {
 
         if (postMapper.insert(post) != 1) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR,
-                    "Failed to create post");
+                    "发帖失败");
         }
         insertTags(post.getId(), tags);
         var fileIds = saveImages(userId, List.of(), files);
@@ -329,7 +329,7 @@ public class PostServiceImpl implements PostService {
         if (post == null || !readable(post.getStatus(), post.getAuthorId(), currentUserId, true)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
-        if (!postFileMapper.selectFileIds(postId).contains(fileId)) {
+        if (postFileMapper.countByPostIdAndFileId(postId, fileId) == 0) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return fileService.read(fileId);
@@ -430,7 +430,7 @@ public class PostServiceImpl implements PostService {
     private void insertImages(long postId, List<Long> ids) {
         for (int i = 0; i < ids.size(); i++) {
             if (postFileMapper.insert(postId, ids.get(i), i) != 1) {
-                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to save post image reference");
+                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "保存帖子图片失败");
             }
         }
     }

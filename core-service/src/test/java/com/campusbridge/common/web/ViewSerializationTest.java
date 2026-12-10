@@ -80,9 +80,10 @@ class ViewSerializationTest {
                         .filter(field -> !field.endsWith("Reputation")).toList()),
                 Arguments.of(new TaskListItemView(task, null, null), taskFields),
                 Arguments.of(new PostView(null, null, null, null, List.of(), null, null, null,
-                        null, null, null, null, null, null), List.of(
+                        null, null, null, null, null, 0, null, null), List.of(
                         "id", "authorId", "authorName", "authorAvatarUrl", "tags", "title", "content",
-                        "status", "replyCount", "likeCount", "markCount", "pinnedReplyId", "createdAt", "updatedAt")),
+                        "status", "replyCount", "likeCount", "markCount", "pinnedReplyId", "coverUrl",
+                        "imageCount", "createdAt", "updatedAt")),
                 Arguments.of(new ReplyView(null, null, null, null, null, null, null, null, null,
                         null, null, null, false), List.of(
                         "id", "postId", "authorId", "rootReplyId", "parentReplyId", "content", "status", "likeCount",

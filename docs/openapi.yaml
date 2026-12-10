@@ -8718,12 +8718,19 @@ components:
           type: string
         content:
           type: string
+        coverUrl:
+          type: string
+          description: 首图地址，按图片顺序取第一张；无配图时为空
         createdAt:
           type: string
           format: date-time
         id:
           type: integer
           format: int64
+        imageCount:
+          type: integer
+          format: int32
+          description: 配图数量
         likeCount:
           type: integer
           format: int32

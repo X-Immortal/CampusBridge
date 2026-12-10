@@ -203,7 +203,7 @@ class PostIntegrityTest {
 
     private PostView.Row view(PostStatus status) {
         return new PostView.Row(10L, 1L, null, null, List.of(), "Question", "Details", status,
-                0, 0, 0, null, null, null);
+                0, 0, 0, null, null, 0, null, null);
     }
 
     private Post post(PostStatus status) {

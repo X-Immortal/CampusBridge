@@ -3606,10 +3606,17 @@ export interface components {
             authorId?: number;
             authorName?: string;
             content?: string;
+            /** @description 首图地址，按图片顺序取第一张；无配图时为空 */
+            coverUrl?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: int64 */
             id?: number;
+            /**
+             * Format: int32
+             * @description 配图数量
+             */
+            imageCount?: number;
             /** Format: int32 */
             likeCount?: number;
             /** Format: int32 */

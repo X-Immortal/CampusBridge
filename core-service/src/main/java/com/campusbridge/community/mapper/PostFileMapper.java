@@ -17,4 +17,7 @@ public interface PostFileMapper {
 
     @Select("SELECT file_id FROM post_files WHERE post_id = #{postId} ORDER BY sort_order")
     List<Long> selectFileIds(Long postId);
+
+    @Select("SELECT COUNT(*) FROM post_files WHERE post_id = #{postId} AND file_id = #{fileId}")
+    int countByPostIdAndFileId(Long postId, Long fileId);
 }

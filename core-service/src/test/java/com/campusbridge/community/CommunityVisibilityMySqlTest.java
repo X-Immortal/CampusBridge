@@ -274,6 +274,21 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     }
 
     @Test
+    void listedPostsExposeCoverImageAndImageCount() {
+        long illustrated = posts.createPost(owner, new CreatePostRequest("求图", "两张图", List.of()),
+                List.of(postImage(), postImage())).id();
+        long plain = posts.createPost(owner, new CreatePostRequest("纯文字", "没有配图", List.of())).id();
+        var firstFileId = posts.detail(illustrated, null, false).images().get(0).id();
+        var byId = posts.listPosts(null, null, null, 1, 50).items().stream()
+                .collect(java.util.stream.Collectors.toMap(view -> view.id(), view -> view));
+
+        assertThat(byId.get(illustrated).imageCount()).isEqualTo(2);
+        assertThat(byId.get(illustrated).coverUrl()).endsWith("/posts/" + illustrated + "/images/" + firstFileId);
+        assertThat(byId.get(plain).imageCount()).isZero();
+        assertThat(byId.get(plain).coverUrl()).isNull();
+    }
+
+    @Test
     void multipartPostEditCanExplicitlyClearImagesWithoutUploadingNewFiles() throws Exception {
         long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of()),
                 List.of(postImage())).id();

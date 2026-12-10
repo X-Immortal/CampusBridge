@@ -79,7 +79,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         if (affectedRows != 1) {
             throw new BusinessException(
                     ErrorCode.INTERNAL_ERROR,
-                    "Failed to update user profile");
+                    "保存个人资料失败");
         }
 
         return toProfileView(profile, currentUserId);
@@ -105,7 +105,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         var saved = fileService.save(currentUserId, FilePurpose.AVATAR, file);
         profile.setAvatarFileId(saved.getId());
         if (userProfileMapper.updateById(profile) != 1) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to update avatar");
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "保存头像失败");
         }
         if (previous != null && !previous.equals(saved.getId())) {
             events.publishEvent(new AvatarReplaced(previous));

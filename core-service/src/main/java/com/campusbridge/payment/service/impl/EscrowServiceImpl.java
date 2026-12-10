@@ -48,7 +48,7 @@ public class EscrowServiceImpl implements EscrowService {
         } catch (DuplicateKeyException duplicate) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "任务已有托管支付单");
         }
-        channels.get(initial.getChannel()).freeze(initial);
+        channel(initial.getChannel()).freeze(initial);
     }
 
     @Override
@@ -57,7 +57,7 @@ public class EscrowServiceImpl implements EscrowService {
         if (order.getPayerId() == payeeId || mapper.settle(order.getId(), payeeId) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "无法结算该支付单");
         }
-        channels.get(order.getChannel()).settle(order, payeeId);
+        channel(order.getChannel()).settle(order, payeeId);
     }
 
     @Override
@@ -66,7 +66,16 @@ public class EscrowServiceImpl implements EscrowService {
         if (mapper.refund(order.getId()) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "无法退回该支付单");
         }
-        channels.get(order.getChannel()).refund(order);
+        channel(order.getChannel()).refund(order);
+    }
+
+    /** 渠道未启用或已下线时给出业务错误，而不是在空引用上崩掉。 */
+    private PaymentChannel channel(PaymentOrder.Channel channel) {
+        PaymentChannel target = channel == null ? null : channels.get(channel);
+        if (target == null) {
+            throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE, "该支付渠道暂不可用");
+        }
+        return target;
     }
 
     private PaymentOrder frozen(long taskId) {

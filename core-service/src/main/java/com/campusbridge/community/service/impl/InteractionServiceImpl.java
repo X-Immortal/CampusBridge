@@ -111,7 +111,7 @@ public class InteractionServiceImpl implements InteractionService {
         interaction.setType(type);
         try {
             if (interactionMapper.insert(interaction) != 1) {
-                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "Failed to create interaction");
+                throw new BusinessException(ErrorCode.INTERNAL_ERROR, "操作失败");
             }
         } catch (DuplicateKeyException ex) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "已经执行过该操作");

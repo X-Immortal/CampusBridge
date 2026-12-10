@@ -16,6 +16,8 @@
       <arg name="likeCount" column="like_count" javaType="java.lang.Integer"/>
       <arg name="markCount" column="mark_count" javaType="java.lang.Integer"/>
       <arg name="pinnedReplyId" column="pinned_reply_id" javaType="java.lang.Long"/>
+      <arg name="coverFileId" column="cover_file_id" javaType="java.lang.Long"/>
+      <arg name="imageCount" column="image_count" javaType="java.lang.Integer"/>
       <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
       <arg name="updatedAt" column="updated_at" javaType="java.time.LocalDateTime"/>
     </constructor>
@@ -26,7 +28,9 @@
     up.avatar_file_id,
     (SELECT JSON_ARRAYAGG(pt.tag) FROM post_tags pt WHERE pt.post_id = p.id) AS tags,
     p.title, p.content, p.status,
-    p.reply_count, p.like_count, p.mark_count, p.pinned_reply_id, p.created_at, p.updated_at
+    p.reply_count, p.like_count, p.mark_count, p.pinned_reply_id, p.created_at, p.updated_at,
+    (SELECT pf.file_id FROM post_files pf WHERE pf.post_id = p.id ORDER BY pf.sort_order LIMIT 1) AS cover_file_id,
+    (SELECT COUNT(*) FROM post_files pf WHERE pf.post_id = p.id) AS image_count
   </sql>
 
 

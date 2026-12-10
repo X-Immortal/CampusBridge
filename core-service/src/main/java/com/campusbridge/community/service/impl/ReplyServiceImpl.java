@@ -70,7 +70,7 @@ public class ReplyServiceImpl implements ReplyService {
 
         if (replyMapper.insert(reply) != 1) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR,
-                    "Failed to create reply");
+                    "回复失败");
         }
 
         notifyReplyCreated(post, reply, parentReply);
