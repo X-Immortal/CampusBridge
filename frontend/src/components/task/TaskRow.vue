@@ -5,6 +5,7 @@ import type { Schema } from '@/api/types'
 import { campusTimestamp, formatDateTime, formatDeadlineMoment, formatDeadlineStatus } from '@/composables/presentation'
 import { matchingModes, taskCategories } from '@/constants/task'
 import TaskReward from '@/components/task/TaskReward.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const props = withDefaults(defineProps<{
   task: Schema<'TaskListItemView'>
@@ -74,9 +75,13 @@ const deadline = computed(() => {
         class="task-row__author card-control"
         :to="{ name: 'user-profile', params: { userId: task.requesterId } }"
       >
-        {{ task.requesterName || '同学' }}
+        <UserAvatar :name="task.requesterName" size="xs" />
+        <span class="task-row__author-name">{{ task.requesterName || '同学' }}</span>
       </router-link>
-      <span v-else class="task-row__author">{{ task.requesterName || '同学' }}</span>
+      <span v-else class="task-row__author">
+        <UserAvatar :name="task.requesterName" size="xs" />
+        <span class="task-row__author-name">{{ task.requesterName || '同学' }}</span>
+      </span>
     </div>
   </article>
 </template>
@@ -85,7 +90,7 @@ const deadline = computed(() => {
 .task-row {
   position: relative;
   display: grid;
-  grid-template-columns: 82px minmax(0, 1fr) 108px;
+  grid-template-columns: 78px minmax(0, 1fr) 122px;
   align-items: center;
   gap: 14px;
   padding: 15px 12px;
@@ -111,6 +116,12 @@ const deadline = computed(() => {
 
 .task-row__reward :deep(.reward-text--paid strong) {
   font-size: 1.42rem;
+}
+
+.task-row__reward :deep(.reward-text--free),
+.task-row__reward :deep(.reward-text--offline) {
+  font-size: 0.92rem;
+  font-weight: 700;
 }
 
 .task-row__main {
@@ -192,13 +203,20 @@ const deadline = computed(() => {
 }
 
 .task-row__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
-  max-width: 100%;
+  transition: color var(--transition-fast);
+}
+
+.task-row__author-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color var(--transition-fast);
 }
 
 a.task-row__author:hover {
