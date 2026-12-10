@@ -65,14 +65,14 @@ watch(
 </script>
 
 <template>
-  <div class="hall-shell">
+  <div class="focus-shell">
     <TaskScopeRail
       :form="form"
       @category="choose('category', $event)"
       @campus="choose('campus', $event)"
     />
 
-    <div class="hall-main">
+    <div class="focus-main">
       <TaskFilters :form="form" v-model:sort-by="sortBy" @update="choose">
         <div v-if="keyword || activeTags.length" class="active-tokens" aria-label="已选筛选条件">
           <router-link
@@ -135,32 +135,13 @@ watch(
       </LoadState>
     </div>
 
-    <aside class="hall-rail" aria-label="社区热议">
+    <aside class="focus-rail" aria-label="社区热议">
       <RecommendationsPanel posts-only />
     </aside>
   </div>
 </template>
 
 <style scoped>
-.hall-shell {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 760px) minmax(0, 260px);
-  column-gap: 24px;
-  align-items: start;
-  max-width: 1268px;
-  margin-inline: auto;
-}
-
-.hall-main {
-  min-width: 0;
-}
-
-.hall-rail {
-  position: sticky;
-  top: calc(var(--header-offset, 60px) + 20px);
-  min-width: 0;
-}
-
 .active-tokens {
   display: flex;
   flex-wrap: wrap;
@@ -203,25 +184,4 @@ watch(
   grid-template-columns: minmax(0, 1fr);
 }
 
-@media (max-width: 1180px) {
-  .hall-shell {
-    grid-template-columns: 200px minmax(0, 760px);
-    justify-content: center;
-  }
-
-  .hall-rail {
-    display: none;
-  }
-}
-
-@media (max-width: 900px) {
-  .hall-shell {
-    display: block;
-    max-width: none;
-  }
-
-  .hall-main {
-    margin-top: 12px;
-  }
-}
 </style>

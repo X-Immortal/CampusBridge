@@ -36,6 +36,48 @@
   column-gap: 28px;
 }
 
+/* 浏览型页面统一外壳：左范围 200 + 内容 760 + 右信息 260，内容列左边界不随右栏有无移动 */
+.focus-shell {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 200px minmax(0, 760px) minmax(0, 260px);
+  column-gap: 24px;
+  max-width: 1268px;
+  margin-inline: auto;
+}
+
+.focus-main {
+  min-width: 0;
+}
+
+.focus-rail {
+  position: sticky;
+  top: calc(var(--header-offset, 60px) + 20px);
+  min-width: 0;
+}
+
+@media (max-width: 1180px) {
+  .focus-shell {
+    grid-template-columns: 200px minmax(0, 760px);
+    justify-content: center;
+  }
+
+  .focus-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .focus-shell {
+    display: block;
+    max-width: none;
+  }
+
+  .focus-main {
+    margin-top: 12px;
+  }
+}
+
 /* 左筛选 + 右结果（任务大厅） */
 .browse-layout--tasks {
   display: grid;
