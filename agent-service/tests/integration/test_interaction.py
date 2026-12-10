@@ -49,6 +49,12 @@ async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(set
 
     class BlockingModel(ScriptedModel):
         async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+            if entered.is_set():
+                async for item in super()._astream(
+                    messages, stop=stop, run_manager=run_manager, **kwargs
+                ):
+                    yield item
+                return
             entered.set()
             try:
                 await asyncio.Event().wait()
@@ -73,6 +79,18 @@ async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(set
             await asyncio.wait_for(stopped.wait(), timeout=10)
             _, events = await asyncio.wait_for(running, timeout=10)
             assert events[-1]["code"] == "RUN_CANCELLED", json.dumps(events)
+            # A query-pool session cannot reenter a lock still held by the stream's session.
+            async with app.state.database.pool.connection() as connection:
+                cursor = await connection.execute(
+                    "SELECT pg_try_advisory_lock(hashtextextended(%s, 63193)) AS acquired",
+                    (thread,),
+                )
+                assert (await cursor.fetchone())["acquired"]
+                await connection.execute(
+                    "SELECT pg_advisory_unlock(hashtextextended(%s, 63193))", (thread,)
+                )
+            _, restarted = await run(client, thread, "接着查看", runId="run_after_cancel")
+            assert restarted[-1]["outcome"]["type"] == "success", restarted
         finally:
             if not running.done():
                 running.cancel()

@@ -1,17 +1,25 @@
 from dataclasses import replace
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from pydantic import BaseModel, ConfigDict, Field
-from pydantic.alias_generators import to_camel
+from langchain_core.runnables import RunnableConfig
+from langgraph.types import Interrupt, StateSnapshot
+from pydantic import Field
+from starlette.datastructures import State
 
+from campusbridge_agent.api.contracts import ApiInput
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime
-from campusbridge_agent.api.responses import ApiError, reply
+from campusbridge_agent.api.responses import reply
 from campusbridge_agent.api.thread_lock import exclusive_thread
+from campusbridge_agent.auth import AgentRuntimeContext
+from campusbridge_agent.errors import AgentErrorCode, ApiError
+from campusbridge_agent.harness.state import ApprovalDetail, TaskContextView
 from campusbridge_agent.memory.draft_sync import (
     DraftFields,
     DraftSyncError,
+    TaskDraftState,
     current_draft,
     draft_state_update,
 )
@@ -21,29 +29,29 @@ from campusbridge_agent.ui.surfaces import DRAFT_SURFACE_ID, approval_operations
 router = APIRouter(prefix="/threads", tags=["threads"])
 
 
-class CreateThread(BaseModel):
-    model_config = ConfigDict(extra="forbid", alias_generator=to_camel)
+class CreateThread(ApiInput):
     title: str | None = Field(default=None, min_length=1, max_length=120)
     draft_id: PositiveId | None = None
     task_id: PositiveId | None = None
 
 
-class DraftPatch(BaseModel):
-    model_config = ConfigDict(extra="forbid", alias_generator=to_camel)
+class DraftPatch(ApiInput):
     fields: DraftFields
     client_state_version: int = Field(ge=0, strict=True)
 
 
-def graph_config(thread_id: str) -> dict:
+def graph_config(thread_id: str) -> RunnableConfig:
     return {"configurable": {"thread_id": thread_id}}
 
 
-def open_interrupts(snapshot):
+def open_interrupts(snapshot: StateSnapshot) -> list[Interrupt]:
     return [item for task in snapshot.tasks for item in task.interrupts]
 
 
 @router.post("")
-async def create_thread(request: Request, context: Runtime, body: CreateThread | None = None):
+async def create_thread(
+    request: Request, context: Runtime, body: CreateThread | None = None
+) -> JSONResponse:
     state = request.app.state
     draft = (
         await state.drafts.load(context, body.draft_id, 1)
@@ -52,7 +60,7 @@ async def create_thread(request: Request, context: Runtime, body: CreateThread |
     )
     thread = await state.threads.create(context, body.title if body else None)
     context = replace(context, thread_id=thread.thread_id)
-    updates = {}
+    updates: dict[str, Any] = {}
     if body and body.task_id:
         updates["active_task_context"] = {"task_id": body.task_id}
     operations = []
@@ -82,12 +90,12 @@ async def list_threads(
     context: Runtime,
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
-):
+) -> JSONResponse:
     return reply(request, await request.app.state.threads.list(context, page, size))
 
 
 @router.get("/{threadId}")
-async def get_thread(request: Request, thread: OwnedThread):
+async def get_thread(request: Request, thread: OwnedThread) -> JSONResponse:
     snapshot = await request.app.state.graph.aget_state(graph_config(thread.thread_id))
     state = snapshot.values
     pending = state.get("pending_approval")
@@ -113,36 +121,31 @@ async def get_thread(request: Request, thread: OwnedThread):
             ],
             "activeDraft": active,
             "stateVersion": state.get("state_version", 0),
-            "activeTaskContext": state.get("active_task_context"),
+            "activeTaskContext": TaskContextView.model_validate(task_context).model_dump(
+                by_alias=True, exclude_unset=True
+            )
+            if (task_context := state.get("active_task_context"))
+            else None,
             "uiSurfaces": surfaces,
-            "pendingApproval": public_approval(pending),
+            "pendingApproval": ApprovalDetail.model_validate(pending) if pending else None,
         },
     )
 
 
-def public_approval(pending: dict | None):
-    if pending:
-        return {
-            key: pending[key]
-            for key in (
-                "approval_id",
-                "action_name",
-                "state_version",
-                "summary",
-                "risk_summary",
-            )
-        }
-    return None
-
-
 @router.delete("/{threadId}", dependencies=[Depends(exclusive_thread)])
-async def archive_thread(request: Request, context: Runtime):
+async def archive_thread(request: Request, context: Runtime) -> JSONResponse:
     if not await request.app.state.threads.archive(context):
-        raise ApiError(404, "RESOURCE_NOT_FOUND", "会话不存在")
+        raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
     return reply(request)
 
 
-async def save_draft_state(state, context, config, snapshot, draft):
+async def save_draft_state(
+    state: State,
+    context: AgentRuntimeContext,
+    config: RunnableConfig,
+    snapshot: StateSnapshot,
+    draft: TaskDraftState,
+) -> None:
     updates = draft_state_update(draft)
     if open_interrupts(snapshot):
         # Complete dangling tool calls before resetting the old continuation.
@@ -155,28 +158,29 @@ async def save_draft_state(state, context, config, snapshot, draft):
             updates["messages"] = [
                 ToolMessage("草稿已更新，请根据当前版本重新决策。", tool_call_id=call["id"])
                 for call in latest.tool_calls
-                if call["id"] not in answered
+                if call["id"] is not None and call["id"] not in answered
             ]
     await state.graph.aupdate_state(config, updates, as_node="__start__")
     await state.drafts.update_catalog(context, draft)
 
 
 @router.put("/{threadId}/draft", dependencies=[Depends(exclusive_thread)])
-async def update_draft(request: Request, context: Runtime, thread: OwnedThread, body: DraftPatch):
+async def update_draft(
+    request: Request, context: Runtime, thread: OwnedThread, body: DraftPatch
+) -> JSONResponse:
     state = request.app.state
     config = graph_config(thread.thread_id)
     snapshot = await state.graph.aget_state(config)
     version = snapshot.values.get("state_version", 0)
     if body.client_state_version != version:
-        raise ApiError(409, "DRAFT_VERSION_CONFLICT", "草稿已有更新，请重新加载")
+        raise ApiError(AgentErrorCode.DRAFT_VERSION_CONFLICT, "草稿已有更新，请重新加载")
     current = current_draft(snapshot.values)
     try:
         draft = await state.drafts.sync(context, current, body.fields, version)
     except DraftSyncError as exc:
         if exc.draft:
             await save_draft_state(state, context, config, snapshot, exc.draft)
-        status = 404 if exc.code == "DRAFT_NOT_FOUND" else 409
-        raise ApiError(status, exc.code, exc.message, exc.errors) from exc
+        raise
     await save_draft_state(state, context, config, snapshot, draft)
     return reply(
         request,

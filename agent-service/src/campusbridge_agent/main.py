@@ -1,17 +1,20 @@
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx2
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import JSONResponse
 from langchain_core.embeddings import Embeddings
 from psycopg import Error as PostgresError
 from psycopg_pool import PoolTimeout
 
 from campusbridge_agent.api.memories import router as memory_router
-from campusbridge_agent.api.responses import ApiError, install_responses, reply
+from campusbridge_agent.api.responses import install_responses, reply
 from campusbridge_agent.api.runs import router as runs_router
 from campusbridge_agent.api.threads import router as threads_router
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
+from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.agent import build_agent
 from campusbridge_agent.harness.briefing import OpeningBriefing
 from campusbridge_agent.memory.database import open_database
@@ -33,7 +36,7 @@ router.include_router(memory_router)
 
 
 @router.get("/health")
-async def health(request: Request):
+async def health(request: Request) -> JSONResponse:
     try:
         async with request.app.state.database.pool.connection(timeout=3) as connection:
             cursor = await connection.execute(
@@ -41,9 +44,9 @@ async def health(request: Request):
             )
             vector = await cursor.fetchone()
     except (PostgresError, PoolTimeout) as exc:
-        raise ApiError(503, "SERVICE_UNAVAILABLE", "PostgreSQL 暂不可用") from exc
+        raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "PostgreSQL 暂不可用") from exc
     if vector is None:
-        raise ApiError(503, "SERVICE_UNAVAILABLE", "PostgreSQL 缺少 vector 扩展")
+        raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "PostgreSQL 缺少 vector 扩展")
     business_service = None
     if request.app.state.settings.business_health_check:
         business_service = await request.app.state.business.healthy()
@@ -61,8 +64,8 @@ def create_app(
     business_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app: FastAPI):
-        resolved = settings or Settings()
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        resolved = settings or Settings()  # pyright: ignore[reportCallIssue]
         skills = SkillCatalog(resolved.skill_path())
         app.state.settings = resolved
         registry = models or ModelRegistry.from_settings(resolved)
@@ -85,7 +88,8 @@ def create_app(
                 app.state.tracing = tracing
                 app.state.memories = memories
                 app.state.drafts = DraftSyncService(business, app.state.threads)
-                app.state.executions = Executions(database.engine)
+                executions = Executions(database.engine)
+                app.state.executions = executions
                 app.state.runs = {}
                 tools = ToolRegistry.build(business, app.state.drafts)
                 app.state.tools = tools
@@ -96,6 +100,7 @@ def create_app(
                     tools.preflight,
                     skills,
                     [show_ui, update_ui, ask_user],
+                    executions,
                     memories=memories,
                     middleware=[OpeningBriefing(tools.briefing, briefing_operations)],
                 )

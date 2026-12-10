@@ -1,3 +1,7 @@
+from typing import Any
+
+from campusbridge_agent.auth.ephemeral import AuthorizedDeliveryHint
+from campusbridge_agent.harness.state import PendingApproval
 from campusbridge_agent.ui.catalog import patch_operation, surface_operations
 
 DRAFT_SURFACE_ID = "active_draft"
@@ -18,7 +22,7 @@ def draft_operations(draft: dict, *, new: bool = False) -> list[dict]:
     return [patch_operation(DRAFT_SURFACE_ID, "/draft", draft)]
 
 
-def approval_operations(approval: dict, interrupt_id: str) -> tuple[str, list[dict]]:
+def approval_operations(approval: PendingApproval, interrupt_id: str) -> tuple[str, list[dict]]:
     properties = {
         "interruptId": interrupt_id,
         "approvalId": approval["approval_id"],
@@ -28,7 +32,7 @@ def approval_operations(approval: dict, interrupt_id: str) -> tuple[str, list[di
         "riskNotice": approval["risk_summary"],
     }
     surface_id = f"panel_{approval['approval_id']}"
-    root = {"id": "root", "component": "ApprovalConfirmPanel"}
+    root: dict[str, Any] = {"id": "root", "component": "ApprovalConfirmPanel"}
     root.update({key: {"path": f"/approval/{key}"} for key in properties})
     return surface_id, surface_operations(surface_id, [root], {"approval": properties})
 
@@ -78,7 +82,7 @@ def briefing_operations(briefing: dict) -> list[dict]:
     )
 
 
-def delivery_operations(hint) -> tuple[str, list[dict]]:
+def delivery_operations(hint: AuthorizedDeliveryHint) -> tuple[str, list[dict]]:
     surface_id = f"delivery_{hint.fulfillment_id}"
     fields = {
         "taskId": hint.task_id,
@@ -86,6 +90,6 @@ def delivery_operations(hint) -> tuple[str, list[dict]]:
         "status": hint.status,
         "routeHint": hint.route_hint,
     }
-    root = {"id": "root", "component": "FulfillmentTracker"}
+    root: dict[str, Any] = {"id": "root", "component": "FulfillmentTracker"}
     root.update({key: {"path": f"/fulfillment/{key}"} for key in fields})
     return surface_id, surface_operations(surface_id, [root], {"fulfillment": fields})

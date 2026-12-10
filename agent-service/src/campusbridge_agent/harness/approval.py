@@ -1,38 +1,52 @@
 import hashlib
 import json
 import logging
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from time import perf_counter
+from typing import Any, cast
 from uuid import uuid4
 
-from langchain.agents.middleware import AgentMiddleware, HumanInTheLoopMiddleware
+from langchain.agents.middleware import AgentMiddleware, AgentState, HumanInTheLoopMiddleware
+from langchain.agents.middleware.human_in_the_loop import DecisionType, InterruptOnConfig
 from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.tools import BaseTool
+from langgraph.prebuilt.tool_node import ToolCallRequest
+from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
+from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApiError
-from campusbridge_agent.harness.state import PendingApproval
+from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.harness.state import (
+    ApprovalDecision,
+    CampusBridgeAgentState,
+    PendingApproval,
+)
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
-from campusbridge_agent.tools.common import clipped, model_output
+from campusbridge_agent.tools.common import Preflight, clipped, model_output
 
 logger = logging.getLogger(__name__)
-ALLOWED_DECISIONS = ["approve", "reject"]
+type ToolHandler = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]]
 
 
-def param_digest(arguments: dict, locked: dict) -> str:
+def param_digest(arguments: dict[str, Any], locked: dict[str, Any]) -> str:
     canonical = json.dumps(
         [arguments, locked], ensure_ascii=False, sort_keys=True, separators=(",", ":")
     )
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def matches_pending(request) -> bool:
+def matches_pending(request: ToolCallRequest) -> bool:
     approval = request.state.get("pending_approval")
     return bool(approval and request.tool_call["id"] == approval["tool_call_id"])
 
 
-def error_message(call_id: str, code: str, message: str, errors=None):
+def error_message(
+    call_id: str, code: str, message: str, errors: list[Any] | None = None
+) -> ToolMessage:
     return ToolMessage(
         json.dumps(
             clipped({"code": code, "message": message, "errors": errors or []}), ensure_ascii=False
@@ -42,12 +56,14 @@ def error_message(call_id: str, code: str, message: str, errors=None):
     )
 
 
-class PrepareApproval(AgentMiddleware):
-    def __init__(self, tools, preflight):
+class PrepareApproval(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
+    def __init__(self, tools: Sequence[BaseTool], preflight: dict[str, Preflight]) -> None:
         self.writes = {tool.name: tool for tool in tools if tool.name in preflight}
         self.preflight = preflight
 
-    async def aafter_model(self, state, runtime):
+    async def aafter_model(
+        self, state: CampusBridgeAgentState, runtime: Runtime[AgentRuntimeContext]
+    ) -> dict[str, Any] | None:
         message = state["messages"][-1]
         if not isinstance(message, AIMessage):
             return None
@@ -56,27 +72,33 @@ class PrepareApproval(AgentMiddleware):
             return {"pending_approval": None} if state.get("pending_approval") else None
         proposed = high_impact[0]
         call_id = proposed["id"]
+        context = runtime.context
+        assert call_id is not None and context is not None
         blocked = [
-            error_message(call["id"], "REVIEW_ONE_ACTION", "请先处理本轮第一项审批操作")
+            error_message(
+                call["id"], AgentErrorCode.REVIEW_ONE_ACTION, "请先处理本轮第一项审批操作"
+            )
             for call in message.tool_calls
-            if call["id"] != call_id
+            if call["id"] is not None and call["id"] != call_id
         ]
         try:
-            validated = self.writes[proposed["name"]].tool_call_schema.model_validate(
-                proposed["args"]
-            )
+            schema = self.writes[proposed["name"]].tool_call_schema
+            assert isinstance(schema, type) and issubclass(schema, BaseModel)
+            validated = schema.model_validate(proposed["args"])
             action = await self.preflight[proposed["name"]](
-                runtime.context, state, validated.model_dump(mode="json", exclude_unset=True)
+                context, dict(state), validated.model_dump(mode="json", exclude_unset=True)
             )
         except ValidationError:
             blocked.append(
-                error_message(call_id, "VALIDATION_FAILED", "待审批操作的参数不符合约束")
+                error_message(
+                    call_id, AgentErrorCode.VALIDATION_FAILED, "待审批操作的参数不符合约束"
+                )
             )
             return {"messages": blocked, "pending_approval": None}
         except BusinessApiError as exc:
             if exc.http_status == 401:
                 raise
-            blocked.append(error_message(call_id, exc.error_code, exc.message, exc.field_errors))
+            blocked.append(error_message(call_id, exc.code, exc.message, exc.errors))
             return {"messages": blocked, "pending_approval": None}
         approval = PendingApproval(
             approval_id=f"appr_{uuid4().hex}",
@@ -90,27 +112,27 @@ class PrepareApproval(AgentMiddleware):
             risk_summary=action.risk_summary,
             created_at=datetime.now(UTC).isoformat(),
         )
-        logger.info(
-            "Approval requested trace_id=%s action=%s", runtime.context.trace_id, proposed["name"]
-        )
+        logger.info("Approval requested trace_id=%s action=%s", context.trace_id, proposed["name"])
         return {"messages": blocked, "pending_approval": approval}
 
 
-class ApproveOrReject(HumanInTheLoopMiddleware):
-    def __init__(self, names):
+class ApproveOrReject(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
+    def __init__(self, names: Iterable[str]) -> None:
+        review: InterruptOnConfig = {
+            "allowed_decisions": cast(
+                list[DecisionType], [decision.value for decision in ApprovalDecision]
+            ),
+            "when": matches_pending,
+            "description": "此操作须经用户确认。",
+        }
         super().__init__(
-            interrupt_on={
-                name: {
-                    "allowed_decisions": ALLOWED_DECISIONS.copy(),
-                    "when": matches_pending,
-                    "description": "此操作须经用户确认。",
-                }
-                for name in names
-            },
+            interrupt_on={name: review for name in names},
             interrupt_mode="batched",
         )
 
-    async def aafter_model(self, state, runtime):
+    async def aafter_model(
+        self, state: AgentState[Any], runtime: Runtime[AgentRuntimeContext]
+    ) -> dict[str, Any] | None:
         update = await super().aafter_model(state, runtime)
         if update and any(
             isinstance(message, ToolMessage) for message in update.get("messages", [])
@@ -119,29 +141,38 @@ class ApproveOrReject(HumanInTheLoopMiddleware):
         return update
 
 
-class GuardBusinessTools(AgentMiddleware):
-    def __init__(self, approved_names, executions: Executions, business_names):
-        self.approved_names = approved_names
+class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
+    def __init__(
+        self, approved_names: Iterable[str], executions: Executions, business_names: Iterable[str]
+    ) -> None:
+        self.approved_names = set(approved_names)
         self.business_names = set(business_names)
         self.executions = executions
 
-    async def awrap_tool_call(self, request, handler):
+    async def awrap_tool_call(
+        self, request: ToolCallRequest, handler: ToolHandler
+    ) -> ToolMessage | Command:
+        context = request.runtime.context
+        assert isinstance(context, AgentRuntimeContext)
         started = perf_counter()
         try:
             return await self._run_tool(request, handler)
         finally:
             logger.info(
                 "Tool completed trace_id=%s name=%s duration_ms=%.1f",
-                request.runtime.context.trace_id,
+                context.trace_id,
                 request.tool_call["name"],
                 (perf_counter() - started) * 1000,
             )
 
-    async def _run_tool(self, request, handler):
+    async def _run_tool(
+        self, request: ToolCallRequest, handler: ToolHandler
+    ) -> ToolMessage | Command:
         call = request.tool_call
         call_id = call["id"]
         context = request.runtime.context
-        approval = request.state.get("pending_approval")
+        assert call_id is not None and isinstance(context, AgentRuntimeContext)
+        approval: PendingApproval | None = request.state.get("pending_approval")
         if call["name"] not in self.approved_names:
             try:
                 output = await handler(request)
@@ -159,27 +190,33 @@ class GuardBusinessTools(AgentMiddleware):
             except BusinessApiError as exc:
                 if exc.http_status == 401:
                     raise
-                return error_message(call_id, exc.error_code, exc.message, exc.field_errors)
+                return error_message(call_id, exc.code, exc.message, exc.errors)
             except (ValueError, ValidationError):
-                return error_message(call_id, "VALIDATION_FAILED", "工具参数不符合约束")
+                return error_message(
+                    call_id, AgentErrorCode.VALIDATION_FAILED, "工具参数不符合约束"
+                )
 
         if (
-            not matches_pending(request)
+            not approval
+            or not matches_pending(request)
             or context.approved_id != approval["approval_id"]
             or request.state.get("state_version", 0) != approval["state_version"]
             or param_digest(call["args"], approval["locked_params"]) != approval["param_digest"]
         ):
-            return error_message(call_id, "APPROVAL_STALE", "审批状态或参数已变更")
+            return error_message(call_id, AgentErrorCode.APPROVAL_STALE, "审批状态或参数已变更")
         for attempt in range(context.auth_retry_count):
             decision = self._auth_interrupt(approval, attempt + 1)
-            if decision["decisions"][0]["type"] == "reject":
-                return self._clear(error_message(call_id, "REJECTED", "用户拒绝了该操作"))
+            if decision["decisions"][0]["type"] == ApprovalDecision.REJECT:
+                return self._clear(
+                    error_message(call_id, AgentErrorCode.REJECTED, "用户拒绝了该操作")
+                )
 
         claimed = await self.executions.claim(context, approval)
         if not claimed:
             stored = await self.executions.get(context, approval["approval_id"])
             if (
-                stored["status"] == ExecutionStatus.SUCCEEDED
+                stored
+                and stored["status"] == ExecutionStatus.SUCCEEDED
                 and stored["param_digest"] == approval["param_digest"]
             ):
                 return self._clear(
@@ -190,7 +227,9 @@ class GuardBusinessTools(AgentMiddleware):
                 )
             return self._clear(
                 error_message(
-                    call_id, "WRITE_ALREADY_ATTEMPTED", "本次审批已处理，请读取最新业务状态"
+                    call_id,
+                    AgentErrorCode.WRITE_ALREADY_ATTEMPTED,
+                    "本次审批已处理，请读取最新业务状态",
                 )
             )
 
@@ -205,25 +244,29 @@ class GuardBusinessTools(AgentMiddleware):
                 ) from None
             if exc.http_status < 500:
                 await self.executions.finish(
-                    context, approval, ExecutionStatus.FAILED, {"code": exc.error_code}
+                    context, approval, ExecutionStatus.FAILED, {"code": exc.code}
                 )
-            return self._clear(
-                error_message(call_id, exc.error_code, exc.message, exc.field_errors)
-            )
-        message = output.update["messages"][0] if isinstance(output, Command) else output
+            return self._clear(error_message(call_id, exc.code, exc.message, exc.errors))
+        if isinstance(output, Command):
+            assert isinstance(output.update, dict)
+            message = output.update["messages"][0]
+        else:
+            message = output
+        assert isinstance(message.content, str)
         data = json.loads(message.content)
         if not isinstance(data, dict):
             data = {"result": data}
         await self.executions.finish(context, approval, ExecutionStatus.SUCCEEDED, data)
         if isinstance(output, Command):
+            assert isinstance(output.update, dict)
             output.update["pending_approval"] = None
             return output
         return self._clear(output)
 
-    def _clear(self, message):
+    def _clear(self, message: ToolMessage) -> Command:
         return Command(update={"messages": [message], "pending_approval": None})
 
-    def _auth_interrupt(self, approval, retry_count):
+    def _auth_interrupt(self, approval: PendingApproval, retry_count: int) -> dict[str, Any]:
         return interrupt(
             {
                 "type": "authentication_required",

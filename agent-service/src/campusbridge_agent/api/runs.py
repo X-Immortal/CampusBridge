@@ -2,13 +2,13 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import AsyncIterator
 from contextlib import suppress
 from dataclasses import replace
-from typing import Annotated, Literal
+from typing import Annotated, Any
 from uuid import uuid4
 
 from ag_ui.core import (
-    EventType,
     ResumeEntry,
     RunAgentInput,
     RunErrorEvent,
@@ -18,20 +18,25 @@ from ag_ui.core import (
 )
 from ag_ui.encoder import EventEncoder
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from langchain_core.messages import AIMessage
+from langgraph.types import StateSnapshot
 from langsmith import tracing_context
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
-from pydantic.alias_generators import to_camel
+from pydantic import Field, JsonValue, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.datastructures import State
 
+from campusbridge_agent.api.contracts import ApiInput
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime
-from campusbridge_agent.api.responses import ApiError, reply
+from campusbridge_agent.api.responses import reply
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.api.threads import graph_config, open_interrupts
+from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.ephemeral import delivery_hints
 from campusbridge_agent.auth.privacy import strip_credentials
+from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.approval import param_digest
+from campusbridge_agent.harness.state import ApprovalDecision, PendingApproval
 from campusbridge_agent.memory.schema import ExecutionStatus
 from campusbridge_agent.ui.adapter import CampusUiAgent
 
@@ -40,20 +45,17 @@ logger = logging.getLogger(__name__)
 RUN_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
 
-class Decision(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    type: Literal["approve", "reject"]
+class Decision(ApiInput):
+    type: ApprovalDecision
 
 
-class ApprovalReply(BaseModel):
-    model_config = ConfigDict(extra="forbid", alias_generator=to_camel)
+class ApprovalReply(ApiInput):
     approval_id: str = Field(min_length=1, max_length=64)
     state_version: int = Field(ge=0, strict=True)
     decisions: Annotated[list[Decision], Field(min_length=1, max_length=1)]
 
 
-class UserAction(BaseModel):
-    model_config = ConfigDict(extra="forbid", alias_generator=to_camel)
+class UserAction(ApiInput):
     name: str = Field(min_length=1, max_length=80)
     surface_id: str = Field(min_length=1, max_length=80)
     source_component_id: str = Field(min_length=1, max_length=80)
@@ -61,7 +63,7 @@ class UserAction(BaseModel):
 
 
 def stale() -> ApiError:
-    return ApiError(409, "APPROVAL_STALE", "审批对应的会话状态已变更，请重新发起审批")
+    return ApiError(AgentErrorCode.APPROVAL_STALE, "审批对应的会话状态已变更，请重新发起审批")
 
 
 def read_user_message(body: RunAgentInput, token: str) -> UserMessage | None:
@@ -69,22 +71,24 @@ def read_user_message(body: RunAgentInput, token: str) -> UserMessage | None:
     if last is None:
         return None
     if not isinstance(last.content, str) or not last.content.strip() or len(last.content) > 8_000:
-        raise ApiError(400, "VALIDATION_FAILED", "消息须为 1 至 8000 字的文本")
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "消息须为 1 至 8000 字的文本")
     return UserMessage(id=f"user_{uuid4().hex}", content=strip_credentials(last.content, token))
 
 
-async def prepare_resume(state, body, context, snapshot):
-    if len(body.resume) != 1:
-        raise ApiError(400, "VALIDATION_FAILED", "每次恢复只接受一条中断回复")
-    entry = body.resume[0]
-    pending = snapshot.values.get("pending_approval")
+async def prepare_resume(
+    state: State, resume: list[ResumeEntry], context: AgentRuntimeContext, snapshot: StateSnapshot
+) -> tuple[list[ResumeEntry], AgentRuntimeContext, Any]:
+    if len(resume) != 1:
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次恢复只接受一条中断回复")
+    entry = resume[0]
+    pending: PendingApproval | None = snapshot.values.get("pending_approval")
     interrupts = open_interrupts(snapshot)
     raw = next((item for item in interrupts if item.id == entry.interrupt_id), None)
     if raw and raw.value.get("type") == "ask_user" and pending is None:
         payload = None if entry.status == "cancelled" else entry.payload
         encoded = json.dumps(payload, ensure_ascii=False)
         if len(encoded) > 8_000:
-            raise ApiError(400, "VALIDATION_FAILED", "表单回复过长")
+            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "表单回复过长")
         return (
             [
                 entry.model_copy(
@@ -100,7 +104,9 @@ async def prepare_resume(state, body, context, snapshot):
     try:
         answer = ApprovalReply.model_validate(entry.payload)
     except ValidationError as exc:
-        raise ApiError(400, "VALIDATION_FAILED", "审批仅接受 approve 或 reject 及原版本号") from exc
+        raise ApiError(
+            AgentErrorCode.VALIDATION_FAILED, "审批仅接受 approve 或 reject 及原版本号"
+        ) from exc
     version = snapshot.values.get("state_version", 0)
     if not pending or pending["approval_id"] != answer.approval_id or raw is None:
         saved = await state.executions.get(context, answer.approval_id)
@@ -109,7 +115,7 @@ async def prepare_resume(state, body, context, snapshot):
             and saved["status"] == ExecutionStatus.SUCCEEDED
             and saved["result_summary"]["stateVersion"] == answer.state_version
             and entry.status == "resolved"
-            and answer.decisions[0].type == "approve"
+            and answer.decisions[0].type == ApprovalDecision.APPROVE
         ):
             return [], context, saved["result_summary"]["result"]
         raise stale()
@@ -134,7 +140,7 @@ async def prepare_resume(state, body, context, snapshot):
         or param_digest(call["args"], pending["locked_params"]) != pending["param_digest"]
     ):
         raise stale()
-    decision = "reject" if entry.status == "cancelled" else answer.decisions[0].type
+    decision = ApprovalDecision.REJECT if entry.status == "cancelled" else answer.decisions[0].type
     retry_count = (
         raw.value.get("retryCount", 0) if raw.value.get("type") == "authentication_required" else 0
     )
@@ -156,26 +162,28 @@ async def prepare_resume(state, body, context, snapshot):
     )
 
 
-async def prepare_input(state, body, context, snapshot):
+async def prepare_input(
+    state: State, body: RunAgentInput, context: AgentRuntimeContext, snapshot: StateSnapshot
+) -> tuple[RunAgentInput, AgentRuntimeContext, Any]:
     latest = read_user_message(body, context.bearer_token) if not body.resume else None
     props = body.forwarded_props or {}
     if not isinstance(props, dict):
-        raise ApiError(400, "VALIDATION_FAILED", "forwardedProps 必须是对象")
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "forwardedProps 必须是对象")
     if not body.resume and latest is None and "userAction" in props:
         try:
             action = UserAction.model_validate(props["userAction"])
         except ValidationError as exc:
-            raise ApiError(400, "VALIDATION_FAILED", "无效的 A2UI 动作") from exc
+            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "无效的 A2UI 动作") from exc
         content = json.dumps(action.model_dump(by_alias=True), ensure_ascii=False)
         if len(content) > 8_000:
-            raise ApiError(400, "VALIDATION_FAILED", "A2UI 动作数据过长")
+            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "A2UI 动作数据过长")
         latest = UserMessage(
             id=f"user_{uuid4().hex}",
             content="界面操作数据\n" + strip_credentials(content, context.bearer_token),
         )
     replay = None
     if body.resume:
-        resume, context, replay = await prepare_resume(state, body, context, snapshot)
+        resume, context, replay = await prepare_resume(state, body.resume, context, snapshot)
     else:
         resume = None
         pending = open_interrupts(snapshot)
@@ -187,7 +195,7 @@ async def prepare_input(state, body, context, snapshot):
 
     return (
         RunAgentInput(
-            thread_id=context.thread_id,
+            thread_id=body.thread_id,
             run_id=body.run_id,
             messages=[latest] if latest else [],
             protocol_version="1.0",
@@ -198,9 +206,15 @@ async def prepare_input(state, body, context, snapshot):
     )
 
 
-async def produce_events(request: Request, input, context, snapshot, replay):
+async def produce_events(
+    request: Request,
+    input: RunAgentInput,
+    context: AgentRuntimeContext,
+    snapshot: StateSnapshot,
+    replay: Any,
+) -> AsyncIterator[str]:
     state = request.app.state
-    encoder = EventEncoder(request.headers.get("Accept"))
+    encoder = EventEncoder(request.headers.get("Accept", ""))
     if replay is not None:
         yield encoder.encode(RunStartedEvent(thread_id=input.thread_id, run_id=input.run_id))
         yield encoder.encode(
@@ -217,11 +231,10 @@ async def produce_events(request: Request, input, context, snapshot, replay):
 
     callbacks = state.tracing.callbacks(context.trace_id, context.thread_id, context.user_id)
     agent = CampusUiAgent(state.graph, context, config={"callbacks": callbacks})
-    queue: asyncio.Queue = asyncio.Queue(maxsize=16)
-    finished = object()
+    queue: asyncio.Queue[str | None] = asyncio.Queue(maxsize=16)
     key = (context.user_id, input.thread_id, input.run_id)
 
-    async def stream():
+    async def stream() -> None:
         ephemeral = delivery_hints.set([])
         try:
             with tracing_context(enabled=False):
@@ -229,11 +242,13 @@ async def produce_events(request: Request, input, context, snapshot, replay):
                     await queue.put(encoder.encode(event))
                     if (
                         input.messages
-                        and event.type == EventType.RUN_FINISHED
+                        and isinstance(event, RunFinishedEvent)
                         and event.outcome
                         and event.outcome.type == "success"
                     ):
-                        state.memories.schedule(context, input.messages[-1].content)
+                        content = input.messages[-1].content
+                        if isinstance(content, str):
+                            state.memories.schedule(context, content)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -245,15 +260,15 @@ async def produce_events(request: Request, input, context, snapshot, replay):
             await queue.put(
                 encoder.encode(
                     RunErrorEvent(
-                        code="AGENT_RUN_FAILED",
+                        code=AgentErrorCode.AGENT_RUN_FAILED,
                         message="会话执行失败，请重试",
                     )
                 )
             )
         else:
-            if input.messages:
+            if input.messages and isinstance(content := input.messages[-1].content, str):
                 try:
-                    await state.threads.touch(context, input.messages[-1].content[:160])
+                    await state.threads.touch(context, content[:160])
                 except SQLAlchemyError as exc:
                     logger.warning(
                         "Thread index update failed trace_id=%s error_type=%s",
@@ -262,8 +277,8 @@ async def produce_events(request: Request, input, context, snapshot, replay):
                     )
         finally:
             delivery_hints.reset(ephemeral)
-            if not asyncio.current_task().cancelling():
-                await queue.put(finished)
+            if (running := asyncio.current_task()) is not None and not running.cancelling():
+                await queue.put(None)
 
     task = asyncio.create_task(stream())
     state.runs[key] = task
@@ -277,11 +292,13 @@ async def produce_events(request: Request, input, context, snapshot, replay):
                 if next_event not in done:
                     if task.cancelled():
                         yield encoder.encode(
-                            RunErrorEvent(code="RUN_CANCELLED", message="已取消本次会话执行")
+                            RunErrorEvent(
+                                code=AgentErrorCode.RUN_CANCELLED, message="已取消本次会话执行"
+                            )
                         )
                     break
                 event = next_event.result()
-                if event is finished:
+                if event is None:
                     break
                 yield event
             finally:
@@ -298,12 +315,14 @@ async def produce_events(request: Request, input, context, snapshot, replay):
 
 
 @router.post("/{threadId}/runs/stream", dependencies=[Depends(exclusive_thread)])
-async def run_stream(request: Request, context: Runtime, thread: OwnedThread, body: RunAgentInput):
+async def run_stream(
+    request: Request, context: Runtime, thread: OwnedThread, body: RunAgentInput
+) -> StreamingResponse:
     if body.thread_id != thread.thread_id or not RUN_ID.fullmatch(body.run_id):
-        raise ApiError(400, "VALIDATION_FAILED", "会话路径或运行标识无效")
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "会话路径或运行标识无效")
     state = request.app.state
     if state.models.main_agent is None:
-        raise ApiError(503, "SERVICE_UNAVAILABLE", "主模型尚未配置")
+        raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "主模型尚未配置")
     context = replace(context, run_id=body.run_id)
     snapshot = await state.graph.aget_state(graph_config(thread.thread_id))
     input, context, replay = await prepare_input(state, body, context, snapshot)
@@ -315,9 +334,11 @@ async def run_stream(request: Request, context: Runtime, thread: OwnedThread, bo
 
 
 @router.post("/{threadId}/runs/{runId}/cancel")
-async def cancel_run(request: Request, context: Runtime, thread: OwnedThread, runId: str):
+async def cancel_run(
+    request: Request, context: Runtime, thread: OwnedThread, runId: str
+) -> JSONResponse:
     task = request.app.state.runs.get((context.user_id, thread.thread_id, runId))
     if not task or task.done():
-        raise ApiError(404, "RESOURCE_NOT_FOUND", "运行中的会话不存在")
+        raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "运行中的会话不存在")
     task.cancel()
     return reply(request, {"runId": runId, "cancelled": True})

@@ -95,10 +95,35 @@ async def test_unverified_user_has_local_preview_and_no_business_draft_call(agen
 
 async def test_form_edit_invalidates_previous_approval_without_business_write(agent):
     client, model, stub = agent
-    thread = await create_thread(client)
+    thread = await create_thread(client, taskId=69)
     await fill_draft(client, model, thread)
     model.enqueue(tool_call("publish_task", {}, "publish"))
     _, events = await run(client, thread, "发布草稿")
+    snapshot = next(event["snapshot"] for event in events if event["type"] == "STATE_SNAPSHOT")
+    assert set(snapshot) == {
+        "activeDraft",
+        "activeTaskContext",
+        "stateVersion",
+        "pendingApproval",
+        "briefingDone",
+    }
+    assert snapshot["activeTaskContext"] == {"taskId": 69}
+    pending = next(
+        patch["value"]
+        for event in events
+        if event["type"] == "STATE_DELTA"
+        for patch in event["delta"]
+        if patch["path"] == "/pendingApproval" and patch["value"]
+    )
+    assert set(pending) == {"approvalId", "actionName", "stateVersion", "riskSummary"}
+    assert pending["actionName"] == "publish_task"
+    response = await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
+    assert response.json()["data"]["activeTaskContext"] == {"taskId": 69}
+    assert {
+        key: value
+        for key, value in response.json()["data"]["pendingApproval"].items()
+        if key != "summary"
+    } == pending
     resume = approval(events)
     assert any(
         "ApprovalConfirmPanel" in str(event)

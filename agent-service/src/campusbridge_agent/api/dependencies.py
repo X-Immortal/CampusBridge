@@ -3,8 +3,8 @@ from typing import Annotated
 import jwt
 from fastapi import Depends, Request
 
-from campusbridge_agent.api.responses import ApiError
 from campusbridge_agent.auth import AgentRuntimeContext, authenticate
+from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.memory.threads import ThreadView
 
 
@@ -17,7 +17,7 @@ def runtime_context(request: Request) -> AgentRuntimeContext:
             request.path_params.get("threadId"),
         )
     except jwt.InvalidTokenError as exc:
-        raise ApiError(401, "AUTHENTICATION_REQUIRED", "请登录或刷新访问令牌") from exc
+        raise ApiError(AgentErrorCode.AUTHENTICATION_REQUIRED, "请登录或刷新访问令牌") from exc
 
 
 Runtime = Annotated[AgentRuntimeContext, Depends(runtime_context)]
@@ -26,7 +26,7 @@ Runtime = Annotated[AgentRuntimeContext, Depends(runtime_context)]
 async def owned_thread(request: Request, context: Runtime) -> ThreadView:
     thread = await request.app.state.threads.get(context)
     if thread is None:
-        raise ApiError(404, "RESOURCE_NOT_FOUND", "会话不存在")
+        raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
     return thread
 
 

@@ -8,10 +8,11 @@ from langchain_openai import OpenAIEmbeddings
 from campusbridge_agent.config import ChatModelSettings, Settings
 
 
-def chat_model(config: ChatModelSettings | None, timeout: int, temperature: float):
+def chat_model(
+    config: ChatModelSettings | None, timeout: int, temperature: float
+) -> BaseChatModel | None:
     if config is None:
         return None
-    options = {"base_url": str(config.base_url)} if config.base_url else {}
     return init_chat_model(
         config.name,
         model_provider=config.provider,
@@ -19,7 +20,7 @@ def chat_model(config: ChatModelSettings | None, timeout: int, temperature: floa
         timeout=timeout,
         temperature=temperature,
         max_retries=0,
-        **options,
+        base_url=str(config.base_url) if config.base_url else None,
     )
 
 

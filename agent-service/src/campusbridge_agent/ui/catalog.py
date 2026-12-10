@@ -1,7 +1,8 @@
 import json
 import re
+from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from ag_ui.core import ActivitySnapshotEvent
 from ag_ui_langgraph import A2UI_OPERATIONS_KEY
@@ -15,7 +16,14 @@ from pydantic import (
     model_validator,
 )
 
-CATALOG_ID = "https://campusbridge.local/a2ui/v0_9/campus_catalog.json"
+from campusbridge_agent.api.contracts import ApiInput
+
+
+class CatalogId(StrEnum):
+    CAMPUS = "https://campusbridge.local/a2ui/v0_9/campus_catalog.json"
+
+
+CATALOG_ID = CatalogId.CAMPUS
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
 POINTER = re.compile(r"^(?:/(?:[^~]|~[01])*)?$")
 PROPERTY_TYPES = {
@@ -65,13 +73,13 @@ def check_action(action: JsonValue) -> None:
 
 class Component(BaseModel):
     model_config = ConfigDict(extra="allow")
-    __pydantic_extra__: dict[str, JsonValue] = Field(init=False)
+    __pydantic_extra__: dict[str, JsonValue] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride]
 
     id: Identifier
     component: str
 
     @model_validator(mode="after")
-    def check_catalog(self):
+    def check_catalog(self) -> Self:
         schema = CATALOG["components"].get(self.component)
         if schema is None:
             raise ValueError("Component is outside the CampusBridge catalog")
@@ -102,8 +110,8 @@ class Component(BaseModel):
         return self
 
 
-class WireModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class WireModel(ApiInput):
+    pass
 
 
 class SurfaceRef(WireModel):
@@ -111,14 +119,14 @@ class SurfaceRef(WireModel):
 
 
 class Surface(SurfaceRef):
-    catalogId: Literal[CATALOG_ID] = CATALOG_ID
+    catalogId: CatalogId = CATALOG_ID
 
 
 class ComponentUpdate(SurfaceRef):
     components: Annotated[list[Component], Field(min_length=1, max_length=50)]
 
     @model_validator(mode="after")
-    def check_ids(self):
+    def check_ids(self) -> Self:
         keys = {item.id for item in self.components}
         if len(keys) != len(self.components):
             raise ValueError("Duplicate A2UI component id")
@@ -130,7 +138,7 @@ class DataUpdate(SurfaceRef):
     value: JsonValue
 
     @model_validator(mode="after")
-    def check_path(self):
+    def check_path(self) -> Self:
         if not POINTER.fullmatch(self.path):
             raise ValueError("Expected an A2UI JSON Pointer")
         return self
@@ -161,7 +169,9 @@ Operations = TypeAdapter(list[Create | Components | Data | Delete])
 
 def surface_operations(surface_id: str, components: list[dict], data_model: dict) -> list[dict]:
     """Validate a complete surface and the references in its adjacency list."""
-    update = ComponentUpdate(surfaceId=surface_id, components=components)
+    update = ComponentUpdate(
+        surfaceId=surface_id, components=[Component.model_validate(item) for item in components]
+    )
     adjacency = {}
     for component in update.components:
         props = component.model_extra or {}
@@ -176,7 +186,7 @@ def surface_operations(surface_id: str, components: list[dict], data_model: dict
     visiting: set[str] = set()
     visited: set[str] = set()
 
-    def visit(node):
+    def visit(node: str) -> None:
         if node in visiting:
             raise ValueError("A2UI component tree contains a cycle")
         if node in visited:

@@ -28,12 +28,12 @@ async def test_error_translation_and_request_headers():
         with pytest.raises(BusinessApiError) as captured:
             await business.call(get_task_draft.asyncio_detailed, context, draft_id=42)
         error = captured.value
-        assert (error.http_status, error.error_code, error.message) == (
+        assert (error.http_status, error.code, error.message) == (
             409,
             "TASK_STATE_CONFLICT",
             "任务状态已变化",
         )
-        assert error.field_errors == [{"field": "status", "message": "状态冲突"}]
+        assert error.errors == [{"field": "status", "message": "状态冲突"}]
     finally:
         await business.close()
 
@@ -70,6 +70,37 @@ async def test_an_empty_verification_is_valid_optional_data():
     )
     try:
         context = AgentRuntimeContext(1, "session", "USER", False, "test-only-token", "trace-one")
-        assert await business.call(get_my_verification.asyncio_detailed, context) is None
+        assert (
+            await business.call(get_my_verification.asyncio_detailed, context, optional=True)
+            is None
+        )
+    finally:
+        await business.close()
+
+
+async def test_success_returns_generated_dto_with_optional_null_fields():
+    from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
+    from campusbridge_agent.clients.generated.models.task_draft_view_category import (
+        TaskDraftViewCategory,
+    )
+    from campusbridge_agent.clients.generated.types import UNSET
+
+    business = BusinessApi(
+        "http://business",
+        transport=httpx2.MockTransport(
+            lambda request: httpx2.Response(
+                200,
+                json={"code": "SUCCESS", "data": {"id": 42, "title": None, "category": "ERRAND"}},
+            ),
+        ),
+    )
+    try:
+        draft = await business.call(get_task_draft.asyncio_detailed, None, draft_id=42)
+        assert isinstance(draft, TaskDraftView)
+        assert (
+            draft.id == 42
+            and draft.category is TaskDraftViewCategory.ERRAND
+            and draft.title is UNSET
+        )
     finally:
         await business.close()

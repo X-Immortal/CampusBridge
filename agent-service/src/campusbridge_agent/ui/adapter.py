@@ -1,9 +1,25 @@
 import logging
+from collections.abc import AsyncIterator
+from typing import Any
 
-from ag_ui.core import EventType, RunErrorEvent, StateDeltaEvent, StateSnapshotEvent
+from ag_ui.core import (
+    BaseEvent,
+    EventType,
+    RunAgentInput,
+    RunErrorEvent,
+    RunFinishedEvent,
+    StateDeltaEvent,
+    StateSnapshotEvent,
+)
 from ag_ui_langgraph import LangGraphAgent
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import StateSnapshot
 
+from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.ephemeral import delivery_hints
+from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.harness.state import ApprovalDecision, ApprovalView, TaskContextView
 from campusbridge_agent.ui.catalog import Delete, SurfaceRef, activity
 from campusbridge_agent.ui.surfaces import (
     DRAFT_SURFACE_ID,
@@ -15,17 +31,15 @@ from campusbridge_agent.ui.surfaces import (
 # The adapter's exception trace can contain provider request details.
 logging.getLogger("ag_ui_langgraph.agent").disabled = True
 
-PUBLIC_STATE = (
-    "active_draft",
-    "state_version",
-    "active_task_context",
-    "pending_approval",
-    "briefing_done",
-)
-
 
 class CampusUiAgent(LangGraphAgent):
-    def __init__(self, graph, context, *, config=None):
+    def __init__(
+        self,
+        graph: CompiledStateGraph[Any, Any, Any, Any],
+        context: AgentRuntimeContext,
+        *,
+        config: RunnableConfig | None = None,
+    ) -> None:
         super().__init__(
             name="CampusBridge",
             graph=graph,
@@ -37,15 +51,17 @@ class CampusUiAgent(LangGraphAgent):
         )
         self.context = context
 
-    def get_stream_kwargs(self, *args, **kwargs):
+    def get_stream_kwargs(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         options = super().get_stream_kwargs(*args, **kwargs)
         options["context"] = self.context
         return options
 
-    async def events(self, input, snapshot):
+    async def events(
+        self, input: RunAgentInput, snapshot: StateSnapshot
+    ) -> AsyncIterator[BaseEvent]:
         previous = public_state(snapshot.values)
         prior_surfaces = snapshot.values.get("ui_surfaces", {})
-        config = {"configurable": {"thread_id": input.thread_id}}
+        config: RunnableConfig = {"configurable": {"thread_id": input.thread_id}}
 
         async for event in self.run(input):
             if hints := delivery_hints.get():
@@ -57,10 +73,12 @@ class CampusUiAgent(LangGraphAgent):
                 yield event
                 yield StateSnapshotEvent(snapshot=previous)
                 continue
-            if event.type == EventType.RUN_ERROR:
-                auth_error = "AUTHENTICATION_REQUIRED" in event.message
+            if isinstance(event, RunErrorEvent):
+                auth_error = AgentErrorCode.AUTHENTICATION_REQUIRED in event.message
                 yield RunErrorEvent(
-                    code="AUTHENTICATION_REQUIRED" if auth_error else "AGENT_RUN_FAILED",
+                    code=AgentErrorCode.AUTHENTICATION_REQUIRED
+                    if auth_error
+                    else AgentErrorCode.AGENT_RUN_FAILED,
                     message="请刷新访问令牌" if auth_error else "会话执行失败，请重试",
                     usage=event.usage,
                 )
@@ -78,11 +96,11 @@ class CampusUiAgent(LangGraphAgent):
                     if previous[key] != value
                 ]
                 if changes:
-                    yield StateDeltaEvent(delta=changes)
-                if previous["active_draft"] != public["active_draft"]:
-                    draft = public["active_draft"]
+                    yield StateDeltaEvent.model_validate({"delta": changes})
+                if previous["activeDraft"] != public["activeDraft"]:
+                    draft = public["activeDraft"]
                     operations = (
-                        draft_operations(draft, new=not previous["active_draft"])
+                        draft_operations(draft, new=not previous["activeDraft"])
                         if draft
                         else [
                             Delete(
@@ -91,10 +109,10 @@ class CampusUiAgent(LangGraphAgent):
                         ]
                     )
                     yield activity(DRAFT_SURFACE_ID, operations)
-                old_approval = previous["pending_approval"]
-                next_approval = public["pending_approval"]
+                old_approval = previous["pendingApproval"]
+                next_approval = public["pendingApproval"]
                 if old_approval and old_approval != next_approval:
-                    panel = f"panel_{old_approval['approval_id']}"
+                    panel = f"panel_{old_approval['approvalId']}"
                     yield activity(
                         panel, [Delete(deleteSurface=SurfaceRef(surfaceId=panel)).model_dump()]
                     )
@@ -106,7 +124,7 @@ class CampusUiAgent(LangGraphAgent):
                         offset = len(before) if operations[: len(before)] == before else 0
                         yield activity(surface_id, operations[offset:])
                 prior_surfaces = surfaces
-                if event.type != EventType.RUN_FINISHED:
+                if not isinstance(event, RunFinishedEvent):
                     continue
                 outcome = event.outcome
                 if outcome and outcome.type == "interrupt":
@@ -131,7 +149,7 @@ class CampusUiAgent(LangGraphAgent):
                             item.metadata = {
                                 "approvalId": pending["approval_id"],
                                 "stateVersion": pending["state_version"],
-                                "allowedDecisions": ["approve", "reject"],
+                                "allowedDecisions": list(ApprovalDecision),
                             }
                             item.response_schema = {
                                 "type": "object",
@@ -146,7 +164,7 @@ class CampusUiAgent(LangGraphAgent):
                                         "items": {
                                             "type": "object",
                                             "properties": {
-                                                "type": {"enum": ["approve", "reject"]},
+                                                "type": {"enum": list(ApprovalDecision)},
                                             },
                                             "required": ["type"],
                                         },
@@ -171,12 +189,19 @@ class CampusUiAgent(LangGraphAgent):
             yield event
 
 
-def public_state(values: dict) -> dict:
-    state = {key: values.get(key) for key in PUBLIC_STATE}
-    state["state_version"] = state["state_version"] or 0
-    if pending := state["pending_approval"]:
-        state["pending_approval"] = {
-            key: pending[key]
-            for key in ("approval_id", "action_name", "state_version", "risk_summary")
-        }
-    return state
+def public_state(values: dict[str, Any]) -> dict[str, Any]:
+    pending = values.get("pending_approval")
+    active = values.get("active_task_context")
+    return {
+        "activeDraft": values.get("active_draft"),
+        "stateVersion": values.get("state_version", 0),
+        "activeTaskContext": TaskContextView.model_validate(active).model_dump(
+            by_alias=True, exclude_unset=True
+        )
+        if active
+        else None,
+        "pendingApproval": ApprovalView.model_validate(pending).model_dump(by_alias=True)
+        if pending
+        else None,
+        "briefingDone": values.get("briefing_done"),
+    }

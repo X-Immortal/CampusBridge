@@ -16,7 +16,7 @@ from scripted import (
 )
 from support import HashEmbeddings, auth_headers
 
-from campusbridge_agent.memory.long_term import user_namespace
+from campusbridge_agent.memory.long_term import MemoryStagingStore, user_namespace
 
 
 async def test_conversational_clarification_then_form_and_publish(settings):
@@ -100,9 +100,12 @@ async def test_stale_balance_memory_cannot_replace_live_balance(settings):
                 "source": "USER_DECLARED",
             },
         }
-        await app.state.database.store.aput(
-            namespace, str(uuid4()), value, index=["content.content"]
-        )
+        store = app.state.database.store
+        staged = MemoryStagingStore(store, namespace)
+        key = str(uuid4())
+        staged.changes[key] = value
+        await app.state.memories.commit_extraction(namespace, staged)
+        assert await store.aget(namespace, key) is None
         thread = await create_thread(client)
         _, events = await run(client, thread, query)
         assert events[-1]["outcome"]["type"] == "success"
@@ -201,7 +204,15 @@ async def test_completion_release_and_late_withdrawal_warning(settings):
         provider = auth_headers(202)
         thread = await create_thread(client, provider)
         _, events = await run(client, thread, "我要退出接单", headers=provider)
-        assert "扣 6 信用分" in str(events)
+        approval_delta = next(
+            patch["value"]
+            for event in events
+            if event["type"] == "STATE_DELTA"
+            for patch in event["delta"]
+            if patch["path"] == "/pendingApproval" and patch["value"]
+        )
+        assert approval_delta["actionName"] == "withdraw_from_fulfillment"
+        assert "扣 6 信用分" in approval_delta["riskSummary"]
         _, final = await run(client, thread, resume=approval(events), headers=provider)
         assert final[-1]["outcome"]["type"] == "success"
         stub.routes[("GET", "/fulfillments/40")]["fulfillment"]["status"] = "PENDING_CONFIRMATION"

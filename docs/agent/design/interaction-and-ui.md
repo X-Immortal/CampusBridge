@@ -22,7 +22,7 @@ Agent Service 统一使用 `/api/agent/v1` 前缀，全部业务接口均须携�
 | --- | --- | --- | --- |
 | `/api/agent/v1/threads` | `POST` | 确定性 REST | 创建新会话，写入 `agent_threads`；可选携带入口上下文 `draftId` 或 `taskId`（带 `draftId` 时立即回填 `active_draft`） |
 | `/api/agent/v1/threads` | `GET` | 确定性 REST | 分页查询本人会话目录（`page`、`size`，按 `updated_at` 倒序） |
-| `/api/agent/v1/threads/{threadId}` | `GET` | 确定性 REST | 读取会话全量快照（近期消息、最新 `active_draft` 与 `stateVersion`、活跃 A2UI Surface 快照、当前 `pendingApproval`），支撑冷启动与断线恢复 |
+| `/api/agent/v1/threads/{threadId}` | `GET` | 确定性 REST | 读取会话全量快照（近期消息、最新 `activeDraft` 与 `stateVersion`、活跃 A2UI Surface 快照、当前 `pendingApproval`），支撑冷启动与断线恢复 |
 | `/api/agent/v1/threads/{threadId}` | `DELETE` | 确定性 REST | 归档或删除本人会话记录 |
 | `/api/agent/v1/threads/{threadId}/draft` | `PUT` | **确定性直调（0 次 LLM 调用）** | 承接 `TaskDraftEditor` 表单直接修改保存：校验 `clientStateVersion`，调用 `DraftSyncService` 实时双向同步 1.0 `task_drafts` 并更新 Checkpointer State（`stateVersion + 1`、作废旧审批），返回最新 `TaskDraftState` 与对应 A2UI v0.9 `updateDataModel` 补丁 |
 | `/api/agent/v1/threads/{threadId}/runs/stream` | `POST` | **AG-UI 1.0 SSE 流** | 主流式交互端点（`text/event-stream`、`Cache-Control: no-store`、`X-Accel-Buffering: no`），承载自然语言消息、需模型决策的 A2UI `userAction` 以及 `RunAgentInput.resume` 中断恢复 |
@@ -86,9 +86,11 @@ Agent Service 统一使用 `/api/agent/v1` 前缀，全部业务接口均须携�
 | **执行起止与错误** | `RUN_STARTED`、`RUN_FINISHED`、`RUN_ERROR` | 正常完成时 `RUN_FINISHED.outcome = "success"`；遇到 `HumanInTheLoopMiddleware` 或 `ask_user` 暂停时，`RUN_FINISHED.outcome = "interrupt"` 且 `result` 包含标准 `AGUIInterrupt` 列表（`id`、`reason`、`message`、`toolCallId`、`responseSchema`、`metadata`） |
 | **真实流式文本** | `TEXT_MESSAGE_START` → `TEXT_MESSAGE_CONTENT` → `TEXT_MESSAGE_END` | 实时透传主模型增量 Token，严禁预写文本模拟流式 |
 | **工具执行可见性** | `TOOL_CALL_START` → `TOOL_CALL_ARGS` → `TOOL_CALL_END` → `TOOL_CALL_RESULT` | 展示正在执行的业务工具与脱敏结果，绝不透出 Bearer Token |
-| **共享状态同步** | `STATE_SNAPSHOT`、`STATE_DELTA` | 同步 `active_draft`、`state_version`、`active_task_context`、`pending_approval` 摘要（RFC 6902 JSON Patch） |
+| **共享状态同步** | `STATE_SNAPSHOT`、`STATE_DELTA` | 同步 `activeDraft`、`stateVersion`、`activeTaskContext`、`pendingApproval` 摘要（RFC 6902 JSON Patch） |
 | **A2UI v0.9 界面创建/组件更新/删除** | `ACTIVITY_SNAPSHOT`（`activityType: "a2ui-surface"`） | `content` 固定使用 `ag_ui_langgraph.A2UI_OPERATIONS_KEY`（`"a2ui_operations"`）承载 A2UI v0.9 操作数组：`createSurface`、`updateComponents`（扁平邻接表）、`updateDataModel`、`deleteSurface` |
 | **A2UI v0.9 局部数据刷新** | `ACTIVITY_DELTA` 或 `ACTIVITY_SNAPSHOT`（含单条 `updateDataModel`） | 仅更新指定 `surfaceId` 下某个 JSON `path` 的数据模型，保持客户端表单输入焦点不整页重绘 |
+
+会话详情与 AG-UI 状态使用 camelCase。`activeTaskContext` 包含 `taskId` 及已有的 `fulfillmentId`、`roleInTask`。`pendingApproval` 公开 `approvalId`、`actionName`、`stateVersion` 和 `riskSummary`，会话详情另含 `summary`。
 
 **标准 A2UI v0.9 载荷示例（`ACTIVITY_SNAPSHOT`）**：
 

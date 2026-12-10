@@ -1,12 +1,17 @@
 import json
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Protocol
 
+from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from pydantic import StringConstraints
 
+from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
+from campusbridge_agent.clients.business_api import or_else
+from campusbridge_agent.clients.generated.types import Unset
 
 Text300 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
@@ -27,8 +32,18 @@ PRIVATE_KEYS = {
 }
 
 
-def project(value: dict | None, *keys: str) -> dict:
-    return {key: value[key] for key in keys if value and key in value}
+class WireModel(Protocol):
+    def to_dict(self) -> dict[str, Any]: ...
+
+
+class PageView[T](WireModel, Protocol):
+    @property
+    def items(self) -> list[T] | Unset: ...
+
+
+def project(value: WireModel | Unset | None, *keys: str) -> dict[str, Any]:
+    data = value.to_dict() if value is not None and not isinstance(value, Unset) else {}
+    return {key: data[key] for key in keys if key in data}
 
 
 def clipped(value: Any) -> Any:
@@ -49,10 +64,10 @@ def model_output(value: Any) -> str:
     """Keep structured business results within a conservative byte budget for the model."""
     value = clipped(value)
 
-    def encode(data):
+    def encode(data: Any) -> str:
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
-    def shorten(data, limit):
+    def shorten(data: Any, limit: int) -> Any:
         if isinstance(data, str):
             return data if len(data) <= limit else data[:limit] + "…"
         if isinstance(data, list):
@@ -83,7 +98,8 @@ def model_output(value: Any) -> str:
     return compact if len(compact.encode()) <= 2000 else encode({"outputTruncated": True})
 
 
-def tool_result(runtime, data, **updates) -> Command:
+def tool_result(runtime: ToolRuntime[AgentRuntimeContext], data: Any, **updates: Any) -> Command:
+    assert runtime.tool_call_id is not None
     return Command(
         update={
             **updates,
@@ -100,15 +116,22 @@ def tool_result(runtime, data, **updates) -> Command:
 @dataclass(frozen=True)
 class PreparedWrite:
     action_title: str
-    locked_params: dict
-    summary: dict
+    locked_params: dict[str, Any]
+    summary: dict[str, Any]
     risk_summary: str
 
 
-def paged(data: dict, project_item, *, size: int = 10) -> dict:
+type Preflight = Callable[
+    [AgentRuntimeContext, dict[str, Any], dict[str, Any]], Awaitable[PreparedWrite]
+]
+
+
+def paged[T](
+    data: PageView[T], project_item: Callable[[T], dict[str, Any]], *, size: int = 10
+) -> dict[str, Any]:
     return clipped(
         {
             **project(data, "total", "page", "size", "hasMore"),
-            "items": [project_item(item) for item in data.get("items", [])[:size]],
+            "items": [project_item(item) for item in or_else(data.items, [])[:size]],
         }
     )

@@ -1,18 +1,16 @@
 from datetime import datetime
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict
-from pydantic.alias_generators import to_camel
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.sql import ColumnElement
 
+from campusbridge_agent.api.contracts import ApiModel
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.memory.schema import ThreadStatus, threads
 
 
-class ThreadView(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
-
+class ThreadView(ApiModel):
     thread_id: str
     title: str | None
     active_draft_id: int | None
@@ -23,10 +21,10 @@ class ThreadView(BaseModel):
 
 
 class Threads:
-    def __init__(self, engine: AsyncEngine):
+    def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
 
-    def _owned(self, context: AgentRuntimeContext):
+    def _owned(self, context: AgentRuntimeContext) -> tuple[ColumnElement[bool], ...]:
         return (
             threads.c.user_id == context.user_id,
             threads.c.status == ThreadStatus.ACTIVE,

@@ -1,19 +1,15 @@
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from langchain_core.tools import BaseTool
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.memory.draft_sync import DraftSyncService
-from campusbridge_agent.tools.common import PreparedWrite
+from campusbridge_agent.tools.common import Preflight
 from campusbridge_agent.tools.community import community_tools
 from campusbridge_agent.tools.fulfillment import fulfillment_tools
 from campusbridge_agent.tools.matching import matching_tools
 from campusbridge_agent.tools.overview import Briefing, overview_tools
 from campusbridge_agent.tools.tasks import task_tools
-
-Preflight = Callable[[AgentRuntimeContext, dict, dict], Awaitable[PreparedWrite]]
 
 
 @dataclass(frozen=True)

@@ -117,7 +117,7 @@ sequenceDiagram
 
 ### 4.2 严禁写入长期记忆的禁区
 
-记忆提取指令与后置规则过滤器双重拦截以下三类数据，绝不写入 Store：
+记忆提取指令约束候选内容。入库前逐条检查 LangMem 候选，画像 PATCH 逐字段检查用户文本，拒绝以下三类数据。
 
 1. **1.0 实时业务事实**：积分可用/冻结余额、当日签到态、信用分与信用档位、校园实名认证状态、具体任务/申请/履约/争议状态、未读通知数。
 2. **敏感隐私与受限业务数据**：登录邮箱 `email`、真实姓名、学号、实名证明图片、任务 `routeHint`（取件码/宿舍门牌等交付提示）、履约凭证与争议举证内容、私聊原文及他人信息。
@@ -128,9 +128,9 @@ sequenceDiagram
 - **异步提取与冲突合并**：每轮对话流结束后，通过后台异步任务调用 `langmem` 的 `MemoryStoreManager`（使用 `memory_extraction` 轻量模型槽位），评估本轮是否出现值得长期保留的用户偏好、经历或约束；与同用户已有记忆比对后执行插入/更新/删除，避免把普通闲聊写入长期记忆。发生冲突时，较新的 `USER_DECLARED` 记忆无条件覆盖旧记忆或 `AGENT_INFERRED` 记忆。提取失败仅记告警日志，不影响主对话返回。
 - **首阶段检索与召回策略**：
   1. 结构化画像通过精确键读取（`await store.aget(("users", str(user_id), "profile"), "default")`）；
-  2. 开放式记忆以本轮用户表达为查询，在当前 `user_id` 命名空间内执行 `await store.asearch(("users", str(user_id), "memories"), query=query, limit=5)`，采用 `pgvector` **精确近邻相似度检索**（相似度阈值默认 `0.65`），首阶段不建 HNSW/IVFFlat 索引，不引入中文全文检索分词与 Reranking；
+  2. 开放式记忆以脱敏后的本轮用户表达为查询，在当前 `user_id` 命名空间内执行 `await store.asearch(("users", str(user_id), "memories"), query=query, limit=5)`，采用 `pgvector` **精确近邻相似度检索**（相似度阈值默认 `0.65`），首阶段不建 HNSW/IVFFlat 索引，不引入中文全文检索分词与 Reranking；
   3. 召回结果标注来源（声明 / 推测）后注入当轮动态上下文块，若与用户本轮原话冲突则以本轮原话为准，且推测类偏好不得替代高影响写操作的显式确认。
 - **用户自助管理接口**（鉴权严格绑定 `AgentRuntimeContext.user_id`，响应遵循统一外层信封）：
-  - `GET /api/agent/v1/memories`：返回本人结构化画像与开放式长期记忆列表；
+  - `GET /api/agent/v1/memories`：返回本人结构化画像与开放式长期记忆列表。画像使用 `preferredCampuses`、`updatedAt` 等 camelCase 字段，记忆条目使用 `memoryId`、`createdAt` 和 `updatedAt`。
   - `PATCH /api/agent/v1/memories/profile`：直接修正或清空结构化画像字段；
   - `DELETE /api/agent/v1/memories/{memoryId}`：删除指定单条长期记忆（不存在或非本人返回 `404 RESOURCE_NOT_FOUND`）。

@@ -3,14 +3,17 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
-from typing import Any
+from typing import Any, Literal, Protocol, overload
 
 import httpx2
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.generated.api.discovery import list_content
 from campusbridge_agent.clients.generated.client import Client
-from campusbridge_agent.clients.generated.types import Response
+from campusbridge_agent.clients.generated.models.error_response import ErrorResponse
+from campusbridge_agent.clients.generated.types import Unset
+from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.errors import BusinessApiError as BusinessApiError
 
 logger = logging.getLogger(__name__)
 ERROR_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,79}")
@@ -19,22 +22,40 @@ _request_context: ContextVar[AgentRuntimeContext | None] = ContextVar(
 )
 
 
-class BusinessApiError(Exception):
-    def __init__(
-        self,
-        http_status: int,
-        error_code: str,
-        message: str,
-        field_errors: list | None = None,
-    ):
-        super().__init__(error_code)
-        self.http_status = http_status
-        self.error_code = error_code
-        self.message = message
-        self.field_errors = field_errors or []
+class DataEnvelope[T](Protocol):
+    @property
+    def code(self) -> str | Unset: ...
+
+    @property
+    def data(self) -> T | Unset: ...
 
 
-def _envelope(content: bytes) -> dict:
+class OperationResponse[T](Protocol):
+    @property
+    def status_code(self) -> int: ...
+
+    @property
+    def parsed(self) -> DataEnvelope[T] | ErrorResponse | None: ...
+
+
+type Operation[T] = Callable[..., Awaitable[OperationResponse[T]]]
+
+
+def invalid_response() -> BusinessApiError:
+    return BusinessApiError(AgentErrorCode.BUSINESS_API_INVALID_RESPONSE, "校园服务响应格式异常")
+
+
+def required[T](value: T | Unset) -> T:
+    if isinstance(value, Unset):
+        raise invalid_response()
+    return value
+
+
+def or_else[T](value: T | Unset, default: T) -> T:
+    return default if isinstance(value, Unset) else value
+
+
+def _envelope(content: bytes) -> dict[str, Any]:
     try:
         value = json.loads(content)
     except (ValueError, UnicodeError):
@@ -55,29 +76,33 @@ async def _check_response(response: httpx2.Response) -> None:
         return
     error = _envelope(await response.aread())
     defaults = {
-        400: "VALIDATION_FAILED",
-        401: "AUTHENTICATION_REQUIRED",
-        403: "ACCESS_DENIED",
-        404: "RESOURCE_NOT_FOUND",
-        409: "BUSINESS_CONFLICT",
+        400: AgentErrorCode.VALIDATION_FAILED,
+        401: AgentErrorCode.AUTHENTICATION_REQUIRED,
+        403: AgentErrorCode.ACCESS_DENIED,
+        404: AgentErrorCode.RESOURCE_NOT_FOUND,
+        409: AgentErrorCode.BUSINESS_CONFLICT,
     }
+    default = defaults.get(response.status_code, AgentErrorCode.BUSINESS_API_ERROR)
     code = error.get("code")
     if not isinstance(code, str) or not ERROR_CODE.fullmatch(code):
-        code = defaults.get(response.status_code, "BUSINESS_API_ERROR")
+        code = None
     context = _request_context.get()
     logger.info(
         "Business API refused request trace_id=%s status=%s code=%s",
         context.trace_id if context else None,
         response.status_code,
-        code,
+        code or default,
     )
     raise BusinessApiError(
-        response.status_code
-        if response.status_code in {400, 401, 403, 404, 409, 422, 429}
-        else 502,
-        code,
+        default,
         error.get("message") or "校园服务无法完成请求",
         error.get("errors"),
+        http_status=(
+            response.status_code
+            if response.status_code in {400, 401, 403, 404, 409, 422, 429}
+            else 502
+        ),
+        external_code=code,
     )
 
 
@@ -102,7 +127,7 @@ class _GeneratedResponse(httpx2.Response):
 
 
 class _GeneratedHttpClient(httpx2.AsyncClient):
-    async def request(self, *args, **kwargs):
+    async def request(self, *args: Any, **kwargs: Any) -> httpx2.Response:
         response = await super().request(*args, **kwargs)
         return _GeneratedResponse(
             response.status_code,
@@ -128,40 +153,55 @@ class BusinessApi:
     async def close(self) -> None:
         await self.http.aclose()
 
-    async def call(
+    @overload
+    async def call[T](
         self,
-        operation: Callable[..., Awaitable[Response]],
+        operation: Operation[T],
         context: AgentRuntimeContext | None,
+        *,
+        optional: Literal[False] = False,
         **kwargs: Any,
-    ) -> Any:
+    ) -> T: ...
+
+    @overload
+    async def call[T](
+        self,
+        operation: Operation[T],
+        context: AgentRuntimeContext | None,
+        *,
+        optional: Literal[True],
+        **kwargs: Any,
+    ) -> T | None: ...
+
+    async def call[T](
+        self,
+        operation: Operation[T],
+        context: AgentRuntimeContext | None,
+        *,
+        optional: bool = False,
+        **kwargs: Any,
+    ) -> T | None:
         marker = _request_context.set(context)
         try:
             response = await operation(client=self.client, **kwargs)
-            if response.status_code == 204:
+            if optional and response.status_code == 204:
                 return None
-            envelope = _envelope(response.content)
-            if envelope.get("code") != "SUCCESS":
-                raise BusinessApiError(502, "BUSINESS_API_INVALID_RESPONSE", "校园服务响应格式异常")
-            return envelope.get("data")
+            envelope = response.parsed
+            if (
+                envelope is None
+                or isinstance(envelope, ErrorResponse)
+                or envelope.code != "SUCCESS"
+            ):
+                raise invalid_response()
+            if optional and isinstance(envelope.data, Unset):
+                return None
+            return required(envelope.data)
         except httpx2.RequestError as exc:
-            raise BusinessApiError(503, "SERVICE_UNAVAILABLE", "校园服务暂不可用") from exc
-        except (KeyError, TypeError, ValueError) as exc:
-            raise BusinessApiError(
-                502, "BUSINESS_API_INVALID_RESPONSE", "校园服务响应格式异常"
-            ) from exc
+            raise BusinessApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "校园服务暂不可用") from exc
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise invalid_response() from exc
         finally:
             _request_context.reset(marker)
-
-    async def multipart(
-        self,
-        operation: Callable[..., Awaitable[Response]],
-        context: AgentRuntimeContext,
-        *,
-        body: Any,
-        **kwargs: Any,
-    ) -> Any:
-        """Send a generated multipart body with caller-validated attachments."""
-        return await self.call(operation, context, body=body, **kwargs)
 
     async def healthy(self) -> bool:
         try:

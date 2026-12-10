@@ -1,18 +1,23 @@
+from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import RowMapping, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.sql import ColumnElement
 
 from campusbridge_agent.auth import AgentRuntimeContext
+from campusbridge_agent.harness.state import PendingApproval
 from campusbridge_agent.memory.schema import ExecutionStatus, write_executions
 
 
 class Executions:
-    def __init__(self, engine: AsyncEngine):
+    def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
 
-    def _identity(self, context: AgentRuntimeContext, approval_id: str):
+    def _identity(
+        self, context: AgentRuntimeContext, approval_id: str
+    ) -> tuple[ColumnElement[bool], ...]:
         table = write_executions.c
         return (
             table.user_id == context.user_id,
@@ -20,7 +25,7 @@ class Executions:
             table.approval_id == approval_id,
         )
 
-    async def get(self, context: AgentRuntimeContext, approval_id: str):
+    async def get(self, context: AgentRuntimeContext, approval_id: str) -> RowMapping | None:
         async with self.engine.connect() as connection:
             return (
                 (
@@ -32,7 +37,7 @@ class Executions:
                 .one_or_none()
             )
 
-    async def claim(self, context: AgentRuntimeContext, approval: dict) -> bool:
+    async def claim(self, context: AgentRuntimeContext, approval: PendingApproval) -> bool:
         statement = (
             insert(write_executions)
             .values(
@@ -55,9 +60,9 @@ class Executions:
     async def finish(
         self,
         context: AgentRuntimeContext,
-        approval: dict,
+        approval: PendingApproval,
         status: ExecutionStatus,
-        result: dict,
+        result: dict[str, Any],
     ) -> None:
         statement = (
             update(write_executions)

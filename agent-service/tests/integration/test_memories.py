@@ -1,3 +1,4 @@
+import asyncio
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage
@@ -5,6 +6,7 @@ from scripted import PREFIX, ScriptedModel, http_client, tool_call
 from support import HashEmbeddings, auth_headers
 
 from campusbridge_agent.auth import AgentRuntimeContext
+from campusbridge_agent.main import create_app
 from campusbridge_agent.memory.long_term import (
     MemoryService,
     MemoryStagingStore,
@@ -24,8 +26,20 @@ def entry(content, source="USER_DECLARED"):
     }
 
 
-async def test_langmem_extraction_filters_before_write_and_keeps_declared_preference(app):
-    store = app.state.database.store
+class CampusPreferenceEmbeddings(HashEmbeddings):
+    def embed_query(self, text):
+        if "东校区" in text:
+            return [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        return super().embed_query(text)
+
+
+async def test_langmem_extraction_filters_before_write_and_keeps_declared_preference(settings):
+    app = create_app(settings, embeddings=CampusPreferenceEmbeddings())
+    async with app.router.lifespan_context(app):
+        await check_extraction_and_recall(app.state.database.store)
+
+
+async def check_extraction_and_recall(store):
     model = ScriptedModel()
     model.enqueue(
         AIMessage(
@@ -47,15 +61,18 @@ async def test_langmem_extraction_filters_before_write_and_keeps_declared_prefer
         )
     )
     memories = MemoryService(store, model, vector_search=True)
-    await memories.extract(801, "我通常偏好在东校区取件")
+    context = AgentRuntimeContext(801, "test", "USER", True, "test-token", "trace")
+    memories.schedule(context, "今天帮我找东校区任务，我通常偏好在东校区取件")
+    await asyncio.gather(*memories._tasks)
+    assert any("今天帮我找东校区任务" in str(message.content) for message in model.calls[0])
     namespace = user_namespace(801, "memories")
     items = await store.asearch(namespace, limit=10)
     assert len(items) == 1, items
     assert items[0].value["content"]["content"] == "偏好在东校区取件"
     assert items[0].value["content"]["confidence"] == 1.0
-    context = AgentRuntimeContext(801, "test", "USER", True, "test-token", "trace")
-    recalled = await memories.recall(context, "偏好在东校区取件")
-    assert recalled["memories"] == [{"content": "偏好在东校区取件", "source": "USER_DECLARED"}]
+    for query in ("今天帮我找东校区任务", "明天去哪接东校区的任务"):
+        recalled = await memories.recall(context, query)
+        assert recalled["memories"] == [{"content": "偏好在东校区取件", "source": "USER_DECLARED"}]
     staged = MemoryStagingStore(store, namespace)
     staged.seen[items[0].key] = items[0].updated_at
     staged.changes[items[0].key] = entry("偏好西校区", "AGENT_INFERRED")
@@ -76,12 +93,31 @@ async def test_memory_management_routes_are_bound_to_current_user(app):
         url = f"{PREFIX}/memories"
         alice, bob = auth_headers(901), auth_headers(902)
         updated = await client.patch(
-            f"{url}/profile", json={"preferredCampuses": ["东校区"]}, headers=alice
+            f"{url}/profile",
+            json={
+                "preferredCampuses": ["东校区"],
+                "privacyPreferences": {"avoidPreciseDormInPublicText": True},
+            },
+            headers=alice,
         )
         assert updated.status_code == 200, updated.text
-        assert updated.json()["data"]["preferred_campuses"] == ["东校区"]
+        profile = updated.json()["data"]
+        assert set(profile) == {"preferredCampuses", "updatedAt", "privacyPreferences"}
+        assert profile["preferredCampuses"] == ["东校区"]
+        assert profile["privacyPreferences"] == {"avoidPreciseDormInPublicText": True}
         listed = await client.get(url, headers=alice)
-        assert listed.json()["data"]["items"][0]["memoryId"] == key
+        assert listed.json()["data"]["profile"] == profile
+        (item,) = listed.json()["data"]["items"]
+        assert item["memoryId"] == key
+        assert set(item) == {
+            "memoryId",
+            "category",
+            "content",
+            "source",
+            "confidence",
+            "createdAt",
+            "updatedAt",
+        }
         stranger = await client.get(url, headers=bob)
         assert stranger.json()["data"]["items"] == []
         assert stranger.json()["data"]["profile"] == {}
@@ -95,7 +131,7 @@ async def test_memory_management_routes_are_bound_to_current_user(app):
         cleared = await client.patch(
             f"{url}/profile", json={"preferredCampuses": None}, headers=alice
         )
-        assert "preferred_campuses" not in cleared.json()["data"]
+        assert "preferredCampuses" not in cleared.json()["data"]
 
 
 def test_hash_embeddings_have_configured_dimensions():

@@ -4,6 +4,7 @@ import hmac
 import logging
 import re
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langfuse import Langfuse
 from langfuse.langchain import CallbackHandler
 from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPatch
@@ -43,7 +44,7 @@ def mask_spans(*, params: MaskOtelSpansParams) -> MaskOtelSpansResult:
     )
 
 
-def mask_payload(*, data):
+def mask_payload(*, data: object, **kwargs: object) -> str | None:
     return None if data is None else "[redacted]"
 
 
@@ -112,7 +113,9 @@ class Tracing:
                 mask_otel_spans=mask_spans,
             )
 
-    def callbacks(self, trace_id: str, thread_id: str | None, user_id: int):
+    def callbacks(
+        self, trace_id: str, thread_id: str | None, user_id: int
+    ) -> list[BaseCallbackHandler]:
         if self.client is None:
             return []
         trace_id = strip_credentials(trace_id)
@@ -135,6 +138,6 @@ class Tracing:
             )
         ]
 
-    async def close(self):
+    async def close(self) -> None:
         if self.client is not None:
             await asyncio.to_thread(self.client.shutdown)

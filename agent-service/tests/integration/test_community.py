@@ -6,6 +6,7 @@ from scripted import (
     create_thread,
     http_client,
     run,
+    success,
     tool_call,
 )
 
@@ -25,7 +26,9 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
     stub.routes[("GET", "/posts/73")] = {"post": post, "pinnedReply": root}
     stub.routes[("GET", "/posts/73/replies")] = {"items": [root], "total": 1}
     stub.routes[("GET", "/posts/73/replies/11/children")] = {"items": [child], "total": 1}
-    stub.routes[("POST", "/posts/73/replies")] = {"id": 13, "rootReplyId": 11, "parentReplyId": 12}
+    stub.routes[("POST", "/posts/73/replies")] = success(
+        {"id": 13, "postId": 73, "rootReplyId": 11, "parentReplyId": 12}, status=201
+    )
     model = ScriptedModel()
     model.enqueue(
         tool_call("search_community_posts", {"mode": "detail", "post_id": 73}, "detail"),
@@ -54,6 +57,10 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
         assert not [call for call in stub.calls if call[0] == "POST"]
         _, final = await run(client, thread, resume=approval(events))
         assert final[-1]["outcome"]["type"] == "success"
+        assert any(
+            event["type"] == "TOOL_CALL_RESULT" and "rootReplyId" in event["content"]
+            for event in final
+        )
         writes = [call[:3] for call in stub.calls if call[0] == "POST"]
         assert writes == [
             ("POST", "/posts/73/replies", {"content": "多谢提醒", "parentReplyId": 12})

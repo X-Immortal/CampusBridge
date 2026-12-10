@@ -1,6 +1,8 @@
 import json
 import logging
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from langchain.agents import create_agent
@@ -9,18 +11,30 @@ from langchain.agents.middleware import (
     ClearToolUsesEdit,
     ContextEditingMiddleware,
     ModelFallbackMiddleware,
+    ModelRequest,
+    ModelResponse,
     ModelRetryMiddleware,
     SummarizationMiddleware,
 )
+from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import HumanMessage, RemoveMessage, trim_messages
+from langchain_core.messages import BaseMessage, HumanMessage, RemoveMessage, trim_messages
+from langchain_core.outputs import ChatResult
+from langchain_core.tools import BaseTool
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.runtime import Runtime
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.harness.approval import ApproveOrReject, GuardBusinessTools, PrepareApproval
 from campusbridge_agent.harness.state import CampusBridgeAgentState
+from campusbridge_agent.memory.database import Database
 from campusbridge_agent.memory.executions import Executions
+from campusbridge_agent.memory.long_term import MemoryService
+from campusbridge_agent.models.registry import ModelRegistry
+from campusbridge_agent.skills.catalog import SkillCatalog
+from campusbridge_agent.tools.common import Preflight
 
 logger = logging.getLogger(__name__)
 SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手。帮助用户起草、发布、发现与协作履约。
@@ -32,12 +46,19 @@ SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手。帮助用户起草�
 在需要业务细则时读取相关技能。"""
 
 
-class DynamicContextInjectionMiddleware(AgentMiddleware):
-    def __init__(self, memories=None):
+class DynamicContextInjectionMiddleware(
+    AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]
+):
+    def __init__(self, memories: MemoryService | None = None) -> None:
         self.memories = memories
 
-    async def awrap_model_call(self, request, handler):
-        context: AgentRuntimeContext = request.runtime.context
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[AgentRuntimeContext],
+        handler: Callable[[ModelRequest[AgentRuntimeContext]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any]:
+        context = request.runtime.context
+        assert context is not None
         dynamic = {
             "time": datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(),
             "verified": context.verified,
@@ -64,7 +85,7 @@ class DynamicContextInjectionMiddleware(AgentMiddleware):
 
 
 class ResilientSummarization(SummarizationMiddleware):
-    async def abefore_model(self, state, runtime):
+    async def abefore_model(self, state: Any, runtime: Runtime[Any]) -> dict[str, Any] | None:
         try:
             return await super().abefore_model(state, runtime)
         except Exception as exc:
@@ -81,48 +102,60 @@ class ResilientSummarization(SummarizationMiddleware):
 
 class UnavailableChatModel(BaseChatModel):
     @property
-    def _llm_type(self):
+    def _llm_type(self) -> str:
         return "unconfigured"
 
-    def bind_tools(self, tools, **kwargs):
+    def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> BaseChatModel:
         return self
 
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
         raise RuntimeError("Main agent model is not configured")
 
 
 def build_agent(
-    database, models, business_tools, preflight, skills, ui_tools, *, memories=None, middleware=()
-):
+    database: Database,
+    models: ModelRegistry,
+    business_tools: Sequence[BaseTool],
+    preflight: dict[str, Preflight],
+    skills: SkillCatalog,
+    ui_tools: Sequence[BaseTool],
+    executions: Executions,
+    *,
+    memories: MemoryService | None = None,
+    middleware: Sequence[AgentMiddleware[Any, Any, Any]] = (),
+) -> CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]:
     tools = [*business_tools, skills.tool(), *ui_tools]
-    stack = [
+    summarization = (
+        ResilientSummarization(
+            model=models.summarization,
+            trigger=("tokens", 12000),
+            keep=("messages", 12),
+        )
+        if models.summarization
+        else None
+    )
+    fallback = (
+        ModelFallbackMiddleware(models.main_agent_fallback) if models.main_agent_fallback else None
+    )
+    stack: list[AgentMiddleware[Any, Any, Any]] = [
         *middleware,
+        *([summarization] if summarization else []),
         DynamicContextInjectionMiddleware(memories),
         ContextEditingMiddleware(
             edits=[ClearToolUsesEdit(trigger=9000, exclude_tools=tuple(preflight))]
         ),
         ModelRetryMiddleware(max_retries=2),
+        *([fallback] if fallback else []),
+        GuardBusinessTools(preflight, executions, [tool.name for tool in business_tools]),
+        ApproveOrReject(preflight),
+        PrepareApproval(tools, preflight),
     ]
-    if models.summarization:
-        stack.insert(
-            1,
-            ResilientSummarization(
-                model=models.summarization,
-                trigger=("tokens", 12000),
-                keep=("messages", 12),
-            ),
-        )
-    if models.main_agent_fallback:
-        stack.append(ModelFallbackMiddleware(models.main_agent_fallback))
-    stack.extend(
-        [
-            GuardBusinessTools(
-                preflight, Executions(database.engine), [tool.name for tool in business_tools]
-            ),
-            ApproveOrReject(preflight),
-            PrepareApproval(tools, preflight),
-        ]
-    )
     return create_agent(
         model=models.main_agent or UnavailableChatModel(),
         tools=tools,

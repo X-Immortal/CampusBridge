@@ -66,8 +66,8 @@ def tool_call(name, args, call_id="scripted-tool"):
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
 
 
-def success(data):
-    return httpx2.Response(200, json={"code": "SUCCESS", "message": "OK", "data": data})
+def success(data, *, status=200):
+    return httpx2.Response(status, json={"code": "SUCCESS", "message": "OK", "data": data})
 
 
 def task_fields():
@@ -113,7 +113,8 @@ class BusinessStub:
         kwargs = json.loads(request.content) if request.content else {}
         self.calls.append((method, path, kwargs, request.headers["Authorization"]))
         if (method, path) in self.routes:
-            return success(self.routes[(method, path)])
+            result = self.routes[(method, path)]
+            return result if isinstance(result, httpx2.Response) else success(result)
         if path == "/notifications/unread-count":
             return success({"unreadCount": 0})
         if path in {"/notifications", "/users/me/tasks", "/users/me/fulfillments"}:
@@ -121,7 +122,7 @@ class BusinessStub:
         if path == "/task-applications/mine":
             return success([])
         if path == "/task-drafts" and method == "POST":
-            return success(self.save(100 + len(self.drafts), kwargs))
+            return success(self.save(100 + len(self.drafts), kwargs), status=201)
         if path == "/task-drafts" and method == "GET":
             return success(list(self.drafts.values()))
         if path.startswith("/task-drafts/"):
