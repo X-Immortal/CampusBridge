@@ -134,6 +134,7 @@ async function remove() {
                   :src="image.fileUrl"
                   :alt="image.fileName || '帖子图片'"
                   :fit="data.images.length === 1 ? 'contain' : 'cover'"
+                  direct
                   class="post-gallery__img"
                   :class="{ 'post-gallery__img--single': data.images.length === 1 }"
                 />

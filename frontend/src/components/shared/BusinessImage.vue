@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { getBusinessImage } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
 
@@ -8,14 +8,22 @@ const props = withDefaults(defineProps<{
   alt?: string
   preview?: boolean
   fit?: 'cover' | 'contain' | 'scale-down'
+  /** 公开可读的图片交给浏览器直接加载，可缓存、可懒加载；失败时再退回带凭据的取法。 */
+  direct?: boolean
+  lazy?: boolean
 }>(), {
-  alt: '业务图片', preview: true, fit: 'cover'
+  alt: '业务图片', preview: true, fit: 'cover', direct: false, lazy: true
 })
 const session = useSessionStore()
 const objectUrl = ref('')
 const loading = ref(false)
+/** 直连失败（例如待审核帖子的图片只对作者开放）后改为带凭据取。 */
+const fallback = ref(false)
+const viaBlob = computed(() => !props.direct || fallback.value)
 
-watch([() => props.src, () => session.identity?.id], async ([src], _, cleanup) => {
+watch([() => props.src, () => props.direct], () => { fallback.value = false })
+
+watch([() => props.src, viaBlob, () => session.identity?.id], async ([src, useBlob], _, cleanup) => {
   const controller = new AbortController()
   let previousUrl = ''
   cleanup(() => {
@@ -23,8 +31,9 @@ watch([() => props.src, () => session.identity?.id], async ([src], _, cleanup) =
     if (previousUrl) URL.revokeObjectURL(previousUrl)
   })
   objectUrl.value = ''
-  loading.value = Boolean(src)
-  if (!src) return
+  loading.value = false
+  if (!src || !useBlob) return
+  loading.value = true
   try {
     const blob = await getBusinessImage(src, controller.signal)
     if (!controller.signal.aborted) {
@@ -37,15 +46,21 @@ watch([() => props.src, () => session.identity?.id], async ([src], _, cleanup) =
     if (!controller.signal.aborted) loading.value = false
   }
 }, { immediate: true })
+
+function onError() {
+  if (props.direct && !fallback.value) fallback.value = true
+}
 </script>
 
 <template>
   <el-image
-    :src="objectUrl"
+    :src="(viaBlob ? objectUrl : props.src) || undefined"
     :alt="props.alt"
-    :preview-src-list="props.preview && objectUrl ? [objectUrl] : []"
+    :preview-src-list="props.preview ? [(viaBlob ? objectUrl : props.src) || ''].filter(Boolean) : []"
     :preview-teleported="true"
     :fit="props.fit"
+    :lazy="props.direct && !fallback && props.lazy"
+    @error="onError"
   >
     <template #error>
       <span class="muted">{{ loading ? '加载中' : '图片不可用' }}</span>

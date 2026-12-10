@@ -25,6 +25,7 @@ const initial = computed(() => {
       :src="src"
       :alt="name ? `${name} 的头像` : '头像'"
       :preview="preview"
+      direct
       class="user-avatar__img"
     />
     <span v-else class="user-avatar__fallback" aria-hidden="true">
