@@ -101,7 +101,46 @@ services:
       retries: 18
       start_period: 40s
 
+  agent-postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: campusbridge
+      POSTGRES_DB: campusbridge_agent
+      POSTGRES_PASSWORD: ${AGENT_POSTGRES_PASSWORD:?请在 .env 中填写 AGENT_POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${AGENT_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - agent-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "campusbridge", "-d", "campusbridge_agent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  agent-service:
+    build: ../../agent-service
+    restart: unless-stopped
+    expose: ["8000"]
+    environment:
+      AGENT_DATABASE_URL: ${AGENT_DATABASE_URL:-postgresql://campusbridge:${AGENT_POSTGRES_PASSWORD}@agent-postgres:5432/campusbridge_agent}
+      BUSINESS_API_BASE_URL: http://core-service:8080
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中填写至少 32 字节的 JWT_SECRET}
+      MAIN_AGENT: ${MAIN_AGENT:-}
+      MAIN_AGENT_FALLBACK: ${MAIN_AGENT_FALLBACK:-}
+      SUMMARIZATION: ${SUMMARIZATION:-}
+      MEMORY_EXTRACTION: ${MEMORY_EXTRACTION:-}
+      EMBEDDING: ${EMBEDDING:-}
+      EMBEDDING_DIMS: ${EMBEDDING_DIMS:-1536}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+    depends_on:
+      agent-postgres:
+        condition: service_healthy
+
 volumes:
+  agent-pg-data:
   redis-data:
   uploads:
   mysql-data:

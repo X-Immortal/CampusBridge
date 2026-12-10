@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, Self, TypeVar
+
+from attrs import define as _attrs_define
+from attrs import field as _attrs_field
+
+from ..types import UNSET, Unset
+
+T = TypeVar("T", bound="PointAccountView")
+
+
+@_attrs_define
+class PointAccountView:
+    """
+    Attributes:
+        balance (int | Unset):
+        checked_in_today (bool | Unset):
+        frozen_balance (int | Unset):
+        user_id (int | Unset):
+    """
+
+    balance: int | Unset = UNSET
+    checked_in_today: bool | Unset = UNSET
+    frozen_balance: int | Unset = UNSET
+    user_id: int | Unset = UNSET
+    additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        balance = self.balance
+
+        checked_in_today = self.checked_in_today
+
+        frozen_balance = self.frozen_balance
+
+        user_id = self.user_id
+
+        field_dict: dict[str, Any] = {}
+        field_dict.update(self.additional_properties)
+        field_dict.update({})
+        if balance is not UNSET:
+            field_dict["balance"] = balance
+        if checked_in_today is not UNSET:
+            field_dict["checkedInToday"] = checked_in_today
+        if frozen_balance is not UNSET:
+            field_dict["frozenBalance"] = frozen_balance
+        if user_id is not UNSET:
+            field_dict["userId"] = user_id
+
+        return field_dict
+
+    @classmethod
+    def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        d = dict(src_dict)
+        balance = d.pop("balance", UNSET)
+
+        checked_in_today = d.pop("checkedInToday", UNSET)
+
+        frozen_balance = d.pop("frozenBalance", UNSET)
+
+        user_id = d.pop("userId", UNSET)
+
+        point_account_view = cls(
+            balance=balance,
+            checked_in_today=checked_in_today,
+            frozen_balance=frozen_balance,
+            user_id=user_id,
+        )
+
+        point_account_view.additional_properties = d
+        return point_account_view
+
+    @property
+    def additional_keys(self) -> list[str]:
+        return list(self.additional_properties.keys())
+
+    def __getitem__(self, key: str) -> Any:
+        return self.additional_properties[key]
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self.additional_properties[key] = value
+
+    def __delitem__(self, key: str) -> None:
+        del self.additional_properties[key]
+
+    def __contains__(self, key: str) -> bool:
+        return key in self.additional_properties

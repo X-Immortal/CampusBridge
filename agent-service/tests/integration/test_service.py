@@ -1,0 +1,84 @@
+from uuid import uuid4
+
+import httpx
+import pytest
+from conftest import auth_headers
+from langgraph.checkpoint.base import empty_checkpoint
+from sqlalchemy import insert
+from sqlalchemy.exc import IntegrityError
+
+from campusbridge_agent.memory.schema import threads, write_executions
+
+PREFIX = "/api/agent/v1"
+
+
+async def test_authenticated_session_directory_and_trace(app):
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://agent"
+    ) as client:
+        headers = {**auth_headers(), "X-Trace-Id": "directory-test"}
+        health = await client.get(f"{PREFIX}/health")
+        assert health.json()["data"]["pgvector"]
+        denied = await client.get(f"{PREFIX}/threads", headers={"X-Trace-Id": "missing-token"})
+        assert denied.status_code == 401
+        assert denied.json()["meta"]["requestId"] == "missing-token"
+        created = await client.post(
+            f"{PREFIX}/threads", json={"title": "测试会话"}, headers=headers
+        )
+        assert created.status_code == 200
+        assert (
+            created.headers["X-Trace-Id"] == created.json()["meta"]["requestId"] == "directory-test"
+        )
+        thread_id = created.json()["data"]["threadId"]
+        endpoint = f"{PREFIX}/threads/{thread_id}"
+        for call in (client.get, client.delete):
+            forbidden = await call(endpoint, headers=auth_headers(102))
+            assert forbidden.status_code == 404
+            assert forbidden.json()["code"] == "RESOURCE_NOT_FOUND"
+        other_directory = await client.get(f"{PREFIX}/threads", headers=auth_headers(102))
+        assert other_directory.json()["data"]["items"] == []
+        visible = await client.get(endpoint, headers=headers)
+        assert visible.json()["data"]["title"] == "测试会话"
+        assert (await client.delete(endpoint, headers=headers)).status_code == 200
+        assert (await client.get(endpoint, headers=headers)).status_code == 404
+
+
+async def test_framework_checkpoint_and_vector_store_roundtrip(app):
+    database = app.state.database
+    config = {"configurable": {"thread_id": f"th_{uuid4().hex}", "checkpoint_ns": ""}}
+    checkpoint = empty_checkpoint()
+    checkpoint["channel_values"] = {"active_draft": {"persisted": False}}
+    checkpoint["channel_versions"] = {"active_draft": "1"}
+    new_config = await database.checkpointer.aput(config, checkpoint, {}, {"active_draft": "1"})
+    actual = await database.checkpointer.aget(new_config)
+    assert actual["channel_values"] == checkpoint["channel_values"]
+
+    namespace = ("users", uuid4().hex, "memories")
+    content = "偏好在图书馆附近接单"
+    await database.store.aput(namespace, "memory", {"content": content})
+    assert (await database.store.aget(namespace, "memory")).value == {"content": content}
+    matches = await database.store.asearch(namespace, query=content, limit=5)
+    assert matches[0].score == pytest.approx(1.0)
+    assert not await database.store.asearch(("users", "other", "memories"), query=content)
+
+
+async def test_approval_id_is_unique_for_owner_and_thread(app):
+    engine = app.state.database.engine
+    thread_id = f"th_{uuid4().hex}"
+    row = {
+        "user_id": 101,
+        "thread_id": thread_id,
+        "approval_id": "test-approval",
+        "action_name": "publish_task",
+        "param_digest": "a" * 64,
+    }
+    async with engine.begin() as connection:
+        await connection.execute(insert(threads).values(user_id=101, thread_id=thread_id))
+        await connection.execute(
+            insert(write_executions).values(**row, execution_key="one-" + thread_id)
+        )
+    with pytest.raises(IntegrityError):
+        async with engine.begin() as connection:
+            await connection.execute(
+                insert(write_executions).values(**row, execution_key="two-" + thread_id)
+            )

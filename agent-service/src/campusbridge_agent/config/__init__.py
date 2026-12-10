@@ -1,0 +1,48 @@
+from typing import Literal
+
+from pydantic import AnyHttpUrl, BaseModel, Field, PostgresDsn, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class ChatModelSettings(BaseModel):
+    provider: Literal["openai", "anthropic"] = "openai"
+    name: str
+    base_url: AnyHttpUrl | None = None
+    api_key: SecretStr
+
+
+class EmbeddingSettings(BaseModel):
+    name: str
+    base_url: AnyHttpUrl | None = None
+    api_key: SecretStr
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_nested_delimiter="__",
+        extra="ignore",
+        env_ignore_empty=True,
+        hide_input_in_errors=True,
+    )
+
+    agent_database_url: PostgresDsn
+    business_api_base_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:8080")
+    business_health_check: bool = False
+    jwt_secret: SecretStr
+    main_agent: ChatModelSettings | None = None
+    main_agent_fallback: ChatModelSettings | None = None
+    summarization: ChatModelSettings | None = None
+    memory_extraction: ChatModelSettings | None = None
+    embedding: EmbeddingSettings | None = None
+    embedding_dims: int = Field(default=1536, gt=0)
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: AnyHttpUrl | None = None
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def validate_jwt_secret(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value().encode()) < 32:
+            raise ValueError("JWT_SECRET must contain at least 32 bytes")
+        return value

@@ -1,0 +1,59 @@
+import asyncio
+
+import httpx2
+import pytest
+
+from campusbridge_agent.auth import AgentRuntimeContext
+from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError
+from campusbridge_agent.clients.generated.api.tasks import get_task_draft
+
+
+async def test_error_translation_and_request_headers():
+    async def respond(request):
+        assert request.url.path == "/api/v1/task-drafts/42"
+        assert request.headers["Authorization"] == "Bearer test-only-token"
+        assert request.headers["X-Trace-Id"] == "trace-one"
+        return httpx2.Response(
+            409,
+            json={
+                "code": "TASK_STATE_CONFLICT",
+                "message": "任务状态已变化",
+                "errors": [{"field": "status", "message": "状态冲突"}],
+            },
+        )
+
+    context = AgentRuntimeContext(1, "session", "USER", True, "test-only-token", "trace-one")
+    business = BusinessApi("http://business/", transport=httpx2.MockTransport(respond))
+    try:
+        with pytest.raises(BusinessApiError) as captured:
+            await business.call(get_task_draft.asyncio_detailed, context, draft_id=42)
+        error = captured.value
+        assert (error.http_status, error.error_code, error.message) == (
+            409,
+            "TASK_STATE_CONFLICT",
+            "任务状态已变化",
+        )
+        assert error.field_errors == [{"field": "status", "message": "状态冲突"}]
+    finally:
+        await business.close()
+
+
+async def test_shared_pool_keeps_concurrent_request_credentials_separate():
+    async def respond(request):
+        await asyncio.sleep(0)
+        key = request.url.path.rsplit("/", 1)[-1]
+        assert request.headers["Authorization"] == f"Bearer access-{key}"
+        assert request.headers["X-Trace-Id"] == f"trace-{key}"
+        return httpx2.Response(401, json={"code": "AUTHENTICATION_REQUIRED"})
+
+    business = BusinessApi("http://business", transport=httpx2.MockTransport(respond))
+
+    async def check(key):
+        context = AgentRuntimeContext(key, "session", "USER", True, f"access-{key}", f"trace-{key}")
+        with pytest.raises(BusinessApiError, match="AUTHENTICATION_REQUIRED"):
+            await business.call(get_task_draft.asyncio_detailed, context, draft_id=key)
+
+    try:
+        await asyncio.gather(check(42), check(43))
+    finally:
+        await business.close()
