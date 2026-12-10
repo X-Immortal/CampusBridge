@@ -73,7 +73,7 @@ const statusLabel = computed(() => {
       </p>
     </div>
 
-    <figure v-if="post.coverUrl" class="post-row__cover" :class="{ 'has-many': imageCount > 1 }">
+    <figure v-if="post.coverUrl" class="post-row__cover">
       <BusinessImage
         :src="post.coverUrl"
         :alt="`${title}的配图`"
@@ -86,11 +86,11 @@ const statusLabel = computed(() => {
 
     <div class="post-row__counts">
       <span v-if="post.replyCount" class="post-row__count" :title="`${post.replyCount} 条回复`">
-        <MessageSquare :size="12" aria-hidden="true" />
+        <MessageSquare :size="13" aria-hidden="true" />
         <span class="tabular">{{ post.replyCount }}</span>
       </span>
       <span v-if="post.likeCount" class="post-row__count" :title="`${post.likeCount} 人赞同`">
-        <ThumbsUp :size="12" aria-hidden="true" />
+        <ThumbsUp :size="13" aria-hidden="true" />
         <span class="tabular">{{ post.likeCount }}</span>
       </span>
     </div>
@@ -98,10 +98,14 @@ const statusLabel = computed(() => {
 </template>
 
 <style scoped>
+/*
+ * 三列固定：正文占满剩余宽度，封面只在有图时出现，计数永远停在最后一列。
+ * 计数列始终存在，所以有图与无图的行左右边界一致。
+ */
 .post-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 48px;
+  grid-template-columns: minmax(0, 1fr) auto 52px;
   align-items: center;
   gap: 16px;
   padding: 14px 12px;
@@ -114,6 +118,7 @@ const statusLabel = computed(() => {
 }
 
 .post-row__main {
+  grid-column: 1;
   display: grid;
   gap: 4px;
   min-width: 0;
@@ -216,6 +221,7 @@ a.post-row__author:hover {
 }
 
 .post-row__cover {
+  grid-column: 2;
   position: relative;
   width: 120px;
   height: 80px;
@@ -244,10 +250,10 @@ a.post-row__author:hover {
 }
 
 .post-row__counts {
+  grid-column: 3;
   display: grid;
   justify-items: end;
-  gap: 3px;
-  font-size: var(--font-size-xs);
+  gap: 6px;
   color: var(--color-text-muted);
 }
 
@@ -255,69 +261,21 @@ a.post-row__author:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 @media (max-width: 700px) {
   .post-row {
-    grid-template-columns: minmax(0, 1fr) auto 48px;
-    gap: 6px 10px;
+    grid-template-columns: minmax(0, 1fr) auto 40px;
+    gap: 10px;
     padding: 13px 10px;
   }
 
   .post-row__cover {
-    width: 88px;
+    width: 64px;
     height: 64px;
-  }
-
-  .post-row__main {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  .post-row__cover {
-    grid-column: 1;
-    grid-row: 2;
-    justify-self: start;
-  }
-
-  .post-row__counts {
-    grid-column: 3;
-    grid-row: 2;
-  }
-
-  .post-row__cover {
-  position: relative;
-  width: 120px;
-  height: 80px;
-  margin: 0;
-  border-radius: var(--radius-control);
-  overflow: hidden;
-  background: var(--color-surface-subtle);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-}
-
-.post-row__cover-img {
-  width: 100%;
-  height: 100%;
-}
-
-.post-row__cover-count {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  padding: 1px 5px;
-  border-radius: var(--radius-pill);
-  background: rgb(0 0 0 / 0.56);
-  color: #fff;
-  font-size: 0.68rem;
-  line-height: 1.5;
-}
-
-.post-row__counts {
-    grid-template-columns: auto auto;
-    align-items: center;
-    gap: 8px;
   }
 
   .post-row__author {
