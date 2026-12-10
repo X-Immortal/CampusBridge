@@ -1,6 +1,6 @@
 # Agent 运行时、认证衔接与业务工具详细设计
 
-**版本：** 1.2 · **更新日期：** 2026-12-11
+**版本：** 1.3 · **更新日期：** 2026-12-11
 
 **用途：** 依据 [2.0 总体架构设计](../architecture.md) 与 [1.0 OpenAPI 契约](../../openapi.yaml)，定义 Python Agent Service（`agent-service/`）的代码组织、已验证依赖基线、1.0 原生客户端刷新认证精确契约、OpenAPI Python Client 生成与规范化规则、首阶段精选业务工具目录、Skills 渐进式披露机制以及 LangChain v1.5+ 运行时装配与上下文策略。
 
@@ -72,7 +72,7 @@ agent-service/
 
 ## 2. 跨服务认证与 1.0 原生客户端刷新契约（已冻结）
 
-### 2.1 1.0 原生客户端刷新接口契约（`core-service/` 切片 1 交付范围）
+### 2.1 1.0 原生客户端刷新接口契约（已在 `core-service/` 实现）
 
 1.0 现有 Web 登录与刷新入口（`/auth/login`、`/auth/refresh`、`/auth/logout`，经 `ApiPaths` 对外为 `/api/v1/auth/*`）保持 `CB-REFRESH` Cookie + CSRF 双提交完全不变。
 
@@ -107,12 +107,12 @@ agent-service/
 
 ## 3. OpenAPI Python Client 生成与错误映射规范
 
-实测针对最新 [docs/openapi.yaml](../../openapi.yaml)（OpenAPI 3.1.0，124 个路径，声明 `servers: [{ url: "/api/v1" }]`）运行 `openapi-python-client 0.30.0`，发现两项必须在生成脚本中处理的契约特性：
+实测针对最新 [docs/openapi.yaml](../../openapi.yaml)（OpenAPI 3.1.0，127 个路径，声明 `servers: [{ url: "/api/v1" }]`）运行 `openapi-python-client 0.30.0`，须在生成脚本中处理以下契约特性：
 
 1. **媒体类型与 Tag 规范化（`scripts/generate_business_client.py`）**：
-   - 若上游 OpenAPI 仍存在 `"*/*"` 响应媒体类型，`openapi-python-client` 会静默丢弃所有 200 响应模型；生成脚本在调用生成器前将非二进制 `"*/*"` 规范化为 `"application/json"`（`format: binary` 规范化为 `"application/octet-stream"`）。
+   - 1.0 `OpenApiConfig` 已将所有常规 JSON 2xx 响应直接导出为 `"application/json"`；8 个二进制图片端点保留 `"*/*"` 与 `format: binary`。生成脚本在调用生成器前将 `format: binary` 的 `"*/*"` 规范化为 `"application/octet-stream"`（并对意外出现的非二进制 `"*/*"` 防御性转为 `"application/json"`）。
    - 将 OpenAPI 的 20 个中文 Tag 映射为稳定 ASCII 子包名（如 `任务与履约 → tasks`、`任务申请 → task_applications`、`校园社区 → community`、`站内积分 → points`、`用户资料 → users`、`用户关注 → follows`、`内容发现 → discovery`、`站内通知 → notifications`、`校园实名认证 → verifications`、`履约争议 → disputes`、`履约评价 → reviews`、`公开评价 → public_reviews`），避免生成中文 Python 模块目录。
-   - 该规范化流程已实测通过：**124 个端点零告警生成**完整强类型异步方法与 `ApiResponse*` / `ErrorResponse` 模型。
+   - 该规范化流程已实测通过：**127 个端点零告警生成**完整强类型异步方法与 `ApiResponse*` / `TokenLoginView` / `ErrorResponse` 模型（321 个模型）。
 2. **Base URL 约定**：生成客户端的路径相对于 OpenAPI `servers`（如 `/task-drafts/{draft_id}/publish`），因此 `clients/business_api.py` 构造客户端时**必须拼接前缀** `f"{settings.business_api_base_url.rstrip('/')}/api/v1"`。
 3. **薄封装职责（`clients/business_api.py`）**：
    - 维护生命周期内复用的异步 HTTP 连接池（连接超时 3s，普通业务读写超时 10s）；

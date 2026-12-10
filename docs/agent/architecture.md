@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.3 · **更新日期：** 2026-12-11
+**版本：** 1.4 · **更新日期：** 2026-12-11
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、双服务职责边界、Agent Harness 核心技术选型、业务工具工程、领域知识与本体定位、记忆与数据存储、上下文工程、模型管理、生成式 UI 协议链路、服务集成安全边界与关键架构决策（ADR）。
 
@@ -132,14 +132,14 @@ flowchart TB
 
 ### 4.1 从 1.0 OpenAPI 到 Agent Tools 的接入链路（推荐方案）
 
-1.0 业务后端通过 `OpenApiExportTest` 自动维护单一权威契约 [docs/openapi.yaml](../openapi.yaml)（当前为 OpenAPI 3.1.0，共 124 个路径端点，统一前缀声明于 `servers: [{ url: "/api/v1" }]`）。2.0 采用如下分层接入链路：
+1.0 业务后端通过 `OpenApiExportTest` 自动维护单一权威契约 [docs/openapi.yaml](../openapi.yaml)（当前为 OpenAPI 3.1.0，共 127 个路径端点，统一前缀声明于 `servers: [{ url: "/api/v1" }]`）。2.0 采用如下分层接入链路：
 
 ```text
 Java 业务实现（core-service/） → OpenAPI 契约（docs/openapi.yaml） → 自动生成 Python API Client → 语义化 Agent Tools
 ```
 
 - **底层传输自动化**：利用 `openapi-python-client` 产出强类型 Python API Client，减少手写 HTTP 请求、路径拼接与请求/响应模型带来的重复工作与契约漂移风险。
-- **上层工具语义化（已确定）**：严禁将全部 124 个 HTTP 端点机械地 1:1 暴露给模型。管理端接口（`/admin/**`）、认证与账号安全接口（`/auth/**`、`/account/**`）及底层二进制流接口不应作为普通用户 Agent Tool 暴露。Agent Tool 是面向模型推理的业务能力抽象，应具备清晰的名称、描述、参数约束、结果语义与合理粒度——单个 Tool 可封装一个接口，也可按高频复合查询场景编排多个只读接口。
+- **上层工具语义化（已确定）**：严禁将全部 127 个 HTTP 端点机械地 1:1 暴露给模型。管理端接口（`/admin/**`）、认证与账号安全接口（`/auth/**`、`/account/**`）及底层二进制流接口不应作为普通用户 Agent Tool 暴露。Agent Tool 是面向模型推理的业务能力抽象，应具备清晰的名称、描述、参数约束、结果语义与合理粒度——单个 Tool 可封装一个接口，也可按高频复合查询场景编排多个只读接口。
 - **工具实现与集中注册**：工具代码按业务领域（任务发现与详情、草稿与发布、招募申请与接单、履约与争议、积分/信用/评价、社区与通知等）分模块组织，通过统一的 Tool Registry 完成注册、元数据管理与运行时调度。工具可被多个 Skills 共享，不在单个 Skill 内重复实现。
 - **上下文注入与结果裁剪**：当前用户 ID、角色、实名标记、Bearer Token 与请求追踪号一律通过程序运行时上下文（如 LangChain/LangGraph Runtime Context）注入工具执行函数，绝不定义为模型可自行生成的入参。工具返回结果应面向模型上下文进行摘要或字段裁剪，避免将大型原始 API 响应或无关元数据完整注入对话上下文。
 
@@ -324,7 +324,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | **ADR-01** | 服务拆分形态 | 保持 1.0 Java 业务后端为模块化单体，新建独立 Python Agent Service | 隔离确定性业务事务与 AI 编排生态，业务后端不依赖 Agent 可独立运行；排除将 1.0 拆分为多微服务，也排除继续在 Java 单体内手工维护复杂 Agent 编排 |
 | **ADR-02** | Agent 运行时框架 | 选用 LangChain（`create_agent()` + Middleware）+ LangGraph + FastAPI + Pydantic；按需复用 Deep Agents 组件 | 成熟复用模型适配、工具循环、State/Checkpointer、Store、Interrupt/Resume 与流式能力；排除自研完整 Agent Loop，也排除整套采用 `create_deep_agent()` 作为业务架构基础 |
-| **ADR-03** | 内部业务工具接入 | `OpenAPI → Python SDK → 精选 LangChain Tools` | 借助 1.0 OpenAPI 降低契约维护成本，同时保留面向模型的工具语义抽象与裁剪；排除将 124 个端点 1:1 暴露给模型，也排除强制将内部 API 全量封装为 MCP Server |
+| **ADR-03** | 内部业务工具接入 | `OpenAPI → Python SDK → 精选 LangChain Tools` | 借助 1.0 OpenAPI 降低契约维护成本，同时保留面向模型的工具语义抽象与裁剪；排除将 127 个端点 1:1 暴露给模型，也排除强制将内部 API 全量封装为 MCP Server |
 | **ADR-04** | 领域知识与本体方案 | Agent Skills + Markdown References + 1.0 既有契约 + 必要轻量结构化元数据 | 以渐进式披露满足 LLM 领域理解，优先复用 1.0 模型与校验避免规则双写漂移；排除引入独立 Ontology Engine 与 Neo4j 等知识图谱数据库 |
 | **ADR-05** | Agent 数据与向量存储 | Agent Service 独占 PostgreSQL + pgvector；1.0 保留 MySQL + Redis | 统一承载 Checkpointer、Store、JSONB 画像、全文与向量检索，数据所有权清晰；排除引入独立向量数据库，也排除跨服务直连业务库或迁移 1.0 业务数据 |
 | **ADR-06** | 生成式 UI 协议栈 | 采用 AG-UI + A2UI + AGenUI（HarmonyOS 原生渲染） | 清晰分离交互传输、声明式界面描述与原生组件渲染三层职责，支持受控业务组件与可组合界面共存；排除继续围绕既有自研协议/渲染器打补丁，也排除动态执行任意 HTML/JS |
