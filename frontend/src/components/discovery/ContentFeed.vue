@@ -7,8 +7,7 @@ import type { Query, Schema } from '@/api/types'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import PostRow, { type PostRowData } from '@/components/community/PostRow.vue'
-import TaskRow, { type TaskRowItem } from '@/components/task/TaskRow.vue'
+import DiscoveryRow from '@/components/discovery/DiscoveryRow.vue'
 
 const props = withDefaults(defineProps<{
   sortBy?: Query<'listContent'>['sortBy']
@@ -27,33 +26,6 @@ const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
 })
 
 watch([keyword, tag, () => props.sortBy], () => { void feed.restore() }, { immediate: true })
-
-function postRow(item: Schema<'ContentItemView'>): PostRowData {
-  return {
-    id: item.sourceId,
-    authorId: item.authorId,
-    title: item.title,
-    content: item.summary,
-    authorName: item.authorName,
-    createdAt: item.createdAt,
-    tags: item.tags
-  }
-}
-
-function taskRow(item: Schema<'ContentItemView'>): TaskRowItem {
-  return {
-    id: item.sourceId,
-    title: item.title,
-    description: item.summary,
-    category: item.category,
-    rewardType: item.rewardType,
-    rewardAmount: item.rewardAmount,
-    rewardDescription: item.rewardDescription,
-    requesterId: item.authorId,
-    requesterName: item.authorName,
-    createdAt: item.createdAt
-  }
-}
 </script>
 
 <template>
@@ -80,15 +52,14 @@ function taskRow(item: Schema<'ContentItemView'>): TaskRowItem {
     @retry="feed.reload"
   >
     <div class="content-stream">
-      <div v-for="item in feed.items.value" :key="`${item.itemType}-${item.sourceId}`" class="content-stream__item">
-        <PostRow
-          v-if="item.itemType === 'POST'"
-          :post="postRow(item)"
-          :active-tag="tag"
-          @topic="emit('topic', $event)"
-        />
-        <TaskRow v-else-if="item.itemType === 'TASK'" :task="taskRow(item)" />
-      </div>
+      <DiscoveryRow
+        v-for="item in feed.items.value"
+        :key="`${item.itemType}-${item.sourceId}`"
+        class="content-stream__item"
+        :item="item"
+        :active-tag="tag"
+        @topic="emit('topic', $event)"
+      />
     </div>
 
     <InfiniteFeedFooter
