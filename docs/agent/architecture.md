@@ -1,16 +1,10 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.6 · **更新日期：** 2026-12-12
+**版本：** 1.7 · **更新日期：** 2026-12-12
 
-**用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、三端职责边界、核心技术选型、模块分层、跨服务认证与安全边界以及关键架构决策（ADR）。
+**用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、三端职责边界、核心技术选型、模块分层、跨端核心契约与安全边界以及关键架构决策（ADR）。后端具体实现以 `agent-service/` 源码与 1.0 [OpenAPI 契约](../openapi.yaml) 为准。
 
-**专题设计文档：**
-
-- [运行时、认证与业务工具设计](design/runtime-and-tools.md)：`agent-service/` 模块依赖、1.0 原生令牌刷新契约、OpenAPI Client 边界、精选工具目录、Skills 渐进加载与模型/上下文策略。
-- [记忆、存储与状态边界设计](design/memory-and-data.md)：PostgreSQL + pgvector 存储归属、短期会话与对话流状态、1.0 草稿引用协作及长期记忆模型。
-- [交互协议、生成式 UI 与部署设计](design/interaction-and-ui.md)：`/api/agent/v1` REST 与 AG-UI 1.0 线协议、统一时间线冷启动契约、A2UI v0.9 组件目录、审批防重边界与部署观测方案。
-- [鸿蒙客户端总体架构与技术选型](design/harmonyos-client.md)：HarmonyOS 客户端架构、分级选型、`HarmonyAgent` 适配、FluidMarkdown / AGenUI 渲染体系与 PoC 验证项。
-- [待决与后续演进事项](open-questions.md)：暂搁置外部核对、鸿蒙端第三方库兼容性验证与后续演进边界。
+**配套文档：** [鸿蒙客户端总体架构与技术选型](harmonyos-client.md)、[2.0 待决与后续演进事项](open-questions.md)。
 
 ## 1. 系统整体架构与三端职责
 
@@ -89,7 +83,7 @@ flowchart TB
 
 ### 2.2 HarmonyOS 客户端选型概要
 
-完整技术选型、决策分级与 PoC 验证项见 [鸿蒙客户端总体架构与技术选型](design/harmonyos-client.md)：
+完整技术选型、决策分级与 PoC 验证项见 [鸿蒙客户端总体架构与技术选型](harmonyos-client.md)：
 
 - **已确定**：HarmonyOS NEXT 原生 Stage 模型、ArkUI、ArkTS/TS 混编、MVVM + State Management V2、`Navigation + NavPathStack`；共享业务组件与 Design Tokens；复用 1.0 `/api/v1/auth/token/*` 与 Asset Store Kit；`@ohos/axios` + Network Kit 处理 REST 与实时通道，AG-UI 1.0 + A2UI v0.9 + AGenUI 承载生成式 UI。
 - **推荐方案**：OpenAPI Generator（`typescript-axios`）自动生成业务 SDK 并接入 `@ohos/axios`；优先复用 `@ag-ui/client` + `@ag-ui/core`，扩展 `AbstractAgent` 建设 `HarmonyAgent`（Network Kit `requestInStream` + 增量 UTF-8 解码 + `eventsource-parser` + RxJS）；流式文本采用 FluidMarkdown；本地配置用 ArkData Preferences（RelationalStore 按需引入）。
@@ -128,30 +122,30 @@ flowchart TB
 
 ### 4.1 业务工具与领域知识
 
-详细设计见 [运行时、认证与业务工具设计](design/runtime-and-tools.md)。
-
 - **契约接入**：`core-service → docs/openapi.yaml → OpenAPI Python Client → 精选语义工具`。严禁将 1.0 全部 127 个端点 1:1 暴露给模型，管理端、认证与二进制流端点不作为普通用户 Agent 工具暴露。
-- **规则单一真相源**：1.0 负责所有字段约束、权限与状态机裁决；2.0 工具层仅负责参数基本格式、上下文身份透传、结果裁剪与错误转译，不重复硬编码 1.0 业务校验。领域规则与操作指引由 Git 管理的 `skills/` 渐进加载。
+- **规则单一真相源**：1.0 负责所有字段约束、权限与状态机裁决；2.0 工具层仅负责基本参数格式、上下文身份透传、结果裁剪与错误转译，不重复硬编码 1.0 业务校验。领域规则与操作指引由 Git 管理的 `agent-service/skills/` 渐进加载。
+- **纯文字与低扇出边界**：2.0 仅处理纯文字交互，带图上传由原生页面直传 1.0；列表查询复用 1.0 摘要不逐条重查详情，待办询问优先查 1.0 未读站内通知。
 - **首阶段全量暴露**：首阶段精选核心业务工具全量暴露以保持模型供应商 Prompt Cache 前缀稳定；MCP 仅留待外部工具接入或对外开放时按需引入。
 
 ### 4.2 存储、记忆与上下文工程
 
-详细设计见 [记忆、存储与状态边界设计](design/memory-and-data.md)。
-
 - **双库分离**：1.0 保留 MySQL + Redis；Agent Service 独占 PostgreSQL + `pgvector`，分别承载框架管理的 Checkpointer / Store 表与两张轻量自有表（`agent_threads`、`agent_write_executions`）。
 - **草稿引用模式**：1.0 `task_drafts` 是任务草稿的唯一持久化权威，Agent State 仅保留轻量 `active_draft_id` 引用；生成式表单直接调用 1.0 草稿箱接口保存，对话工具实时读写 1.0，不维护草稿双副本。
 - **压缩不破坏持久化历史**：Checkpointer 完整保留原始对话历史；上下文窗口裁剪与滚动摘要仅作用于发往模型的临时请求消息视图，不从 Checkpointer 删除原始消息。
-- **单轮记忆召回复用**：长期记忆按 `user_id` 命名空间隔离（结构化画像精确查询 + 开放式记忆 `pgvector` 精确近邻检索），同一轮用户输入（单次 Run）内多次模型/工具循环仅召回一次并复用结果。
+- **单轮记忆召回复用**：长期记忆按 `user_id` 命名空间隔离（结构化画像精确查询 + 开放式记忆 `pgvector` 精确近邻检索），同一轮用户输入（单次 Run）内多次模型/工具循环仅召回一次并复用结果；实时业务事实与隐私数据禁止入库。
 - **按功能配置单主 Agent**：采用单一主 Agent，搭配独立配置的 `summarization`、`memory_extraction`、`embedding` 轻量槽位，不提前引入复杂 Multi-Agent 编排。
 
-### 4.3 生成式 UI、冷启动恢复与审批防重
+### 4.3 跨端核心接口、生成式 UI 与审批防重
 
-详细设计见 [交互协议、生成式 UI 与部署设计](design/interaction-and-ui.md)。
-
-- **四层协议栈**：AG-UI 1.0（SSE 事件流与中断恢复）→ `@ag-ui/client` + `HarmonyAgent` → A2UI v0.9（`campus_catalog.json` 受控组件目录）→ FluidMarkdown + AGenUI + ArkUI。
-- **统一时间线恢复与 Surface 退场**：`GET /api/agent/v1/threads/{threadId}` 返回按时间顺序排列的统一对话流（含分页），明确文字消息与生成式 UI 的先后位置；同一 Surface 更新覆盖保存最新快照，并对已完成或过期的临时卡片执行退场清理。
-- **隐私红线**：`routeHint`（取件码、宿舍门牌等）不在对话流中直接展示原文，仅提示并提供原生详情页跳转入口由 1.0 实时鉴权展示。
-- **高影响写操作审批防重**：高影响写工具经中断机制挂起审批，仅允许 `approve` / `reject`，锁定参数摘要与目标版本（草稿发布锁定 `draftId + draftUpdatedAt`），结合 `agent_write_executions` 唯一约束防止重复提交；连接失败等明确未发出场景可撤回占位重试，读超时/5xx 等不确定场景保留拦截并提示用户核对业务结果。
+- **Agent Service 对外端点（`/api/agent/v1`）**：
+  - 会话：`POST /threads`、`GET /threads`、`GET /threads/{threadId}`、`DELETE /threads/{threadId}`
+  - 执行：`POST /threads/{threadId}/runs/stream`（AG-UI 1.0 SSE）、`POST /threads/{threadId}/runs/{runId}/cancel`
+  - 长期记忆：`GET /memories`、`PATCH /memories/profile`、`DELETE /memories/{memoryId}`
+  - 健康检查：`GET /health`
+  - 非流式接口统一使用 1.0 风格外层信封（`code` / `message` / `data` / `meta.requestId`）。
+- **冷启动统一时间线与 Surface 退场**：`GET /api/agent/v1/threads/{threadId}` 支持分页参数（`before` / `limit`），返回按时间正序排列的统一 `timeline`（每项标明 `kind`: `"message"` 或 `"surface"`），以及 `hasMore`、`nextBefore`、`activeDraftId`、`activeTaskContext`、`pendingApproval`；同一 Surface 更新覆盖保存最新快照，已完成的临时表单与过期卡片执行退场清理。
+- **AG-UI 1.0 与 A2UI v0.9 线协议**：流式事件遵循 AG-UI 1.0（`RUN_FINISHED.outcome` 为对象 `{ "type": "success" }` 或 `{ "type": "interrupt", "interrupts": [...] }`）；动态界面遵循受控目录 `https://campusbridge.local/a2ui/v0_9/campus_catalog.json`，包含 7 个专属业务组件（`TaskCard`、`TaskList`、`TaskDraftEditor` 统一使用 `missingRequiredFields`、`ApplicantComparison`、`UserCreditBadge`、`FulfillmentTracker` 仅含 `routeHintAvailable` 不传原文、`ApprovalConfirmPanel`）及基础原语；`routeHint` 均引导跳转原生详情页由 1.0 按实时权限展示。
+- **高影响写操作审批防重**：高影响写工具经中断挂起审批（仅开放 `approve` / `reject`），确认卡展示“操作 + 锁定参数 + 通用风险说明”，草稿发布/删除锁定 `draftId + draftUpdatedAt`；`agent_write_executions` 唯一约束 `(user_id, thread_id, approval_id)` 防重——连接失败等明确未发出或 `401` 撤回占位允许重试，4xx 业务拒绝标记 `FAILED` 原样反馈，读超时/5xx 保留拦截并提示用户核对业务结果。
 
 ### 4.4 跨服务认证与并发控制（已确定）
 
