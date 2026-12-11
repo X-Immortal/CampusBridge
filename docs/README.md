@@ -21,7 +21,8 @@
 | [运行时、认证与业务工具设计](agent/design/runtime-and-tools.md) | `agent-service/` 目录结构、1.0 原生刷新认证扩展、OpenAPI Client、精选工具目录、Skills、上下文与模型策略 |
 | [记忆、存储与草稿同步设计](agent/design/memory-and-data.md) | PostgreSQL + pgvector 存储边界、State 结构、`task_drafts` 实时双向同步与长期记忆模型 |
 | [交互协议、生成式 UI 与部署设计](agent/design/interaction-and-ui.md) | AG-UI/A2UI/AGenUI 契约、组件目录、Interrupt 审批与防重、对话内混合主动、部署与可观测性 |
-| [2.0 待决与后续演进事项](agent/open-questions.md) | 暂搁置的外部核对事项及非首阶段演进边界 |
+| [鸿蒙客户端架构与技术选型](agent/design/harmonyos-client.md) | HarmonyOS 客户端双形态目标、MVVM + State V2 架构、OpenAPI TS SDK、HarmonyAgent 适配、FluidMarkdown/AGenUI 与 PoC 验证项 |
+| [2.0 待决与后续演进事项](agent/open-questions.md) | 暂搁置的外部核对、鸿蒙端第三方库兼容性验证项及非首阶段演进边界 |
 
 ## 其他资料
 

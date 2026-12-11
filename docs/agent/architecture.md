@@ -1,10 +1,10 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.4 · **更新日期：** 2026-12-11
+**版本：** 1.5 · **更新日期：** 2026-12-11
 
-**用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、双服务职责边界、Agent Harness 核心技术选型、业务工具工程、领域知识与本体定位、记忆与数据存储、上下文工程、模型管理、生成式 UI 协议链路、服务集成安全边界与关键架构决策（ADR）。
+**用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、双服务与客户端职责边界、Agent Harness 核心技术选型、鸿蒙客户端总体选型、业务工具工程、领域知识与本体定位、记忆与数据存储、上下文工程、模型管理、生成式 UI 协议链路、服务集成安全边界与关键架构决策（ADR）。
 
-**详细设计专题：** 总体架构下按模块拆分为三份详细设计文档——[运行时、认证与业务工具设计](design/runtime-and-tools.md)、[记忆、存储与草稿同步设计](design/memory-and-data.md)、[交互协议、生成式 UI 与部署设计](design/interaction-and-ui.md)；远期演进与暂搁置的外部核对事项记录于 [待决与后续演进事项](open-questions.md)。
+**详细设计专题：** 总体架构下按模块拆分为四份专题设计文档——[运行时、认证与业务工具设计](design/runtime-and-tools.md)、[记忆、存储与草稿同步设计](design/memory-and-data.md)、[交互协议、生成式 UI 与部署设计](design/interaction-and-ui.md)、[鸿蒙客户端总体架构与技术选型](design/harmonyos-client.md)；远期演进、暂搁置外部核对与第三方库兼容性验证事项记录于 [待决与后续演进事项](open-questions.md)。
 
 ## 1. 系统整体架构与服务划分
 
@@ -15,7 +15,7 @@ CampusBridge 2.0 采用 **独立 Business Service + 独立 Agent Service** 的�
 ```mermaid
 flowchart TB
     subgraph Clients["客户端"]
-        HM["HarmonyOS 客户端<br/>ArkTS · ArkUI · AGenUI<br/>传统页面 + 生成式交互"]
+        HM["HarmonyOS 客户端<br/>ArkTS · ArkUI · MVVM · State V2<br/>@ag-ui/client · FluidMarkdown · AGenUI"]
         Web["Web 客户端（1.0 既有）<br/>Vue 3 · TypeScript · 管理端与业务端"]
     end
 
@@ -58,7 +58,7 @@ flowchart TB
 | --- | --- | --- |
 | **Business Service（1.0 Java 后端）** | 维持模块化单体架构，负责用户认证与授权、1 对 1 任务/草稿/申请/履约/争议、托管支付与积分、平台信用与互评、社区与三档内容治理、私聊与站内通知、文件存储及全部核心业务事务一致性，通过 OpenAPI 契约对外提供 REST API | 不因引入 2.0 而拆分为多个业务微服务；不依赖 Agent Service 才能正常运行 |
 | **Agent Service（2.0 Python 后端）** | 负责 Agent 推理与执行循环、多模型适配与配置、业务工具注册与调用、Skills 与领域知识管理、会话状态与跨会话长期记忆、上下文工程、A2UI 界面生成与状态协同、AG-UI 流式事件输出及混合主动交互策略 | **严禁直接访问 MySQL 业务库或 Redis 业务会话库**；不得复制维护与 Java 后端脱节的业务状态机或权限规则；不新建重复的用户登录认证体系 |
-| **客户端（HarmonyOS 及既有 Web）** | HarmonyOS 客户端（ArkTS / ArkUI）作为 2.0 核心终端，通过 AGenUI 承载生成式 UI，并允许传统确定性页面与 Agent 交互界面共存；可直接调用 1.0 业务 API，也可经 AG-UI 接入 Agent Service。1.0 Web 客户端（Vue 3）继续承担既有 Web 业务与管理端能力 | 前端界面隐藏操作不替代服务端权限校验；不承担任意动态 HTML/JS 脚本执行 |
+| **客户端（HarmonyOS 及既有 Web）** | HarmonyOS 原生客户端（ArkTS / ArkUI / MVVM / State Management V2）作为 2.0 主终端，在同一应用内承载传统确定性业务页面与 Agent 智能交互，共享认证、业务组件与 Design Tokens；经 OpenAPI TS SDK（`@ohos/axios`）接入 1.0 业务与 Agent 确定性 REST，经 `@ag-ui/client` + `HarmonyAgent` 接入 AG-UI 流，由 FluidMarkdown 与 AGenUI 承载流式文本与生成式 UI。1.0 Web 客户端（Vue 3）继续承担既有 Web 业务与管理端能力 | 不在客户端实现 Agent Harness 或端侧本地 Agent；不复制服务端业务状态机与权限裁决；前端界面隐藏操作不替代服务端校验；不承担任意动态 HTML/JS 脚本执行 |
 
 ### 1.3 当前部署范围与现有实现改造原则
 
@@ -81,8 +81,8 @@ flowchart TB
 | Agent 数据存储与检索 | PostgreSQL + pgvector | 统一存储会话检查点、长期记忆、用户画像与向量检索；不引入独立向量数据库 |
 | 长期记忆管理 | LangGraph Store + LangMem（倾向方案） | Store 负责命名空间与持久化，LangMem 辅助记忆提取、更新与召回 |
 | 上下文管理与模型适配 | LangChain Middleware + LangChain Model Integrations | 分类管理上下文；统一接入多家模型供应商并按功能分配模型 |
-| 交互协议与生成式 UI | AG-UI + A2UI + AGenUI | 交互事件协议、声明式 UI 协议与 HarmonyOS 原生渲染器分层解耦 |
-| 2.0 客户端与认证 | HarmonyOS（ArkTS / ArkUI）；复用 1.0 JWT + Redis 刷新会话体系 | 原生渲染确定性页面与生成式 UI；复用既有认证身份 |
+| 交互协议与生成式 UI | AG-UI（1.0）+ A2UI（v0.9）+ AGenUI + FluidMarkdown | 交互事件协议、声明式 UI 协议、HarmonyOS 原生渲染器与流式富文本分层解耦 |
+| 2.0 鸿蒙客户端 | HarmonyOS NEXT、ArkTS/TS 混编、ArkUI、Stage 模型、MVVM、State Management V2、Navigation + NavPathStack | 统一承载传统业务页面与 Agent 交互；OpenAPI (`typescript-axios`) + `@ohos/axios` 接入普通 REST，`@ag-ui/client` + `HarmonyAgent`（扩展 `AbstractAgent`）接入 AG-UI 流；Asset Store Kit 保存刷新凭据 |
 
 ### 2.2 配套工程工具与运行时基线（已确定）
 
@@ -96,6 +96,14 @@ flowchart TB
 - `ag-ui-protocol` + `ag-ui-langgraph`：AG-UI 1.0 事件流、中断恢复与 A2UI v0.9 载荷传输集成。
 - `Ruff`、`pytest`：代码检查、格式化与自动化测试。
 - `Langfuse`：自托管（Docker Compose）运行链路追踪、Token 成本观测与行为评测，与 LangChain/LangGraph 回调原生集成。
+
+### 2.3 HarmonyOS 客户端核心技术栈与决策状态概要
+
+HarmonyOS 客户端完整技术选型、模块分层、适配链路及 PoC 兼容性验证清单见 [鸿蒙客户端总体架构与技术选型](design/harmonyos-client.md)，此处汇总核心结论：
+
+- **已确定的架构决策**：HarmonyOS NEXT 原生 Stage 模型、ArkUI、MVVM + State Management V2、`Navigation + NavPathStack`；统一双形态客户端与共享组件/Design Tokens；复用 1.0 `/api/v1/auth/token/*` 认证与 Asset Store Kit；采用 `@ohos/axios` + Network Kit 处理普通 REST 与实时通道，采用 AG-UI 1.0 + A2UI v0.9 + AGenUI 承载生成式交互；云端优先且不以旧教学 Demo 的自研协议与手工渲染器为兼容约束。
+- **推荐采用的实现方案**：业务侧通过 OpenAPI Generator（`typescript-axios`）自动生成 TS SDK 并经配置/模板接入 `@ohos/axios`；Agent 侧优先复用 `@ag-ui/client` + `@ag-ui/core`，通过扩展 `AbstractAgent` 建设 `HarmonyAgent`（Network Kit `requestInStream` + 增量 UTF-8 解码 + `eventsource-parser` + RxJS）；流式文本优先采用 FluidMarkdown；本地配置使用 ArkData Preferences（RelationalStore 按需引入）；测试采用 Hypium、UiTest 与平台无关 TS 单测。
+- **待验证的第三方库兼容性问题**：进入全量页面开发前须通过小型 PoC 验证 `@ag-ui/client` 依赖树及 Polyfill 范围、`typescript-axios` 与 `@ohos/axios`（含 OpenAPI 3.1.0 与 `multipart/form-data`）适配、`FluidMarkdown` / `AGenUI` 在目标 SDK 下的集成与滚动性能，以及 TS/RxJS 到 ArkUI State Management V2 的增量状态桥接（详见 [待决与后续演进事项](open-questions.md#12-鸿蒙客户端第三方库兼容性验证事项)）。
 
 ## 3. Agent Service 逻辑模块划分与单向依赖
 
@@ -265,9 +273,10 @@ CampusBridge 2.0 全面采用标准交互与生成式 UI 协议组合，替代�
 
 | 层次 | 技术选型 | 职责 |
 | --- | --- | --- |
-| 交互事件传输层 | **AG-UI** | 承载 Agent 运行状态、真实流式文本、工具调用进度、共享状态同步及客户端操作回传事件 |
-| 声明式界面描述层 | **A2UI** | 描述预定义组件树结构、组件属性、数据绑定、增量局部更新与可触发交互动作 |
-| 客户端原生渲染层 | **AGenUI + ArkUI** | 将 A2UI 描述映射并渲染为 HarmonyOS 原生组件与预定义业务组件 |
+| 交互事件传输层 | **AG-UI（1.0）** | 承载 Agent 运行状态、真实流式文本、工具调用进度、共享状态同步及客户端操作回传事件 |
+| 客户端协议适配层 | **`@ag-ui/client` + `HarmonyAgent`（扩展 `AbstractAgent`）** | 复用官方 SDK 的消息拼接、状态补丁与订阅能力，经 Network Kit `requestInStream`、`eventsource-parser` 与 RxJS 完成鸿蒙 SSE 传输适配（待 PoC 兼容性验证） |
+| 声明式界面描述层 | **A2UI（v0.9）** | 描述预定义组件树结构、组件属性、数据绑定、增量局部更新与可触发交互动作 |
+| 客户端流式文本与原生渲染层 | **FluidMarkdown + AGenUI + ArkUI** | FluidMarkdown 负责增量流式 Markdown 渲染；AGenUI 将 A2UI v0.9 映射为 ArkUI 原生组件与已注册的 7 个 CampusBridge 业务组件 |
 
 ```mermaid
 sequenceDiagram
@@ -311,7 +320,7 @@ sequenceDiagram
 1. **原生客户端刷新扩展（已确定）**：1.0 Web 端继续沿用现有的 `CB-REFRESH` Cookie + CSRF 双提交刷新链路；为避免 HarmonyOS 原生端手工模拟浏览器 Cookie/CSRF，在 1.0 Business Service 认证层新增轻量的原生客户端登录/刷新/退出入口，复用同一套 Redis 刷新会话、7 天有效期、原子轮换与防重放撤销逻辑，仅将刷新凭据改为请求体/Header 传递。详细契约见 [运行时、认证与业务工具设计](design/runtime-and-tools.md)。
 2. **Agent Service 本地验签与透传（已确定）**：客户端向 Agent Service 发起请求（含首次 Run 与 Interrupt Resume）时携带 `Authorization: Bearer <accessToken>`。Agent Service 共享 1.0 `JWT_SECRET` 在接入层本地验签，提取 `sub`、`sid`、`role`、`verified` 并连同原始 Bearer Token 注入运行时上下文；调用 1.0 Business API 时原样透传该 Bearer Token，由 1.0 强制执行角色、实名资格、对象归属、拉黑与可见性规则。
 
-**长时交互中的凭据边界**：用户 Access Token 有效期为 15 分钟，严禁将 Access Token 持久化写入 LangGraph Checkpoint、长期记忆或模型 Prompt。当 Agent 因等待用户输入或确认而暂停超过 15 分钟后，客户端在发起 Resume 请求前通过 1.0 刷新会话获取新的 Access Token 并随 Resume 请求传入运行时上下文。
+**长时交互中的凭据边界**：用户 Access Token 有效期为 15 分钟，严禁将 Access Token 持久化写入 LangGraph Checkpoint、长期记忆或模型 Prompt。HarmonyOS 客户端将 `refreshToken` 持久化于 **Asset Store Kit**，`accessToken` 仅驻留内存，并通过全局统一的**单飞刷新锁**收敛来自 Business API 与 Agent API 的并发 `401` 刷新请求（避免因并发携带旧 `refreshToken` 触发 1.0 重放撤销）。当 Agent 因等待用户输入或确认而暂停超过 15 分钟后，客户端在发起 Resume 请求前通过 `/api/v1/auth/token/refresh` 获取新令牌并随 Resume 请求传入。
 
 ### 9.2 写操作授权绑定与幂等保护
 
@@ -331,3 +340,5 @@ sequenceDiagram
 | **ADR-07** | 单主 Agent 与多模型分工 | 单一主 Agent + 按功能配置的专用 LLM 组件 | 满足成本、延迟与上下文隔离需求，避免为了多模型调用强行引入高复杂度的 Multi-Agent 编排；仅在确有并行自治需求时再按需引入子 Agent |
 | **ADR-08** | 交互草稿与 1.0 草稿箱同步 | 已实名用户采用全程实时双向同步（每次修改同步 1.0 `task_drafts`） | 确保用户在 Agent 对话与传统草稿箱页面之间切换时始终看到最新草稿，且发布时可直接复用 `POST /task-drafts/{draftId}/publish` 一步转正并天然防重 |
 | **ADR-09** | 原生端刷新与跨服务验签 | 1.0 新增原生客户端刷新入口；Agent Service 共享 `JWT_SECRET` 本地验签并透传 Bearer | 避免 HarmonyOS 原生端手工维护浏览器式 Cookie+CSRF；本地验签零额外网络跳数，同时完全保留 1.0 刷新会话轮换、撤销与业务权限最终裁决权 |
+| **ADR-10** | 鸿蒙客户端基础架构与双形态融合 | 采用 HarmonyOS NEXT 原生 Stage 模型、ArkUI、MVVM + State Management V2 与 `Navigation + NavPathStack`，在同一应用内统一承载传统页面与 Agent 交互；业务组件与 Design Tokens 全局复用 | 依托鸿蒙官方体系控制架构复杂度，避免割裂为两套视觉或双应用；明确排除第三方路由/全局状态框架、端侧本地 Agent、WebView 承载主对话以及对教学 Demo 旧协议的强制兼容 |
+| **ADR-11** | 鸿蒙端双通道接入与流式渲染路线 | 普通 REST 走 OpenAPI Generator（`typescript-axios`）+ `@ohos/axios`；AG-UI 流优先复用 `@ag-ui/client` 并扩展 `AbstractAgent` 建设 `HarmonyAgent`（Network Kit `requestInStream` + `eventsource-parser` + RxJS）；流式文本采用 FluidMarkdown，动态界面采用 AGenUI | 业务契约自动化并直接复用原生传输能力，避免为移植 `HttpAgent` 模拟完整浏览器 Fetch/ReadableStream 运行时，也不默认 Fork 或从零自研 AG-UI Client；第三方库依赖树与目标 SDK 适配经小型 PoC 验证确认 |
