@@ -18,10 +18,10 @@
 | --- | --- |
 | [2.0 需求规格](agent/srs.md) | 2.0 产品定位、校园互助场景、Agent 核心能力、生成式 UI 与安全边界 |
 | [2.0 总体架构](agent/architecture.md) | 双后端服务拓扑、Agent Harness 选型、工具与知识工程、记忆、上下文、模型管理及 ADR |
-| [运行时、认证与业务工具设计](agent/design/runtime-and-tools.md) | `agent-service/` 目录结构、1.0 原生刷新认证扩展、OpenAPI Client、精选工具目录、Skills、上下文与模型策略 |
-| [记忆、存储与草稿同步设计](agent/design/memory-and-data.md) | PostgreSQL + pgvector 存储边界、State 结构、`task_drafts` 实时双向同步与长期记忆模型 |
-| [交互协议、生成式 UI 与部署设计](agent/design/interaction-and-ui.md) | AG-UI/A2UI/AGenUI 契约、组件目录、Interrupt 审批与防重、对话内混合主动、部署与可观测性 |
-| [鸿蒙客户端架构与技术选型](agent/design/harmonyos-client.md) | HarmonyOS 客户端双形态目标、MVVM + State V2 架构、OpenAPI TS SDK、HarmonyAgent 适配、FluidMarkdown/AGenUI 与 PoC 验证项 |
+| [运行时、认证与业务工具设计](agent/design/runtime-and-tools.md) | `agent-service/` 单向模块依赖、1.0 原生令牌刷新、OpenAPI Client、精选工具目录、Skills、上下文与模型策略 |
+| [记忆、存储与状态边界设计](agent/design/memory-and-data.md) | PostgreSQL + `pgvector` 存储归属、进程内会话互斥、1.0 草稿引用协作、Surface 生命周期与长期记忆模型 |
+| [交互协议、生成式 UI 与部署设计](agent/design/interaction-and-ui.md) | `/api/agent/v1` REST 与 AG-UI 1.0 线协议、统一时间线冷启动契约、A2UI v0.9 目录、审批防重边界与部署观测 |
+| [鸿蒙客户端架构与技术选型](agent/design/harmonyos-client.md) | HarmonyOS 客户端双形态目标、MVVM + State V2 架构、OpenAPI TS SDK、`HarmonyAgent` 适配、FluidMarkdown/AGenUI 与 PoC 验证项 |
 | [2.0 待决与后续演进事项](agent/open-questions.md) | 暂搁置的外部核对、鸿蒙端第三方库兼容性验证项及非首阶段演进边界 |
 
 ## 其他资料

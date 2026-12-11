@@ -1,239 +1,127 @@
-# 交互协议、生成式 UI、审批防重与部署详细设计
+# 交互协议、生成式 UI 与部署设计
 
-**版本：** 1.1 · **更新日期：** 2026-12-11
+**版本：** 2.0 · **更新日期：** 2026-12-12
 
-**用途：** 依据 [2.0 需求规格](../srs.md) 与 [2.0 总体架构](../architecture.md)，冻结 Agent Service（`agent-service/`）对外 REST/AG-UI 1.0 线协议、统一响应与错误信封、确定性草稿直调通道、与 HarmonyOS AGenUI 对齐的 **A2UI v0.9** 载荷结构与组件目录、基于 `HumanInTheLoopMiddleware` 的审批锁定与防重机制、首阶段对话内混合主动规则，以及部署编排、Langfuse 观测与分级验证方案。
+**用途：** 依据 [2.0 需求规格](../srs.md) 与 [2.0 总体架构](../architecture.md)，冻结 Agent Service（`/api/agent/v1`）对外 HTTP 与 AG-UI 1.0 线协议、冷启动统一时间线契约、A2UI v0.9 受控组件目录、高影响写操作审批防重边界、对话内主动交互原则以及部署与观测规范。
 
-## 1. 会话端点、统一响应信封与双通道分离
+## 1. HTTP 端点与统一响应信封
 
-Agent Service 统一使用 `/api/agent/v1` 前缀，全部业务接口均须携带有效 1.0 访问令牌（`Authorization: Bearer <accessToken>`），所有会话操作均校验 `agent_threads.user_id == AgentRuntimeContext.user_id`。
+Agent Service 统一使用 `/api/agent/v1` 前缀，除健康检查外全部接口须携带有效 1.0 JWT（`Authorization: Bearer <accessToken>`），会话操作严格校验 `agent_threads.user_id == AgentRuntimeContext.user_id`。
 
-### 1.1 统一非流式响应与错误信封（对齐 1.0 契约）
-
-所有非流式 JSON 接口沿用与 1.0 一致的外层响应格式，响应头统一回传 `X-Trace-Id`（与 `meta.requestId` 一致）：
+### 1.1 非流式响应与错误信封（对齐 1.0）
 
 - **成功响应**：`{ "code": "SUCCESS", "message": "ok", "data": <T>, "meta": { "requestId": "<trace_id>" } }`
-- **错误响应**：`{ "code": "<ERROR_CODE>", "message": "<人类可读说明>", "errors": [{ "field": "...", "message": "..." }], "meta": { "requestId": "<trace_id>" } }`
-- **典型错误码**：`AUTHENTICATION_REQUIRED`（401）、`ACCESS_DENIED`（403）、`RESOURCE_NOT_FOUND`（404）、`VALIDATION_FAILED`（400）、`DRAFT_VERSION_CONFLICT` / `APPROVAL_STALE` / `RUN_ALREADY_ACTIVE`（409）、`SERVICE_UNAVAILABLE` / `INTERNAL_ERROR`（503/500）。
+- **错误响应**：`{ "code": "<ERROR_CODE>", "message": "<说明>", "errors": [{ "field": "...", "message": "..." }], "meta": { "requestId": "<trace_id>" } }`
+- **核心错误码**：`VALIDATION_FAILED`（400）、`AUTHENTICATION_REQUIRED`（401）、`ACCESS_DENIED`（403）、`RESOURCE_NOT_FOUND`（404）、`APPROVAL_STALE` / `RUN_ALREADY_ACTIVE` / `WRITE_ALREADY_ATTEMPTED`（409）、`SERVICE_UNAVAILABLE` / `INTERNAL_ERROR`（503/500）。
 
-### 1.2 HTTP 端点清单（明确分离确定性直调与 AG-UI 模型流）
+### 1.2 HTTP 端点清单
 
-| 端点 | 方法 | 通道类型 | 职责 |
+| 端点 | 方法 | 协议类型 | 职责 |
 | --- | --- | --- | --- |
-| `/api/agent/v1/threads` | `POST` | 确定性 REST | 创建新会话，写入 `agent_threads`；可选携带入口上下文 `draftId` 或 `taskId`（带 `draftId` 时立即回填 `active_draft`） |
-| `/api/agent/v1/threads` | `GET` | 确定性 REST | 分页查询本人会话目录（`page`、`size`，按 `updated_at` 倒序） |
-| `/api/agent/v1/threads/{threadId}` | `GET` | 确定性 REST | 读取会话全量快照（近期消息、最新 `activeDraft` 与 `stateVersion`、活跃 A2UI Surface 快照、当前 `pendingApproval`），支撑冷启动与断线恢复 |
-| `/api/agent/v1/threads/{threadId}` | `DELETE` | 确定性 REST | 归档或删除本人会话记录 |
-| `/api/agent/v1/threads/{threadId}/draft` | `PUT` | **确定性直调（0 次 LLM 调用）** | 承接 `TaskDraftEditor` 表单直接修改保存：校验 `clientStateVersion`，调用 `DraftSyncService` 实时双向同步 1.0 `task_drafts` 并更新 Checkpointer State（`stateVersion + 1`、作废旧审批），返回最新 `TaskDraftState` 与对应 A2UI v0.9 `updateDataModel` 补丁 |
-| `/api/agent/v1/threads/{threadId}/runs/stream` | `POST` | **AG-UI 1.0 SSE 流** | 主流式交互端点（`text/event-stream`、`Cache-Control: no-store`、`X-Accel-Buffering: no`），承载自然语言消息、需模型决策的 A2UI `userAction` 以及 `RunAgentInput.resume` 中断恢复 |
-| `/api/agent/v1/threads/{threadId}/runs/{runId}/cancel` | `POST` | 确定性 REST | 取消运行中的 Run，中止当前模型流与未提交工具调用 |
-| `/api/agent/v1/memories` 等 | `GET` / `PATCH` / `DELETE` | 确定性 REST | 本人长期记忆查看、画像修正与单条删除（见 [记忆与草稿同步设计](memory-and-data.md#43-提取更新召回与用户自助管理)） |
-| `/api/agent/v1/health` | `GET` | 公开只读 | 进程、PostgreSQL（pgvector）及 1.0 Business Service 连通性健康检查 |
+| `/api/agent/v1/threads` | `POST` | REST | 创建新会话，可选携带入口引用 `draftId` 或 `taskId`（仅记录引用，不复制 1.0 草稿全量字段） |
+| `/api/agent/v1/threads` | `GET` | REST | 分页查询本人活跃会话目录（`page`、`size`，按 `updated_at` 倒序） |
+| `/api/agent/v1/threads/{threadId}` | `GET` | REST | 冷启动与断线恢复：返回会话元数据、按时间顺序排列的统一对话流 `timeline`（支持分页）及当前状态摘要 |
+| `/api/agent/v1/threads/{threadId}` | `DELETE` | REST | 归档删除本人会话（受进程内会话互斥保护） |
+| `/api/agent/v1/threads/{threadId}/runs/stream` | `POST` | AG-UI 1.0 SSE | 主流式交互端点（`text/event-stream`、`Cache-Control: no-store`、`X-Accel-Buffering: no`） |
+| `/api/agent/v1/threads/{threadId}/runs/{runId}/cancel` | `POST` | REST | 取消指定运行中的 Run，中止当前模型流与未提交工具调用 |
+| `/api/agent/v1/memories` 等 | `GET` / `PATCH` / `DELETE` | REST | 本人长期记忆与偏好画像查看、修正和单条删除（见 [记忆与状态边界设计](memory-and-data.md#43-提取单轮召回复用与自助管理接口)） |
+| `/api/agent/v1/health` | `GET` | 公开只读 | 进程、PostgreSQL（`pgvector`）与 1.0 Business Service 连通性健康检查 |
 
-## 2. AG-UI 1.0 + A2UI v0.9 标准线协议（已冻结）
+> 任务草稿表单的创建与保存直接调用 1.0 `/api/v1/task-drafts`，不经 Agent Service 代理；每日签到等纯确定性业务按钮同样由客户端直调 1.0。
 
-服务端直接基于 **`ag-ui-protocol >= 1.0.0`** 与 **`ag-ui-langgraph >= 0.1.0`** 构建流式交互链路，生成的界面描述严格遵循 **Google A2UI v0.9**（与 HarmonyOS 原生渲染器 **AGenUI** 直接对接），不再自定义私有流事件名或私有卡片协议。
+### 1.3 冷启动会话详情统一时间线契约（`GET /api/agent/v1/threads/{threadId}`）
 
-### 2.1 AG-UI 请求载荷（`ag_ui.core.RunAgentInput`）
+为确保客户端冷启动或切换会话后能够按原顺序完整还原文本消息与生成式 UI 的混排位置，并支持长会话向上翻页，`GET /api/agent/v1/threads/{threadId}` 支持查询参数 `before`（可选游标，用于向前加载更早条目）与 `limit`（默认 `30`，上限 `100`），返回结构约定如下（全 camelCase）：
 
-`POST /api/agent/v1/threads/{threadId}/runs/stream` 接收标准 `RunAgentInput` JSON（其中 `threadId` 须与路径 `{threadId}` 一致）：
-
-- **自然语言对话**：填写 `threadId`、`runId`、`messages`（追加最新 `user` 消息）及可选 `forwardedProps.clientStateVersion`、`forwardedProps.activeSurfaceId`。
-- **需模型决策的 A2UI 客户端交互（`userAction`）**：在 `forwardedProps.userAction` 中传递 AGenUI 上报的标准动作对象：
-  ```json
-  {
-    "threadId": "th_01J...",
-    "runId": "run_01J...",
-    "messages": [],
-    "forwardedProps": {
-      "clientStateVersion": 3,
-      "userAction": {
-        "name": "compare_applicants",
-        "surfaceId": "surface_task_42",
-        "sourceComponentId": "btn_compare",
-        "context": { "taskId": 42 }
-      }
-    }
-  }
-  ```
-- **Interrupt 恢复（审批决策或 `ask_user` 表单提交）**：使用 AG-UI 1.0 标准 `resume` 数组，由 `ag-ui-langgraph` 自动映射为 LangGraph `Command(resume=...)`：
-  ```json
-  {
-    "threadId": "th_01J...",
-    "runId": "run_01J...",
-    "messages": [],
-    "forwardedProps": { "clientStateVersion": 3 },
-    "resume": [
-      {
-        "interruptId": "<LangGraph Interrupt.id>",
-        "status": "resolved",
-        "payload": {
-          "decisions": [{ "type": "approve" }],
-          "approvalId": "appr_01J...",
-          "stateVersion": 3
-        }
-      }
-    ]
-  }
-  ```
-
-### 2.2 AG-UI 服务端 SSE 事件流与 A2UI v0.9 封装
-
-`LangGraphAgent` 显式配置 **`emit_interrupt_outcome=True`**（按 AG-UI 1.0 标准在中断时通过 `RUN_FINISHED` 报告 `outcome: "interrupt"`），并按以下事件映射推送：
-
-| 语义 | 标准 AG-UI 事件类型 | 精确载荷约定 |
+| 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| **执行起止与错误** | `RUN_STARTED`、`RUN_FINISHED`、`RUN_ERROR` | 正常完成时 `RUN_FINISHED.outcome = "success"`；遇到 `HumanInTheLoopMiddleware` 或 `ask_user` 暂停时，`RUN_FINISHED.outcome = "interrupt"` 且 `result` 包含标准 `AGUIInterrupt` 列表（`id`、`reason`、`message`、`toolCallId`、`responseSchema`、`metadata`） |
-| **真实流式文本** | `TEXT_MESSAGE_START` → `TEXT_MESSAGE_CONTENT` → `TEXT_MESSAGE_END` | 实时透传主模型增量 Token，严禁预写文本模拟流式 |
-| **工具执行可见性** | `TOOL_CALL_START` → `TOOL_CALL_ARGS` → `TOOL_CALL_END` → `TOOL_CALL_RESULT` | 展示正在执行的业务工具与脱敏结果，绝不透出 Bearer Token |
-| **共享状态同步** | `STATE_SNAPSHOT`、`STATE_DELTA` | 同步 `activeDraft`、`stateVersion`、`activeTaskContext`、`pendingApproval` 摘要（RFC 6902 JSON Patch） |
-| **A2UI v0.9 界面创建/组件更新/删除** | `ACTIVITY_SNAPSHOT`（`activityType: "a2ui-surface"`） | `content` 固定使用 `ag_ui_langgraph.A2UI_OPERATIONS_KEY`（`"a2ui_operations"`）承载 A2UI v0.9 操作数组：`createSurface`、`updateComponents`（扁平邻接表）、`updateDataModel`、`deleteSurface` |
-| **A2UI v0.9 局部数据刷新** | `ACTIVITY_DELTA` 或 `ACTIVITY_SNAPSHOT`（含单条 `updateDataModel`） | 仅更新指定 `surfaceId` 下某个 JSON `path` 的数据模型，保持客户端表单输入焦点不整页重绘 |
+| 会话基础字段 | 对象展开 | `threadId`、`title`、`activeDraftId`、`status`、`lastMessagePreview`、`createdAt`、`updatedAt` |
+| `timeline` | `TimelineItem[]` | 按时间正序（旧 → 新）排列的统一对话流条目，每项包含 `itemId`、`kind`（`"message"` 或 `"surface"`）、`createdAt`，以及：<br>• `kind == "message"`：`role`（`"user"` / `"assistant"`）、`content`（Markdown 文本）<br>• `kind == "surface"`：`surfaceId`、`operations`（该 Surface 当前最新完整快照的 A2UI v0.9 操作数组） |
+| `hasMore` / `nextBefore` | `boolean` / `string \| null` | 是否存在更早历史及下一页 `before` 游标 |
+| `activeDraftId` | `int \| null` | 当前会话绑定的 1.0 草稿编号（前端渲染草稿表单时直拉 1.0 最新草稿） |
+| `activeTaskContext` | `object \| null` | 当前讨论的正式任务/履约轻量引用（`taskId`、可选 `fulfillmentId`、`roleInTask`） |
+| `pendingApproval` | `object \| null` | 当前挂起的审批摘要（含 `interruptId`、`approvalId`、`actionName`、`actionTitle`、`summary`、`riskSummary`、`draftId`、`draftUpdatedAt`）；无挂起审批时为 `null` |
 
-会话详情与 AG-UI 状态使用 camelCase。`activeTaskContext` 包含 `taskId` 及已有的 `fulfillmentId`、`roleInTask`。`pendingApproval` 公开 `approvalId`、`actionName`、`stateVersion` 和 `riskSummary`，会话详情另含 `summary`。
+## 2. AG-UI 1.0 + A2UI v0.9 线协议（已冻结）
 
-**标准 A2UI v0.9 载荷示例（`ACTIVITY_SNAPSHOT`）**：
+服务端基于 `ag-ui-protocol`（1.0）与 `ag-ui-langgraph` 输出标准事件流，动态界面描述严格遵循 **A2UI v0.9**，与鸿蒙端 `@ag-ui/client` + `AGenUI` 直接对接。
 
-```json
-{
-  "type": "ACTIVITY_SNAPSHOT",
-  "messageId": "msg_a2ui_01",
-  "activityType": "a2ui-surface",
-  "content": {
-    "a2ui_operations": [
-      {
-        "version": "v0.9",
-        "createSurface": {
-          "surfaceId": "draft_editor_1",
-          "catalogId": "https://campusbridge.local/a2ui/v0_9/campus_catalog.json"
-        }
-      },
-      {
-        "version": "v0.9",
-        "updateComponents": {
-          "surfaceId": "draft_editor_1",
-          "components": [
-            { "id": "root", "component": "Column", "children": ["editor"] },
-            {
-              "id": "editor",
-              "component": "TaskDraftEditor",
-              "draftId": { "path": "/draft/draftId" },
-              "stateVersion": { "path": "/draft/stateVersion" },
-              "fields": { "path": "/draft/fields" },
-              "missingFields": { "path": "/draft/missingRequiredFields" }
-            }
-          ]
-        }
-      },
-      {
-        "version": "v0.9",
-        "updateDataModel": {
-          "surfaceId": "draft_editor_1",
-          "path": "/draft",
-          "value": { "draftId": 108, "stateVersion": 2, "fields": { "category": "ERRAND", "rewardType": "ONLINE", "rewardAmount": 15 } }
-        }
-      }
-    ]
-  }
-}
-```
+### 2.1 流式请求载荷（`RunAgentInput`）
+
+`POST /api/agent/v1/threads/{threadId}/runs/stream` 接收标准 AG-UI `RunAgentInput`（`threadId` 须与路径参数一致，`runId` 唯一标识本次执行）：
+
+1. **自然语言输入**：携带最新 `user` 消息的 `messages` 列表。
+2. **需模型决策的 A2UI 客户端交互**：在 `forwardedProps.userAction` 中传递标准动作对象（`name`、`surfaceId`、`sourceComponentId`、`context`）。
+3. **中断恢复（审批决策或 `ask_user` 回复）**：在 `resume[]` 中提交单条 `ResumeEntry`（`interruptId`、`status`: `"resolved"` / `"cancelled"`、`payload`）。高影响写审批的 `payload` 携带 `approvalId`、`decisions: [{ "type": "approve" | "reject" }]` 及锁定版本校验字段（如草稿相关操作的 `draftUpdatedAt`）。
+
+### 2.2 服务端 SSE 事件流
+
+| 语义 | AG-UI 1.0 事件类型 | 关键载荷契约 |
+| --- | --- | --- |
+| **执行起止与中断** | `RUN_STARTED`、`RUN_FINISHED`、`RUN_ERROR` | `RUN_FINISHED.outcome` 为 AG-UI 1.0 **对象结构**：正常结束时 `outcome: { "type": "success" }`；因审批或 `ask_user` 暂停时 `outcome: { "type": "interrupt", "interrupts": [{ "id", "reason", "message", "toolCallId", "metadata", "responseSchema" }] }`。认证过期通过 `RUN_ERROR`（`code: "AUTHENTICATION_REQUIRED"`）或认证重试中断通知客户端刷新令牌 |
+| **真实流式文本** | `TEXT_MESSAGE_START` → `TEXT_MESSAGE_CONTENT` → `TEXT_MESSAGE_END` | 实时透传主模型增量 Token，禁止预写文本模拟流式 |
+| **工具执行进度** | `TOOL_CALL_START` → `TOOL_CALL_ARGS` → `TOOL_CALL_END` → `TOOL_CALL_RESULT` | 展示正在执行的业务工具与脱敏结果 |
+| **共享状态同步** | `STATE_SNAPSHOT`、`STATE_DELTA` | 同步 `activeDraftId`、`activeTaskContext`、`pendingApproval` 等轻量共享状态（RFC 6902 JSON Patch） |
+| **A2UI v0.9 界面事件** | `ACTIVITY_SNAPSHOT` / `ACTIVITY_DELTA`（`activityType: "a2ui-surface"`） | `content.a2ui_operations` 承载标准 A2UI v0.9 操作数组：`createSurface`、`updateComponents`（扁平邻接表，`root` 为根节点）、`updateDataModel`、`deleteSurface` |
 
 ## 3. A2UI v0.9 受控组件目录与交互原语
 
-CampusBridge 定义扩展目录 `https://campusbridge.local/a2ui/v0_9/campus_catalog.json`，继承 A2UI v0.9 标准基础目录 `https://a2ui.org/specification/v0_9/basic_catalog.json`（与 `ag_ui_langgraph.BASIC_CATALOG_ID` 一致）。服务端发出前执行 Pydantic 白名单校验，HarmonyOS 客户端 AGenUI 渲染前执行二次白名单校验。
+CampusBridge 扩展目录 `https://campusbridge.local/a2ui/v0_9/campus_catalog.json` 继承 A2UI v0.9 基础目录。服务端发出前执行白名单校验，鸿蒙端 AGenUI 渲染前执行二次白名单校验。
 
-### 3.1 第一类：7 个 CampusBridge 专属业务组件
+### 3.1 7 个 CampusBridge 专属业务组件
 
-| 组件名 | 业务语义 | 绑定数据路径与关键属性 |
+| 组件名 | 业务语义 | 核心绑定属性与动作边界 |
 | --- | --- | --- |
 | `TaskCard` | 单个互助任务卡片 | `taskId`、`title`、`category`、`matchingMode`、`rewardType`/`rewardAmount`/`rewardDescription`、`campus`、`location`、`deadline`、`status`、`publisherCreditLevel` |
-| `TaskList` | 任务发现与推荐列表 | `items: TaskCard[]`、`matchReasons`、`total`、`hasMore`、分页与筛选快捷动作 |
-| `TaskDraftEditor` | 任务发布交互草稿表单 | `draftId`、`persisted`（是否已同步 1.0 草稿箱）、`stateVersion`、14 个任务草稿字段、`missingRequiredFields`；点击“保存草稿”直接调确定性接口 `PUT /threads/{id}/draft`，点击“申请发布”派发 `userAction` |
-| `ApplicantComparison` | 候选申请者横向对比视图 | `taskId`、`applicants[]`（昵称、头像、实名标记、信用分/档位、接单完成数与好评率、申请留言）、选定申请者动作 |
-| `UserCreditBadge` | 用户公开信用与评价画像 | `userId`、`nickname`、`verified`、`creditScore`、`creditLevel`、`averageRating`、关注/互关状态、分角色完成数与好评率 |
-| `FulfillmentTracker` | 单次履约状态与进度视图 | `fulfillmentId`、`taskId`、`status`、冷静期/24 小时超时提示、受权 `routeHint`、最新完成凭证与驳回说明、快捷下一步动作 |
-| `ApprovalConfirmPanel` | 高影响写操作审批面板 | `interruptId`、`approvalId`、`stateVersion`、`actionTitle`、`summaryRows`（锁定参数键值对）、`riskNotice`（资金冻结/扣分/不可修改等提示）、确认与取消按钮（触发 `RunAgentInput.resume`） |
+| `TaskList` | 任务发现与推荐列表 | `items`、`matchReasons`、`total`、`hasMore`、`actions` |
+| `TaskDraftEditor` | 任务发布交互草稿表单 | `draftId`、`fields`、**`missingRequiredFields`**（全端统一缺项字段名）；保存草稿由客户端直调 1.0 `/api/v1/task-drafts`，发起发布派发 `userAction` |
+| `ApplicantComparison` | 候选申请者横向对比视图 | `taskId`、`applicants`（信用档位、分角色完成数与好评率、申请留言）、选定动作 |
+| `UserCreditBadge` | 用户公开信用与评价画像 | `userId`、`nickname`、`verified`、`creditScore`、`creditLevel`、`averageRating`、关注/互关态与分角色统计 |
+| `FulfillmentTracker` | 单次履约状态与进度视图 | `fulfillmentId`、`taskId`、`status`、`routeHintAvailable`（布尔标记，不携带 `routeHint` 原文）、`latestProof`、`rejectReason`、`actions`（含跳转原生履约详情页查看交付提示与带图上传） |
+| `ApprovalConfirmPanel` | 高影响写操作审批面板 | `interruptId`、`approvalId`、`actionTitle`、`summaryRows`、`riskNotice`、确认/取消按钮（触发 `RunAgentInput.resume`） |
 
-### 3.2 第二类：A2UI v0.9 基础通用原语（AGenUI 原生支持）
+### 3.2 A2UI v0.9 基础通用原语与动作语义
 
-- **布局容器**：`Column`、`Row`、`Card`、`List`、`Tabs`、`Divider`。
-- **信息展示**：`Text`、`Badge`、`Icon`、`Image`、`Markdown`、`AlertBanner`。
-- **受控输入**：`TextField`、`CheckBox`、`ChoicePicker`、`DateTimeInput`、`Slider`。
-- **动作按钮（`Button`）**：绑定四类明确路由语义——① 本地客户端状态切换（如展开/折叠）、② 确定性直调 `PUT /threads/{id}/draft`（表单草稿保存）、③ 回传 AG-UI `forwardedProps.userAction` 或 `resume`、④ 跳转鸿蒙既有原生页面（`navigateNative`：实名认证页、私聊窗口、传统草稿箱页、任务详情页）。
+- **基础原语**：容器（`Column`、`Row`、`Card`、`List`、`Tabs`、`Divider`）、展示（`Text`、`Badge`、`Icon`、`Image`、`Markdown`、`AlertBanner`）、受控输入（`TextField`、`CheckBox`、`ChoicePicker`、`DateTimeInput`、`Slider`）与 `Button`。
+- **四类动作语义**：
+  1. **本地界面切换**（`functionCall: toggle`）：纯客户端展开/折叠等交互；
+  2. **客户端直调 1.0 业务接口**（如保存任务草稿、签到）：不经 Agent 推理；
+  3. **回传 AG-UI 事件**（`event` → `forwardedProps.userAction` 或 `resume`）：触发 Agent 继续推理或恢复中断；
+  4. **原生页面跳转**（`functionCall: navigateNative`）：跳转实名认证页（`verification`）、私聊（`privateChat`）、传统草稿箱（`taskDrafts`）、任务/履约详情与带图上传页（`taskDetail` / `fulfillmentDetail`）。
 
 ### 3.3 面向主 Agent 的 3 个 UI 原语工具
 
-高影响写审批已由 `HumanInTheLoopMiddleware` 自动拦截，主 Agent 仅需绑定以下 3 个 UI 原语工具（均经过 A2UI v0.9 Schema 校验后再封装为 `ACTIVITY_SNAPSHOT`）：
-
 | 原语工具 | 是否中断 | 职责 |
 | --- | --- | --- |
-| `show_ui(surface_id, components, data_model)` | 否 | 发出 `createSurface` + `updateComponents` + `updateDataModel`，非阻塞展示任务列表、草稿表单、候选人对比、履约进度或待办汇总 |
-| `update_ui(surface_id, data_path, value, components?)` | 否 | 对已有 Surface 发出 `updateDataModel`（及可选 `updateComponents`），增量同步自然语言改动的草稿或任务数据，不整页重绘 |
-| `ask_user(surface_id, prompt, components, data_model)` | 是（调用 LangGraph `interrupt(...)`） | 仅在缺失关键信息无法推进时渲染澄清表单/选项并挂起，等待用户通过表单或自然语言回复后恢复 |
+| `show_ui(surface_id, components, data_model)` | 否 | 渲染新 Surface 并记录到时间线快照 |
+| `update_ui(surface_id, data_path, value, components?)` | 否 | 增量下发 `updateDataModel`（及可选 `updateComponents`），并在持久化状态中覆盖保存该 Surface 的最新完整快照 |
+| `ask_user(surface_id, prompt, components, data_model)` | 是 | 缺关键信息无法推进时渲染澄清表单并挂起，用户经表单或自然语言任一方式回复后恢复并退场清理该临时表单 |
 
-## 4. 高影响写操作审批锁定与防重机制
+## 4. 高影响写操作审批锁定与防重边界
 
-[业务工具目录](runtime-and-tools.md#42-工具清单10-映射与权限分级) 中的全部 13 个**高影响写工具**均注册到 `HumanInTheLoopMiddleware(interrupt_on=..., interrupt_mode="batched")`，仅允许 `["approve", "reject"]`，并叠加版本锁定与数据库防重守卫：
+全部高影响写工具均受统一审批机制拦截，遵循“**锁定参数 → 暂停审批 → 防重执行**”闭环，仅开放 `approve` 与 `reject`（不开放模型层面 `edit`）：
 
-```mermaid
-flowchart TB
-    Call["主 Agent 发起高影响写工具调用"] --> Pre["前置业务检查<br/>实名 / 必填字段 / 积分余额 / 状态"]
-    Pre -->|前置不满足| Explain["工具直接返回业务原因，不触发审批中断"]
-    Pre -->|前置通过| HITL["HumanInTheLoopMiddleware 拦截挂起<br/>生成 approval_id + param_digest + 绑定 state_version"]
-    HITL --> Emit["下发 ApprovalConfirmPanel (A2UI v0.9)<br/>与 RUN_FINISHED(outcome=interrupt)"]
-    Emit --> Resume{"客户端提交 RunAgentInput.resume"}
-    Resume -->|reject / 取消| Clear["清空 pending_approval，不调 1.0 写接口"]
-    Resume -->|草稿已变更导致 stateVersion 不匹配| Stale["返回 409 APPROVAL_STALE，拒绝旧确认"]
-    Resume -->|approve 且版本/摘要匹配| Guard["向 agent_write_executions 写 PENDING<br/>唯一约束 (user_id, thread_id, approval_id)"]
-    Guard -->|已存在 SUCCEEDED| Replay["直接返回首次结果摘要，绝不重复调 1.0"]
-    Guard -->|首次执行| Exec["直接以锁定工具参数调用 1.0 Business API<br/>（不交由模型二次生成参数）"]
-    Exec -->|成功| Done["更新记录为 SUCCEEDED，清空 pending_approval<br/>下发结果卡片"]
-    Exec -->|1.0 返回 401 令牌过期| Refresh["保留 pending_approval 与挂起态<br/>通知客户端刷新令牌后重发 resume"]
-    Exec -->|1.0 返回业务冲突 409| Fail["标记记录为 FAILED，返回冲突事实供重新决策"]
-```
+1. **审批卡内容与单一裁决点**：确认卡仅展示“要做什么（`actionTitle`）+ 锁定参数摘要（`summaryRows`）+ 通用风险说明（`riskNotice`，如退出履约提示“接单 5 分钟内退出不扣分，超时扣 6 信用分，以提交时为准”）”，不在弹卡前重复计算 1.0 状态机或冷静期。
+2. **参数与草稿版本锁定**：恢复执行时直接按挂起时锁定的参数（比对 `param_digest`）调用 1.0 API，不交由模型二次拼参；对草稿发布或删除，同步比对 1.0 当前 `draftUpdatedAt`，若挂起期间草稿已被修改则拒绝旧确认（`409 APPROVAL_STALE`）。
+3. **防重与失败分流策略**（基于 `agent_write_executions` 唯一约束 `(user_id, thread_id, approval_id)`）：
+   - **已执行成功（`SUCCEEDED`）的重放**：直接返回首次结果摘要，绝不重复调用 1.0；
+   - **明确未发出（如无法连接 1.0）或 `401` 令牌过期**：撤回 `PENDING` 占位，允许客户端刷新令牌或重试；
+   - **明确业务拒绝（1.0 返回 4xx）**：标记记录为 `FAILED`，将 1.0 拒绝原因直接反馈用户；
+   - **请求已发出但读超时或 5xx（不确定 1.0 是否已生效）**：保留拦截记录防止重复扣款/发单，向用户明确提示“请求超时或服务异常，请先核对任务/订单是否已生效，未生效再重新发起”，不在 2.0 另建自动对账机制。
 
-**三项核心安全不变量**：
+## 5. 首阶段对话内混合主动交互原则
 
-1. **参数锁定防漂移**：`HumanInTheLoopMiddleware` 禁用 `"edit"`，恢复后 LangGraph 原样执行挂起时的工具调用参数；审批守卫二次比对 `param_digest`，杜绝参数被模型或中间链路篡改。
-2. **版本校验防旧卡误触**：草稿或目标状态经表单直调或对话修改后，`state_version` 递增且 `pending_approval` 失效；客户端误提交旧卡片直接返回 `409 APPROVAL_STALE`。
-3. **双层防重**：`agent_write_executions` 的 `(user_id, thread_id, approval_id)` 唯一约束拦截并发双击与网络重试；任务发布优先调用 `POST /api/v1/task-drafts/{draftId}/publish`，叠加 1.0 “发布即原子删除草稿”的数据库防重保护。
+首阶段聚焦**对话内主动协助**，不设新开空会话自动全量扫库生成待办卡片的机制（通知角标、待验收与签到总览由传统页面直接复用 1.0）：
 
-## 5. 首阶段对话内混合主动交互策略
+- **缺项澄清与规则提醒**：起草任务或提出违规/受限操作（修改已发任务、取消履约中任务、未实名发单等）时，依托 Skills 主动解释 1.0 规则并给出合法替代路径（如取消后预填新草稿、跳转原生实名认证页）。
+- **轻量待办响应**：用户主动询问“最近有什么要处理的”时，调用 `list_unread_notifications` 读取 1.0 未读站内通知并汇总建议动作。
+- **对比与推荐参考**：发布者查看申请者或用户按偏好找任务时，结合信用画像与长期偏好给出可忽略的匹配理由与对比视图，所有写决策均交由用户确认。
 
-| 触发时机 | 触发条件 | Agent 主动行为 | 用户可控性 |
-| --- | --- | --- | --- |
-| **开场待办汇报** | 会话首次进入且 `briefing_done == False`，调用 `get_my_pending_briefing` 发现存在未读通知、待处理申请、待确认交付、今日未签到（`checkedInToday == false`）或即将到期招募任务 | 通过 `show_ui` 展示可折叠的轻量待办摘要卡片，附带快捷操作按钮；无待办时完全静默 | 可直接忽略、折叠或输入任意新诉求 |
-| **起草缺项澄清与门槛提醒** | 识别到任务缺少必填字段、用户未实名、或 `ONLINE` 报酬超过实时积分可用余额 | 主动通过 `TaskDraftEditor` 高亮缺失项，或给出实名认证页跳转入口与调整报酬建议 | 用户可按任意顺序修改，或调整为 `FREE`/`OFFLINE` |
-| **不可变与风险规则预提示** | 用户试图修改已发任务、取消执行中任务、超时退出履约（超过 5 分钟冷静期）或提交 1～2 星评价 | 主动说明 1.0 规则并给出合法替代方案（如确认取消后自动预填新草稿、提示 `-6` 信用分影响、引导填写差评原因） | 须经用户确认才执行后续动作 |
-| **候选人与任务匹配建议** | 发布者查看多名申请者，或用户按模糊条件找任务 | 主动结合实时信用档位、分角色好评率及用户长期偏好生成对比说明与推荐理由，明确标注偏好来源 | 推荐仅作参考，最终选择由用户确认 |
+## 6. 部署、观测与分级验证边界
 
-## 6. 部署拓扑扩展、可观测性与分级验证
-
-### 6.1 容器编排、Nginx 网关与 CI 集成（对齐仓库现有规范）
-
-沿用仓库 `deploy/{dev,test,database,prod}` 与 `.github/` 分层规范，首阶段同步建设 **Docker 容器化与 CI 门禁**，**生产部署与 CD（`deploy/prod/`、`.github/workflows/deploy.yml`）待 `agent-service` 主体完成后再接入**：
-
-- **`agent-service/` 镜像构建**：提供多阶段 `agent-service/Dockerfile`（`uv` + Python 3.13，仅安装锁定运行依赖，非 root 用户运行）与 `agent-service/.dockerignore`，风格与 `core-service/Dockerfile`、`frontend/Dockerfile` 对齐。
-- **开发环境（`deploy/dev/`）**：在 `deploy/dev/docker-compose.yml` 与 `.env.example` 中补充 `agent-postgres`（`pgvector/pgvector:pg16`，本机调试端口仅绑定 `127.0.0.1:5432`、独立数据卷 `agent_pg_data`）与可选 `langfuse` profile，供本机直接运行 `uv run uvicorn` 联调。
-- **容器演示/集成环境（`deploy/test/`）**：在 `deploy/test/docker-compose.yml` 与 `.env.example` 中新增 `agent-service`（容器内监听 `8000`）与 `agent-postgres`（宿主机调试端口绑定 `127.0.0.1:5433`），同步在 `deploy/test/nginx/default.conf` 保留 1.0 的 `/api/v1/`（含 `/api/v1/ws/chat` 与 `/api/v1/notifications/stream`）并新增 `location /api/agent/` 反向代理至 `http://agent-service:8000`（显式配置 `proxy_http_version 1.1`、`proxy_buffering off`、`chunked_transfer_encoding on` 与 `proxy_read_timeout 300s`）。
-- **CI 门禁（`.github/filters.yml` + `.github/workflows/ci.yml`）**：
-  1. 在 `.github/filters.yml` 新增 `agent_service` 路径过滤器（监听 `agent-service/**`、`docs/openapi.yaml`、CI 配置文件，排除 `**/*.md`）；
-  2. 在 `.github/workflows/ci.yml` 新增 `agent-service` job：安装 `uv` 与 Python 3.13，执行 `uv sync --locked`、`uv run ruff check`、`uv run pytest tests/unit` 及临时 `pgvector` 集成测试脚本 `bash agent-service/test-postgres.sh`（对称 `core-service/test-mysql.sh`）；
-  3. 同步将 `agent-service/test-postgres.sh` 纳入 `config` job 的 `shellcheck` 检查，并确保 `deploy/dev` 与 `deploy/test` 的 `docker compose --env-file ... config --quiet` 校验持续通过。
-- **配置与密钥边界**：`AGENT_DATABASE_URL`、`BUSINESS_API_BASE_URL`、`JWT_SECRET`（与 `core-service` 共享同一密钥）、四槽位模型配置与 `LANGFUSE_*` 全部经外部 `.env` 注入，仓库仅保留 `.env.example` 模板。
-
-### 6.2 可观测性（Langfuse v5）
-
-通过 `langfuse.langchain.CallbackHandler` 接入每次 Run：
-
-- **统一关联键**：通过 `trace_context` / metadata 绑定 `trace_id`（与 1.0 `X-Trace-Id` 对齐）、`session_id`（对应 `thread_id`）与脱敏 `user_id`，实现 Agent Service 与 `core-service` 跨服务链路串联；
-- **关键观测维度**：各模型槽位的输入/输出 Token、前缀缓存命中 Token、延迟与错误率；26 个业务工具的调用耗时与 1.0 错误码；`HumanInTheLoopMiddleware` 触发与审批通过/拒绝率；
-- **敏感脱敏**：回调过滤层剥离 `Authorization` 令牌及用户隐私文本，避免凭据进入观测系统。
-
-### 6.3 分级验证策略
-
-| 验证层级 | 目录与方式 | 核心覆盖范围 |
-| --- | --- | --- |
-| **静态检查与单元测试** | `Ruff` + `pytest tests/unit/` | JWT 本地验签与过期拒绝、OpenAPI 客户端规范化与错误转译、工具输出裁剪、草稿 `updatedAt` 冲突合并、A2UI v0.9 白名单校验、审批参数锁定与旧 `stateVersion` 拒绝 |
-| **真实双库集成测试** | `pytest tests/integration/`（真实 PostgreSQL+pgvector 与 `core-service` 测试实例） | Checkpointer 中断挂起与刷新令牌后 `RunAgentInput.resume` 恢复、`AsyncPostgresStore` 跨用户隔离与 `pgvector` 精确近邻检索、`PUT /threads/{id}/draft` 与对话双路径实时同步 `task_drafts`、`core-service` `/auth/token/*` 轮换与重放撤销、`agent_write_executions` 并发防重 |
-| **核心业务行为评测** | `pytest tests/evals/`（配合 Langfuse 评测记录） | 口语澄清→表单/对话双向修改草稿→审批发布、未实名拦截引导、已发任务取消自动预填重发、历史过时余额不替代实时查询、候选人对比选人、履约验收/冷静期退出提醒、提示注入防越权与隐私不泄露 |
+- **容器与网关**：`agent-service`（监听 `8000`）与 `agent-postgres`（`pgvector/pgvector:pg16`，独立卷 `agent_pg_data`）纳入仓库既有 `deploy/` 编排，不改动 1.0 MySQL/Redis 卷。Nginx 新增 `location /api/agent/` 反向代理至 `agent-service:8000`，显式关闭代理缓冲（`proxy_buffering off`）并配置合理流式读超时（`300s`）。密钥与模型配置全部经外部环境变量注入。
+- **可观测性（Langfuse）**：通过回调采集每次 Run 的 `trace_id`（对齐 1.0 `X-Trace-Id`）、`session_id`（`thread_id`）、脱敏 `user_id`、各模型槽位 Token/延迟/缓存命中与工具耗时，回调层剥离 `Authorization` 与隐私文本。
+- **分级验证**：
+  - **静态检查与单元测试**（`Ruff` + `pytest tests/unit/`）：JWT 验签、错误转译、进程内会话互斥、无损请求上下文裁剪、A2UI v0.9 白名单、Surface 快照覆盖/退场与审批防重分流；
+  - **真实双库集成测试**（`pytest tests/integration/`，对接真实 PostgreSQL+`pgvector` 与 1.0 测试实例）：冷启动 `timeline` 混排还原与分页、Checkpointer 中断恢复、Store 跨用户隔离与单轮召回复用、1.0 `/auth/token/*` 轮换重放、`agent_write_executions` 防重；
+  - **核心行为评测**（`pytest tests/evals/`）：覆盖起草发布、未实名引导、取消重发、过时记忆不替代实时查询、候选人对比、防提示注入与 `routeHint` 隐私边界。
