@@ -6,7 +6,7 @@ from langgraph.types import StateSnapshot
 
 from campusbridge_agent.harness.state import ApprovalDetail, TaskContextView
 from campusbridge_agent.ui.catalog import compact_surface
-from campusbridge_agent.ui.surfaces import interrupt_surfaces
+from campusbridge_agent.ui.surfaces import interrupt_surfaces, pending_interrupt
 
 
 def _message_text(content: object) -> str:
@@ -37,6 +37,8 @@ def thread_timeline(
         if isinstance(message, ToolMessage) and (key := message.response_metadata.get("surfaceId")):
             surface_times[key] = created_at
         user_reply = isinstance(message, ToolMessage) and message.response_metadata.get("userReply")
+        if isinstance(message, HumanMessage) and message.response_metadata.get("internalUserAction"):
+            continue
         if not (user_reply or isinstance(message, (HumanMessage, AIMessage))):
             continue
         if user_reply and isinstance(message.content, str):
@@ -112,4 +114,5 @@ def thread_timeline(
         if (active := values.get("active_task_context"))
         else None,
         "pendingApproval": ApprovalDetail.model_validate(pending) if pending else None,
+        "pendingInterrupt": pending_interrupt(snapshot),
     }

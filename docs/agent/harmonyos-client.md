@@ -1,6 +1,6 @@
 # CampusBridge 2.0 鸿蒙客户端总体架构与技术选型
 
-**版本：** 1.2 · **更新日期：** 2026-12-12
+**版本：** 1.3 · **更新日期：** 2026-12-12
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [2.0 总体架构设计](architecture.md)，定义 CampusBridge 2.0 HarmonyOS 客户端的建设目标、分层架构、核心技术选型、双后端通信适配路线、流式与生成式 UI 渲染体系以及状态与认证边界。本文明确区分**已确定的架构决策**、**推荐采用的实现方案**与**待验证的第三方库兼容性问题**；具体页面结构、生成模板与组件实现归属后续详细设计。
 
@@ -183,7 +183,7 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 
 `HarmonyAgent` 聚焦鸿蒙平台相关的传输与生命周期控制：
 
-- 根据 AG-UI `RunAgentInput`（含自然语言消息、`forwardedProps.userAction` 与 `resume[]` 中断恢复载荷）构造 POST 请求并附带 `Authorization: Bearer` 与 `X-Trace-Id`。
+- 根据 AG-UI `RunAgentInput`（单次请求严格携带末尾新增用户消息、`forwardedProps.userAction` 或 `resume[]` 三者之一）构造 POST 请求并附带 `Authorization: Bearer` 与 `X-Trace-Id`。
 - 通过 Network Kit `requestInStream` 接收增量字节流，使用支持多字节边界续接的增量 UTF-8 解码器避免中文字符跨分片乱码。
 - 使用 `eventsource-parser` 解析完整 SSE 事件帧，反序列化为 `@ag-ui/core` 定义的 `BaseEvent` 并通过 RxJS `Observable` 向上游输出。
 - 管理单次 Run 的取消、完成与异常：用户主动停止时，同步终止本地 `requestInStream` 连接并调用 `POST /api/agent/v1/threads/{threadId}/runs/{runId}/cancel` 中止服务端生成；收到 HTTP `401` 或 `RUN_ERROR`（`AUTHENTICATION_REQUIRED`）时协同统一 Token 管理器刷新令牌后再发起恢复或重试。
@@ -222,7 +222,7 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 | --- | --- | --- |
 | 传统固定业务页面与聊天壳层 | ArkUI | 任务大厅/详情/履约/社区/个人中心页面，以及对话页消息列表、输入框、工具执行进度条与操作反馈 |
 | Agent 流式文本消息 | FluidMarkdown | 面向 AI 对话的增量 Markdown 渲染，平滑展示 `TEXT_MESSAGE_CONTENT` 流式文本 |
-| Agent 动态交互界面 | AGenUI + A2UI v0.9 | 解析 `ACTIVITY_SNAPSHOT` / `ACTIVITY_DELTA` 中的 `a2ui_operations`，渲染受控业务组件与可组合表单，并将交互回调路由至本地状态、1.0 业务直调（草稿保存/签到）、AG-UI `userAction`/`resume` 或原生页面跳转（含实名认证、带图上传与 `routeHint` 履约详情查看） |
+| Agent 动态交互界面 | AGenUI + A2UI v0.9 | 解析 `ACTIVITY_SNAPSHOT` 中的 `a2ui_operations`，渲染受控业务组件与可组合表单，并将交互回调路由至本地状态、1.0 业务直调（草稿保存/签到）、AG-UI `userAction`/`resume` 或原生页面跳转（含实名认证、带图上传与 `routeHint` 履约详情查看） |
 
 AGenUI 专注 A2UI 声明式界面的解析、渲染、数据绑定与事件回调，不承担 AG-UI 会话通信；二者分别由 AGenUI 与 `HarmonyAgent` 协作完成。
 
@@ -249,7 +249,7 @@ AGenUI 专注 A2UI 声明式界面的解析、渲染、数据绑定与事件回�
 - Markdown 文本块、工具执行状态块与 AGenUI 生成式 UI Surface 混合排列。
 - 收到 `a2ui_operations`（`updateDataModel` / `updateComponents`）时对目标 Surface 局部刷新，保持表单焦点与滚屏位置稳定。
 - 用户主动停止当前生成（同步终止本地流并通知服务端取消 Run）。
-- 通过 `GET /api/agent/v1/threads/{threadId}` 获取按时间顺序排列的统一对话流 `timeline`（支持向上翻页），精确还原历史 Markdown 消息与生成式 UI 的混排位置，并同步恢复活跃引用（`activeDraftId` / `activeTaskContext`）与挂起审批状态。
+- 通过 `GET /api/agent/v1/threads/{threadId}` 获取按时间顺序排列的统一对话流 `timeline`（支持向上翻页），精确还原历史 Markdown 消息与生成式 UI 的混排位置，并同步恢复活跃引用（`activeDraftId` / `activeTaskContext`）、挂起中断（`pendingInterrupt`）与审批详情（`pendingApproval`）。
 - 网络断开、401 令牌过期、审批失效（`409 APPROVAL_STALE`）与执行超时/异常（含 `WRITE_ALREADY_ATTEMPTED` 核对提示）的明确提示和可控重试。
 
 ## 7. 状态边界、本地存储与统一认证

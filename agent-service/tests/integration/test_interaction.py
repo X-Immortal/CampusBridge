@@ -42,21 +42,29 @@ async def test_ask_user_emits_surface_and_accepts_natural_language_resume(settin
         def cold():
             return client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
 
-        assert "clarify" in [i.get("surfaceId") for i in (await cold()).json()["data"]["timeline"]]
+        detail = (await cold()).json()["data"]
+        assert "clarify" in [i.get("surfaceId") for i in detail["timeline"]]
+        assert detail["pendingInterrupt"] == {
+            "interruptId": events[-1]["outcome"]["interrupts"][0]["id"],
+            "reason": "ask_user",
+            "message": "送到哪里？",
+            "surfaceId": "clarify",
+        }
+        assert "approvalId" not in detail["pendingInterrupt"]
         _, resumed = await run(client, thread, "送到图书馆东门")
         assert resumed[-1]["outcome"]["type"] == "success", resumed
         assert "deleteSurface" in str(resumed)
-        assert "clarify" not in [
-            i.get("surfaceId") for i in (await cold()).json()["data"]["timeline"]
-        ]
+        after_detail = (await cold()).json()["data"]
+        assert after_detail["pendingInterrupt"] is None
+        assert "clarify" not in [i.get("surfaceId") for i in after_detail["timeline"]]
         assert any(
             i.get("role") == "user" and i["content"] == "送到图书馆东门"
-            for i in (await cold()).json()["data"]["timeline"]
+            for i in after_detail["timeline"]
         )
         assert any("图书馆东门" in str(message.content) for message in model.calls[-1])
 
 
-async def test_ask_user_structured_form_reply_restores_as_form_reply_item(settings):
+async def test_ask_user_cold_start_pending_interrupt_resumes_with_form_reply(settings):
     stub = BusinessStub()
     model = ScriptedModel()
     model.enqueue(
@@ -73,18 +81,35 @@ async def test_ask_user_structured_form_reply_restores_as_form_reply_item(settin
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
-        _, events = await run(client, thread, "帮我起草一个任务")
-        interrupt_id = events[-1]["outcome"]["interrupts"][0]["id"]
+        await run(client, thread, "帮我起草一个任务")
+        detail = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()[
+            "data"
+        ]
+        pending = detail["pendingInterrupt"]
+        assert pending is not None
+        assert pending["reason"] == "ask_user"
+        assert pending["message"] == "请补充校区和报酬"
+        assert pending["surfaceId"] == "clarify_form"
+        assert "approvalId" not in pending
+
         form_payload = {"campus": "东校区", "rewardAmount": 12}
         _, resumed = await run(
             client,
             thread,
-            resume=[{"interruptId": interrupt_id, "status": "resolved", "payload": form_payload}],
+            resume=[
+                {
+                    "interruptId": pending["interruptId"],
+                    "status": "resolved",
+                    "payload": form_payload,
+                }
+            ],
         )
         assert resumed[-1]["outcome"]["type"] == "success", resumed
-        timeline = (
-            await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
-        ).json()["data"]["timeline"]
+        after = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()[
+            "data"
+        ]
+        assert after["pendingInterrupt"] is None
+        timeline = after["timeline"]
         form_items = [item for item in timeline if item["kind"] == "form_reply"]
         assert len(form_items) == 1
         assert form_items[0]["role"] == "user"
@@ -262,3 +287,109 @@ async def test_failed_stream_and_preparation_release_thread(settings, monkeypatc
             assert failed[-1]["code"] == "AGENT_RUN_FAILED" and not app.state.active_threads
         _, resumed = await run(client, thread, "继续")
         assert resumed[-1]["outcome"]["type"] == "success"
+
+
+async def test_user_action_with_history_executes_without_polluting_timeline_or_preview(settings):
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        model.enqueue(
+            tool_call(
+                "show_ui",
+                {
+                    "surface_id": "tasks",
+                    "components": [
+                        {"id": "root", "component": "TaskList", "items": {"path": "/items"}}
+                    ],
+                    "data_model": {"items": [{"taskId": 69, "title": "代取快递"}], "total": 1},
+                },
+            )
+        )
+        _, first = await run(client, thread, "帮我看看附近任务")
+        assert first[-1]["outcome"]["type"] == "success"
+
+        action = {
+            "name": "select_task",
+            "surfaceId": "tasks",
+            "sourceComponentId": "root",
+            "context": {"taskId": 69},
+        }
+        response, events = await run(
+            client,
+            thread,
+            messages=[
+                {"id": "hist-user", "role": "user", "content": "帮我看看附近任务"},
+                {"id": "hist-ai", "role": "assistant", "content": "处理完成"},
+            ],
+            forwardedProps={"userAction": action},
+        )
+        assert response.status_code == 200, response.text
+        assert events[-1]["outcome"]["type"] == "success", events
+        last_model_input = str(model.calls[-1])
+        assert '"name": "select_task"' in last_model_input or '"name":"select_task"' in last_model_input
+
+        detail = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()[
+            "data"
+        ]
+        assert detail["lastMessagePreview"] == "帮我看看附近任务"
+        assert [item.get("role", item["kind"]) for item in detail["timeline"]] == [
+            "user",
+            "surface",
+            "assistant",
+            "assistant",
+        ]
+        assert not any("界面操作数据" in str(item) for item in detail["timeline"])
+        assert any(item.get("surfaceId") == "tasks" for item in detail["timeline"])
+
+        listed = (await client.get(f"{PREFIX}/threads", headers=auth_headers())).json()["data"][
+            "items"
+        ]
+        assert listed[0]["lastMessagePreview"] == "帮我看看附近任务"
+
+
+async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
+    app = app_with_model(settings, ScriptedModel(), BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        action = {
+            "name": "open_detail",
+            "surfaceId": "tasks",
+            "sourceComponentId": "root",
+            "context": {"taskId": 69},
+        }
+        resume = [{"interruptId": "int-1", "status": "resolved", "payload": {"ok": True}}]
+
+        history_only, _ = await run(
+            client,
+            thread,
+            messages=[
+                {"id": "hist-user", "role": "user", "content": "历史消息"},
+                {"id": "hist-ai", "role": "assistant", "content": "历史回复"},
+            ],
+        )
+        assert history_only.status_code == 400
+        assert history_only.json()["code"] == "VALIDATION_FAILED"
+
+        user_and_action, _ = await run(
+            client,
+            thread,
+            "新消息",
+            forwardedProps={"userAction": action},
+        )
+        assert user_and_action.status_code == 400
+        assert user_and_action.json()["code"] == "VALIDATION_FAILED"
+
+        user_and_resume, _ = await run(client, thread, "新消息", resume=resume)
+        assert user_and_resume.status_code == 400
+        assert user_and_resume.json()["code"] == "VALIDATION_FAILED"
+
+        action_and_resume, _ = await run(
+            client,
+            thread,
+            resume=resume,
+            forwardedProps={"userAction": action},
+        )
+        assert action_and_resume.status_code == 400
+        assert action_and_resume.json()["code"] == "VALIDATION_FAILED"
+        assert not app.state.active_threads

@@ -74,6 +74,13 @@ async def test_native_edit_invalidates_approval_and_retires_panel(agent, action)
         "draftId": 100,
         "draftUpdatedAt": stub.drafts[100]["updatedAt"],
     }
+    assert before["pendingInterrupt"] == {
+        "interruptId": consent[0]["interruptId"],
+        "reason": "tool_approval",
+        "message": "发布任务" if action == "publish_task" else "删除草稿",
+        "surfaceId": f"panel_{consent[0]['payload']['approvalId']}",
+        "approvalId": consent[0]["payload"]["approvalId"],
+    }
     assert "ApprovalConfirmPanel" in str(before["timeline"])
     stub.save(100, {**stub.drafts[100], "rewardAmount": 17})
     response, _ = await run(client, thread, resume=consent)
@@ -82,6 +89,7 @@ async def test_native_edit_invalidates_approval_and_retires_panel(agent, action)
     assert not [c for c in stub.calls if c[0] != "GET"]
     after = (await client.get(path, headers=auth_headers())).json()["data"]
     assert after["pendingApproval"] is None
+    assert after["pendingInterrupt"] is None
     assert "ApprovalConfirmPanel" not in str(after["timeline"])
     model.enqueue(tool_call(action, {"draft_id": 100}, "new-approval"))
     _, again = await run(client, thread, "按新内容处理")
@@ -105,6 +113,16 @@ async def test_approval_locks_parameters_retries_401_with_new_bearer_and_replays
     assert events[-1]["outcome"]["interrupts"][0]["reason"] == "AUTHENTICATION_REQUIRED", events
     approved = approval(events)
     assert approved[0]["payload"]["approvalId"] == consent[0]["payload"]["approvalId"]
+    retry_detail = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()[
+        "data"
+    ]
+    assert retry_detail["pendingInterrupt"] == {
+        "interruptId": approved[0]["interruptId"],
+        "reason": "AUTHENTICATION_REQUIRED",
+        "message": "请刷新访问令牌后继续审批操作",
+        "surfaceId": f"panel_{approved[0]['payload']['approvalId']}",
+        "approvalId": approved[0]["payload"]["approvalId"],
+    }
     refreshed = auth_headers(sid="new-test-session")
     _, events = await run(client, thread, resume=approved, headers=refreshed)
     assert events[-1]["outcome"]["type"] == "success", events

@@ -35,6 +35,7 @@ class CampusUiAgent(LangGraphAgent):
         context: AgentRuntimeContext,
         *,
         config: RunnableConfig | None = None,
+        internal_user_action: bool = False,
     ) -> None:
         super().__init__(
             name="CampusBridge",
@@ -46,11 +47,14 @@ class CampusUiAgent(LangGraphAgent):
             emit_subagent_events=False,
         )
         self.context = context
+        self.internal_user_action = internal_user_action
 
     def _filter_reserved_input_messages(self, messages: list[BaseMessage]) -> list[BaseMessage]:
         for message in messages:
             if isinstance(message, HumanMessage):
                 message.response_metadata.setdefault("createdAt", datetime.now(UTC).isoformat())
+                if self.internal_user_action:
+                    message.response_metadata["internalUserAction"] = True
         return messages
 
     def get_stream_kwargs(self, *args: Any, **kwargs: Any) -> dict[str, Any]:

@@ -5,14 +5,12 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from campusbridge_agent.auth import AgentRuntimeContext
-from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, or_else, required
+from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
 from campusbridge_agent.clients.generated.api.notifications import list_1 as list_notifications
 from campusbridge_agent.clients.generated.api.notifications import unread_count
-from campusbridge_agent.clients.generated.api.points import check_in
 from campusbridge_agent.clients.generated.api.public_reviews import list_ as public_reviews
 from campusbridge_agent.clients.generated.api.public_reviews import summary
 from campusbridge_agent.clients.generated.api.users import get_user_homepage
-from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.schemas import PositiveId
 from campusbridge_agent.tools.common import clipped, project
 
@@ -110,15 +108,4 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
             }
         )
 
-    @tool
-    async def daily_check_in(runtime: ToolRuntime[AgentRuntimeContext]) -> dict[str, Any]:
-        """执行北京时间今日签到，成功增加 5 积分，重复签到返回当日已签到。"""
-        try:
-            result = await business.call(check_in.asyncio_detailed, runtime.context)
-        except BusinessApiError as exc:
-            if exc.code != AgentErrorCode.ALREADY_CHECKED_IN_TODAY:
-                raise
-            return {"code": exc.code, "checkedInToday": True}
-        return {"checkedInToday": True, **project(result, "balance", "points", "reward")}
-
-    return [get_user_public_profile, list_unread_notifications, daily_check_in]
+    return [get_user_public_profile, list_unread_notifications]

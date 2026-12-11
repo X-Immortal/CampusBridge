@@ -68,9 +68,9 @@ def stale() -> ApiError:
 
 
 def read_user_message(body: RunAgentInput, token: str) -> UserMessage | None:
-    last = next((message for message in reversed(body.messages) if message.role == "user"), None)
-    if last is None:
+    if not body.messages or body.messages[-1].role != "user":
         return None
+    last = body.messages[-1]
     if not isinstance(last.content, str) or not last.content.strip() or len(last.content) > 8_000:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "消息须为 1 至 8000 字的文本")
     return UserMessage(id=f"user_{uuid4().hex}", content=strip_credentials(last.content, token))
@@ -184,12 +184,29 @@ async def prepare_resume(
 
 async def prepare_input(
     state: State, body: RunAgentInput, context: AgentRuntimeContext, snapshot: StateSnapshot
-) -> tuple[RunAgentInput, AgentRuntimeContext, Any]:
-    latest = read_user_message(body, context.bearer_token) if not body.resume else None
+) -> tuple[RunAgentInput, AgentRuntimeContext, Any, bool]:
     props = body.forwarded_props or {}
     if not isinstance(props, dict):
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "forwardedProps 必须是对象")
-    if not body.resume and latest is None and "userAction" in props:
+    has_resume = bool(body.resume)
+    has_user_message = bool(body.messages and body.messages[-1].role == "user")
+    has_user_action = "userAction" in props and props["userAction"] is not None
+    triggers = has_resume + has_user_message + has_user_action
+    if triggers == 0:
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "请提供消息、界面操作或中断恢复内容")
+    if triggers > 1:
+        raise ApiError(
+            AgentErrorCode.VALIDATION_FAILED,
+            "单次请求只能提供消息、界面操作或中断恢复中的一种",
+        )
+
+    latest: UserMessage | None = None
+    resume: list[ResumeEntry] | None = None
+    replay = None
+    if has_resume:
+        assert body.resume is not None
+        resume, context, replay = await prepare_resume(state, body.resume, context, snapshot)
+    elif has_user_action:
         try:
             action = UserAction.model_validate(props["userAction"])
         except ValidationError as exc:
@@ -198,18 +215,14 @@ async def prepare_input(
         if len(content) > 8_000:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "A2UI 动作数据过长")
         latest = UserMessage(
-            id=f"user_{uuid4().hex}",
+            id=f"action_{uuid4().hex}",
             content="界面操作数据\n" + strip_credentials(content, context.bearer_token),
         )
-    replay = None
-    if body.resume:
-        resume, context, replay = await prepare_resume(state, body.resume, context, snapshot)
     else:
-        resume = None
-        if latest is None:
-            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "请提供消息或界面操作")
+        latest = read_user_message(body, context.bearer_token)
+        assert latest is not None
         pending = open_interrupts(snapshot)
-        if latest and pending and pending[0].value.get("type") == "ask_user":
+        if pending and pending[0].value.get("type") == "ask_user":
             resume = [
                 ResumeEntry(interrupt_id=pending[0].id, status="resolved", payload=latest.content)
             ]
@@ -225,6 +238,7 @@ async def prepare_input(
         ),
         context,
         replay,
+        has_user_action,
     )
 
 
@@ -234,6 +248,8 @@ async def stream_events(
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
     replay: Any,
+    *,
+    internal_user_action: bool = False,
 ) -> AsyncGenerator[str]:
     state = request.app.state
     encoder = EventEncoder(request.headers.get("Accept", ""))
@@ -252,7 +268,12 @@ async def stream_events(
         return
 
     callbacks = state.tracing.callbacks(context.trace_id, context.thread_id, context.user_id)
-    agent = CampusUiAgent(state.graph, context, config={"callbacks": callbacks})
+    agent = CampusUiAgent(
+        state.graph,
+        context,
+        config={"callbacks": callbacks},
+        internal_user_action=internal_user_action,
+    )
     queue: asyncio.Queue[str | None] = asyncio.Queue(maxsize=16)
     key = (context.user_id, input.thread_id, input.run_id)
 
@@ -262,7 +283,8 @@ async def stream_events(
                 async for event in agent.events(input, snapshot):
                     await queue.put(encoder.encode(event))
                     if (
-                        input.messages
+                        not internal_user_action
+                        and input.messages
                         and isinstance(event, RunFinishedEvent)
                         and event.outcome
                         and event.outcome.type == "success"
@@ -287,7 +309,11 @@ async def stream_events(
                 )
             )
         else:
-            if input.messages and isinstance(content := input.messages[-1].content, str):
+            if (
+                not internal_user_action
+                and input.messages
+                and isinstance(content := input.messages[-1].content, str)
+            ):
                 try:
                     await state.threads.touch(context, content[:160])
                 except SQLAlchemyError as exc:
@@ -358,9 +384,20 @@ async def produce_events(
     snapshot: StateSnapshot,
     replay: Any,
     release: ExitStack,
+    *,
+    internal_user_action: bool = False,
 ) -> AsyncGenerator[str]:
     try:
-        async with aclosing(stream_events(request, input, context, snapshot, replay)) as events:
+        async with aclosing(
+            stream_events(
+                request,
+                input,
+                context,
+                snapshot,
+                replay,
+                internal_user_action=internal_user_action,
+            )
+        ) as events:
             async for event in events:
                 yield event
     finally:
@@ -384,9 +421,20 @@ async def run_stream(
             raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
         context = replace(context, run_id=body.run_id)
         snapshot = await state.graph.aget_state(graph_config(thread.thread_id))
-        input, context, replay = await prepare_input(state, body, context, snapshot)
+        input, context, replay, internal_user_action = await prepare_input(
+            state, body, context, snapshot
+        )
         return RunStreamResponse(
-            produce_events(request, input, context, snapshot, replay, release), release
+            produce_events(
+                request,
+                input,
+                context,
+                snapshot,
+                replay,
+                release,
+                internal_user_action=internal_user_action,
+            ),
+            release,
         )
     except BaseException:
         release.close()

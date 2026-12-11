@@ -17,7 +17,7 @@ READ_TOOLS = {
     "get_fulfillment_detail",
     "search_community_posts",
 }
-LOW_RISK_TOOLS = {"daily_check_in", "save_task_draft"}
+LOW_RISK_TOOLS = {"save_task_draft"}
 HIGH_IMPACT_TOOLS = {
     "delete_task_draft",
     "publish_task",
@@ -39,7 +39,7 @@ async def test_all_business_tools_and_approve_or_reject_registry():
     business = BusinessApi("http://business")
     try:
         registry = ToolRegistry.build(business, None)
-        assert len(registry.tools) == 27
+        assert len(registry.tools) == 26
         assert {
             tool.name for tool in registry.tools
         } == READ_TOOLS | LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS
