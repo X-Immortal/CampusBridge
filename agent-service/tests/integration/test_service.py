@@ -47,9 +47,9 @@ async def test_framework_checkpoint_and_vector_store_roundtrip(app):
     database = app.state.database
     config = {"configurable": {"thread_id": f"th_{uuid4().hex}", "checkpoint_ns": ""}}
     checkpoint = empty_checkpoint()
-    checkpoint["channel_values"] = {"active_draft": {"persisted": False}}
-    checkpoint["channel_versions"] = {"active_draft": "1"}
-    new_config = await database.checkpointer.aput(config, checkpoint, {}, {"active_draft": "1"})
+    checkpoint["channel_values"] = {"active_draft_id": 42}
+    checkpoint["channel_versions"] = {"active_draft_id": "1"}
+    new_config = await database.checkpointer.aput(config, checkpoint, {}, {"active_draft_id": "1"})
     actual = await database.checkpointer.aget(new_config)
     assert actual["channel_values"] == checkpoint["channel_values"]
 

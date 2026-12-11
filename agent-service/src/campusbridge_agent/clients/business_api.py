@@ -97,11 +97,7 @@ async def _check_response(response: httpx2.Response) -> None:
         default,
         error.get("message") or "校园服务无法完成请求",
         error.get("errors"),
-        http_status=(
-            response.status_code
-            if response.status_code in {400, 401, 403, 404, 409, 422, 429}
-            else 502
-        ),
+        http_status=response.status_code,
         external_code=code,
     )
 

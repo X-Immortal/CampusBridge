@@ -36,7 +36,7 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
     ]
     request = SimpleNamespace(
         runtime=runtime,
-        state={"state_version": 3},
+        state={"active_draft_id": 3},
         messages=messages,
         override=lambda **changes: changes,
     )
@@ -46,5 +46,5 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
 
     payload = await DynamicContextInjectionMiddleware().awrap_model_call(request, render)
     assert payload["system"] == "静态提示词"
-    assert "stateVersion" in str(payload["messages"][-1]["content"])
+    assert "activeDraftId" in str(payload["messages"][-1]["content"])
     assert "sensitive-test-token" not in str(payload)

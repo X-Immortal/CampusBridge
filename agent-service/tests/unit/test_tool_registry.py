@@ -1,23 +1,23 @@
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.harness.approval import ApproveOrReject
-from campusbridge_agent.memory.draft_sync import DraftSyncService
 from campusbridge_agent.tools.registry import ToolRegistry
 from campusbridge_agent.ui.catalog import CATALOG
 
 READ_TOOLS = {
     "get_my_account_overview",
     "get_user_public_profile",
-    "get_my_pending_briefing",
+    "list_unread_notifications",
     "search_open_tasks",
     "get_task_detail",
     "list_my_tasks",
     "list_my_task_drafts",
+    "get_task_draft",
     "list_task_applications",
     "list_my_fulfillments",
     "get_fulfillment_detail",
     "search_community_posts",
 }
-LOW_RISK_TOOLS = {"daily_check_in", "sync_task_draft"}
+LOW_RISK_TOOLS = {"daily_check_in", "save_task_draft"}
 HIGH_IMPACT_TOOLS = {
     "delete_task_draft",
     "publish_task",
@@ -38,8 +38,8 @@ HIGH_IMPACT_TOOLS = {
 async def test_all_business_tools_and_approve_or_reject_registry():
     business = BusinessApi("http://business")
     try:
-        registry = ToolRegistry.build(business, DraftSyncService(business, None))
-        assert len(registry.tools) == 26
+        registry = ToolRegistry.build(business, None)
+        assert len(registry.tools) == 27
         assert {
             tool.name for tool in registry.tools
         } == READ_TOOLS | LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS

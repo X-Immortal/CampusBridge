@@ -5,9 +5,9 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql import ColumnElement
 
-from campusbridge_agent.api.contracts import ApiModel
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.memory.schema import ThreadStatus, threads
+from campusbridge_agent.schemas import ApiModel
 
 
 class ThreadView(ApiModel):
@@ -30,13 +30,16 @@ class Threads:
             threads.c.status == ThreadStatus.ACTIVE,
         )
 
-    async def create(self, context: AgentRuntimeContext, title: str | None) -> ThreadView:
+    async def create(
+        self, context: AgentRuntimeContext, title: str | None, draft_id: int | None = None
+    ) -> ThreadView:
         statement = (
             insert(threads)
             .values(
                 thread_id=f"th_{uuid4().hex}",
                 user_id=context.user_id,
                 title=title,
+                active_draft_id=draft_id,
             )
             .returning(threads)
         )

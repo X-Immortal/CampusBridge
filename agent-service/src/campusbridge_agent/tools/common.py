@@ -1,19 +1,17 @@
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated, Any, Protocol
+from typing import Any, Protocol
 
 from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
-from pydantic import StringConstraints
+from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.clients.business_api import or_else
 from campusbridge_agent.clients.generated.types import Unset
-
-Text300 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 PRIVATE_KEYS = {
     "email",
@@ -117,8 +115,11 @@ def tool_result(runtime: ToolRuntime[AgentRuntimeContext], data: Any, **updates:
 class PreparedWrite:
     action_title: str
     locked_params: dict[str, Any]
-    summary: dict[str, Any]
     risk_summary: str
+
+    @classmethod
+    def from_args(cls, title: str, args: dict, risk: str) -> "PreparedWrite":
+        return cls(title, {to_camel(k): v for k, v in args.items()}, risk)
 
 
 type Preflight = Callable[
@@ -135,3 +136,10 @@ def paged[T](
             "items": [project_item(item) for item in or_else(data.items, [])[:size]],
         }
     )
+
+
+def confirm(title: str, risk: str) -> Preflight:
+    async def prepare(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
+        return PreparedWrite.from_args(title, args, risk)
+
+    return prepare

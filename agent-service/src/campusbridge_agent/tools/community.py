@@ -1,14 +1,13 @@
 import asyncio
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Any
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
-from pydantic import Field, StringConstraints
 
 from campusbridge_agent.auth import AgentRuntimeContext
-from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, or_else, required
+from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, or_else
 from campusbridge_agent.clients.generated.api.community import (
     create_post_with_images,
     create_reply,
@@ -20,10 +19,10 @@ from campusbridge_agent.clients.generated.api.community import (
 from campusbridge_agent.clients.generated.models.create_post_request import CreatePostRequest
 from campusbridge_agent.clients.generated.models.create_reply_request import CreateReplyRequest
 from campusbridge_agent.clients.generated.models.list_posts_status import ListPostsStatus
-from campusbridge_agent.clients.generated.models.post_view_status import PostViewStatus
 from campusbridge_agent.clients.generated.models.reply_view import ReplyView
 from campusbridge_agent.clients.generated.types import UNSET, Unset
 from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     Preflight,
     PreparedWrite,
@@ -32,12 +31,6 @@ from campusbridge_agent.tools.common import (
     project,
     tool_result,
 )
-from campusbridge_agent.tools.tasks import Page, PositiveId, Size
-
-Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-PostText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5_000)]
-Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
-Tags = Annotated[list[Tag], Field(max_length=5)]
 
 POST_FIELDS = (
     "id",
@@ -94,42 +87,17 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
         context: AgentRuntimeContext, state: dict[str, Any], args: dict[str, Any]
     ) -> PreparedWrite:
         if args["mode"] == PostWriteMode.POST:
-            if not args.get("title"):
-                raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "发帖须填写标题与正文")
-            tags = list(dict.fromkeys(args.get("tags") or []))
-            locked = {**args, "tags": tags}
-            return PreparedWrite(
-                "发布社区帖子",
-                locked,
-                {"title": args["title"], "content": args["content"], "tags": tags},
-                "帖子对校园社区公开，标题、正文及标签须遵守禁留站外联系方式规则。",
-            )
-        if not args.get("post_id") or len(args["content"]) > 2000:
-            raise BusinessApiError(
-                AgentErrorCode.VALIDATION_FAILED, "回复须指定帖子，正文最多 2000 字"
-            )
-        result = await call(get_post_detail.asyncio_detailed, context, post_id=args["post_id"])
-        post = required(result.post)
-        if post.status != PostViewStatus.PUBLISHED:
-            raise BusinessApiError(AgentErrorCode.POST_STATE_CONFLICT, "只有开放帖子接受回复")
-        return PreparedWrite(
-            "回复社区帖子",
-            args,
-            {
-                "postId": required(post.id),
-                "title": required(post.title),
-                "content": args["content"],
-                "parentReplyId": args.get("parent_reply_id"),
-            },
-            "回复会公开展示，正文须遵守禁留站外联系方式规则。",
-        )
+            return PreparedWrite.from_args("发布社区帖子", args, "帖子将公开展示。")
+        if not args.get("post_id"):
+            raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请指定帖子编号")
+        return PreparedWrite.from_args("回复社区帖子", args, "回复将公开展示。")
 
     @tool
     async def search_community_posts(
         mode: PostReadMode,
         runtime: ToolRuntime[AgentRuntimeContext],
         keyword: str | None = None,
-        tag: Tag | None = None,
+        tag: str | None = None,
         post_id: PositiveId | None = None,
         root_reply_id: PositiveId | None = None,
         page: Page = 1,
@@ -179,27 +147,26 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
     @tool
     async def publish_community_post(
         mode: PostWriteMode,
-        content: PostText,
+        content: str,
         runtime: ToolRuntime[AgentRuntimeContext],
-        title: Title | None = None,
-        tags: Tags | None = None,
+        title: str | None = None,
+        tags: list[str] | None = None,
         post_id: PositiveId | None = None,
         parent_reply_id: PositiveId | None = None,
     ) -> Command:
         """审批后发布校园社区帖子或回复，支持两级楼中楼。"""
-        locked = runtime.state["pending_approval"]["locked_params"]
         if mode == PostWriteMode.POST:
             result = await call(
                 create_post_with_images.asyncio_detailed,
                 runtime.context,
-                body=CreatePostRequest(title=locked["title"], content=content, tags=locked["tags"]),
+                body=CreatePostRequest(title=title or "", content=content, tags=tags or []),
             )
             data = project(result, "id", "title", "status", "tags")
         else:
             result = await call(
                 create_reply.asyncio_detailed,
                 runtime.context,
-                post_id=locked["post_id"],
+                post_id=post_id,
                 body=CreateReplyRequest(content=content, parent_reply_id=parent_reply_id or UNSET),
             )
             data = project(result, "id", "postId", "parentReplyId", "rootReplyId", "status")

@@ -1,11 +1,13 @@
 import json
 import re
+from copy import deepcopy
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
 from ag_ui.core import ActivitySnapshotEvent
 from ag_ui_langgraph import A2UI_OPERATIONS_KEY
+from jsonpointer import set_pointer
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -16,7 +18,7 @@ from pydantic import (
     model_validator,
 )
 
-from campusbridge_agent.api.contracts import ApiInput
+from campusbridge_agent.schemas import ApiInput
 
 
 class CatalogId(StrEnum):
@@ -51,21 +53,15 @@ def check_action(action: JsonValue) -> None:
         TypeAdapter(Identifier).validate_python(event.get("name"))
     elif "functionCall" in action:
         function = action["functionCall"]
-        if not isinstance(function, dict) or function.get("call") not in {
-            "toggle",
-            "navigateNative",
-            "saveTaskDraft",
-        }:
+        if not isinstance(function, dict) or function.get("call") not in CATALOG["functions"]:
             raise ValueError("Unknown local A2UI function")
         args = function.get("args", {})
         if not isinstance(args, dict):
             raise ValueError("Invalid local A2UI function arguments")
-        if function["call"] == "navigateNative" and args.get("page") not in {
-            "verification",
-            "privateChat",
-            "taskDrafts",
-            "taskDetail",
-        }:
+        if (
+            function["call"] == "navigateNative"
+            and args.get("page") not in CATALOG["functions"]["navigateNative"]["pages"]
+        ):
             raise ValueError("Unknown CampusBridge destination")
     else:
         raise ValueError("A2UI action is outside the supported catalog")
@@ -205,6 +201,23 @@ def surface_operations(surface_id: str, components: list[dict], data_model: dict
         Components(updateComponents=update).model_dump(mode="json"),
         patch_operation(surface_id, "", data_model),
     ]
+
+
+def compact_surface(surface_id: str, operations: list[dict]) -> list[dict]:
+    """Materialize A2UI component and data updates as one complete surface."""
+    data = {}
+    components = []
+    for operation in operations:
+        if update := operation.get("updateComponents"):
+            components = update["components"]
+        elif update := operation.get("updateDataModel"):
+            if update["path"]:
+                set_pointer(data, update["path"], update["value"])
+            else:
+                data = deepcopy(update["value"])
+    if not isinstance(data, dict):
+        raise ValueError("Surface data model must be an object")
+    return surface_operations(surface_id, components, data)
 
 
 def patch_operation(surface_id: str, path: str, value: JsonValue) -> dict:

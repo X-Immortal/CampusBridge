@@ -1,0 +1,49 @@
+from pydantic import AwareDatetime
+from pydantic.alias_generators import to_camel
+
+from campusbridge_agent.auth import AgentRuntimeContext
+from campusbridge_agent.clients.business_api import BusinessApi, required
+from campusbridge_agent.clients.generated.api.tasks import get_task_draft
+from campusbridge_agent.clients.generated.models.create_task_request_category import (
+    CreateTaskRequestCategory as Category,
+)
+from campusbridge_agent.clients.generated.models.create_task_request_matching_mode import (
+    CreateTaskRequestMatchingMode as MatchingMode,
+)
+from campusbridge_agent.clients.generated.models.create_task_request_reward_type import (
+    CreateTaskRequestRewardType as RewardType,
+)
+from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
+from campusbridge_agent.clients.generated.models.task_list_item_view import TaskListItemView
+from campusbridge_agent.schemas import ApiInput
+
+
+class DraftFields(ApiInput):
+    category: Category | None = None
+    matching_mode: MatchingMode | None = None
+    title: str | None = None
+    description: str | None = None
+    campus: str | None = None
+    location: str | None = None
+    delivery_location: str | None = None
+    deadline: AwareDatetime | None = None
+    reward_type: RewardType | None = None
+    reward_amount: int | None = None
+    reward_description: str | None = None
+    completion_standard: str | None = None
+    requires_proof: bool | None = None
+
+
+def editable_fields(draft: TaskDraftView | TaskListItemView) -> dict:
+    data = draft.to_dict()
+    return {key: data[key] for name in DraftFields.model_fields if (key := to_camel(name)) in data}
+
+
+async def load_draft(
+    business: BusinessApi, context: AgentRuntimeContext, draft_id: int
+) -> TaskDraftView:
+    return await business.call(get_task_draft.asyncio_detailed, context, draft_id=draft_id)
+
+
+def draft_lock(draft: TaskDraftView) -> dict:
+    return {"draftId": required(draft.id), "draftUpdatedAt": required(draft.updated_at).isoformat()}

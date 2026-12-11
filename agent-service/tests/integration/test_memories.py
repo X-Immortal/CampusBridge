@@ -136,3 +136,48 @@ async def test_memory_management_routes_are_bound_to_current_user(app):
 
 def test_hash_embeddings_have_configured_dimensions():
     assert len(HashEmbeddings().embed_query("deterministic")) == 8
+
+
+async def test_model_window_keeps_full_checkpoint_and_recalls_once_per_run(settings):
+    from unittest.mock import AsyncMock
+
+    from langchain_core.messages import AIMessage, HumanMessage
+    from scripted import (
+        BusinessStub,
+        ScriptedModel,
+        app_with_model,
+        create_thread,
+        http_client,
+        run,
+        tool_call,
+    )
+
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        app.state.memories.recall = AsyncMock(return_value={"profile": "图书馆"})
+        thread = await create_thread(client)
+        config = {"configurable": {"thread_id": thread}}
+        early = [
+            message
+            for i in range(35)
+            for message in (
+                HumanMessage(content=f"history-{i} " + "a" * 3700),
+                AIMessage(content=f"reply-{i}"),
+            )
+        ]
+        await app.state.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
+        model.enqueue(
+            tool_call("list_unread_notifications", {}, "notices"),
+            tool_call("list_my_task_drafts", {}, "drafts"),
+        )
+        _, events = await run(client, thread, "帮我看看")
+        assert events[-1]["outcome"]["type"] == "success"
+        assert len(model.calls) == 3
+        for call in model.calls:
+            assert "history-0 " not in str(call) and "图书馆" in str(call)
+        saved = (await app.state.graph.aget_state(config)).values["messages"]
+        assert [m.content for m in saved[: len(early)]] == [m.content for m in early]
+        assert app.state.memories.recall.await_count == 1
+        await run(client, thread, "再查一次")
+        assert app.state.memories.recall.await_count == 2

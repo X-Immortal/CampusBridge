@@ -114,6 +114,8 @@ class BusinessStub:
         self.calls.append((method, path, kwargs, request.headers["Authorization"]))
         if (method, path) in self.routes:
             result = self.routes[(method, path)]
+            if isinstance(result, Exception):
+                raise result
             return result if isinstance(result, httpx2.Response) else success(result)
         if path == "/notifications/unread-count":
             return success({"unreadCount": 0})
@@ -136,6 +138,9 @@ class BusinessStub:
                     return httpx2.Response(401, json={"code": "AUTHENTICATION_REQUIRED"})
                 self.drafts.pop(draft_id)
                 return success({**self.task, **kwargs})
+            if method == "DELETE":
+                self.drafts.pop(draft_id)
+                return httpx2.Response(204)
             if method == "PUT":
                 return success(self.save(draft_id, kwargs))
             return success(self.drafts[draft_id])
@@ -208,16 +213,7 @@ def approval(events, decision="approve"):
             "status": "resolved",
             "payload": {
                 "approvalId": interrupt["metadata"]["approvalId"],
-                "stateVersion": interrupt["metadata"]["stateVersion"],
                 "decisions": [{"type": decision}],
             },
         }
     ]
-
-
-async def post_draft(client, thread_id, state_version, fields, headers=None):
-    return await client.put(
-        f"{PREFIX}/threads/{thread_id}/draft",
-        headers=headers or auth_headers(),
-        json={"clientStateVersion": state_version, "fields": fields},
-    )

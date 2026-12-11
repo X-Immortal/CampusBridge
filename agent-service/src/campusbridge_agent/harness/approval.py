@@ -7,6 +7,7 @@ from time import perf_counter
 from typing import Any, cast
 from uuid import uuid4
 
+import httpx2
 from langchain.agents.middleware import AgentMiddleware, AgentState, HumanInTheLoopMiddleware
 from langchain.agents.middleware.human_in_the_loop import DecisionType, InterruptOnConfig
 from langchain_core.messages import AIMessage, ToolMessage
@@ -18,14 +19,14 @@ from pydantic import BaseModel, ValidationError
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApiError
-from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     CampusBridgeAgentState,
-    PendingApproval,
 )
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
+from campusbridge_agent.schemas import PendingApproval
 from campusbridge_agent.tools.common import Preflight, clipped, model_output
 
 logger = logging.getLogger(__name__)
@@ -107,8 +108,6 @@ class PrepareApproval(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContex
             tool_call_id=call_id,
             locked_params=action.locked_params,
             param_digest=param_digest(proposed["args"], action.locked_params),
-            state_version=state.get("state_version", 0),
-            summary=action.summary,
             risk_summary=action.risk_summary,
             created_at=datetime.now(UTC).isoformat(),
         )
@@ -200,12 +199,11 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
             not approval
             or not matches_pending(request)
             or context.approved_id != approval["approval_id"]
-            or request.state.get("state_version", 0) != approval["state_version"]
             or param_digest(call["args"], approval["locked_params"]) != approval["param_digest"]
         ):
             return error_message(call_id, AgentErrorCode.APPROVAL_STALE, "审批状态或参数已变更")
-        for attempt in range(context.auth_retry_count):
-            decision = self._auth_interrupt(approval, attempt + 1)
+        for attempt in range(context.write_retry_count):
+            decision = self._retry_interrupt(approval, attempt + 1)
             if decision["decisions"][0]["type"] == ApprovalDecision.REJECT:
                 return self._clear(
                     error_message(call_id, AgentErrorCode.REJECTED, "用户拒绝了该操作")
@@ -236,16 +234,29 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         try:
             output = await handler(request)
         except BusinessApiError as exc:
-            if exc.http_status == 401:
-                await self.executions.release_auth_failure(context, approval["approval_id"])
-                self._auth_interrupt(approval, context.auth_retry_count + 1)
-                raise RuntimeError(
-                    "Authentication interrupt resumed without validated context"
-                ) from None
-            if exc.http_status < 500:
-                await self.executions.finish(
-                    context, approval, ExecutionStatus.FAILED, {"code": exc.code}
+            unsent = isinstance(
+                exc.__cause__, (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
+            )
+            if unsent or exc.http_status == 401:
+                await self.executions.release_pending(context, approval["approval_id"])
+                self._retry_interrupt(
+                    approval, context.write_retry_count + 1, authentication=exc.http_status == 401
                 )
+                raise RuntimeError("Write retry resumed without validated context") from None
+            if exc.http_status >= 500:
+                return self._clear(
+                    error_message(
+                        call_id,
+                        exc.code,
+                        UNCERTAIN_WRITE_NOTICE,
+                    )
+                )
+            await self.executions.finish(
+                context,
+                approval,
+                ExecutionStatus.FAILED,
+                {"code": exc.code, "message": exc.message},
+            )
             return self._clear(error_message(call_id, exc.code, exc.message, exc.errors))
         if isinstance(output, Command):
             assert isinstance(output.update, dict)
@@ -266,11 +277,15 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
     def _clear(self, message: ToolMessage) -> Command:
         return Command(update={"messages": [message], "pending_approval": None})
 
-    def _auth_interrupt(self, approval: PendingApproval, retry_count: int) -> dict[str, Any]:
+    def _retry_interrupt(
+        self, approval: PendingApproval, retry_count: int, *, authentication: bool = False
+    ) -> dict[str, Any]:
         return interrupt(
             {
-                "type": "authentication_required",
-                "message": "请刷新访问令牌后继续审批操作",
+                "type": "authentication_required" if authentication else "connection_retry",
+                "message": "请刷新访问令牌后继续审批操作"
+                if authentication
+                else "未能连接校园服务，请重试",
                 "approvalId": approval["approval_id"],
                 "retryCount": retry_count,
             }

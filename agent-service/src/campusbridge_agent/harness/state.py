@@ -1,10 +1,10 @@
 from enum import StrEnum
-from operator import or_
 from typing import Annotated, Any, NotRequired, TypedDict
 
 from langchain.agents import AgentState
+from pydantic import Field
 
-from campusbridge_agent.api.contracts import ApiModel
+from campusbridge_agent.schemas import ApiModel, PendingApproval
 
 
 class ApprovalDecision(StrEnum):
@@ -18,26 +18,22 @@ class ActiveTaskContext(TypedDict):
     role_in_task: NotRequired[str]
 
 
-class PendingApproval(TypedDict):
-    approval_id: str
-    action_name: str
-    action_title: str
-    tool_call_id: str
-    locked_params: dict
-    param_digest: str
-    state_version: int
-    summary: dict
-    risk_summary: str
-    created_at: str
+def merge_surfaces(
+    current: dict[str, list[dict]], updates: dict[str, list[dict]]
+) -> dict[str, list[dict]]:
+    surfaces = dict(current)
+    for key, operations in updates.items():
+        surfaces.pop(key, None)
+        if operations:
+            surfaces[key] = operations
+    return dict(list(surfaces.items())[-12:])
 
 
 class CampusBridgeAgentState(AgentState):
-    active_draft: NotRequired[dict | None]
-    state_version: NotRequired[int]
+    active_draft_id: NotRequired[int | None]
     active_task_context: NotRequired[ActiveTaskContext | None]
-    ui_surfaces: NotRequired[Annotated[dict[str, list[dict]], or_]]
+    ui_surfaces: NotRequired[Annotated[dict[str, list[dict]], merge_surfaces]]
     pending_approval: NotRequired[PendingApproval | None]
-    briefing_done: NotRequired[bool]
 
 
 class TaskContextView(ApiModel):
@@ -49,9 +45,8 @@ class TaskContextView(ApiModel):
 class ApprovalView(ApiModel):
     approval_id: str
     action_name: str
-    state_version: int
     risk_summary: str
 
 
 class ApprovalDetail(ApprovalView):
-    summary: dict[str, Any]
+    summary: dict[str, Any] = Field(validation_alias="locked_params")
