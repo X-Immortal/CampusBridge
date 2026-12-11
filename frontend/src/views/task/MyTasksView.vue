@@ -64,7 +64,7 @@ watch([role, status, sortBy, keyword], () => { void feed.restore() }, { immediat
           </button>
         </div>
 
-        <el-select v-model="sortBy" size="small" aria-label="排序方式" class="ws-sort">
+        <el-select v-model="sortBy" size="small" aria-label="排序方式" class="ws-sort control-select">
           <el-option v-for="(label, value) in taskSorts" :key="value" :label="label" :value="value" />
         </el-select>
       </div>

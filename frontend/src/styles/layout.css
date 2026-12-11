@@ -571,15 +571,18 @@
 
 .segment-group {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
-  padding: 3px;
+  height: var(--control-height);
+  padding: 2px;
   background: var(--switcher-bg);
   border: 1px solid var(--switcher-border);
   border-radius: var(--radius-control);
 }
 
 .segment-btn {
-  padding: 6px 13px;
+  height: calc(var(--control-height) - 6px);
+  padding: 0 12px;
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-secondary);
@@ -728,6 +731,33 @@
   background: var(--color-brand);
   border-color: var(--color-brand);
   color: var(--color-text-on-primary);
+}
+
+/* 工具条上的下拉与按钮共用同一尺寸、描边和字号 */
+.control-select .el-select__wrapper {
+  min-height: var(--control-height);
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 1px var(--control-border) inset;
+  font-size: var(--font-size-sm);
+}
+
+.control-select .el-select__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--control-border-hover) inset;
+}
+
+.control-select .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1.5px var(--color-brand) inset;
+}
+
+.control-select .el-select__placeholder,
+.control-select .el-select__selected-item {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.control-select .el-select__caret {
+  color: var(--color-text-muted);
 }
 
 /* 卡片整块点击与内部控件层级 */

@@ -125,7 +125,7 @@ onUnmounted(() => {
         </div>
       </el-popover>
 
-      <el-select v-model="sortBy" size="small" aria-label="排序方式" class="sort-select">
+      <el-select v-model="sortBy" size="small" aria-label="排序方式" class="sort-select control-select">
         <el-option v-for="(label, value) in taskSorts" :key="value" :label="label" :value="value" />
       </el-select>
     </div>
@@ -171,11 +171,8 @@ onUnmounted(() => {
 }
 
 .filter-trigger {
-  height: 32px;
-  min-height: 32px;
-  padding: 0 11px;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
 }
 
 .filter-trigger.is-active {

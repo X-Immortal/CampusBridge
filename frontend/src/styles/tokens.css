@@ -70,6 +70,7 @@
   --color-info-border: #b3d2ea;
 
   --radius-pill: 999px;
+  --control-height: 32px;
 
   /* Element Plus 主题变量映射（统一走语义 token） */
   --el-color-primary: var(--color-brand);
