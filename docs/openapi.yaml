@@ -3627,7 +3627,7 @@ paths:
           description: 资源状态冲突
       security:
       - bearerAuth: []
-      summary: 关闭帖子
+      summary: 关闭评论
       tags:
       - 校园社区
   /posts/{postId}/images/{fileId}:
@@ -3801,7 +3801,7 @@ paths:
           description: 资源状态冲突
       security:
       - bearerAuth: []
-      summary: 重新开放帖子
+      summary: 恢复评论
       tags:
       - 校园社区
   /posts/{postId}/replies:

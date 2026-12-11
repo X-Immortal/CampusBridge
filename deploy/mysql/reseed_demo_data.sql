@@ -682,7 +682,7 @@ FROM replies r JOIN posts p ON p.id=r.post_id LEFT JOIN replies parent ON parent
 WHERE r.author_id <> IFNULL(parent.author_id,p.author_id);
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,read_at,created_at) VALUES
   (3,'REPLY_PINNED','回复已被置顶','陈月置顶了你指引西门取号位置的回复。','POST',1,@seed_time - INTERVAL 174 HOUR,@seed_time - INTERVAL 175 HOUR),
-  (3,'FULFILLMENT_COMPLETED','任务已完成','陈月确认已收到六张展签，托管报酬已结算。','FULFILLMENT',1,@seed_time - INTERVAL 147 HOUR,@seed_time - INTERVAL 148 HOUR),
+  (3,'FULFILLMENT_COMPLETED','任务已完成','陈月确认已收到六张展签，报酬已到账。','FULFILLMENT',1,@seed_time - INTERVAL 147 HOUR,@seed_time - INTERVAL 148 HOUR),
   (3,'REVIEW_RECEIVED','收到履约评价','陈月给展签交接打了五星。','FULFILLMENT',1,@seed_time - INTERVAL 143 HOUR,@seed_time - INTERVAL 145 HOUR),
   (2,'APPLICATION_CREATED','收到新的任务申请','宋然申请协助调整读书会海报，带来了缩印样张。','TASK',8,@seed_time - INTERVAL 7 HOUR,@seed_time - INTERVAL 8 HOUR),
   (2,'APPLICATION_CREATED','收到新的任务申请','周婷申请协助试印，可以带一张剧社的旧节目单作对照。','TASK',8,NULL,@seed_time - INTERVAL 3 HOUR),

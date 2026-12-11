@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.7 · **更新日期：** 2026-12-11
+**版本：** 1.8 · **更新日期：** 2026-12-12
 
 下文的 HTTP 路径均以 `/api/v1` 为前缀。请求字段、查询参数、响应类型及全部管理入口见 [OpenAPI](../openapi.yaml)。任务与履约的状态图、争议裁决表见 [SRS 第 6 节](srs.md)。
 
@@ -13,7 +13,7 @@
 5. 实名申请使用 `POST /verifications`，以 multipart 的 `data` JSON 部分提交姓名、学号、学校和可选院系，`file` 提交一张证明图。本人通过 `GET /verifications` 查状态和材料，或用 `DELETE /verifications/current` 撤回待审申请。管理员通过 `GET /admin/verifications` 按状态（`PENDING` / `VERIFIED` / `REJECTED`）及关键词分页查询实名审核记录（保留待审查询入口），并在 `/admin/verifications/{id}/approve`、`/reject` 下审批。审核通过后，客户端可立即续期取得带有新实名资格的访问令牌。学号首次核准授予 100 积分和 5 信用分。
 6. 管理端通过 `GET /admin/users` 按关键词（邮箱/昵称）、账号状态与实名状态分页检索用户，通过 `POST /admin/users/{userId}/disable`（支持可选封禁天数与原因，留空为永久封禁，禁止封禁管理员账号）与 `POST /admin/users/{userId}/enable` 手动封禁和解禁账号。封禁同步撤销全部刷新会话并关闭 SSE/WebSocket；封禁与解禁均向目标用户发送站内通知。
 
-本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号的公开基础信息（用于发起私聊等场景），通过 `POST /users/{id}/follow` 与 `DELETE /users/{id}/follow` 关注或取消关注其他已启用用户（首次关注向对方发送关联关注者主页的站内通知）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、信用、履约评价画像及关注数、粉丝数、当前用户关注态与互关标记；其 `/following`、`/followers`、`/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供关注列表、粉丝列表（含昵称、可空头像、实名标记与互关标记）、公开发帖、公开发单记录、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
+本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号的公开基础信息（用于发起私聊等场景），通过 `POST /users/{id}/follow` 与 `DELETE /users/{id}/follow` 关注或取消关注其他已启用用户（首次关注向对方发送关联关注者主页的站内通知）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、信用、履约评价画像及关注数、粉丝数、当前用户关注态与互关标记；其 `/following`、`/followers`、`/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供关注列表、粉丝列表（含昵称、可空头像、实名标记与互关标记）、公开发帖、公开发单记录、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭评论的帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
 
 ## 原生客户端认证
 
@@ -78,7 +78,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ## 社区、审核与举报
 
-帖子支持 JSON 或图文 multipart 发布，附带 0～5 个去重话题标签 `tags`（每项 1～20 字），不设固定单选分类；列表接口与统一内容流支持按标签筛选，且 `PostView` 与 `ReplyView` 均含可空作者头像地址。编辑使用 `PUT /posts/{id}`，支持 JSON 提交标题、正文与 `tags`，并支持 `multipart/form-data`（`data` + `files`）维护配图（总数 0～9 张）。`keepFileIds` 缺省或为 `null` 时保留原图和原顺序，新图追加在末尾。传入数组时按数组顺序保留指定原图，传 `[]` 时清空原图。关闭和重新开放分别使用 `POST /posts/{id}/close` 和 `POST /posts/{id}/reopen`。帖子（含标签）与任务采用直接拦截、送审、通过三种结果；回复、昵称、简介和评价评语即时检查。回复支持作者删除（`DELETE /posts/{id}/replies/{replyId}`，不支持编辑回复）与点赞（`POST /posts/{id}/replies/{replyId}/like`、`DELETE /posts/{id}/replies/{replyId}/like`）。作者置顶使用 `POST /posts/{id}/replies/{replyId}/pin`（仅限本帖已发布一级回复，每帖限一条，重复置顶自动替换）与 `DELETE /posts/{id}/pin`（取消置顶）；被置顶的一级回复被删除或隐藏时自动清空置顶。非公开帖子上的作者删除回复请求返回 `404 POST_NOT_FOUND`。待审、隐藏与删除内容按身份限制访问。
+帖子支持 JSON 或图文 multipart 发布，附带 0～5 个去重话题标签 `tags`（每项 1～20 字），不设固定单选分类；列表接口与统一内容流支持按标签筛选，且 `PostView` 与 `ReplyView` 均含可空作者头像地址。编辑使用 `PUT /posts/{id}`，支持 JSON 提交标题、正文与 `tags`，并支持 `multipart/form-data`（`data` + `files`）维护配图（总数 0～9 张）。`keepFileIds` 缺省或为 `null` 时保留原图和原顺序，新图追加在末尾。传入数组时按数组顺序保留指定原图，传 `[]` 时清空原图。关闭评论和恢复评论分别使用 `POST /posts/{id}/close`（状态转为 `CLOSED`）和 `POST /posts/{id}/reopen`（恢复为 `PUBLISHED`）。帖子（含标签）与任务采用直接拦截、送审、通过三种结果；回复、昵称、简介和评价评语即时检查。回复支持作者删除（`DELETE /posts/{id}/replies/{replyId}`，不支持编辑回复）与点赞（`POST /posts/{id}/replies/{replyId}/like`、`DELETE /posts/{id}/replies/{replyId}/like`）。作者置顶使用 `POST /posts/{id}/replies/{replyId}/pin`（仅限本帖已发布一级回复，每帖限一条，重复置顶自动替换）与 `DELETE /posts/{id}/pin`（取消置顶）；被置顶的一级回复被删除或隐藏时自动清空置顶。非公开帖子上的作者删除回复请求返回 `404 POST_NOT_FOUND`。待审、隐藏与删除内容按身份限制访问。
 
 普通端与管理端对帖子详情与回复列表保持拆分：`GET /posts/{id}` 与 `GET /admin/posts/{id}` 仅返回帖子本体、附件、点赞收藏态及当前置顶回复 `pinnedReply`（不含回复列表）。公开回复采用两级楼中楼分页：`GET /posts/{id}/replies` 按已发布一级回复（`root_reply_id IS NULL`）时间与编号升序分页，每条一级回复附带子回复总数 `childCount` 及前 2～3 条子回复预览；展开某一级回复下的全部楼中楼使用 `GET /posts/{id}/replies/{rootReplyId}/children` 分页查询。回复视图附带 `parentAuthorName` 与 `likedByCurrentUser`。一级回复被删除或隐藏后，公开端整楼不再展示；管理端 `GET /admin/posts/{id}/replies` 保留留档读取能力。
 

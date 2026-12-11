@@ -80,7 +80,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponsePostView | ErrorResponse]:
-    """重新开放帖子
+    """恢复评论
 
     Args:
         post_id (int):
@@ -109,7 +109,7 @@ def sync(
     *,
     client: AuthenticatedClient,
 ) -> ApiResponsePostView | ErrorResponse | None:
-    """重新开放帖子
+    """恢复评论
 
     Args:
         post_id (int):
@@ -133,7 +133,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponsePostView | ErrorResponse]:
-    """重新开放帖子
+    """恢复评论
 
     Args:
         post_id (int):
@@ -160,7 +160,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient,
 ) -> ApiResponsePostView | ErrorResponse | None:
-    """重新开放帖子
+    """恢复评论
 
     Args:
         post_id (int):

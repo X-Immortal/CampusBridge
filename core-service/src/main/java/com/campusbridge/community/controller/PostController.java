@@ -132,7 +132,7 @@ public class PostController {
     }
 
     @PostMapping("/{postId}/close")
-    @Operation(summary = "关闭帖子")
+    @Operation(summary = "关闭评论")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
@@ -144,7 +144,7 @@ public class PostController {
     }
 
     @PostMapping("/{postId}/reopen")
-    @Operation(summary = "重新开放帖子")
+    @Operation(summary = "恢复评论")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")

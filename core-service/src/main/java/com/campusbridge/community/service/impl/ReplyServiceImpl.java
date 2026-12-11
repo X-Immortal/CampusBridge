@@ -65,12 +65,11 @@ public class ReplyServiceImpl implements ReplyService {
         reply.setLikeCount(0);
 
         if (postMapper.incrementReplyCount(postId) != 1) {
-            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "Post no longer accepts replies");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "作者已关闭评论，暂不能回复");
         }
 
         if (replyMapper.insert(reply) != 1) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR,
-                    "Failed to create reply");
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "发布回复失败");
         }
 
         notifyReplyCreated(post, reply, parentReply);

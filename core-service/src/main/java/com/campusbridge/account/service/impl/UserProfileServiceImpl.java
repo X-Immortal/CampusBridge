@@ -118,7 +118,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         requireUser(userId);
         UserProfile profile = userProfileMapper.selectByUserId(userId);
         if (profile == null || profile.getAvatarFileId() == null) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND, "Avatar not found");
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND, "头像文件不存在");
         }
         return fileService.read(profile.getAvatarFileId());
     }
