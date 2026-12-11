@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import BackLink from '@/components/shared/BackLink.vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { BadgeCheck, MessageSquare, MoreHorizontal, Pin, PinOff, Star, ThumbsUp } from '@lucide/vue'
@@ -11,7 +11,6 @@ import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
-import PostEditorDialog from '@/components/community/PostEditorDialog.vue'
 import PostReplies from '@/components/community/PostReplies.vue'
 import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
@@ -24,7 +23,6 @@ const route = useRoute()
 const session = useSessionStore()
 const id = computed(() => Number(route.params.postId))
 const { data, loading, error, load } = useRequest<Awaited<ReturnType<typeof getPostDetail>>>()
-const editing = ref(false)
 const { busy, run } = useAction()
 const post = computed(() => data.value?.post)
 const owner = computed(() => !!session.identity && session.identity.id === post.value?.authorId)
@@ -63,7 +61,7 @@ async function toggleFollow() {
 }
 
 async function handlePostCommand(command: string) {
-  if (command === 'edit') editing.value = true
+  if (command === 'edit') await router.push({ name: 'post-edit', params: { postId: id.value } })
   else if (command === 'toggle-open') await changeOpenStatus()
   else if (command === 'delete') await remove()
 }
@@ -75,7 +73,7 @@ const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: strin
     case 'REJECTED':
       return { tone: 'danger', text: '该帖子未通过内容审核，可编辑修改后重新提交。' }
     case 'CLOSED':
-      return { tone: 'info', text: '作者已关闭本帖讨论，当前仅支持浏览已有回复。' }
+      return { tone: 'info', text: '作者已锁定本帖，内容仍可浏览，不再接受新回复。' }
     default:
       return undefined
   }
@@ -83,7 +81,6 @@ const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: strin
 
 watch([id, () => session.sessionVersion], () => {
   data.value = undefined
-  editing.value = false
   void reload()
 }, { immediate: true })
 
@@ -132,10 +129,10 @@ async function cancelPin() {
 }
 
 async function remove() {
-  const confirmed = await ElMessageBox.confirm('删除后帖子将从社区广场移除，且普通用户不可再查看。', '删除帖子', {
+  const confirmed = await ElMessageBox.confirm('删除后帖子将从发现页移除，且普通用户不可再查看。', '删除帖子', {
     type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消'
   }).then(() => true, () => false)
-  if (confirmed && await run(() => deletePost(id.value), '帖子已删除')) await router.replace({ name: 'posts' })
+  if (confirmed && await run(() => deletePost(id.value), '帖子已删除')) await router.replace({ name: 'home', query: { view: 'posts' } })
 }
 </script>
 
@@ -145,7 +142,7 @@ async function remove() {
 
     <div class="focus-shell">
       <nav class="detail-crumb" aria-label="帖子导航">
-        <BackLink :fallback="{ name: 'posts' }" label="校园社区" />
+        <BackLink :fallback="{ name: 'home', query: { view: 'posts' } }" label="帖子" />
       </nav>
 
       <div class="focus-main">
@@ -226,7 +223,7 @@ async function remove() {
 
               <footer class="post-article__foot">
                 <div v-if="post.tags?.length" class="browse-tags" aria-label="帖子话题">
-                  <router-link v-for="tag in post.tags" :key="tag" class="topic-link" :to="{ name: 'posts', query: { tag } }">#{{ tag }}</router-link>
+                  <router-link v-for="tag in post.tags" :key="tag" class="topic-link" :to="{ name: 'home', query: { view: 'posts', tag } }">#{{ tag }}</router-link>
                 </div>
                 <div class="post-article__actions">
                   <template v-if="publicPost">
@@ -272,7 +269,7 @@ async function remove() {
                       <el-dropdown-menu>
                         <el-dropdown-item v-if="canEdit" command="edit">编辑帖子</el-dropdown-item>
                         <el-dropdown-item v-if="publicPost" command="toggle-open">
-                          {{ post.status === 'CLOSED' ? '重新开放讨论' : '关闭讨论' }}
+                          {{ post.status === 'CLOSED' ? '解锁本帖' : '锁定本帖' }}
                         </el-dropdown-item>
                         <el-dropdown-item command="delete" divided>
                           <span class="is-danger">删除帖子</span>
@@ -326,7 +323,6 @@ async function remove() {
       </aside>
     </div>
 
-    <PostEditorDialog v-if="canEdit" v-model="editing" :post="post" :existing-images="data?.images" @saved="reload" />
   </section>
 </template>
 

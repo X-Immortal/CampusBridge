@@ -22,7 +22,7 @@ watch(() => props.userId, () => {
 watch(page, reload)
 
 function openTopic(tag: string) {
-  void router.push({ name: 'posts', query: { tag } })
+  void router.push({ name: 'home', query: { view: 'posts', tag } })
 }
 </script>
 
