@@ -1,6 +1,7 @@
 package com.campusbridge.discovery;
 
 import com.campusbridge.discovery.dto.view.UserHomepageView;
+import com.campusbridge.task.dto.view.PublicTaskSummary;
 import com.campusbridge.discovery.service.UserDiscoveryService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -55,6 +56,31 @@ class UserDiscoveryMySqlTest {
                 .containsExactly(tuple(2L, 3L, false, false), tuple(2L, 3L, false, false),
                         tuple(2L, 3L, false, false), tuple(2L, 3L, false, false),
                         tuple(2L, 3L, true, false), tuple(2L, 3L, true, true));
+    }
+
+    @Test
+    void publicTasksCarryRewardPlaceAndStatusForHomepageRows() {
+        long owner = user("Task owner");
+        db.update("INSERT INTO tasks(requester_id,category,matching_mode,title,description,campus,location,deadline,"
+                + "reward_type,reward_amount,completion_standard,status) "
+                + "VALUES (?,?,?,?,?,?,?,DATE_ADD(NOW(), INTERVAL 3 DAY),?,?,?,?)",
+                owner, "ERRAND", "DIRECT_ACCEPT", "送一份打印稿到文科楼", "下午三点前送到即可。",
+                "仙林", "文学院一层前台", "ONLINE", 12, "送到并拍一张交付照片", "OPEN");
+        db.update("INSERT INTO tasks(requester_id,category,matching_mode,title,description,campus,location,deadline,"
+                + "reward_type,reward_description,completion_standard,status) "
+                + "VALUES (?,?,?,?,?,?,?,DATE_ADD(NOW(), INTERVAL 5 DAY),?,?,?,?)",
+                owner, "TUTORING", "APPLICATION", "陪练一次英文口语", "按课本第二轮对话过一遍。",
+                "鼓楼", "外院共享桌", "OFFLINE", "请一杯咖啡", "完整走完两段对话", "COMPLETED");
+
+        assertThat(discovery.publicTasks(owner, 1, 10).items())
+                .extracting(PublicTaskSummary::title, PublicTaskSummary::rewardAmount,
+                        PublicTaskSummary::rewardDescription, PublicTaskSummary::campus,
+                        PublicTaskSummary::location, PublicTaskSummary::status)
+                .containsExactly(
+                        tuple("陪练一次英文口语", null, "请一杯咖啡", "鼓楼", "外院共享桌",
+                                com.campusbridge.task.enums.TaskStatus.COMPLETED),
+                        tuple("送一份打印稿到文科楼", 12, null, "仙林", "文学院一层前台",
+                                com.campusbridge.task.enums.TaskStatus.OPEN));
     }
 
     private long user(String nickname) {
