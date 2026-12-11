@@ -9271,7 +9271,7 @@ components:
           format: int64
         targetSummary:
           type: string
-          description: 最近一次举报时记录的目标摘要，便于在列表里辨认举报对象
+          description: 最近一次举报记录的目标摘要
         targetType:
           type: string
           enum:

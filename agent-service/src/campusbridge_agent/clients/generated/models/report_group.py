@@ -15,12 +15,14 @@ T = TypeVar("T", bound="ReportGroup")
 
 @_attrs_define
 class ReportGroup:
-    """
+    """同一举报目标下待处理工单的聚合
+
     Attributes:
         last_reported_at (datetime.datetime | Unset):
         latest_report_id (int | Unset):
         report_count (int | Unset):
         target_id (int | Unset):
+        target_summary (str | Unset): 最近一次举报记录的目标摘要
         target_type (ReportGroupTargetType | Unset):
     """
 
@@ -28,6 +30,7 @@ class ReportGroup:
     latest_report_id: int | Unset = UNSET
     report_count: int | Unset = UNSET
     target_id: int | Unset = UNSET
+    target_summary: str | Unset = UNSET
     target_type: ReportGroupTargetType | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -41,6 +44,8 @@ class ReportGroup:
         report_count = self.report_count
 
         target_id = self.target_id
+
+        target_summary = self.target_summary
 
         target_type: str | Unset = UNSET
         if not isinstance(self.target_type, Unset):
@@ -57,6 +62,8 @@ class ReportGroup:
             field_dict["reportCount"] = report_count
         if target_id is not UNSET:
             field_dict["targetId"] = target_id
+        if target_summary is not UNSET:
+            field_dict["targetSummary"] = target_summary
         if target_type is not UNSET:
             field_dict["targetType"] = target_type
 
@@ -78,6 +85,8 @@ class ReportGroup:
 
         target_id = d.pop("targetId", UNSET)
 
+        target_summary = d.pop("targetSummary", UNSET)
+
         _target_type = d.pop("targetType", UNSET)
         target_type: ReportGroupTargetType | Unset
         if isinstance(_target_type, Unset):
@@ -90,6 +99,7 @@ class ReportGroup:
             latest_report_id=latest_report_id,
             report_count=report_count,
             target_id=target_id,
+            target_summary=target_summary,
             target_type=target_type,
         )
 

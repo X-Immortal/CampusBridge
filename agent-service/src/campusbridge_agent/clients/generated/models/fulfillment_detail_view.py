@@ -28,7 +28,7 @@ class FulfillmentDetailView:
         history (list[FulfillmentHistoryView] | Unset):
         route_hint (None | str | Unset): 按本次履约参与关系和状态展示
         submissions (list[CompletionSubmissionView] | Unset):
-        task (PublicTaskSummary | Unset):
+        task (PublicTaskSummary | Unset): 公开主页上的任务摘要
     """
 
     dispute: TaskDisputeView | Unset = UNSET

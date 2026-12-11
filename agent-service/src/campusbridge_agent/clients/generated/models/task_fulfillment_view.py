@@ -20,6 +20,7 @@ class TaskFulfillmentView:
         accepted_at (datetime.datetime | Unset):
         closed_at (datetime.datetime | Unset):
         completed_at (datetime.datetime | Unset):
+        confirmation_timeout_reminded_at (datetime.datetime | Unset):
         id (int | Unset):
         provider_id (int | Unset):
         provider_name (str | Unset):
@@ -35,6 +36,7 @@ class TaskFulfillmentView:
     accepted_at: datetime.datetime | Unset = UNSET
     closed_at: datetime.datetime | Unset = UNSET
     completed_at: datetime.datetime | Unset = UNSET
+    confirmation_timeout_reminded_at: datetime.datetime | Unset = UNSET
     id: int | Unset = UNSET
     provider_id: int | Unset = UNSET
     provider_name: str | Unset = UNSET
@@ -59,6 +61,12 @@ class TaskFulfillmentView:
         completed_at: str | Unset = UNSET
         if not isinstance(self.completed_at, Unset):
             completed_at = self.completed_at.isoformat()
+
+        confirmation_timeout_reminded_at: str | Unset = UNSET
+        if not isinstance(self.confirmation_timeout_reminded_at, Unset):
+            confirmation_timeout_reminded_at = (
+                self.confirmation_timeout_reminded_at.isoformat()
+            )
 
         id = self.id
 
@@ -95,6 +103,10 @@ class TaskFulfillmentView:
             field_dict["closedAt"] = closed_at
         if completed_at is not UNSET:
             field_dict["completedAt"] = completed_at
+        if confirmation_timeout_reminded_at is not UNSET:
+            field_dict["confirmationTimeoutRemindedAt"] = (
+                confirmation_timeout_reminded_at
+            )
         if id is not UNSET:
             field_dict["id"] = id
         if provider_id is not UNSET:
@@ -142,6 +154,17 @@ class TaskFulfillmentView:
         else:
             completed_at = datetime.datetime.fromisoformat(_completed_at)
 
+        _confirmation_timeout_reminded_at = d.pop(
+            "confirmationTimeoutRemindedAt", UNSET
+        )
+        confirmation_timeout_reminded_at: datetime.datetime | Unset
+        if isinstance(_confirmation_timeout_reminded_at, Unset):
+            confirmation_timeout_reminded_at = UNSET
+        else:
+            confirmation_timeout_reminded_at = datetime.datetime.fromisoformat(
+                _confirmation_timeout_reminded_at
+            )
+
         id = d.pop("id", UNSET)
 
         provider_id = d.pop("providerId", UNSET)
@@ -181,6 +204,7 @@ class TaskFulfillmentView:
             accepted_at=accepted_at,
             closed_at=closed_at,
             completed_at=completed_at,
+            confirmation_timeout_reminded_at=confirmation_timeout_reminded_at,
             id=id,
             provider_id=provider_id,
             provider_name=provider_name,

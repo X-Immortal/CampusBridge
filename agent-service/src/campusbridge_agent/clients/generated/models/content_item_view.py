@@ -20,11 +20,19 @@ class ContentItemView:
 
     Attributes:
         tags (list[str]):
+        author_avatar_url (str | Unset): 作者头像地址，未设置头像时为空
         author_id (int | Unset):
         author_name (str | Unset):
+        campus (str | Unset): 任务所在校区，仅任务条目返回
         category (str | Unset): 任务品类，仅任务条目返回
         created_at (datetime.datetime | Unset):
+        deadline (datetime.datetime | Unset): 任务截止时间，仅任务条目返回
+        image_count (int | Unset): 帖子配图数量
+        images (list[str] | Unset): 帖子配图地址，按发布顺序；任务条目为空
         item_type (ContentItemViewItemType | Unset):
+        like_count (int | Unset):
+        location (str | Unset): 任务地点，仅任务条目返回
+        reply_count (int | Unset):
         reward_amount (int | Unset): 线上支付报酬金额（元）
         reward_description (str | Unset):
         reward_type (ContentItemViewRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
@@ -33,14 +41,24 @@ class ContentItemView:
         status (str | Unset):
         summary (str | Unset):
         title (str | Unset):
+        viewer_liked (bool | Unset): 当前请求用户是否已点赞
+        viewer_marked (bool | Unset): 当前请求用户是否已收藏
     """
 
     tags: list[str]
+    author_avatar_url: str | Unset = UNSET
     author_id: int | Unset = UNSET
     author_name: str | Unset = UNSET
+    campus: str | Unset = UNSET
     category: str | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
+    deadline: datetime.datetime | Unset = UNSET
+    image_count: int | Unset = UNSET
+    images: list[str] | Unset = UNSET
     item_type: ContentItemViewItemType | Unset = UNSET
+    like_count: int | Unset = UNSET
+    location: str | Unset = UNSET
+    reply_count: int | Unset = UNSET
     reward_amount: int | Unset = UNSET
     reward_description: str | Unset = UNSET
     reward_type: ContentItemViewRewardType | Unset = UNSET
@@ -49,14 +67,20 @@ class ContentItemView:
     status: str | Unset = UNSET
     summary: str | Unset = UNSET
     title: str | Unset = UNSET
+    viewer_liked: bool | Unset = UNSET
+    viewer_marked: bool | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         tags = self.tags
 
+        author_avatar_url = self.author_avatar_url
+
         author_id = self.author_id
 
         author_name = self.author_name
+
+        campus = self.campus
 
         category = self.category
 
@@ -64,9 +88,25 @@ class ContentItemView:
         if not isinstance(self.created_at, Unset):
             created_at = self.created_at.isoformat()
 
+        deadline: str | Unset = UNSET
+        if not isinstance(self.deadline, Unset):
+            deadline = self.deadline.isoformat()
+
+        image_count = self.image_count
+
+        images: list[str] | Unset = UNSET
+        if not isinstance(self.images, Unset):
+            images = self.images
+
         item_type: str | Unset = UNSET
         if not isinstance(self.item_type, Unset):
             item_type = self.item_type.value
+
+        like_count = self.like_count
+
+        location = self.location
+
+        reply_count = self.reply_count
 
         reward_amount = self.reward_amount
 
@@ -88,6 +128,10 @@ class ContentItemView:
 
         title = self.title
 
+        viewer_liked = self.viewer_liked
+
+        viewer_marked = self.viewer_marked
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -95,16 +139,32 @@ class ContentItemView:
                 "tags": tags,
             }
         )
+        if author_avatar_url is not UNSET:
+            field_dict["authorAvatarUrl"] = author_avatar_url
         if author_id is not UNSET:
             field_dict["authorId"] = author_id
         if author_name is not UNSET:
             field_dict["authorName"] = author_name
+        if campus is not UNSET:
+            field_dict["campus"] = campus
         if category is not UNSET:
             field_dict["category"] = category
         if created_at is not UNSET:
             field_dict["createdAt"] = created_at
+        if deadline is not UNSET:
+            field_dict["deadline"] = deadline
+        if image_count is not UNSET:
+            field_dict["imageCount"] = image_count
+        if images is not UNSET:
+            field_dict["images"] = images
         if item_type is not UNSET:
             field_dict["itemType"] = item_type
+        if like_count is not UNSET:
+            field_dict["likeCount"] = like_count
+        if location is not UNSET:
+            field_dict["location"] = location
+        if reply_count is not UNSET:
+            field_dict["replyCount"] = reply_count
         if reward_amount is not UNSET:
             field_dict["rewardAmount"] = reward_amount
         if reward_description is not UNSET:
@@ -121,6 +181,10 @@ class ContentItemView:
             field_dict["summary"] = summary
         if title is not UNSET:
             field_dict["title"] = title
+        if viewer_liked is not UNSET:
+            field_dict["viewerLiked"] = viewer_liked
+        if viewer_marked is not UNSET:
+            field_dict["viewerMarked"] = viewer_marked
 
         return field_dict
 
@@ -129,9 +193,13 @@ class ContentItemView:
         d = dict(src_dict)
         tags = cast(list[str], d.pop("tags"))
 
+        author_avatar_url = d.pop("authorAvatarUrl", UNSET)
+
         author_id = d.pop("authorId", UNSET)
 
         author_name = d.pop("authorName", UNSET)
+
+        campus = d.pop("campus", UNSET)
 
         category = d.pop("category", UNSET)
 
@@ -142,12 +210,29 @@ class ContentItemView:
         else:
             created_at = datetime.datetime.fromisoformat(_created_at)
 
+        _deadline = d.pop("deadline", UNSET)
+        deadline: datetime.datetime | Unset
+        if isinstance(_deadline, Unset):
+            deadline = UNSET
+        else:
+            deadline = datetime.datetime.fromisoformat(_deadline)
+
+        image_count = d.pop("imageCount", UNSET)
+
+        images = cast(list[str], d.pop("images", UNSET))
+
         _item_type = d.pop("itemType", UNSET)
         item_type: ContentItemViewItemType | Unset
         if isinstance(_item_type, Unset):
             item_type = UNSET
         else:
             item_type = ContentItemViewItemType(_item_type)
+
+        like_count = d.pop("likeCount", UNSET)
+
+        location = d.pop("location", UNSET)
+
+        reply_count = d.pop("replyCount", UNSET)
 
         reward_amount = d.pop("rewardAmount", UNSET)
 
@@ -175,13 +260,25 @@ class ContentItemView:
 
         title = d.pop("title", UNSET)
 
+        viewer_liked = d.pop("viewerLiked", UNSET)
+
+        viewer_marked = d.pop("viewerMarked", UNSET)
+
         content_item_view = cls(
             tags=tags,
+            author_avatar_url=author_avatar_url,
             author_id=author_id,
             author_name=author_name,
+            campus=campus,
             category=category,
             created_at=created_at,
+            deadline=deadline,
+            image_count=image_count,
+            images=images,
             item_type=item_type,
+            like_count=like_count,
+            location=location,
+            reply_count=reply_count,
             reward_amount=reward_amount,
             reward_description=reward_description,
             reward_type=reward_type,
@@ -190,6 +287,8 @@ class ContentItemView:
             status=status,
             summary=summary,
             title=title,
+            viewer_liked=viewer_liked,
+            viewer_marked=viewer_marked,
         )
 
         content_item_view.additional_properties = d

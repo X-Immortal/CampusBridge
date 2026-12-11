@@ -187,7 +187,9 @@ from .home_task_view_matching_mode import HomeTaskViewMatchingMode
 from .home_task_view_reward_type import HomeTaskViewRewardType
 from .list_1_types_item import List1TypesItem
 from .list_2_status import List2Status
+from .list_content_category import ListContentCategory
 from .list_content_item_types_item import ListContentItemTypesItem
+from .list_content_reward_type import ListContentRewardType
 from .list_content_sort_by import ListContentSortBy
 from .list_my_fulfillments_role import ListMyFulfillmentsRole
 from .list_my_fulfillments_status import ListMyFulfillmentsStatus
@@ -511,7 +513,9 @@ __all__ = (
     "HomeTaskViewRewardType",
     "List1TypesItem",
     "List2Status",
+    "ListContentCategory",
     "ListContentItemTypesItem",
+    "ListContentRewardType",
     "ListContentSortBy",
     "ListMyFulfillmentsRole",
     "ListMyFulfillmentsStatus",

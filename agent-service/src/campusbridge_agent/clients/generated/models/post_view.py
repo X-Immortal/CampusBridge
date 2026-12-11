@@ -23,8 +23,10 @@ class PostView:
         author_id (int | Unset):
         author_name (str | Unset):
         content (str | Unset):
+        cover_url (str | Unset): 首图地址，按图片顺序取第一张；无配图时为空
         created_at (datetime.datetime | Unset):
         id (int | Unset):
+        image_count (int | Unset): 配图数量
         like_count (int | Unset):
         mark_count (int | Unset):
         pinned_reply_id (int | Unset):
@@ -39,8 +41,10 @@ class PostView:
     author_id: int | Unset = UNSET
     author_name: str | Unset = UNSET
     content: str | Unset = UNSET
+    cover_url: str | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
     id: int | Unset = UNSET
+    image_count: int | Unset = UNSET
     like_count: int | Unset = UNSET
     mark_count: int | Unset = UNSET
     pinned_reply_id: int | Unset = UNSET
@@ -61,11 +65,15 @@ class PostView:
 
         content = self.content
 
+        cover_url = self.cover_url
+
         created_at: str | Unset = UNSET
         if not isinstance(self.created_at, Unset):
             created_at = self.created_at.isoformat()
 
         id = self.id
+
+        image_count = self.image_count
 
         like_count = self.like_count
 
@@ -100,10 +108,14 @@ class PostView:
             field_dict["authorName"] = author_name
         if content is not UNSET:
             field_dict["content"] = content
+        if cover_url is not UNSET:
+            field_dict["coverUrl"] = cover_url
         if created_at is not UNSET:
             field_dict["createdAt"] = created_at
         if id is not UNSET:
             field_dict["id"] = id
+        if image_count is not UNSET:
+            field_dict["imageCount"] = image_count
         if like_count is not UNSET:
             field_dict["likeCount"] = like_count
         if mark_count is not UNSET:
@@ -134,6 +146,8 @@ class PostView:
 
         content = d.pop("content", UNSET)
 
+        cover_url = d.pop("coverUrl", UNSET)
+
         _created_at = d.pop("createdAt", UNSET)
         created_at: datetime.datetime | Unset
         if isinstance(_created_at, Unset):
@@ -142,6 +156,8 @@ class PostView:
             created_at = datetime.datetime.fromisoformat(_created_at)
 
         id = d.pop("id", UNSET)
+
+        image_count = d.pop("imageCount", UNSET)
 
         like_count = d.pop("likeCount", UNSET)
 
@@ -173,8 +189,10 @@ class PostView:
             author_id=author_id,
             author_name=author_name,
             content=content,
+            cover_url=cover_url,
             created_at=created_at,
             id=id,
+            image_count=image_count,
             like_count=like_count,
             mark_count=mark_count,
             pinned_reply_id=pinned_reply_id,

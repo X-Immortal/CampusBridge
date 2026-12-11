@@ -21,7 +21,7 @@ class MyFulfillmentView:
     """
     Attributes:
         fulfillment (FulfillmentView | Unset):
-        task (PublicTaskSummary | Unset):
+        task (PublicTaskSummary | Unset): 公开主页上的任务摘要
     """
 
     fulfillment: FulfillmentView | Unset = UNSET

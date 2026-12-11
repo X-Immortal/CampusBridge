@@ -9,7 +9,9 @@ from ...models.api_response_paged_result_content_item_view import (
     ApiResponsePagedResultContentItemView,
 )
 from ...models.error_response import ErrorResponse
+from ...models.list_content_category import ListContentCategory
 from ...models.list_content_item_types_item import ListContentItemTypesItem
+from ...models.list_content_reward_type import ListContentRewardType
 from ...models.list_content_sort_by import ListContentSortBy
 from ...types import UNSET, Response, Unset
 
@@ -19,6 +21,10 @@ def _get_kwargs(
     keyword: str | Unset = UNSET,
     tag: str | Unset = UNSET,
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
+    following_only: bool | Unset = UNSET,
+    category: ListContentCategory | Unset = UNSET,
+    campus: str | Unset = UNSET,
+    reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -38,6 +44,22 @@ def _get_kwargs(
             json_item_types.append(item_types_item)
 
     params["itemTypes"] = json_item_types
+
+    params["followingOnly"] = following_only
+
+    json_category: str | Unset = UNSET
+    if not isinstance(category, Unset):
+        json_category = category.value
+
+    params["category"] = json_category
+
+    params["campus"] = campus
+
+    json_reward_type: str | Unset = UNSET
+    if not isinstance(reward_type, Unset):
+        json_reward_type = reward_type.value
+
+    params["rewardType"] = json_reward_type
 
     json_sort_by: str | Unset = UNSET
     if not isinstance(sort_by, Unset):
@@ -96,6 +118,10 @@ def sync_detailed(
     keyword: str | Unset = UNSET,
     tag: str | Unset = UNSET,
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
+    following_only: bool | Unset = UNSET,
+    category: ListContentCategory | Unset = UNSET,
+    campus: str | Unset = UNSET,
+    reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -106,6 +132,10 @@ def sync_detailed(
         keyword (str | Unset):
         tag (str | Unset): 按完整话题标签筛选，仅匹配帖子
         item_types (list[ListContentItemTypesItem] | Unset):
+        following_only (bool | Unset): 只看已关注用户发布的内容，需要登录
+        category (ListContentCategory | Unset): 任务品类
+        campus (str | Unset): 按任务所在校区筛选；设置后只返回任务条目
+        reward_type (ListContentRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListContentSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
@@ -122,6 +152,10 @@ def sync_detailed(
         keyword=keyword,
         tag=tag,
         item_types=item_types,
+        following_only=following_only,
+        category=category,
+        campus=campus,
+        reward_type=reward_type,
         sort_by=sort_by,
         page=page,
         size=size,
@@ -140,6 +174,10 @@ def sync(
     keyword: str | Unset = UNSET,
     tag: str | Unset = UNSET,
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
+    following_only: bool | Unset = UNSET,
+    category: ListContentCategory | Unset = UNSET,
+    campus: str | Unset = UNSET,
+    reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -150,6 +188,10 @@ def sync(
         keyword (str | Unset):
         tag (str | Unset): 按完整话题标签筛选，仅匹配帖子
         item_types (list[ListContentItemTypesItem] | Unset):
+        following_only (bool | Unset): 只看已关注用户发布的内容，需要登录
+        category (ListContentCategory | Unset): 任务品类
+        campus (str | Unset): 按任务所在校区筛选；设置后只返回任务条目
+        reward_type (ListContentRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListContentSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
@@ -167,6 +209,10 @@ def sync(
         keyword=keyword,
         tag=tag,
         item_types=item_types,
+        following_only=following_only,
+        category=category,
+        campus=campus,
+        reward_type=reward_type,
         sort_by=sort_by,
         page=page,
         size=size,
@@ -179,6 +225,10 @@ async def asyncio_detailed(
     keyword: str | Unset = UNSET,
     tag: str | Unset = UNSET,
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
+    following_only: bool | Unset = UNSET,
+    category: ListContentCategory | Unset = UNSET,
+    campus: str | Unset = UNSET,
+    reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -189,6 +239,10 @@ async def asyncio_detailed(
         keyword (str | Unset):
         tag (str | Unset): 按完整话题标签筛选，仅匹配帖子
         item_types (list[ListContentItemTypesItem] | Unset):
+        following_only (bool | Unset): 只看已关注用户发布的内容，需要登录
+        category (ListContentCategory | Unset): 任务品类
+        campus (str | Unset): 按任务所在校区筛选；设置后只返回任务条目
+        reward_type (ListContentRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListContentSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
@@ -205,6 +259,10 @@ async def asyncio_detailed(
         keyword=keyword,
         tag=tag,
         item_types=item_types,
+        following_only=following_only,
+        category=category,
+        campus=campus,
+        reward_type=reward_type,
         sort_by=sort_by,
         page=page,
         size=size,
@@ -221,6 +279,10 @@ async def asyncio(
     keyword: str | Unset = UNSET,
     tag: str | Unset = UNSET,
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
+    following_only: bool | Unset = UNSET,
+    category: ListContentCategory | Unset = UNSET,
+    campus: str | Unset = UNSET,
+    reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -231,6 +293,10 @@ async def asyncio(
         keyword (str | Unset):
         tag (str | Unset): 按完整话题标签筛选，仅匹配帖子
         item_types (list[ListContentItemTypesItem] | Unset):
+        following_only (bool | Unset): 只看已关注用户发布的内容，需要登录
+        category (ListContentCategory | Unset): 任务品类
+        campus (str | Unset): 按任务所在校区筛选；设置后只返回任务条目
+        reward_type (ListContentRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListContentSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
@@ -249,6 +315,10 @@ async def asyncio(
             keyword=keyword,
             tag=tag,
             item_types=item_types,
+            following_only=following_only,
+            category=category,
+            campus=campus,
+            reward_type=reward_type,
             sort_by=sort_by,
             page=page,
             size=size,

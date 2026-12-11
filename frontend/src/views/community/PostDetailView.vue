@@ -73,7 +73,7 @@ const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: strin
     case 'REJECTED':
       return { tone: 'danger', text: '该帖子未通过内容审核，可编辑修改后重新提交。' }
     case 'CLOSED':
-      return { tone: 'info', text: '作者已锁定本帖，内容仍可浏览，不再接受新回复。' }
+      return { tone: 'info', text: '作者已关闭评论，内容仍可浏览，暂不接受新回复。' }
     default:
       return undefined
   }
@@ -269,7 +269,7 @@ async function remove() {
                       <el-dropdown-menu>
                         <el-dropdown-item v-if="canEdit" command="edit">编辑帖子</el-dropdown-item>
                         <el-dropdown-item v-if="publicPost" command="toggle-open">
-                          {{ post.status === 'CLOSED' ? '解锁本帖' : '锁定本帖' }}
+                          {{ post.status === 'CLOSED' ? '恢复评论' : '关闭评论' }}
                         </el-dropdown-item>
                         <el-dropdown-item command="delete" divided>
                           <span class="is-danger">删除帖子</span>

@@ -791,6 +791,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/token/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 原生客户端登录并建立刷新会话
+         * @description 传入原 refreshToken 可在登录成功后撤销对应的旧会话。
+         */
+        post: operations["tokenLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/token/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 撤销原生客户端刷新会话
+         * @description 缺失、无效或过期的刷新令牌均返回成功。
+         */
+        post: operations["tokenLogout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/token/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 轮换原生客户端刷新令牌
+         * @description 已消费的刷新令牌被再次使用时撤销对应会话。
+         */
+        post: operations["tokenRefresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blocks": {
         parameters: {
             query?: never;
@@ -1372,7 +1432,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 关闭帖子 */
+        /** 关闭评论 */
         post: operations["closePost"];
         delete?: never;
         options?: never;
@@ -1441,7 +1501,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 重新开放帖子 */
+        /** 恢复评论 */
         post: operations["reopenPost"];
         delete?: never;
         options?: never;
@@ -2724,6 +2784,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponseTokenLoginView: {
+            code?: string;
+            data?: components["schemas"]["TokenLoginView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponseUnreadCountView: {
             code?: string;
             data?: components["schemas"]["UnreadCountView"];
@@ -3824,7 +3891,7 @@ export interface components {
             reportCount?: number;
             /** Format: int64 */
             targetId?: number;
-            /** @description 最近一次举报时记录的目标摘要，便于在列表里辨认举报对象 */
+            /** @description 最近一次举报记录的目标摘要 */
             targetSummary?: string;
             /** @enum {string} */
             targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
@@ -4229,6 +4296,30 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        TokenLoginRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+            refreshToken?: string;
+        };
+        /** @description 原生客户端认证令牌及其剩余有效秒数 */
+        TokenLoginView: {
+            accessToken: string;
+            /**
+             * Format: int64
+             * @example 900
+             */
+            expiresIn: number;
+            /** Format: int64 */
+            refreshExpiresIn: number;
+            refreshToken: string;
+        };
+        TokenLogoutRequest: {
+            refreshToken?: string;
+        };
+        TokenRefreshRequest: {
+            refreshToken: string;
+        };
         UnreadCountView: {
             /** Format: int64 */
             unreadCount?: number;
@@ -4423,7 +4514,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 请求参数错误 */
@@ -4494,7 +4585,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 请求参数错误 */
@@ -4545,7 +4636,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4581,7 +4672,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultReviewTicketView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultReviewTicketView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4621,7 +4712,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTicketView"];
+                    "application/json": components["schemas"]["ApiResponseReviewTicketView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4661,7 +4752,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTicketView"];
+                    "application/json": components["schemas"]["ApiResponseReviewTicketView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4746,7 +4837,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTicketView"];
+                    "application/json": components["schemas"]["ApiResponseReviewTicketView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4784,7 +4875,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListDashboardDistributionItem"];
+                    "application/json": components["schemas"]["ApiResponseListDashboardDistributionItem"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4822,7 +4913,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListDashboardDistributionItem"];
+                    "application/json": components["schemas"]["ApiResponseListDashboardDistributionItem"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4860,7 +4951,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDashboardSummary"];
+                    "application/json": components["schemas"]["ApiResponseDashboardSummary"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4898,7 +4989,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListDashboardDistributionItem"];
+                    "application/json": components["schemas"]["ApiResponseListDashboardDistributionItem"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4936,7 +5027,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListDashboardTodo"];
+                    "application/json": components["schemas"]["ApiResponseListDashboardTodo"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -4976,7 +5067,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDashboardTrend"];
+                    "application/json": components["schemas"]["ApiResponseDashboardTrend"];
                 };
             };
             /** @description 请求参数错误 */
@@ -5029,7 +5120,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultTaskDisputeView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultTaskDisputeView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5069,7 +5160,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskDisputeView"];
+                    "application/json": components["schemas"]["ApiResponseTaskDisputeView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5113,7 +5204,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskDisputeView"];
+                    "application/json": components["schemas"]["ApiResponseTaskDisputeView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5153,7 +5244,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseModerationDecisionView"];
+                    "application/json": components["schemas"]["ApiResponseModerationDecisionView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5193,7 +5284,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePostDetailView"];
+                    "application/json": components["schemas"]["ApiResponsePostDetailView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -5256,7 +5347,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultReplyView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultReplyView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -5320,7 +5411,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultReportView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultReportView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5365,7 +5456,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultReportGroup"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultReportGroup"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5405,7 +5496,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReportView"];
+                    "application/json": components["schemas"]["ApiResponseReportView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5449,7 +5540,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseModerationDecisionView"];
+                    "application/json": components["schemas"]["ApiResponseModerationDecisionView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -5561,7 +5652,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseModerationDecisionView"];
+                    "application/json": components["schemas"]["ApiResponseModerationDecisionView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -5634,7 +5725,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultAdminUserView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultAdminUserView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5678,7 +5769,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5718,7 +5809,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5763,7 +5854,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultVerificationDetail"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultVerificationDetail"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5806,7 +5897,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultVerificationDetail"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultVerificationDetail"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5846,7 +5937,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVerificationReviewView"];
+                    "application/json": components["schemas"]["ApiResponseVerificationReviewView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -5926,7 +6017,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVerificationReviewView"];
+                    "application/json": components["schemas"]["ApiResponseVerificationReviewView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -6000,7 +6091,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseString"];
+                    "application/json": components["schemas"]["ApiResponseString"];
                 };
             };
         };
@@ -6026,7 +6117,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseLoginView"];
+                    "application/json": components["schemas"]["ApiResponseLoginView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -6095,7 +6186,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description CSRF 验证失败 */
@@ -6137,7 +6228,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 请求参数错误 */
@@ -6179,7 +6270,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 请求参数错误 */
@@ -6239,7 +6330,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseLoginView"];
+                    "application/json": components["schemas"]["ApiResponseLoginView"];
                 };
             };
             /** @description 请登录后再操作 */
@@ -6290,7 +6381,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseLong"];
+                    "application/json": components["schemas"]["ApiResponseLong"];
                 };
             };
             /** @description 请求参数错误 */
@@ -6350,7 +6441,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 请求参数错误 */
@@ -6393,6 +6484,164 @@ export interface operations {
             };
         };
     };
+    tokenLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseTokenLoginView"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 凭据错误或账号已禁用 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求过于频繁，请稍后重试 */
+            429: {
+                headers: {
+                    /** @description 等待秒数 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 认证服务暂时不可用，请稍后重试 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tokenLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TokenLogoutRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 认证服务暂时不可用，请稍后重试 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tokenRefresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseTokenLoginView"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 刷新令牌无效、过期、被重放或账号已禁用 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 认证服务暂时不可用，请稍后重试 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getBlockedUsers: {
         parameters: {
             query?: never;
@@ -6408,7 +6657,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListUserBlockView"];
+                    "application/json": components["schemas"]["ApiResponseListUserBlockView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -6439,7 +6688,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseBlockStatusView"];
+                    "application/json": components["schemas"]["ApiResponseBlockStatusView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -6470,7 +6719,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseBlockStatusView"];
+                    "application/json": components["schemas"]["ApiResponseBlockStatusView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -6528,7 +6777,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseChatTicketView"];
+                    "application/json": components["schemas"]["ApiResponseChatTicketView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -6584,7 +6833,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultContentItemView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultContentItemView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -6618,7 +6867,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultConversationView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultConversationView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -6651,7 +6900,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseConversationView"];
+                    "application/json": components["schemas"]["ApiResponseConversationView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -6680,7 +6929,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReadAllConversationsView"];
+                    "application/json": components["schemas"]["ApiResponseReadAllConversationsView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -6709,7 +6958,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseUnreadCountView"];
+                    "application/json": components["schemas"]["ApiResponseUnreadCountView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -6740,7 +6989,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseConversationView"];
+                    "application/json": components["schemas"]["ApiResponseConversationView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -6775,7 +7024,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMessagePage"];
+                    "application/json": components["schemas"]["ApiResponseMessagePage"];
                 };
             };
             /** @description 请求参数错误 */
@@ -6837,7 +7086,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMessageView"];
+                    "application/json": components["schemas"]["ApiResponseMessageView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -6903,7 +7152,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMessageView"];
+                    "application/json": components["schemas"]["ApiResponseMessageView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7002,7 +7251,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseConversationView"];
+                    "application/json": components["schemas"]["ApiResponseConversationView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7033,7 +7282,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDisputeView"];
+                    "application/json": components["schemas"]["ApiResponseDisputeView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7068,7 +7317,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7142,7 +7391,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7250,7 +7499,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFulfillmentDetailView"];
+                    "application/json": components["schemas"]["ApiResponseFulfillmentDetailView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7297,7 +7546,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseHomeRecommendationsView"];
+                    "application/json": components["schemas"]["ApiResponseHomeRecommendationsView"];
                 };
             };
         };
@@ -7325,7 +7574,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultNotificationView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultNotificationView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7363,7 +7612,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReadAllNotificationsView"];
+                    "application/json": components["schemas"]["ApiResponseReadAllNotificationsView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7430,7 +7679,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseUnreadCountView"];
+                    "application/json": components["schemas"]["ApiResponseUnreadCountView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7461,7 +7710,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseNotificationView"];
+                    "application/json": components["schemas"]["ApiResponseNotificationView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7557,7 +7806,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseNotificationView"];
+                    "application/json": components["schemas"]["ApiResponseNotificationView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7604,7 +7853,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePointAccountView"];
+                    "application/json": components["schemas"]["ApiResponsePointAccountView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7633,7 +7882,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePointAccountView"];
+                    "application/json": components["schemas"]["ApiResponsePointAccountView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7668,7 +7917,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultPointTransactionView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultPointTransactionView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7715,7 +7964,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultPostView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultPostView"];
                 };
             };
         };
@@ -7743,7 +7992,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePostView"];
+                    "application/json": components["schemas"]["ApiResponsePostView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7784,7 +8033,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListPostView"];
+                    "application/json": components["schemas"]["ApiResponseListPostView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7822,7 +8071,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultMyReplyPostView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultMyReplyPostView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7851,7 +8100,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListString"];
+                    "application/json": components["schemas"]["ApiResponseListString"];
                 };
             };
         };
@@ -7873,7 +8122,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePostDetailView"];
+                    "application/json": components["schemas"]["ApiResponsePostDetailView"];
                 };
             };
         };
@@ -7903,7 +8152,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePostView"];
+                    "application/json": components["schemas"]["ApiResponsePostView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -7972,7 +8221,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePostView"];
+                    "application/json": components["schemas"]["ApiResponsePostView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -8066,7 +8315,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePostInteractionView"];
+                    "application/json": components["schemas"]["ApiResponsePostInteractionView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8157,7 +8406,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePostView"];
+                    "application/json": components["schemas"]["ApiResponsePostView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -8229,7 +8478,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultReplyView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultReplyView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -8273,7 +8522,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReplyView"];
+                    "application/json": components["schemas"]["ApiResponseReplyView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8335,7 +8584,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePostInteractionView"];
+                    "application/json": components["schemas"]["ApiResponsePostInteractionView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8406,7 +8655,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePinnedReplyView"];
+                    "application/json": components["schemas"]["ApiResponsePinnedReplyView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8443,7 +8692,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultReplyView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultReplyView"];
                 };
             };
         };
@@ -8469,7 +8718,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultMyReport"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultMyReport"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8502,7 +8751,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMyReport"];
+                    "application/json": components["schemas"]["ApiResponseMyReport"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8533,7 +8782,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReportDecisionView"];
+                    "application/json": components["schemas"]["ApiResponseReportDecisionView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8562,7 +8811,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListMyTaskApplicationView"];
+                    "application/json": components["schemas"]["ApiResponseListMyTaskApplicationView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8593,7 +8842,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskApplicationView"];
+                    "application/json": components["schemas"]["ApiResponseTaskApplicationView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8622,7 +8871,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListTaskDraftView"];
+                    "application/json": components["schemas"]["ApiResponseListTaskDraftView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8664,7 +8913,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskDraftView"];
+                    "application/json": components["schemas"]["ApiResponseTaskDraftView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -8713,7 +8962,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskDraftView"];
+                    "application/json": components["schemas"]["ApiResponseTaskDraftView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -8775,7 +9024,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskDraftView"];
+                    "application/json": components["schemas"]["ApiResponseTaskDraftView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -8893,7 +9142,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskView"];
+                    "application/json": components["schemas"]["ApiResponseTaskView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -8959,7 +9208,6 @@ export interface operations {
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
                 campus?: string;
                 rewardType?: "FREE" | "ONLINE" | "OFFLINE";
-                requiresProof?: boolean;
                 sortBy?: "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
                 /** @description 页码，从 1 开始 */
                 page?: number;
@@ -8978,7 +9226,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultTaskListItemView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultTaskListItemView"];
                 };
             };
         };
@@ -9002,7 +9250,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskView"];
+                    "application/json": components["schemas"]["ApiResponseTaskView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -9069,7 +9317,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskListItemView"];
+                    "application/json": components["schemas"]["ApiResponseTaskListItemView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -9109,7 +9357,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskFulfillmentView"];
+                    "application/json": components["schemas"]["ApiResponseTaskFulfillmentView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9140,7 +9388,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListTaskCandidateView"];
+                    "application/json": components["schemas"]["ApiResponseListTaskCandidateView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -9202,7 +9450,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskApplicationView"];
+                    "application/json": components["schemas"]["ApiResponseTaskApplicationView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9234,7 +9482,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskApplicationView"];
+                    "application/json": components["schemas"]["ApiResponseTaskApplicationView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9338,7 +9586,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCompletionProofView"];
+                    "application/json": components["schemas"]["ApiResponseCompletionProofView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9378,7 +9626,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9413,7 +9661,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9485,7 +9733,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskDisputeView"];
+                    "application/json": components["schemas"]["ApiResponseTaskDisputeView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9525,7 +9773,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListFulfillmentView"];
+                    "application/json": components["schemas"]["ApiResponseListFulfillmentView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -9578,7 +9826,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTaskView"];
+                    "application/json": components["schemas"]["ApiResponseTaskView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9611,7 +9859,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListReviewView"];
+                    "application/json": components["schemas"]["ApiResponseListReviewView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -9673,7 +9921,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewView"];
+                    "application/json": components["schemas"]["ApiResponseReviewView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -9747,7 +9995,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseUserView"];
+                    "application/json": components["schemas"]["ApiResponseUserView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9783,7 +10031,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAvatarView"];
+                    "application/json": components["schemas"]["ApiResponseAvatarView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9828,7 +10076,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultMyFulfillmentView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultMyFulfillmentView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -9875,7 +10123,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultPostView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultPostView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9904,7 +10152,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseUserProfileView"];
+                    "application/json": components["schemas"]["ApiResponseUserProfileView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9937,7 +10185,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseUserProfileView"];
+                    "application/json": components["schemas"]["ApiResponseUserProfileView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -9960,7 +10208,6 @@ export interface operations {
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
                 campus?: string;
                 rewardType?: "FREE" | "ONLINE" | "OFFLINE";
-                requiresProof?: boolean;
                 sortBy?: "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
                 /** @description 页码，从 1 开始 */
                 page?: number;
@@ -9979,7 +10226,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultTaskListItemView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultTaskListItemView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -10023,7 +10270,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultUserSearchView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultUserSearchView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -10076,7 +10323,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -10141,7 +10388,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultUserFollowView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultUserFollowView"];
                 };
             };
         };
@@ -10168,7 +10415,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultUserFollowView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultUserFollowView"];
                 };
             };
         };
@@ -10199,7 +10446,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultPostView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultPostView"];
                 };
             };
         };
@@ -10221,7 +10468,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseUserHomepageView"];
+                    "application/json": components["schemas"]["ApiResponseUserHomepageView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -10261,7 +10508,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewSummary"];
+                    "application/json": components["schemas"]["ApiResponseReviewSummary"];
                 };
             };
             /** @description 请求的资源不存在 */
@@ -10297,7 +10544,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultPublicReviewView"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultPublicReviewView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -10342,7 +10589,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePagedResultPublicTaskSummary"];
+                    "application/json": components["schemas"]["ApiResponsePagedResultPublicTaskSummary"];
                 };
             };
             /** @description 请求参数错误 */
@@ -10380,7 +10627,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVerificationDetail"];
+                    "application/json": components["schemas"]["ApiResponseVerificationDetail"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -10426,7 +10673,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVerificationSubmissionView"];
+                    "application/json": components["schemas"]["ApiResponseVerificationSubmissionView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -10491,7 +10738,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVerificationCancelledView"];
+                    "application/json": components["schemas"]["ApiResponseVerificationCancelledView"];
                 };
             };
             /** @description 请求参数错误 */
