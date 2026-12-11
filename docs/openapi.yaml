@@ -8872,7 +8872,10 @@ components:
           type: string
     PublicTaskSummary:
       type: object
+      description: 公开主页上的任务摘要
       properties:
+        campus:
+          type: string
         category:
           type: string
           description: 任务品类
@@ -8886,6 +8889,14 @@ components:
         id:
           type: integer
           format: int64
+        location:
+          type: string
+        rewardAmount:
+          type: integer
+          format: int32
+          description: 线上支付报酬金额（元）
+        rewardDescription:
+          type: string
         rewardType:
           type: string
           description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）

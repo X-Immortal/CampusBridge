@@ -3700,7 +3700,9 @@ export interface components {
             taskId?: number;
             taskTitle?: string;
         };
+        /** @description 公开主页上的任务摘要 */
         PublicTaskSummary: {
+            campus?: string;
             /**
              * @description 任务品类
              * @enum {string}
@@ -3710,6 +3712,13 @@ export interface components {
             deadline?: string;
             /** Format: int64 */
             id?: number;
+            location?: string;
+            /**
+             * Format: int32
+             * @description 线上支付报酬金额（元）
+             */
+            rewardAmount?: number;
+            rewardDescription?: string;
             /**
              * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
