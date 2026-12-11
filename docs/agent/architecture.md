@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.7 · **更新日期：** 2026-12-12
+**版本：** 1.8 · **更新日期：** 2026-12-12
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、三端职责边界、核心技术选型、模块分层、跨端核心契约与安全边界以及关键架构决策（ADR）。后端具体实现以 `agent-service/` 源码与 1.0 [OpenAPI 契约](../openapi.yaml) 为准。
 
@@ -131,7 +131,7 @@ flowchart TB
 
 - **双库分离**：1.0 保留 MySQL + Redis；Agent Service 独占 PostgreSQL + `pgvector`，分别承载框架管理的 Checkpointer / Store 表与两张轻量自有表（`agent_threads`、`agent_write_executions`）。
 - **草稿引用模式**：1.0 `task_drafts` 是任务草稿的唯一持久化权威，Agent State 仅保留轻量 `active_draft_id` 引用；生成式表单直接调用 1.0 草稿箱接口保存，对话工具实时读写 1.0，不维护草稿双副本。
-- **压缩不破坏持久化历史**：Checkpointer 完整保留原始对话历史；上下文窗口裁剪与滚动摘要仅作用于发往模型的临时请求消息视图，不从 Checkpointer 删除原始消息。
+- **压缩不破坏持久化历史**：Checkpointer 完整保留原始对话历史；上下文压缩采用高/低水位阶梯触发以保持 Prompt Cache 前缀稳定，仅作用于发往模型的临时视图（先清理压缩边界前的旧工具正文，仍超阈值且配置摘要模型时将已有滚动摘要与新溢出段滚为新摘要并独立保存摘要与游标，未配置摘要模型时退回无损窗口裁剪）。
 - **单轮记忆召回复用**：长期记忆按 `user_id` 命名空间隔离（结构化画像精确查询 + 开放式记忆 `pgvector` 精确近邻检索），同一轮用户输入（单次 Run）内多次模型/工具循环仅召回一次并复用结果；实时业务事实与隐私数据禁止入库。
 - **按功能配置单主 Agent**：采用单一主 Agent，搭配独立配置的 `summarization`、`memory_extraction`、`embedding` 轻量槽位，不提前引入复杂 Multi-Agent 编排。
 
@@ -143,7 +143,7 @@ flowchart TB
   - 长期记忆：`GET /memories`、`PATCH /memories/profile`、`DELETE /memories/{memoryId}`
   - 健康检查：`GET /health`
   - 非流式接口统一使用 1.0 风格外层信封（`code` / `message` / `data` / `meta.requestId`）。
-- **冷启动统一时间线与 Surface 退场**：`GET /api/agent/v1/threads/{threadId}` 支持分页参数（`before` / `limit`），返回按时间正序排列的统一 `timeline`（每项标明 `kind`: `"message"` 或 `"surface"`），以及 `hasMore`、`nextBefore`、`activeDraftId`、`activeTaskContext`、`pendingApproval`；同一 Surface 更新覆盖保存最新快照，已完成的临时表单与过期卡片执行退场清理。
+- **冷启动统一时间线与 Surface 退场**：`GET /api/agent/v1/threads/{threadId}` 支持分页参数（`before` / `limit`），返回按时间正序排列的统一 `timeline`（每项标明 `kind`：`"message"` 纯文本对话消息且 `content` 恒为字符串，`"form_reply"` 用户结构化表单回复且含 `role: "user"` 与 `payload`，或 `"surface"` 生成式界面快照），以及 `hasMore`、`nextBefore`、`activeDraftId`、`activeTaskContext`、`pendingApproval`；同一 Surface 更新覆盖保存最新快照，已完成的临时表单与过期卡片执行退场清理。
 - **AG-UI 1.0 与 A2UI v0.9 线协议**：流式事件遵循 AG-UI 1.0（`RUN_FINISHED.outcome` 为对象 `{ "type": "success" }` 或 `{ "type": "interrupt", "interrupts": [...] }`）；动态界面遵循受控目录 `https://campusbridge.local/a2ui/v0_9/campus_catalog.json`，包含 7 个专属业务组件（`TaskCard`、`TaskList`、`TaskDraftEditor` 统一使用 `missingRequiredFields`、`ApplicantComparison`、`UserCreditBadge`、`FulfillmentTracker` 仅含 `routeHintAvailable` 不传原文、`ApprovalConfirmPanel`）及基础原语；`routeHint` 均引导跳转原生详情页由 1.0 按实时权限展示。
 - **高影响写操作审批防重**：高影响写工具经中断挂起审批（仅开放 `approve` / `reject`），确认卡展示“操作 + 锁定参数 + 通用风险说明”，草稿发布/删除锁定 `draftId + draftUpdatedAt`；`agent_write_executions` 唯一约束 `(user_id, thread_id, approval_id)` 防重——连接失败等明确未发出或 `401` 撤回占位允许重试，4xx 业务拒绝标记 `FAILED` 原样反馈，读超时/5xx 保留拦截并提示用户核对业务结果。
 

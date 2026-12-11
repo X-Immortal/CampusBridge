@@ -21,7 +21,7 @@
     "Slider": {"properties": ["label", "value", "min", "max", "step"]},
     "Button": {"properties": ["child", "action", "variant", "primary"], "required": ["child", "action"]},
     "TaskDraftEditor": {"properties": ["draftId", "fields", "missingRequiredFields"], "required": ["draftId"], "types": {"draftId": "integer", "fields": "object", "missingRequiredFields": "array"}},
-    "TaskCard": {"properties": ["taskId", "title", "category", "matchingMode", "rewardType", "rewardAmount", "rewardDescription", "campus", "location", "deadline", "status", "publisherCreditLevel"], "required": ["taskId", "title"], "types": {"taskId": "integer", "title": "string", "rewardAmount": "integer", "requiresProof": "boolean"}},
+    "TaskCard": {"properties": ["taskId", "title", "category", "matchingMode", "rewardType", "rewardAmount", "rewardDescription", "campus", "location", "deadline", "status", "publisherCreditLevel"], "required": ["taskId", "title"], "types": {"taskId": "integer", "title": "string", "rewardAmount": "integer"}},
     "TaskList": {"properties": ["items", "matchReasons", "total", "hasMore", "actions"], "required": ["items"], "types": {"items": "array", "total": "integer", "hasMore": "boolean"}},
     "ApprovalConfirmPanel": {"properties": ["interruptId", "approvalId", "actionTitle", "summaryRows", "riskNotice"], "required": ["interruptId", "approvalId", "actionTitle", "summaryRows", "riskNotice"], "types": {"interruptId": "string", "approvalId": "string", "actionTitle": "string", "summaryRows": "array", "riskNotice": "string"}},
     "ApplicantComparison": {"properties": ["taskId", "applicants", "actions"], "required": ["taskId", "applicants"], "types": {"taskId": "integer", "applicants": "array"}},

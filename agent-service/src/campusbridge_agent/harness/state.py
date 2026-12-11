@@ -34,6 +34,9 @@ class CampusBridgeAgentState(AgentState):
     active_task_context: NotRequired[ActiveTaskContext | None]
     ui_surfaces: NotRequired[Annotated[dict[str, list[dict]], merge_surfaces]]
     pending_approval: NotRequired[PendingApproval | None]
+    context_summary: NotRequired[str | None]
+    summary_until_message_id: NotRequired[str | None]
+    cleared_tools_until_message_id: NotRequired[str | None]
 
 
 class TaskContextView(ApiModel):

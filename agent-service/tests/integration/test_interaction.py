@@ -56,6 +56,44 @@ async def test_ask_user_emits_surface_and_accepts_natural_language_resume(settin
         assert any("图书馆东门" in str(message.content) for message in model.calls[-1])
 
 
+async def test_ask_user_structured_form_reply_restores_as_form_reply_item(settings):
+    stub = BusinessStub()
+    model = ScriptedModel()
+    model.enqueue(
+        tool_call(
+            "ask_user",
+            {
+                "surface_id": "clarify_form",
+                "prompt": "请补充校区和报酬",
+                "components": [{"id": "root", "component": "Text", "text": {"path": "/question"}}],
+                "data_model": {"question": "请补充校区和报酬"},
+            },
+        )
+    )
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        _, events = await run(client, thread, "帮我起草一个任务")
+        interrupt_id = events[-1]["outcome"]["interrupts"][0]["id"]
+        form_payload = {"campus": "东校区", "rewardAmount": 12}
+        _, resumed = await run(
+            client,
+            thread,
+            resume=[{"interruptId": interrupt_id, "status": "resolved", "payload": form_payload}],
+        )
+        assert resumed[-1]["outcome"]["type"] == "success", resumed
+        timeline = (
+            await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
+        ).json()["data"]["timeline"]
+        form_items = [item for item in timeline if item["kind"] == "form_reply"]
+        assert len(form_items) == 1
+        assert form_items[0]["role"] == "user"
+        assert form_items[0]["payload"] == form_payload
+        assert "content" not in form_items[0]
+        message_items = [item for item in timeline if item["kind"] == "message"]
+        assert message_items and all(isinstance(item["content"], str) for item in message_items)
+
+
 async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(settings):
     entered = asyncio.Event()
     stopped = asyncio.Event()

@@ -11,6 +11,23 @@ from scripted import (
 
 async def test_notifications_are_only_read_on_request(settings):
     stub = BusinessStub()
+    stub.routes[("GET", "/notifications/unread-count")] = {"unreadCount": 1}
+    stub.routes[("GET", "/notifications")] = {
+        "items": [
+            {
+                "id": 501,
+                "title": "收到新的任务申请",
+                "content": "小桥申请承接任务 #69，请尽快查看并选人",
+                "type": "APPLICATION_CREATED",
+                "relatedType": "TASK",
+                "relatedId": 69,
+                "createdAt": "2026-12-12T02:00:00+08:00",
+            }
+        ],
+        "page": 1,
+        "size": 10,
+        "total": 1,
+    }
     model = ScriptedModel()
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -24,6 +41,10 @@ async def test_notifications_are_only_read_on_request(settings):
         _, events = await run(client, thread, "有未读通知吗")
         assert events[-1]["outcome"]["type"] == "success"
         assert sorted(c[1] for c in stub.calls) == ["/notifications", "/notifications/unread-count"]
+        last_call = str(model.calls[-1])
+        assert "小桥申请承接任务 #69" in last_call
+        assert '"relatedType":"TASK"' in last_call
+        assert '"relatedId":69' in last_call
 
 
 async def test_fulfillments_use_one_page_of_business_summaries(settings):

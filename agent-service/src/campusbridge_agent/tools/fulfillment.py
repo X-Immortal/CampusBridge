@@ -259,7 +259,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             data = project(result, "id", "taskId", "fulfillmentId", "status")
         else:
             if dispute_id is None:
-                raise limit_error("补证须指定争议编号，说明最长 300 字")
+                raise limit_error("补证须指定争议编号")
             await call(
                 evidence.asyncio_detailed,
                 runtime.context,

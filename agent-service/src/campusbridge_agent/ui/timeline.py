@@ -9,6 +9,17 @@ from campusbridge_agent.ui.catalog import compact_surface
 from campusbridge_agent.ui.surfaces import interrupt_surfaces
 
 
+def _message_text(content: object) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = [
+            item.get("text", "") if isinstance(item, dict) else str(item) for item in content
+        ]
+        return "".join(part for part in parts if isinstance(part, str))
+    return str(content)
+
+
 def thread_timeline(
     snapshot: StateSnapshot, thread_created_at: datetime, before: str | None, limit: int
 ) -> dict:
@@ -26,20 +37,42 @@ def thread_timeline(
         if isinstance(message, ToolMessage) and (key := message.response_metadata.get("surfaceId")):
             surface_times[key] = created_at
         user_reply = isinstance(message, ToolMessage) and message.response_metadata.get("userReply")
-        if (
-            not (user_reply or isinstance(message, (HumanMessage, AIMessage)))
-            or not message.content
-        ):
+        if not (user_reply or isinstance(message, (HumanMessage, AIMessage))):
+            continue
+        if user_reply and isinstance(message.content, str):
+            payload = json.loads(message.content)
+            if isinstance(payload, str):
+                if payload:
+                    items.append(
+                        {
+                            "itemId": f"message:{message.id}",
+                            "kind": "message",
+                            "createdAt": created_at,
+                            "role": "user",
+                            "content": payload,
+                        }
+                    )
+            else:
+                items.append(
+                    {
+                        "itemId": f"form_reply:{message.id}",
+                        "kind": "form_reply",
+                        "createdAt": created_at,
+                        "role": "user",
+                        "payload": payload,
+                    }
+                )
+            continue
+        text = _message_text(message.content)
+        if not text:
             continue
         items.append(
             {
                 "itemId": f"message:{message.id}",
                 "kind": "message",
                 "createdAt": created_at,
-                "role": "user" if user_reply or isinstance(message, HumanMessage) else "assistant",
-                "content": json.loads(message.content)
-                if user_reply and isinstance(message.content, str)
-                else message.content,
+                "role": "user" if isinstance(message, HumanMessage) else "assistant",
+                "content": text,
             }
         )
     surfaces = values.get("ui_surfaces", {})

@@ -95,7 +95,16 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
             {
                 "unreadCount": required(counts.unread_count),
                 "notifications": [
-                    project(item, "id", "title", "type", "createdAt")
+                    project(
+                        item,
+                        "id",
+                        "title",
+                        "content",
+                        "type",
+                        "relatedType",
+                        "relatedId",
+                        "createdAt",
+                    )
                     for item in or_else(notifications.items, [])
                 ],
             }

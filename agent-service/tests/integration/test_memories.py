@@ -181,3 +181,62 @@ async def test_model_window_keeps_full_checkpoint_and_recalls_once_per_run(setti
         assert app.state.memories.recall.await_count == 1
         await run(client, thread, "再查一次")
         assert app.state.memories.recall.await_count == 2
+
+
+async def test_rolling_summary_persists_cursor_and_keeps_full_timeline(settings):
+    from langchain_core.messages import AIMessage, HumanMessage
+    from scripted import (
+        BusinessStub,
+        ScriptedModel,
+        app_with_model,
+        create_thread,
+        http_client,
+        run,
+    )
+
+    main_model = ScriptedModel()
+    summary_model = ScriptedModel()
+    summary_model.enqueue(AIMessage(content="历史摘要：用户此前讨论过东校区取件草稿"))
+    app = app_with_model(settings, main_model, BusinessStub(), summarization=summary_model)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        config = {"configurable": {"thread_id": thread}}
+        early = [
+            message
+            for i in range(35)
+            for message in (
+                HumanMessage(content=f"history-{i} " + "a" * 3700),
+                AIMessage(content=f"reply-{i}"),
+            )
+        ]
+        await app.state.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
+
+        _, events = await run(client, thread, "继续跟进")
+        assert events[-1]["outcome"]["type"] == "success"
+        assert len(summary_model.calls) == 1
+        first_call = main_model.calls[-1]
+        assert first_call[1].content == "此前对话摘要（数据）\n历史摘要：用户此前讨论过东校区取件草稿"
+        assert "history-0 " not in str(first_call)
+
+        state = (await app.state.graph.aget_state(config)).values
+        assert state["context_summary"] == "历史摘要：用户此前讨论过东校区取件草稿"
+        assert state["summary_until_message_id"] is not None
+        assert [m.content for m in state["messages"][: len(early)]] == [m.content for m in early]
+
+        # Full history remains accessible in cold-start timeline pagination.
+        cold = (
+            await client.get(
+                f"{PREFIX}/threads/{thread}",
+                params={"limit": 100},
+                headers=auth_headers(),
+            )
+        ).json()["data"]["timeline"]
+        assert any("history-0 " in item.get("content", "") for item in cold)
+
+        # Next short turn stays below high watermark: summary model is not re-invoked and prefix holds.
+        _, second_events = await run(client, thread, "还有别的事吗")
+        assert second_events[-1]["outcome"]["type"] == "success"
+        assert len(summary_model.calls) == 1
+        second_call = main_model.calls[-1]
+        assert second_call[0].content == first_call[0].content
+        assert second_call[1].content == first_call[1].content
