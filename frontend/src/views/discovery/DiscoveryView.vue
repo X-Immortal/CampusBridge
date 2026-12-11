@@ -1,173 +1,158 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { listTasks } from '@/api/task'
-import type { Schema } from '@/api/types'
-import { campusTimestamp, formatDeadlineStatus } from '@/composables/presentation'
-import ContentFeed from '@/components/discovery/ContentFeed.vue'
-import TaskReward from '@/components/task/TaskReward.vue'
+import banner from '@/assets/illustrations/campus-banner.svg'
+import ContentFeed, { type FeedView } from '@/components/discovery/ContentFeed.vue'
+import DiscoveryNav from '@/components/discovery/DiscoveryNav.vue'
+import CheckInCard from '@/components/discovery/CheckInCard.vue'
+import UrgentPanel from '@/components/discovery/UrgentPanel.vue'
+import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
+
+const views: FeedView[] = ['latest', 'following', 'tasks', 'posts']
+const view = computed<FeedView>(() => {
+  const raw = route.query.view
+  return typeof raw === 'string' && views.includes(raw as FeedView) ? raw as FeedView : 'latest'
+})
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
+
+function chooseView(next: FeedView) {
+  void router.push({ name: 'home', query: { ...route.query, view: next === 'latest' ? undefined : next } })
+}
 
 function toggleTopic(next?: string) {
   void router.push({ name: 'home', query: { ...route.query, tag: next === tag.value ? undefined : next } })
 }
-
-/* 发现页只挑 24 小时内截止的求助，作为时间线之外的“现在就能帮”入口 */
-const urgent = ref<Schema<'TaskListItemView'>[]>([])
-const urgentKeys = computed(() => urgent.value.map(task => `TASK-${task.id}`))
-
-onMounted(async () => {
-  try {
-    const page = await listTasks({ sortBy: 'DEADLINE_ASC', size: 12 })
-    const now = Date.now()
-    urgent.value = (page.items ?? [])
-      .filter(task => {
-        const deadline = campusTimestamp(task.deadline)
-        return task.status === 'OPEN' && !Number.isNaN(deadline) && deadline > now && deadline - now <= 86_400_000
-      })
-      .slice(0, 3)
-  } catch {
-    urgent.value = []
-  }
-})
 </script>
 
 <template>
-  <section class="browse-page">
-    <h1 class="sr-only">发现</h1>
+  <section class="discovery-page">
+    <div class="focus-shell">
+      <DiscoveryNav class="discovery-page__nav" :view="view" @view="chooseView" />
 
-    <div class="discovery-shell">
-      <ContentFeed lead :exclude="urgentKeys" @topic="toggleTopic">
-        <template #after-lead>
-        <section v-if="urgent.length" class="urgent" aria-label="即将截止的求助">
-          <h2 class="urgent__head">即将截止</h2>
-          <ul class="urgent__list">
-            <li v-for="task in urgent" :key="task.id">
-              <router-link
-                v-if="task.id"
-                class="urgent__item"
-                :to="{ name: 'task-detail', params: { taskId: task.id } }"
-              >
-                <span class="urgent__time tabular">{{ formatDeadlineStatus(task.deadline).text }}</span>
-                <span class="urgent__name">{{ task.title }}</span>
-                <span class="urgent__meta">
-                  <span>{{ task.campus || '校内' }}</span>
-                  <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
-                </span>
-              </router-link>
-            </li>
-          </ul>
-        </section>
-        </template>
-      </ContentFeed>
+      <div class="focus-main">
+        <header v-if="!tag" class="discovery-hero">
+          <div class="discovery-hero__copy">
+            <p class="discovery-hero__kicker">发现</p>
+            <h1 class="discovery-hero__title">校园里正在发生的事</h1>
+            <p class="discovery-hero__lede">
+              关注的同学发了什么、谁在等一个顺路的人，都按时间排在这里。看完可以直接回复，也可以把线索留给需要的人。
+            </p>
+          </div>
+          <div class="discovery-hero__art">
+            <img :src="banner" alt="" decoding="async" />
+          </div>
+        </header>
+
+        <div class="feed-surface">
+          <ContentFeed :view="view" @topic="toggleTopic" />
+        </div>
+      </div>
+
+      <aside class="focus-rail discovery-rail" aria-label="签到与近期截止">
+        <CheckInCard />
+        <UrgentPanel />
+        <RecommendationsPanel posts-only />
+      </aside>
     </div>
   </section>
 </template>
 
 <style scoped>
-/* 发现页是全站唯一按时间排的页面，单列时间线，不带左右栏 */
-.discovery-shell {
-  width: min(100%, 1180px);
-  margin-inline: auto;
+.discovery-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 24px;
+  padding: 8px 20px 22px;
+}
+
+.discovery-hero__copy {
+  display: grid;
+  gap: 8px;
   min-width: 0;
 }
 
-.urgent {
-  margin: 0 0 26px;
-  padding: 16px 18px 14px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface-hover);
-}
-
-.urgent__head {
-  margin: 0 0 10px;
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
-}
-
-.urgent__list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+.discovery-hero__kicker {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.urgent__item {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.urgent__item:hover {
-  box-shadow: var(--shadow-card-hover);
-}
-
-.urgent__time {
   font-size: var(--font-size-xs);
   font-weight: 700;
-  color: var(--color-warning-text);
-}
-
-.urgent__name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--color-text);
-}
-
-.urgent__item:hover .urgent__name {
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--color-brand);
 }
 
-.urgent__meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
+.discovery-hero__title {
+  margin: 0;
+  font-size: 1.72rem;
+  font-weight: 750;
+  line-height: 1.28;
+  letter-spacing: -0.024em;
+  color: var(--color-text);
 }
 
-.urgent__meta :deep(.reward-text--paid strong) {
-  font-size: 1rem;
+.discovery-hero__lede {
+  margin: 0;
+  max-width: 34ch;
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+
+.discovery-hero__art {
+  overflow: hidden;
+  border-radius: 14px;
+  aspect-ratio: 16 / 10;
+  background: var(--color-surface-subtle);
+}
+
+.discovery-hero__art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.feed-surface {
+  min-width: 0;
+}
+
+.discovery-rail {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+@media (max-width: 1180px) {
+  .discovery-hero {
+    padding-inline: 4px;
+  }
 }
 
 @media (max-width: 900px) {
-  .urgent {
-    margin-bottom: 22px;
-    padding: 14px 12px 12px;
+  .discovery-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 4px 4px 16px;
   }
 
-  .urgent__list {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .discovery-hero__art {
+    order: -1;
+    aspect-ratio: 16 / 9;
   }
 
-  .urgent__list::-webkit-scrollbar {
-    display: none;
+  .discovery-hero__title {
+    font-size: 1.4rem;
   }
 
-  .urgent__list li {
-    flex: 0 0 200px;
+  .discovery-hero__lede {
+    max-width: none;
+  }
+
+  .discovery-page__nav {
+    order: -1;
   }
 }
 </style>

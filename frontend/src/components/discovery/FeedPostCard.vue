@@ -1,0 +1,477 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ArrowRight, Clock, MapPin, MessageSquare, Star, ThumbsUp } from '@lucide/vue'
+import { cancelInteraction, createInteraction } from '@/api/community'
+import type { Schema } from '@/api/types'
+import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
+import { useAction } from '@/composables/useRequest'
+import { taskCategories } from '@/constants/task'
+import { useSessionStore } from '@/stores/session'
+import BusinessImage from '@/components/shared/BusinessImage.vue'
+import UserAvatar from '@/components/shared/UserAvatar.vue'
+import TaskReward from '@/components/task/TaskReward.vue'
+
+/** 关注流里的整条内容：头像、作者、正文与配图都在位上，点开之前就能读完。 */
+const props = defineProps<{ item: Schema<'ContentItemView'>; activeTag?: string }>()
+const emit = defineEmits<{ topic: [tag: string] }>()
+
+const session = useSessionStore()
+const router = useRouter()
+const route = useRoute()
+const { busy: reacting, run: runReact } = useAction()
+
+const isTask = computed(() => props.item.itemType === 'TASK')
+const postId = computed(() => (isTask.value ? undefined : props.item.sourceId ?? undefined))
+const destination = computed(() => props.item.sourceId
+  ? isTask.value
+    ? { name: 'task-detail', params: { taskId: props.item.sourceId } }
+    : { name: 'post-detail', params: { postId: props.item.sourceId } }
+  : undefined)
+const title = computed(() => props.item.title?.trim() || (isTask.value ? '查看这条求助' : '无标题帖子'))
+const body = computed(() => props.item.summary?.replace(/\s+/g, ' ').trim() ?? '')
+const tags = computed(() => (props.item.tags ?? []).slice(0, 3))
+const images = computed(() => (props.item.images ?? []).slice(0, 9))
+const share = computed(() => images.value.length === 1 ? 'single' : images.value.length === 2 ? 'pair' : 'grid')
+const categoryLabel = computed(() => {
+  const value = props.item.category
+  return value && Object.hasOwn(taskCategories, value)
+    ? taskCategories[value as keyof typeof taskCategories]
+    : '互助任务'
+})
+const deadline = computed(() => formatDeadlineStatus(props.item.deadline))
+const place = computed(() => [props.item.campus, props.item.location].filter(Boolean).join(' · '))
+
+const liked = ref(false)
+const marked = ref(false)
+const likeCount = ref(0)
+const replyCount = ref(0)
+
+watch(() => props.item, item => {
+  liked.value = Boolean(item.viewerLiked)
+  marked.value = Boolean(item.viewerMarked)
+  likeCount.value = item.likeCount ?? 0
+  replyCount.value = item.replyCount ?? 0
+}, { immediate: true, deep: false })
+
+function requireLogin() {
+  if (session.identity) return true
+  if (router.hasRoute('login')) void router.push({ name: 'login', query: { redirect: route.fullPath } })
+  return false
+}
+
+async function toggle(kind: 'LIKE' | 'MARK') {
+  const target = postId.value
+  if (!target || !requireLogin() || reacting.value) return
+  const active = kind === 'LIKE' ? liked : marked
+  await runReact(async () => {
+    if (active.value) {
+      await cancelInteraction(target, { type: kind })
+      active.value = false
+      if (kind === 'LIKE') likeCount.value = Math.max(0, likeCount.value - 1)
+    } else {
+      await createInteraction(target, { type: kind })
+      active.value = true
+      if (kind === 'LIKE') likeCount.value += 1
+    }
+  })
+}
+</script>
+
+<template>
+  <article class="feed-card">
+    <header class="feed-card__head">
+      <router-link
+        v-if="item.authorId"
+        class="feed-card__avatar"
+        :to="{ name: 'user-profile', params: { userId: item.authorId } }"
+        :aria-label="`查看 ${item.authorName || '同学'} 的个人主页`"
+      >
+        <UserAvatar :src="item.authorAvatarUrl" :name="item.authorName" size="md" />
+      </router-link>
+      <UserAvatar v-else :src="item.authorAvatarUrl" :name="item.authorName" size="md" />
+
+      <div class="feed-card__byline">
+        <div class="feed-card__name-row">
+          <router-link
+            v-if="item.authorId"
+            class="feed-card__name"
+            :to="{ name: 'user-profile', params: { userId: item.authorId } }"
+          >
+            {{ item.authorName || '同学' }}
+          </router-link>
+          <strong v-else class="feed-card__name">{{ item.authorName || '同学' }}</strong>
+          <span v-if="isTask" class="feed-card__kind">{{ categoryLabel }}</span>
+        </div>
+        <time v-if="item.createdAt" :datetime="item.createdAt" :title="formatDateTime(item.createdAt)">
+          {{ formatRelativeTime(item.createdAt) }}
+        </time>
+      </div>
+
+      <div v-if="isTask" class="feed-card__reward">
+        <TaskReward :type="item.rewardType" :amount="item.rewardAmount" :description="item.rewardDescription" />
+      </div>
+    </header>
+
+    <h3 class="feed-card__title">
+      <router-link v-if="destination" :to="destination">{{ title }}</router-link>
+      <template v-else>{{ title }}</template>
+    </h3>
+
+    <p v-if="body" class="feed-card__body">{{ body }}</p>
+
+    <div v-if="images.length" class="feed-card__media" :class="`feed-card__media--${share}`">
+      <BusinessImage
+        v-for="(image, index) in images"
+        :key="image"
+        :src="image"
+        :alt="`${title} 的配图 ${index + 1}`"
+        :preview="true"
+        :fit="images.length === 1 ? 'contain' : 'cover'"
+        direct
+        class="feed-card__img"
+        :class="{ 'feed-card__img--single': images.length === 1 }"
+      />
+    </div>
+
+    <p v-if="isTask" class="feed-card__task-meta">
+      <span class="feed-card__meta-item" :class="{ 'is-urgent': deadline.urgent }">
+        <Clock :size="13" aria-hidden="true" />
+        {{ deadline.text }}
+      </span>
+      <span v-if="place" class="feed-card__meta-item">
+        <MapPin :size="13" aria-hidden="true" />
+        {{ place }}
+      </span>
+      <span v-if="item.rewardDescription" class="feed-card__meta-note">{{ item.rewardDescription }}</span>
+    </p>
+
+    <footer class="feed-card__foot">
+      <template v-if="isTask">
+        <router-link v-if="destination" class="feed-card__detail-link" :to="destination">
+          查看任务 <ArrowRight :size="14" aria-hidden="true" />
+        </router-link>
+      </template>
+
+      <template v-else>
+        <router-link
+          v-if="destination"
+          class="feed-card__action"
+          :to="destination"
+          :aria-label="`查看 ${replyCount} 条回复`"
+        >
+          <MessageSquare :size="15" aria-hidden="true" />
+          <span class="tabular">{{ replyCount || '回复' }}</span>
+        </router-link>
+
+        <button
+          type="button"
+          class="feed-card__action"
+          :class="{ 'is-active': liked }"
+          :aria-pressed="liked"
+          :disabled="reacting"
+          @click="toggle('LIKE')"
+        >
+          <ThumbsUp :size="15" :fill="liked ? 'currentColor' : 'none'" aria-hidden="true" />
+          <span class="tabular">{{ likeCount || '赞' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="feed-card__action"
+          :class="{ 'is-active': marked }"
+          :aria-pressed="marked"
+          :disabled="reacting"
+          @click="toggle('MARK')"
+        >
+          <Star :size="15" :fill="marked ? 'currentColor' : 'none'" aria-hidden="true" />
+          <span>{{ marked ? '已收藏' : '收藏' }}</span>
+        </button>
+
+        <button
+          v-for="tag in tags"
+          :key="tag"
+          type="button"
+          class="feed-card__tag"
+          :aria-pressed="activeTag === tag"
+          @click="emit('topic', tag)"
+        >
+          #{{ tag }}
+        </button>
+
+        <router-link v-if="destination" class="feed-card__detail-link" :to="destination">
+          查看帖子 <ArrowRight :size="14" aria-hidden="true" />
+        </router-link>
+      </template>
+    </footer>
+  </article>
+</template>
+
+<style scoped>
+.feed-card {
+  position: relative;
+  display: grid;
+  gap: 9px;
+  padding: 22px 20px 18px;
+  border-top: 1px solid var(--color-border-soft);
+  min-width: 0;
+}
+
+.feed-card:first-child {
+  border-top: 0;
+  padding-top: 12px;
+}
+
+.feed-card:hover {
+  background: color-mix(in srgb, var(--color-surface-hover) 55%, transparent);
+}
+
+.feed-card__head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.feed-card__avatar {
+  flex-shrink: 0;
+  border-radius: var(--radius-avatar);
+  transition: opacity var(--transition-fast);
+}
+
+.feed-card__avatar:hover {
+  opacity: 0.85;
+}
+
+.feed-card__byline {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.feed-card__name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.feed-card__name {
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--transition-fast);
+}
+
+a.feed-card__name:hover {
+  color: var(--color-brand);
+}
+
+.feed-card__kind {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.6;
+}
+
+.feed-card__byline time {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.feed-card__reward {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.feed-card__reward :deep(.reward-text--paid strong) {
+  font-size: 1.1rem;
+}
+
+.feed-card__title {
+  margin: 0;
+  font-size: 1.14rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.012em;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.feed-card__title a {
+  transition: color var(--transition-fast);
+}
+
+.feed-card__title a:hover {
+  color: var(--color-brand);
+}
+
+.feed-card__body {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.78;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.feed-card__media {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.feed-card__media--single {
+  grid-template-columns: minmax(0, 440px);
+}
+
+.feed-card__media--pair {
+  grid-template-columns: repeat(2, minmax(0, 214px));
+}
+
+.feed-card__media--grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 560px;
+}
+
+.feed-card__img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-soft);
+  background: var(--color-surface-subtle);
+  cursor: zoom-in;
+}
+
+.feed-card__img--single {
+  aspect-ratio: auto;
+  max-height: 340px;
+}
+
+.feed-card__task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 2px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.feed-card__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.feed-card__meta-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.feed-card__meta-item.is-urgent {
+  color: var(--color-warning-text);
+  font-weight: 650;
+}
+
+.feed-card__foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 2px;
+  padding-top: 6px;
+}
+
+.feed-card__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  transition: color var(--transition-fast);
+}
+
+.feed-card__action:hover:not(:disabled),
+.feed-card__action.is-active {
+  color: var(--color-brand);
+}
+
+.feed-card__action.is-active {
+  font-weight: 650;
+}
+
+.feed-card__tag {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  transition: color var(--transition-fast);
+}
+
+.feed-card__tag:hover,
+.feed-card__tag[aria-pressed='true'] {
+  color: var(--color-brand);
+}
+
+.feed-card__detail-link {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  transition: color var(--transition-fast);
+}
+
+.feed-card__detail-link:hover {
+  color: var(--color-brand);
+}
+
+@media (max-width: 700px) {
+  .feed-card {
+    padding: 18px 4px 14px;
+    gap: 8px;
+  }
+
+  .feed-card__title {
+    font-size: 1.06rem;
+  }
+
+  .feed-card__body {
+    -webkit-line-clamp: 8;
+    font-size: var(--font-size-sm);
+  }
+
+  .feed-card__media--pair,
+  .feed-card__media--grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .feed-card__reward :deep(.reward-text--paid strong) {
+    font-size: 1rem;
+  }
+}
+</style>

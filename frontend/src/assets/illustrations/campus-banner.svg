@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="黄昏的校园广场，钟楼、树影和推着自行车的人">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#231b2d"/>
+      <stop offset="0.58" stop-color="#452a52"/>
+      <stop offset="1" stop-color="#93515f"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f0cf95" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#f0cf95" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lampGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f5c777" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#f5c777" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lawn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c2337"/>
+      <stop offset="1" stop-color="#191320"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#sky)"/>
+
+  <g fill="#f2deb4">
+    <circle cx="128" cy="64" r="1.7" opacity="0.75"/>
+    <circle cx="206" cy="112" r="1.3" opacity="0.6"/>
+    <circle cx="308" cy="52" r="1.5" opacity="0.7"/>
+    <circle cx="392" cy="96" r="1.1" opacity="0.5"/>
+    <circle cx="470" cy="40" r="1.6" opacity="0.65"/>
+    <circle cx="556" cy="86" r="1.2" opacity="0.5"/>
+    <circle cx="736" cy="58" r="1.5" opacity="0.6"/>
+    <circle cx="64" cy="150" r="1.2" opacity="0.45"/>
+    <circle cx="664" cy="150" r="1.1" opacity="0.4"/>
+  </g>
+
+  <circle cx="612" cy="96" r="72" fill="url(#moonGlow)"/>
+  <circle cx="612" cy="96" r="27" fill="#f1dfba"/>
+  <circle cx="601" cy="88" r="5" fill="#e3cda2" opacity="0.7"/>
+  <circle cx="622" cy="106" r="3.4" fill="#e3cda2" opacity="0.6"/>
+
+  <!-- 远处教学楼 -->
+  <g fill="#2a2136">
+    <rect x="0" y="238" width="150" height="122"/>
+    <rect x="150" y="262" width="96" height="98"/>
+    <rect x="246" y="248" width="88" height="112"/>
+    <rect x="596" y="232" width="120" height="128"/>
+    <rect x="716" y="256" width="84" height="104"/>
+  </g>
+  <g fill="#d9a45a" opacity="0.62">
+    <rect x="22" y="258" width="9" height="13"/>
+    <rect x="46" y="258" width="9" height="13"/>
+    <rect x="70" y="258" width="9" height="13"/>
+    <rect x="96" y="284" width="9" height="13"/>
+    <rect x="22" y="310" width="9" height="13"/>
+    <rect x="70" y="310" width="9" height="13"/>
+    <rect x="172" y="282" width="8" height="12"/>
+    <rect x="196" y="282" width="8" height="12"/>
+    <rect x="220" y="310" width="8" height="12"/>
+    <rect x="266" y="270" width="8" height="12"/>
+    <rect x="290" y="270" width="8" height="12"/>
+    <rect x="266" y="308" width="8" height="12"/>
+    <rect x="616" y="252" width="9" height="13"/>
+    <rect x="644" y="252" width="9" height="13"/>
+    <rect x="672" y="252" width="9" height="13"/>
+    <rect x="616" y="296" width="9" height="13"/>
+    <rect x="672" y="296" width="9" height="13"/>
+    <rect x="736" y="276" width="8" height="12"/>
+    <rect x="764" y="276" width="8" height="12"/>
+  </g>
+
+  <!-- 主楼：坡屋顶与柱廊 -->
+  <g>
+    <polygon points="386,196 500,196 500,150 443,116 386,150" fill="#211a29"/>
+    <rect x="392" y="196" width="102" height="164" fill="#1e1824"/>
+    <rect x="392" y="196" width="102" height="6" fill="#8f4f68"/>
+    <g fill="#e0b063">
+      <rect x="406" y="216" width="12" height="22" opacity="0.85"/>
+      <rect x="430" y="216" width="12" height="22" opacity="0.85"/>
+      <rect x="454" y="216" width="12" height="22" opacity="0.85"/>
+      <rect x="406" y="264" width="12" height="22" opacity="0.6"/>
+      <rect x="454" y="264" width="12" height="22" opacity="0.6"/>
+    </g>
+    <rect x="430" y="306" width="26" height="54" fill="#d9a45a" opacity="0.75"/>
+  </g>
+
+  <!-- 钟楼 -->
+  <g>
+    <rect x="536" y="150" width="54" height="210" fill="#1f1826"/>
+    <polygon points="536,150 563,112 590,150" fill="#241d2c"/>
+    <circle cx="563" cy="186" r="18" fill="#f1dfba" opacity="0.92"/>
+    <circle cx="563" cy="186" r="18" fill="none" stroke="#8a4f60" stroke-width="2"/>
+    <path d="M563 176v10l7 5" stroke="#3b2f44" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <rect x="548" y="228" width="30" height="7" fill="#d9a45a" opacity="0.45"/>
+    <rect x="548" y="262" width="30" height="7" fill="#d9a45a" opacity="0.3"/>
+  </g>
+
+  <!-- 树 -->
+  <g fill="#241d2e">
+    <rect x="318" y="330" width="9" height="44"/>
+    <ellipse cx="322" cy="300" rx="46" ry="40"/>
+    <ellipse cx="300" cy="318" rx="32" ry="26"/>
+    <ellipse cx="344" cy="318" rx="30" ry="24"/>
+
+    <rect x="676" y="336" width="8" height="40"/>
+    <ellipse cx="680" cy="308" rx="40" ry="34"/>
+    <ellipse cx="660" cy="326" rx="28" ry="22"/>
+
+    <rect x="742" y="348" width="7" height="34"/>
+    <ellipse cx="746" cy="326" rx="30" ry="26"/>
+  </g>
+
+  <!-- 草坪与步道 -->
+  <rect x="0" y="352" width="800" height="148" fill="url(#lawn)"/>
+  <path d="M298 500 L372 352 L470 352 L436 500 Z" fill="#3a2f45" opacity="0.85"/>
+
+  <!-- 路灯 -->
+  <g>
+    <circle cx="168" cy="300" r="46" fill="url(#lampGlow)"/>
+    <rect x="165" y="300" width="5" height="76" fill="#1b1521"/>
+    <circle cx="167.5" cy="296" r="9" fill="#f5c777"/>
+    <circle cx="167.5" cy="296" r="15" fill="#f5c777" opacity="0.22"/>
+
+    <circle cx="706" cy="330" r="38" fill="url(#lampGlow)"/>
+    <rect x="703" y="330" width="4" height="58" fill="#1b1521"/>
+    <circle cx="705" cy="326" r="7.5" fill="#f5c777"/>
+  </g>
+
+  <!-- 推车的人 -->
+  <g fill="#151019">
+    <circle cx="452" cy="404" r="6.5"/>
+    <path d="M446 412h12l4 34h-8l-3-18-4 18h-8z"/>
+    <path d="M458 418l18 6 10-10 3 4-13 14-16-4z"/>
+
+    <circle cx="512" cy="408" r="6"/>
+    <path d="M506 415h11l3 32h-7l-3-16-3 16h-7z"/>
+  </g>
+  <g fill="none" stroke="#c79355" stroke-width="3" stroke-linecap="round" opacity="0.9">
+    <circle cx="494" cy="438" r="14"/>
+    <circle cx="530" cy="438" r="14"/>
+    <path d="M494 438h18l-8-22h-12"/>
+    <path d="M504 416h14l6 22"/>
+  </g>
+
+  <!-- 前景树影 -->
+  <path d="M0 500V430c34-16 78-24 126-20 44 4 78 18 96 34v56z" fill="#120d18"/>
+  <path d="M800 500v-52c-40-18-88-26-134-18-30 6-54 18-70 34v36z" fill="#120d18"/>
+</svg>

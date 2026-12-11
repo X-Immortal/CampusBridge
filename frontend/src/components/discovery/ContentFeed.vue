@@ -5,33 +5,41 @@ import { X } from '@lucide/vue'
 import { listContent } from '@/api/discovery'
 import type { Schema } from '@/api/types'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
+import { useSessionStore } from '@/stores/session'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import DiscoveryCard from '@/components/discovery/DiscoveryCard.vue'
-import DiscoveryLead from '@/components/discovery/DiscoveryLead.vue'
+import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
 
-const props = defineProps<{ lead?: boolean; exclude?: string[] }>()
+export type FeedView = 'latest' | 'following' | 'tasks' | 'posts'
+
+const props = defineProps<{ view?: FeedView }>()
 const emit = defineEmits<{ topic: [tag: string] }>()
 const route = useRoute()
+const session = useSessionStore()
+
+const view = computed<FeedView>(() => props.view ?? 'latest')
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
+const guestBlocked = computed(() => view.value === 'following' && !session.identity)
 
 const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
-  cacheKey: () => JSON.stringify(['discovery', keyword.value, tag.value]),
-  pageSize: 12,
+  cacheKey: () => JSON.stringify(['discovery', view.value, keyword.value, tag.value]),
+  pageSize: 10,
   getKey: item => `${item.itemType}-${item.sourceId}`,
-  fetchPage: (page, size) => listContent({ keyword: keyword.value, tag: tag.value, page, size })
+  fetchPage: (page, size) => listContent({
+    keyword: keyword.value,
+    tag: tag.value,
+    followingOnly: view.value === 'following' || undefined,
+    itemTypes: view.value === 'tasks' ? ['TASK'] : view.value === 'posts' ? ['POST'] : undefined,
+    page,
+    size
+  })
 })
 
-watch([keyword, tag], () => { void feed.restore() }, { immediate: true })
-
-const leadItem = computed(() => props.lead ? feed.items.value[0] : undefined)
-const restItems = computed(() => {
-  const items = props.lead ? feed.items.value.slice(1) : feed.items.value
-  return props.exclude?.length
-    ? items.filter(item => !props.exclude!.includes(`${item.itemType}-${item.sourceId}`))
-    : items
-})
+watch([keyword, tag, view, () => session.identity?.id], () => {
+  if (guestBlocked.value) return
+  void feed.restore()
+}, { immediate: true })
 </script>
 
 <template>
@@ -51,19 +59,16 @@ const restItems = computed(() => {
   </div>
 
   <LoadState
+    v-if="!guestBlocked"
     :loading="feed.loading.value"
     :error="feed.error.value"
     :empty="feed.empty.value"
-    empty-text="没有找到相关动态，换个话题或关键词看看"
+    :empty-text="view === 'following' ? '你关注的人还没有发布内容，去社区逛逛，遇到聊得来的同学点一下关注' : '没有找到相关动态，换个话题或关键词看看'"
     @retry="feed.reload"
   >
-    <DiscoveryLead v-if="leadItem" :item="leadItem" class="feed-lead" />
-
-    <slot name="after-lead" />
-
-    <div class="feed-grid">
-      <DiscoveryCard
-        v-for="item in restItems"
+    <div class="feed-list">
+      <FeedPostCard
+        v-for="item in feed.items.value"
         :key="`${item.itemType}-${item.sourceId}`"
         :item="item"
         :active-tag="tag"
@@ -82,6 +87,12 @@ const restItems = computed(() => {
       @load-more="feed.loadMore"
     />
   </LoadState>
+
+  <section v-else class="guest-follow">
+    <h2>关注流需要先登录</h2>
+    <p>登录后这里只显示你关注的同学发布的帖子与求助，按时间从新到旧排。</p>
+    <router-link class="action-link" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录后查看</router-link>
+  </section>
 </template>
 
 <style scoped>
@@ -93,25 +104,30 @@ const restItems = computed(() => {
   margin-left: auto;
 }
 
-.feed-lead {
-  margin-bottom: 26px;
-}
-
-.feed-grid {
+.feed-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px 20px;
 }
 
-@media (max-width: 1120px) {
-  .feed-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.guest-follow {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 36px 20px;
+  border-top: 1px solid var(--color-border-soft);
 }
 
-@media (max-width: 700px) {
-  .feed-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.guest-follow h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.guest-follow p {
+  margin: 0;
+  max-width: 46ch;
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  color: var(--color-text-secondary);
 }
 </style>

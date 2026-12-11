@@ -2875,15 +2875,37 @@ export interface components {
         };
         /** @description 公开帖子或招募任务的摘要 */
         ContentItemView: {
+            /** @description 作者头像地址，未设置头像时为空 */
+            authorAvatarUrl?: string;
             /** Format: int64 */
             authorId?: number;
             authorName?: string;
+            /** @description 任务所在校区，仅任务条目返回 */
+            campus?: string;
             /** @description 任务品类，仅任务条目返回 */
             category?: string;
             /** Format: date-time */
             createdAt?: string;
+            /**
+             * Format: date-time
+             * @description 任务截止时间，仅任务条目返回
+             */
+            deadline?: string;
+            /**
+             * Format: int32
+             * @description 帖子配图数量
+             */
+            imageCount?: number;
+            /** @description 帖子配图地址，按发布顺序；任务条目为空 */
+            images?: string[];
             /** @enum {string} */
             itemType?: "POST" | "TASK";
+            /** Format: int32 */
+            likeCount?: number;
+            /** @description 任务地点，仅任务条目返回 */
+            location?: string;
+            /** Format: int32 */
+            replyCount?: number;
             /**
              * Format: int32
              * @description 线上支付报酬金额（元）
@@ -2903,6 +2925,10 @@ export interface components {
             summary?: string;
             tags: string[];
             title?: string;
+            /** @description 当前请求用户是否已点赞 */
+            viewerLiked?: boolean;
+            /** @description 当前请求用户是否已收藏 */
+            viewerMarked?: boolean;
         };
         ConversationView: {
             /** Format: date-time */
@@ -3547,6 +3573,13 @@ export interface components {
             checkedInToday?: boolean;
             /** Format: int32 */
             frozenBalance?: number;
+            /** @description 最近 7 天内已签到的日期，倒序 */
+            recentCheckInDates?: string[];
+            /**
+             * Format: int32
+             * @description 截至今日的连续签到天数
+             */
+            streakDays?: number;
             /** Format: int64 */
             userId?: number;
         };
@@ -6513,6 +6546,8 @@ export interface operations {
                 /** @description 按完整话题标签筛选，仅匹配帖子 */
                 tag?: string;
                 itemTypes?: ("POST" | "TASK")[];
+                /** @description 只看已关注用户发布的内容，需要登录 */
+                followingOnly?: boolean;
                 sortBy?: "CREATED_AT" | "DEADLINE";
                 /** @description 页码，从 1 开始 */
                 page?: number;
