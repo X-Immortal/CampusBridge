@@ -1,6 +1,8 @@
 package com.campusbridge.discovery.mapper;
 
 import com.campusbridge.discovery.dto.view.ContentItemView;
+import com.campusbridge.task.enums.RewardType;
+import com.campusbridge.task.enums.TaskCategory;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -11,6 +13,7 @@ import java.util.List;
 public interface ContentMapper {
     record Filters(boolean includePosts, boolean includeTasks, String keyword, String tag,
                    boolean followingOnly, Long viewerId, boolean orderByDeadline,
+                   TaskCategory category, String campus, RewardType rewardType,
                    long offset, int limit) {
     }
 

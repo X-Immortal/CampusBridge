@@ -2052,6 +2052,35 @@ paths:
         schema:
           type: boolean
           description: 只看已关注用户发布的内容，需要登录
+      - description: 按任务品类筛选；设置后只返回任务条目
+        in: query
+        name: category
+        required: false
+        schema:
+          type: string
+          description: 任务品类
+          enum:
+          - ERRAND
+          - AGENCY
+          - TUTORING
+      - description: 按任务所在校区筛选；设置后只返回任务条目
+        in: query
+        name: campus
+        required: false
+        schema:
+          type: string
+          description: 按任务所在校区筛选；设置后只返回任务条目
+      - description: 按任务报酬方式筛选；设置后只返回任务条目
+        in: query
+        name: rewardType
+        required: false
+        schema:
+          type: string
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
+          enum:
+          - FREE
+          - ONLINE
+          - OFFLINE
       - in: query
         name: sortBy
         required: false

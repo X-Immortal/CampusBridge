@@ -10,6 +10,7 @@ import com.campusbridge.discovery.enums.ContentSort;
 import com.campusbridge.discovery.mapper.ContentMapper;
 import com.campusbridge.discovery.service.impl.ContentServiceImpl;
 import com.campusbridge.task.enums.RewardType;
+import com.campusbridge.task.enums.TaskCategory;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSession;
@@ -241,6 +242,56 @@ class ContentQueryIntegrationTest {
 
         var stranger = content.listContent(following, author);
         assertThat(stranger.total()).isZero();
+    }
+
+    @Test
+    void taskFiltersNarrowToTasksAndCombineWithEachOther() {
+        long errand = task("OPEN", baseTime, baseTime.plusDays(3));
+        long tutoring = task("OPEN", baseTime.plusSeconds(1), baseTime.plusDays(2));
+        jdbc.update("UPDATE tasks SET category='TUTORING', campus='鼓楼', reward_type='ONLINE', reward_amount=30"
+                + " WHERE id=?", tutoring);
+        post("PUBLISHED", baseTime.plusSeconds(2));
+
+        var category = new ContentQuery();
+        category.setKeyword(keyword);
+        category.setCategory(TaskCategory.TUTORING);
+        assertThat(content.listContent(category, null).items())
+                .extracting(ContentItemView::sourceId).containsExactly(tutoring);
+
+        var campus = new ContentQuery();
+        campus.setKeyword(keyword);
+        campus.setCampus("鼓楼");
+        assertThat(content.listContent(campus, null).items())
+                .extracting(ContentItemView::sourceId).containsExactly(tutoring);
+
+        var free = new ContentQuery();
+        free.setKeyword(keyword);
+        free.setRewardType(RewardType.FREE);
+        assertThat(content.listContent(free, null).items())
+                .extracting(ContentItemView::sourceId).containsExactly(errand);
+
+        var combined = new ContentQuery();
+        combined.setKeyword(keyword);
+        combined.setCampus("鼓楼");
+        combined.setRewardType(RewardType.FREE);
+        assertThat(content.listContent(combined, null).total()).isZero();
+
+        var unknownCampus = new ContentQuery();
+        unknownCampus.setKeyword(keyword);
+        unknownCampus.setCampus("仙林");
+        assertThat(content.listContent(unknownCampus, null).total()).isZero();
+    }
+
+    @Test
+    void tagFilterKeepsPostsAndDropsTasks() {
+        long tagged = post("PUBLISHED", baseTime);
+        jdbc.update("INSERT INTO post_tags(post_id,tag,slot) VALUES (?,'二手',0)", tagged);
+        task("OPEN", baseTime, baseTime.plusDays(1));
+        var query = new ContentQuery();
+        query.setKeyword(keyword);
+        query.setTag("二手");
+        assertThat(content.listContent(query, null).items())
+                .extracting(ContentItemView::sourceId).containsExactly(tagged);
     }
 
     private PagedResult<ContentItemView> query(

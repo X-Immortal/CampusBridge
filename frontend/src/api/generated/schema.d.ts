@@ -6560,6 +6560,12 @@ export interface operations {
                 itemTypes?: ("POST" | "TASK")[];
                 /** @description 只看已关注用户发布的内容，需要登录 */
                 followingOnly?: boolean;
+                /** @description 按任务品类筛选；设置后只返回任务条目 */
+                category?: "ERRAND" | "AGENCY" | "TUTORING";
+                /** @description 按任务所在校区筛选；设置后只返回任务条目 */
+                campus?: string;
+                /** @description 按任务报酬方式筛选；设置后只返回任务条目 */
+                rewardType?: "FREE" | "ONLINE" | "OFFLINE";
                 sortBy?: "CREATED_AT" | "DEADLINE";
                 /** @description 页码，从 1 开始 */
                 page?: number;

@@ -37,14 +37,27 @@ public class ContentServiceImpl implements ContentService {
         if (followingOnly && viewerId == null) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
-        boolean includePosts = allTypes || types.contains(ContentItemType.POST);
-        boolean includeTasks = tag == null && (allTypes || types.contains(ContentItemType.TASK));
+        var category = query.getCategory();
+        var campus = query.getCampus() == null || query.getCampus().isBlank() ? null : query.getCampus().strip();
+        var rewardType = query.getRewardType();
+        boolean wantsPosts = allTypes || types.contains(ContentItemType.POST);
+        boolean wantsTasks = allTypes || types.contains(ContentItemType.TASK);
+        boolean taskScoped = category != null || campus != null || rewardType != null;
+        if (tag != null) {
+            wantsTasks = false;
+        }
+        if (taskScoped) {
+            wantsPosts = false;
+        }
+        boolean includePosts = wantsPosts;
+        boolean includeTasks = wantsTasks;
         if (!includePosts && !includeTasks) {
             return new PagedResult<>(List.of(), page, size, 0L);
         }
         var filters = new Filters(includePosts, includeTasks,
                 keyword == null || keyword.isBlank() ? null : keyword.strip(), tag,
                 followingOnly, viewerId, query.getSortBy() == ContentSort.DEADLINE,
+                category, campus, rewardType,
                 ((long) page - 1) * size, size);
         long total = contentMapper.count(filters);
         var rows = contentMapper.selectPage(filters);
