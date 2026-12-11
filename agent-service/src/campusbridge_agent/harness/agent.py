@@ -305,11 +305,22 @@ class ModelWindow(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, A
                 max_tokens=budget,
                 token_counter=count_tokens_approximately,
                 strategy="last",
-                start_on=("human", "ai"),
+                start_on="human",
             )
-            window = body[len(body) - len(recent) :]
+            if not recent:
+                recent = trim_messages(
+                    body,
+                    max_tokens=budget,
+                    token_counter=count_tokens_approximately,
+                    strategy="last",
+                    start_on=("human", "ai"),
+                )
+            cut = len(body) - len(recent)
+            window = body[cut:]
             if not window or not isinstance(window[0], HumanMessage):
-                opener = next((m for m in reversed(body) if isinstance(m, HumanMessage)), None)
+                opener = next(
+                    (m for m in reversed(body[:cut]) if isinstance(m, HumanMessage)), None
+                )
                 if opener:
                     window = [opener, *window]
             view = [*prefix, *window]

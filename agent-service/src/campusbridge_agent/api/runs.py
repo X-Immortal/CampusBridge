@@ -203,10 +203,16 @@ async def prepare_input(
     latest: UserMessage | None = None
     resume: list[ResumeEntry] | None = None
     replay = None
+    pending = open_interrupts(snapshot)
     if has_resume:
         assert body.resume is not None
         resume, context, replay = await prepare_resume(state, body.resume, context, snapshot)
     elif has_user_action:
+        if pending:
+            raise ApiError(
+                AgentErrorCode.INTERRUPT_PENDING,
+                "当前会话有待处理的审批或提问，请先完成确认、取消或回复",
+            )
         try:
             action = UserAction.model_validate(props["userAction"])
         except ValidationError as exc:
@@ -221,12 +227,22 @@ async def prepare_input(
     else:
         latest = read_user_message(body, context.bearer_token)
         assert latest is not None
-        pending = open_interrupts(snapshot)
-        if pending and pending[0].value.get("type") == "ask_user":
-            resume = [
-                ResumeEntry(interrupt_id=pending[0].id, status="resolved", payload=latest.content)
-            ]
-            latest = None
+        if pending:
+            if (
+                pending[0].value.get("type") == "ask_user"
+                and snapshot.values.get("pending_approval") is None
+            ):
+                resume = [
+                    ResumeEntry(
+                        interrupt_id=pending[0].id, status="resolved", payload=latest.content
+                    )
+                ]
+                latest = None
+            else:
+                raise ApiError(
+                    AgentErrorCode.INTERRUPT_PENDING,
+                    "当前会话有待处理的审批或重试，请先确认或取消",
+                )
 
     return (
         RunAgentInput(

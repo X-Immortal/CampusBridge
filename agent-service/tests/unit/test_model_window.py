@@ -194,3 +194,28 @@ async def test_model_window_rolls_summary_and_keeps_original_messages():
         "a5",
         "h6",
     ]
+
+
+async def test_model_window_fallback_trim_keeps_order_without_duplicating_latest_human():
+    window = ModelWindow(None, high_watermark=60, low_watermark=30)
+    multi_turn: dict[str, Any] = {
+        "messages": [
+            HumanMessage("第一轮长问题 " + "甲" * 100, id="h1"),
+            AIMessage("第一轮回答 " + "乙" * 20, id="a1"),
+            HumanMessage("第二轮短问题", id="h2"),
+            AIMessage("第二轮回答", id="a2"),
+            HumanMessage("第三轮最新问题", id="h3"),
+        ]
+    }
+    outbound = await _send(window, multi_turn)
+    assert [m.id for m in outbound] == ["h2", "a2", "h3"]
+    assert len(multi_turn["messages"]) == 5
+
+    single_turn: dict[str, Any] = {
+        "messages": [
+            HumanMessage("超长单轮问题 " + "甲" * 160, id="h_only"),
+            AIMessage("简短回复", id="a_short"),
+        ]
+    }
+    single_outbound = await _send(window, single_turn)
+    assert [m.id for m in single_outbound] == ["h_only", "a_short"]

@@ -1,6 +1,6 @@
 # CampusBridge 2.0 鸿蒙客户端总体架构与技术选型
 
-**版本：** 1.3 · **更新日期：** 2026-12-12
+**版本：** 1.4 · **更新日期：** 2026-12-12
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [2.0 总体架构设计](architecture.md)，定义 CampusBridge 2.0 HarmonyOS 客户端的建设目标、分层架构、核心技术选型、双后端通信适配路线、流式与生成式 UI 渲染体系以及状态与认证边界。本文明确区分**已确定的架构决策**、**推荐采用的实现方案**与**待验证的第三方库兼容性问题**；具体页面结构、生成模板与组件实现归属后续详细设计。
 
@@ -222,7 +222,7 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 | --- | --- | --- |
 | 传统固定业务页面与聊天壳层 | ArkUI | 任务大厅/详情/履约/社区/个人中心页面，以及对话页消息列表、输入框、工具执行进度条与操作反馈 |
 | Agent 流式文本消息 | FluidMarkdown | 面向 AI 对话的增量 Markdown 渲染，平滑展示 `TEXT_MESSAGE_CONTENT` 流式文本 |
-| Agent 动态交互界面 | AGenUI + A2UI v0.9 | 解析 `ACTIVITY_SNAPSHOT` 中的 `a2ui_operations`，渲染受控业务组件与可组合表单，并将交互回调路由至本地状态、1.0 业务直调（草稿保存/签到）、AG-UI `userAction`/`resume` 或原生页面跳转（含实名认证、带图上传与 `routeHint` 履约详情查看） |
+| Agent 动态交互界面 | AGenUI + A2UI v0.9 | 解析 `ACTIVITY_SNAPSHOT` 中的 `a2ui_operations`，渲染受控业务组件与可组合表单，并将交互回调路由至本地状态、1.0 业务直调（如草稿保存）、AG-UI `userAction`/`resume` 或原生页面跳转（含实名认证、带图上传与 `routeHint` 履约详情查看） |
 
 AGenUI 专注 A2UI 声明式界面的解析、渲染、数据绑定与事件回调，不承担 AG-UI 会话通信；二者分别由 AGenUI 与 `HarmonyAgent` 协作完成。
 

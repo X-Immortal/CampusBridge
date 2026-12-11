@@ -393,3 +393,76 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
         assert action_and_resume.status_code == 400
         assert action_and_resume.json()["code"] == "VALIDATION_FAILED"
         assert not app.state.active_threads
+
+
+async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_preview(settings):
+    stub = BusinessStub()
+    model = ScriptedModel()
+    model.enqueue(tool_call("accept_task_directly", {"task_id": 69}, "call_accept"))
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        _, first = await run(client, thread, "帮我接 69 号任务")
+        interrupt = first[-1]["outcome"]["interrupts"][0]
+        approval_id = interrupt["metadata"]["approvalId"]
+
+        action = {
+            "name": "open_detail",
+            "surfaceId": "tasks",
+            "sourceComponentId": "root",
+            "context": {"taskId": 69},
+        }
+        blocked_text, _ = await run(client, thread, "算了，先查查余额")
+        assert blocked_text.status_code == 409
+        assert blocked_text.json()["code"] == "INTERRUPT_PENDING"
+
+        blocked_action, _ = await run(
+            client, thread, forwardedProps={"userAction": action}
+        )
+        assert blocked_action.status_code == 409
+        assert blocked_action.json()["code"] == "INTERRUPT_PENDING"
+
+        detail = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()[
+            "data"
+        ]
+        assert detail["lastMessagePreview"] == "帮我接 69 号任务"
+        assert detail["pendingInterrupt"]["interruptId"] == interrupt["id"]
+
+        _, approved = await run(
+            client,
+            thread,
+            resume=[
+                {
+                    "interruptId": interrupt["id"],
+                    "status": "resolved",
+                    "payload": {"approvalId": approval_id, "decisions": [{"type": "reject"}]},
+                }
+            ],
+        )
+        assert approved[-1]["outcome"]["type"] == "success", approved
+
+        model.enqueue(
+            tool_call(
+                "ask_user",
+                {
+                    "surface_id": "clarify_block",
+                    "prompt": "送到哪里？",
+                    "components": [
+                        {"id": "root", "component": "Text", "text": {"path": "/question"}}
+                    ],
+                    "data_model": {"question": "送到哪里？"},
+                },
+            )
+        )
+        _, asked = await run(client, thread, "帮我发个跑腿")
+        assert asked[-1]["outcome"]["interrupts"][0]["reason"] == "ask_user"
+
+        blocked_ask_action, _ = await run(
+            client, thread, forwardedProps={"userAction": action}
+        )
+        assert blocked_ask_action.status_code == 409
+        assert blocked_ask_action.json()["code"] == "INTERRUPT_PENDING"
+
+        _, answered = await run(client, thread, "送到南门")
+        assert answered[-1]["outcome"]["type"] == "success", answered
+        assert not app.state.active_threads
