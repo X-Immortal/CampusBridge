@@ -172,7 +172,7 @@ async function removeReply(row: Reply, rootId?: number) {
   const isRoot = !row.rootReplyId
   const confirmed = await ElMessageBox.confirm(
     isRoot && (row.childCount ?? 0) > 0
-      ? '删除后，该条评论及下方的回复将一并隐藏。'
+      ? '删除后，该条回复及下方的回复将一并隐藏。'
       : '删除后该条回复将不再显示。',
     '删除回复',
     { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
@@ -378,7 +378,7 @@ async function removeReply(row: Reply, rootId?: number) {
               maxlength="2000"
               :rows="3"
               show-word-limit
-              placeholder="写下你的评论…"
+              placeholder="写下你的回复…"
             />
           </el-form-item>
           <div class="reply-composer__foot">
