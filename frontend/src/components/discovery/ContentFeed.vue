@@ -3,15 +3,11 @@ import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { X } from '@lucide/vue'
 import { listContent } from '@/api/discovery'
-import type { Query, Schema } from '@/api/types'
+import type { Schema } from '@/api/types'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import DiscoveryRow from '@/components/discovery/DiscoveryRow.vue'
-
-const props = withDefaults(defineProps<{
-  sortBy?: Query<'listContent'>['sortBy']
-}>(), { sortBy: 'CREATED_AT' })
 
 const emit = defineEmits<{ topic: [tag: string] }>()
 const route = useRoute()
@@ -19,13 +15,13 @@ const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 
 const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
-  cacheKey: () => JSON.stringify(['discovery', keyword.value, tag.value, props.sortBy]),
+  cacheKey: () => JSON.stringify(['discovery', keyword.value, tag.value]),
   pageSize: 12,
   getKey: item => `${item.itemType}-${item.sourceId}`,
-  fetchPage: (page, size) => listContent({ keyword: keyword.value, tag: tag.value, sortBy: props.sortBy, page, size })
+  fetchPage: (page, size) => listContent({ keyword: keyword.value, tag: tag.value, page, size })
 })
 
-watch([keyword, tag, () => props.sortBy], () => { void feed.restore() }, { immediate: true })
+watch([keyword, tag], () => { void feed.restore() }, { immediate: true })
 </script>
 
 <template>
