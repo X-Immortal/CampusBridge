@@ -128,6 +128,11 @@ const proofOptions: { value: boolean | undefined; label: string }[] = [
   position: sticky;
   top: calc(var(--header-offset, 60px) + 20px);
   align-self: start;
+  max-height: calc(100vh - var(--header-offset, 60px) - 36px);
+  max-height: calc(100dvh - var(--header-offset, 60px) - 36px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
   min-width: 0;
 }
 
@@ -159,6 +164,8 @@ const proofOptions: { value: boolean | undefined; label: string }[] = [
 @media (max-width: 900px) {
   .scope-rail {
     position: static;
+    max-height: none;
+    overflow: visible;
   }
 
   .side-nav {

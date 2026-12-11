@@ -121,6 +121,11 @@ const topicsOpen = ref(false)
   position: sticky;
   top: calc(var(--header-offset, 60px) + 20px);
   align-self: start;
+  max-height: calc(100vh - var(--header-offset, 60px) - 36px);
+  max-height: calc(100dvh - var(--header-offset, 60px) - 36px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
   display: grid;
   gap: 16px;
   min-width: 0;
