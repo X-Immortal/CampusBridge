@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Schema } from '@/api/types'
 import { formatRelativeTime } from '@/composables/presentation'
 import { taskCategories } from '@/constants/task'
+import { contentArt } from '@/composables/contentArt'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
 
@@ -10,6 +11,7 @@ import TaskReward from '@/components/task/TaskReward.vue'
 const props = defineProps<{ item: Schema<'ContentItemView'> }>()
 
 const isTask = computed(() => props.item.itemType === 'TASK')
+const art = computed(() => contentArt(props.item))
 const title = computed(() => props.item.title?.trim() || (isTask.value ? '查看任务' : '无标题帖子'))
 const excerpt = computed(() => props.item.summary?.replace(/\s+/g, ' ').trim() ?? '')
 const tags = computed(() => (props.item.tags ?? []).slice(0, 3))
@@ -28,6 +30,7 @@ const destination = computed(() => props.item.sourceId
 
 <template>
   <article class="lead">
+    <div class="lead__text">
     <p class="lead__kicker">
       <span>{{ isTask ? '最新求助' : '最新讨论' }}</span>
       <time v-if="item.createdAt" :datetime="item.createdAt">{{ formatRelativeTime(item.createdAt) }}</time>
@@ -63,14 +66,44 @@ const destination = computed(() => props.item.sourceId
       <span v-if="isTask && categoryLabel">{{ categoryLabel }}</span>
       <span v-for="tag in tags" :key="tag" class="lead__tag">#{{ tag }}</span>
     </p>
+    </div>
+
+    <div class="lead__cover">
+      <img :src="art" alt="" decoding="async" />
+    </div>
   </article>
 </template>
 
 <style scoped>
 .lead {
   position: relative;
-  padding: 4px 12px 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 28px;
+  padding: 4px 12px 24px;
   border-bottom: 1px solid var(--color-border-soft);
+}
+
+.lead__text {
+  display: grid;
+  align-content: center;
+  gap: 0;
+  min-width: 0;
+}
+
+.lead__cover {
+  overflow: hidden;
+  border-radius: 14px;
+  aspect-ratio: 16 / 9;
+  align-self: center;
+}
+
+.lead__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .lead__kicker {
@@ -163,7 +196,13 @@ a.lead__author:hover {
 
 @media (max-width: 700px) {
   .lead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
     padding: 2px 10px 18px;
+  }
+
+  .lead__cover {
+    order: -1;
   }
 
   .lead__title {
