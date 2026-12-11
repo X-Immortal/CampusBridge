@@ -134,11 +134,14 @@ async function openTarget(row: Schema<'ReportGroup'>) {
     <section v-else class="paper-surface task-subsection">
       <LoadState :loading="targetPage.loading.value" :error="targetPage.error.value" @retry="targetPage.reload">
         <el-table :data="targetPage.data.value?.items ?? []" empty-text="暂无匹配的举报目标">
-          <el-table-column label="举报对象" min-width="150">
+          <el-table-column label="举报对象" min-width="220">
             <template #default="{ row }">
-              <div class="actions">
-                <DisplayLabel :value="row.targetType" :labels="reportTargets" :dot="false" />
-                <span class="mono muted">#{{ row.targetId }}</span>
+              <div class="target-cell">
+                <div class="actions">
+                  <DisplayLabel :value="row.targetType" :labels="reportTargets" :dot="false" />
+                  <span class="mono muted">#{{ row.targetId }}</span>
+                </div>
+                <p v-if="row.targetSummary" class="target-cell__summary">{{ row.targetSummary }}</p>
               </div>
             </template>
           </el-table-column>
@@ -163,3 +166,19 @@ async function openTarget(row: Schema<'ReportGroup'>) {
     </section>
   </section>
 </template>
+
+<style scoped>
+.target-cell {
+  display: grid;
+  gap: 2px;
+}
+
+.target-cell__summary {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

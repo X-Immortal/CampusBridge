@@ -3814,6 +3814,7 @@ export interface components {
             /** Format: int64 */
             targetUserId?: number;
         };
+        /** @description 同一举报目标下待处理工单的聚合 */
         ReportGroup: {
             /** Format: date-time */
             lastReportedAt?: string;
@@ -3823,6 +3824,8 @@ export interface components {
             reportCount?: number;
             /** Format: int64 */
             targetId?: number;
+            /** @description 最近一次举报时记录的目标摘要，便于在列表里辨认举报对象 */
+            targetSummary?: string;
             /** @enum {string} */
             targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };

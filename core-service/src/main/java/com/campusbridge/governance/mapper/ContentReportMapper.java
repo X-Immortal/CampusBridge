@@ -40,6 +40,6 @@ public interface ContentReportMapper extends BaseMapper<ContentReport> {
                 .orderByDesc(ContentReport::getCreatedAt, ContentReport::getId));
     }
 
-    Page<ReportGroup> groups(Page<ReportGroup> page, @Param("state") ReportState state,
+    Page<ReportGroup.Row> groups(Page<ReportGroup.Row> page, @Param("state") ReportState state,
                             @Param("type") ReportTarget type);
 }

@@ -203,7 +203,14 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     @Override
     public PagedResult<ReportGroup> groups(ReportState status, ReportTarget type, int page, int size) {
         var rows = reports.groups(new Page<>(page, size), status, type);
-        return new PagedResult<>(rows.getRecords(), page, size, rows.getTotal());
+        var latestIds = rows.getRecords().stream().map(ReportGroup.Row::latestReportId).toList();
+        Map<Long, String> summaries = latestIds.isEmpty() ? Map.of()
+                : reports.selectBatchIds(latestIds).stream()
+                        .collect(Collectors.toMap(ContentReport::getId, MyReport::summarizeOf));
+        var groups = rows.getRecords().stream()
+                .map(row -> row.toView(summaries.get(row.latestReportId())))
+                .toList();
+        return new PagedResult<>(groups, page, size, rows.getTotal());
     }
 
     @Override

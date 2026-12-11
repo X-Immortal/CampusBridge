@@ -9084,6 +9084,7 @@ components:
           format: int64
     ReportGroup:
       type: object
+      description: 同一举报目标下待处理工单的聚合
       properties:
         lastReportedAt:
           type: string
@@ -9097,6 +9098,9 @@ components:
         targetId:
           type: integer
           format: int64
+        targetSummary:
+          type: string
+          description: 最近一次举报时记录的目标摘要，便于在列表里辨认举报对象
         targetType:
           type: string
           enum:
