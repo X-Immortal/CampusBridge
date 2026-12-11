@@ -134,18 +134,25 @@
   align-items: start;
 }
 
-.detail-reading {
+/*
+ * 命名区域只在 .detail-columns 里生效：脱离该栅格后，grid-area 会凭空撑出隐式列，
+ * 把后续出现的独立容器挤成两列。所以区域名绑定到使用它的父级。
+ */
+.detail-columns > .detail-reading {
   grid-area: reading;
-  min-width: 0;
 }
 
-.detail-follow {
+.detail-columns > .detail-follow {
   grid-area: follow;
-  min-width: 0;
 }
 
 .detail-columns > .browse-rail {
   grid-area: rail;
+}
+
+.detail-reading,
+.detail-follow {
+  min-width: 0;
 }
 
 /* 经典左右双栏详情 */

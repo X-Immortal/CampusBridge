@@ -392,7 +392,7 @@ async function removeReply(row: Reply, rootId?: number) {
 
 <style scoped>
 .replies {
-  padding: 18px clamp(16px, 3vw, 28px);
+  padding: 16px var(--reading-pad, 28px) 18px;
   scroll-margin-top: 100px;
 }
 
