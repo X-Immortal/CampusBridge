@@ -13,10 +13,13 @@ import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskFilters from './TaskFilters.vue'
 import TaskScopeRail from './TaskScopeRail.vue'
+import TaskMineRail from './TaskMineRail.vue'
 import TaskRow from './TaskRow.vue'
 import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vue'
+import { useSessionStore } from '@/stores/session'
 
 const route = useRoute()
+const session = useSessionStore()
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const sortBy = useQueryChoice('sort', Object.keys(taskSorts) as NonNullable<Query<'listTasks'>['sortBy']>[], 'DEADLINE_ASC')
 const { form, choose, activeTags, reset } = useTaskFilters()
@@ -135,7 +138,8 @@ watch(
       </LoadState>
     </div>
 
-    <aside class="focus-rail" aria-label="社区热议">
+    <aside class="focus-rail task-hall-rail" aria-label="我的任务与社区热议">
+      <TaskMineRail v-if="session.identity" />
       <RecommendationsPanel posts-only />
     </aside>
   </div>
@@ -177,6 +181,12 @@ watch(
 .task-group__count {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+}
+
+.task-hall-rail {
+  display: grid;
+  gap: 12px;
+  align-content: start;
 }
 
 .task-group__rows {
