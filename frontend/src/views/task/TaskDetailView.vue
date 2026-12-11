@@ -53,7 +53,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="任务导航">
-      <BackLink :fallback="{ name: 'tasks' }" label="任务大厅" />
+      <BackLink :fallback="{ name: 'home', query: { view: 'tasks' } }" label="求助" />
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">

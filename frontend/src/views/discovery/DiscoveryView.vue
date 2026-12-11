@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import banner from '@/assets/illustrations/campus-banner.svg'
 import ContentFeed, { type FeedView } from '@/components/discovery/ContentFeed.vue'
 import DiscoveryNav from '@/components/discovery/DiscoveryNav.vue'
 import CheckInCard from '@/components/discovery/CheckInCard.vue'
 import UrgentPanel from '@/components/discovery/UrgentPanel.vue'
 import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vue'
+import TaskMineRail from '@/components/task/TaskMineRail.vue'
+import { useSessionStore } from '@/stores/session'
 
 const route = useRoute()
 const router = useRouter()
+const session = useSessionStore()
 
 const views: FeedView[] = ['latest', 'following', 'tasks', 'posts']
 const view = computed<FeedView>(() => {
@@ -18,8 +21,13 @@ const view = computed<FeedView>(() => {
 })
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 
+const taskFilterKeys = ['category', 'campus', 'rewardType', 'sort'] as const
+
+/** 求助视图的筛选只属于该视图，切走时清掉，避免条件带到别的流里。 */
 function chooseView(next: FeedView) {
-  void router.push({ name: 'home', query: { ...route.query, view: next === 'latest' ? undefined : next } })
+  const query: LocationQueryRaw = { ...route.query, view: next === 'latest' ? undefined : next }
+  if (next !== 'tasks') taskFilterKeys.forEach(key => { delete query[key] })
+  void router.push({ name: 'home', query })
 }
 
 function toggleTopic(next?: string) {
@@ -51,10 +59,16 @@ function toggleTopic(next?: string) {
         </div>
       </div>
 
-      <aside class="focus-rail discovery-rail" aria-label="签到与近期截止">
-        <CheckInCard />
-        <UrgentPanel />
-        <RecommendationsPanel posts-only />
+      <aside class="focus-rail discovery-rail" :aria-label="view === 'tasks' ? '我的任务与近期截止' : '签到与近期截止'">
+        <template v-if="view === 'tasks'">
+          <TaskMineRail v-if="session.identity" />
+          <UrgentPanel />
+        </template>
+        <template v-else>
+          <CheckInCard />
+          <UrgentPanel />
+          <RecommendationsPanel posts-only />
+        </template>
       </aside>
     </div>
   </section>
@@ -132,23 +146,24 @@ function toggleTopic(next?: string) {
 }
 
 @media (max-width: 900px) {
+  /* 窄屏首屏只留给内容：横幅和说明文字收起，标题一行交代位置。 */
   .discovery-hero {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    padding: 4px 4px 16px;
+    gap: 0;
+    padding: 2px 4px 10px;
   }
 
-  .discovery-hero__art {
-    order: -1;
-    aspect-ratio: 16 / 9;
+  .discovery-hero__art,
+  .discovery-hero__lede {
+    display: none;
+  }
+
+  .discovery-hero__copy {
+    gap: 4px;
   }
 
   .discovery-hero__title {
-    font-size: 1.4rem;
-  }
-
-  .discovery-hero__lede {
-    max-width: none;
+    font-size: 1.32rem;
   }
 
   .discovery-page__nav {

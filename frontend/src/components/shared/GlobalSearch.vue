@@ -3,27 +3,36 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search, X } from '@lucide/vue'
 
-type SearchScope = 'home' | 'tasks' | 'posts'
+/** 顶栏搜索始终落在发现页：浏览页已合并，工作台各页保留自己的关键词筛选。 */
+type SearchScope = 'home' | 'tasks' | 'posts' | 'my-tasks' | 'my-posts' | 'marked-posts' | 'replied-posts'
 
 const route = useRoute()
 const router = useRouter()
 const query = ref('')
-const section = computed<SearchScope>(() => {
-  if (route.name === 'tasks' || route.name === 'my-tasks') return 'tasks'
-  if (route.name === 'posts' || route.name === 'marked-posts' || route.name === 'replied-posts' || route.name === 'my-posts') return 'posts'
-  return 'home'
+
+const workspaceRoutes: SearchScope[] = ['my-tasks', 'my-posts', 'marked-posts', 'replied-posts']
+
+const destination = computed<SearchScope>(() => {
+  const name = String(route.name ?? '') as SearchScope
+  return workspaceRoutes.includes(name) ? name : 'home'
 })
-const destination = computed(() => {
-  if (route.name === 'my-tasks' || route.name === 'marked-posts' || route.name === 'replied-posts' || route.name === 'my-posts') {
-    return route.name
-  }
-  return section.value
+
+const view = computed(() => {
+  const raw = route.query.view
+  return typeof raw === 'string' ? raw : undefined
 })
 
 const placeholder = computed(() => {
-  if (destination.value === 'tasks' || destination.value === 'my-tasks') return '搜索互助任务…'
-  if (destination.value !== 'home') return '搜索校园帖子…'
-  return '搜索全站任务和帖子…'
+  switch (destination.value) {
+    case 'my-tasks': return '搜索我的任务…'
+    case 'my-posts': return '搜索我的帖子…'
+    case 'marked-posts': return '搜索我收藏的帖子…'
+    case 'replied-posts': return '搜索我回复过的帖子…'
+    default:
+      if (view.value === 'tasks') return '搜索互助任务…'
+      if (view.value === 'posts') return '搜索校园帖子…'
+      return '搜索全站任务和帖子…'
+  }
 })
 
 watch(() => route.query.q, value => { query.value = typeof value === 'string' ? value : '' }, { immediate: true })
@@ -31,8 +40,9 @@ watch(() => route.query.q, value => { query.value = typeof value === 'string' ? 
 function search(event?: KeyboardEvent) {
   if (event?.isComposing) return
   event?.preventDefault()
-  const currentQuery = route.name === destination.value ? route.query : {}
-  void router.push({ name: destination.value, query: { ...currentQuery, q: query.value.trim() || undefined } })
+  const samePage = route.name === 'home' || route.name === destination.value
+  const base = samePage ? route.query : {}
+  void router.push({ name: destination.value, query: { ...base, q: query.value.trim() || undefined } })
 }
 
 function clear() {
@@ -125,5 +135,4 @@ function clear() {
 .global-search__submit {
   color: var(--color-text-secondary);
 }
-
 </style>

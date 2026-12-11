@@ -32,7 +32,7 @@ onMounted(async () => {
   <section v-if="urgent.length || loading" class="paper-surface urgent" aria-label="即将截止的求助">
     <header class="urgent__head">
       <h2>即将截止</h2>
-      <router-link :to="{ name: 'tasks' }">全部 <ArrowUpRight :size="13" aria-hidden="true" /></router-link>
+      <router-link :to="{ name: 'home', query: { view: 'tasks' } }">全部 <ArrowUpRight :size="13" aria-hidden="true" /></router-link>
     </header>
 
     <ul v-if="urgent.length" class="urgent__list">

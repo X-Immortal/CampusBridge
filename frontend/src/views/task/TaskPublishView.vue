@@ -135,7 +135,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="发布导航">
-      <router-link class="crumb-back" :to="{ name: 'tasks' }">
+      <router-link class="crumb-back" :to="{ name: 'home', query: { view: 'tasks' } }">
         <ArrowLeft :size="15" aria-hidden="true" />
         返回任务大厅
       </router-link>

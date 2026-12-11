@@ -42,10 +42,10 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
       </div>
       <h2 v-else>社区热议</h2>
 
-      <router-link v-if="!postsOnly && activeTab === 'tasks'" :to="{ name: 'tasks' }">
+      <router-link v-if="!postsOnly && activeTab === 'tasks'" :to="{ name: 'home', query: { view: 'tasks' } }">
         全部 <ArrowUpRight :size="13" aria-hidden="true" />
       </router-link>
-      <router-link v-else-if="!postsOnly" :to="{ name: 'posts' }">
+      <router-link v-else-if="!postsOnly" :to="{ name: 'home', query: { view: 'posts' } }">
         全部 <ArrowUpRight :size="13" aria-hidden="true" />
       </router-link>
     </div>

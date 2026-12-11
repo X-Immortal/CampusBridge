@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { X } from '@lucide/vue'
 import { listContent } from '@/api/discovery'
-import type { Schema } from '@/api/types'
+import type { Query, Schema } from '@/api/types'
+import { contentSorts } from '@/constants/community'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import { useSessionStore } from '@/stores/session'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
@@ -11,10 +12,12 @@ import LoadState from '@/components/shared/LoadState.vue'
 import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
 
 export type FeedView = 'latest' | 'following' | 'tasks' | 'posts'
+export type ContentSort = NonNullable<Query<'listContent'>['sortBy']>
 
 const props = defineProps<{ view?: FeedView }>()
 const emit = defineEmits<{ topic: [tag: string] }>()
 const route = useRoute()
+const router = useRouter()
 const session = useSessionStore()
 
 const view = computed<FeedView>(() => props.view ?? 'latest')
@@ -22,8 +25,27 @@ const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 const guestBlocked = computed(() => view.value === 'following' && !session.identity)
 
+function readValue<T extends string>(key: string, values: readonly T[]): T | undefined {
+  const raw = route.query[key]
+  return typeof raw === 'string' && (values as readonly string[]).includes(raw) ? raw as T : undefined
+}
+
+const taskScoped = computed(() => view.value === 'tasks')
+const taskCategoryValues = ['ERRAND', 'AGENCY', 'TUTORING'] as const
+const rewardTypeValues = ['ONLINE', 'OFFLINE', 'FREE'] as const
+const sortValues = ['DEADLINE', 'CREATED_AT'] as const
+
+const category = computed(() => taskScoped.value ? readValue<typeof taskCategoryValues[number]>('category', taskCategoryValues) : undefined)
+const rewardType = computed(() => taskScoped.value ? readValue<typeof rewardTypeValues[number]>('rewardType', rewardTypeValues) : undefined)
+const campus = computed(() => taskScoped.value && typeof route.query.campus === 'string' ? route.query.campus : undefined)
+const sortBy = computed<ContentSort>(() => taskScoped.value
+  ? readValue<ContentSort>('sort', sortValues) ?? 'DEADLINE'
+  : 'CREATED_AT')
+
 const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
-  cacheKey: () => JSON.stringify(['discovery', view.value, keyword.value, tag.value]),
+  cacheKey: () => JSON.stringify([
+    'discovery', view.value, keyword.value, tag.value, category.value, campus.value, rewardType.value, sortBy.value
+  ]),
   pageSize: 10,
   getKey: item => `${item.itemType}-${item.sourceId}`,
   fetchPage: (page, size) => listContent({
@@ -31,31 +53,67 @@ const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
     tag: tag.value,
     followingOnly: view.value === 'following' || undefined,
     itemTypes: view.value === 'tasks' ? ['TASK'] : view.value === 'posts' ? ['POST'] : undefined,
+    category: category.value,
+    campus: campus.value,
+    rewardType: rewardType.value,
+    sortBy: sortBy.value,
     page,
     size
   })
 })
 
-watch([keyword, tag, view, () => session.identity?.id], () => {
-  if (guestBlocked.value) return
-  void feed.restore()
-}, { immediate: true })
+watch(
+  [keyword, tag, view, category, campus, rewardType, sortBy, () => session.identity?.id],
+  () => {
+    if (guestBlocked.value) return
+    void feed.restore()
+  },
+  { immediate: true }
+)
+
+const emptyText = computed(() => {
+  if (view.value === 'following') return '你关注的人还没有发布内容，去社区逛逛，遇到聊得来的同学点一下关注'
+  if (view.value === 'tasks') return '没有符合条件的求助，换个品类或校区看看'
+  return '没有找到相关动态，换个话题或关键词看看'
+})
+
+const sortOptions = Object.entries(contentSorts) as [ContentSort, string][]
+
+function chooseSort(next: ContentSort) {
+  void router.replace({ query: { ...route.query, sort: next === 'DEADLINE' ? undefined : next } })
+}
 </script>
 
 <template>
-  <div v-if="keyword || tag" class="active-filter-strip" aria-label="当前筛选">
-    <router-link
-      v-if="keyword"
-      class="filter-token"
-      :aria-label="'清除搜索 ' + keyword"
-      :to="{ name: 'home', query: { ...route.query, q: undefined } }"
-    >
-      搜索：{{ keyword }} <X :size="13" aria-hidden="true" />
-    </router-link>
-    <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="emit('topic', tag)">
-      #{{ tag }} <X :size="13" aria-hidden="true" />
-    </button>
-    <span v-if="feed.total.value !== undefined" class="muted tabular feed-strip-count">共 {{ feed.total.value }} 条</span>
+  <div v-if="keyword || tag || taskScoped" class="feed-tools" aria-label="当前筛选">
+    <div class="feed-tools__tokens">
+      <router-link
+        v-if="keyword"
+        class="filter-token"
+        :aria-label="'清除搜索 ' + keyword"
+        :to="{ name: 'home', query: { ...route.query, q: undefined } }"
+      >
+        搜索：{{ keyword }} <X :size="13" aria-hidden="true" />
+      </router-link>
+      <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="emit('topic', tag)">
+        #{{ tag }} <X :size="13" aria-hidden="true" />
+      </button>
+      <span v-if="feed.total.value !== undefined" class="muted tabular feed-tools__count">共 {{ feed.total.value }} 条</span>
+    </div>
+
+    <div v-if="taskScoped" class="feed-tools__sorts" role="group" aria-label="排序方式">
+      <button
+        v-for="[value, label] in sortOptions"
+        :key="value"
+        type="button"
+        class="filter-chip"
+        :class="{ 'is-active': sortBy === value }"
+        :aria-pressed="sortBy === value"
+        @click="chooseSort(value)"
+      >
+        {{ label }}
+      </button>
+    </div>
   </div>
 
   <LoadState
@@ -63,7 +121,7 @@ watch([keyword, tag, view, () => session.identity?.id], () => {
     :loading="feed.loading.value"
     :error="feed.error.value"
     :empty="feed.empty.value"
-    :empty-text="view === 'following' ? '你关注的人还没有发布内容，去社区逛逛，遇到聊得来的同学点一下关注' : '没有找到相关动态，换个话题或关键词看看'"
+    :empty-text="emptyText"
     @retry="feed.reload"
   >
     <div class="feed-list">
@@ -96,11 +154,29 @@ watch([keyword, tag, view, () => session.identity?.id], () => {
 </template>
 
 <style scoped>
-.active-filter-strip {
+.feed-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   padding-bottom: 4px;
 }
 
-.feed-strip-count {
+.feed-tools__tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.feed-tools__count {
+  font-size: var(--font-size-xs);
+}
+
+.feed-tools__sorts {
+  display: flex;
+  gap: 6px;
   margin-left: auto;
 }
 

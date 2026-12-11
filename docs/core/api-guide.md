@@ -41,7 +41,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ## 任务、积分与履约
 
-`GET /tasks` 和综合内容流 `GET /content` 的任务结果只含截止时间尚未到达的 `OPEN` 任务。使用 `GET /users/me/tasks`（支持按 `role` 筛选发布者或接单者）查看本人发布和参与的正式任务，使用 `GET /users/me/fulfillments`（支持按 `role` 与履约状态 `status` 如 `DISPUTED` 筛选）查看本人参与的单次履约列表，个人草稿箱独立使用 `/task-drafts`。公开主页的发单记录还包括执行中和已完成的任务。内容流使用 `keyword`、`itemTypes`、`sortBy`、`page` 和 `size` 查询，`followingOnly=true` 时只返回当前用户已关注作者发布的内容，未登录调用返回 401。每条 `ContentItemView` 附带作者头像 `authorAvatarUrl`、帖子配图地址 `images` 与 `imageCount`、`replyCount`、`likeCount`，以及当前请求用户的 `viewerLiked`、`viewerMarked`；任务条目另带 `deadline`，配图为空。积分账户、每日签到和积分流水分别使用 `GET /points`（含 `checkedInToday`、截至今日的 `streakDays` 与最近七天的 `recentCheckInDates`）、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
+`GET /tasks` 和综合内容流 `GET /content` 的任务结果只含截止时间尚未到达的 `OPEN` 任务。使用 `GET /users/me/tasks`（支持按 `role` 筛选发布者或接单者）查看本人发布和参与的正式任务，使用 `GET /users/me/fulfillments`（支持按 `role` 与履约状态 `status` 如 `DISPUTED` 筛选）查看本人参与的单次履约列表，个人草稿箱独立使用 `/task-drafts`。公开主页的发单记录还包括执行中和已完成的任务。内容流使用 `keyword`、`tag`、`itemTypes`、`sortBy`、`page` 和 `size` 查询，`followingOnly=true` 时只返回当前用户已关注作者发布的内容，未登录调用返回 401。`category`、`campus`、`rewardType` 三个任务条件设置后内容流只返回任务条目；`tag` 设置后只返回帖子条目，两类条件不能同时生效。每条 `ContentItemView` 附带作者头像 `authorAvatarUrl`、帖子配图地址 `images` 与 `imageCount`、`replyCount`、`likeCount`，以及当前请求用户的 `viewerLiked`、`viewerMarked`；任务条目另带 `deadline`，配图为空。积分账户、每日签到和积分流水分别使用 `GET /points`（含 `checkedInToday`、截至今日的 `streakDays` 与最近七天的 `recentCheckInDates`）、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
 
 | 操作 | 请求与结果 |
 | --- | --- |

@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
-  { path: 'tasks', name: 'tasks', component: () => import('@/views/task/TaskListView.vue') },
+  { path: 'tasks', name: 'tasks', redirect: to => ({ name: 'home', query: { ...to.query, view: 'tasks' } }) },
   { path: 'tasks/new', name: 'task-publish', component: () => import('@/views/task/TaskPublishView.vue'), meta: { auth: true } },
   { path: 'tasks/:taskId(\\d+)', name: 'task-detail', component: () => import('@/views/task/TaskDetailView.vue') },
   { path: 'tasks/:taskId(\\d+)/repost', name: 'task-repost', component: () => import('@/views/task/TaskPublishView.vue'), meta: { auth: true } },

@@ -4,9 +4,11 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Bell,
+  Bookmark,
   ChevronDown,
   ClipboardList,
   Coins,
+  FileText,
   Flag,
   LogOut,
   Menu,
@@ -22,7 +24,9 @@ import { useSessionStore } from '@/stores/session'
 import { useInboxStore } from '@/stores/inbox'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useNotificationStore } from '@/stores/notification'
-import { useAction } from '@/composables/useRequest'
+import { useAction, useRequest } from '@/composables/useRequest'
+import { getPointAccount } from '@/api/account'
+import type { Result } from '@/api/types'
 import GlobalSearch from '@/components/shared/GlobalSearch.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
@@ -61,11 +65,14 @@ watch(() => route.fullPath, () => {
 })
 
 const { busy, run } = useAction()
+const { data: points, load: loadPoints } = useRequest<Result<'account'>>()
+watch(() => session.identity?.id, id => {
+  points.value = undefined
+  if (id) void loadPoints(getPointAccount)
+}, { immediate: true })
 
 const primaryLinks = [
-  { name: 'home', label: '发现' },
-  { name: 'tasks', label: '任务大厅' },
-  { name: 'posts', label: '校园社区' }
+  { name: 'home', label: '发现' }
 ] as const
 
 const displayName = computed(() => {
@@ -80,9 +87,9 @@ const workspaceActive = computed(() => {
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
-  if (name === 'home') return current === 'home'
-  if (name === 'tasks') return ['tasks', 'task-detail', 'task-publish', 'task-draft-edit', 'task-repost'].includes(current)
-  if (name === 'posts') return ['posts', 'post-detail', 'my-posts', 'marked-posts', 'replied-posts'].includes(current)
+  if (name === 'home') {
+    return ['home', 'post-detail', 'post-publish', 'post-edit', 'my-posts', 'marked-posts', 'replied-posts'].includes(current)
+  }
   return current === name
 }
 
@@ -95,7 +102,7 @@ async function logout() {
 
 function handlePublish(command: string) {
   if (command === 'task' && router.hasRoute('task-publish')) void router.push({ name: 'task-publish' })
-  if (command === 'post' && router.hasRoute('posts')) void router.push({ name: 'posts', query: { new: '1' } })
+  if (command === 'post' && router.hasRoute('post-publish')) void router.push({ name: 'post-publish' })
 }
 
 function handleAccountCommand(command: string) {
@@ -148,7 +155,7 @@ function handleAccountCommand(command: string) {
 
         <nav class="site-header__right" aria-label="个人导航">
           <el-dropdown
-            v-if="router.hasRoute('task-publish') || router.hasRoute('posts')"
+            v-if="router.hasRoute('task-publish') || router.hasRoute('post-publish')"
             trigger="click"
             placement="bottom-end"
             @command="handlePublish"
@@ -163,7 +170,7 @@ function handleAccountCommand(command: string) {
                   <ClipboardList :size="14" class="menu-icon" aria-hidden="true" />
                   发布互助任务
                 </el-dropdown-item>
-                <el-dropdown-item v-if="router.hasRoute('posts')" command="post">
+                <el-dropdown-item v-if="router.hasRoute('post-publish')" command="post">
                   <PenLine :size="14" class="menu-icon" aria-hidden="true" />
                   发布动态
                 </el-dropdown-item>
@@ -171,6 +178,18 @@ function handleAccountCommand(command: string) {
             </template>
           </el-dropdown>
           <template v-if="session.identity">
+            <router-link
+              v-if="router.hasRoute('points')"
+              :to="{ name: 'points' }"
+              class="points-nav-link"
+              :class="{ 'is-active': route.name === 'points' }"
+              :aria-label="points?.checkedInToday ? `积分 ${points.balance}，今天已签到` : `积分 ${points?.balance ?? 0}`"
+              title="积分账户与每日签到"
+            >
+              <Coins :size="15" aria-hidden="true" />
+              <span class="tabular">{{ points?.balance ?? 0 }}</span>
+            </router-link>
+
             <router-link
               v-if="router.hasRoute('conversations')"
               :to="{ name: 'conversations' }"
@@ -216,15 +235,19 @@ function handleAccountCommand(command: string) {
                     <UserRound :size="14" class="menu-icon" aria-hidden="true" />
                     个人主页
                   </el-dropdown-item>
-                  <el-dropdown-item v-if="router.hasRoute('points')" command="points">
-                    <Coins :size="14" class="menu-icon" aria-hidden="true" />
-                    积分账户
+                  <el-dropdown-item v-if="router.hasRoute('my-posts')" command="my-posts" divided>
+                    <FileText :size="14" class="menu-icon" aria-hidden="true" />
+                    我的帖子
+                  </el-dropdown-item>
+                  <el-dropdown-item v-if="router.hasRoute('marked-posts')" command="marked-posts">
+                    <Bookmark :size="14" class="menu-icon" aria-hidden="true" />
+                    我收藏的
                   </el-dropdown-item>
                   <el-dropdown-item v-if="router.hasRoute('reports')" command="reports">
                     <Flag :size="14" class="menu-icon" aria-hidden="true" />
                     我的举报
                   </el-dropdown-item>
-                  <el-dropdown-item v-if="router.hasRoute('account')" command="account">
+                  <el-dropdown-item v-if="router.hasRoute('account')" command="account" divided>
                     <Settings :size="14" class="menu-icon" aria-hidden="true" />
                     账户设置
                   </el-dropdown-item>
@@ -287,8 +310,8 @@ function handleAccountCommand(command: string) {
               发布互助任务
             </router-link>
             <router-link
-              v-if="router.hasRoute('posts')"
-              :to="{ name: 'posts', query: { new: '1' } }"
+              v-if="router.hasRoute('post-publish')"
+              :to="{ name: 'post-publish' }"
               class="mobile-nav-link"
             >
               发布动态
@@ -449,6 +472,34 @@ function handleAccountCommand(command: string) {
   border-color: var(--color-brand-border);
 }
 
+.points-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.points-nav-link:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--control-border-hover);
+  color: var(--color-brand);
+}
+
+.points-nav-link.is-active {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  border-color: var(--color-brand-border);
+}
+
 .icon-nav-btn__badge {
   position: absolute;
   top: -4px;
@@ -597,7 +648,10 @@ function handleAccountCommand(command: string) {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 6px;
     padding-block: 9px;
+    column-gap: 10px;
   }
+  .site-brand { --brand-wordmark-display: none; }
+  .points-nav-link { padding: 0 8px; }
   .site-header__search { grid-row: 2; grid-column: 1 / -1; max-width: none; }
   .site-header__right { grid-row: 1; grid-column: 2; gap: 6px; }
 }

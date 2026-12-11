@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Bookmark, Flame, Hash, MessageSquare, PenLine, Users } from '@lucide/vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Bookmark, Flame, GraduationCap, Hash, LayoutGrid, MessageSquare, PackageOpen, PenLine, Users } from '@lucide/vue'
 import { getRecommendedTags } from '@/api/community'
+import { campusPresets } from '@/constants/campus'
+import { rewardTypes, taskCategories } from '@/constants/task'
 import type { FeedView } from '@/components/discovery/ContentFeed.vue'
 
-defineProps<{ view: FeedView }>()
+const props = defineProps<{ view: FeedView }>()
 const emit = defineEmits<{ view: [value: FeedView] }>()
+const route = useRoute()
+const router = useRouter()
 
 const topics = ref<string[]>([])
 
@@ -16,6 +21,24 @@ onMounted(async () => {
     topics.value = []
   }
 })
+
+const categories = Object.entries(taskCategories) as [keyof typeof taskCategories, string][]
+const rewards = Object.entries(rewardTypes) as [keyof typeof rewardTypes, string][]
+const categoryIcons = {
+  ERRAND: PackageOpen,
+  AGENCY: PenLine,
+  TUTORING: GraduationCap
+} as const
+
+/** 求助视图下的筛选只改 query，切走视图时一并清掉，避免条件带到别的流里。 */
+function choose(key: 'category' | 'campus' | 'rewardType', value?: string, current?: string) {
+  const next = value === current ? undefined : value
+  void router.replace({ query: { ...route.query, [key]: next } })
+}
+
+const category = computed(() => typeof route.query.category === 'string' ? route.query.category : undefined)
+const campus = computed(() => typeof route.query.campus === 'string' ? route.query.campus : undefined)
+const rewardType = computed(() => typeof route.query.rewardType === 'string' ? route.query.rewardType : undefined)
 </script>
 
 <template>
@@ -56,6 +79,82 @@ onMounted(async () => {
       </button>
     </div>
 
+    <template v-if="props.view === 'tasks'">
+      <div class="side-nav__section" role="group" aria-label="任务品类">
+        <p class="side-nav__label">品类</p>
+        <button
+          type="button"
+          class="side-nav__item"
+          :aria-pressed="!category"
+          @click="choose('category', undefined)"
+        >
+          <LayoutGrid :size="15" aria-hidden="true" />全部
+        </button>
+        <button
+          v-for="[value, label] in categories"
+          :key="value"
+          type="button"
+          class="side-nav__item"
+          :aria-pressed="category === value"
+          @click="choose('category', value, category)"
+        >
+          <component :is="categoryIcons[value]" :size="15" aria-hidden="true" />{{ label }}
+        </button>
+      </div>
+
+      <div class="side-nav__section" role="group" aria-label="所在校区">
+        <p class="side-nav__label">校区</p>
+        <div class="rail-chips">
+          <button
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': !campus }"
+            :aria-pressed="!campus"
+            @click="choose('campus', undefined)"
+          >
+            不限
+          </button>
+          <button
+            v-for="item in campusPresets"
+            :key="item"
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': campus === item }"
+            :aria-pressed="campus === item"
+            @click="choose('campus', item, campus)"
+          >
+            {{ item }}
+          </button>
+        </div>
+      </div>
+
+      <div class="side-nav__section" role="group" aria-label="报酬方式">
+        <p class="side-nav__label">报酬</p>
+        <div class="rail-chips">
+          <button
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': !rewardType }"
+            :aria-pressed="!rewardType"
+            @click="choose('rewardType', undefined)"
+          >
+            不限
+          </button>
+          <button
+            v-for="[value, label] in rewards"
+            :key="value"
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': rewardType === value }"
+            :aria-pressed="rewardType === value"
+            @click="choose('rewardType', value, rewardType)"
+          >
+            {{ label }}
+          </button>
+        </div>
+      </div>
+    </template>
+
     <div class="side-nav__section">
       <p class="side-nav__label">我的</p>
       <router-link class="side-nav__item" :to="{ name: 'my-posts' }">
@@ -75,7 +174,7 @@ onMounted(async () => {
         v-for="topic in topics"
         :key="topic"
         class="side-nav__topic"
-        :to="{ name: 'posts', query: { tag: topic } }"
+        :to="{ name: 'home', query: { view: 'posts', tag: topic } }"
       >
         <Hash :size="13" aria-hidden="true" />{{ topic }}
       </router-link>
@@ -103,25 +202,35 @@ onMounted(async () => {
   color: var(--color-text-secondary);
 }
 
+.rail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-inline: 10px;
+}
+
 @media (max-width: 900px) {
   .discovery-nav {
     position: static;
-    display: flex;
+    display: grid;
     gap: 6px;
     max-height: none;
     overflow: visible;
     padding-bottom: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .discovery-nav::-webkit-scrollbar {
-    display: none;
   }
 
   .discovery-nav .side-nav__section {
     display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 6px;
+    padding: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .discovery-nav .side-nav__section::-webkit-scrollbar {
+    display: none;
   }
 
   .discovery-nav .side-nav__label,
@@ -129,10 +238,17 @@ onMounted(async () => {
     display: none;
   }
 
-  .discovery-nav .side-nav__item {
+  .discovery-nav .side-nav__item,
+  .discovery-nav .side-nav__topic {
     width: auto;
+    flex-shrink: 0;
     white-space: nowrap;
+    padding: 6px 12px;
     border-color: var(--color-border-soft);
+  }
+
+  .discovery-nav .rail-chips {
+    display: contents;
   }
 }
 </style>
