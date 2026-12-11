@@ -166,7 +166,7 @@ public class InteractionServiceImpl implements InteractionService {
 
     private void updatePostCount(Post post, PostInteractionType type, int delta) {
         if (postMapper.adjustInteractionCount(post.getId(), type, delta) != 1) {
-            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "Post is no longer available");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "帖子当前不可操作");
         }
     }
     @Override

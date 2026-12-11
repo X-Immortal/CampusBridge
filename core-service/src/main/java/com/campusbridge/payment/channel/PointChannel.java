@@ -29,14 +29,14 @@ public class PointChannel implements PaymentChannel {
     public void freeze(PaymentOrder order) {
         int points = toPoints(order);
         change(lock(order.getPayerId()), -points, points, Type.ESCROW_FREEZE, order.getId(),
-                PointBizType.TASK, order.getBizId(), "发布任务冻结积分");
+                PointBizType.TASK, order.getBizId(), "发布任务冻结");
     }
 
     @Override
     public void refund(PaymentOrder order) {
         int points = toPoints(order);
         change(lock(order.getPayerId()), points, -points, Type.ESCROW_REFUND, order.getId(),
-                PointBizType.TASK, order.getBizId(), "托管积分退回发布者");
+                PointBizType.TASK, order.getBizId(), "任务取消退回");
     }
 
     @Override
@@ -46,9 +46,9 @@ public class PointChannel implements PaymentChannel {
         PointAccount first = lock(Math.min(payerId, payeeId));
         PointAccount second = lock(Math.max(payerId, payeeId));
         change(first.userId() == payerId ? first : second, 0, -points, Type.ESCROW_SETTLE,
-                order.getId(), PointBizType.TASK, order.getBizId(), "托管积分划出");
+                order.getId(), PointBizType.TASK, order.getBizId(), "任务完成结算");
         change(first.userId() == payeeId ? first : second, points, 0, Type.ESCROW_SETTLE,
-                order.getId(), PointBizType.TASK, order.getBizId(), "履约积分到账");
+                order.getId(), PointBizType.TASK, order.getBizId(), "任务报酬到账");
     }
 
     private int toPoints(PaymentOrder order) {

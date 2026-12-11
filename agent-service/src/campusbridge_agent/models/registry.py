@@ -1,0 +1,54 @@
+from dataclasses import dataclass
+
+from langchain.chat_models import init_chat_model
+from langchain_core.embeddings import Embeddings
+from langchain_core.language_models import BaseChatModel
+from langchain_openai import OpenAIEmbeddings
+
+from campusbridge_agent.config import ChatModelSettings, Settings
+
+
+def chat_model(
+    config: ChatModelSettings | None, timeout: int, temperature: float
+) -> BaseChatModel | None:
+    if config is None:
+        return None
+    return init_chat_model(
+        config.name,
+        model_provider=config.provider,
+        api_key=config.api_key.get_secret_value(),
+        timeout=timeout,
+        temperature=temperature,
+        max_retries=0,
+        base_url=str(config.base_url) if config.base_url else None,
+    )
+
+
+@dataclass(frozen=True)
+class ModelRegistry:
+    main_agent: BaseChatModel | None = None
+    summarization: BaseChatModel | None = None
+    memory_extraction: BaseChatModel | None = None
+    embedding: Embeddings | None = None
+    main_agent_fallback: BaseChatModel | None = None
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "ModelRegistry":
+        embedding = None
+        if settings.embedding:
+            config = settings.embedding
+            embedding = OpenAIEmbeddings(
+                model=config.name,
+                api_key=config.api_key,
+                base_url=str(config.base_url) if config.base_url else None,
+                dimensions=settings.embedding_dims,
+                timeout=15,
+                max_retries=1,
+            )
+        return cls(
+            main_agent=chat_model(settings.main_agent, 60, 0.3),
+            summarization=chat_model(settings.summarization, 20, 0),
+            memory_extraction=chat_model(settings.memory_extraction, 20, 0),
+            embedding=embedding,
+            main_agent_fallback=chat_model(settings.main_agent_fallback, 60, 0.3),
+        )

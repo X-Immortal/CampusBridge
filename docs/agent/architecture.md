@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.2 · **更新日期：** 2026-12-09
+**版本：** 1.4 · **更新日期：** 2026-12-11
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、双服务职责边界、Agent Harness 核心技术选型、业务工具工程、领域知识与本体定位、记忆与数据存储、上下文工程、模型管理、生成式 UI 协议链路、服务集成安全边界与关键架构决策（ADR）。
 
@@ -46,8 +46,8 @@ flowchart TB
     HM -->|业务 API / SSE / WS| Gateway
     HM -->|AG-UI 流式事件与交互| Gateway
     Web -->|页面 / 业务 API / SSE / WS| Gateway
-    Gateway -->|/api/v1/* · /ws/*| Spring
-    Gateway -->|Agent API 路径| FastAPI
+    Gateway -->|/api/v1/*（含 /api/v1/ws/chat）| Spring
+    Gateway -->|/api/agent/v1/*| FastAPI
     SDK -->|受控 HTTP REST + 用户认证上下文| Spring
     Harness -->|LangChain Model Integrations| LLM
 ```
@@ -84,15 +84,16 @@ flowchart TB
 | 交互协议与生成式 UI | AG-UI + A2UI + AGenUI | 交互事件协议、声明式 UI 协议与 HarmonyOS 原生渲染器分层解耦 |
 | 2.0 客户端与认证 | HarmonyOS（ArkTS / ArkUI）；复用 1.0 JWT + Redis 刷新会话体系 | 原生渲染确定性页面与生成式 UI；复用既有认证身份 |
 
-### 2.2 配套工程工具选型（已确定）
+### 2.2 配套工程工具与运行时基线（已确定）
 
-首阶段 Agent Service（`agent-service/`）采用以下工程配套工具：
+首阶段 Agent Service（`agent-service/`）采用 **Python 3.12～3.13**（推荐 3.13）及以下已验证兼容的工程配套工具（精确版本约束见 [运行时、认证与业务工具设计](design/runtime-and-tools.md#12-已验证运行时与依赖版本基线)）：
 
 - `uv`：Python 环境、虚拟环境与依赖锁管理。
 - `httpx`：异步 HTTP 客户端与跨服务调用传输层。
-- `openapi-python-client`：面向 OpenAPI 3.1.0 自动生成强类型异步 Python Business Client（常规 JSON 端点自动生成，少量带图 `multipart/form-data` 端点手写薄封装）。
-- `psycopg`（v3）：PostgreSQL 异步连接驱动，适配 LangGraph Checkpointer / Store。
+- `openapi-python-client`：面向 OpenAPI 3.1.0 自动生成强类型异步 Python Business Client（生成前执行轻量媒体类型与 ASCII Tag 规范化，常规 JSON 端点自动生成，少量带图 `multipart/form-data` 端点手写薄封装）。
+- `psycopg[binary,pool]`（v3）：PostgreSQL 异步连接与连接池驱动，适配 LangGraph Checkpointer / Store。
 - `SQLAlchemy`、`Alembic`：仅用于管理 Agent Service 自有的业务表与迁移；LangGraph Checkpointer / Store 等由框架管理的表遵循对应框架自身的初始化与演进机制，不强行并入自建 ORM。
+- `ag-ui-protocol` + `ag-ui-langgraph`：AG-UI 1.0 事件流、中断恢复与 A2UI v0.9 载荷传输集成。
 - `Ruff`、`pytest`：代码检查、格式化与自动化测试。
 - `Langfuse`：自托管（Docker Compose）运行链路追踪、Token 成本观测与行为评测，与 LangChain/LangGraph 回调原生集成。
 
@@ -131,14 +132,14 @@ flowchart TB
 
 ### 4.1 从 1.0 OpenAPI 到 Agent Tools 的接入链路（推荐方案）
 
-1.0 业务后端通过 `OpenApiExportTest` 自动维护单一权威契约 [docs/openapi.yaml](../openapi.yaml)（当前为 OpenAPI 3.1.0，共 108 个路径端点）。2.0 采用如下分层接入链路：
+1.0 业务后端通过 `OpenApiExportTest` 自动维护单一权威契约 [docs/openapi.yaml](../openapi.yaml)（当前为 OpenAPI 3.1.0，共 127 个路径端点，统一前缀声明于 `servers: [{ url: "/api/v1" }]`）。2.0 采用如下分层接入链路：
 
 ```text
 Java 业务实现（core-service/） → OpenAPI 契约（docs/openapi.yaml） → 自动生成 Python API Client → 语义化 Agent Tools
 ```
 
-- **底层传输自动化**：利用 OpenAPI 代码生成工具产出强类型 Python API Client，减少手写 HTTP 请求、路径拼接与 Pydantic 请求/响应模型带来的重复工作与契约漂移风险。
-- **上层工具语义化（已确定）**：严禁将全部 108 个 HTTP 端点机械地 1:1 暴露给模型。管理端接口（`/api/v1/admin/**`）、认证与 CSRF 流程接口（`/api/v1/auth/**`）及底层二进制流接口不应作为普通用户 Agent Tool 暴露。Agent Tool 是面向模型推理的业务能力抽象，应具备清晰的名称、描述、参数约束、结果语义与合理粒度——单个 Tool 可封装一个接口，也可按高频复合查询场景编排多个只读接口。
+- **底层传输自动化**：利用 `openapi-python-client` 产出强类型 Python API Client，减少手写 HTTP 请求、路径拼接与请求/响应模型带来的重复工作与契约漂移风险。
+- **上层工具语义化（已确定）**：严禁将全部 127 个 HTTP 端点机械地 1:1 暴露给模型。管理端接口（`/admin/**`）、认证与账号安全接口（`/auth/**`、`/account/**`）及底层二进制流接口不应作为普通用户 Agent Tool 暴露。Agent Tool 是面向模型推理的业务能力抽象，应具备清晰的名称、描述、参数约束、结果语义与合理粒度——单个 Tool 可封装一个接口，也可按高频复合查询场景编排多个只读接口。
 - **工具实现与集中注册**：工具代码按业务领域（任务发现与详情、草稿与发布、招募申请与接单、履约与争议、积分/信用/评价、社区与通知等）分模块组织，通过统一的 Tool Registry 完成注册、元数据管理与运行时调度。工具可被多个 Skills 共享，不在单个 Skill 内重复实现。
 - **上下文注入与结果裁剪**：当前用户 ID、角色、实名标记、Bearer Token 与请求追踪号一律通过程序运行时上下文（如 LangChain/LangGraph Runtime Context）注入工具执行函数，绝不定义为模型可自行生成的入参。工具返回结果应面向模型上下文进行摘要或字段裁剪，避免将大型原始 API 响应或无关元数据完整注入对话上下文。
 
@@ -237,7 +238,7 @@ Agent Service 统一使用 PostgreSQL 搭配 `pgvector` 扩展完成关系存储
 | 当前任务状态与交互草稿 | 结构化保存于 State，按需清晰注入模型请求 |
 | 用户授权与关键操作参数 | 确定性结构化保存，严禁依赖有损文本摘要传递 |
 
-实现上优先复用 LangChain 既有组件（如 `SummarizationMiddleware`、`ContextEditingMiddleware`、消息裁剪与动态模型请求机制）及可按需复用的 Deep Agents 上下文卸载组件，CampusBridge 侧聚焦信息分类、预算协调与缓存稳定性控制。具体预算配额、压缩阈值与前缀缓存优化策略留待详细设计，并遵循“维持相对稳定的公共前缀，在阶段切换或达到阈值时再调整上下文”的原则，避免过度频繁改写 System Prompt 或工具定义导致 Prompt Cache 失效。
+实现上直接复用 LangChain v1.5+ 内置中间件（`SummarizationMiddleware`、`ContextEditingMiddleware` + `ClearToolUsesEdit`、`ModelRetryMiddleware`、`ModelFallbackMiddleware`）及可按需复用的 Deep Agents 上下文卸载组件，CampusBridge 侧聚焦信息分类、预算协调与缓存稳定性控制。具体组装顺序、触发阈值与前缀缓存保护规则见 [运行时、认证与业务工具设计第 6 节](design/runtime-and-tools.md#6-模型配置与上下文工程运行策略)。
 
 ### 7.2 统一模型适配与按功能配置
 
@@ -291,13 +292,13 @@ sequenceDiagram
 
 ### 8.2 Agent 与界面的交互语义及 MVC 状态协同
 
-- **四类核心交互语义**：将生成式 UI 能力封装为 Agent 可调用的交互原语或工具，在语义上至少区分四类动作——**非阻塞展示信息**、**请求用户输入（必要时暂停）**、**增量更新已有界面**、**请求用户确认或批准写操作**（具体工具名称与协议字段留待详细设计）。
-- **克制使用中断机制**：并非所有界面渲染与控件操作都需要触发 LangGraph Interrupt。客户端本地输入校验、临时草稿编辑、视图展开折叠等纯界面操作由客户端直接处理；仅当 Agent 执行流确实需要等待用户补充关键信息或确认写操作时，才触发 LangGraph Interrupt 并经 Resume 恢复。
+- **四类核心交互语义**：将生成式 UI 能力封装为 Agent 可调用的交互原语或工具，在语义上区分四类动作——**非阻塞展示信息**、**增量更新已有界面**、**请求用户输入（触发中断）**、**请求用户确认或批准高影响写操作（基于 `HumanInTheLoopMiddleware` 触发中断）**。
+- **双通道分离与克制中断**：纯客户端本地交互由客户端直接处理；用户在生成式表单中直接修改并保存任务草稿走**确定性直调接口**（`PUT /api/agent/v1/threads/{threadId}/draft`）直接同步 1.0 `task_drafts` 与 LangGraph State，不经过模型推理；仅自然语言交互、需模型决策的 A2UI `userAction` 以及 `RunAgentInput.resume[]` 中断恢复走 AG-UI SSE 流。
 - **MVC 职责分离与四层状态映射**：
-  - **Model（状态层）**：严格区分四类状态——① 1.0 业务事实（MySQL 唯一权威）、② Agent 任务状态与已同步交互草稿（LangGraph State / Checkpointer 统一管理）、③ A2UI 界面数据模型（视图绑定投影）、④ 客户端未提交的临时输入态（ArkUI 本地维护）。
-  - **View（视图层）**：A2UI 声明式描述与 AGenUI/ArkUI 原生渲染结果，业务组件与通用 UI 原语均通过受控组件目录组织。
+  - **Model（状态层）**：严格区分四类状态——① 1.0 业务事实（MySQL 唯一权威）、② Agent 任务状态与已同步交互草稿（LangGraph State / Checkpointer 统一管理）、③ A2UI v0.9 数据模型（`updateDataModel` 绑定投影）、④ 客户端未提交的临时输入态（ArkUI 本地维护）。
+  - **View（视图层）**：A2UI v0.9 扁平邻接表组件描述（`createSurface` / `updateComponents` / `updateDataModel` / `deleteSurface`，经 AG-UI `ACTIVITY_SNAPSHOT` / `ACTIVITY_DELTA` 传输）与 AGenUI/ArkUI 原生渲染结果，业务组件与通用 UI 原语均通过受控组件目录组织。
   - **Controller（控制层）**：Agent 动态推理决策、确定性业务工具执行以及客户端确定性事件处理逻辑。
-  - 自然语言指令与生成式 UI 表单提交最终均汇聚并修改同一份逻辑任务状态。对于已实名用户的任务起草场景，交互草稿与 1.0 个人任务草稿箱（`task_drafts`）保持**全程实时双向同步**，每次字段修改同步写入 1.0 草稿箱，传统草稿页面与 Agent 会话随时保持一致。对于需要用户确认的高影响写操作，采用 LangGraph Interrupt 锁定结构化的 `action`、`state_version` 与待提交参数，恢复执行时直接使用已锁定参数调用 1.0 API，不依赖模型二次拼参。详细契约见 [交互协议、生成式 UI 与部署设计](design/interaction-and-ui.md)。
+  - 自然语言指令与生成式 UI 表单提交最终均汇聚并修改同一份逻辑任务状态。对于已实名用户的任务起草场景，交互草稿与 1.0 个人任务草稿箱（`task_drafts`）保持**全程实时双向同步**，每次字段修改同步写入 1.0 草稿箱，传统草稿页面与 Agent 会话随时保持一致。对于需要用户确认的高影响写操作，采用 `HumanInTheLoopMiddleware` + 审批防重守卫锁定结构化的 `action`、`state_version` 与待提交参数，恢复执行时直接使用已锁定参数调用 1.0 API，不依赖模型二次拼参。详细线协议与组件目录见 [交互协议、生成式 UI 与部署设计](design/interaction-and-ui.md)。
 
 ## 9. 跨服务认证、授权与一致性边界
 
@@ -323,7 +324,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | **ADR-01** | 服务拆分形态 | 保持 1.0 Java 业务后端为模块化单体，新建独立 Python Agent Service | 隔离确定性业务事务与 AI 编排生态，业务后端不依赖 Agent 可独立运行；排除将 1.0 拆分为多微服务，也排除继续在 Java 单体内手工维护复杂 Agent 编排 |
 | **ADR-02** | Agent 运行时框架 | 选用 LangChain（`create_agent()` + Middleware）+ LangGraph + FastAPI + Pydantic；按需复用 Deep Agents 组件 | 成熟复用模型适配、工具循环、State/Checkpointer、Store、Interrupt/Resume 与流式能力；排除自研完整 Agent Loop，也排除整套采用 `create_deep_agent()` 作为业务架构基础 |
-| **ADR-03** | 内部业务工具接入 | `OpenAPI → Python SDK → 精选 LangChain Tools` | 借助 1.0 OpenAPI 降低契约维护成本，同时保留面向模型的工具语义抽象与裁剪；排除将 108 个端点 1:1 暴露给模型，也排除强制将内部 API 全量封装为 MCP Server |
+| **ADR-03** | 内部业务工具接入 | `OpenAPI → Python SDK → 精选 LangChain Tools` | 借助 1.0 OpenAPI 降低契约维护成本，同时保留面向模型的工具语义抽象与裁剪；排除将 127 个端点 1:1 暴露给模型，也排除强制将内部 API 全量封装为 MCP Server |
 | **ADR-04** | 领域知识与本体方案 | Agent Skills + Markdown References + 1.0 既有契约 + 必要轻量结构化元数据 | 以渐进式披露满足 LLM 领域理解，优先复用 1.0 模型与校验避免规则双写漂移；排除引入独立 Ontology Engine 与 Neo4j 等知识图谱数据库 |
 | **ADR-05** | Agent 数据与向量存储 | Agent Service 独占 PostgreSQL + pgvector；1.0 保留 MySQL + Redis | 统一承载 Checkpointer、Store、JSONB 画像、全文与向量检索，数据所有权清晰；排除引入独立向量数据库，也排除跨服务直连业务库或迁移 1.0 业务数据 |
 | **ADR-06** | 生成式 UI 协议栈 | 采用 AG-UI + A2UI + AGenUI（HarmonyOS 原生渲染） | 清晰分离交互传输、声明式界面描述与原生组件渲染三层职责，支持受控业务组件与可组合界面共存；排除继续围绕既有自研协议/渲染器打补丁，也排除动态执行任意 HTML/JS |

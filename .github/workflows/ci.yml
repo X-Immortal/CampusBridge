@@ -23,6 +23,7 @@ jobs:
     outputs:
       core_service: ${{ steps.filter.outputs.core_service }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      agent_service: ${{ steps.filter.outputs.agent_service }}
       config: ${{ steps.filter.outputs.config }}
       core_service_image: ${{ steps.filter.outputs.core_service_image }}
       frontend_image: ${{ steps.filter.outputs.frontend_image }}
@@ -82,6 +83,34 @@ jobs:
           npm test
           npm run build
 
+  agent-service:
+    name: Agent service checks and PostgreSQL tests
+    needs: changes
+    if: needs.changes.outputs.agent_service == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: '0.12.15'
+          python-version: '3.13'
+          cache-dependency-glob: agent-service/uv.lock
+      - name: Regenerate Business API client
+        working-directory: agent-service
+        run: |
+          uv sync --locked
+          uv run --locked python scripts/generate_business_client.py
+          git diff --exit-code -- src/campusbridge_agent/clients/generated
+          test -z "$(git status --porcelain -- src/campusbridge_agent/clients/generated)"
+      - name: Check style and test with temporary PostgreSQL
+        run: bash agent-service/test-postgres.sh
+      - name: Evaluate agent behavior
+        working-directory: agent-service
+        run: uv run --locked pytest tests/evals
+      - name: Build agent image
+        run: docker build -t campusbridge-agent-service:ci agent-service
+
   config:
     name: Validate workflow and deployment configuration
     needs: changes
@@ -95,9 +124,10 @@ jobs:
           # actionlint 1.7.12 尚未识别 GitHub 已支持的 queue 属性。
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 \
             -ignore '^unexpected key "queue" for "concurrency" section\.'
-          shellcheck core-service/test-mysql.sh .github/scripts/deploy.sh
+          shellcheck core-service/test-mysql.sh agent-service/test-postgres.sh .github/scripts/deploy.sh
       - name: Validate Compose files
         env:
+          AGENT_POSTGRES_PASSWORD: ci-example-agent-pg-password
           MYSQL_ROOT_PASSWORD: ci-example-root-password
           MYSQL_PASSWORD: ci-example-app-password
           JWT_SECRET: ci-example-jwt-secret-at-least-32-bytes
@@ -114,7 +144,7 @@ jobs:
 
   deploy:
     name: Deploy affected services
-    needs: [changes, core-service, frontend, config]
+    needs: [changes, core-service, frontend, agent-service, config]
     if: >-
       always() && !cancelled() && github.ref == 'refs/heads/main' &&
       needs.changes.result == 'success' &&

@@ -34,6 +34,9 @@ public class SecurityConfig {
             PATH.matcher(HttpMethod.POST, "/auth/logout"));
     private static final RequestMatcher PUBLIC_AUTH = new OrRequestMatcher(
             COOKIE_WRITES, PATH.matcher(HttpMethod.GET, "/auth/csrf"),
+            PATH.matcher(HttpMethod.POST, "/auth/token/login"),
+            PATH.matcher(HttpMethod.POST, "/auth/token/refresh"),
+            PATH.matcher(HttpMethod.POST, "/auth/token/logout"),
             PATH.matcher(HttpMethod.POST, "/auth/register"),
             PATH.matcher(HttpMethod.POST, "/auth/register/send-code"),
             PATH.matcher(HttpMethod.POST, "/auth/password/send-code"),

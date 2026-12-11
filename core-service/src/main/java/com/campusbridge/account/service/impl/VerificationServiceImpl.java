@@ -82,7 +82,7 @@ public class VerificationServiceImpl implements VerificationService {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         if (entity.getEvidenceFileId() == null) {
-            throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND, "Verification image not found");
+            throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND, "认证材料图片不存在");
         }
         return fileService.read(entity.getEvidenceFileId());
     }

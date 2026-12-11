@@ -14,6 +14,5 @@ public class TaskQuery extends PageQuery {
     private TaskCategory category;
     private String campus;
     private RewardType rewardType;
-    private Boolean requiresProof;
     private TaskSort sortBy = TaskSort.CREATED_AT_DESC;
 }

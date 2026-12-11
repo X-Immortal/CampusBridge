@@ -1,0 +1,67 @@
+from scripted import (
+    BusinessStub,
+    ScriptedModel,
+    app_with_model,
+    approval,
+    create_thread,
+    http_client,
+    run,
+    success,
+    tool_call,
+)
+
+
+async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(settings):
+    stub = BusinessStub()
+    post = {
+        "id": 73,
+        "title": "图书馆开门时间",
+        "content": "正文" * 500,
+        "status": "PUBLISHED",
+        "tags": ["图书馆"],
+        "pinnedReplyId": 11,
+    }
+    child = {"id": 12, "rootReplyId": 11, "parentReplyId": 11, "content": "周末也开"}
+    root = {"id": 11, "content": "图书馆九点开门", "childPreview": [child]}
+    stub.routes[("GET", "/posts/73")] = {"post": post, "pinnedReply": root}
+    stub.routes[("GET", "/posts/73/replies")] = {"items": [root], "total": 1}
+    stub.routes[("GET", "/posts/73/replies/11/children")] = {"items": [child], "total": 1}
+    stub.routes[("POST", "/posts/73/replies")] = success(
+        {"id": 13, "postId": 73, "rootReplyId": 11, "parentReplyId": 12}, status=201
+    )
+    model = ScriptedModel()
+    model.enqueue(
+        tool_call("search_community_posts", {"mode": "detail", "post_id": 73}, "detail"),
+        tool_call(
+            "search_community_posts",
+            {"mode": "reply_children", "post_id": 73, "root_reply_id": 11},
+            "children",
+        ),
+        tool_call(
+            "publish_community_post",
+            {
+                "mode": "reply",
+                "post_id": 73,
+                "parent_reply_id": 12,
+                "content": "多谢提醒",
+            },
+            "reply",
+        ),
+    )
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        _, events = await run(client, thread, "查看置顶答复后回复楼中楼")
+        assert "pinnedReply" in str(events) and "周末也开" in str(events)
+        assert post["content"] not in str(events)
+        assert not [call for call in stub.calls if call[0] == "POST"]
+        _, final = await run(client, thread, resume=approval(events))
+        assert final[-1]["outcome"]["type"] == "success"
+        assert any(
+            event["type"] == "TOOL_CALL_RESULT" and "rootReplyId" in event["content"]
+            for event in final
+        )
+        writes = [call[:3] for call in stub.calls if call[0] == "POST"]
+        assert writes == [
+            ("POST", "/posts/73/replies", {"content": "多谢提醒", "parentReplyId": 12})
+        ]

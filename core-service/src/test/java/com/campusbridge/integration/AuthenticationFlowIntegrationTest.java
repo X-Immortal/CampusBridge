@@ -11,6 +11,8 @@ import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.account.service.VerificationService;
 import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.event.SessionRevoked;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.campusbridge.account.service.EmailCodes;
 import com.campusbridge.account.service.AccountAdminService;
 import com.campusbridge.account.service.RefreshSessions;
@@ -60,9 +62,12 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -84,6 +89,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = "[0-9]+")
 class AuthenticationFlowIntegrationTest {
@@ -94,6 +100,7 @@ class AuthenticationFlowIntegrationTest {
     @MockitoSpyBean private JwtTokenIssuer tokens;
     @Autowired private VerificationService verification;
     @Autowired private MockMvc mvc;
+    @Autowired private ApplicationEvents events;
     @Autowired private ObjectMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EmailCodes codes;
@@ -161,6 +168,10 @@ class AuthenticationFlowIntegrationTest {
                 .getTokenValue();
         mvc.perform(get("/users/me").header("Authorization", "Bearer " + expired))
                 .andExpect(status().isUnauthorized());
+        for (String path : List.of("/auth/refresh", "/auth/logout")) {
+            mvc.perform(post(path).cookie(refresh)).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("CSRF_VALIDATION_FAILED"));
+        }
         var newCsrf = csrfCookie();
         assertThat(newCsrf.getValue()).isNotEqualTo(csrf.getValue());
         mvc.perform(post("/auth/refresh").cookie(refresh, newCsrf).header("X-XSRF-TOKEN", newCsrf.getValue())
@@ -184,6 +195,170 @@ class AuthenticationFlowIntegrationTest {
         mvc.perform(post("/auth/login").cookie(newCsrf).header("X-XSRF-TOKEN", newCsrf.getValue())
                         .contentType(MediaType.APPLICATION_JSON).content(login))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenLoginAndRefreshIssueJsonCredentialsAndReplayRevokesTheSession() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long user = register(email);
+        var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
+        String access = first.required("accessToken").asText();
+        String refresh = first.required("refreshToken").asText();
+        assertThat(refresh).isNotBlank();
+        assertThat(first.required("refreshExpiresIn").asLong()).isEqualTo(Duration.ofDays(7).toSeconds());
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + access))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(user));
+
+        String sid = decoder.decode(access).getClaimAsString("sid");
+        String key = "cb:auth:{" + user + "}:session:" + sid;
+        assertThat(redis.expire(key, Duration.ofHours(1))).isTrue();
+        var rotated = tokenData(mvc.perform(tokenRequest("refresh", Map.of("refreshToken", refresh))
+                .header("Authorization", "Bearer stale-access-token")));
+        String replacement = rotated.required("refreshToken").asText();
+        assertThat(replacement).isNotBlank().isNotEqualTo(refresh);
+        assertThat(decoder.decode(rotated.required("accessToken").asText()).getClaimAsString("sid")).isEqualTo(sid);
+        assertThat(rotated.required("refreshExpiresIn").asLong()).isBetween(1L, 3600L);
+
+        assertTokenRefreshRejected(refresh);
+        assertThat(events.stream(SessionRevoked.class)).containsExactly(new SessionRevoked(user, sid));
+        assertTokenRefreshRejected(replacement);
+    }
+
+    @Test
+    void tokenReloginReplacesOnlyTheSuppliedDeviceSession() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        register(email);
+        var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
+        var second = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
+        String firstToken = first.required("refreshToken").asText();
+        String secondToken = second.required("refreshToken").asText();
+        assertThat(firstToken).isNotEqualTo(secondToken);
+        var rotated = tokenData(mvc.perform(tokenRequest("refresh", Map.of("refreshToken", firstToken))));
+
+        String old = rotated.required("refreshToken").asText();
+        var replacement = tokenData(mvc.perform(tokenRequest("login",
+                Map.of("email", email, "password", "passwordTest1", "refreshToken", old))));
+        assertTokenRefreshRejected(old);
+        tokenData(mvc.perform(tokenRequest("refresh", Map.of("refreshToken", secondToken))));
+        tokenData(mvc.perform(tokenRequest("refresh",
+                Map.of("refreshToken", replacement.required("refreshToken").asText()))));
+    }
+
+    @Test
+    void tokenLogoutRevokesOnlyItsSessionAndToleratesMissingInvalidOrExpiredCredentials() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long user = register(email);
+        var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
+        var second = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
+        String refresh = first.required("refreshToken").asText();
+        String sid = decoder.decode(first.required("accessToken").asText()).getClaimAsString("sid");
+        assertTokenLogout(tokenRequest("logout", Map.of("refreshToken", refresh))
+                .header("Authorization", "Bearer stale-access-token"));
+        assertThat(events.stream(SessionRevoked.class)).containsExactly(new SessionRevoked(user, sid));
+        assertTokenRefreshRejected(refresh);
+        assertTokenLogout(tokenRequest("logout", Map.of("refreshToken", refresh)));
+        assertTokenLogout(post("/auth/token/logout"));
+        assertTokenLogout(tokenRequest("logout", Map.of()));
+        assertTokenLogout(tokenRequest("logout", Map.of("refreshToken", "invalid")));
+        assertTokenRefreshRejected("invalid");
+        mvc.perform(tokenRequest("refresh", Map.of("refreshToken", " ")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        var rotated = tokenData(mvc.perform(tokenRequest("refresh",
+                Map.of("refreshToken", second.required("refreshToken").asText()))));
+        String endedSid = decoder.decode(rotated.required("accessToken").asText()).getClaimAsString("sid");
+        String key = "cb:auth:{" + user + "}:session:" + endedSid;
+        assertThat(redis.expire(key, Duration.ofMillis(1))).isTrue();
+        await().atMost(Duration.ofSeconds(2)).until(() -> Boolean.FALSE.equals(redis.hasKey(key)));
+        String expired = rotated.required("refreshToken").asText();
+        assertTokenRefreshRejected(expired);
+        assertTokenLogout(tokenRequest("logout", Map.of("refreshToken", expired)));
+    }
+
+    @Test
+    void tokenLoginAndRefreshRejectBansAndRestoreExpiredTimedBans() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long user = register(email);
+        var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
+        accounts.disable(user, 1, "限时封禁测试");
+        mvc.perform(tokenLogin(email, "passwordTest1")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+        assertTokenRefreshRejected(first.required("refreshToken").asText());
+
+        expire(user);
+        var restored = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
+        assertEnabledAndSanctionCleared(user);
+
+        expire(user);
+        tokenData(mvc.perform(tokenRequest("refresh",
+                Map.of("refreshToken", restored.required("refreshToken").asText()))));
+        assertEnabledAndSanctionCleared(user);
+    }
+
+    @Test
+    void tokenLoginSharesTheWebIpWindowBeforeBodyValidation() throws Exception {
+        String ip = "2001:db8::" + UUID.randomUUID().toString().substring(0, 8).replaceFirst("(.{4})", "$1:");
+        for (int count = 1; count < 120; count++) {
+            throttle.checkIp(ip);
+        }
+        mvc.perform(fromIp(tokenRequest("login", Map.of()), ip)).andExpect(status().isBadRequest());
+        var csrf = csrfCookie();
+        loginFrom(ip, csrf, csrf.getValue()).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("LOGIN_RATE_LIMITED"));
+        mvc.perform(fromIp(tokenRequest("login", Map.of()), ip)).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("LOGIN_RATE_LIMITED"))
+                .andExpect(header().exists("Retry-After"));
+        mvc.perform(fromIp(tokenRequest("login", Map.of()), ip + ":1")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void tokenLoginEnforcesAccountCooldownAcrossSourceAddresses() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        register(email);
+        for (int count = 0; count < 4; count++) {
+            mvc.perform(tokenLogin(email, "wrong-password")).andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+        }
+        mvc.perform(tokenLogin(email, "wrong-password")).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("LOGIN_RATE_LIMITED"))
+                .andExpect(header().exists("Retry-After"));
+        mvc.perform(fromIp(tokenLogin(email, "passwordTest1"), "192.0.2.1"))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("LOGIN_RATE_LIMITED"));
+    }
+
+    private MockHttpServletRequestBuilder tokenLogin(String email, String password) throws Exception {
+        return tokenRequest("login", Map.of("email", email, "password", password));
+    }
+
+    private MockHttpServletRequestBuilder tokenRequest(String operation, Map<String, String> body) throws Exception {
+        return post("/auth/token/" + operation).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body));
+    }
+
+    private MockHttpServletRequestBuilder fromIp(MockHttpServletRequestBuilder request, String ip) {
+        return request.with(mock -> {
+            mock.setRemoteAddr(ip);
+            return mock;
+        });
+    }
+
+    private JsonNode tokenData(ResultActions result) throws Exception {
+        var response = result.andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().doesNotExist("Set-Cookie"))
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.expiresIn").value(900))
+                .andReturn().getResponse();
+        return json.readTree(response.getContentAsByteArray()).required("data");
+    }
+
+    private void assertTokenLogout(MockHttpServletRequestBuilder request) throws Exception {
+        mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(header().string("Cache-Control", "no-store")).andExpect(header().doesNotExist("Set-Cookie"));
+    }
+
+    private void assertTokenRefreshRejected(String token) throws Exception {
+        mvc.perform(tokenRequest("refresh", Map.of("refreshToken", token))).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
 
     @Test

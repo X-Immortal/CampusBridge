@@ -15,10 +15,18 @@ frontend:
   - '.github/filters.yml'
   - '!**/*.md'
 
+agent_service:
+  - 'agent-service/**'
+  - 'docs/openapi.yaml'
+  - '.github/workflows/ci.yml'
+  - '.github/filters.yml'
+  - '!**/*.md'
+
 config:
   - '.github/**'
   - 'deploy/**'
   - 'core-service/test-mysql.sh'
+  - 'agent-service/test-postgres.sh'
   - '!**/*.md'
 
 core_service_image:

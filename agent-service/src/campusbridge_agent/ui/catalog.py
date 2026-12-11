@@ -1,0 +1,222 @@
+import json
+import re
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated, Literal, Self
+
+from ag_ui.core import ActivitySnapshotEvent
+from ag_ui_langgraph import A2UI_OPERATIONS_KEY
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StringConstraints,
+    TypeAdapter,
+    model_validator,
+)
+
+from campusbridge_agent.api.contracts import ApiInput
+
+
+class CatalogId(StrEnum):
+    CAMPUS = "https://campusbridge.local/a2ui/v0_9/campus_catalog.json"
+
+
+CATALOG_ID = CatalogId.CAMPUS
+Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
+POINTER = re.compile(r"^(?:/(?:[^~]|~[01])*)?$")
+PROPERTY_TYPES = {
+    "integer": (int,),
+    "number": (int, float),
+    "string": (str,),
+    "boolean": (bool,),
+    "array": (list,),
+    "object": (dict,),
+}
+CATALOG = json.loads(Path(__file__).with_name("campus_catalog.json").read_text(encoding="utf-8"))
+
+
+def check_action(action: JsonValue) -> None:
+    if not isinstance(action, dict) or len(action) != 1:
+        raise ValueError("Invalid A2UI action")
+    if "event" in action:
+        event = action["event"]
+        if (
+            not isinstance(event, dict)
+            or not isinstance(event.get("context", {}), dict)
+            or set(event) - {"name", "context"}
+        ):
+            raise ValueError("Invalid A2UI event action")
+        TypeAdapter(Identifier).validate_python(event.get("name"))
+    elif "functionCall" in action:
+        function = action["functionCall"]
+        if not isinstance(function, dict) or function.get("call") not in {
+            "toggle",
+            "navigateNative",
+            "saveTaskDraft",
+        }:
+            raise ValueError("Unknown local A2UI function")
+        args = function.get("args", {})
+        if not isinstance(args, dict):
+            raise ValueError("Invalid local A2UI function arguments")
+        if function["call"] == "navigateNative" and args.get("page") not in {
+            "verification",
+            "privateChat",
+            "taskDrafts",
+            "taskDetail",
+        }:
+            raise ValueError("Unknown CampusBridge destination")
+    else:
+        raise ValueError("A2UI action is outside the supported catalog")
+
+
+class Component(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    __pydantic_extra__: dict[str, JsonValue] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    id: Identifier
+    component: str
+
+    @model_validator(mode="after")
+    def check_catalog(self) -> Self:
+        schema = CATALOG["components"].get(self.component)
+        if schema is None:
+            raise ValueError("Component is outside the CampusBridge catalog")
+        props = self.model_extra or {}
+        if (
+            props.keys() - set(schema["properties"])
+            or set(schema.get("required", [])) - props.keys()
+        ):
+            raise ValueError("Component properties do not match the CampusBridge catalog")
+        for key in ("child", "children"):
+            value = props.get(key)
+            if value is not None:
+                adapter = TypeAdapter(Identifier if key == "child" else list[Identifier])
+                adapter.validate_python(value)
+        for name, value in props.items():
+            if isinstance(value, dict) and "path" in value:
+                if (
+                    set(value) != {"path"}
+                    or not isinstance(value["path"], str)
+                    or not POINTER.fullmatch(value["path"])
+                ):
+                    raise ValueError("Invalid data-model binding")
+            elif name in schema.get("types", {}) and value is not None:
+                if type(value) not in PROPERTY_TYPES[schema["types"][name]]:
+                    raise ValueError("Component property has the wrong type")
+        if self.component == "Button":
+            check_action(props["action"])
+        return self
+
+
+class WireModel(ApiInput):
+    pass
+
+
+class SurfaceRef(WireModel):
+    surfaceId: Identifier
+
+
+class Surface(SurfaceRef):
+    catalogId: CatalogId = CATALOG_ID
+
+
+class ComponentUpdate(SurfaceRef):
+    components: Annotated[list[Component], Field(min_length=1, max_length=50)]
+
+    @model_validator(mode="after")
+    def check_ids(self) -> Self:
+        keys = {item.id for item in self.components}
+        if len(keys) != len(self.components):
+            raise ValueError("Duplicate A2UI component id")
+        return self
+
+
+class DataUpdate(SurfaceRef):
+    path: str = Field(max_length=300)
+    value: JsonValue
+
+    @model_validator(mode="after")
+    def check_path(self) -> Self:
+        if not POINTER.fullmatch(self.path):
+            raise ValueError("Expected an A2UI JSON Pointer")
+        return self
+
+
+class Create(WireModel):
+    version: Literal["v0.9"] = "v0.9"
+    createSurface: Surface
+
+
+class Components(WireModel):
+    version: Literal["v0.9"] = "v0.9"
+    updateComponents: ComponentUpdate
+
+
+class Data(WireModel):
+    version: Literal["v0.9"] = "v0.9"
+    updateDataModel: DataUpdate
+
+
+class Delete(WireModel):
+    version: Literal["v0.9"] = "v0.9"
+    deleteSurface: SurfaceRef
+
+
+Operations = TypeAdapter(list[Create | Components | Data | Delete])
+
+
+def surface_operations(surface_id: str, components: list[dict], data_model: dict) -> list[dict]:
+    """Validate a complete surface and the references in its adjacency list."""
+    update = ComponentUpdate(
+        surfaceId=surface_id, components=[Component.model_validate(item) for item in components]
+    )
+    adjacency = {}
+    for component in update.components:
+        props = component.model_extra or {}
+        adjacency[component.id] = [
+            *props.get("children", []),
+            *([props["child"]] if "child" in props else []),
+        ]
+    if "root" not in adjacency or any(
+        child not in adjacency for children in adjacency.values() for child in children
+    ):
+        raise ValueError("A2UI surface references a missing component")
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(node: str) -> None:
+        if node in visiting:
+            raise ValueError("A2UI component tree contains a cycle")
+        if node in visited:
+            return
+        visiting.add(node)
+        for child in adjacency[node]:
+            visit(child)
+        visiting.remove(node)
+        visited.add(node)
+
+    visit("root")
+    if visited != adjacency.keys():
+        raise ValueError("A2UI component is disconnected from the root")
+    return [
+        Create(createSurface=Surface(surfaceId=surface_id)).model_dump(mode="json"),
+        Components(updateComponents=update).model_dump(mode="json"),
+        patch_operation(surface_id, "", data_model),
+    ]
+
+
+def patch_operation(surface_id: str, path: str, value: JsonValue) -> dict:
+    return Data(
+        updateDataModel=DataUpdate(surfaceId=surface_id, path=path, value=value)
+    ).model_dump(mode="json")
+
+
+def activity(surface_id: str, operations: list[dict]) -> ActivitySnapshotEvent:
+    validated = Operations.validate_python(operations)
+    return ActivitySnapshotEvent(
+        message_id=surface_id,
+        activity_type="a2ui-surface",
+        content={A2UI_OPERATIONS_KEY: Operations.dump_python(validated, mode="json")},
+    )

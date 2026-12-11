@@ -13,6 +13,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(loginIpInterceptor).addPathPatterns("/auth/login");
+        registry.addInterceptor(loginIpInterceptor).addPathPatterns("/auth/login", "/auth/token/login");
     }
 }
