@@ -86,9 +86,6 @@
       <if test="query.rewardType != null">
         AND t.reward_type = #{query.rewardType}
       </if>
-      <if test="query.requiresProof != null">
-        AND t.requires_proof = #{query.requiresProof}
-      </if>
   </sql>
 
   <sql id="queryOrder">

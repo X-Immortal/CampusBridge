@@ -25,7 +25,6 @@ def _get_kwargs(
     category: ListMyTasksCategory | Unset = UNSET,
     campus: str | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
-    requires_proof: bool | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -60,8 +59,6 @@ def _get_kwargs(
         json_reward_type = reward_type.value
 
     params["rewardType"] = json_reward_type
-
-    params["requiresProof"] = requires_proof
 
     json_sort_by: str | Unset = UNSET
     if not isinstance(sort_by, Unset):
@@ -128,7 +125,6 @@ def sync_detailed(
     category: ListMyTasksCategory | Unset = UNSET,
     campus: str | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
-    requires_proof: bool | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -142,7 +138,6 @@ def sync_detailed(
         category (ListMyTasksCategory | Unset): 任务品类
         campus (str | Unset):
         reward_type (ListMyTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
-        requires_proof (bool | Unset):
         sort_by (ListMyTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
@@ -162,7 +157,6 @@ def sync_detailed(
         category=category,
         campus=campus,
         reward_type=reward_type,
-        requires_proof=requires_proof,
         sort_by=sort_by,
         page=page,
         size=size,
@@ -184,7 +178,6 @@ def sync(
     category: ListMyTasksCategory | Unset = UNSET,
     campus: str | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
-    requires_proof: bool | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -198,7 +191,6 @@ def sync(
         category (ListMyTasksCategory | Unset): 任务品类
         campus (str | Unset):
         reward_type (ListMyTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
-        requires_proof (bool | Unset):
         sort_by (ListMyTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
@@ -219,7 +211,6 @@ def sync(
         category=category,
         campus=campus,
         reward_type=reward_type,
-        requires_proof=requires_proof,
         sort_by=sort_by,
         page=page,
         size=size,
@@ -235,7 +226,6 @@ async def asyncio_detailed(
     category: ListMyTasksCategory | Unset = UNSET,
     campus: str | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
-    requires_proof: bool | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -249,7 +239,6 @@ async def asyncio_detailed(
         category (ListMyTasksCategory | Unset): 任务品类
         campus (str | Unset):
         reward_type (ListMyTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
-        requires_proof (bool | Unset):
         sort_by (ListMyTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
@@ -269,7 +258,6 @@ async def asyncio_detailed(
         category=category,
         campus=campus,
         reward_type=reward_type,
-        requires_proof=requires_proof,
         sort_by=sort_by,
         page=page,
         size=size,
@@ -289,7 +277,6 @@ async def asyncio(
     category: ListMyTasksCategory | Unset = UNSET,
     campus: str | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
-    requires_proof: bool | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -303,7 +290,6 @@ async def asyncio(
         category (ListMyTasksCategory | Unset): 任务品类
         campus (str | Unset):
         reward_type (ListMyTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
-        requires_proof (bool | Unset):
         sort_by (ListMyTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
@@ -325,7 +311,6 @@ async def asyncio(
             category=category,
             campus=campus,
             reward_type=reward_type,
-            requires_proof=requires_proof,
             sort_by=sort_by,
             page=page,
             size=size,

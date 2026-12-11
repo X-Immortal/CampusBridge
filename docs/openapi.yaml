@@ -4546,11 +4546,6 @@ paths:
           - ONLINE
           - OFFLINE
       - in: query
-        name: requiresProof
-        required: false
-        schema:
-          type: boolean
-      - in: query
         name: sortBy
         required: false
         schema:
@@ -5580,11 +5575,6 @@ paths:
           - FREE
           - ONLINE
           - OFFLINE
-      - in: query
-        name: requiresProof
-        required: false
-        schema:
-          type: boolean
       - in: query
         name: sortBy
         required: false

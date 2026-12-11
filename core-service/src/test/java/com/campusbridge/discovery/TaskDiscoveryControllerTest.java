@@ -84,7 +84,6 @@ class TaskDiscoveryControllerTest {
                         .param("category", "ERRAND")
                         .param("campus", "Test Campus")
                         .param("rewardType", "ONLINE")
-                        .param("requiresProof", "true")
                         .param("sortBy", "DEADLINE_ASC")
                         .param("page", "2")
                         .param("size", "5")
@@ -94,9 +93,8 @@ class TaskDiscoveryControllerTest {
         ArgumentCaptor<TaskQuery> query = ArgumentCaptor.forClass(TaskQuery.class);
         verify(tasks).listTasks(query.capture(), org.mockito.ArgumentMatchers.isNull());
         assertThat(query.getValue()).extracting(TaskQuery::getKeyword, TaskQuery::getCategory, TaskQuery::getCampus,
-                TaskQuery::getRewardType, TaskQuery::getRequiresProof, TaskQuery::getSortBy, TaskQuery::getPage,
-                TaskQuery::getSize)
-                .containsExactly("parcel", TaskCategory.ERRAND, "Test Campus", RewardType.ONLINE, true,
+                TaskQuery::getRewardType, TaskQuery::getSortBy, TaskQuery::getPage, TaskQuery::getSize)
+                .containsExactly("parcel", TaskCategory.ERRAND, "Test Campus", RewardType.ONLINE,
                         TaskSort.DEADLINE_ASC, 2, 5);
     }
 
