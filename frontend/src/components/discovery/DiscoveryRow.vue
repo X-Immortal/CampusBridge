@@ -85,6 +85,8 @@ const destination = computed(() => {
 
 <style scoped>
 .feed-row {
+  /* 标题链接用全站 .card-link 的负空间点击层，行本身必须是定位上下文，否则覆盖层会扩到整页 */
+  position: relative;
   padding: 14px 12px;
   border-radius: var(--radius-control);
   transition: background-color var(--transition-fast);
