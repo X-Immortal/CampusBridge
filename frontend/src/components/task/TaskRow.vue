@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { Clock3, MapPin } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { campusTimestamp, formatDateTime, formatDeadlineMoment, formatDeadlineStatus } from '@/composables/presentation'
-import { matchingModes, taskCategories } from '@/constants/task'
+import { matchingModes, taskCategories, taskStatuses } from '@/constants/task'
+import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
@@ -20,6 +21,7 @@ export interface TaskRowItem {
   rewardType?: Schema<'TaskListItemView'>['rewardType']
   rewardAmount?: number | null
   rewardDescription?: string | null
+  status?: Schema<'TaskListItemView'>['status']
   requesterId?: number
   requesterName?: string
   createdAt?: string
@@ -29,7 +31,11 @@ const props = withDefaults(defineProps<{
   task: TaskRowItem
   /** 已按截止时间分组时用具体时刻，未分组时用“剩多久”。 */
   relative?: boolean
-}>(), { relative: false })
+  /** 个人主页等非大厅场景要标出任务状态。 */
+  showStatus?: boolean
+  /** 已在该发布者主页上时不再重复显示发布者。 */
+  hideAuthor?: boolean
+}>(), { relative: false, showStatus: false, hideAuthor: false })
 
 const categoryLabel = computed(() => {
   const value = props.task.category
@@ -75,6 +81,7 @@ const deadline = computed(() => {
           {{ place }}
         </span>
         <span v-if="task.matchingMode">{{ matchingModes[task.matchingMode] }}</span>
+        <DisplayLabel v-if="showStatus && task.status" :value="task.status" :labels="taskStatuses" />
       </p>
     </div>
 
@@ -89,14 +96,14 @@ const deadline = computed(() => {
         {{ deadline.text }}
       </span>
       <router-link
-        v-if="task.requesterId"
+        v-if="task.requesterId && !hideAuthor"
         class="task-row__author card-control"
         :to="{ name: 'user-profile', params: { userId: task.requesterId } }"
       >
         <UserAvatar :name="task.requesterName" size="xs" />
         <span class="task-row__author-name">{{ task.requesterName || '同学' }}</span>
       </router-link>
-      <span v-else class="task-row__author">
+      <span v-else-if="!hideAuthor" class="task-row__author">
         <UserAvatar :name="task.requesterName" size="xs" />
         <span class="task-row__author-name">{{ task.requesterName || '同学' }}</span>
       </span>

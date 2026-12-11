@@ -6,7 +6,7 @@ import type { Result } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
-import PostCard from '@/components/community/PostCard.vue'
+import PostRow from '@/components/community/PostRow.vue'
 
 const props = defineProps<{ userId: number }>()
 const router = useRouter()
@@ -29,10 +29,15 @@ function openTopic(tag: string) {
 <template>
   <div class="stack">
     <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无帖子" @retry="reload">
-      <div class="feed-stream">
-        <PostCard v-for="post in data?.items" :key="post.id" :post="post" @topic="openTopic" />
+      <div class="pub-post-list">
+        <PostRow v-for="post in data?.items" :key="post.id" :post="post" show-status @topic="openTopic" />
       </div>
     </LoadState>
     <PagePagination v-model="page" :size="data?.size" :total="data?.total" />
   </div>
 </template>
+
+<style scoped>
+.pub-post-list { display: grid; }
+.pub-post-list > * + * { box-shadow: inset 0 1px 0 var(--list-divider); }
+</style>
