@@ -269,7 +269,7 @@ watch([() => props.userId, () => session.identity?.id], () => {
   display: grid;
   align-items: start;
   gap: 24px 28px;
-  grid-template-columns: 176px minmax(0, 1fr) 272px;
+  grid-template-columns: 200px minmax(0, 760px) 260px;
   grid-template-areas: "nav hero side" "nav content side";
 }
 
@@ -449,7 +449,7 @@ watch([() => props.userId, () => session.identity?.id], () => {
 
 @media (max-width: 1100px) {
   .profile-grid-shell {
-    grid-template-columns: 176px minmax(0, 1fr);
+    grid-template-columns: 200px minmax(0, 760px);
     grid-template-areas: "nav hero" "nav side" "nav content";
   }
   .profile-side-rail {
