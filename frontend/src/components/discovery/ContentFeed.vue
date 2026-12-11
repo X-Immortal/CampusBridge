@@ -9,7 +9,9 @@ import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import DiscoveryRow from '@/components/discovery/DiscoveryRow.vue'
+import DiscoveryLead from '@/components/discovery/DiscoveryLead.vue'
 
+const props = defineProps<{ lead?: boolean; exclude?: string[] }>()
 const emit = defineEmits<{ topic: [tag: string] }>()
 const route = useRoute()
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
@@ -29,11 +31,15 @@ const dayStamp = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-d
 const monthDay = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', timeZone: 'Asia/Shanghai' })
 const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short', timeZone: 'Asia/Shanghai' })
 
+const leadItem = computed(() => props.lead ? feed.items.value[0] : undefined)
+const restItems = computed(() => props.lead ? feed.items.value.slice(1) : feed.items.value)
+
 const groups = computed(() => {
   const today = dayStamp.format(Date.now())
   const yesterday = dayStamp.format(Date.now() - 86_400_000)
   const result: { key: string; label: string; weekday: string; items: Schema<'ContentItemView'>[] }[] = []
-  for (const item of feed.items.value) {
+  for (const item of restItems.value) {
+    if (props.exclude?.includes(`${item.itemType}-${item.sourceId}`)) continue
     const instant = campusTimestamp(item.createdAt ?? item.sortTime)
     const valid = !Number.isNaN(instant)
     const key = valid ? dayStamp.format(instant) : 'unknown'
@@ -76,6 +82,10 @@ const groups = computed(() => {
     empty-text="没有找到相关动态，换个话题或关键词看看"
     @retry="feed.reload"
   >
+    <DiscoveryLead v-if="leadItem" :item="leadItem" class="feed-lead" />
+
+    <slot name="after-lead" />
+
     <div class="timeline">
       <section v-for="group in groups" :key="group.key" class="timeline__group" :aria-label="group.label + (group.weekday ? ' ' + group.weekday : '')">
         <h2 class="timeline__date">
@@ -117,6 +127,10 @@ const groups = computed(() => {
   margin-left: auto;
 }
 
+.feed-lead {
+  margin-bottom: 26px;
+}
+
 .timeline {
   display: grid;
   gap: 26px;
@@ -149,17 +163,36 @@ const groups = computed(() => {
 
 .timeline__rows {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 26px;
   min-width: 0;
 }
 
-.timeline__row + .timeline__row {
-  box-shadow: inset 0 1px 0 var(--list-divider);
+/* 两列并排时用行顶细线分隔，首行两条不画线 */
+.timeline__row {
+  border-top: 1px solid var(--list-divider);
+}
+
+.timeline__row:nth-child(-n + 2) {
+  border-top-color: transparent;
 }
 
 @media (max-width: 900px) {
   .timeline__group {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 2px;
+  }
+
+  .timeline__rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .timeline__row:nth-child(2) {
+    border-top-color: var(--list-divider);
+  }
+
+  .timeline__row:nth-child(1) {
+    border-top-color: transparent;
   }
 
   .timeline__date {
