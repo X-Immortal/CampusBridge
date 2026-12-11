@@ -2,8 +2,7 @@ import { createApp, watch } from 'vue'
 import { createPinia } from 'pinia'
 import 'element-plus/dist/index.css'
 import '@/styles/tokens.css'
-import '@/styles/themes/retro.css'
-import '@/styles/themes/modern.css'
+import '@/styles/theme.css'
 import '@/styles/base.css'
 import '@/styles/element.css'
 import '@/styles/layout.css'
@@ -11,9 +10,6 @@ import App from './App.vue'
 import { createCampusRouter } from './router'
 import { configureSession } from './api/http'
 import { useSessionStore } from './stores/session'
-import { initUiStyle } from './composables/theme'
-
-initUiStyle()
 
 // Retire credentials persisted by the previous frontend.
 try {

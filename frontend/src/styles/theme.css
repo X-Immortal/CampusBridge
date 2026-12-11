@@ -1,9 +1,9 @@
-/* ==================== 现代通透风格（纯净冷白画布 + 柔和弥散阴影 + 舒展圆角） ==================== */
-:root[data-style='modern'] {
-  /* 画布与表面：清透现代冷灰白 */
-  --color-bg: #f6f7fb;
-  --color-shell: rgba(255, 255, 255, 0.9);
-  --color-footer: #f1f3f8;
+/* ==================== 全站主题：冷白画布 + 柔和弥散阴影 + 舒展圆角 ==================== */
+:root {
+  /* 画布与表面：清透现代冷灰白，桌面比内容板低一档 */
+  --color-bg: #eef1f7;
+  --color-shell: rgba(255, 255, 255, 0.82);
+  --color-footer: #e9edf5;
   --color-surface: #ffffff;
   --color-surface-subtle: #f8f9fc;
   --color-surface-elevated: #ffffff;
@@ -50,6 +50,12 @@
   --side-active-color: var(--color-brand);
   --workspace-tab-active-border: transparent;
 
+  /* 纸面：浮在冷灰桌面上的整块面板，大圆角、无描边、低垂弥散影 */
+  --sheet-bg: var(--color-surface);
+  --sheet-border: 1px solid #e7ebf4;
+  --sheet-radius: 18px;
+  --sheet-shadow: 0 28px 64px -32px rgba(15, 23, 42, 0.28), 0 2px 10px rgba(15, 23, 42, 0.04);
+
   /* 柔和弥散阴影 */
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
@@ -76,30 +82,57 @@
   --track-height: 8px;
 }
 
-/* ==================== 现代风格专属结构皮肤 ==================== */
+/* ==================== 主题专属结构皮肤 ==================== */
 
-:root[data-style='modern'] body {
-  background-image: none;
-}
-
-:root[data-style='modern'] .main-nav__link {
+.main-nav__link {
   display: inline-flex;
   align-items: center;
   height: 34px;
   padding: 0 clamp(10px, 1vw, 14px);
 }
 
-:root[data-style='modern'] .main-nav__link.is-active {
+.main-nav__link.is-active {
   background: var(--color-brand-soft);
   color: var(--color-brand);
 }
 
-:root[data-style='modern'] .admin-nav__item.is-active {
+.admin-nav__item.is-active {
   background: var(--color-brand-soft);
   border-color: transparent;
 }
 
-:root[data-style='modern'] .point-tile--primary {
+.point-tile--primary {
   background: linear-gradient(135deg, var(--color-surface) 0%, var(--color-gold-bg) 100%);
   border-color: var(--color-gold-border);
+}
+
+/* 桌面透出极淡的顶光，纸面像被光从上方托起 */
+body {
+  background-image: radial-gradient(1200px 520px at 50% -8%, #ffffff 0%, rgba(255, 255, 255, 0) 62%);
+  background-repeat: no-repeat;
+}
+
+/* 现代版式靠留白分组，不靠墨线；行与行之间松开 */
+.task-group__head {
+  padding-top: 22px;
+  padding-bottom: 2px;
+}
+
+.task-group:first-child .task-group__head {
+  padding-top: 6px;
+}
+
+.feed-row {
+  padding: 18px 16px;
+  border-radius: 10px;
+}
+
+.paper-list__row {
+  padding-block: 18px;
+}
+
+.side-nav__item,
+.side-nav__topic {
+  border-radius: 8px;
+  padding-block: 9px;
 }

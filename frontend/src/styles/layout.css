@@ -1,11 +1,30 @@
 /* ==================== 全站页面骨架、纸面容器与通用交互控件 ==================== */
 
+/*
+ * 页面不是一块铺满的白板：桌面（body 画布）可见，内容作为一整块纸面浮在上面。
+ * 纸面的底色、描边、圆角与阴影由样式主题提供。
+ */
 .app-main {
-  width: min(100%, var(--layout-max));
-  margin-inline: auto;
-  padding: 24px clamp(16px, 3vw, 28px) 56px;
-  background: var(--color-surface);
   flex: 1;
+  width: min(100% - 32px, var(--layout-max));
+  margin: 20px auto 56px;
+  padding: 26px clamp(16px, 3vw, 28px) 48px;
+  background: var(--sheet-bg);
+  border: var(--sheet-border);
+  border-radius: var(--sheet-radius);
+  box-shadow: var(--sheet-shadow);
+  background-clip: padding-box;
+}
+
+@media (max-width: 900px) {
+  .app-main {
+    width: 100%;
+    margin: 10px 0 0;
+    padding: 18px clamp(14px, 3vw, 20px) 40px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }
 
 .page-narrow {

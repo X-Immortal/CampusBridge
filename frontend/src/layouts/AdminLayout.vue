@@ -13,7 +13,6 @@ import {
 } from '@lucide/vue'
 import { dashboardTodos } from '@/api/admin'
 import type { Schema } from '@/api/types'
-import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
 
 type TodoType = NonNullable<Schema<'DashboardTodo'>['type']>
 
@@ -97,7 +96,6 @@ function isActive(name: string) {
       </div>
 
       <div class="admin-rail__footer">
-        <StyleSwitcher block />
         <router-link class="admin-back-link" to="/">
           <ArrowLeft :size="15" aria-hidden="true" />
           <span>返回用户端</span>
@@ -303,10 +301,6 @@ function isActive(name: string) {
     justify-content: space-between;
     gap: 8px;
     padding-top: 8px;
-  }
-
-  .admin-rail__footer :deep(.style-switcher--block) {
-    width: auto;
   }
 
   .admin-back-link {

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import BrandLogo from '@/components/shared/BrandLogo.vue'
 import { ArrowLeft } from '@lucide/vue'
-import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
 </script>
 
 <template>
@@ -12,7 +11,6 @@ import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
       </router-link>
 
       <div class="auth-header__right">
-        <StyleSwitcher />
         <router-link class="auth-back" to="/" aria-label="返回广场">
           <ArrowLeft :size="15" aria-hidden="true" />
           <span>返回广场</span>

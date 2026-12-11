@@ -1,17 +1,12 @@
 <script setup lang="ts">
-import retroMark from '@/assets/brand/retro.svg'
-import modernMark from '@/assets/brand/modern.svg'
-import retroWordmark from '@/assets/brand/wordmark-retro.svg'
-import modernWordmark from '@/assets/brand/wordmark-modern.svg'
-import { useUiStyle } from '@/composables/theme'
-
-const { style } = useUiStyle()
+import mark from '@/assets/brand/modern.svg'
+import wordmark from '@/assets/brand/wordmark-modern.svg'
 </script>
 
 <template>
   <span class="brand-logo">
-    <img :src="style === 'retro' ? retroMark : modernMark" width="36" height="36" alt="" />
-    <img class="brand-logo__wordmark" :src="style === 'retro' ? retroWordmark : modernWordmark" alt="CampusBridge" />
+    <img :src="mark" width="36" height="36" alt="" />
+    <img class="brand-logo__wordmark" :src="wordmark" alt="CampusBridge" />
   </span>
 </template>
 

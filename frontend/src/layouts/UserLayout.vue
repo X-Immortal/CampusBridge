@@ -25,7 +25,6 @@ import { useNotificationStore } from '@/stores/notification'
 import { useAction } from '@/composables/useRequest'
 import GlobalSearch from '@/components/shared/GlobalSearch.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
-import StyleSwitcher from '@/components/shared/StyleSwitcher.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -148,7 +147,6 @@ function handleAccountCommand(command: string) {
         <GlobalSearch class="site-header__search" />
 
         <nav class="site-header__right" aria-label="个人导航">
-          <StyleSwitcher class="header-style-switcher" />
           <el-dropdown
             v-if="router.hasRoute('task-publish') || router.hasRoute('posts')"
             trigger="click"
@@ -296,10 +294,6 @@ function handleAccountCommand(command: string) {
               发布动态
             </router-link>
           </div>
-          <div class="mobile-style-row">
-            <span class="mobile-style-row__label">界面风格</span>
-            <StyleSwitcher />
-          </div>
         </div>
       </div>
     </header>
@@ -327,7 +321,8 @@ function handleAccountCommand(command: string) {
 }
 
 .site-header__inner {
-  width: min(100%, var(--layout-max));
+  /* 与 .app-main 的纸面同宽，顶栏内容与版心左右对齐 */
+  width: min(100% - 32px, var(--layout-max));
   min-height: var(--header-height);
   margin-inline: auto;
   padding: 0 clamp(16px, 3vw, 28px);
@@ -587,22 +582,8 @@ function handleAccountCommand(command: string) {
   font-weight: 600;
 }
 
-.mobile-style-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 12px 2px;
-}
-
-.mobile-style-row__label {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
 @media (max-width: 1120px) {
-  .account-trigger__name, .account-trigger__caret, .header-style-switcher { display: none; }
+  .account-trigger__name, .account-trigger__caret { display: none; }
   .account-trigger { padding: 4px; }
   .mobile-menu-btn { display: inline-flex; }
   .mobile-nav-panel { display: block; }
@@ -610,11 +591,6 @@ function handleAccountCommand(command: string) {
 @media (max-width: 900px) {
   .main-nav, .publish-cta { display: none; }
   .mobile-nav-primary { display: grid; }
-  .mobile-style-row {
-    margin-top: 8px;
-    padding-top: 10px;
-    border-top: 1px solid var(--color-border-soft);
-  }
 }
 @media (max-width: 540px) {
   .site-header__inner {

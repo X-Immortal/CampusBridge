@@ -1,7 +1,7 @@
 /* 公共不变设计基线（排版、尺寸、品牌紫阶梯、状态色与 Element Plus 语义桥接） */
 :root {
   /* 布局与排版 */
-  --layout-max: 1380px;
+  --layout-max: 1320px;
   --header-height: 60px;
 
   --font-sans:
