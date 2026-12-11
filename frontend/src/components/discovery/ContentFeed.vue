@@ -7,8 +7,8 @@ import type { Query, Schema } from '@/api/types'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import PostCard from '@/components/community/PostCard.vue'
-import TaskCard, { type TaskCardItem } from '@/components/task/TaskCard.vue'
+import PostRow, { type PostRowData } from '@/components/community/PostRow.vue'
+import TaskRow, { type TaskRowItem } from '@/components/task/TaskRow.vue'
 
 const props = withDefaults(defineProps<{
   sortBy?: Query<'listContent'>['sortBy']
@@ -28,7 +28,7 @@ const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
 
 watch([keyword, tag, () => props.sortBy], () => { void feed.restore() }, { immediate: true })
 
-function postSummary(item: Schema<'ContentItemView'>) {
+function postRow(item: Schema<'ContentItemView'>): PostRowData {
   return {
     id: item.sourceId,
     authorId: item.authorId,
@@ -40,16 +40,16 @@ function postSummary(item: Schema<'ContentItemView'>) {
   }
 }
 
-function taskSummary(item: Schema<'ContentItemView'>): TaskCardItem {
+function taskRow(item: Schema<'ContentItemView'>): TaskRowItem {
   return {
     id: item.sourceId,
-    requesterId: item.authorId,
     title: item.title,
     description: item.summary,
     category: item.category,
     rewardType: item.rewardType,
     rewardAmount: item.rewardAmount,
     rewardDescription: item.rewardDescription,
+    requesterId: item.authorId,
     requesterName: item.authorName,
     createdAt: item.createdAt
   }
@@ -76,20 +76,19 @@ function taskSummary(item: Schema<'ContentItemView'>): TaskCardItem {
     :loading="feed.loading.value"
     :error="feed.error.value"
     :empty="feed.empty.value"
-    empty-text="没有找到相关动态"
+    empty-text="没有找到相关动态，换个话题或关键词看看"
     @retry="feed.reload"
   >
-    <div class="feed-stream">
-      <template v-for="item in feed.items.value" :key="`${item.itemType}-${item.sourceId}`">
-        <PostCard
+    <div class="content-stream">
+      <div v-for="item in feed.items.value" :key="`${item.itemType}-${item.sourceId}`" class="content-stream__item">
+        <PostRow
           v-if="item.itemType === 'POST'"
-          :post="postSummary(item)"
+          :post="postRow(item)"
           :active-tag="tag"
-          :show-status="false"
           @topic="emit('topic', $event)"
         />
-        <TaskCard v-else-if="item.itemType === 'TASK'" :task="taskSummary(item)" />
-      </template>
+        <TaskRow v-else-if="item.itemType === 'TASK'" :task="taskRow(item)" />
+      </div>
     </div>
 
     <InfiniteFeedFooter
@@ -106,7 +105,19 @@ function taskSummary(item: Schema<'ContentItemView'>): TaskCardItem {
 </template>
 
 <style scoped>
+.active-filter-strip {
+  padding-bottom: 4px;
+}
+
 .feed-strip-count {
   margin-left: auto;
+}
+
+.content-stream {
+  display: grid;
+}
+
+.content-stream__item + .content-stream__item {
+  box-shadow: inset 0 1px 0 var(--list-divider);
 }
 </style>

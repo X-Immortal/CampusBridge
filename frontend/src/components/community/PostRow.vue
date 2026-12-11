@@ -7,7 +7,7 @@ import { postStatuses } from '@/constants/community'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
-type PostRowData = Pick<Schema<'PostView'>, 'id' | 'authorId' | 'title' | 'authorName' | 'authorAvatarUrl' |
+export type PostRowData = Pick<Schema<'PostView'>, 'id' | 'authorId' | 'title' | 'authorName' | 'authorAvatarUrl' |
   'createdAt' | 'content' | 'tags' | 'status' | 'replyCount' | 'likeCount' | 'pinnedReplyId' |
   'coverUrl' | 'imageCount'>
 

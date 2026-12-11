@@ -7,8 +7,26 @@ import { matchingModes, taskCategories } from '@/constants/task'
 import TaskReward from '@/components/task/TaskReward.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
+/** 任务大厅返回完整字段；发现页等混合流只带得出其中的一部分，缺省时对应信息不渲染。 */
+export interface TaskRowItem {
+  id?: number
+  title?: string
+  description?: string
+  category?: string
+  matchingMode?: Schema<'TaskListItemView'>['matchingMode']
+  campus?: string
+  location?: string
+  deadline?: string
+  rewardType?: Schema<'TaskListItemView'>['rewardType']
+  rewardAmount?: number | null
+  rewardDescription?: string | null
+  requesterId?: number
+  requesterName?: string
+  createdAt?: string
+}
+
 const props = withDefaults(defineProps<{
-  task: Schema<'TaskListItemView'>
+  task: TaskRowItem
   /** 已按截止时间分组时用具体时刻，未分组时用“剩多久”。 */
   relative?: boolean
 }>(), { relative: false })
