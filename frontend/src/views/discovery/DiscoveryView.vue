@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PenLine } from '@lucide/vue'
 import type { Query } from '@/api/types'
 import { useQueryChoice } from '@/composables/useQueryChoice'
 import { usePostTopics } from '@/composables/postTopics'
-import { useSessionStore } from '@/stores/session'
 import ContentFeed from '@/components/discovery/ContentFeed.vue'
 import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vue'
 
-const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
 const sortBy = useQueryChoice<NonNullable<Query<'listContent'>['sortBy']>>('sort', ['CREATED_AT', 'DEADLINE'], 'CREATED_AT')
@@ -25,12 +22,6 @@ const sorts: { value: NonNullable<Query<'listContent'>['sortBy']>; label: string
 function toggleTopic(next?: string) {
   void router.push({ name: 'home', query: { ...route.query, tag: next === tag.value ? undefined : next } })
 }
-
-function compose() {
-  const target = { name: 'posts' as const, query: { new: '1' } }
-  if (session.identity) void router.push(target)
-  else void router.push({ name: 'login', query: { redirect: router.resolve(target).fullPath } })
-}
 </script>
 
 <template>
@@ -40,14 +31,14 @@ function compose() {
     <div class="focus-shell discovery-shell">
       <div class="focus-main">
         <div class="feed-bar">
-          <div class="feed-bar__sorts" role="group" aria-label="动态排序">
+          <div class="feed-bar__sorts" role="tablist" aria-label="动态排序">
             <button
               v-for="item in sorts"
               :key="item.value"
               type="button"
-              class="filter-chip"
-              :class="{ 'is-active': sortBy === item.value }"
-              :aria-pressed="sortBy === item.value"
+              role="tab"
+              class="feed-tab"
+              :aria-selected="sortBy === item.value"
               @click="sortBy = item.value"
             >
               {{ item.label }}
@@ -67,11 +58,6 @@ function compose() {
               #{{ item }}
             </button>
           </div>
-
-          <button type="button" class="quiet-control feed-bar__compose" @click="compose">
-            <PenLine :size="14" aria-hidden="true" />
-            发动态
-          </button>
         </div>
 
         <ContentFeed :sort-by="sortBy" @topic="toggleTopic" />
@@ -92,24 +78,57 @@ function compose() {
 
 .feed-bar {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 6px 18px;
   padding: 2px 0 10px;
 }
 
 .feed-bar__sorts {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: baseline;
+  gap: 16px;
   flex-shrink: 0;
+}
+
+.feed-tab {
+  position: relative;
+  padding: 0 0 6px;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  transition: color var(--transition-fast);
+}
+
+.feed-tab:hover {
+  color: var(--color-text);
+}
+
+.feed-tab[aria-selected='true'] {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.feed-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-brand);
 }
 
 .feed-bar__topics {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 10px;
   min-width: 0;
+  padding-left: 18px;
+  border-left: 1px solid var(--color-border-soft);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -141,15 +160,6 @@ function compose() {
   color: var(--color-brand);
 }
 
-.feed-bar__compose {
-  margin-left: auto;
-  height: 32px;
-  padding-inline: 11px;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
 @media (max-width: 1180px) {
   .discovery-shell {
     grid-template-columns: minmax(0, 760px);
@@ -162,12 +172,9 @@ function compose() {
   }
 
   .feed-bar__topics {
-    order: 3;
     width: 100%;
-  }
-
-  .feed-bar__compose {
-    height: 30px;
+    padding-left: 0;
+    border-left: 0;
   }
 }
 </style>
