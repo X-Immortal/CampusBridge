@@ -5,11 +5,13 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Bell,
   ChevronDown,
+  ClipboardList,
   Coins,
   Flag,
   LogOut,
   Menu,
   MessageSquare,
+  PenLine,
   Plus,
   Settings,
   ShieldCheck,
@@ -92,6 +94,11 @@ async function logout() {
   }
 }
 
+function handlePublish(command: string) {
+  if (command === 'task' && router.hasRoute('task-publish')) void router.push({ name: 'task-publish' })
+  if (command === 'post' && router.hasRoute('posts')) void router.push({ name: 'posts', query: { new: '1' } })
+}
+
 function handleAccountCommand(command: string) {
   if (command === 'logout') {
     void logout()
@@ -142,9 +149,29 @@ function handleAccountCommand(command: string) {
 
         <nav class="site-header__right" aria-label="个人导航">
           <StyleSwitcher class="header-style-switcher" />
-          <router-link v-if="router.hasRoute('task-publish')" :to="{ name: 'task-publish' }" class="publish-cta quiet-control">
-            <Plus :size="15" aria-hidden="true" /> 发布任务
-          </router-link>
+          <el-dropdown
+            v-if="router.hasRoute('task-publish') || router.hasRoute('posts')"
+            trigger="click"
+            placement="bottom-end"
+            @command="handlePublish"
+          >
+            <button type="button" class="publish-cta quiet-control">
+              <Plus :size="15" aria-hidden="true" /> 发布
+              <ChevronDown :size="13" class="publish-cta__caret" aria-hidden="true" />
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-if="router.hasRoute('task-publish')" command="task">
+                  <ClipboardList :size="14" class="menu-icon" aria-hidden="true" />
+                  发布互助任务
+                </el-dropdown-item>
+                <el-dropdown-item v-if="router.hasRoute('posts')" command="post">
+                  <PenLine :size="14" class="menu-icon" aria-hidden="true" />
+                  发布动态
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <template v-if="session.identity">
             <router-link
               v-if="router.hasRoute('conversations')"
@@ -257,9 +284,16 @@ function handleAccountCommand(command: string) {
             <router-link
               v-if="router.hasRoute('task-publish')"
               :to="{ name: 'task-publish' }"
-              class="mobile-nav-link mobile-nav-link--primary"
+              class="mobile-nav-link"
             >
               发布互助任务
+            </router-link>
+            <router-link
+              v-if="router.hasRoute('posts')"
+              :to="{ name: 'posts', query: { new: '1' } }"
+              class="mobile-nav-link"
+            >
+              发布动态
             </router-link>
           </div>
           <div class="mobile-style-row">
