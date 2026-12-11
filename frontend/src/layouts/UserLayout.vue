@@ -4,18 +4,15 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Bell,
-  Bookmark,
   ChevronDown,
   ClipboardList,
   Coins,
-  FileText,
-  Flag,
+  LayoutGrid,
   LogOut,
   Menu,
   MessageSquare,
   PenLine,
   Plus,
-  Settings,
   ShieldCheck,
   UserRound,
   X
@@ -72,7 +69,8 @@ watch(() => session.identity?.id, id => {
 }, { immediate: true })
 
 const primaryLinks = [
-  { name: 'home', label: '发现' }
+  { name: 'home', label: '发现' },
+  { name: 'my-fulfillments', label: '我的' }
 ] as const
 
 const displayName = computed(() => {
@@ -80,16 +78,19 @@ const displayName = computed(() => {
   return inbox.profile?.nickname?.trim() || (session.isAdmin ? '管理员' : '我的账户')
 })
 
-const workspaceActive = computed(() => {
-  const name = String(route.name ?? '')
-  return ['my-tasks', 'task-drafts', 'task-applications', 'my-fulfillments', 'fulfillment-detail', 'dispute-detail'].includes(name)
-})
+/** 「我的」覆盖个人记录、通知与账户；详情页只要属于本人就能从这里回到相应列表。 */
+const mineRoutes = [
+  'my-tasks', 'task-drafts', 'task-applications', 'my-fulfillments', 'fulfillment-detail', 'dispute-detail',
+  'my-posts', 'marked-posts', 'replied-posts', 'reports', 'report-decision',
+  'notifications', 'points', 'account', 'user-profile'
+]
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
   if (name === 'home') {
-    return ['home', 'post-detail', 'post-publish', 'post-edit', 'my-posts', 'marked-posts', 'replied-posts'].includes(current)
+    return ['home', 'post-detail', 'post-publish', 'post-edit'].includes(current)
   }
+  if (name === 'my-fulfillments') return mineRoutes.includes(current)
   return current === name
 }
 
@@ -140,14 +141,6 @@ function handleAccountCommand(command: string) {
                 {{ item.label }}
               </router-link>
             </template>
-            <router-link
-              v-if="router.hasRoute('my-tasks')"
-              :to="{ name: 'my-fulfillments' }"
-              class="main-nav__link"
-              :class="{ 'is-active': workspaceActive }"
-            >
-              我的任务
-            </router-link>
           </nav>
         </div>
 
@@ -235,21 +228,9 @@ function handleAccountCommand(command: string) {
                     <UserRound :size="14" class="menu-icon" aria-hidden="true" />
                     个人主页
                   </el-dropdown-item>
-                  <el-dropdown-item v-if="router.hasRoute('my-posts')" command="my-posts" divided>
-                    <FileText :size="14" class="menu-icon" aria-hidden="true" />
-                    我的帖子
-                  </el-dropdown-item>
-                  <el-dropdown-item v-if="router.hasRoute('marked-posts')" command="marked-posts">
-                    <Bookmark :size="14" class="menu-icon" aria-hidden="true" />
-                    我收藏的
-                  </el-dropdown-item>
-                  <el-dropdown-item v-if="router.hasRoute('reports')" command="reports">
-                    <Flag :size="14" class="menu-icon" aria-hidden="true" />
-                    我的举报
-                  </el-dropdown-item>
-                  <el-dropdown-item v-if="router.hasRoute('account')" command="account" divided>
-                    <Settings :size="14" class="menu-icon" aria-hidden="true" />
-                    账户设置
+                  <el-dropdown-item v-if="router.hasRoute('my-fulfillments')" command="my-fulfillments" divided>
+                    <LayoutGrid :size="14" class="menu-icon" aria-hidden="true" />
+                    我的全部记录
                   </el-dropdown-item>
                   <el-dropdown-item v-if="session.isAdmin && router.hasRoute('admin-dashboard')" command="admin-dashboard" divided>
                     <ShieldCheck :size="14" class="menu-icon" aria-hidden="true" />
@@ -294,14 +275,6 @@ function handleAccountCommand(command: string) {
                 {{ item.label }}
               </router-link>
             </template>
-            <router-link
-              v-if="router.hasRoute('my-tasks')"
-              :to="{ name: 'my-fulfillments' }"
-              class="mobile-nav-link"
-              :class="{ 'is-active': workspaceActive }"
-            >
-              我的任务
-            </router-link>
             <router-link
               v-if="router.hasRoute('task-publish')"
               :to="{ name: 'task-publish' }"

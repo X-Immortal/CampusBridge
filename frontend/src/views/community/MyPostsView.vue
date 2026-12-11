@@ -11,7 +11,7 @@ import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PostRow from '@/components/community/PostRow.vue'
-import WorkspacePostNav from '@/components/community/WorkspacePostNav.vue'
+import MyShell from '@/components/account/MyShell.vue'
 
 type PostFeedRow = Pick<Schema<'MyReplyPostView'>, 'post' | 'replies' | 'replyTotal'>
 type MyPostStatus = Query<'listMyPosts'>['status']
@@ -21,6 +21,13 @@ const props = defineProps<{ initialTab: Board }>()
 const route = useRoute()
 const router = useRouter()
 
+const heads: Record<Board, { title: string; empty: string }> = {
+  mine: { title: '我发布的', empty: '当前筛选下没有发帖记录' },
+  replied: { title: '我回复的', empty: '还没有回复过帖子' },
+  marked: { title: '我收藏的', empty: '还没有收藏的帖子' }
+}
+
+const head = computed(() => heads[props.initialTab])
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 const myStatus = useQueryChoice<NonNullable<MyPostStatus>>('status', ['PUBLISHED', 'PENDING_REVIEW', 'REJECTED', 'CLOSED', 'HIDDEN'])
@@ -62,33 +69,15 @@ function topic(next?: string) {
   void router.push({ name: currentRouteName.value, query: { ...route.query, tag: next } })
 }
 
-const emptyText = computed(() => {
-  if (props.initialTab === 'marked') return '还没有收藏帖子，看到有用的内容点一下收藏就会出现在这里'
-  if (props.initialTab === 'replied') return '还没有回复过帖子'
-  return '当前筛选下没有发帖记录'
-})
-
 watch([keyword, tag, myStatus, () => props.initialTab], () => { void feed.restore() }, { immediate: true })
 </script>
 
 <template>
-  <WorkspacePostNav>
-    <header class="ws-head">
-      <h1 class="sr-only">我的帖子</h1>
-      <div v-if="initialTab === 'mine'" class="ws-chips" role="group" aria-label="按状态筛选">
-        <button
-          v-for="item in myStatusFilters"
-          :key="item.label"
-          type="button"
-          class="filter-chip"
-          :class="{ 'is-active': myStatus === item.value }"
-          @click="myStatus = item.value"
-        >
-          {{ item.label }}
-        </button>
-      </div>
+  <MyShell>
+    <header class="mine-head">
+      <h1 class="mine-head__title">{{ head.title }}</h1>
 
-      <div v-if="keyword || tag" class="ws-chips">
+      <div v-if="keyword || tag" class="mine-chips">
         <router-link
           v-if="keyword"
           class="filter-token"
@@ -100,19 +89,31 @@ watch([keyword, tag, myStatus, () => props.initialTab], () => { void feed.restor
         <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="topic()">
           #{{ tag }} <X :size="13" aria-hidden="true" />
         </button>
-        <span v-if="feed.total.value !== undefined" class="muted tabular">共 {{ feed.total.value }} 条</span>
       </div>
     </header>
+
+    <div v-if="initialTab === 'mine'" class="mine-chips" role="group" aria-label="按状态筛选">
+      <button
+        v-for="item in myStatusFilters"
+        :key="item.label"
+        type="button"
+        class="filter-chip"
+        :class="{ 'is-active': myStatus === item.value }"
+        @click="myStatus = item.value"
+      >
+        {{ item.label }}
+      </button>
+    </div>
 
     <LoadState
       :loading="feed.loading.value"
       :error="feed.error.value"
       :empty="feed.empty.value"
-      :empty-text="emptyText"
+      :empty-text="head.empty"
       @retry="feed.reload"
     >
-      <div class="post-stream">
-        <div v-for="item in feed.items.value" :key="item.post?.id" class="post-item">
+      <div class="post-stream paper-list">
+        <div v-for="item in feed.items.value" :key="item.post?.id" class="paper-list__row">
           <PostRow
             v-if="item.post"
             :post="item.post"
@@ -138,34 +139,19 @@ watch([keyword, tag, myStatus, () => props.initialTab], () => { void feed.restor
         @load-more="feed.loadMore"
       />
     </LoadState>
-  </WorkspacePostNav>
+  </MyShell>
 </template>
 
 <style scoped>
-.ws-head {
-  display: grid;
-  gap: 10px;
-}
-
-.ws-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
 .post-stream {
   display: grid;
-}
-
-.post-item + .post-item {
-  box-shadow: inset 0 1px 0 var(--list-divider);
 }
 
 .reply-excerpt {
   display: grid;
   gap: 4px;
-  padding: 0 12px 12px;
+  padding-top: 2px;
   font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
 }
 </style>

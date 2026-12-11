@@ -268,16 +268,16 @@ watch([() => props.userId, () => session.identity?.id], () => {
 .profile-grid-shell {
   display: grid;
   align-items: start;
-  gap: 24px 28px;
-  grid-template-columns: 200px minmax(0, 760px) 260px;
+  column-gap: 24px;
+  row-gap: 24px;
+  grid-template-columns: 200px minmax(0, 760px) minmax(0, 260px);
   grid-template-areas: "nav hero side" "nav content side";
 }
 
 .profile-nav-rail { grid-area: nav; }
 .profile-hero { grid-area: hero; border: 0; }
 .profile-content { grid-area: content; }
-.profile-side-rail { grid-area: side; padding: 6px; background: var(--color-surface-subtle); border-radius: var(--radius-control); }
-.profile-side-rail .side-card { border: 0; background: transparent; }
+.profile-side-rail { grid-area: side; }
 
 .profile-nav-item {
   justify-content: space-between;

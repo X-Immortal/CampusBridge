@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { Clock3, FileEdit, Trash2 } from '@lucide/vue'
+import { FileEdit, Trash2 } from '@lucide/vue'
 import { deleteTaskDraft, listTaskDrafts } from '@/api/task'
 import type { Schema } from '@/api/types'
-import { formatDateTime } from '@/composables/presentation'
+import { formatRelativeTime } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { taskCategories } from '@/constants/task'
 import LoadState from '@/components/shared/LoadState.vue'
-import WorkspaceTaskNav from '@/components/task/WorkspaceTaskNav.vue'
+import MyShell from '@/components/account/MyShell.vue'
 
 const session = useSessionStore()
 const { data, loading, error, load } = useRequest<Schema<'TaskDraftView'>[]>()
@@ -36,8 +36,10 @@ watch(() => session.identity?.verified, reload, { immediate: true })
 </script>
 
 <template>
-  <WorkspaceTaskNav>
-    <h1 class="sr-only">草稿箱</h1>
+  <MyShell>
+    <header class="mine-head">
+      <h1 class="mine-head__title">草稿箱</h1>
+    </header>
 
     <section v-if="!session.identity?.verified" class="paper-surface verify-prompt">
       <span>完成校园实名认证后可保存和发布任务草稿。</span>
@@ -46,34 +48,34 @@ watch(() => session.identity?.verified, reload, { immediate: true })
       </router-link>
     </section>
 
-    <LoadState v-else :loading="loading" :error="error" :empty="!data?.length" empty-text="当前没有保存的任务草稿" @retry="reload">
-      <div class="draft-grid">
-        <article v-for="draft in data" :key="draft.id" class="paper-surface draft-card">
-          <div class="draft-card__top">
-            <span v-if="draft.category" class="cb-badge cb-badge--neutral">{{ taskCategories[draft.category] }}</span>
-            <span v-else class="cb-badge cb-badge--neutral">未选品类</span>
-            <span class="draft-card__time tabular">
-              <Clock3 :size="12" aria-hidden="true" />
-              {{ formatDateTime(draft.updatedAt) }}
-            </span>
+    <LoadState v-else :loading="loading" :error="error" :empty="!data?.length" empty-text="还没有草稿，写不完的需求可以先存起来" @retry="reload">
+      <div class="paper-list">
+        <article v-for="draft in data" :key="draft.id" class="paper-list__row mine-row">
+          <div class="mine-row__main">
+            <h2 class="mine-row__title">
+              <router-link class="card-link" :to="{ name: 'task-draft-edit', params: { draftId: draft.id } }">
+                {{ draft.title || '未命名草稿' }}
+              </router-link>
+            </h2>
+            <p class="mine-row__meta">
+              <span>{{ draft.category ? taskCategories[draft.category] : '未选品类' }}</span>
+              <span v-if="draft.campus">{{ draft.campus }}</span>
+              <span v-if="draft.updatedAt">更新于 {{ formatRelativeTime(draft.updatedAt) }}</span>
+            </p>
           </div>
 
-          <h2 class="draft-card__title"><router-link class="link-title" :to="{ name: 'task-draft-edit', params: { draftId: draft.id } }">{{ draft.title || '未命名草稿' }}</router-link></h2>
-
-          <footer class="draft-card__foot">
-            <router-link :to="{ name: 'task-draft-edit', params: { draftId: draft.id } }" class="quiet-control draft-edit-btn">
-              <FileEdit :size="13" aria-hidden="true" />
-              继续编辑
+          <div class="mine-row__actions">
+            <router-link :to="{ name: 'task-draft-edit', params: { draftId: draft.id } }" class="action-link card-control">
+              <FileEdit :size="13" aria-hidden="true" />继续编辑
             </router-link>
             <el-button size="small" link type="danger" :disabled="busy" @click="remove(draft)">
-              <Trash2 :size="13" style="margin-right: 3px" aria-hidden="true" />
-              删除
+              <Trash2 :size="13" style="margin-right: 3px" aria-hidden="true" />删除
             </el-button>
-          </footer>
+          </div>
         </article>
       </div>
     </LoadState>
-  </WorkspaceTaskNav>
+  </MyShell>
 </template>
 
 <style scoped>
@@ -86,64 +88,5 @@ watch(() => session.identity?.verified, reload, { immediate: true })
   padding: 18px 20px;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
-}
-
-.draft-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.draft-card {
-  border: 0;
-  background: var(--color-surface-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px 18px 14px;
-}
-
-.draft-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.draft-card__time {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.draft-card__title {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: 700;
-  color: var(--color-text);
-  overflow-wrap: anywhere;
-}
-
-.draft-card__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 4px;
-}
-
-.draft-edit-btn {
-  min-height: 30px;
-  padding: 4px 12px;
-  font-size: var(--font-size-xs);
-}
-
-@media (max-width: 720px) {
-  .draft-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

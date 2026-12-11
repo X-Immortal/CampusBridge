@@ -46,15 +46,6 @@
   min-width: 0;
 }
 
-/* 三栏聚焦流（发现页 & 校园社区） */
-.browse-layout--three {
-  display: grid;
-  align-items: start;
-  gap: 16px;
-  grid-template-columns: 176px minmax(0, 1fr) 272px;
-  column-gap: 28px;
-}
-
 /* 浏览型页面统一外壳：左范围 200 + 内容 760 + 右信息 260，内容列左边界不随右栏有无移动 */
 .focus-shell {
   display: grid;
@@ -102,38 +93,14 @@
   }
 }
 
-/* 左筛选 + 右结果 */
-.browse-layout--tasks {
-  display: grid;
-  align-items: start;
-  gap: 16px;
-  grid-template-columns: 216px minmax(0, 1fr);
-}
-
-/* 工作台 / 通知 / 举报 / 积分 左导航 + 右工作区：与浏览页同宽、同列起点 */
+/*
+ * 左导航 + 右内容（我的、通知）。与浏览页同宽、同列起点，
+ * 左栏只占自身内容高度，不撑满屏；栏内导航不带底面色块。
+ */
 .workspace-layout {
   display: grid;
   align-items: start;
-  column-gap: 24px;
-  row-gap: 16px;
-  grid-template-columns: 200px minmax(0, 1fr);
-  max-width: 1268px;
-  margin-inline: auto;
-}
-
-/* 主页 / 积分 左概览名片栏 + 右内容流 */
-.profile-layout {
-  display: grid;
-  align-items: start;
-  gap: 16px;
-  grid-template-columns: 312px minmax(0, 1fr);
-}
-
-/* 设置/账户左导航 + 右工作面 */
-.settings-layout {
-  display: grid;
-  align-items: start;
-  column-gap: 24px;
+  column-gap: 32px;
   row-gap: 16px;
   grid-template-columns: 200px minmax(0, 1fr);
   max-width: 1268px;
@@ -190,33 +157,6 @@
   min-width: 0;
 }
 
-/* 经典左右双栏详情 */
-.detail-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 16px;
-  align-items: start;
-  /* 与浏览页同宽，换页时左边界不动 */
-  max-width: 1268px;
-  margin-inline: auto;
-}
-
-.detail-main {
-  min-width: 0;
-}
-
-.detail-rail {
-  position: sticky;
-  top: calc(var(--header-offset, 60px) + 16px);
-  max-height: calc(100vh - var(--header-offset, 60px) - 32px);
-  max-height: calc(100dvh - var(--header-offset, 60px) - 32px);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border) transparent;
-  display: grid;
-  gap: 12px;
-}
-
 /* 独立内容卡片流 */
 .feed-stream {
   display: grid;
@@ -238,29 +178,17 @@
   box-shadow: none;
 }
 
-/* 左侧轻承托导航栏（纯白无投影，挡住网格线不抢主视觉） */
+/*
+ * 左导航栏：不加底面色块，只让选项自己承担选中态。
+ * 高度跟随内容，短就短——下面留白是画布，不撑满屏，也不垫一块灰底。
+ */
 .side-panel-rail {
   display: grid;
   gap: 14px;
-  padding: 12px 10px;
-  border-radius: var(--radius-card);
+  padding: 0;
   border: 0;
   align-content: start;
-  background: var(--color-surface-subtle);
-}
-
-@media (min-width: 861px) {
-  .workspace-layout > .browse-rail > .side-panel-rail,
-  .settings-layout > .browse-rail > .side-panel-rail,
-  .browse-layout--three > .browse-rail:first-child > .side-panel-rail {
-    min-height: calc(100dvh - var(--header-offset, 60px) - 48px);
-  }
-}
-
-.browse-layout--three > .browse-rail--trailing {
-  padding: 16px;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-card);
+  background: transparent;
 }
 
 .browse-rail--trailing > .paper-surface {
@@ -312,6 +240,161 @@
 
 .paper-list__empty {
   padding: 28px 20px;
+}
+
+/* 「我的」各页共用头部：标题 + 右侧操作，下面是选项卡或筛选 chips */
+.mine-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.mine-head__title {
+  margin: 0 0 4px;
+  font-size: 1.42rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.mine-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.mine-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  transition: color var(--transition-fast);
+}
+
+.mine-tab:hover,
+.mine-tab.is-active {
+  color: var(--color-text);
+}
+
+.mine-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-brand);
+}
+
+.mine-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/*
+ * 「我的」记录行：左边是这件事本身（标题、一句话、元信息），右边是它的结果
+ * （状态、时间、金额或下一步动作）。个人记录统一用这一种行，不再另做小卡片网格。
+ */
+.mine-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.mine-row__main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mine-row__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.mine-row__title a {
+  transition: color var(--transition-fast);
+}
+
+.mine-row:hover .mine-row__title a {
+  color: var(--color-brand);
+}
+
+.mine-row__desc {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mine-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.mine-row__meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mine-row__side {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mine-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 700px) {
+  .mine-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mine-row__side {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .mine-row__actions {
+    justify-content: flex-start;
+  }
 }
 
 /* 区块标题与页头 */
@@ -880,32 +963,8 @@
 }
 
 /* 响应式断点 */
-@media (max-width: 1080px) {
-  .browse-layout--three {
-    grid-template-columns: 176px minmax(0, 1fr);
-  }
-  .browse-layout--three .browse-rail--trailing {
-    grid-column: 1 / -1;
-    position: static;
-  }
-}
-
-@media (max-width: 900px) {
-  .detail-split {
-    grid-template-columns: 1fr;
-  }
-  .detail-rail {
-    position: static;
-    order: -1;
-  }
-}
-
 @media (max-width: 860px) {
-  .browse-layout--three,
-  .browse-layout--tasks,
-  .workspace-layout,
-  .profile-layout,
-  .settings-layout {
+  .workspace-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
@@ -928,8 +987,6 @@
 .admin-decision-bar { padding: 18px 0; display: flex; justify-content: flex-end; }
 .decision-outcome, .dialog-consequence { padding: 12px 16px; margin: 0 0 18px; background: var(--color-surface-subtle); color: var(--color-text); line-height: 1.6; border-radius: var(--radius-control); }
 .detail-reading, .detail-follow > .paper-surface { border: 0; }
-.detail-columns > .browse-rail { background: var(--color-surface-subtle); border-radius: var(--radius-card); }
 .detail-columns > .browse-rail > .paper-surface { border: 0; background: transparent; }
-@media (min-width: 861px) { .detail-columns > .browse-rail { min-height: calc(100dvh - var(--header-offset, 60px) - 96px); align-content: start; } }
 
 .settings-card.paper-surface { border: 0; }

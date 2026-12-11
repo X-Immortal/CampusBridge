@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { ChevronDown, ChevronUp, ExternalLink, Flag } from '@lucide/vue'
+import { ChevronDown, ChevronUp, ExternalLink } from '@lucide/vue'
 import { getReportDecision, listMyReports } from '@/api/report'
 import type { Query, Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
+import MyShell from '@/components/account/MyShell.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import { useRequest } from '@/composables/useRequest'
 import { moderationActions, reportSeverities, reportStatuses, reportTargets } from '@/constants/governance'
@@ -78,37 +79,31 @@ function toggleExpand(row: MyReport) {
 </script>
 
 <template>
-  <section class="workspace-layout">
-    <h1 class="sr-only">我的举报</h1>
-    <aside class="browse-rail reports-rail" aria-label="举报状态筛选">
-      <div class="side-panel-rail side-nav">
-        <nav class="side-nav__section" role="tablist" aria-label="举报状态">
-          <button
-            type="button"
-            role="tab"
-            class="side-nav__item"
-            :aria-selected="!status"
-            :aria-pressed="!status"
-            @click="selectStatus(undefined)"
-          >
-            <Flag :size="15" aria-hidden="true" />
-            <span>全部举报</span>
-          </button>
-          <button
-            v-for="(label, value) in reportStatuses"
-            :key="value"
-            type="button"
-            role="tab"
-            class="side-nav__item"
-            :aria-selected="status === value"
-            :aria-pressed="status === value"
-            @click="selectStatus(value as Query<'mine'>['status'])"
-          >
-            <span>{{ label }}</span>
-          </button>
-        </nav>
-      </div>
-    </aside>
+  <MyShell>
+    <h1 class="mine-head__title">我的举报</h1>
+
+    <div class="mine-chips" role="group" aria-label="按举报状态筛选">
+      <button
+        type="button"
+        class="filter-chip"
+        :class="{ 'is-active': !status }"
+        :aria-pressed="!status"
+        @click="selectStatus(undefined)"
+      >
+        全部举报
+      </button>
+      <button
+        v-for="(label, value) in reportStatuses"
+        :key="value"
+        type="button"
+        class="filter-chip"
+        :class="{ 'is-active': status === value }"
+        :aria-pressed="status === value"
+        @click="selectStatus(value as Query<'mine'>['status'])"
+      >
+        {{ label }}
+      </button>
+    </div>
 
     <div class="stack reports-main">
       <section v-if="routeReportId > 0 && !routeReportInList" class="paper-surface route-decision-card">
@@ -229,7 +224,7 @@ function toggleExpand(row: MyReport) {
 
       <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
     </div>
-  </section>
+  </MyShell>
 </template>
 
 <style scoped>

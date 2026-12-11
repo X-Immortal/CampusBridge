@@ -7,10 +7,11 @@ import { pointTransactionTypes } from '@/constants/account'
 import { formatDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import LoadState from '@/components/shared/LoadState.vue'
+import MyShell from '@/components/account/MyShell.vue'
 
 const cursors = ref<(number | undefined)[]>([undefined])
 const before = computed(() => cursors.value.at(-1))
-const { data: account, loading: accountLoading, error: accountError, load: loadAccount } = useRequest<Result<'account'>>()
+const { data: account, load: loadAccount } = useRequest<Result<'account'>>()
 const { data: transactions, loading, error, load } = useRequest<Result<'transactions'>>()
 const { busy, run } = useAction()
 const reloadAccount = () => loadAccount(getPointAccount)
@@ -43,10 +44,36 @@ function formatDelta(delta?: number | null) {
 </script>
 
 <template>
-  <section class="detail-split">
-    <h1 class="sr-only">积分账户</h1>
+  <MyShell>
+    <header class="mine-head">
+      <h1 class="mine-head__title">积分账户</h1>
+    </header>
 
-    <section class="paper-list detail-main">
+    <section class="wallet-bar paper-surface tabular">
+      <div class="wallet-bar__balance">
+        <span class="wallet-bar__label"><Coins :size="15" aria-hidden="true" />可用积分</span>
+        <strong>{{ account?.balance ?? 0 }}</strong>
+      </div>
+      <div class="wallet-bar__frozen">
+        <span class="wallet-bar__label"><Lock :size="13" aria-hidden="true" />任务暂扣</span>
+        <strong>{{ account?.frozenBalance ?? 0 }}</strong>
+        <span class="muted">完成后结算给接单者，取消则退回</span>
+      </div>
+      <el-button
+        class="wallet-bar__action"
+        :type="checkedInToday ? 'success' : 'primary'"
+        :plain="checkedInToday"
+        :disabled="checkedInToday"
+        :loading="busy"
+        @click="dailyCheckIn"
+      >
+        <CheckCircle2 v-if="checkedInToday" :size="15" style="margin-right: 5px" aria-hidden="true" />
+        <CalendarCheck v-else :size="15" style="margin-right: 5px" aria-hidden="true" />
+        {{ checkedInToday ? '今日已签到' : '每日签到 +5' }}
+      </el-button>
+    </section>
+
+    <section class="paper-list">
       <header class="paper-list__head">
         <h2 class="ledger-heading">积分明细</h2>
         <span class="muted tabular">第 {{ cursors.length }} 页</span>
@@ -101,92 +128,26 @@ function formatDelta(delta?: number | null) {
       </footer>
     </section>
 
-    <aside class="detail-rail" aria-label="余额与签到">
-      <LoadState :loading="accountLoading && !account" :error="accountError" @retry="reloadAccount">
-        <section class="paper-surface wallet-card tabular">
-          <div class="wallet-card__top">
-            <span class="wallet-card__label">
-              <Coins :size="15" aria-hidden="true" />
-              可用积分
-            </span>
-            <span class="wallet-card__unit">1 积分 = ¥1</span>
-          </div>
-
-          <strong class="wallet-card__balance">{{ account?.balance ?? 0 }}</strong>
-
-          <div class="wallet-card__frozen">
-            <span class="wallet-card__frozen-label">
-              <Lock :size="13" aria-hidden="true" />
-              任务暂扣
-            </span>
-            <strong>{{ account?.frozenBalance ?? 0 }}</strong>
-          </div>
-
-          <div class="wallet-card__action">
-            <el-button
-              :type="checkedInToday ? 'success' : 'primary'"
-              :plain="checkedInToday"
-              :disabled="checkedInToday"
-              :loading="busy"
-              style="width: 100%"
-              @click="dailyCheckIn"
-            >
-              <CheckCircle2 v-if="checkedInToday" :size="15" style="margin-right: 5px" aria-hidden="true" />
-              <CalendarCheck v-else :size="15" style="margin-right: 5px" aria-hidden="true" />
-              {{ checkedInToday ? '今日已签到' : '每日签到 +5' }}
-            </el-button>
-          </div>
-        </section>
-      </LoadState>
-    </aside>
-  </section>
+  </MyShell>
 </template>
 
 <style scoped>
-.wallet-card {
+.wallet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+  padding: 18px 20px;
+}
+
+.wallet-bar__balance,
+
+.wallet-bar__frozen {
   display: grid;
-  gap: 14px;
-  padding: 20px;
+  gap: 2px;
 }
 
-.wallet-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.wallet-card__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-gold);
-}
-
-.wallet-card__unit {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.wallet-card__balance {
-  font-size: 2.35rem;
-  line-height: 1.05;
-  color: var(--color-gold);
-}
-
-.wallet-card__frozen {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border-soft);
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-}
-
-.wallet-card__frozen-label {
+.wallet-bar__label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -194,8 +155,23 @@ function formatDelta(delta?: number | null) {
   color: var(--color-text-muted);
 }
 
-.wallet-card__action {
-  padding-top: 2px;
+.wallet-bar__balance strong {
+  font-size: 1.9rem;
+  line-height: 1.1;
+  color: var(--color-gold);
+}
+
+.wallet-bar__frozen strong {
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.wallet-bar__frozen .muted {
+  font-size: var(--font-size-xs);
+}
+
+.wallet-bar__action {
+  margin-left: auto;
 }
 
 .ledger-heading {

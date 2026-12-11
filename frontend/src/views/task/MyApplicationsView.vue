@@ -2,7 +2,7 @@
 import { useSessionStore } from '@/stores/session'
 import { computed, onMounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { ArrowRight, Clock3, MapPin } from '@lucide/vue'
+import { ArrowRight } from '@lucide/vue'
 import { listMyApplications, withdrawApplication } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -12,7 +12,7 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
 import { useQueryChoice } from '@/composables/useQueryChoice'
-import WorkspaceTaskNav from '@/components/task/WorkspaceTaskNav.vue'
+import MyShell from '@/components/account/MyShell.vue'
 
 type AppStatus = NonNullable<Schema<'TaskApplicationView'>['status']>
 
@@ -49,30 +49,31 @@ onMounted(reload)
 </script>
 
 <template>
-  <WorkspaceTaskNav>
-    <header class="ws-head">
-      <h1 class="sr-only">接单申请</h1>
-      <div class="ws-chips" role="group" aria-label="按申请状态筛选">
-        <button
-          type="button"
-          class="filter-chip"
-          :class="{ 'is-active': !filterStatus }"
-          @click="filterStatus = undefined"
-        >
-          全部状态
-        </button>
-        <button
-          v-for="[value, label] in statusEntries"
-          :key="value"
-          type="button"
-          class="filter-chip"
-          :class="{ 'is-active': filterStatus === value }"
-          @click="filterStatus = value"
-        >
-          {{ label }}
-        </button>
-      </div>
+  <MyShell>
+    <header class="mine-head">
+      <h1 class="mine-head__title">接单申请</h1>
     </header>
+
+    <div class="mine-chips" role="group" aria-label="按申请状态筛选">
+      <button
+        type="button"
+        class="filter-chip"
+        :class="{ 'is-active': !filterStatus }"
+        @click="filterStatus = undefined"
+      >
+        全部状态
+      </button>
+      <button
+        v-for="[value, label] in statusEntries"
+        :key="value"
+        type="button"
+        class="filter-chip"
+        :class="{ 'is-active': filterStatus === value }"
+        @click="filterStatus = value"
+      >
+        {{ label }}
+      </button>
+    </div>
 
     <LoadState
       :loading="loading"
@@ -81,38 +82,35 @@ onMounted(reload)
       :empty-text="filterStatus ? '该状态下没有申请记录' : '你还没有提交过接单申请'"
       @retry="reload"
     >
-      <div class="app-grid">
-        <article v-for="{ application, task } in filteredItems" :key="application?.id" class="paper-surface app-card">
-          <div class="app-card__top">
-            <div class="app-card__badges">
-              <DisplayLabel :value="application?.status" :labels="applicationStatuses" />
-            </div>
-            <TaskReward :type="task?.rewardType" :amount="task?.rewardAmount" :description="task?.rewardDescription" />
+      <div class="paper-list">
+        <article v-for="{ application, task } in filteredItems" :key="application?.id" class="paper-list__row mine-row">
+          <div class="mine-row__main">
+            <h2 class="mine-row__title">
+              <router-link v-if="task?.id" class="card-link" :to="{ name: 'task-detail', params: { taskId: task.id } }">
+                {{ task.title }}
+              </router-link>
+              <template v-else>{{ task?.title }}</template>
+            </h2>
+
+            <p v-if="application?.message" class="mine-row__desc">{{ application.message }}</p>
+
+            <p class="mine-row__meta tabular">
+              <span v-if="task?.category">{{ taskCategories[task.category] }}</span>
+              <span v-if="task?.campus">{{ task.campus }}</span>
+              <span v-if="application?.createdAt">申请于 {{ formatDateTime(application.createdAt) }}</span>
+            </p>
           </div>
 
-          <h2 class="app-card__title">
-            <router-link v-if="task?.id" class="card-link" :to="{ name: 'task-detail', params: { taskId: task.id } }">
-              {{ task.title }}
-            </router-link>
-          </h2>
-
-          <p v-if="application?.message" class="app-card__msg">{{ application.message }}</p>
-
-          <div class="app-card__meta tabular">
-            <span v-if="task?.category">{{ taskCategories[task.category] }}</span>
-            <span v-if="task?.campus" class="meta-item"><MapPin :size="12" aria-hidden="true" /> {{ task.campus }}</span>
-            <span class="meta-item"><Clock3 :size="12" aria-hidden="true" /> 申请于 {{ formatDateTime(application?.createdAt) }}</span>
-          </div>
-
-          <footer class="app-card__foot">
-            <span v-if="application?.handledAt" class="muted tabular">处理于 {{ formatDateTime(application.handledAt) }}</span>
-            <div class="actions app-card__actions">
+          <div class="mine-row__side">
+            <DisplayLabel :value="application?.status" :labels="applicationStatuses" />
+            <div class="mine-row__actions">
+              <TaskReward :type="task?.rewardType" :amount="task?.rewardAmount" :description="task?.rewardDescription" />
               <router-link
                 v-if="application?.status === 'ACCEPTED' && task?.currentFulfillmentId && task.providerId === session.identity?.id"
                 class="action-link card-control"
                 :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
               >
-                查看任务进展 <ArrowRight :size="13" aria-hidden="true" />
+                查看进展 <ArrowRight :size="13" aria-hidden="true" />
               </router-link>
               <el-button
                 v-if="application?.status === 'PENDING'"
@@ -126,120 +124,10 @@ onMounted(reload)
                 撤回申请
               </el-button>
             </div>
-          </footer>
+          </div>
         </article>
       </div>
     </LoadState>
-  </WorkspaceTaskNav>
+  </MyShell>
 </template>
 
-<style scoped>
-.ws-head {
-  display: grid;
-  gap: 10px;
-}
-
-.ws-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.app-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.app-card {
-  border: 0;
-  background: var(--color-surface-subtle);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px 18px 14px;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.app-card:hover {
-  border-color: var(--color-brand-border);
-  box-shadow: var(--shadow-card-hover);
-}
-
-.app-card__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.app-card__badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.app-card__title {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--color-text);
-  overflow-wrap: anywhere;
-}
-
-.app-card:hover .app-card__title a {
-  color: var(--color-brand);
-}
-
-.app-card__msg {
-  margin: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.app-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.app-card__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 4px;
-  font-size: var(--font-size-xs);
-}
-
-.app-card__actions {
-  margin-left: auto;
-}
-
-@media (max-width: 720px) {
-  .app-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-</style>

@@ -146,121 +146,114 @@ async function remove(notice: Notification) {
 </script>
 
 <template>
-  <section class="workspace-layout">
-    <h1 class="sr-only">通知中心</h1>
-    <aside class="browse-rail inbox-rail" aria-label="通知分类">
-      <div class="side-panel-rail side-nav">
-        <nav class="side-nav__section" role="tablist" aria-label="消息分类">
-          <button
-            v-for="tab in groupTabs"
-            :key="tab.key"
-            type="button"
-            role="tab"
-            class="side-nav__item"
-            :aria-selected="activeGroup === tab.key"
-            :aria-pressed="activeGroup === tab.key"
-            @click="selectGroup(tab.key)"
-          >
-            <component :is="tab.icon" :size="16" aria-hidden="true" />
-            <span>{{ tab.label }}</span>
-          </button>
-        </nav>
-      </div>
-    </aside>
+  <div class="stack inbox-main">
+    <header class="mine-head">
+      <h1 class="mine-head__title">通知</h1>
 
-    <div class="stack inbox-main">
-      <div v-if="store.status === 'disconnected'" class="status-banner status-banner--warning">
-        <span>消息推送连接已断开</span>
-        <el-button link type="primary" size="small" @click="store.connect()">重新连接</el-button>
-      </div>
+      <form class="notice-search" @submit.prevent="submitSearch">
+        <el-input v-model="keyword" size="small" aria-label="搜索通知" placeholder="搜索通知…" clearable @clear="clearSearch">
+          <template #prefix><Search :size="14" aria-hidden="true" /></template>
+        </el-input>
+      </form>
+    </header>
 
-      <header class="notice-toolbar">
-        <div class="actions">
-          <button
-            type="button"
-            class="filter-chip tabular"
-            :class="{ 'is-active': unreadOnly }"
-            :aria-pressed="unreadOnly"
-            @click="toggleUnreadOnly"
-          >
-            <MailOpen :size="13" aria-hidden="true" />
-            仅看未读
-          </button>
-
-          <button
-            type="button"
-            class="quiet-control notice-readall"
-            :disabled="!inbox.notifications || busy"
-            @click="readAll"
-          >
-            <CheckCheck :size="14" aria-hidden="true" />
-            所有通知标为已读
-          </button>
-        </div>
-
-        <form class="notice-search" @submit.prevent="submitSearch">
-          <el-input v-model="keyword" size="small" aria-label="搜索通知" placeholder="搜索通知…" clearable @clear="clearSearch">
-            <template #prefix><Search :size="14" aria-hidden="true" /></template>
-          </el-input>
-        </form>
-      </header>
-
-      <section class="paper-list">
-        <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="暂无通知" @retry="reload">
-          <article
-            v-for="notice in data?.items"
-            :key="notice.id"
-            class="paper-list__row notice-row"
-            :class="{ 'notice-row--unread': !notice.readAt }"
-          >
-            <div class="notice-row__top">
-              <div class="actions">
-                <span v-if="!notice.readAt" class="unread-dot" aria-label="未读" />
-                <strong class="notice-row__title">{{ notice.title }}</strong>
-              </div>
-              <time
-                v-if="notice.createdAt"
-                :datetime="notice.createdAt"
-                :title="formatDateTime(notice.createdAt)"
-                class="muted tabular"
-              >
-                {{ formatRelativeTime(notice.createdAt) }}
-              </time>
-            </div>
-            <p v-if="notice.content && notice.content !== notice.title" class="preserve-lines notice-row__content">{{ notice.content }}</p>
-            <div class="notice-row__foot">
-              <router-link v-if="destination(notice)" class="action-link" :to="destination(notice)!" @click="void read(notice)">
-                {{ actionLabel(notice.relatedType) }}
-                <ArrowRight :size="13" aria-hidden="true" />
-              </router-link>
-              <span v-else />
-              <div class="actions">
-                <el-button v-if="!notice.readAt" link type="primary" size="small" :loading="busy" @click="read(notice)">
-                  标为已读
-                </el-button>
-                <el-popconfirm
-                  title="删除这条通知？"
-                  confirm-button-text="删除"
-                  cancel-button-text="取消"
-                  confirm-button-type="danger"
-                  @confirm="remove(notice)"
-                >
-                  <template #reference>
-                    <el-button link type="danger" size="small" :disabled="busy">
-                      <Trash2 :size="13" style="margin-right: 2px" aria-hidden="true" />
-                      删除
-                    </el-button>
-                  </template>
-                </el-popconfirm>
-              </div>
-            </div>
-          </article>
-        </LoadState>
-      </section>
-
-      <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
+    <div class="mine-chips" role="group" aria-label="按来源筛选">
+      <button
+        v-for="tab in groupTabs"
+        :key="tab.key"
+        type="button"
+        class="filter-chip"
+        :class="{ 'is-active': activeGroup === tab.key }"
+        :aria-pressed="activeGroup === tab.key"
+        @click="selectGroup(tab.key)"
+      >
+        {{ tab.label }}
+      </button>
     </div>
-  </section>
+
+    <div v-if="store.status === 'disconnected'" class="status-banner status-banner--warning">
+      <span>消息推送连接已断开</span>
+      <el-button link type="primary" size="small" @click="store.connect()">重新连接</el-button>
+    </div>
+
+    <div class="notice-toolbar">
+      <button
+        type="button"
+        class="filter-chip tabular"
+        :class="{ 'is-active': unreadOnly }"
+        :aria-pressed="unreadOnly"
+        @click="toggleUnreadOnly"
+      >
+        <MailOpen :size="13" aria-hidden="true" />
+        仅看未读
+      </button>
+
+      <button
+        type="button"
+        class="quiet-control notice-readall"
+        :disabled="!inbox.notifications || busy"
+        @click="readAll"
+      >
+        <CheckCheck :size="14" aria-hidden="true" />
+        所有通知标为已读
+      </button>
+    </div>
+
+    <section class="paper-list">
+      <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="暂无通知" @retry="reload">
+        <article
+          v-for="notice in data?.items"
+          :key="notice.id"
+          class="paper-list__row notice-row"
+          :class="{ 'notice-row--unread': !notice.readAt }"
+        >
+          <div class="notice-row__top">
+            <div class="actions">
+              <span v-if="!notice.readAt" class="unread-dot" aria-label="未读" />
+              <strong class="notice-row__title">{{ notice.title }}</strong>
+            </div>
+            <time
+              v-if="notice.createdAt"
+              :datetime="notice.createdAt"
+              :title="formatDateTime(notice.createdAt)"
+              class="muted tabular"
+            >
+              {{ formatRelativeTime(notice.createdAt) }}
+            </time>
+          </div>
+          <p v-if="notice.content && notice.content !== notice.title" class="preserve-lines notice-row__content">{{ notice.content }}</p>
+          <div class="notice-row__foot">
+            <router-link v-if="destination(notice)" class="action-link" :to="destination(notice)!" @click="void read(notice)">
+              {{ actionLabel(notice.relatedType) }}
+              <ArrowRight :size="13" aria-hidden="true" />
+            </router-link>
+            <span v-else />
+            <div class="actions">
+              <el-button v-if="!notice.readAt" link type="primary" size="small" :loading="busy" @click="read(notice)">
+                标为已读
+              </el-button>
+              <el-popconfirm
+                title="删除这条通知？"
+                confirm-button-text="删除"
+                cancel-button-text="取消"
+                confirm-button-type="danger"
+                @confirm="remove(notice)"
+              >
+                <template #reference>
+                  <el-button link type="danger" size="small" :disabled="busy">
+                    <Trash2 :size="13" style="margin-right: 2px" aria-hidden="true" />
+                    删除
+                  </el-button>
+                </template>
+              </el-popconfirm>
+            </div>
+          </div>
+        </article>
+      </LoadState>
+    </section>
+
+    <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
+  </div>
 </template>
 
 <style scoped>
@@ -272,8 +265,7 @@ async function remove(notice: Notification) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
+  gap: 8px;
 }
 
 .notice-readall {
@@ -287,8 +279,7 @@ async function remove(notice: Notification) {
 }
 
 .notice-search {
-  width: 220px;
-  max-width: 100%;
+  width: min(240px, 100%);
 }
 
 .notice-row {

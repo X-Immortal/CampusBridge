@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bookmark, Flame, GraduationCap, Hash, LayoutGrid, MessageSquare, PackageOpen, PenLine, Users } from '@lucide/vue'
+import { Flame, GraduationCap, Hash, LayoutGrid, MessageSquare, PackageOpen, PenLine, Users } from '@lucide/vue'
 import { getRecommendedTags } from '@/api/community'
 import { campusPresets } from '@/constants/campus'
 import { rewardTypes, taskCategories } from '@/constants/task'
@@ -154,19 +154,6 @@ const rewardType = computed(() => typeof route.query.rewardType === 'string' ? r
         </div>
       </div>
     </template>
-
-    <div class="side-nav__section">
-      <p class="side-nav__label">我的</p>
-      <router-link class="side-nav__item" :to="{ name: 'my-posts' }">
-        <PenLine :size="15" aria-hidden="true" />我的帖子
-      </router-link>
-      <router-link class="side-nav__item" :to="{ name: 'replied-posts' }">
-        <MessageSquare :size="15" aria-hidden="true" />我回复的
-      </router-link>
-      <router-link class="side-nav__item" :to="{ name: 'marked-posts' }">
-        <Bookmark :size="15" aria-hidden="true" />我收藏的
-      </router-link>
-    </div>
 
     <div v-if="topics.length" class="side-nav__section">
       <p class="side-nav__label">热门话题</p>
