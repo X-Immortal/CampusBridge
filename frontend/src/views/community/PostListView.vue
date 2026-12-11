@@ -87,16 +87,19 @@ function start() {
   else void router.push({ name: 'login', query: { redirect: router.resolve({ name: 'posts', query: { ...route.query, new: '1' } }).fullPath } })
 }
 
+/** 登录后被带回 ?new=1 时补开编辑框；打开后立即消掉标记，关掉编辑框不会再被拉起来。 */
+function consumeNewQuery(value: unknown) {
+  if (value !== '1' || !session.identity) return
+  void router.replace({ name: currentRouteName.value, query: { ...route.query, new: undefined } })
+  editing.value = true
+}
+
 function onSaved(post: Schema<'PostView'>) {
   if (post.id) void router.push({ name: 'post-detail', params: { postId: post.id } })
 }
 
 watch([() => props.initialTab, keyword, tag, status, myStatus], () => { void feed.restore() }, { immediate: true })
-watch(() => route.query.new, value => {
-  if (value !== '1') return
-  start()
-  if (session.identity) void router.replace({ name: currentRouteName.value, query: { ...route.query, new: undefined } })
-}, { immediate: true })
+watch(() => route.query.new, consumeNewQuery, { immediate: true })
 </script>
 
 <template>

@@ -56,7 +56,7 @@ watch(open, visible => {
   files.value = []
   picker.value?.clear()
   form.value?.clearValidate()
-})
+}, { immediate: true })
 
 function removeExisting(id?: number) {
   if (!id) return

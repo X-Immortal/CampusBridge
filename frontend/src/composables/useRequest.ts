@@ -36,9 +36,9 @@ export function useAction() {
   async function run(action: () => Promise<unknown>, message?: string) {
     if (busy.value) return false
     busy.value = true
-    clearFeedMemory()
     try {
       await action()
+      clearFeedMemory()
       if (message) ElMessage.success(message)
       return true
     } catch (cause) {
