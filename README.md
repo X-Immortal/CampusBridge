@@ -7,24 +7,21 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 ## 技术栈与模块组成
 
 - **1.0 业务服务（`core-service/`，`com.campusbridge`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS 和 Redis。验证码邮件支持 HTTP、SMTP 和本地日志，图片使用本地持久卷存储。
+- **2.0 Agent 服务（`agent-service/`）**：Python 3.13、FastAPI、LangGraph、PostgreSQL（pgvector），基于 AG-UI 1.0 SSE 与 A2UI v0.9 提供对话式任务协助、长期记忆与行为评测。
 - **Web 前端（`frontend/`）**：Vue 3、Vite、Vue Router。
-- **鸿蒙客户端（`app/`）**：HarmonyOS（Target SDK 6.0.2 / API 22）ArkTS 应用，包含助手对话页、任务列表与详情页及平板断点适配。
-- **共享契约（`contract/`）**：TypeScript 定义的 SSE `StreamEvent` 信封、声明式 UI Schema 与白名单校验，以及本地 Mock SSE 服务。
-- **评测与验证（`evals/`、`evidence/`）**：40 条固定评测集、并发压测、故障注入与红队安全测试脚本。
+- **鸿蒙客户端**：架构与技术选型已冻结于 [鸿蒙客户端架构与技术选型](docs/agent/harmonyos-client.md)，将在 PoC 验证后重建。
 
 ## 仓库结构
 
 | 目录 | 说明 |
 | --- | --- |
 | `core-service/` | Spring Boot 1.0 业务服务，源码根包为 `com.campusbridge`，按业务模块组织 |
+| `agent-service/` | Python 2.0 Agent 服务、领域技能及单元/集成/行为评测 |
 | `frontend/` | Vue 3 + Vite Web 客户端 |
-| `app/` | HarmonyOS ArkTS 客户端工程 |
-| `contract/` | 前后端与鸿蒙端共用的协议类型、白名单及 Mock SSE |
 | `deploy/` | 演示数据脚本及 Docker Compose（`dev` / `test` / `prod` / `database`）配置 |
-| `docs/` | 核心文档、工程评审、课程材料和历史归档，分目录维护 |
-| `evals/` | AI 助手评测集、并发压测、故障注入与红队测试 |
-| `evidence/` | 阶段联调与模拟器验证留存证据 |
-| `scripts/` | 契约同步、鸿蒙构建、模拟器端口转发与冒烟脚本 |
+| `docs/` | 1.0 核心文档、2.0 Agent 与鸿蒙架构文档、工程评审、课程材料和历史归档 |
+| `evidence/` | 课程阶段联调与答辩留存证据 |
+| `scripts/` | 演示数据灌入、答辩材料生成与辅助脚本 |
 
 ## 文档导航
 
@@ -40,7 +37,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 
 [OpenAPI](docs/openapi.yaml) 与 [Flyway 迁移脚本](core-service/src/main/resources/db/migration/) 保留在现有生成和维护位置。代码与规格的差距见[工程评审](docs/reviews/README.md)，工程执行约定见 [AGENTS.md](AGENTS.md)。
 
-2.0 的双服务架构见 [Agent 架构设计](docs/agent/architecture.md)。M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursework/README.md)。原 P0～P4 材料见[历史归档](docs/archive/README.md)。
+2.0 需求与架构见 [2.0 需求规格](docs/agent/srs.md)、[2.0 总体架构](docs/agent/architecture.md) 与 [鸿蒙客户端架构与技术选型](docs/agent/harmonyos-client.md)。M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursework/README.md)。原 P0～P4 材料见[历史归档](docs/archive/README.md)。
 
 ## Docker 环境
 
@@ -74,15 +71,13 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 
 前端默认 `http://localhost:5173`，后端默认 `http://localhost:8080`；开发代理将 `/api` 转发到后端。
 
-修改 `contract/src/` 后可通过 `scripts/sync-contract.ps1` 同步至 `app/`。
-
 ## 验证入口
 
 ```bash
 bash core-service/test-mysql.sh
+bash agent-service/test-postgres.sh
+(cd agent-service && uv run --locked pytest tests/evals)
 (cd frontend && npm test && npm run lint && npm run build)
-(cd contract && npm run check)
-(cd evals && node run.mjs --dry-run)
 ```
 
 - MySQL 并发与持久化测试需要专用测试库，命令及数据清理范围见[运行说明](docs/core/development.md#构建测试和契约导出)。修改接口后重新执行 OpenAPI 导出；测试执行记录与未覆盖范围见评审。
