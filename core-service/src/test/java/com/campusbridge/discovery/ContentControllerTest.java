@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -29,7 +30,7 @@ class ContentControllerTest {
                 .andExpect(status().isOk());
 
         var capture = ArgumentCaptor.forClass(ContentQuery.class);
-        verify(service).listContent(capture.capture());
+        verify(service).listContent(capture.capture(), any());
         var query = capture.getValue();
         assertThat(query.getItemTypes()).isEqualTo(Set.of(ContentItemType.POST, ContentItemType.TASK));
         assertThat(query.getKeyword()).isEqualTo("资料");

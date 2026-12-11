@@ -16,5 +16,7 @@ public class ContentQuery extends PageQuery {
     @Schema(description = "按完整话题标签筛选，仅匹配帖子")
     private String tag;
     private Set<ContentItemType> itemTypes;
+    @Schema(description = "只看已关注用户发布的内容，需要登录")
+    private Boolean followingOnly = false;
     private ContentSort sortBy = ContentSort.CREATED_AT;
 }

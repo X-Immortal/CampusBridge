@@ -1,6 +1,8 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.discovery.dto.query.ContentQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
 import com.campusbridge.discovery.enums.ContentItemType;
@@ -28,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ContentQueryIntegrationTest {
     private static final String INSERT_POST = """
@@ -43,6 +46,9 @@ class ContentQueryIntegrationTest {
     private final String keyword = UUID.randomUUID().toString();
     private LocalDateTime baseTime;
     private long author;
+    private long follower;
+    private long firstFileId;
+    private long secondFileId;
     private Connection connection;
     private SqlSession session;
     private JdbcTemplate jdbc;
@@ -69,13 +75,17 @@ class ContentQueryIntegrationTest {
         connection.setAutoCommit(false);
         author = insert("INSERT INTO users(email,password_hash) VALUES (?,'unused')", keyword + "@example.test");
         jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES (?,'同学一')", author);
+        follower = insert("INSERT INTO users(email,password_hash) VALUES (?,'unused')", keyword + "+f@example.test");
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES (?,'同学二')", follower);
+        firstFileId = insertFile("first.png");
+        secondFileId = insertFile("second.png");
         baseTime = jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", LocalDateTime.class).withNano(0);
 
         var configuration = new Configuration(new Environment("test", new JdbcTransactionFactory(), dataSource));
         configuration.setMapUnderscoreToCamelCase(true);
         configuration.addMapper(ContentMapper.class);
         session = new SqlSessionFactoryBuilder().build(configuration).openSession(false);
-        content = new ContentServiceImpl(session.getMapper(ContentMapper.class));
+        content = new ContentServiceImpl(session.getMapper(ContentMapper.class), new ApiPaths(""));
     }
 
     @AfterEach
@@ -186,20 +196,67 @@ class ContentQueryIntegrationTest {
         task("OPEN", baseTime, baseTime.plusDays(1));
         var filter = new ContentQuery();
         filter.setKeyword(keyword + "' OR 1=1 --");
-        assertThat(content.listContent(filter).total()).isZero();
+        assertThat(content.listContent(filter, null).total()).isZero();
         assertThat(query(Set.of(ContentItemType.POST), null, 1, 20).items())
                 .extracting(ContentItemView::sourceId).containsExactly(second, first);
     }
 
+    @Test
+    void feedReturnsImagesAndViewerInteractionState() {
+        long postId = post("PUBLISHED", baseTime);
+        jdbc.update("INSERT INTO post_files(post_id,file_id,sort_order) VALUES (?,?,0),(?,?,1)",
+                postId, firstFileId, postId, secondFileId);
+        jdbc.update("UPDATE posts SET reply_count=3, like_count=7 WHERE id=?", postId);
+        jdbc.update("INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES (?, 'POST', ?, 'LIKE')",
+                author, postId);
+
+        var anonymous = query(Set.of(ContentItemType.POST), null, 1, 20).items().get(0);
+        assertThat(anonymous.images()).hasSize(2)
+                .allSatisfy(url -> assertThat(url).contains("/posts/" + postId + "/images/"));
+        assertThat(anonymous.imageCount()).isEqualTo(2);
+        assertThat(anonymous.replyCount()).isEqualTo(3);
+        assertThat(anonymous.likeCount()).isEqualTo(7);
+        assertThat(anonymous.viewerLiked()).isFalse();
+        assertThat(anonymous.viewerMarked()).isFalse();
+
+        var viewer = query(Set.of(ContentItemType.POST), null, 1, 20, author).items().get(0);
+        assertThat(viewer.viewerLiked()).isTrue();
+        assertThat(viewer.viewerMarked()).isFalse();
+    }
+
+    @Test
+    void followingOnlyKeepsFollowedAuthorsAndRequiresLogin() {
+        post("PUBLISHED", baseTime);
+        task("OPEN", baseTime.minusSeconds(2), baseTime.plusDays(2));
+        jdbc.update("INSERT INTO user_follows(follower_id,followee_id) VALUES (?,?)", follower, author);
+
+        var following = new ContentQuery();
+        following.setKeyword(keyword);
+        following.setFollowingOnly(true);
+        assertThatThrownBy(() -> content.listContent(following, null))
+                .isInstanceOf(BusinessException.class);
+
+        var page = content.listContent(following, follower);
+        assertThat(page.total()).isEqualTo(2L);
+
+        var stranger = content.listContent(following, author);
+        assertThat(stranger.total()).isZero();
+    }
+
     private PagedResult<ContentItemView> query(
             Set<ContentItemType> types, ContentSort sort, Integer page, Integer size) {
+        return query(types, sort, page, size, null);
+    }
+
+    private PagedResult<ContentItemView> query(
+            Set<ContentItemType> types, ContentSort sort, Integer page, Integer size, Long viewerId) {
         var query = new ContentQuery();
         query.setItemTypes(types);
         query.setSortBy(sort);
         query.setPage(page);
         query.setSize(size);
         query.setKeyword(keyword);
-        return content.listContent(query);
+        return content.listContent(query, viewerId);
     }
 
     private long post(String status, LocalDateTime createdAt) {
@@ -208,6 +265,11 @@ class ContentQueryIntegrationTest {
 
     private long task(String status, LocalDateTime createdAt, LocalDateTime deadline) {
         return insert(INSERT_TASK, author, keyword, status, deadline, createdAt, createdAt);
+    }
+
+    private long insertFile(String name) {
+        return insert("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size)"
+                + " VALUES (?,'POST',? ,?, 'image/png',1024)", author, keyword + "/" + name, name);
     }
 
     private long insert(String sql, Object... parameters) {
@@ -224,14 +286,23 @@ class ContentQueryIntegrationTest {
 
     private void createH2Tables() {
         jdbc.execute("CREATE TABLE users(id BIGINT AUTO_INCREMENT PRIMARY KEY,email VARCHAR(120),password_hash TEXT)");
-        jdbc.execute("CREATE TABLE user_profiles(user_id BIGINT PRIMARY KEY,nickname VARCHAR(50))");
+        jdbc.execute("CREATE TABLE user_profiles(user_id BIGINT PRIMARY KEY,nickname VARCHAR(50),"+
+                "avatar_file_id BIGINT)");
         jdbc.execute("""
                 CREATE TABLE posts (
                     id BIGINT AUTO_INCREMENT PRIMARY KEY, author_id BIGINT,
                     title VARCHAR(100), content TEXT, status VARCHAR(30),
+                    reply_count INT, like_count INT,
                     created_at TIMESTAMP, updated_at TIMESTAMP)
                 """);
         jdbc.execute("CREATE TABLE post_tags(post_id BIGINT, tag VARCHAR(20), slot INT)");
+        jdbc.execute("CREATE TABLE post_files(post_id BIGINT, file_id BIGINT, sort_order INT)");
+        jdbc.execute("CREATE TABLE files(id BIGINT AUTO_INCREMENT PRIMARY KEY, uploader_id BIGINT,"
+                + " purpose VARCHAR(30), relative_path VARCHAR(500), file_name VARCHAR(255),"
+                + " content_type VARCHAR(100), size BIGINT)");
+        jdbc.execute("CREATE TABLE post_interactions (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT,"
+                + " target_type VARCHAR(20), target_id BIGINT, type VARCHAR(20))");
+        jdbc.execute("CREATE TABLE user_follows(follower_id BIGINT, followee_id BIGINT)");
         jdbc.execute("""
                 CREATE TABLE tasks (
                     id BIGINT AUTO_INCREMENT PRIMARY KEY, requester_id BIGINT, category VARCHAR(30),

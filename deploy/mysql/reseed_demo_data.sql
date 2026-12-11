@@ -85,7 +85,17 @@ INSERT INTO user_follows(follower_id,followee_id,created_at) VALUES
   (4,2,@seed_time - INTERVAL 4 DAY),
   (5,2,@seed_time - INTERVAL 8 HOUR),
   (2,5,@seed_time - INTERVAL 6 HOUR),
-  (27,3,@seed_time - INTERVAL 2 HOUR);
+  (27,3,@seed_time - INTERVAL 2 HOUR),
+  (9,2,@seed_time - INTERVAL 12 DAY),
+  (9,3,@seed_time - INTERVAL 9 DAY),
+  (9,5,@seed_time - INTERVAL 7 DAY),
+  (9,10,@seed_time - INTERVAL 5 DAY),
+  (9,12,@seed_time - INTERVAL 3 DAY),
+  (9,17,@seed_time - INTERVAL 26 HOUR),
+  (9,19,@seed_time - INTERVAL 20 HOUR),
+  (2,9,@seed_time - INTERVAL 12 DAY),
+  (5,9,@seed_time - INTERVAL 7 DAY),
+  (17,9,@seed_time - INTERVAL 26 HOUR);
 
 INSERT INTO user_profiles(user_id,nickname,campus,college,bio,interest_tags,skill_tags) VALUES
   (1, '平台管理员', '仙林', '软件学院', '轮值处理校园认证、帖子审核和履约争议。材料不齐时会把需要核对的房间号、时间或交接记录写进处理意见。', JSON_ARRAY('治理', '审核'), JSON_ARRAY('协调', '值班')),
@@ -642,7 +652,7 @@ SELECT user_id,'INITIAL_VERIFICATION',100,0,reviewed_at,'VERIFICATION',id,'首�
 INSERT INTO point_check_ins(user_id,check_in_date,reward_amount,created_at)
 SELECT u.id,DATE(@seed_time - INTERVAL d.days_ago DAY),5,DATE(@seed_time - INTERVAL d.days_ago DAY) + INTERVAL 8 HOUR
 FROM users u CROSS JOIN (SELECT 1 AS days_ago UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 6) d
-WHERE u.id IN (2,3,5,12,17) AND MOD(u.id+d.days_ago,3)<>0;
+WHERE u.id IN (2,3,5,9,12,17) AND MOD(u.id+d.days_ago,3)<>0;
 INSERT INTO seed_ledger(user_id,type,delta,frozen,occurred_at,biz_type,remark)
 SELECT user_id,'DAILY_CHECK_IN',reward_amount,0,created_at,'CHECK_IN','每日签到' FROM point_check_ins;
 INSERT INTO seed_ledger(user_id,order_id,type,delta,frozen,occurred_at,biz_type,biz_id,remark)

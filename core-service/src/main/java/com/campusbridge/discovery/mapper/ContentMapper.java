@@ -2,16 +2,24 @@ package com.campusbridge.discovery.mapper;
 
 import com.campusbridge.discovery.dto.view.ContentItemView;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 @Mapper
 public interface ContentMapper {
     record Filters(boolean includePosts, boolean includeTasks, String keyword, String tag,
-                   boolean orderByDeadline, long offset, int limit) {
+                   boolean followingOnly, Long viewerId, boolean orderByDeadline,
+                   long offset, int limit) {
     }
 
-    List<ContentItemView> selectPage(Filters filters);
+    record PostImage(Long postId, Long fileId) {
+    }
+
+    List<ContentItemView.Row> selectPage(Filters filters);
 
     long count(Filters filters);
+
+    List<PostImage> selectPostImages(@Param("postIds") Collection<Long> postIds);
 }

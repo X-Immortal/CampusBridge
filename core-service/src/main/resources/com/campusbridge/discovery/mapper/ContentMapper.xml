@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.discovery.mapper.ContentMapper">
-  <resultMap id="contentItem" type="com.campusbridge.discovery.dto.view.ContentItemView">
+  <resultMap id="contentRow" type="com.campusbridge.discovery.dto.view.ContentItemView$Row">
     <constructor>
       <arg name="itemType" column="item_type" javaType="com.campusbridge.discovery.enums.ContentItemType"/>
       <arg name="sourceId" column="source_id" javaType="java.lang.Long"/>
@@ -9,15 +9,23 @@
       <arg name="summary" column="summary" javaType="java.lang.String"/>
       <arg name="authorId" column="author_id" javaType="java.lang.Long"/>
       <arg name="authorName" column="author_name" javaType="java.lang.String"/>
+      <arg name="avatarFileId" column="author_avatar_file_id" javaType="java.lang.Long"/>
       <arg name="category" column="category" javaType="java.lang.String"/>
       <arg name="tags" column="tags" javaType="java.util.List"
            typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
       <arg name="status" column="status" javaType="java.lang.String"/>
       <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
       <arg name="sortTime" column="sort_time" javaType="java.time.LocalDateTime"/>
+      <arg name="deadline" column="deadline" javaType="java.time.LocalDateTime"/>
+      <arg name="campus" column="campus" javaType="java.lang.String"/>
+      <arg name="location" column="location" javaType="java.lang.String"/>
       <arg name="rewardType" column="reward_type" javaType="com.campusbridge.task.enums.RewardType"/>
       <arg name="rewardAmount" column="reward_amount" javaType="java.lang.Integer"/>
       <arg name="rewardDescription" column="reward_description" javaType="java.lang.String"/>
+      <arg name="replyCount" column="reply_count" javaType="java.lang.Integer"/>
+      <arg name="likeCount" column="like_count" javaType="java.lang.Integer"/>
+      <arg name="viewerLiked" column="viewer_liked" javaType="java.lang.Boolean"/>
+      <arg name="viewerMarked" column="viewer_marked" javaType="java.lang.Boolean"/>
     </constructor>
   </resultMap>
 
@@ -30,6 +38,12 @@
     <if test="keyword != null">
       AND (p.title LIKE CONCAT('%', #{keyword}, '%') OR p.content LIKE CONCAT('%', #{keyword}, '%'))
     </if>
+    <if test="followingOnly">
+      AND EXISTS (
+        SELECT 1 FROM user_follows uf
+        WHERE uf.follower_id = #{viewerId} AND uf.followee_id = p.author_id
+      )
+    </if>
   </sql>
 
   <sql id="taskFilters">
@@ -37,12 +51,18 @@
     <if test="keyword != null">
       AND (t.title LIKE CONCAT('%', #{keyword}, '%') OR t.description LIKE CONCAT('%', #{keyword}, '%'))
     </if>
+    <if test="followingOnly">
+      AND EXISTS (
+        SELECT 1 FROM user_follows uf
+        WHERE uf.follower_id = #{viewerId} AND uf.followee_id = t.requester_id
+      )
+    </if>
   </sql>
 
   <sql id="contentRows">
     <if test="includePosts">
       SELECT 'POST' AS item_type, p.id AS source_id, p.title,
-        CASE WHEN CHAR_LENGTH(p.content) &gt; 120 THEN CONCAT(LEFT(p.content, 120), '...')
+        CASE WHEN CHAR_LENGTH(p.content) &gt; 280 THEN CONCAT(LEFT(p.content, 280), '...')
           ELSE p.content END AS summary,
         p.author_id, NULL AS category, p.status AS status,
         p.created_at,
@@ -50,7 +70,8 @@
           <when test="orderByDeadline">NULL AS sort_time,</when>
           <otherwise>p.created_at AS sort_time,</otherwise>
         </choose>
-        NULL AS reward_type, NULL AS reward_amount, NULL AS reward_description, NULL AS deadline
+        NULL AS reward_type, NULL AS reward_amount, NULL AS reward_description, NULL AS deadline,
+        NULL AS campus, NULL AS location, p.reply_count, p.like_count
       FROM posts p WHERE <include refid="postFilters"/>
     </if>
     <if test="includePosts and includeTasks">UNION ALL</if>
@@ -65,13 +86,14 @@
           <otherwise>t.created_at AS sort_time,</otherwise>
         </choose>
         t.reward_type, t.reward_amount, t.reward_description,
-        t.deadline
+        t.deadline, t.campus, t.location, 0 AS reply_count, 0 AS like_count
       FROM tasks t WHERE <include refid="taskFilters"/>
     </if>
   </sql>
 
-  <select id="selectPage" resultMap="contentItem">
-    SELECT item_type, source_id, title, summary, author_id, profile.nickname AS author_name, category,
+  <select id="selectPage" resultMap="contentRow">
+    SELECT item_type, source_id, title, summary, author_id, profile.nickname AS author_name,
+      profile.avatar_file_id AS author_avatar_file_id, category,
       <choose>
         <when test="includePosts">
           CASE WHEN item_type = 'POST' THEN
@@ -80,9 +102,18 @@
         </when>
         <otherwise>NULL AS tags,</otherwise>
       </choose>
-      status, content.created_at, sort_time, reward_type, reward_amount, reward_description
+      status, content.created_at, sort_time, content.deadline, content.campus, content.location,
+      reward_type, reward_amount, reward_description, content.reply_count, content.like_count,
+      (likes.target_id IS NOT NULL) AS viewer_liked,
+      (marks.target_id IS NOT NULL) AS viewer_marked
     FROM (<include refid="contentRows"/>) content
     LEFT JOIN user_profiles profile ON profile.user_id = content.author_id
+    LEFT JOIN post_interactions likes ON likes.user_id = #{viewerId}
+      AND likes.target_type = 'POST' AND likes.target_id = content.source_id
+      AND likes.type = 'LIKE' AND content.item_type = 'POST'
+    LEFT JOIN post_interactions marks ON marks.user_id = #{viewerId}
+      AND marks.target_type = 'POST' AND marks.target_id = content.source_id
+      AND marks.type = 'MARK' AND content.item_type = 'POST'
     <choose>
       <when test="orderByDeadline">
         ORDER BY CASE WHEN deadline IS NULL THEN 1 ELSE 0 END, deadline ASC,
@@ -103,6 +134,13 @@
         SELECT COUNT(*) AS matches FROM tasks t WHERE <include refid="taskFilters"/>
       </if>
     ) counts
+  </select>
+
+  <select id="selectPostImages" resultType="com.campusbridge.discovery.mapper.ContentMapper$PostImage">
+    SELECT post_id, file_id FROM post_files
+    WHERE post_id IN
+    <foreach collection="postIds" item="postId" open="(" separator="," close=")">#{postId}</foreach>
+    ORDER BY post_id, sort_order
   </select>
 
 </mapper>

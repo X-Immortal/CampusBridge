@@ -19,6 +19,7 @@ import com.campusbridge.payment.mapper.PointCheckInMapper;
 import com.campusbridge.payment.mapper.PointTransactionMapper;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PointServiceImpl implements PointService {
     private static final int CHECK_IN_POINTS = 5;
+    private static final int STREAK_LOOKBACK_DAYS = 365;
     private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
     private final PointAccountMapper accounts;
     private final PointCheckInMapper checkIns;
@@ -70,16 +72,44 @@ public class PointServiceImpl implements PointService {
         }
         PointAccount updated = points.change(account, CHECK_IN_POINTS, 0, PointTransaction.Type.DAILY_CHECK_IN,
                 null, PointBizType.CHECK_IN, null, "每日签到 " + today);
-        return PointAccountView.from(updated, true);
+        LocalDate first = today.minusDays(STREAK_LOOKBACK_DAYS);
+        return view(updated, true, checkIns.selectDates(userId, first, today));
     }
 
     @Override
     public PointAccountView account(long userId) {
-        PointAccountView account = accounts.view(userId, LocalDate.now(BEIJING));
+        var account = accounts.view(userId, LocalDate.now(BEIJING));
         if (account == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND, "积分账户不存在");
         }
-        return account;
+        LocalDate today = LocalDate.now(BEIJING);
+        var dates = checkIns.selectDates(userId, today.minusDays(STREAK_LOOKBACK_DAYS), today);
+        return new PointAccountView(account.userId(), account.balance(), account.frozenBalance(),
+                account.checkedInToday(), streak(today, account.checkedInToday(), dates), recent(today, dates));
+    }
+
+    private PointAccountView view(PointAccount account, boolean checkedInToday, List<LocalDate> dates) {
+        LocalDate today = LocalDate.now(BEIJING);
+        return new PointAccountView(account.userId(), account.balance(), account.frozenBalance(),
+                checkedInToday, streak(today, checkedInToday, dates), recent(today, dates));
+    }
+
+    private int streak(LocalDate today, boolean checkedInToday, List<LocalDate> dates) {
+        LocalDate cursor = checkedInToday ? today : today.minusDays(1);
+        int streak = 0;
+        for (LocalDate date : dates) {
+            if (!date.equals(cursor)) {
+                break;
+            }
+            streak++;
+            cursor = cursor.minusDays(1);
+        }
+        return streak;
+    }
+
+    private List<LocalDate> recent(LocalDate today, List<LocalDate> dates) {
+        LocalDate weekStart = today.minusDays(6);
+        return dates.stream().filter(date -> !date.isBefore(weekStart)).toList();
     }
 
     @Override
