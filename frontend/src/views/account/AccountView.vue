@@ -27,7 +27,7 @@ const section = computed<SectionKey>({
 </script>
 
 <template>
-  <section class="settings-shell settings-layout">
+  <section class="settings-layout">
     <h1 class="sr-only">账户设置</h1>
     <aside class="browse-rail settings-rail" aria-label="账户设置导航">
       <div class="side-panel-rail side-nav">
@@ -59,11 +59,6 @@ const section = computed<SectionKey>({
 </template>
 
 <style scoped>
-.settings-shell {
-  width: min(100%, 1060px);
-  margin-inline: auto;
-}
-
 .settings-card {
   padding: 24px clamp(18px, 3vw, 28px) 28px;
 }

@@ -43,7 +43,7 @@ function formatDelta(delta?: number | null) {
 </script>
 
 <template>
-  <section class="points-shell detail-split">
+  <section class="detail-split">
     <h1 class="sr-only">积分账户</h1>
 
     <section class="paper-list detail-main">
@@ -62,6 +62,7 @@ function formatDelta(delta?: number | null) {
             <time v-if="row.createdAt" :datetime="row.createdAt" class="muted tabular ledger-row__time">
               {{ formatDateTime(row.createdAt) }}
             </time>
+            <p v-if="row.remark" class="ledger-row__remark">{{ row.remark }}</p>
           </div>
 
           <div class="ledger-row__amounts tabular">
@@ -142,11 +143,6 @@ function formatDelta(delta?: number | null) {
 </template>
 
 <style scoped>
-.points-shell {
-  width: min(100%, 1120px);
-  margin-inline: auto;
-}
-
 .wallet-card {
   display: grid;
   gap: 14px;

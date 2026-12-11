@@ -78,7 +78,7 @@ function toggleExpand(row: MyReport) {
 </script>
 
 <template>
-  <section class="reports-shell workspace-layout">
+  <section class="workspace-layout">
     <h1 class="sr-only">我的举报</h1>
     <aside class="browse-rail reports-rail" aria-label="举报状态筛选">
       <div class="side-panel-rail side-nav">
@@ -233,11 +233,6 @@ function toggleExpand(row: MyReport) {
 </template>
 
 <style scoped>
-.reports-shell {
-  width: min(100%, 1120px);
-  margin-inline: auto;
-}
-
 .reports-main {
   min-width: 0;
 }

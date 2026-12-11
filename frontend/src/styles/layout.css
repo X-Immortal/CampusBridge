@@ -38,7 +38,7 @@
 }
 
 .page-detail {
-  width: min(100%, 1240px);
+  width: min(100%, 1268px);
   margin-inline: auto;
 }
 
@@ -110,12 +110,15 @@
   grid-template-columns: 216px minmax(0, 1fr);
 }
 
-/* 工作台 / 通知 / 举报 左导航 + 右工作区 */
+/* 工作台 / 通知 / 举报 / 积分 左导航 + 右工作区：与浏览页同宽、同列起点 */
 .workspace-layout {
   display: grid;
   align-items: start;
-  gap: 16px;
-  grid-template-columns: 212px minmax(0, 1fr);
+  column-gap: 24px;
+  row-gap: 16px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  max-width: 1268px;
+  margin-inline: auto;
 }
 
 /* 主页 / 积分 左概览名片栏 + 右内容流 */
@@ -130,8 +133,11 @@
 .settings-layout {
   display: grid;
   align-items: start;
-  gap: 16px;
-  grid-template-columns: 212px minmax(0, 1fr);
+  column-gap: 24px;
+  row-gap: 16px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  max-width: 1268px;
+  margin-inline: auto;
 }
 
 .browse-main {
@@ -190,6 +196,9 @@
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: 16px;
   align-items: start;
+  /* 与浏览页同宽，换页时左边界不动 */
+  max-width: 1268px;
+  margin-inline: auto;
 }
 
 .detail-main {

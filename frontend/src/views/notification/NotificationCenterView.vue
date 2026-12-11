@@ -146,7 +146,7 @@ async function remove(notice: Notification) {
 </script>
 
 <template>
-  <section class="inbox-shell workspace-layout">
+  <section class="workspace-layout">
     <h1 class="sr-only">通知中心</h1>
     <aside class="browse-rail inbox-rail" aria-label="通知分类">
       <div class="side-panel-rail side-nav">
@@ -227,7 +227,7 @@ async function remove(notice: Notification) {
                 {{ formatRelativeTime(notice.createdAt) }}
               </time>
             </div>
-            <p class="preserve-lines notice-row__content">{{ notice.content }}</p>
+            <p v-if="notice.content && notice.content !== notice.title" class="preserve-lines notice-row__content">{{ notice.content }}</p>
             <div class="notice-row__foot">
               <router-link v-if="destination(notice)" class="action-link" :to="destination(notice)!" @click="void read(notice)">
                 {{ actionLabel(notice.relatedType) }}
@@ -264,11 +264,6 @@ async function remove(notice: Notification) {
 </template>
 
 <style scoped>
-.inbox-shell {
-  width: min(100%, 1120px);
-  margin-inline: auto;
-}
-
 .inbox-main {
   min-width: 0;
 }
