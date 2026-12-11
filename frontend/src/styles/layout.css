@@ -102,7 +102,7 @@
   }
 }
 
-/* 左筛选 + 右结果（任务大厅） */
+/* 左筛选 + 右结果 */
 .browse-layout--tasks {
   display: grid;
   align-items: start;

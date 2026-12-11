@@ -6,7 +6,7 @@ import type { Schema } from '@/api/types'
 import { formatDeadlineStatus } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
 
-/** 大厅右栏：只列登录者正在推进的任务，按“要处理的先后”排序，不重复大厅列表。 */
+/** 求助视图右栏：只列登录者正在推进的任务，按“要处理的先后”排序，不重复主列表。 */
 const session = useSessionStore()
 const items = ref<Schema<'TaskListItemView'>[]>([])
 const loading = ref(false)

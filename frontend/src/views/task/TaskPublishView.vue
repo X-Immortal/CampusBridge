@@ -137,7 +137,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
     <nav class="detail-crumb" aria-label="发布导航">
       <router-link class="crumb-back" :to="{ name: 'home', query: { view: 'tasks' } }">
         <ArrowLeft :size="15" aria-hidden="true" />
-        返回任务大厅
+        返回求助
       </router-link>
       <router-link class="crumb-link" :to="{ name: 'task-drafts' }">我的草稿箱</router-link>
     </nav>

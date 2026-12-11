@@ -8,7 +8,7 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
-/** 任务大厅返回完整字段；发现页等混合流只带得出其中的一部分，缺省时对应信息不渲染。 */
+/** 任务列表接口返回完整字段；发现页混合流只带得出其中的一部分，缺省时对应信息不渲染。 */
 export interface TaskRowItem {
   id?: number
   title?: string
@@ -31,7 +31,7 @@ const props = withDefaults(defineProps<{
   task: TaskRowItem
   /** 已按截止时间分组时用具体时刻，未分组时用“剩多久”。 */
   relative?: boolean
-  /** 个人主页等非大厅场景要标出任务状态。 */
+  /** 个人主页等列表场景要标出任务状态。 */
   showStatus?: boolean
   /** 已在该发布者主页上时不再重复显示发布者。 */
   hideAuthor?: boolean

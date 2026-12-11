@@ -31,7 +31,7 @@ const deadlineInfo = computed(() => formatDeadlineStatus(task.value?.deadline))
 const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: string } | undefined>(() => {
   switch (task.value?.status) {
     case 'PENDING_REVIEW':
-      return { tone: 'warning', text: '该任务正在等待管理员内容审核，审核通过后将在任务大厅公开招募。' }
+      return { tone: 'warning', text: '该任务正在等待管理员内容审核，审核通过后将公开招募。' }
     case 'REJECTED':
       return { tone: 'danger', text: '该任务未通过内容审核，可修改内容后通过“再来一单”重新发布。' }
     case 'CANCELLED':
