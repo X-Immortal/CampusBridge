@@ -73,10 +73,12 @@ watch(
       :form="form"
       @category="choose('category', $event)"
       @campus="choose('campus', $event)"
+      @reward-type="choose('rewardType', $event)"
+      @requires-proof="choose('requiresProof', $event)"
     />
 
     <div class="focus-main">
-      <TaskFilters :form="form" v-model:sort-by="sortBy" @update="choose">
+      <TaskFilters v-model:sort-by="sortBy">
         <div v-if="keyword || activeTags.length" class="active-tokens" aria-label="已选筛选条件">
           <router-link
             v-if="keyword"

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { FileText, GraduationCap, LayoutGrid, PackageOpen } from '@lucide/vue'
 import type { Query } from '@/api/types'
-import { taskCategories } from '@/constants/task'
+import { rewardTypes, taskCategories } from '@/constants/task'
 import { campusPresets, type TaskFilterState } from '@/composables/task/useTaskFilters'
 
 defineProps<{ form: TaskFilterState }>()
 const emit = defineEmits<{
   category: [value: Query<'listTasks'>['category']]
   campus: [value: string | undefined]
+  rewardType: [value: Query<'listTasks'>['rewardType']]
+  requiresProof: [value: boolean | undefined]
 }>()
 
 const categoryIcons = {
@@ -17,6 +19,12 @@ const categoryIcons = {
 } as const
 
 const categories = Object.entries(taskCategories) as [keyof typeof taskCategories, string][]
+const rewards = Object.entries(rewardTypes) as [NonNullable<TaskFilterState['rewardType']>, string][]
+const proofOptions: { value: boolean | undefined; label: string }[] = [
+  { value: undefined, label: '不限' },
+  { value: true, label: '需要附图' },
+  { value: false, label: '不需要附图' }
+]
 </script>
 
 <template>
@@ -69,6 +77,48 @@ const categories = Object.entries(taskCategories) as [keyof typeof taskCategorie
           <span>{{ campus }}</span>
         </button>
       </div>
+      <div class="side-nav__section" role="group" aria-label="报酬方式">
+        <h2 class="side-nav__label">报酬方式</h2>
+        <div class="rail-chips">
+          <button
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': !form.rewardType }"
+            :aria-pressed="!form.rewardType"
+            @click="emit('rewardType', undefined)"
+          >
+            不限
+          </button>
+          <button
+            v-for="[value, label] in rewards"
+            :key="value"
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': form.rewardType === value }"
+            :aria-pressed="form.rewardType === value"
+            @click="emit('rewardType', form.rewardType === value ? undefined : value)"
+          >
+            {{ label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="side-nav__section" role="group" aria-label="交付凭证">
+        <h2 class="side-nav__label">交付凭证</h2>
+        <div class="rail-chips">
+          <button
+            v-for="option in proofOptions"
+            :key="option.label"
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': form.requiresProof === option.value }"
+            :aria-pressed="form.requiresProof === option.value"
+            @click="emit('requiresProof', option.value)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+      </div>
     </nav>
   </aside>
 </template>
@@ -88,6 +138,17 @@ const categories = Object.entries(taskCategories) as [keyof typeof taskCategorie
 .side-nav__section {
   display: grid;
   gap: 1px;
+}
+
+.side-nav__section:has(.rail-chips) {
+  gap: 6px;
+}
+
+.rail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-inline: 10px;
 }
 
 .scope-rail__pad {
@@ -130,7 +191,14 @@ const categories = Object.entries(taskCategories) as [keyof typeof taskCategorie
     font-size: var(--font-size-sm);
   }
 
-  .scope-rail__pad {
+  .rail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-inline: 10px;
+}
+
+.scope-rail__pad {
     display: none;
   }
 }
