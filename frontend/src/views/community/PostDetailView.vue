@@ -3,12 +3,11 @@ import BackLink from '@/components/shared/BackLink.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { Bookmark, MessageSquare, Pin, PinOff, ThumbsUp, UserRound } from '@lucide/vue'
+import { Bookmark, MessageSquare, Pin, PinOff, ThumbsUp } from '@lucide/vue'
 import { cancelInteraction, closePost, createInteraction, deletePost, getPostDetail, reopenPost, unpinReply } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import PostEditorDialog from '@/components/community/PostEditorDialog.vue'
@@ -17,7 +16,6 @@ import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vu
 import ReportButton from '@/components/report/ReportButton.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { postStatuses } from '@/constants/community'
 import { useSessionStore } from '@/stores/session'
 
 const router = useRouter()
@@ -115,29 +113,29 @@ async function remove() {
                 {{ post.authorName || '同学' }}
               </router-link>
               <strong v-else>{{ post.authorName || '同学' }}</strong>
-              <span class="muted tabular">{{ post.replyCount ?? 0 }} 条回复 · {{ post.likeCount ?? 0 }} 赞</span>
+              <time v-if="post.createdAt" :datetime="post.createdAt" :title="formatDateTime(post.createdAt)" class="muted tabular">
+                {{ formatRelativeTime(post.createdAt) }}
+              </time>
             </div>
           </div>
 
           <div class="post-side__actions">
             <template v-if="owner">
-              <button v-if="canEdit" type="button" class="quiet-control" @click="editing = true">编辑帖子</button>
-              <button v-if="publicPost" type="button" class="quiet-control" :disabled="busy" @click="changeOpenStatus">
-                {{ post.status === 'CLOSED' ? '重新开放' : '关闭讨论' }}
+              <button v-if="canEdit" type="button" class="rail-action" @click="editing = true">编辑帖子</button>
+              <button v-if="publicPost" type="button" class="rail-action" :disabled="busy" @click="changeOpenStatus">
+                {{ post.status === 'CLOSED' ? '重新开放讨论' : '关闭讨论' }}
               </button>
-              <button type="button" class="quiet-control danger-control" :disabled="busy" @click="remove">删除</button>
+              <button type="button" class="rail-action rail-action--danger" :disabled="busy" @click="remove">删除帖子</button>
             </template>
             <template v-else>
-              <router-link v-if="post.authorId" class="quiet-control" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
-                <UserRound :size="14" aria-hidden="true" /> 主页
-              </router-link>
-              <ChatStartButton :peer-id="post.authorId" :context="chatContext" size="small" />
+              <span class="rail-row">
+                <ChatStartButton :peer-id="post.authorId" :context="chatContext" size="small" link />
+              </span>
+              <span class="rail-row rail-row--muted">
+                <ReportButton target-type="POST" :target-id="post.id" label="举报这篇帖子" />
+              </span>
             </template>
           </div>
-
-          <span v-if="!owner" class="post-side__report">
-            <ReportButton target-type="POST" :target-id="post.id" label="举报这篇帖子" />
-          </span>
         </template>
       </aside>
 
@@ -151,22 +149,6 @@ async function remove() {
             <article class="post-article">
               <header class="post-article__head">
                 <h2 class="post-article__title">{{ post.title }}</h2>
-                <p class="post-article__meta">
-                  <router-link v-if="post.authorId" class="post-article__author" :to="{ name: 'user-profile', params: { userId: post.authorId } }">
-                    <UserAvatar :src="post.authorAvatarUrl" :name="post.authorName" size="xs" />
-                    <span>{{ post.authorName || '同学' }}</span>
-                  </router-link>
-                  <span v-else class="post-article__author">
-                    <UserAvatar :src="post.authorAvatarUrl" :name="post.authorName" size="xs" />
-                    <span>{{ post.authorName || '同学' }}</span>
-                  </span>
-                  <time v-if="post.createdAt" :datetime="post.createdAt" :title="formatDateTime(post.createdAt)" class="tabular">
-                    {{ formatRelativeTime(post.createdAt) }}
-                  </time>
-                  <span v-if="post.status" class="post-article__status">
-                    <DisplayLabel :value="post.status" :labels="postStatuses" />
-                  </span>
-                </p>
               </header>
 
               <div class="post-article__body">
@@ -187,7 +169,7 @@ async function remove() {
 
               <footer v-if="post.tags?.length || publicPost" class="post-article__foot">
                 <div v-if="post.tags?.length" class="browse-tags" aria-label="帖子话题">
-                  <router-link v-for="tag in post.tags" :key="tag" class="topic-link" :to="{ name: 'posts', query: { tag } }">#{{ tag }}#</router-link>
+                  <router-link v-for="tag in post.tags" :key="tag" class="topic-link" :to="{ name: 'posts', query: { tag } }">#{{ tag }}</router-link>
                 </div>
                 <div v-if="publicPost" class="post-article__actions">
                   <button type="button" class="post-foot-action" :class="{ 'is-active': data?.likedByCurrentUser }" :aria-pressed="Boolean(data?.likedByCurrentUser)" :disabled="busy" @click="toggle('LIKE')">
@@ -335,32 +317,64 @@ async function remove() {
 
 .post-side__actions {
   display: grid;
-  gap: 6px;
+  gap: 2px;
 }
 
-.post-side__actions .quiet-control {
+/* 操作列成一条列表，不用按钮框；悬停底色与社区列表的范围栏一致 */
+.rail-action,
+.rail-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.rail-action:hover:not(:disabled),
+.rail-row:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-brand);
+}
+
+.rail-row {
+  padding: 0;
+}
+
+.rail-row :deep(.el-button) {
   justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 30px;
+  margin: 0;
+  padding: 5px 10px;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
 }
 
-.post-side__report {
-  justify-self: start;
-  font-size: var(--font-size-xs);
+.rail-row--muted :deep(.el-button) {
+  color: var(--color-text-muted);
 }
 
-.danger-control {
+.rail-action--danger {
   color: var(--color-danger-text);
-  border-color: var(--color-danger-border);
 }
 
-.danger-control:hover {
+.rail-action--danger:hover:not(:disabled) {
   background: var(--color-danger-bg);
-  border-color: var(--color-danger);
   color: var(--color-danger-text);
 }
 
 .post-article__head {
   display: grid;
-  gap: 10px;
   padding: 20px var(--reading-pad) 0;
 }
 
@@ -371,29 +385,6 @@ async function remove() {
   line-height: 1.35;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
-}
-
-/* 与帖子行的元信息行同一形态：小头像 + 作者 + 时间 + 状态 */
-.post-article__meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.post-article__author {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-muted);
-  transition: color var(--transition-fast);
-}
-
-a.post-article__author:hover {
-  color: var(--color-brand);
 }
 
 .post-article__body {
@@ -515,17 +506,22 @@ a.post-article__author:hover {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px 14px;
+    gap: 8px 16px;
   }
 
   .post-side__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 4px;
+    margin-inline-start: 0;
   }
 
-  .post-side__report {
-    display: none;
+  .rail-action,
+  .rail-row,
+  .rail-row :deep(.el-button) {
+    width: auto;
+    min-height: 26px;
+    padding: 2px 0;
   }
 
   .detail-stack {
