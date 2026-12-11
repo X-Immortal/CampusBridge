@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Schema } from '@/api/types'
+import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{ trend: Schema<'DashboardTrend'> }>()
 const showTable = ref(false)
@@ -59,7 +60,7 @@ const xLabelStep = computed(() => Math.max(1, Math.ceil(rows.value.length / 8)))
 
 <template>
   <div v-if="!rows.length">
-    <el-empty description="暂无趋势数据" :image-size="60" />
+    <EmptyState text="暂无趋势数据" />
   </div>
   <div v-else class="trend-panel">
     <div class="trend-summary">

@@ -14,6 +14,7 @@ import { useChatThread } from '@/composables/useChatThread'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 import { useInboxStore } from '@/stores/inbox'
+import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{ conversationId: number; blockRevision: number }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -201,7 +202,7 @@ void reload()
           <span v-if="historyError" class="muted">{{ historyError }}</span>
         </div>
         <el-skeleton v-if="historyLoading && !messages.length" :rows="2" animated />
-        <el-empty v-else-if="!messages.length && !historyError" description="暂无消息，发一句打个招呼吧" :image-size="64" />
+        <EmptyState v-else-if="!messages.length && !historyError" text="暂无消息，发一句打个招呼吧" />
         <ChatMessage
           v-for="message in messages"
           :key="message.id"

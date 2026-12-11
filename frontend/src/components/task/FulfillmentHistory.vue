@@ -4,6 +4,7 @@ import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import { fulfillmentEvents, fulfillmentStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{
   history?: Schema<'FulfillmentHistoryView'>[]
@@ -26,7 +27,7 @@ function operatorLabel(userId?: number) {
       <span v-if="history?.length" class="muted tabular">共 {{ history.length }} 条动态</span>
     </header>
 
-    <el-empty v-if="!history?.length" description="暂无履约记录" :image-size="60" />
+    <EmptyState v-if="!history?.length" text="暂无履约记录" />
     <el-timeline v-else class="history-timeline">
       <el-timeline-item v-for="event in history" :key="event.id" :timestamp="formatDateTime(event.createdAt)">
         <div class="history-row">

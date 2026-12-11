@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router'
 import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{
   submissions?: Schema<'CompletionSubmissionView'>[]
@@ -25,7 +26,7 @@ function authorLabel(userId?: number) {
       <span v-if="submissions?.length" class="muted tabular">共 {{ submissions.length }} 次提交</span>
     </header>
 
-    <el-empty v-if="!submissions?.length" description="暂无交付凭证" :image-size="60" />
+    <EmptyState v-if="!submissions?.length" text="暂无交付凭证" />
     <div v-else class="submission-list">
       <article v-for="{ proof, attachments } in submissions" :key="proof?.id" class="submission-item">
         <div class="submission-item__meta tabular">

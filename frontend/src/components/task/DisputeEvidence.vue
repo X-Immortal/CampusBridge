@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router'
 import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{
   images?: Schema<'Evidence'>[]
@@ -24,7 +25,7 @@ function uploaderLabel(userId?: number) {
       <span v-if="images?.length" class="muted tabular">共 {{ images.length }} 份材料</span>
     </header>
 
-    <el-empty v-if="!images?.length" description="暂无图片举证" :image-size="60" />
+    <EmptyState v-if="!images?.length" text="暂无图片举证" />
     <div v-else class="evidence-grid">
       <article v-for="image in images" :key="image.file?.id" class="evidence-card">
         <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" class="evidence-card__img" />

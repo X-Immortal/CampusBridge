@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import EmptyState from './EmptyState.vue'
+
 defineProps<{ loading?: boolean; error?: string; empty?: boolean; emptyText?: string }>()
 defineEmits<{ retry: [] }>()
 </script>
@@ -15,9 +17,9 @@ defineEmits<{ retry: [] }>()
     <el-skeleton :rows="3" animated />
   </div>
   <div v-else-if="empty" class="load-empty">
-    <el-empty :description="emptyText ?? '暂无相关记录'" :image-size="76">
-      <slot name="empty" />
-    </el-empty>
+    <EmptyState :text="emptyText ?? '暂无相关记录'">
+      <template #action><slot name="empty" /></template>
+    </EmptyState>
   </div>
   <slot v-else />
 </template>
