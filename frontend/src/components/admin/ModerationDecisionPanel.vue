@@ -40,7 +40,7 @@ watch(() => props.id, reload, { immediate: true })
           <span class="preserve-lines">{{ data.decisionNote || '—' }}</span>
         </el-descriptions-item>
         <el-descriptions-item label="处理人">
-          <router-link v-if="data.handlerId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: data.handlerId } }">
+          <router-link v-if="data.handlerId" class="action-link mono" :to="{ name: 'admin-user', params: { userId: data.handlerId } }">
             #{{ data.handlerId }}
           </router-link>
           <span v-else class="muted">—</span>

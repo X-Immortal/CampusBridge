@@ -1,6 +1,11 @@
 import type { RouteRecordRaw } from 'vue-router'
 
+const inspection = () => import('@/views/admin/AdminInspection.vue')
 const routes = [
+  { path: 'security', name: 'admin-security', component: () => import('@/views/admin/AdminSecurity.vue') },
+  { path: 'users/:userId(\\d+)', name: 'admin-user', component: inspection },
+  { path: 'tasks/:taskId(\\d+)', name: 'admin-task', component: inspection },
+  { path: 'fulfillments/:fulfillmentId(\\d+)', name: 'admin-fulfillment', component: inspection },
   { path: '', name: 'admin-dashboard', component: () => import('@/views/admin/AdminDashboardView.vue') },
   { path: 'users', name: 'admin-users', component: () => import('@/views/admin/AdminUsersView.vue') },
   { path: 'verifications', name: 'admin-verifications', component: () => import('@/views/admin/AdminVerificationQueue.vue') },

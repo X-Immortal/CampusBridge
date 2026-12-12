@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import { useRoute } from 'vue-router'
+import BackLink from '@/components/shared/BackLink.vue'
 import { getArchivedPost, listArchivedReplies } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -14,16 +14,10 @@ import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
 const route = useRoute()
-const router = useRouter()
 const id = computed(() => Number(route.params.id))
 const { data, error, loading, load } = useRequest<Schema<'PostDetailView'>>()
 const replies = useAdminPage(page => listArchivedReplies(id.value, { page }))
 const reloadPost = () => load(() => getArchivedPost(id.value))
-
-function goBack() {
-  if (window.history.length > 1) router.back()
-  else void router.push({ name: 'admin-content-reviews' })
-}
 
 watch(id, reloadPost, { immediate: true })
 watch(id, replies.reset)
@@ -32,10 +26,7 @@ watch(id, replies.reset)
 <template>
   <article class="stack">
     <nav class="detail-crumb" aria-label="帖子留档导航">
-      <button type="button" class="crumb-back back-btn" @click="goBack">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回上一页
-      </button>
+      <BackLink :fallback="{ name: 'admin-content-reviews' }" label="返回内容审核" />
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reloadPost">
@@ -50,7 +41,7 @@ watch(id, replies.reset)
             <router-link
               v-if="data.post.authorId"
               class="action-link"
-              :to="{ name: 'user-profile', params: { userId: data.post.authorId } }"
+              :to="{ name: 'admin-user', params: { userId: data.post.authorId } }"
             >
               {{ data.post.authorName ?? `用户 #${data.post.authorId}` }}
             </router-link>
@@ -91,7 +82,7 @@ watch(id, replies.reset)
             </el-table-column>
             <el-table-column label="回复人" min-width="110">
               <template #default="{ row }">
-                <router-link v-if="row.authorId" class="action-link" :to="{ name: 'user-profile', params: { userId: row.authorId } }">
+                <router-link v-if="row.authorId" class="action-link" :to="{ name: 'admin-user', params: { userId: row.authorId } }">
                   {{ row.authorName || `#${row.authorId}` }}
                 </router-link>
                 <span v-else>{{ row.authorName || '—' }}</span>

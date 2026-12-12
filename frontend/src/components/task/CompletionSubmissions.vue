@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
@@ -11,7 +11,7 @@ const props = defineProps<{
   userNames?: Record<number, string>
 }>()
 
-const router = useRouter()
+const route = useRoute()
 
 function authorLabel(userId?: number) {
   if (!userId) return ''
@@ -32,13 +32,11 @@ function authorLabel(userId?: number) {
         <div class="submission-item__meta tabular">
           <template v-if="showAuthors && proof?.submitterId">
             <router-link
-              v-if="router.hasRoute('user-profile')"
               class="link-title"
-              :to="{ name: 'user-profile', params: { userId: proof.submitterId } }"
+              :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId: proof.submitterId } }"
             >
               {{ authorLabel(proof.submitterId) }}
             </router-link>
-            <strong v-else>{{ authorLabel(proof.submitterId) }}</strong>
             <span class="muted">·</span>
           </template>
           <span class="muted">提交于 {{ formatDateTime(proof?.submittedAt) }}</span>

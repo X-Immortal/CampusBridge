@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import { BadgeCheck, Star } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { creditLevels } from '@/constants/account'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
+const route = useRoute()
 defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputation?: Schema<'PublicReputation'> }>()
 </script>
 
@@ -13,7 +15,7 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
     <UserAvatar :src="avatarUrl" :name="name || `用户 ${userId}`" size="sm" />
     <div class="participant-card__body">
       <div class="participant-card__head">
-        <router-link class="link-title" :to="{ name: 'user-profile', params: { userId } }">
+        <router-link class="link-title" :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId } }">
           {{ name || `用户 ${userId}` }}
         </router-link>
         <span v-if="reputation?.verified" class="verified-chip">

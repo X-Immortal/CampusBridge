@@ -12,6 +12,7 @@ const previous = computed(() => {
   const back = router.options.history.state.back
   if (typeof back !== 'string' || !/^\/(?![/\\])/.test(back)) return undefined
   const target = router.resolve(back)
+  if (target.meta.admin !== route.meta.admin) return undefined
   return target.name && target.name !== 'not-found' && !['login', 'register', 'reset-password'].includes(String(target.name)) ? back : undefined
 })
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
-import { getReport } from '@/api/admin'
+import { useAdminQueue } from '@/composables/useAdminPage'
+import BackLink from '@/components/shared/BackLink.vue'
+import { getReport, listReports } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
@@ -16,9 +17,19 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
 const route = useRoute()
+const returnToQueue = useAdminQueue('admin-reports')
 const id = computed(() => Number(route.params.id))
 const { data, error, loading, load } = useRequest<Schema<'ReportView'>>()
+const counts = useRequest<number>()
 const reload = () => load(() => getReport(id.value))
+watch(data, report => {
+  counts.data.value = undefined
+  if (report?.status === 'PENDING' && report.targetType && report.targetId) {
+    void counts.load(async () => (await listReports({
+      status: 'PENDING', targetType: report.targetType, targetId: report.targetId, page: 1, size: 1
+    })).total ?? 0)
+  }
+})
 const targetLabel = computed(() => {
   const snapshot = data.value?.evidenceSnapshot
   const text = snapshot?.title ?? snapshot?.nickname ?? snapshot?.postTitle
@@ -37,14 +48,11 @@ watch(id, reload, { immediate: true })
 <template>
   <article class="stack">
     <nav class="detail-crumb" aria-label="举报证据导航">
-      <router-link class="crumb-back" :to="{ name: 'admin-reports' }">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回举报列表
-      </router-link>
+      <BackLink :fallback="{ name: 'admin-reports' }" label="返回举报列表" />
       <router-link v-if="data?.id === id && archiveId" class="action-link" :to="{ name: 'admin-archived-post', params: { id: archiveId } }">
         查看帖子留档
       </router-link>
-      <router-link v-else-if="data?.id === id && data.targetType === 'TASK' && data.targetId" class="action-link" :to="{ name: 'task-detail', params: { taskId: data.targetId } }">
+      <router-link v-else-if="data?.id === id && data.targetType === 'TASK' && data.targetId" class="action-link" :to="{ name: 'admin-task', params: { taskId: data.targetId } }">
         查看任务页面
       </router-link>
     </nav>
@@ -68,13 +76,13 @@ watch(id, reload, { immediate: true })
                 <span class="tabular">{{ formatDateTime(data.createdAt) }}</span>
               </el-descriptions-item>
               <el-descriptions-item label="举报人">
-                <router-link v-if="data.reporterId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: data.reporterId } }">
+                <router-link v-if="data.reporterId" class="action-link mono" :to="{ name: 'admin-user', params: { userId: data.reporterId } }">
                   用户 #{{ data.reporterId }}
                 </router-link>
                 <span v-else class="muted">—</span>
               </el-descriptions-item>
               <el-descriptions-item label="被举报人">
-                <router-link v-if="data.targetOwnerId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: data.targetOwnerId } }">
+                <router-link v-if="data.targetOwnerId" class="action-link mono" :to="{ name: 'admin-user', params: { userId: data.targetOwnerId } }">
                   用户 #{{ data.targetOwnerId }}
                 </router-link>
                 <span v-else class="muted">—</span>
@@ -107,7 +115,7 @@ watch(id, reload, { immediate: true })
         </section>
 
         <div v-if="data.status === 'PENDING'" class="admin-decision-bar">
-          <ReportDecisionDialog :id="id" :target-label="targetLabel" :target-type="data.targetType" @decided="reload" />
+          <ReportDecisionDialog :id="id" :target-label="targetLabel" :target-type="data.targetType" :owner-id="data.targetOwnerId" :pending-count="counts.data.value" @decided="returnToQueue" @conflict="reload" />
         </div>
         <ModerationDecisionPanel v-if="data.moderationDecisionId" :id="data.moderationDecisionId" />
       </div>

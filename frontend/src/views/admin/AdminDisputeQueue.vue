@@ -65,7 +65,7 @@ async function claim(id: number) {
           </el-table-column>
           <el-table-column label="关联任务" width="110">
             <template #default="{ row }">
-              <router-link v-if="row.taskId" class="action-link mono" :to="{ name: 'task-detail', params: { taskId: row.taskId } }">
+              <router-link v-if="row.taskId" class="action-link mono" :to="{ name: 'admin-task', params: { taskId: row.taskId } }">
                 #{{ row.taskId }}
               </router-link>
               <span v-else class="muted">—</span>
@@ -77,7 +77,8 @@ async function claim(id: number) {
           </el-table-column>
           <el-table-column label="经办人" width="105">
             <template #default="{ row }">
-              <span v-if="row.handlerId" class="mono">#{{ row.handlerId }}</span>
+              <span v-if="row.handlerId === session.identity?.id">本人经办</span>
+              <span v-else-if="row.handlerId">他人经办</span>
               <span v-else class="muted">待认领</span>
             </template>
           </el-table-column>
@@ -102,7 +103,7 @@ async function claim(id: number) {
               >
                 认领争议
               </el-button>
-              <span v-else class="muted">由其他管理员处理</span>
+              <span v-else class="muted">{{ row.status === 'OPEN' ? '他人处理中' : '已裁决' }}</span>
             </template>
           </el-table-column>
         </el-table>

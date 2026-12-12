@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import { useAdminQueue } from '@/composables/useAdminPage'
+import BackLink from '@/components/shared/BackLink.vue'
 import { getDispute, getFulfillmentDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -17,6 +18,7 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
 const route = useRoute()
+const returnToQueue = useAdminQueue('admin-disputes')
 const session = useSessionStore()
 const id = computed(() => Number(route.params.id))
 const { data, loading, error, load } = useRequest<Schema<'DisputeView'>>()
@@ -41,14 +43,11 @@ watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
 <template>
   <article class="stack">
     <nav class="detail-crumb" aria-label="争议导航">
-      <router-link class="crumb-back" :to="{ name: 'admin-disputes' }">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回争议队列
-      </router-link>
-      <router-link v-if="dispute?.taskId" class="action-link" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
+      <BackLink :fallback="{ name: 'admin-disputes' }" label="返回争议队列" />
+      <router-link v-if="dispute?.taskId" class="action-link" :to="{ name: 'admin-task', params: { taskId: dispute.taskId } }">
         查看原任务
       </router-link>
-      <router-link v-if="dispute?.fulfillmentId" class="crumb-link" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } }">
+      <router-link v-if="dispute?.fulfillmentId" class="crumb-link" :to="{ name: 'admin-fulfillment', params: { fulfillmentId: dispute.fulfillmentId } }">
         查看履约页
       </router-link>
     </nav>
@@ -67,13 +66,13 @@ watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
           <div class="stack">
             <el-descriptions :column="2" border>
               <el-descriptions-item label="关联任务">
-                <router-link v-if="dispute.taskId" class="action-link mono" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
+                <router-link v-if="dispute.taskId" class="action-link mono" :to="{ name: 'admin-task', params: { taskId: dispute.taskId } }">
                   任务 #{{ dispute.taskId }}
                 </router-link>
                 <span v-else class="muted">—</span>
               </el-descriptions-item>
               <el-descriptions-item label="关联履约">
-                <router-link v-if="dispute.fulfillmentId" class="action-link mono" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } }">
+                <router-link v-if="dispute.fulfillmentId" class="action-link mono" :to="{ name: 'admin-fulfillment', params: { fulfillmentId: dispute.fulfillmentId } }">
                   履约 #{{ dispute.fulfillmentId }}
                 </router-link>
                 <span v-else class="muted">—</span>
@@ -81,7 +80,7 @@ watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
               <el-descriptions-item label="发起人">
                 <div class="actions">
                   <DisplayLabel :value="dispute.initiatorRole" :labels="fulfillmentRoles" :dot="false" />
-                  <router-link v-if="dispute.initiatorId" class="action-link" :to="{ name: 'user-profile', params: { userId: dispute.initiatorId } }">
+                  <router-link v-if="dispute.initiatorId" class="action-link" :to="{ name: 'admin-user', params: { userId: dispute.initiatorId } }">
                     {{ userNames[dispute.initiatorId] || `用户 #${dispute.initiatorId}` }}
                   </router-link>
                 </div>
@@ -107,7 +106,7 @@ watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
         <CompletionSubmissions :submissions="data.submissions" show-authors :user-names="userNames" />
         <FulfillmentHistory :history="data.history" show-authors :user-names="userNames" />
         <div v-if="dispute.status === 'OPEN' && dispute.handlerId === session.identity?.id" class="admin-decision-bar">
-          <DisputeRulingDialog :id="id" :disabled="fulfillmentLoading || !!fulfillmentError || !fulfillmentData" :reward-type="fulfillmentData?.task?.rewardType" @decided="reload" />
+          <DisputeRulingDialog :id="id" :disabled="fulfillmentLoading || !!fulfillmentError || !fulfillmentData" :reward-type="fulfillmentData?.task?.rewardType" @decided="returnToQueue" @conflict="reload" />
         </div>
       </div>
     </LoadState>

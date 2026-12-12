@@ -3,7 +3,8 @@ import BrandLogo from '@/components/shared/BrandLogo.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  ArrowLeft,
+  LogOut,
+  ShieldCheck,
   BadgeCheck,
   FileCheck2,
   Flag,
@@ -11,6 +12,8 @@ import {
   Scale,
   Users
 } from '@lucide/vue'
+import { useSessionStore } from '@/stores/session'
+import { useAction } from '@/composables/useRequest'
 import { dashboardTodos } from '@/api/admin'
 import type { Schema } from '@/api/types'
 
@@ -18,6 +21,14 @@ type TodoType = NonNullable<Schema<'DashboardTodo'>['type']>
 
 const route = useRoute()
 const router = useRouter()
+const session = useSessionStore()
+const { busy, run } = useAction()
+const queues = ['AdminUsersView', 'AdminVerificationQueue', 'AdminContentQueue', 'AdminDisputeQueue', 'AdminReportTargets']
+
+async function logout() {
+  if (await run(session.logout)) await router.replace({ name: 'login' })
+}
+
 const todoCounts = ref<Partial<Record<TodoType, number>>>({})
 
 const links: { name: string; label: string; icon: typeof LayoutDashboard; todoType?: TodoType }[] = [
@@ -28,6 +39,10 @@ const links: { name: string; label: string; icon: typeof LayoutDashboard; todoTy
   { name: 'admin-reports', label: '举报处理', icon: Flag, todoType: 'REPORT' },
   { name: 'admin-disputes', label: '履约争议', icon: Scale, todoType: 'DISPUTED_TASK' }
 ]
+
+const todos = computed(() => links.flatMap(item => item.todoType
+  ? [{ name: item.name, label: item.label, count: todoCounts.value[item.todoType] }]
+  : []))
 
 const totalPending = computed(() =>
   Object.values(todoCounts.value).reduce((sum, value) => sum + (value ?? 0), 0)
@@ -53,6 +68,7 @@ watch(() => route.fullPath, () => {
 function isActive(name: string) {
   const current = String(route.name ?? '')
   if (name === 'admin-content-reviews') return current.startsWith('admin-content') || current === 'admin-archived-post'
+  if (name === 'admin-users') return current === 'admin-users' || current === 'admin-user'
   if (name === 'admin-reports') return current.startsWith('admin-report')
   if (name === 'admin-disputes') return current.startsWith('admin-dispute')
   return current === name
@@ -96,16 +112,27 @@ function isActive(name: string) {
       </div>
 
       <div class="admin-rail__footer">
-        <router-link class="admin-back-link" to="/">
-          <ArrowLeft :size="15" aria-hidden="true" />
-          <span>返回用户端</span>
+        <router-link class="admin-back-link" :to="{ name: 'admin-security' }">
+          <ShieldCheck :size="15" aria-hidden="true" />账号安全
         </router-link>
+        <button type="button" class="admin-back-link" :disabled="busy" @click="logout">
+          <LogOut :size="15" aria-hidden="true" />退出登录
+        </button>
       </div>
     </aside>
 
     <main class="admin-content">
       <div class="admin-content__inner">
-        <router-view />
+        <router-view v-slot="{ Component }">
+          <KeepAlive :key="session.sessionVersion" :include="queues">
+            <component
+              :is="Component"
+              :key="route.name"
+              v-bind="route.name === 'admin-dashboard' ? { todos } : {}"
+              @queue-changed="loadTodos"
+            />
+          </KeepAlive>
+        </router-view>
       </div>
     </main>
   </div>
@@ -133,6 +160,7 @@ function isActive(name: string) {
 
 .admin-rail__top {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -228,6 +256,7 @@ function isActive(name: string) {
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
+.admin-back-link.router-link-active,
 .admin-back-link:hover {
   background: var(--color-surface-hover);
   color: var(--color-brand);
@@ -256,7 +285,7 @@ function isActive(name: string) {
 
 @media (max-width: 860px) {
   .admin-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-rail {
@@ -304,6 +333,7 @@ function isActive(name: string) {
   }
 
   .admin-back-link {
+    flex: 1;
     display: inline-flex;
   }
 }

@@ -13,7 +13,7 @@ import PagePagination from '@/components/shared/PagePagination.vue'
 type ViewMode = 'tickets' | 'targets'
 
 const router = useRouter()
-const viewMode = ref<ViewMode>('tickets')
+const viewMode = ref<ViewMode>('targets')
 const filters = reactive<Query<'reports'>>({ status: 'PENDING' })
 
 const ticketPage = useAdminPage(page => listReports({
@@ -37,23 +37,9 @@ watch(viewMode, resetActive)
 
 async function openTarget(row: Schema<'ReportGroup'>) {
   if (!row.targetType || !row.targetId) return
-  if ((row.reportCount ?? 0) === 1) {
-    try {
-      const res = await listReports({
-        targetType: row.targetType,
-        targetId: row.targetId,
-        status: filters.status,
-        page: 1,
-        size: 1
-      })
-      const singleId = res.items?.[0]?.id
-      if (singleId) {
-        await router.push({ name: 'admin-report-evidence', params: { id: singleId }, query: { status: filters.status } })
-        return
-      }
-    } catch {
-      // Fallback to grouped target list.
-    }
+  if (row.reportCount === 1 && row.latestReportId) {
+    await router.push({ name: 'admin-report-evidence', params: { id: row.latestReportId }, query: { status: filters.status } })
+    return
   }
   await router.push({
     name: 'admin-report-target',
@@ -74,7 +60,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
           全部工单
         </button>
         <button type="button" class="segment-btn" :class="{ 'is-active': viewMode === 'targets' }" @click="viewMode = 'targets'">
-          按目标聚合
+          按举报对象
         </button>
       </div>
     </div>
@@ -145,7 +131,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="累计举报数" width="120" align="right">
+          <el-table-column :label="filters.status === 'PENDING' ? '待处理举报' : '举报数'" width="120" align="right">
             <template #default="{ row }">
               <span class="cb-badge cb-badge--warning tabular">{{ row.reportCount ?? 0 }} 条</span>
             </template>

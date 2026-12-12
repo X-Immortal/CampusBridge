@@ -13,6 +13,8 @@ import AdminDistributionPanel from '@/components/admin/AdminDistributionPanel.vu
 import AdminTrendPanel from '@/components/admin/AdminTrendPanel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
+defineProps<{ todos: { name: string; label: string; count?: number }[] }>()
+
 type MetricKey = Exclude<keyof Schema<'DashboardSummary'>, 'updatedAt'>
 
 const scaleMetrics: { field: MetricKey; label: string; tone?: 'brand' | 'success' }[] = [
@@ -56,6 +58,14 @@ watch(days, refreshTrend, { immediate: true })
       </span>
     </div>
 
+    <section class="stack stack--sm">
+      <h2 class="group-heading">待处理</h2>
+      <nav class="dashboard-queues" aria-label="待处理队列">
+        <router-link v-for="item in todos" :key="item.name" :to="{ name: item.name }">
+          {{ item.label }}<strong class="tabular">{{ item.count ?? '—' }}</strong>
+        </router-link>
+      </nav>
+    </section>
     <section class="stack stack--sm">
       <h2 class="group-heading">平台运行规模</h2>
       <LoadState :loading="overview.loading.value" :error="overview.error.value" @retry="overview.load(dashboardSummary)">
@@ -108,6 +118,15 @@ watch(days, refreshTrend, { immediate: true })
 </template>
 
 <style scoped>
+.dashboard-queues { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.dashboard-queues a {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px; color: var(--color-brand); border-radius: var(--radius-control);
+  background: var(--color-surface-hover);
+}
+.dashboard-queues a:hover { text-decoration: underline; }
+.dashboard-queues strong { font-size: 1.2rem; }
+
 .group-heading {
   margin: 0;
   font-size: var(--font-size-xs);

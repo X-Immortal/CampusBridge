@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import BackLink from '@/components/shared/BackLink.vue'
 import { listReports } from '@/api/admin'
 import type { Query } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -35,10 +35,7 @@ watch([targetType, targetId, queryStatus], () => {
 <template>
   <section class="stack">
     <nav class="detail-crumb" aria-label="举报导航">
-      <router-link class="crumb-back" :to="{ name: 'admin-reports' }">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回举报列表
-      </router-link>
+      <BackLink :fallback="{ name: 'admin-reports' }" label="返回举报列表" />
     </nav>
 
     <div class="view-toolbar">
@@ -73,7 +70,7 @@ watch([targetType, targetId, queryStatus], () => {
           </el-table-column>
           <el-table-column label="举报人" width="110">
             <template #default="{ row }">
-              <router-link v-if="row.reporterId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: row.reporterId } }">
+              <router-link v-if="row.reporterId" class="action-link mono" :to="{ name: 'admin-user', params: { userId: row.reporterId } }">
                 #{{ row.reporterId }}
               </router-link>
               <span v-else class="muted">—</span>

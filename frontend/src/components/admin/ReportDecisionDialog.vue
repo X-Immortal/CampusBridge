@@ -2,13 +2,14 @@
 import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { dismissReport, punishReport } from '@/api/admin'
+import { ApiError } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
 import { reportSeverities } from '@/constants/governance'
 
-const props = defineProps<{ id: number; targetLabel?: string; targetType?: string }>()
-const emit = defineEmits<{ decided: [] }>()
+const props = defineProps<{ id: number; targetLabel?: string; targetType?: string; ownerId?: number; pendingCount?: number }>()
+const emit = defineEmits<{ decided: []; conflict: [] }>()
 type Decision = Schema<'PunishReportRequest'>
 
 const form = ref<FormInstance>()
@@ -54,14 +55,20 @@ async function submit() {
   const decisionNote = fields.decisionNote.trim()
   const disableAccount = fields.severity === 'SEVERE' && Boolean(fields.disableAccount)
   if (disableAccount && banDuration.value === 'temporary' && !fields.disableDays) return
-  const success = await run(() => action === 'punish'
+  const success = await run(() => (action === 'punish'
     ? punishReport(id, {
       severity: fields.severity,
       decisionNote,
       disableAccount,
       disableDays: disableAccount && banDuration.value === 'temporary' ? fields.disableDays : undefined
     })
-    : dismissReport(id, { decisionNote: decisionNote || undefined }),
+    : dismissReport(id, { decisionNote: decisionNote || undefined })).catch(error => {
+      if (error instanceof ApiError && error.status === 409) {
+        mode.value = undefined
+        emit('conflict')
+      }
+      throw error
+    }),
   action === 'punish' ? '已提交合并处分' : '已合并驳回举报')
   if (success) {
     mode.value = undefined
@@ -79,7 +86,7 @@ async function submit() {
     v-model="visible" append-to-body :title="mode === 'punish' ? '合并处分' : '合并驳回'" width="min(94vw, 560px)"
     destroy-on-close :show-close="!busy" :close-on-click-modal="false" :before-close="close" :close-on-press-escape="!busy"
   >
-    <p>处理针对 <strong>{{ targetLabel || `目标 #${id}` }}</strong> 的全部待处理举报。</p>
+    <p>处理针对 <strong>{{ targetLabel || `目标 #${id}` }}</strong> 的全部待处理举报<span v-if="pendingCount">（当前 {{ pendingCount }} 条）</span>。{{ mode === 'punish' ? '同一目标只扣一次信用分。' : '' }}</p>
     <p v-if="mode === 'punish' && targetType === 'TASK'">处置任务内容；进行中的交付与报酬纠纷仍通过争议处理。</p>
     <el-form ref="form" :model="fields" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item v-if="mode === 'punish'" label="处分等级" prop="severity">
@@ -91,7 +98,7 @@ async function submit() {
         </el-select>
       </el-form-item>
       <el-form-item v-if="mode === 'punish' && fields.severity === 'SEVERE'">
-        <el-checkbox v-model="fields.disableAccount">同时禁用责任账号</el-checkbox>
+        <el-checkbox v-model="fields.disableAccount">同时封禁责任账号 {{ ownerId ? "#" + ownerId : "" }}</el-checkbox>
       </el-form-item>
       <el-form-item v-if="mode === 'punish' && fields.disableAccount" label="封禁时长">
         <el-radio-group v-model="banDuration"><el-radio-button value="temporary">限时封禁</el-radio-button><el-radio-button value="permanent">永久封禁</el-radio-button></el-radio-group>

@@ -54,6 +54,7 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
     if (to.meta.auth && !session.identity) {
       return router.hasRoute('login') ? { name: 'login', query: { redirect: to.fullPath } } : '/'
     }
+    if (session.isAdmin && !to.meta.admin) return { name: 'admin-dashboard' }
     if (to.meta.admin && !session.isAdmin) return '/'
     if (to.name === 'messages' && to.query.tab !== 'private') {
       const inbox = useInboxStore()

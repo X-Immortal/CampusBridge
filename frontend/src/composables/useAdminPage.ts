@@ -1,4 +1,5 @@
-import { ref, watch } from 'vue'
+import { onActivated, onDeactivated, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useRequest } from './useRequest'
 
 export function useAdminPage<T extends { total?: number; size?: number }>(fetchPage: (page: number) => Promise<T>) {
@@ -19,6 +20,18 @@ export function useAdminPage<T extends { total?: number; size?: number }>(fetchP
     else page.value = 1
   }
 
+  let revisit = false
+  onDeactivated(() => { revisit = true })
+  onActivated(() => { if (revisit) void reload() })
   watch(page, reload, { immediate: true })
   return { ...list, page, reload, reset }
+}
+
+export function useAdminQueue(name: string) {
+  const router = useRouter()
+  return () => {
+    const back = router.options.history.state.back
+    if (typeof back === 'string' && router.resolve(back).name === name) router.back()
+    else void router.replace({ name })
+  }
 }

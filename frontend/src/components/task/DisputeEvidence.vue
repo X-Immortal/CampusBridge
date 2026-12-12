@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
@@ -10,7 +10,7 @@ const props = defineProps<{
   userNames?: Record<number, string>
 }>()
 
-const router = useRouter()
+const route = useRoute()
 
 function uploaderLabel(userId?: number) {
   if (!userId) return '参与者'
@@ -31,9 +31,9 @@ function uploaderLabel(userId?: number) {
         <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" class="evidence-card__img" />
         <div class="evidence-card__meta tabular">
           <router-link
-            v-if="image.uploaderId && router.hasRoute('user-profile')"
+            v-if="image.uploaderId"
             class="link-title"
-            :to="{ name: 'user-profile', params: { userId: image.uploaderId } }"
+            :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId: image.uploaderId } }"
           >
             {{ uploaderLabel(image.uploaderId) }}
           </router-link>

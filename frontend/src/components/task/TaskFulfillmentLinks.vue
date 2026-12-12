@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ArrowRight } from '@lucide/vue'
 import { listTaskFulfillments } from '@/api/task'
 import type { Schema } from '@/api/types'
@@ -9,6 +10,7 @@ import { fulfillmentStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
+const route = useRoute()
 const props = defineProps<{ taskId: number; activeId?: number }>()
 const { data, loading, error, load } = useRequest<Schema<'FulfillmentView'>[]>()
 
@@ -29,7 +31,7 @@ watch(() => props.taskId, reload, { immediate: true })
           :key="item.id"
           class="fulfillment-link"
           :class="{ 'fulfillment-link--active': item.id === activeId }"
-          :to="{ name: 'fulfillment-detail', params: { fulfillmentId: item.id } }"
+          :to="{ name: route.meta.admin ? 'admin-fulfillment' : 'fulfillment-detail', params: { fulfillmentId: item.id } }"
         >
           <div class="actions">
             <strong>履约 #{{ item.id }}</strong>

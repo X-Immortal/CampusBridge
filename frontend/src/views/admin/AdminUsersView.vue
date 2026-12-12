@@ -118,7 +118,7 @@ async function unban(user: AdminUser) {
               <div class="user-cell">
                 <UserAvatar :src="row.avatarUrl" :name="row.nickname" size="xs" />
                 <div class="user-cell__meta">
-                  <router-link v-if="row.userId" class="action-link" :to="{ name: 'user-profile', params: { userId: row.userId } }">
+                  <router-link v-if="row.userId" class="action-link" :to="{ name: 'admin-user', params: { userId: row.userId } }">
                     {{ row.nickname || `用户 #${row.userId}` }}
                   </router-link>
                   <span class="muted user-cell__email">{{ row.email }}</span>

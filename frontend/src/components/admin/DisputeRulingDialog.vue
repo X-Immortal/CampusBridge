@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { ruleDispute } from '@/api/admin'
+import { ApiError } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
@@ -9,7 +10,7 @@ import { disputeRulings } from '@/constants/governance'
 
 type Ruling = Schema<'ResolveDisputeRequest'>
 const props = defineProps<{ id: number; disabled?: boolean; rewardType?: Schema<'TaskView'>['rewardType'] }>()
-const emit = defineEmits<{ decided: [] }>()
+const emit = defineEmits<{ decided: []; conflict: [] }>()
 const visible = ref(false)
 const form = ref<FormInstance>()
 const model = reactive<Partial<Ruling>>({ note: '' })
@@ -48,7 +49,13 @@ async function submit() {
   if (props.disabled || !await form.value?.validate().catch(() => false)) return
   const { ruling, note } = model
   if (!ruling || !note?.trim()) return
-  if (await run(() => ruleDispute(id, { ruling, note: note.trim() }), '已提交争议裁决')) {
+  if (await run(() => ruleDispute(id, { ruling, note: note.trim() }).catch(error => {
+    if (error instanceof ApiError && error.status === 409) {
+      visible.value = false
+      emit('conflict')
+    }
+    throw error
+  }), '已提交争议裁决')) {
     visible.value = false
     emit('decided')
   }

@@ -15,6 +15,7 @@ import PagePagination from '@/components/shared/PagePagination.vue'
 
 type VerificationStatus = Query<'listVerifications'>['status']
 
+const emit = defineEmits<{ 'queue-changed': [] }>()
 const status = ref<VerificationStatus>('PENDING')
 const keyword = ref('')
 const submittedKeyword = ref('')
@@ -37,6 +38,10 @@ const statusTabs: { value: VerificationStatus; label: string }[] = [
 watch([status, submittedKeyword], () => {
   selected.value = undefined
   reset()
+})
+
+watch(data, page => {
+  if (selected.value) selected.value = page?.items?.find(item => item.id === selected.value?.id)
 })
 
 function submitSearch() {
@@ -64,10 +69,9 @@ async function review(reason?: string) {
     () => reason ? rejectVerification(id, { reason }) : approveVerification(id),
     reason ? '已驳回实名认证申请' : '已通过实名认证'
   )
-  if (success) {
-    selected.value = undefined
-    await reload()
-  }
+  if (success) selected.value = undefined
+  await reload()
+  emit('queue-changed')
 }
 </script>
 
@@ -142,7 +146,7 @@ async function review(reason?: string) {
           <div>
             <dt>用户</dt>
             <dd>
-              <router-link v-if="selected.userId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: selected.userId } }">
+              <router-link v-if="selected.userId" class="action-link mono" :to="{ name: 'admin-user', params: { userId: selected.userId } }">
                 #{{ selected.userId }}
               </router-link>
               <span v-else class="muted">—</span>

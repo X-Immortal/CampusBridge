@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import { useAdminQueue } from '@/composables/useAdminPage'
+import BackLink from '@/components/shared/BackLink.vue'
 import { approveContentReview, getContentReview, rejectContentReview } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -14,6 +15,7 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
 const route = useRoute()
+const returnToQueue = useAdminQueue('admin-content-reviews')
 const id = computed(() => Number(route.params.id))
 const { data, error, loading, load } = useRequest<Schema<'ReviewTicketView'>>()
 const { busy, run } = useAction()
@@ -27,7 +29,8 @@ async function review(reason?: string) {
   if (await run(
     () => reason ? rejectContentReview(ticketId, { reason }) : approveContentReview(ticketId),
     reason ? '已驳回送审内容' : '已通过内容审核'
-  )) await reload()
+  )) returnToQueue()
+  else await reload()
 }
 
 watch(id, reload, { immediate: true })
@@ -36,10 +39,7 @@ watch(id, reload, { immediate: true })
 <template>
   <article class="stack">
     <nav class="detail-crumb" aria-label="审核导航">
-      <router-link class="crumb-back" :to="{ name: 'admin-content-reviews' }">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回审核队列
-      </router-link>
+      <BackLink :fallback="{ name: 'admin-content-reviews' }" label="返回审核队列" />
       <router-link
         v-if="data?.targetType === 'POST' && data.targetId"
         class="action-link"
@@ -50,7 +50,7 @@ watch(id, reload, { immediate: true })
       <router-link
         v-else-if="data?.targetType === 'TASK' && data.targetId"
         class="action-link"
-        :to="{ name: 'task-detail', params: { taskId: data.targetId } }"
+        :to="{ name: 'admin-task', params: { taskId: data.targetId } }"
       >
         查看任务页面
       </router-link>
@@ -72,7 +72,7 @@ watch(id, reload, { immediate: true })
                 </div>
               </el-descriptions-item>
               <el-descriptions-item label="提交人">
-                <router-link v-if="data.authorId" class="action-link mono" :to="{ name: 'user-profile', params: { userId: data.authorId } }">
+                <router-link v-if="data.authorId" class="action-link mono" :to="{ name: 'admin-user', params: { userId: data.authorId } }">
                   用户 #{{ data.authorId }}
                 </router-link>
                 <span v-else class="muted">—</span>

@@ -7,6 +7,6 @@ const session = useSessionStore()
 
 <template>
   <el-config-provider :locale="zhCn">
-    <router-view v-if="session.ready" :key="session.sessionVersion" />
+    <router-view v-if="session.ready && (!$route.meta.auth || session.identity) && Boolean($route.meta.admin) === session.isAdmin" :key="session.sessionVersion" />
   </el-config-provider>
 </template>

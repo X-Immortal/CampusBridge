@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import { fulfillmentEvents, fulfillmentStatuses } from '@/constants/task'
@@ -12,7 +12,7 @@ const props = defineProps<{
   userNames?: Record<number, string>
 }>()
 
-const router = useRouter()
+const route = useRoute()
 
 function operatorLabel(userId?: number) {
   if (!userId) return ''
@@ -38,13 +38,11 @@ function operatorLabel(userId?: number) {
             <DisplayLabel v-if="event.fromStatus !== event.toStatus" :value="event.toStatus" :labels="fulfillmentStatuses" />
             <template v-if="showAuthors && event.operatorId">
               <router-link
-                v-if="router.hasRoute('user-profile')"
                 class="crumb-link"
-                :to="{ name: 'user-profile', params: { userId: event.operatorId } }"
+                :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId: event.operatorId } }"
               >
                 {{ operatorLabel(event.operatorId) }}
               </router-link>
-              <span v-else class="muted">{{ operatorLabel(event.operatorId) }}</span>
             </template>
           </div>
           <p v-if="event.note" class="preserve-lines history-note">{{ event.note }}</p>

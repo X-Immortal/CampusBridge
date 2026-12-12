@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import { Lock } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -6,6 +7,7 @@ import { taskCategories, taskStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import TaskParticipant from './TaskParticipant.vue'
 
+const route = useRoute()
 defineProps<{ task: Schema<'TaskListItemView'> }>()
 </script>
 
@@ -35,7 +37,7 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
         <div class="route-callout__head">
           <Lock :size="13" aria-hidden="true" />
           <strong>路线与交付私密提示</strong>
-          <span class="route-callout__note">仅发布者与接单者可见</span>
+          <span class="route-callout__note">{{ route.meta.admin ? '仅限经办争议时查阅' : '仅发布者、接单者和争议经办人可见' }}</span>
         </div>
         <p class="preserve-lines route-callout__body">{{ task.routeHint }}</p>
       </section>

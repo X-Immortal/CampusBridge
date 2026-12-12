@@ -41,7 +41,8 @@ watch(() => session.sessionVersion, (version) => {
 })
 session.listenForSessionChanges(() => {
   const route = router.currentRoute.value
-  if (route.meta.admin && session.identity && !session.isAdmin) void router.replace('/')
+  if (session.isAdmin && !route.meta.admin) void router.replace({ name: 'admin-dashboard' })
+  else if (route.meta.admin && session.identity && !session.isAdmin) void router.replace('/')
   else if (route.meta.auth && !session.identity) promptLogin()
 })
 
