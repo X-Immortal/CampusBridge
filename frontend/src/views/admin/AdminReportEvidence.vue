@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAdminQueue } from '@/composables/useAdminPage'
+import { useAdminQueue, useCaseColumns } from '@/composables/useAdminPage'
 import BackLink from '@/components/shared/BackLink.vue'
 import { getReport, listReports } from '@/api/admin'
 import type { Schema } from '@/api/types'
@@ -17,6 +17,7 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
 const route = useRoute()
+const columns = useCaseColumns()
 const returnToQueue = useAdminQueue('admin-reports')
 const id = computed(() => Number(route.params.id))
 const { data, error, loading, load } = useRequest<Schema<'ReportView'>>()
@@ -65,7 +66,7 @@ watch(id, reload, { immediate: true })
             <DisplayLabel :value="data.status" :labels="reportStatuses" />
           </header>
           <div class="stack">
-            <el-descriptions :column="2" border>
+            <el-descriptions :column="columns" border>
               <el-descriptions-item label="举报目标">
                 <div class="actions">
                   <DisplayLabel :value="data.targetType" :labels="reportTargets" :dot="false" />
@@ -87,8 +88,8 @@ watch(id, reload, { immediate: true })
                 </router-link>
                 <span v-else class="muted">—</span>
               </el-descriptions-item>
-              <el-descriptions-item label="举报原因" :span="2">{{ data.reason }}</el-descriptions-item>
-              <el-descriptions-item label="补充描述" :span="2">
+              <el-descriptions-item label="举报原因" :span="columns">{{ data.reason }}</el-descriptions-item>
+              <el-descriptions-item label="补充描述" :span="columns">
                 <span class="preserve-lines">{{ data.description || '—' }}</span>
               </el-descriptions-item>
             </el-descriptions>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAdminQueue } from '@/composables/useAdminPage'
+import { useAdminQueue, useCaseColumns } from '@/composables/useAdminPage'
 import BackLink from '@/components/shared/BackLink.vue'
 import { getDispute, getFulfillmentDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
@@ -18,6 +18,7 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
 const route = useRoute()
+const columns = useCaseColumns()
 const returnToQueue = useAdminQueue('admin-disputes')
 const session = useSessionStore()
 const id = computed(() => Number(route.params.id))
@@ -64,7 +65,7 @@ watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
           </header>
 
           <div class="stack">
-            <el-descriptions :column="2" border>
+            <el-descriptions :column="columns" border>
               <el-descriptions-item label="关联任务">
                 <router-link v-if="dispute.taskId" class="action-link mono" :to="{ name: 'admin-task', params: { taskId: dispute.taskId } }">
                   任务 #{{ dispute.taskId }}
@@ -88,8 +89,8 @@ watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
               <el-descriptions-item label="发起时间"><span class="tabular">{{ formatDateTime(dispute.createdAt) }}</span></el-descriptions-item>
               <el-descriptions-item v-if="dispute.handlerId" label="经办人"><span class="mono">#{{ dispute.handlerId }}</span></el-descriptions-item>
               <el-descriptions-item v-if="dispute.handledAt" label="裁决时间"><span class="tabular">{{ formatDateTime(dispute.handledAt) }}</span></el-descriptions-item>
-              <el-descriptions-item label="发起原因" :span="2"><span class="preserve-lines">{{ dispute.reason }}</span></el-descriptions-item>
-              <el-descriptions-item v-if="dispute.rulingNote" label="裁决说明" :span="2"><span class="preserve-lines">{{ dispute.rulingNote }}</span></el-descriptions-item>
+              <el-descriptions-item label="发起原因" :span="columns"><span class="preserve-lines">{{ dispute.reason }}</span></el-descriptions-item>
+              <el-descriptions-item v-if="dispute.rulingNote" label="裁决说明" :span="columns"><span class="preserve-lines">{{ dispute.rulingNote }}</span></el-descriptions-item>
             </el-descriptions>
 
 

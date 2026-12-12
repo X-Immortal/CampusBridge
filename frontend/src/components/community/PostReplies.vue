@@ -411,7 +411,12 @@ async function removeReply(row: Reply, rootId?: number) {
 </template>
 
 <style scoped>
-.focused-reply { background: var(--color-brand-soft); box-shadow: inset 3px 0 var(--color-brand); }
+.focused-reply {
+  background: var(--color-brand-soft);
+  box-shadow: inset 3px 0 var(--color-brand);
+  padding-inline: 12px;
+  scroll-margin-top: var(--header-offset);
+}
 .replies {
   padding: 16px var(--reading-pad, 28px) 18px;
   scroll-margin-top: 100px;

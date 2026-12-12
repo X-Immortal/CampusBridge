@@ -949,6 +949,9 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
     padding-left: 0;
   }
 
+  .notice-line__foot { gap: 2px 10px; }
+  .notice-line__foot time { font-size: 0.72rem; }
+
   .notice-flow {
     padding-left: 0;
     border-left: none;

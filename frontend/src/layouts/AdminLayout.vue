@@ -311,16 +311,20 @@ function isActive(name: string) {
   }
 
   .admin-nav {
-    display: flex;
-    overflow-x: auto;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
     padding-bottom: 2px;
   }
 
   .admin-nav__item {
-    flex: 0 0 auto;
+    gap: 4px;
     white-space: nowrap;
-    padding: 7px 12px;
+    padding: 7px 5px;
+  }
+
+  .admin-nav__left {
+    gap: 4px;
   }
 
   .admin-rail__footer {
@@ -336,5 +340,9 @@ function isActive(name: string) {
     flex: 1;
     display: inline-flex;
   }
+}
+@media (max-width: 420px) {
+  .admin-nav__left svg { display: none; }
+  .admin-nav__item { justify-content: center; }
 }
 </style>

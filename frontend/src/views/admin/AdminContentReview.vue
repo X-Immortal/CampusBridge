@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAdminQueue } from '@/composables/useAdminPage'
+import { useAdminQueue, useCaseColumns } from '@/composables/useAdminPage'
 import BackLink from '@/components/shared/BackLink.vue'
 import { approveContentReview, getContentReview, rejectContentReview } from '@/api/admin'
 import type { Schema } from '@/api/types'
@@ -15,6 +15,7 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
 const route = useRoute()
+const columns = useCaseColumns()
 const returnToQueue = useAdminQueue('admin-content-reviews')
 const id = computed(() => Number(route.params.id))
 const { data, error, loading, load } = useRequest<Schema<'ReviewTicketView'>>()
@@ -64,7 +65,7 @@ watch(id, reload, { immediate: true })
             <DisplayLabel :value="data.status" :labels="contentReviewStatuses" />
           </header>
           <div class="stack">
-            <el-descriptions :column="2" border>
+            <el-descriptions :column="columns" border>
               <el-descriptions-item label="审核对象">
                 <div class="actions">
                   <DisplayLabel :value="data.targetType" :labels="reportTargets" :dot="false" />
@@ -81,7 +82,7 @@ watch(id, reload, { immediate: true })
               <el-descriptions-item label="送审原因">{{ data.hitReason }}</el-descriptions-item>
               <el-descriptions-item v-if="data.handlerId" label="审核人"><span class="mono">#{{ data.handlerId }}</span></el-descriptions-item>
               <el-descriptions-item v-if="data.handledAt" label="审核时间"><span class="tabular">{{ formatDateTime(data.handledAt) }}</span></el-descriptions-item>
-              <el-descriptions-item v-if="data.decisionNote" label="审核说明" :span="2">{{ data.decisionNote }}</el-descriptions-item>
+              <el-descriptions-item v-if="data.decisionNote" label="审核说明" :span="columns">{{ data.decisionNote }}</el-descriptions-item>
             </el-descriptions>
 
           </div>
