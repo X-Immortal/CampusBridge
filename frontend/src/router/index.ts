@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { useSessionStore } from '@/stores/session'
+import { useInboxStore } from '@/stores/inbox'
 import UserLayout from '@/layouts/UserLayout.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import accountRoutes, { authRoutes } from './account'
@@ -54,6 +55,13 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
       return router.hasRoute('login') ? { name: 'login', query: { redirect: to.fullPath } } : '/'
     }
     if (to.meta.admin && !session.isAdmin) return '/'
+    if (to.name === 'messages' && to.query.tab !== 'private') {
+      const inbox = useInboxStore()
+      await Promise.allSettled([inbox.refreshMessages(), inbox.refreshNotifications()])
+      return !inbox.messages && inbox.notifications
+        ? { name: 'message-notifications' }
+        : { name: 'messages', query: { tab: 'private' } }
+    }
   })
   return router
 }

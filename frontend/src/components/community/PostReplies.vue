@@ -64,8 +64,16 @@ watch([page, () => props.post.id], () => {
 
 const focusedReply = computed(() => Number(route.query.reply) || undefined)
 const missingReply = ref(false)
-watch([data, focusedReply], async () => {
-  if (!focusedReply.value || !data.value) return
+watch([data, focusedReply, () => route.hash], async () => {
+  if (!data.value) return
+  if (!focusedReply.value) {
+    missingReply.value = false
+    if (route.hash === '#post-replies') {
+      await nextTick()
+      document.getElementById('post-replies')?.scrollIntoView()
+    }
+    return
+  }
   await nextTick()
   const target = document.getElementById('reply-' + focusedReply.value)
   missingReply.value = !target

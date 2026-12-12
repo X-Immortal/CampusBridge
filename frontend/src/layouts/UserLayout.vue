@@ -92,7 +92,7 @@ function isPrimaryActive(name: string) {
     if (['user-profile', 'reports', 'points', 'account'].includes(from)) return false
   }
   if (name === 'home') return ['home', 'post-detail', 'task-detail'].includes(current)
-  if (name === 'messages') return ['messages', 'message-thread', 'message-channel', 'message-notifications'].includes(current)
+  if (name === 'messages') return ['messages', 'message-thread', 'message-notifications'].includes(current)
   return mineRoutes.includes(current)
 }
 
