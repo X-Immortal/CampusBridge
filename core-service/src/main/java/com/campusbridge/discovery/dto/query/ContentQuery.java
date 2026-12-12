@@ -7,6 +7,7 @@ import com.campusbridge.discovery.enums.ContentSort;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import java.util.Set;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -23,6 +24,7 @@ public class ContentQuery extends PageQuery {
     @Schema(description = "按任务品类筛选；设置后只返回任务条目")
     private TaskCategory category;
     @Schema(description = "按任务所在校区筛选；设置后只返回任务条目")
+    @Size(max = 50)
     private String campus;
     @Schema(description = "按任务报酬方式筛选；设置后只返回任务条目")
     private RewardType rewardType;

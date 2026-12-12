@@ -10,10 +10,10 @@
       <arg name="authorId" column="author_id" javaType="java.lang.Long"/>
       <arg name="authorName" column="author_name" javaType="java.lang.String"/>
       <arg name="avatarFileId" column="author_avatar_file_id" javaType="java.lang.Long"/>
-      <arg name="category" column="category" javaType="java.lang.String"/>
+      <arg name="category" column="category" javaType="com.campusbridge.task.enums.TaskCategory"/>
       <arg name="tags" column="tags" javaType="java.util.List"
            typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
-      <arg name="status" column="status" javaType="java.lang.String"/>
+      <arg name="status" column="status" javaType="com.campusbridge.discovery.enums.ContentItemStatus"/>
       <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
       <arg name="sortTime" column="sort_time" javaType="java.time.LocalDateTime"/>
       <arg name="deadline" column="deadline" javaType="java.time.LocalDateTime"/>

@@ -3,8 +3,10 @@ package com.campusbridge.discovery.dto.view;
 import com.campusbridge.common.web.ApiPaths;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.campusbridge.discovery.enums.ContentItemStatus;
 import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.task.enums.RewardType;
+import com.campusbridge.task.enums.TaskCategory;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,9 +21,9 @@ public record ContentItemView(
         String authorName,
         @Schema(description = "作者头像地址，未设置头像时为空") String authorAvatarUrl,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        @Schema(description = "任务品类，仅任务条目返回") String category,
+        @Schema(description = "任务品类，仅任务条目返回") TaskCategory category,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> tags,
-        String status,
+        ContentItemStatus status,
         LocalDateTime createdAt,
         LocalDateTime sortTime,
         @Schema(description = "任务截止时间，仅任务条目返回") LocalDateTime deadline,
@@ -43,8 +45,9 @@ public record ContentItemView(
 
     @Schema(description = "内容流查询行，配图由服务层批量装配")
     public record Row(ContentItemType itemType, Long sourceId, String title, String summary,
-                      Long authorId, String authorName, Long avatarFileId, String category,
-                      List<String> tags, String status, LocalDateTime createdAt, LocalDateTime sortTime,
+                      Long authorId, String authorName, Long avatarFileId, TaskCategory category,
+                      List<String> tags, ContentItemStatus status,
+                      LocalDateTime createdAt, LocalDateTime sortTime,
                       LocalDateTime deadline, String campus, String location,
                       RewardType rewardType, Integer rewardAmount, String rewardDescription,
                       Integer replyCount, Integer likeCount, Boolean viewerLiked, Boolean viewerMarked) {
@@ -52,7 +55,7 @@ public record ContentItemView(
             List<String> images = imageFileIds == null ? List.of()
                     : imageFileIds.stream().map(fileId -> apiPaths.postImage(sourceId, fileId)).toList();
             return new ContentItemView(itemType, sourceId, title, summary, authorId, authorName,
-                    avatarFileId == null ? null : apiPaths.avatar(authorId, avatarFileId),
+                    apiPaths.avatar(authorId, avatarFileId),
                     category, tags, status, createdAt, sortTime, deadline, campus, location,
                     rewardType, rewardAmount, rewardDescription, images, images.size(),
                     replyCount == null ? 0 : replyCount,

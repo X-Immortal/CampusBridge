@@ -99,7 +99,9 @@ class TaskDiscoveryControllerTest {
     }
 
     @Test
-    void invalidSortIsRejectedInsteadOfFallingBack() throws Exception {
+    void invalidTaskFiltersAreRejected() throws Exception {
+        mvc.perform(get("/tasks").param("campus", "校".repeat(51))).andExpect(status().isBadRequest());
+        mvc.perform(get("/users/me/tasks").param("campus", "校".repeat(51))).andExpect(status().isBadRequest());
         mvc.perform(get("/tasks").param("sortBy", "UNKNOWN"))
                 .andExpect(status().isBadRequest());
     }

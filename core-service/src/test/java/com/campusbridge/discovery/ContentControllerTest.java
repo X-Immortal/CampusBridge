@@ -44,11 +44,13 @@ class ContentControllerTest {
         ContentService service = mock(ContentService.class);
         var mvc = MockMvcBuilders.standaloneSetup(new ContentController(service)).build();
 
-        for (String parameter : new String[]{"itemTypes", "sortBy"}) {
+        for (String parameter : Set.of("itemTypes", "sortBy", "category", "rewardType", "followingOnly")) {
             mvc.perform(get("/content").param(parameter, "UNKNOWN"))
                     .andExpect(status().isBadRequest());
         }
         mvc.perform(get("/content").param("page", "0").param("size", "101"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/content").param("campus", "校".repeat(51)))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }

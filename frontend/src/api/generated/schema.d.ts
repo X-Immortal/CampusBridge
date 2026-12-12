@@ -2949,8 +2949,11 @@ export interface components {
             authorName?: string;
             /** @description 任务所在校区，仅任务条目返回 */
             campus?: string;
-            /** @description 任务品类，仅任务条目返回 */
-            category?: string;
+            /**
+             * @description 任务品类，仅任务条目返回
+             * @enum {string}
+             */
+            category?: "ERRAND" | "AGENCY" | "TUTORING";
             /** Format: date-time */
             createdAt?: string;
             /**
@@ -2988,7 +2991,11 @@ export interface components {
             sortTime?: string;
             /** Format: int64 */
             sourceId?: number;
-            status?: string;
+            /**
+             * @description 公开内容流中的帖子与任务状态
+             * @enum {string}
+             */
+            status?: "PUBLISHED" | "OPEN";
             summary?: string;
             tags: string[];
             title?: string;

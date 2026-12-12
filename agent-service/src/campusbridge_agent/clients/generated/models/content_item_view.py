@@ -7,8 +7,10 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.content_item_view_category import ContentItemViewCategory
 from ..models.content_item_view_item_type import ContentItemViewItemType
 from ..models.content_item_view_reward_type import ContentItemViewRewardType
+from ..models.content_item_view_status import ContentItemViewStatus
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="ContentItemView")
@@ -24,7 +26,7 @@ class ContentItemView:
         author_id (int | Unset):
         author_name (str | Unset):
         campus (str | Unset): 任务所在校区，仅任务条目返回
-        category (str | Unset): 任务品类，仅任务条目返回
+        category (ContentItemViewCategory | Unset): 任务品类，仅任务条目返回
         created_at (datetime.datetime | Unset):
         deadline (datetime.datetime | Unset): 任务截止时间，仅任务条目返回
         image_count (int | Unset): 帖子配图数量
@@ -38,7 +40,7 @@ class ContentItemView:
         reward_type (ContentItemViewRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_time (datetime.datetime | Unset):
         source_id (int | Unset):
-        status (str | Unset):
+        status (ContentItemViewStatus | Unset): 公开内容流中的帖子与任务状态
         summary (str | Unset):
         title (str | Unset):
         viewer_liked (bool | Unset): 当前请求用户是否已点赞
@@ -50,7 +52,7 @@ class ContentItemView:
     author_id: int | Unset = UNSET
     author_name: str | Unset = UNSET
     campus: str | Unset = UNSET
-    category: str | Unset = UNSET
+    category: ContentItemViewCategory | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
     deadline: datetime.datetime | Unset = UNSET
     image_count: int | Unset = UNSET
@@ -64,7 +66,7 @@ class ContentItemView:
     reward_type: ContentItemViewRewardType | Unset = UNSET
     sort_time: datetime.datetime | Unset = UNSET
     source_id: int | Unset = UNSET
-    status: str | Unset = UNSET
+    status: ContentItemViewStatus | Unset = UNSET
     summary: str | Unset = UNSET
     title: str | Unset = UNSET
     viewer_liked: bool | Unset = UNSET
@@ -82,7 +84,9 @@ class ContentItemView:
 
         campus = self.campus
 
-        category = self.category
+        category: str | Unset = UNSET
+        if not isinstance(self.category, Unset):
+            category = self.category.value
 
         created_at: str | Unset = UNSET
         if not isinstance(self.created_at, Unset):
@@ -122,7 +126,9 @@ class ContentItemView:
 
         source_id = self.source_id
 
-        status = self.status
+        status: str | Unset = UNSET
+        if not isinstance(self.status, Unset):
+            status = self.status.value
 
         summary = self.summary
 
@@ -201,7 +207,12 @@ class ContentItemView:
 
         campus = d.pop("campus", UNSET)
 
-        category = d.pop("category", UNSET)
+        _category = d.pop("category", UNSET)
+        category: ContentItemViewCategory | Unset
+        if isinstance(_category, Unset):
+            category = UNSET
+        else:
+            category = ContentItemViewCategory(_category)
 
         _created_at = d.pop("createdAt", UNSET)
         created_at: datetime.datetime | Unset
@@ -254,7 +265,12 @@ class ContentItemView:
 
         source_id = d.pop("sourceId", UNSET)
 
-        status = d.pop("status", UNSET)
+        _status = d.pop("status", UNSET)
+        status: ContentItemViewStatus | Unset
+        if isinstance(_status, Unset):
+            status = UNSET
+        else:
+            status = ContentItemViewStatus(_status)
 
         summary = d.pop("summary", UNSET)
 

@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { publicTasks } from '@/api/account'
 import type { Result, Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
-import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
+import FeedPostCard, { type ProfileTaskCard } from '@/components/discovery/FeedPostCard.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
@@ -19,7 +19,7 @@ watch(() => props.userId, () => {
 watch(page, reload)
 
 /** 个人主页的任务与发现页同一种卡片。 */
-function card(task: Schema<'PublicTaskSummary'>): Schema<'ContentItemView'> {
+function card(task: Schema<'PublicTaskSummary'>): ProfileTaskCard {
   return {
     itemType: 'TASK',
     sourceId: task.id,

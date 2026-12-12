@@ -2210,6 +2210,8 @@ paths:
         schema:
           type: string
           description: 按任务所在校区筛选；设置后只返回任务条目
+          maxLength: 50
+          minLength: 0
       - description: 按任务报酬方式筛选；设置后只返回任务条目
         in: query
         name: rewardType
@@ -4571,6 +4573,8 @@ paths:
         required: false
         schema:
           type: string
+          maxLength: 50
+          minLength: 0
       - in: query
         name: rewardType
         required: false
@@ -5601,6 +5605,8 @@ paths:
         required: false
         schema:
           type: string
+          maxLength: 50
+          minLength: 0
       - in: query
         name: rewardType
         required: false
@@ -7428,6 +7434,10 @@ components:
         category:
           type: string
           description: 任务品类，仅任务条目返回
+          enum:
+          - ERRAND
+          - AGENCY
+          - TUTORING
         createdAt:
           type: string
           format: date-time
@@ -7479,6 +7489,10 @@ components:
           format: int64
         status:
           type: string
+          description: 公开内容流中的帖子与任务状态
+          enum:
+          - PUBLISHED
+          - OPEN
         summary:
           type: string
         tags:

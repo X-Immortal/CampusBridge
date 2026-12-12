@@ -136,8 +136,10 @@ from .completion_proof_view import CompletionProofView
 from .completion_reason_request import CompletionReasonRequest
 from .completion_submission_view import CompletionSubmissionView
 from .content_item_view import ContentItemView
+from .content_item_view_category import ContentItemViewCategory
 from .content_item_view_item_type import ContentItemViewItemType
 from .content_item_view_reward_type import ContentItemViewRewardType
+from .content_item_view_status import ContentItemViewStatus
 from .conversation_view import ConversationView
 from .create_conversation_request import CreateConversationRequest
 from .create_post_interaction_request import CreatePostInteractionRequest
@@ -462,8 +464,10 @@ __all__ = (
     "CompletionReasonRequest",
     "CompletionSubmissionView",
     "ContentItemView",
+    "ContentItemViewCategory",
     "ContentItemViewItemType",
     "ContentItemViewRewardType",
+    "ContentItemViewStatus",
     "ConversationView",
     "CreateConversationRequest",
     "CreatePostInteractionRequest",

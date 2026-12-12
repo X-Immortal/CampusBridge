@@ -12,8 +12,12 @@ import BusinessImage from '@/components/shared/BusinessImage.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
 
-/** 关注流里的整条内容：头像、作者、正文与配图都在位上，点开之前就能读完。 */
-const props = defineProps<{ item: Schema<'ContentItemView'>; activeTag?: string }>()
+export type ProfileTaskCard = Omit<Schema<'ContentItemView'>, 'itemType' | 'status'> & {
+  itemType: 'TASK'
+  status: Schema<'PublicTaskSummary'>['status']
+}
+
+const props = defineProps<{ item: Schema<'ContentItemView'> | ProfileTaskCard; activeTag?: string }>()
 const emit = defineEmits<{ topic: [tag: string] }>()
 
 const session = useSessionStore()
@@ -35,9 +39,7 @@ const images = computed(() => (props.item.images ?? []).slice(0, 9))
 const share = computed(() => images.value.length === 1 ? 'single' : images.value.length === 2 ? 'pair' : 'grid')
 const categoryLabel = computed(() => {
   const value = props.item.category
-  return value && Object.hasOwn(taskCategories, value)
-    ? taskCategories[value as keyof typeof taskCategories]
-    : '互助任务'
+  return value ? taskCategories[value] : '互助任务'
 })
 const deadline = computed(() => formatDeadlineStatus(props.item.deadline))
 const place = computed(() => [props.item.campus, props.item.location].filter(Boolean).join(' · '))

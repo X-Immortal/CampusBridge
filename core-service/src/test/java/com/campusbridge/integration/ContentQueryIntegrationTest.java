@@ -5,6 +5,7 @@ import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.discovery.dto.query.ContentQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
+import com.campusbridge.discovery.enums.ContentItemStatus;
 import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.discovery.enums.ContentSort;
 import com.campusbridge.discovery.mapper.ContentMapper;
@@ -132,8 +133,8 @@ class ContentQueryIntegrationTest {
                 + " WHERE id=?", taskId);
         var task = query(Set.of(ContentItemType.TASK), null, 1, 20).items().get(0);
         assertThat(task.authorName()).isEqualTo("同学一");
-        assertThat(task.category()).isEqualTo("ERRAND");
-        assertThat(task.status()).isEqualTo("OPEN");
+        assertThat(task.category()).isEqualTo(TaskCategory.ERRAND);
+        assertThat(task.status()).isEqualTo(ContentItemStatus.OPEN);
         assertThat(task.rewardType()).isEqualTo(RewardType.ONLINE);
         assertThat(task.rewardAmount()).isEqualTo(5);
         assertThat(task.rewardDescription()).isEqualTo("Thank you");
@@ -141,6 +142,7 @@ class ContentQueryIntegrationTest {
         jdbc.update("INSERT INTO post_tags(post_id,tag,slot) VALUES (?,'校园互助',0)", postId);
         var post = query(Set.of(ContentItemType.POST), null, 1, 20).items().get(0);
         assertThat(post.category()).isNull();
+        assertThat(post.status()).isEqualTo(ContentItemStatus.PUBLISHED);
         assertThat(post.tags()).containsExactly("校园互助");
         assertThat(post.rewardType()).isNull();
         assertThat(post.rewardAmount()).isNull();
@@ -223,6 +225,23 @@ class ContentQueryIntegrationTest {
         var viewer = query(Set.of(ContentItemType.POST), null, 1, 20, author).items().get(0);
         assertThat(viewer.viewerLiked()).isTrue();
         assertThat(viewer.viewerMarked()).isFalse();
+    }
+
+    @Test
+    void mixedFeedDoesNotAttachPostImagesToTaskWithSameId() {
+        long postId = post("PUBLISHED", baseTime);
+        long taskId = task("OPEN", baseTime, baseTime.plusDays(1));
+        long id = Math.max(postId, taskId);
+        jdbc.update("UPDATE posts SET id=? WHERE id=?", id, postId);
+        jdbc.update("UPDATE tasks SET id=? WHERE id=?", id, taskId);
+        jdbc.update("INSERT INTO post_files(post_id,file_id,sort_order) VALUES (?,?,0)", id, firstFileId);
+
+        var items = query(null, null, 1, 20).items();
+        assertThat(items).hasSize(2).allSatisfy(item -> {
+            int expected = item.itemType() == ContentItemType.POST ? 1 : 0;
+            assertThat(item.images()).hasSize(expected);
+            assertThat(item.imageCount()).isEqualTo(expected);
+        });
     }
 
     @Test
