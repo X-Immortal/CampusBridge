@@ -92,7 +92,7 @@ export function chatTimeDivider(value?: string, previousValue?: string, now = Da
   if (sameDay && instant - previous < chatGapMs) return
 
   const time = clock.format(instant)
-  const label = sameDay ? '' : dayLabel(instant, now, 'chat')
+  const label = dayLabel(instant, now, 'chat')
   return label ? `${label} ${time}` : time
 }
 

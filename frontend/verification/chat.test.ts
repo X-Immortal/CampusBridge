@@ -21,12 +21,14 @@ it('私信按相邻消息的间隔分段，满五分钟或跨天再显示时间'
   assert.equal(chatTimeDivider('2026-12-12T16:00:00Z', '2026-12-12T23:59:00', now), '00:00')
 })
 
-it('私信每天首次标时显示相对日期，同一天后续只显示时分', () => {
+it('历史私信每段都标明日期或星期，只有今天省略日期', () => {
   const now = Date.parse('2026-12-13T12:00:00+08:00')
-  assert.equal(chatTimeDivider('2026-12-12T18:40:00', undefined, now), '昨天 18:40')
+  assert.equal(chatTimeDivider('2026-12-12T18:40:00', '2026-12-12T17:40:00', now), '昨天 18:40')
   assert.equal(chatTimeDivider('2026-12-09T19:55:00', undefined, now), '星期三 19:55')
-  assert.equal(chatTimeDivider('2026-12-09T20:55:00', '2026-12-09T19:55:00', now), '20:55')
+  assert.equal(chatTimeDivider('2026-12-09T20:55:00', '2026-12-09T19:55:00', now), '星期三 20:55')
   assert.equal(chatTimeDivider('2026-12-06T18:40:00', undefined, now), '12月6日 18:40')
+  assert.equal(chatTimeDivider('2026-12-03T18:55:00', '2026-12-03T17:55:00', now), '12月3日 18:55')
+  assert.equal(chatTimeDivider('2026-12-03T18:56:00', '2026-12-03T18:55:00', now), undefined)
   assert.equal(chatTimeDivider('2025-12-06T18:40:00', undefined, now), '2025年12月6日 18:40')
 })
 
