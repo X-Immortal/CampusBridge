@@ -176,7 +176,7 @@ public class TaskServiceImpl implements TaskService {
     private void apply(Task task, CreateTaskRequest form) {
         task.setCategory(form.category());
         task.setMatchingMode(form.matchingMode() != null ? form.matchingMode()
-                : form.category().defaultMatchingMode());
+                : form.category().getDefaultMatchingMode());
         task.setTitle(form.title());
         task.setDescription(form.description());
         task.setCampus(form.campus());

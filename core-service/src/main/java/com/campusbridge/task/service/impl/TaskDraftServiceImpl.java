@@ -84,7 +84,7 @@ public class TaskDraftServiceImpl implements TaskDraftService {
     private void apply(TaskDraft draft, SaveTaskDraftRequest request) {
         draft.setCategory(request.category());
         draft.setMatchingMode(request.matchingMode() == null && request.category() != null
-                ? request.category().defaultMatchingMode() : request.matchingMode());
+                ? request.category().getDefaultMatchingMode() : request.matchingMode());
         draft.setTitle(request.title());
         draft.setDescription(request.description());
         draft.setCampus(request.campus());

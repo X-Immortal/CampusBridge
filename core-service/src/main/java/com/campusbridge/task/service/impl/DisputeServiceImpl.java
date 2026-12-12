@@ -126,14 +126,14 @@ public class DisputeServiceImpl implements DisputeService {
         row.setStatus(DisputeStatus.RESOLVED);
         row.setHandledAt(LocalDateTime.now());
         TaskWorkflow.require(disputes.resolveOpen(row) == 1);
-        outcome.finish(locked.task(), attempt, ruling.terminalStatus(), ruling.rewardsRequester(), admin,
+        outcome.finish(locked.task(), attempt, ruling.getTerminalStatus(), ruling.rewardsRequester(), admin,
                 FulfillmentEventType.DISPUTE_RESOLVED);
         for (long participant : new long[]{attempt.getRequesterId(), attempt.getProviderId()}) {
             workflow.notify(admin, participant, FulfillmentEventType.DISPUTE_RESOLVED, "履约争议已裁决",
                     RelatedType.DISPUTE, row.getId());
         }
-        if (ruling.liableRole() != null) {
-            boolean providerLiable = ruling.liableRole() == FulfillmentRole.PROVIDER;
+        if (ruling.getLiableRole() != null) {
+            boolean providerLiable = ruling.getLiableRole() == FulfillmentRole.PROVIDER;
             long penalized = providerLiable ? attempt.getProviderId() : attempt.getRequesterId();
             long peer = providerLiable ? attempt.getRequesterId() : attempt.getProviderId();
             credit.apply(penalized, peer, CreditEvent.DISPUTE_BREACH, id);
