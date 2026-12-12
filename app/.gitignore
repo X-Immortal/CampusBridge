@@ -1,0 +1,13 @@
+.cache/
+.hvigor/
+.arkui/
+.ohpm/
+build/
+oh_modules/
+node_modules/
+local.properties
+*.hap
+*.p12
+*.p7b
+*.cer
+*.jks

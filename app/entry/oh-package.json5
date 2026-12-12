@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "2.0.0",
+  "dependencies": {
+    "@ohos/axios": "2.2.15",
+    "@agenui/agenui": "1.10.0",
+    "fluid-markdown": "1.0.11"
+  }
+}
