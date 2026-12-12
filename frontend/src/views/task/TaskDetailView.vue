@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import BackLink from '@/components/shared/BackLink.vue'
-import { computed, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowRight } from '@lucide/vue'
 import { getTaskDetail } from '@/api/task'
@@ -8,8 +8,7 @@ import type { Schema } from '@/api/types'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
-import { formatDateTime, formatDeadlineStatus } from '@/composables/presentation'
-import { deadlineInFuture } from '@/composables/task/taskState'
+import { campusTimestamp, formatDateTime, formatDeadlineStatus } from '@/composables/presentation'
 import { matchingModes } from '@/constants/task'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
@@ -27,16 +26,26 @@ const { data: task, loading, error, load } = useRequest<Schema<'TaskListItemView
 const owner = computed(() => !!session.identity && task.value?.requesterId === session.identity.id)
 const participant = computed(() => owner.value || (!!session.identity && task.value?.providerId === session.identity.id))
 const chatPeer = computed(() => owner.value ? task.value?.providerId : task.value?.requesterId)
-const deadlineInfo = computed(() => formatDeadlineStatus(task.value?.deadline))
+const now = ref(Date.now())
+const timer = setInterval(() => { now.value = Date.now() }, 1000)
+onScopeDispose(() => clearInterval(timer))
+const recruiting = computed(() => task.value?.status === 'OPEN' && campusTimestamp(task.value.deadline) > now.value)
+const deadlineInfo = computed(() => formatDeadlineStatus(task.value?.deadline, now.value))
 
 const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: string } | undefined>(() => {
+  const online = owner.value && task.value?.rewardType === 'ONLINE'
+  const frozen = online ? '托管的 ' + task.value?.rewardAmount + ' 积分仍在冻结中。' : ''
+  const refund = online ? '托管积分已退回可用余额。' : ''
   switch (task.value?.status) {
+    case 'OPEN':
+      if (recruiting.value) return undefined
+      return { tone: 'warning', text: '招募已截止。' + (owner.value ? frozen + '系统发出提醒满 24 小时后，仍未接单的任务将自动取消。' + (online ? '取消时退回积分。' : '') : '') }
     case 'PENDING_REVIEW':
-      return { tone: 'warning', text: '该任务正在等待管理员内容审核，审核通过后将公开招募。' }
+      return { tone: 'warning', text: '任务已提交审核，暂未公开。可在“我的任务 · 我发布的”查看结果。' + frozen }
     case 'REJECTED':
-      return { tone: 'danger', text: '该任务未通过内容审核，可修改内容后通过“再来一单”重新发布。' }
+      return { tone: 'danger', text: '任务未通过审核。' + refund + '可用“再发一个类似任务”修改后重新提交。' }
     case 'CANCELLED':
-      return { tone: 'info', text: '任务已取消，招募已结束。' }
+      return { tone: 'info', text: '任务已取消。' + refund }
     case 'TERMINATED':
       return { tone: 'info', text: '该任务已终止，不再继续履约或招募。' }
     default:
@@ -61,7 +70,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="任务导航">
-      <BackLink :fallback="{ name: 'home', query: { view: 'tasks' } }" label="求助" />
+      <BackLink :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">
@@ -118,7 +127,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
                   查看任务进展
                   <ArrowRight :size="15" aria-hidden="true" />
                 </router-link>
-                <TaskMatchingActions :task="task" @updated="afterUpdate" />
+                <TaskMatchingActions :task="task" :recruiting="recruiting" @updated="afterUpdate" />
               </div>
 
               <div v-if="chatPeer || !owner" class="side-panel__foot">
@@ -132,7 +141,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
             <TaskCandidates
               v-if="owner && task.matchingMode === 'APPLICATION'"
               :task-id="id"
-              :recruiting="task.status === 'OPEN' && deadlineInFuture(task.deadline)"
+              :recruiting="recruiting"
               @updated="afterUpdate"
             />
             <TaskFulfillmentLinks :task-id="id" :active-id="task.currentFulfillmentId" />

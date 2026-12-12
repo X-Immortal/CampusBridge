@@ -36,10 +36,10 @@ export function formatRelativeTime(value?: string | null) {
   return shortDateTime.format(instant)
 }
 
-export function formatDeadlineStatus(value?: string | null) {
+export function formatDeadlineStatus(value?: string | null, now = Date.now()) {
   const instant = campusTimestamp(value)
   if (Number.isNaN(instant)) return { text: '—', urgent: false, expired: false }
-  const diffMs = instant - Date.now()
+  const diffMs = instant - now
   if (diffMs <= 0) return { text: '已截止', urgent: false, expired: true }
   const diffMin = Math.ceil(diffMs / 60_000)
   if (diffMin < 60) return { text: `剩 ${diffMin} 分钟`, urgent: true, expired: false }

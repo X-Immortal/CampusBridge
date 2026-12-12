@@ -29,9 +29,9 @@ const { data: taskDetail, load: loadTaskDetail } = useRequest<Schema<'TaskListIt
 const { busy, run } = useAction()
 const dialog = ref(false)
 const dispute = computed(() => data.value?.dispute)
-const fulfillment = computed(() => fulfillmentData.value?.fulfillment)
+const fulfillment = computed(() => fulfillmentData.value?.fulfillment?.id === dispute.value?.fulfillmentId ? fulfillmentData.value?.fulfillment : undefined)
 const taskSummary = computed(() => fulfillmentData.value?.task)
-const task = computed(() => taskDetail.value)
+const task = computed(() => taskDetail.value?.id === dispute.value?.taskId ? taskDetail.value : undefined)
 
 const isRequester = computed(() => !!session.identity && fulfillment.value?.requesterId === session.identity.id)
 const peerId = computed(() => {
@@ -86,12 +86,11 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
         :to="{ name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } }"
       >
         <ArrowLeft :size="15" aria-hidden="true" />
-        返回任务进展
+        返回本次协作
       </router-link>
       <router-link v-if="dispute?.taskId" class="crumb-link" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
         任务说明
       </router-link>
-      <router-link class="crumb-link" :to="{ name: 'my-fulfillments' }">任务进展</router-link>
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">

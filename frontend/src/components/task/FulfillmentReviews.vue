@@ -76,7 +76,7 @@ watch(() => [props.taskId, props.fulfillmentId], reload, { immediate: true })
     >
       <el-form ref="formRef" :model="form" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
         <el-form-item label="评分" prop="rating"><el-rate v-model="form.rating" show-text :texts="['很不满意', '不满意', '一般', '满意', '很满意']" /></el-form-item>
-        <p class="dialog-consequence">评价提交后不可修改。</p>
+        <p class="dialog-consequence">评价提交后不可修改。请通过站内私信联系，评语中勿留联系方式。</p>
         <el-form-item :label="form.rating > 0 && form.rating < 3 ? '差评原因' : '评语（选填）'" prop="comment">
           <el-input v-model="form.comment" type="textarea" :rows="3" maxlength="500" show-word-limit />
         </el-form-item>

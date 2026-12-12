@@ -30,8 +30,18 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
           <Star :size="12" aria-hidden="true" />
           {{ reputation.reviewSummary.averageRating ? reputation.reviewSummary.averageRating.toFixed(1) + ' 分' : '暂无评价' }}
         </span>
-        <span>完成发单 {{ reputation.reviewSummary.requesterCompletedCount ?? 0 }} 次</span>
-        <span>完成接单 {{ reputation.reviewSummary.providerCompletedCount ?? 0 }} 次</span>
+        <span>
+          完成发单 {{ reputation.reviewSummary.requesterCompletedCount ?? 0 }} 次
+          <template v-if="reputation.reviewSummary.requesterReviewCount">
+            · {{ Math.round((reputation.reviewSummary.requesterPositiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewSummary.requesterReviewCount }} 条）
+          </template>
+        </span>
+        <span>
+          完成接单 {{ reputation.reviewSummary.providerCompletedCount ?? 0 }} 次
+          <template v-if="reputation.reviewSummary.providerReviewCount">
+            · {{ Math.round((reputation.reviewSummary.providerPositiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewSummary.providerReviewCount }} 条）
+          </template>
+        </span>
       </div>
     </div>
   </div>

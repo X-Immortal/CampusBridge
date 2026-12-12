@@ -30,7 +30,7 @@ const { data, loading, error, load } = useRequest<Schema<'FulfillmentDetailView'
 const { data: taskDetail, error: taskError, load: loadTaskDetail } = useRequest<Schema<'TaskListItemView'>>()
 const fulfillment = computed(() => data.value?.fulfillment)
 const taskSummary = computed(() => data.value?.task)
-const task = computed(() => taskDetail.value)
+const task = computed(() => taskDetail.value?.id === taskSummary.value?.id ? taskDetail.value : undefined)
 const dispute = computed(() => data.value?.dispute)
 const mayReview = computed(() => !!fulfillment.value && fulfillmentActions(fulfillment.value, session.identity?.id).review)
 const isRequester = computed(() => !!session.identity && fulfillment.value?.requesterId === session.identity.id)
@@ -79,8 +79,8 @@ function reload() {
 
 watch([id, () => session.identity?.id], reload, { immediate: true })
 watch(() => taskSummary.value?.id, taskId => {
+  taskDetail.value = undefined
   if (taskId) void loadTaskDetail(() => getTaskDetail(taskId))
-  else taskDetail.value = undefined
 }, { immediate: true })
 </script>
 
@@ -119,8 +119,23 @@ watch(() => taskSummary.value?.id, taskId => {
             </el-steps>
 
             <el-alert v-if="fulfillment.status === 'PENDING_CONFIRMATION'" type="warning" :closable="false" show-icon
-              :title="autoAcceptAt ? `${formatDateTime(autoAcceptAt)} 起自动验收` : '等待发布者验收'"
+              :title="autoAcceptAt ? `${formatDateTime(autoAcceptAt)} 起自动验收` : (isRequester ? '请对照交付标准验收' : '等待发布者验收')"
               :description="autoAcceptAt ? '到时仍未处理，将自动完成任务。' : '提交满 24 小时提醒，提醒满 24 小时自动验收。'" />
+            <div v-if="task?.completionStandard" class="doc-section">
+              <h2 class="doc-section__label">交付标准</h2>
+              <p class="preserve-lines prose-text doc-section__text">{{ task.completionStandard }}</p>
+            </div>
+
+            <p v-if="fulfillment.status === 'DISPUTED'" class="status-banner status-banner--warning">
+              自动验收和结算已暂停。
+              <router-link v-if="dispute?.id" class="action-link" :to="{ name: 'dispute-detail', params: { disputeId: dispute.id } }">查看争议与补证</router-link>
+            </p>
+            <p v-if="mayReview" class="status-banner status-banner--info">
+              {{ taskSummary?.rewardType === 'ONLINE' ? '托管报酬已结算给接单者。' : '本次协作已完成。' }}双方可各评价一次。
+            </p>
+            <p v-else-if="isAbnormalEnd && fulfillment.status !== 'WITHDRAWN'" class="status-banner status-banner--warning">
+              本次协作已终止。{{ taskSummary?.rewardType === 'ONLINE' ? '托管积分已退回发布者。' : '' }}双方不能互评。
+            </p>
             <CompletionSubmissions v-if="data?.submissions?.length" :submissions="data.submissions" show-authors :user-names="userNames" />
 
             <div class="participants-grid">
@@ -148,11 +163,6 @@ watch(() => taskSummary.value?.id, taskId => {
             <div v-if="task?.description" class="doc-section">
               <h2 class="doc-section__label">任务说明</h2>
               <p class="preserve-lines prose-text doc-section__text">{{ task.description }}</p>
-            </div>
-
-            <div v-if="task?.completionStandard" class="doc-section">
-              <h2 class="doc-section__label">交付标准</h2>
-              <p class="preserve-lines prose-text doc-section__text">{{ task.completionStandard }}</p>
             </div>
 
             <dl class="meta-grid tabular">
@@ -229,7 +239,7 @@ watch(() => taskSummary.value?.id, taskId => {
                 <DisplayLabel :value="dispute.ruling" :labels="disputeRulings" />
               </div>
               <router-link class="action-link" :to="{ name: 'dispute-detail', params: { disputeId: dispute.id } }">
-                查看争议与补证
+                {{ dispute.status === 'OPEN' ? '查看争议与补证' : '查看裁决' }}
                 <ArrowRight :size="14" aria-hidden="true" />
               </router-link>
             </div>

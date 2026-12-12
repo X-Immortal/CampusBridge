@@ -8,11 +8,10 @@ import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
-import { deadlineInFuture } from '@/composables/task/taskState'
 import { applicationStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 
-const props = defineProps<{ task: Schema<'TaskListItemView'> }>()
+const props = defineProps<{ task: Schema<'TaskListItemView'>; recruiting: boolean }>()
 const emit = defineEmits<{ updated: [] }>()
 const router = useRouter()
 const route = useRoute()
@@ -26,7 +25,6 @@ const applyError = ref('')
 const { confirmDiscard } = useUnsavedChanges(() => applying.value && !!applyMessage.value.trim(), () => busy.value && applying.value)
 
 const owner = computed(() => !!session.identity && props.task.requesterId === session.identity.id)
-const recruiting = computed(() => props.task.status === 'OPEN' && deadlineInFuture(props.task.deadline))
 const ownApplication = computed(() => data.value?.find(item => item.task?.id === props.task.id)?.application)
 const pending = computed(() => ownApplication.value?.status === 'PENDING')
 const mayApply = computed(() => !loading.value && !error.value && !pending.value && ownApplication.value?.status !== 'ACCEPTED')
@@ -39,7 +37,7 @@ async function cancel() {
   const id = props.task.id
   if (!id) return
   try {
-    await ElMessageBox.confirm('取消后将停止招募或审核。', '取消任务', {
+    await ElMessageBox.confirm(props.task.rewardType === 'ONLINE' ? '取消后退回托管的 ' + props.task.rewardAmount + ' 积分，不扣信用分。' : '取消后将停止招募或审核，不扣信用分。', '取消任务', {
       type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '保留任务'
     })
   } catch {
