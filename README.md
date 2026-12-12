@@ -33,6 +33,7 @@ CampusBridge 是校园互助应用，提供社区交流、跑腿与代办任务�
 | 核心文档 | 用途 |
 | --- | --- |
 | [需求规格](docs/core/srs.md) | 业务范围、角色权限、状态规则与验收条件 |
+| [Web 产品设计](docs/core/web-product-design.md) | 用户目标、信息组织、核心交互与跨页面一致性 |
 | [系统架构](docs/core/architecture.md) | 技术选择、模块职责、数据归属与一致性设计 |
 | [接口使用说明](docs/core/api-guide.md) | 公共响应、调用顺序与文件提交方案 |
 | [开发与运行](docs/core/development.md) | 配置、启动、数据库迁移与验证命令 |

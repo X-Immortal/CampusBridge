@@ -2,9 +2,10 @@
 
 ## 文档入口
 
-日常 1.0 开发以 `docs/core/` 中的五份文档为入口。完整导航见 [docs/README.md](docs/README.md)。
+日常 1.0 开发以 `docs/core/` 为入口。完整导航见 [docs/README.md](docs/README.md)。
 
 - `docs/core/srs.md`：指导开发与验收的业务范围、角色权限、状态规则和验收条件。
+- [Web 产品设计](docs/core/web-product-design.md) 定义用户目标、信息组织、核心交互与跨页面一致性。
 - `docs/core/architecture.md`：系统技术选择、模块职责、数据归属与核心一致性设计。
 - `docs/core/api-guide.md`：当前接口公共结构、调用顺序及动态载荷的兼容说明。
 - `docs/core/development.md`：配置、启动、数据库和验证操作。
