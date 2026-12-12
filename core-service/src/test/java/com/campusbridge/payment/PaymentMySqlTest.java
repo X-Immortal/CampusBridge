@@ -5,7 +5,10 @@ import com.campusbridge.common.event.AccountRegistered;
 import com.campusbridge.common.event.FirstVerificationApproved;
 import com.campusbridge.payment.service.EscrowService;
 import com.campusbridge.payment.service.PointService;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -80,6 +83,29 @@ class PaymentMySqlTest {
         assertThat(compete(() -> points.checkIn(account), () -> points.checkIn(account))).isEqualTo(1);
         assertThat(points.account(account).balance()).isEqualTo(105);
         assertThat(points.transactions(account, null, 1, 20).items()).hasSize(2);
+    }
+
+    @Test
+    void streakContinuesFromYesterdayAcrossYearsAndStopsAtFirstGap() {
+        long id = user();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Shanghai"));
+        jdbc.batchUpdate("INSERT INTO point_check_ins(user_id,check_in_date,reward_amount) VALUES(?,?,?)",
+                IntStream.rangeClosed(1, 399).mapToObj(i -> new Object[]{id, today.minusDays(i), 5}).toList());
+
+        var before = points.account(id);
+        assertThat(before.checkedInToday()).isFalse();
+        assertThat(before.streakDays()).isEqualTo(399);
+        assertThat(before.recentCheckInDates()).hasSize(6);
+        var after = points.checkIn(id);
+        assertThat(after.streakDays()).isEqualTo(400);
+        assertThat(after.recentCheckInDates()).containsExactlyElementsOf(
+                IntStream.range(0, 7).mapToObj(today::minusDays).toList());
+        assertThat(points.account(id)).isEqualTo(after);
+
+        jdbc.update("DELETE FROM point_check_ins WHERE user_id=? AND check_in_date=?", id, today.minusDays(3));
+        var withGap = points.account(id);
+        assertThat(withGap.streakDays()).isEqualTo(3);
+        assertThat(withGap.recentCheckInDates()).hasSize(6).contains(today.minusDays(6));
     }
 
     @Test
