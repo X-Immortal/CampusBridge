@@ -80,6 +80,7 @@ async function saveAvatar() {
         </div>
       </div>
 
+      <p class="muted">昵称和简介会公开展示，请通过站内私信联系，勿填写联系方式。</p>
       <el-form ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="saveProfile">
         <div class="profile-grid">
           <el-form-item label="昵称" prop="nickname" :rules="[{ required: true, message: '请输入昵称' }, ...nicknameRules]">

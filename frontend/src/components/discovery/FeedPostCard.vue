@@ -2,11 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, Clock, MapPin, MessageSquare, Star, ThumbsUp } from '@lucide/vue'
-import { cancelInteraction, createInteraction } from '@/api/community'
+import { cancelInteraction, createInteraction, getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
 import { useAction } from '@/composables/useRequest'
-import { taskCategories } from '@/constants/task'
+import { taskCategories, matchingModes, taskStatuses } from '@/constants/task'
 import { useSessionStore } from '@/stores/session'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
@@ -18,7 +18,7 @@ export type ProfileTaskCard = Omit<Schema<'ContentItemView'>, 'itemType' | 'stat
 }
 
 const props = defineProps<{ item: Schema<'ContentItemView'> | ProfileTaskCard; activeTag?: string }>()
-const emit = defineEmits<{ topic: [tag: string] }>()
+const emit = defineEmits<{ topic: [tag: string]; unmarked: [] }>()
 
 const session = useSessionStore()
 const router = useRouter()
@@ -41,17 +41,21 @@ const categoryLabel = computed(() => {
   const value = props.item.category
   return value ? taskCategories[value] : '互助任务'
 })
-const deadline = computed(() => formatDeadlineStatus(props.item.deadline))
+const deadline = computed(() => {
+  const status = props.item.status
+  if (status && status !== 'OPEN' && status !== 'PUBLISHED') return { text: taskStatuses[status], urgent: false }
+  return formatDeadlineStatus(props.item.deadline)
+})
 const place = computed(() => [props.item.campus, props.item.location].filter(Boolean).join(' · '))
 
-const liked = ref(false)
-const marked = ref(false)
+const liked = ref<boolean>()
+const marked = ref<boolean>()
 const likeCount = ref(0)
 const replyCount = ref(0)
 
 watch(() => props.item, item => {
-  liked.value = Boolean(item.viewerLiked)
-  marked.value = Boolean(item.viewerMarked)
+  liked.value = item.viewerLiked
+  marked.value = item.viewerMarked
   likeCount.value = item.likeCount ?? 0
   replyCount.value = item.replyCount ?? 0
 }, { immediate: true, deep: false })
@@ -67,9 +71,15 @@ async function toggle(kind: 'LIKE' | 'MARK') {
   if (!target || !requireLogin() || reacting.value) return
   const active = kind === 'LIKE' ? liked : marked
   await runReact(async () => {
+    if (active.value === undefined) {
+      const detail = await getPostDetail(target)
+      liked.value = !!detail.likedByCurrentUser
+      marked.value = !!detail.markedByCurrentUser
+    }
     if (active.value) {
       await cancelInteraction(target, { type: kind })
       active.value = false
+      if (kind === 'MARK') emit('unmarked')
       if (kind === 'LIKE') likeCount.value = Math.max(0, likeCount.value - 1)
     } else {
       await createInteraction(target, { type: kind })
@@ -143,8 +153,9 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       </span>
       <span v-if="place" class="feed-card__meta-item">
         <MapPin :size="13" aria-hidden="true" />
-        {{ place }}
+        {{ place }}{{ item.deliveryLocation ? ' → ' + item.deliveryLocation : '' }}
       </span>
+      <span v-if="item.matchingMode">{{ matchingModes[item.matchingMode] }}</span>
       <span v-if="item.rewardDescription" class="feed-card__meta-note">{{ item.rewardDescription }}</span>
     </p>
 
@@ -159,7 +170,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
         <router-link
           v-if="destination"
           class="feed-card__action"
-          :to="destination"
+          :to="{ ...destination, hash: '#post-replies' }"
           :aria-label="`查看 ${replyCount} 条回复`"
         >
           <MessageSquare :size="15" aria-hidden="true" />

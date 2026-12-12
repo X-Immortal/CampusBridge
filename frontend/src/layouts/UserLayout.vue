@@ -5,21 +5,17 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   ChevronDown,
   ClipboardList,
-  LogOut,
-  Settings,
+  FileEdit,
   PenLine,
-  Plus,
-  ShieldCheck,
-  UserRound
+  Plus
 } from '@lucide/vue'
 import { useSessionStore } from '@/stores/session'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useInboxStore } from '@/stores/inbox'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useNotificationStore } from '@/stores/notification'
-import { useAction } from '@/composables/useRequest'
+import PersonalCard from '@/components/account/PersonalCard.vue'
 import GlobalSearch from '@/components/shared/GlobalSearch.vue'
-import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -74,7 +70,7 @@ watch(() => session.identity ? session.sessionVersion : undefined, (version, _, 
   })
 }, { immediate: true })
 
-const { busy, run } = useAction()
+const walletRevision = ref(0)
 
 const primaryLinks = computed(() => [
   { name: 'home', label: '发现', count: 0 },
@@ -84,49 +80,28 @@ const primaryLinks = computed(() => [
   ] : [])
 ])
 
-const displayName = computed(() => {
-  if (!session.identity) return ''
-  return inbox.profile?.nickname?.trim() || (session.isAdmin ? '管理员' : '我的账户')
-})
-
 const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', 'fulfillment-detail', 'dispute-detail']
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
-  if (current === 'task-detail') {
+  if (['task-detail', 'post-detail', 'fulfillment-detail', 'dispute-detail'].includes(current)) {
     const back = router.options.history.state.back
-    const from = typeof back === 'string' ? router.resolve(back).name : undefined
-    if (from === 'my-tasks' || from === 'fulfillment-detail') return name === 'my-tasks'
+    const from = typeof back === 'string' ? String(router.resolve(back).name) : ''
+    if (from.startsWith('message')) return name === 'messages'
+    if (mineRoutes.includes(from)) return name === 'my-tasks'
+    if (['user-profile', 'reports', 'points', 'account'].includes(from)) return false
   }
   if (name === 'home') return ['home', 'post-detail', 'task-detail'].includes(current)
-  if (name === 'messages') return ['messages', 'message-thread', 'message-notifications'].includes(current)
+  if (name === 'messages') return ['messages', 'message-thread', 'message-channel', 'message-notifications'].includes(current)
   return mineRoutes.includes(current)
 }
 
-async function logout() {
-  if (await run(session.logout, '已退出登录')) {
-    await router.push('/')
-  }
-}
-
 function handlePublish(command: string) {
+  if (command === 'drafts') void router.push({ name: 'my-tasks', query: { board: 'drafts' } })
   if (command === 'task' && router.hasRoute('task-publish')) void router.push({ name: 'task-publish' })
   if (command === 'post' && router.hasRoute('post-publish')) void router.push({ name: 'post-publish' })
 }
 
-function handleAccountCommand(command: string) {
-  if (command === 'logout') {
-    void logout()
-    return
-  }
-  if (command === 'my-profile' && session.identity) {
-    void router.push({ name: 'user-profile', params: { userId: session.identity.id } })
-    return
-  }
-  if (router.hasRoute(command)) {
-    void router.push({ name: command })
-  }
-}
 </script>
 
 <template>
@@ -176,50 +151,16 @@ function handleAccountCommand(command: string) {
                 </el-dropdown-item>
                 <el-dropdown-item v-if="router.hasRoute('post-publish')" command="post">
                   <PenLine :size="14" class="menu-icon" aria-hidden="true" />
-                  发布动态
+                  发布帖子
+                </el-dropdown-item>
+                <el-dropdown-item v-if="session.identity?.verified" command="drafts" divided>
+                  <FileEdit :size="14" class="menu-icon" aria-hidden="true" />
+                  继续写任务草稿
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <template v-if="session.identity">
-            <el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
-              <button type="button" class="account-trigger" :disabled="busy" aria-label="个人菜单">
-                <UserAvatar :src="inbox.profile?.avatarUrl" :name="displayName" size="xs" />
-                <span class="account-trigger__name">{{ displayName }}</span>
-                <ChevronDown :size="14" class="account-trigger__caret" aria-hidden="true" />
-              </button>
-              <template #dropdown>
-                <div class="account-menu-head">
-                  <UserAvatar :src="inbox.profile?.avatarUrl" :name="displayName" size="sm" />
-                  <div class="account-menu-head__info">
-                    <strong>{{ displayName }}</strong>
-                    <span class="account-menu-head__meta">
-                      {{ session.isAdmin ? '管理员' : session.identity.verified ? '已校园实名' : '未实名认证' }}
-                    </span>
-                  </div>
-                </div>
-                <el-dropdown-menu>
-                  <el-dropdown-item v-if="router.hasRoute('user-profile')" command="my-profile">
-                    <UserRound :size="14" class="menu-icon" aria-hidden="true" />
-                    个人主页
-                  </el-dropdown-item>
-                  <el-dropdown-item command="account">
-                    <Settings :size="14" class="menu-icon" aria-hidden="true" />
-                    个人中心
-                  </el-dropdown-item>
-                  <el-dropdown-item v-if="session.isAdmin && router.hasRoute('admin-dashboard')" command="admin-dashboard" divided>
-                    <ShieldCheck :size="14" class="menu-icon" aria-hidden="true" />
-                    进入管理后台
-                  </el-dropdown-item>
-                  <el-dropdown-item command="logout" divided>
-                    <LogOut :size="14" class="menu-icon" aria-hidden="true" />
-                    退出登录
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </template>
-
+          <PersonalCard v-if="session.identity" :key="session.sessionVersion" @checked="walletRevision++" />
           <template v-else-if="router.hasRoute('login') && route.name !== 'login'">
             <router-link class="login-cta" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录</router-link>
           </template>
@@ -229,7 +170,7 @@ function handleAccountCommand(command: string) {
     </header>
 
     <main class="app-main">
-      <router-view :key="route.meta.auth ? session.sessionVersion : undefined" />
+      <router-view :key="route.name === 'points' ? session.sessionVersion + walletRevision : session.sessionVersion" />
     </main>
   </div>
 </template>
@@ -368,73 +309,12 @@ function handleAccountCommand(command: string) {
   flex-shrink: 0;
 }
 
-.account-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px 0 5px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-trigger);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.account-trigger:hover {
-  background: var(--color-surface-hover);
-  border-color: var(--control-border-hover);
-}
-
-.account-trigger__name {
-  max-width: 96px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.account-trigger__caret {
-  color: var(--color-text-muted);
-}
-
-.account-menu-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--color-border-soft);
-  min-width: 188px;
-}
-
-.account-menu-head__info {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.account-menu-head__info strong {
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.account-menu-head__meta {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
 .menu-icon {
   margin-right: 8px;
   color: var(--color-text-muted);
 }
 
 @media (max-width: 1120px) {
-  .account-trigger__name { display: none; }
-  .account-trigger { padding: 4px; }
   .site-brand { --brand-wordmark-display: none; }
 }
 
@@ -452,6 +332,7 @@ function handleAccountCommand(command: string) {
     justify-content: center;
   }
   .main-nav__link {
+    justify-content: center;
     text-align: center;
     min-width: 24%;
   }

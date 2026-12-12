@@ -367,7 +367,7 @@ function taskMeta(category?: Schema<'PublicTaskSummary'>['category'], campus?: s
     <template v-else>
       <section v-if="!session.identity?.verified" class="paper-surface verify-prompt">
         <span>完成校园实名认证后可保存和发布任务草稿。</span>
-        <router-link :to="{ name: 'account', query: { section: 'verification' } }">
+        <router-link :to="{ name: 'account', query: { section: 'verification', resume: route.fullPath } }">
           <el-button type="primary" size="small">前往实名认证</el-button>
         </router-link>
       </section>

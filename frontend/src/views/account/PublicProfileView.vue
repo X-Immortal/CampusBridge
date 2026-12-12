@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import {
-  ArrowLeftRight, BadgeCheck, ClipboardList, FileText, Flag, MapPin, MoreHorizontal,
+  ArrowLeftRight, Bookmark, MessageSquare, BadgeCheck, ClipboardList, FileText, Flag, MapPin, MoreHorizontal,
   Settings, Shield, ShieldBan, Star, UserCheck, UserPlus, Users
 } from '@lucide/vue'
 import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
@@ -12,7 +12,7 @@ import type { Result } from '@/api/types'
 import { creditLevels } from '@/constants/account'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
-import { useQueryChoice } from '@/composables/useQueryChoice'
+import MyPostsView from '@/views/community/MyPostsView.vue'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -23,7 +23,7 @@ import PublicReviewList from '@/components/account/PublicReviewList.vue'
 import PublicTaskList from '@/components/account/PublicTaskList.vue'
 import FollowListPanel from '@/components/account/FollowListPanel.vue'
 
-type ProfileTab = 'posts' | 'tasks' | 'reviews' | 'following' | 'followers'
+type ProfileTab = 'marked' | 'replied' | 'posts' | 'tasks' | 'reviews' | 'following' | 'followers'
 
 const session = useSessionStore()
 const route = useRoute()
@@ -31,7 +31,6 @@ const router = useRouter()
 const props = defineProps<{ userId: number }>()
 const { data: profile, loading, error, load } = useRequest<Result<'getUserHomepage'>>()
 const { busy, run } = useAction()
-const activeTab = useQueryChoice<ProfileTab>('tab', ['posts', 'tasks', 'reviews', 'following', 'followers'], 'posts')
 const blocked = ref(false)
 const reportRef = ref<InstanceType<typeof ReportButton>>()
 const isSelf = computed(() => !!session.identity && session.identity.id === props.userId)
@@ -39,11 +38,20 @@ const hasTags = computed(() => Boolean(profile.value?.interestTags?.length || pr
 
 const navItems = computed<{ key: ProfileTab; label: string; icon: typeof FileText; count?: number }[]>(() => [
   { key: 'posts', label: '帖子', icon: FileText },
+  ...(isSelf.value ? [
+    { key: 'replied' as const, label: '我的回复', icon: MessageSquare },
+    { key: 'marked' as const, label: '我的收藏', icon: Bookmark }
+  ] : []),
   { key: 'tasks', label: '任务', icon: ClipboardList },
   { key: 'reviews', label: '评价', icon: Star },
   { key: 'following', label: '关注', icon: Users, count: profile.value?.followingCount ?? 0 },
   { key: 'followers', label: '粉丝', icon: UserCheck, count: profile.value?.followerCount ?? 0 }
 ])
+
+const activeTab = computed<ProfileTab>({
+  get: () => navItems.value.find(item => item.key === route.query.tab)?.key ?? 'posts',
+  set: tab => { void router.replace({ query: { tab } }) }
+})
 
 async function refreshBlock() {
   if (!session.identity || isSelf.value) {
@@ -58,6 +66,7 @@ async function refreshBlock() {
 }
 
 async function reload() {
+  profile.value = undefined
   await load(() => getUserHomepage(props.userId))
   void refreshBlock()
 }
@@ -132,7 +141,7 @@ watch([() => props.userId, () => session.identity?.id], () => {
             <div v-if="isSelf" class="side-nav__section profile-nav-divider">
               <router-link :to="{ name: 'account' }" class="side-nav__item">
                 <Settings :size="16" aria-hidden="true" />
-                <span>账户设置</span>
+                <span>个人中心</span>
               </router-link>
             </div>
           </div>
@@ -168,7 +177,7 @@ watch([() => props.userId, () => session.identity?.id], () => {
               <div class="profile-hero__actions">
                 <template v-if="isSelf">
                   <router-link :to="{ name: 'account' }">
-                    <el-button>编辑资料</el-button>
+                    <el-button>个人中心 · 编辑资料</el-button>
                   </router-link>
                 </template>
                 <template v-else>
@@ -210,7 +219,12 @@ watch([() => props.userId, () => session.identity?.id], () => {
           </header>
 
           <main :key="userId" class="profile-content browse-main stack">
-            <PublicPostList v-if="activeTab === 'posts'" :user-id="userId" />
+            <MyPostsView
+              v-if="isSelf && (activeTab === 'posts' || activeTab === 'marked' || activeTab === 'replied')"
+              :key="activeTab"
+              :board="activeTab === 'posts' ? 'mine' : activeTab"
+            />
+            <PublicPostList v-else-if="activeTab === 'posts'" :user-id="userId" />
             <PublicTaskList v-else-if="activeTab === 'tasks'" :user-id="userId" />
             <section v-else-if="activeTab === 'reviews'" class="paper-surface review-panel">
               <PublicReviewList :user-id="userId" />
@@ -240,12 +254,20 @@ watch([() => props.userId, () => session.identity?.id], () => {
                 <span class="stat-row__label">发单完成</span>
                 <span class="stat-row__val">
                   <strong>{{ profile.reviewSummary.requesterCompletedCount ?? 0 }}</strong> 次
+                  <small v-if="profile.reviewSummary.requesterReviewCount">
+                    · {{ Math.round((profile.reviewSummary.requesterPositiveRate ?? 0) * 100) }}% 好评（{{ profile.reviewSummary.requesterReviewCount }} 条）
+                  </small>
+                  <small v-else> · 0 条评价</small>
                 </span>
               </div>
               <div v-if="profile.reviewSummary" class="stat-row">
                 <span class="stat-row__label">接单完成</span>
                 <span class="stat-row__val">
                   <strong>{{ profile.reviewSummary.providerCompletedCount ?? 0 }}</strong> 次
+                  <small v-if="profile.reviewSummary.providerReviewCount">
+                    · {{ Math.round((profile.reviewSummary.providerPositiveRate ?? 0) * 100) }}% 好评（{{ profile.reviewSummary.providerReviewCount }} 条）
+                  </small>
+                  <small v-else> · 0 条评价</small>
                 </span>
               </div>
             </div>
@@ -468,6 +490,9 @@ watch([() => props.userId, () => session.identity?.id], () => {
     position: static;
   }
   .profile-side-rail { gap: 0; }
+  .profile-side-rail .side-card + .side-card { padding-block: 3px; }
+  .profile-nav-rail .profile-nav-divider { display: none; }
+  .profile-hero__actions { margin-top: 0; }
   .stat-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .stat-row { display: grid; gap: 3px; }
   .side-card { padding: 12px; }

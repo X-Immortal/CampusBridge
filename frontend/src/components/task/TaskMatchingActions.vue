@@ -128,7 +128,7 @@ watch(() => [props.task.id, session.identity?.id], () => {
         </p>
         <router-link
           v-else-if="!session.identity.verified"
-          :to="{ name: 'account', query: { section: 'verification' } }"
+          :to="{ name: 'account', query: { section: 'verification', resume: route.fullPath } }"
           class="quiet-control"
         >完成校园实名后可接单</router-link>
         <el-popconfirm

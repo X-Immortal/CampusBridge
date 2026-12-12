@@ -13,6 +13,14 @@ export function changePassword(data: Schema<'ChangePasswordRequest'>) {
   return request<void>({ method: 'PUT', url: '/account/password', data })
 }
 
+export function frozenTasks(params: Query<'frozenTasks'>) {
+  return request<Result<'frozenTasks'>>({ method: 'GET', url: '/users/me/frozen-tasks', params })
+}
+
+export function creditHistory(params: Query<'creditHistory'>) {
+  return request<Result<'creditHistory'>>({ method: 'GET', url: '/users/me/credit-history', params })
+}
+
 export function getPointAccount() {
   return request<NonNullable<Schema<'ApiResponsePointAccountView'>['data']>>({ method: 'GET', url: '/points' })
 }

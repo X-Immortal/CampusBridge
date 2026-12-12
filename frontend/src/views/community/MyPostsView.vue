@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listMyPosts } from '@/api/account'
 import { getMarkedPosts, listMyRepliedPosts } from '@/api/community'
@@ -10,33 +10,19 @@ import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import MyShell from '@/components/account/MyShell.vue'
 import RecordRow from '@/components/shared/RecordRow.vue'
 
 type Board = 'mine' | 'replied' | 'marked'
 type MyPostStatus = NonNullable<Query<'listMyPosts'>['status']>
 type PostFeedRow = Pick<Schema<'MyReplyPostView'>, 'post' | 'replies' | 'replyTotal' | 'lastReplyAt'>
 
-/**
- * 三种帖子记录关注点不同，形态也不同：
- * 我发布的在意「它现在怎么了」，用记录行；我回复的在意「我说了什么」，回复正文当主体；
- * 我收藏的是要回头再看的内容，直接用发现页的浏览卡片。
- */
-const boards: { key: Board; label: string }[] = [
-  { key: 'mine', label: '我发布的' },
-  { key: 'replied', label: '我回复的' },
-  { key: 'marked', label: '我收藏的' }
-]
-
 const myStatusOrder: MyPostStatus[] = ['PUBLISHED', 'PENDING_REVIEW', 'REJECTED', 'CLOSED', 'HIDDEN']
 
 const route = useRoute()
 const router = useRouter()
 
-const board = computed<Board>(() => {
-  const raw = route.query.board
-  return raw === 'replied' || raw === 'marked' ? raw : 'mine'
-})
+const props = defineProps<{ board: Board }>()
+const board = computed(() => props.board)
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 const myStatus = computed<MyPostStatus | undefined>(() => {
@@ -44,11 +30,10 @@ const myStatus = computed<MyPostStatus | undefined>(() => {
   return typeof raw === 'string' && myStatusOrder.includes(raw as MyPostStatus) ? raw as MyPostStatus : undefined
 })
 
-const routeName = computed(() => (board.value === 'mine' ? 'my-posts' : board.value === 'replied' ? 'replied-posts' : 'marked-posts'))
-
-function selectBoard(next: Board) {
-  if (board.value === next) return
-  void router.replace({ query: { ...route.query, board: next === 'mine' ? undefined : next, status: undefined } })
+const search = ref('')
+watch(keyword, value => { search.value = value ?? '' }, { immediate: true })
+function submitSearch() {
+  void router.replace({ query: { ...route.query, q: search.value.trim() || undefined } })
 }
 
 function selectStatus(next?: MyPostStatus) {
@@ -56,7 +41,7 @@ function selectStatus(next?: MyPostStatus) {
 }
 
 const feed = useInfiniteFeed<PostFeedRow>({
-  cacheKey: () => JSON.stringify([routeName.value, keyword.value, tag.value, myStatus.value]),
+  cacheKey: () => JSON.stringify([board.value, route.params.userId, keyword.value, tag.value, myStatus.value]),
   pageSize: 12,
   getKey: item => item.post?.id ?? Math.random(),
   fetchPage: async (page, size) => {
@@ -88,6 +73,7 @@ function markedCard(post: Schema<'PostView'>): Schema<'ContentItemView'> {
     likeCount: post.likeCount,
     replyCount: post.replyCount,
     imageCount: post.imageCount,
+    viewerMarked: true,
     images: post.coverUrl ? [post.coverUrl] : []
   }
 }
@@ -100,39 +86,12 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
 </script>
 
 <template>
-  <MyShell>
-    <header class="mine-head">
-      <h1 class="mine-head__title">我的帖子</h1>
-
-      <div v-if="keyword || tag" class="mine-chips">
-        <router-link
-          v-if="keyword"
-          class="filter-token"
-          :aria-label="'清除搜索 ' + keyword"
-          :to="{ name: routeName, query: { ...route.query, q: undefined } }"
-        >
-          搜索：{{ keyword }}
-        </router-link>
-        <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="topic()">
-          #{{ tag }}
-        </button>
-      </div>
-    </header>
-
-    <div class="mine-tabs" role="tablist" aria-label="帖子记录类型">
-      <button
-        v-for="item in boards"
-        :key="item.key"
-        type="button"
-        role="tab"
-        class="mine-tab"
-        :class="{ 'is-active': board === item.key }"
-        :aria-selected="board === item.key"
-        @click="selectBoard(item.key)"
-      >
-        {{ item.label }}
-      </button>
-    </div>
+  <section class="stack">
+    <form class="mine-search" role="search" @submit.prevent="submitSearch">
+      <el-input v-model="search" clearable :placeholder="board === 'marked' ? '搜索收藏的帖子' : '搜索帖子'" @clear="submitSearch" />
+      <el-button native-type="submit">搜索</el-button>
+      <button v-if="tag" type="button" class="filter-token" @click="topic()">#{{ tag }} ×</button>
+    </form>
 
     <div v-if="board === 'mine'" class="mine-chips" role="group" aria-label="按状态筛选">
       <button type="button" class="filter-chip" :class="{ 'is-active': !myStatus }" @click="selectStatus()">全部状态</button>
@@ -187,7 +146,7 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
             item.replies?.[0]?.createdAt ? formatRelativeTime(item.replies[0].createdAt) : undefined,
             (item.replyTotal ?? 1) > 1 ? `另有 ${(item.replyTotal ?? 1) - 1} 条回复` : undefined
           ]"
-          :to="item.post?.id ? { name: 'post-detail', params: { postId: item.post.id } } : undefined"
+          :to="item.post?.id ? { name: 'post-detail', params: { postId: item.post.id }, query: { reply: item.replies?.[0]?.id }, hash: '#post-replies' } : undefined"
         />
       </div>
 
@@ -199,6 +158,7 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
           :item="markedCard(item.post!)"
           :active-tag="tag"
           @topic="topic"
+          @unmarked="feed.reload"
         />
       </div>
 
@@ -213,10 +173,12 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
         @load-more="feed.loadMore"
       />
     </LoadState>
-  </MyShell>
+  </section>
 </template>
 
 <style scoped>
+.mine-search { display: flex; align-items: center; gap: 8px; }
+.mine-search .el-input { max-width: 350px; }
 .marked-stream {
   display: grid;
 }

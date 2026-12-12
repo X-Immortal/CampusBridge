@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { ApiError } from '@/api/http'
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { FormInstance } from 'element-plus'
 import { register, resetPassword, sendRegistrationCode, sendResetCode } from '@/api/auth'
@@ -45,11 +46,32 @@ async function sendCode() {
   await send({ email: values.email })
 }
 
+const remaining = ref(0)
+let timer: ReturnType<typeof setInterval> | undefined
+onUnmounted(() => clearInterval(timer))
+async function login(email: string, password: string) {
+  try {
+    await session.login({ email, password })
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.retryAfter) {
+      const until = Date.now() + cause.retryAfter * 1000
+      remaining.value = cause.retryAfter
+      clearInterval(timer)
+      timer = setInterval(() => {
+        remaining.value = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+        if (!remaining.value) clearInterval(timer)
+      }, 1000)
+    }
+    throw cause
+  }
+}
+
 async function submit() {
+  if (props.mode === 'login' && remaining.value) return
   if (!(await form.value?.validate().catch(() => false))) return
   const { email, password, code, nickname } = values
   if (props.mode === 'login') {
-    if (await run(() => session.login({ email, password }))) {
+    if (await run(() => login(email, password))) {
       const requested = safeRedirect(route.query.redirect, '')
       if (session.isAdmin && router.hasRoute('admin-dashboard')) {
         await router.replace(requested.startsWith('/admin') ? requested : { name: 'admin-dashboard' })
@@ -109,8 +131,8 @@ async function submit() {
         />
       </el-form-item>
 
-      <el-button type="primary" native-type="submit" :loading="busy" class="auth-submit">
-        {{ submitLabels[mode] }}
+      <el-button type="primary" native-type="submit" :loading="busy" :disabled="mode === 'login' && remaining > 0" class="auth-submit">
+        {{ mode === 'login' && remaining ? remaining + ' 秒后重试' : submitLabels[mode] }}
       </el-button>
     </el-form>
 

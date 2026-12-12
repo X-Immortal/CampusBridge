@@ -5,10 +5,10 @@ export const verificationStatuses = {
   PENDING: '待审核', VERIFIED: '已认证', REJECTED: '已驳回'
 } satisfies Record<NonNullable<Schema<'VerificationDetail'>['status']>, string>
 export const creditLevels = {
-  EXCELLENT: '优秀', GREAT: '良好', GOOD: '正常', FAIR: '偏低', POOR: '较差'
+  EXCELLENT: '极好', GREAT: '优秀', GOOD: '良好', FAIR: '一般', POOR: '较差'
 } satisfies Record<NonNullable<Schema<'PublicReputation'>['creditLevel']>, string>
 export const pointTransactionTypes = {
-  INITIAL_VERIFICATION: '首次实名', DAILY_CHECK_IN: '每日签到', ESCROW_FREEZE: '任务扣款',
+  INITIAL_VERIFICATION: '首次实名', DAILY_CHECK_IN: '每日签到', ESCROW_FREEZE: '冻结任务报酬',
   ESCROW_SETTLE: '任务结算', ESCROW_REFUND: '任务退回'
 } satisfies Record<NonNullable<Schema<'PointTransactionView'>['type']>, string>
 export const pointBusinessTypes = {

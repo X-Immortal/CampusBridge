@@ -148,7 +148,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
         <div class="verify-gate__copy">
           <strong>完成校园实名认证后即可发布任务</strong>
         </div>
-        <router-link :to="{ name: 'account', query: { section: 'verification' } }">
+        <router-link :to="{ name: 'account', query: { section: 'verification', resume: route.fullPath } }">
           <el-button type="primary">前往实名认证</el-button>
         </router-link>
       </div>

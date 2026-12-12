@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { CalendarCheck, CheckCircle2, Coins, Lock } from '@lucide/vue'
-import { checkIn, getPointAccount, listTransactions } from '@/api/account'
+import { checkIn, frozenTasks, getPointAccount, listTransactions } from '@/api/account'
 import type { Result } from '@/api/types'
 import { pointTransactionTypes } from '@/constants/account'
 import { formatDateTime } from '@/composables/presentation'
@@ -9,6 +9,15 @@ import { useAction, useRequest } from '@/composables/useRequest'
 import LoadState from '@/components/shared/LoadState.vue'
 import RecordRow from '@/components/shared/RecordRow.vue'
 import MyShell from '@/components/account/MyShell.vue'
+
+import PagePagination from '@/components/shared/PagePagination.vue'
+import { useQueryChoice } from '@/composables/useQueryChoice'
+
+const panel = useQueryChoice('panel', ['transactions', 'frozen'] as const, 'transactions')
+const page = ref(1)
+const frozen = useRequest<Result<'frozenTasks'>>()
+const loadFrozen = () => frozen.load(() => frozenTasks({ page: page.value, size: 10 }))
+watch([panel, page], () => { if (panel.value === 'frozen') void loadFrozen() }, { immediate: true })
 
 const cursors = ref<(number | undefined)[]>([undefined])
 const before = computed(() => cursors.value.at(-1))
@@ -55,11 +64,11 @@ function formatDelta(delta?: number | null) {
         <span class="wallet-bar__label"><Coins :size="15" aria-hidden="true" />可用积分</span>
         <strong>{{ account?.balance ?? 0 }}</strong>
       </div>
-      <div class="wallet-bar__frozen">
-        <span class="wallet-bar__label"><Lock :size="13" aria-hidden="true" />任务暂扣</span>
+      <button type="button" class="wallet-bar__frozen" @click="panel = 'frozen'">
+        <span class="wallet-bar__label"><Lock :size="13" aria-hidden="true" />冻结明细 ›</span>
         <strong>{{ account?.frozenBalance ?? 0 }}</strong>
         <span class="muted">完成后结算给接单者，取消则退回</span>
-      </div>
+      </button>
       <el-button
         class="wallet-bar__action"
         :type="checkedInToday ? 'success' : 'primary'"
@@ -74,11 +83,22 @@ function formatDelta(delta?: number | null) {
       </el-button>
     </section>
 
-    <section class="ledger">
-      <header class="ledger__head">
-        <h2 class="ledger__title">积分明细</h2>
-      </header>
-
+    <div class="mine-tabs">
+      <button class="mine-tab" :class="{ 'is-active': panel === 'transactions' }" @click="panel = 'transactions'">积分流水</button>
+      <button class="mine-tab" :class="{ 'is-active': panel === 'frozen' }" @click="panel = 'frozen'">冻结中的任务</button>
+    </div>
+    <section v-if="panel === 'frozen'" class="stack">
+      <LoadState :loading="frozen.loading.value" :error="frozen.error.value" :empty="!frozen.data.value?.total" empty-text="当前没有冻结中的任务" @retry="loadFrozen">
+        <div>
+          <RecordRow v-for="row in frozen.data.value?.items" :key="row.taskId" :title="row.title" :meta="[formatDateTime(row.createdAt)]"
+            :to="row.taskId ? { name: 'task-detail', params: { taskId: row.taskId } } : undefined">
+            <template #amount>冻结 {{ row.amount }} 积分</template>
+          </RecordRow>
+        </div>
+      </LoadState>
+      <PagePagination v-model="page" :total="frozen.data.value?.total" :size="frozen.data.value?.size" />
+    </section>
+    <section v-else class="ledger">
       <LoadState :loading="loading" :error="error" :empty="!transactions?.items?.length" empty-text="暂无积分流水" @retry="reloadTransactions">
         <RecordRow
           v-for="row in transactions?.items ?? []"
@@ -129,6 +149,7 @@ function formatDelta(delta?: number | null) {
 </template>
 
 <style scoped>
+button.wallet-bar__frozen { border: none; background: transparent; color: inherit; text-align: left; }
 .wallet-bar {
   display: flex;
   flex-wrap: wrap;

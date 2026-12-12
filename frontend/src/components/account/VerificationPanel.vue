@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRoute, useRouter } from 'vue-router'
 import { reactive, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { FormInstance } from 'element-plus'
@@ -16,6 +17,16 @@ import ImagePicker from '@/components/shared/ImagePicker.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
 const session = useSessionStore()
+const route = useRoute()
+const router = useRouter()
+function resume() {
+  const path = route.query.resume
+  if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return
+  const target = router.resolve(path)
+  if (['task-publish', 'task-detail', 'task-repost', 'task-draft-edit', 'my-tasks'].includes(String(target.name))) {
+    void router.replace(target.fullPath)
+  }
+}
 const detailForm = ref<FormInstance>()
 const files = ref<File[]>([])
 const form = reactive<Schema<'CreateVerificationRequest'>>({ realName: '', school: '', studentNumber: '', department: '' })
@@ -32,7 +43,10 @@ const reload = () => load(async () => {
 const initial = ref(JSON.stringify(form))
 useUnsavedChanges(() => verification.value?.status !== 'PENDING' && verification.value?.status !== 'VERIFIED' && (JSON.stringify(form) !== initial.value || files.value.length > 0), () => busy.value)
 watch(verification, value => {
-  if (value?.status === 'VERIFIED' && !session.identity?.verified) void refreshQualification()
+  if (value?.status === 'VERIFIED') {
+    if (session.identity?.verified) resume()
+    else void refreshQualification()
+  }
   if (value?.status === 'REJECTED') {
     Object.assign(form, { realName: value.realName ?? '', school: value.school ?? '', studentNumber: value.studentNumber ?? '', department: value.department ?? '' })
     initial.value = JSON.stringify(form)
@@ -56,7 +70,7 @@ async function withdraw() {
 }
 
 async function refreshQualification() {
-  await run(() => session.renewSession())
+  if (await run(() => session.renewSession()) && session.identity?.verified) resume()
 }
 </script>
 
