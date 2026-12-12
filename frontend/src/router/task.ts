@@ -12,11 +12,11 @@ const routes: RouteRecordRaw[] = [
   { path: 'workspace/tasks/:taskId(\\d+)', alias: '/tasks/mine/:taskId(\\d+)', redirect: to => ({ name: 'task-detail', params: { taskId: to.params.taskId }, query: to.query }) },
   {
     path: 'workspace/fulfillments', name: 'my-fulfillments',
-    redirect: to => ({ name: 'my-tasks', query: { ...to.query, board: 'accepted' } })
+    redirect: to => ({ name: 'my-tasks', query: { ...to.query, board: 'history' } })
   },
   {
     path: 'workspace/applications', name: 'task-applications',
-    redirect: to => ({ name: 'my-tasks', query: { ...to.query, board: 'accepted', status: 'APPLYING' } })
+    redirect: to => ({ name: 'my-tasks', query: { ...to.query, board: 'applications' } })
   },
   {
     path: 'workspace/drafts', name: 'task-drafts',

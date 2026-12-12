@@ -6,14 +6,14 @@ import {
   ChevronDown,
   ClipboardList,
   LogOut,
-  Menu,
+  Settings,
   PenLine,
   Plus,
   ShieldCheck,
-  UserRound,
-  X
+  UserRound
 } from '@lucide/vue'
 import { useSessionStore } from '@/stores/session'
+import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useInboxStore } from '@/stores/inbox'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useNotificationStore } from '@/stores/notification'
@@ -26,8 +26,31 @@ const router = useRouter()
 const session = useSessionStore()
 const inbox = useInboxStore()
 const notifications = useNotificationStore()
+const overview = useTaskOverviewStore()
+watch(() => session.identity?.id, () => {
+  overview.pending = undefined
+  void overview.refresh()
+}, { immediate: true })
+
+watch(() => notifications.revision, (_, __, onCleanup) => {
+  const timer = setTimeout(overview.refresh, 200)
+  onCleanup(() => clearTimeout(timer))
+})
+
+// 招募到期时没有新消息，重新回到页面时也要核对待办。
+function refreshVisibleTasks() {
+  if (document.visibilityState === 'visible' && session.identity) void overview.refresh()
+}
+onMounted(() => {
+  document.addEventListener('visibilitychange', refreshVisibleTasks)
+})
+const timer = window.setInterval(refreshVisibleTasks, 60_000)
+onUnmounted(() => {
+  window.clearInterval(timer)
+  document.removeEventListener('visibilitychange', refreshVisibleTasks)
+})
+
 const chat = useChatConnection()
-const mobileOpen = ref(false)
 const headerElement = ref<HTMLElement>()
 let headerObserver: ResizeObserver | undefined
 onMounted(() => {
@@ -51,36 +74,30 @@ watch(() => session.identity ? session.sessionVersion : undefined, (version, _, 
   })
 }, { immediate: true })
 
-watch(() => route.fullPath, () => {
-  mobileOpen.value = false
-})
-
 const { busy, run } = useAction()
 
-/** 顶栏只放三个去向：看内容、收发消息、管理自己。其余入口都在「我的」里面。 */
-const primaryLinks = [
-  { name: 'home', label: '发现' },
-  { name: 'messages', label: '消息' },
-  { name: 'my-tasks', label: '我的' }
-] as const
-
-/** 导航上的未读总数 = 各会话未读 + 通知未读，和进去看到的一致。 */
-const unreadTotal = computed(() => inbox.messages + inbox.notifications)
+const primaryLinks = computed(() => [
+  { name: 'home', label: '发现', count: 0 },
+  ...(session.identity ? [
+    { name: 'my-tasks', label: '我的任务', count: overview.pending },
+    { name: 'messages', label: '消息', count: inbox.messages + inbox.notifications }
+  ] : [])
+])
 
 const displayName = computed(() => {
   if (!session.identity) return ''
   return inbox.profile?.nickname?.trim() || (session.isAdmin ? '管理员' : '我的账户')
 })
 
-/** 「我的」覆盖个人记录与账户；详情页只要属于本人就归到这里，顶栏保持高亮。 */
-const mineRoutes = [
-  'my-tasks', 'task-publish', 'task-draft-edit', 'fulfillment-detail', 'dispute-detail',
-  'my-posts', 'post-publish', 'post-edit', 'reports', 'report-decision',
-  'points', 'account', 'user-profile'
-]
+const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', 'fulfillment-detail', 'dispute-detail']
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
+  if (current === 'task-detail') {
+    const back = router.options.history.state.back
+    const from = typeof back === 'string' ? router.resolve(back).name : undefined
+    if (from === 'my-tasks' || from === 'fulfillment-detail') return name === 'my-tasks'
+  }
   if (name === 'home') return ['home', 'post-detail', 'task-detail'].includes(current)
   if (name === 'messages') return ['messages', 'message-thread', 'message-notifications'].includes(current)
   return mineRoutes.includes(current)
@@ -88,7 +105,6 @@ function isPrimaryActive(name: string) {
 
 async function logout() {
   if (await run(session.logout, '已退出登录')) {
-    mobileOpen.value = false
     await router.push('/')
   }
 }
@@ -131,8 +147,8 @@ function handleAccountCommand(command: string) {
                 :class="{ 'is-active': isPrimaryActive(item.name) }"
               >
                 {{ item.label }}
-                <span v-if="item.name === 'messages' && unreadTotal" class="main-nav__badge tabular">
-                  {{ unreadTotal > 99 ? '99+' : unreadTotal }}
+                <span v-if="item.count" class="main-nav__badge tabular">
+                  {{ item.count > 99 ? '99+' : item.count }}
                 </span>
               </router-link>
             </template>
@@ -166,7 +182,7 @@ function handleAccountCommand(command: string) {
             </template>
           </el-dropdown>
           <template v-if="session.identity">
-<el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
+            <el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
               <button type="button" class="account-trigger" :disabled="busy" aria-label="个人菜单">
                 <UserAvatar :src="inbox.profile?.avatarUrl" :name="displayName" size="xs" />
                 <span class="account-trigger__name">{{ displayName }}</span>
@@ -187,6 +203,10 @@ function handleAccountCommand(command: string) {
                     <UserRound :size="14" class="menu-icon" aria-hidden="true" />
                     个人主页
                   </el-dropdown-item>
+                  <el-dropdown-item command="account">
+                    <Settings :size="14" class="menu-icon" aria-hidden="true" />
+                    个人中心
+                  </el-dropdown-item>
                   <el-dropdown-item v-if="session.isAdmin && router.hasRoute('admin-dashboard')" command="admin-dashboard" divided>
                     <ShieldCheck :size="14" class="menu-icon" aria-hidden="true" />
                     进入管理后台
@@ -204,48 +224,7 @@ function handleAccountCommand(command: string) {
             <router-link class="login-cta" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录</router-link>
           </template>
 
-          <button
-            type="button"
-            class="mobile-menu-btn"
-            :aria-expanded="mobileOpen"
-            aria-label="打开导航菜单"
-            @click="mobileOpen = !mobileOpen"
-          >
-            <X v-if="mobileOpen" :size="18" aria-hidden="true" />
-            <Menu v-else :size="18" aria-hidden="true" />
-          </button>
         </nav>
-      </div>
-
-      <div v-if="mobileOpen" class="mobile-nav-panel">
-        <div class="mobile-nav-links">
-          <div class="mobile-nav-primary">
-            <template v-for="item in primaryLinks" :key="item.name">
-              <router-link
-                v-if="router.hasRoute(item.name)"
-                :to="{ name: item.name }"
-                class="mobile-nav-link"
-                :class="{ 'is-active': isPrimaryActive(item.name) }"
-              >
-                {{ item.label }}
-              </router-link>
-            </template>
-            <router-link
-              v-if="router.hasRoute('task-publish')"
-              :to="{ name: 'task-publish' }"
-              class="mobile-nav-link"
-            >
-              发布互助任务
-            </router-link>
-            <router-link
-              v-if="router.hasRoute('post-publish')"
-              :to="{ name: 'post-publish' }"
-              class="mobile-nav-link"
-            >
-              发布动态
-            </router-link>
-          </div>
-        </div>
       </div>
     </header>
 
@@ -453,79 +432,36 @@ function handleAccountCommand(command: string) {
   color: var(--color-text-muted);
 }
 
-.mobile-menu-btn {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 32px;
-  background: var(--color-surface);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  color: var(--color-text);
-}
-
-.mobile-nav-panel {
-  display: none;
-  border-top: 1px solid var(--color-border-soft);
-  background: var(--color-surface);
-  padding: 10px 16px 14px;
-}
-
-.mobile-nav-links,
-.mobile-nav-primary {
-  display: grid;
-  gap: 4px;
-}
-
-.mobile-nav-primary {
-  display: none;
-}
-
-.mobile-nav-link {
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-text-secondary);
-}
-
-.mobile-nav-link.is-active {
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  font-weight: 600;
-}
-
-.mobile-nav-link--primary {
-  margin-top: 4px;
-  text-align: center;
-  background: var(--color-brand);
-  color: var(--color-text-on-primary);
-  font-weight: 600;
-}
-
 @media (max-width: 1120px) {
-  .account-trigger__name, .account-trigger__caret { display: none; }
+  .account-trigger__name { display: none; }
   .account-trigger { padding: 4px; }
-  .mobile-menu-btn { display: inline-flex; }
-  .mobile-nav-panel { display: block; }
+  .site-brand { --brand-wordmark-display: none; }
 }
+
 @media (max-width: 900px) {
-  .main-nav, .publish-cta { display: none; }
-  .mobile-nav-primary { display: grid; }
-}
-@media (max-width: 540px) {
   .site-header__inner {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 6px;
-    padding-block: 9px;
-    column-gap: 10px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 5px 12px;
+    padding: 9px 0 5px;
   }
-  .site-brand { --brand-wordmark-display: none; }
-  .site-header__search { grid-row: 2; grid-column: 1 / -1; max-width: none; }
-  .site-header__right { grid-row: 1; grid-column: 2; gap: 6px; }
+  .site-header__left { display: contents; }
+  .site-header__search { max-width: none; }
+  .main-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: center;
+  }
+  .main-nav__link {
+    text-align: center;
+    min-width: 24%;
+  }
+  .site-header__right { gap: 6px; }
 }
-@media (max-width: 345px) {
-  .site-brand { --brand-wordmark-display: none; }
+
+@media (max-width: 540px) {
+  .site-header__inner { column-gap: 6px; }
+  .publish-cta { padding-inline: 8px; }
+  .publish-cta__caret { display: none; }
+  .main-nav__link { flex: 1 0 auto; padding: 8px 3px; }
 }
 </style>

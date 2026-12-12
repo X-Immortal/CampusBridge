@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { acceptDirect, cancelTask, createApplication, listMyApplications, withdrawApplication } from '@/api/task'
+import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
@@ -16,6 +17,7 @@ const emit = defineEmits<{ updated: [] }>()
 const router = useRouter()
 const route = useRoute()
 const session = useSessionStore()
+const overview = useTaskOverviewStore()
 const { busy, run } = useAction()
 const { data, loading, error, load } = useRequest<Schema<'MyTaskApplicationView'>[]>()
 const applying = ref(false)
@@ -52,6 +54,7 @@ async function take() {
   await run(async () => {
     const fulfillment = await acceptDirect(id)
     if (fulfillment.id) {
+      void overview.refresh()
       await router.push({ name: 'fulfillment-detail', params: { fulfillmentId: fulfillment.id } })
     } else {
       emit('updated')

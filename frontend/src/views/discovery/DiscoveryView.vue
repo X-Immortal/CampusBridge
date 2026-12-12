@@ -7,12 +7,9 @@ import DiscoveryNav from '@/components/discovery/DiscoveryNav.vue'
 import CheckInCard from '@/components/discovery/CheckInCard.vue'
 import UrgentPanel from '@/components/discovery/UrgentPanel.vue'
 import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vue'
-import TaskMineRail from '@/components/task/TaskMineRail.vue'
-import { useSessionStore } from '@/stores/session'
 
 const route = useRoute()
 const router = useRouter()
-const session = useSessionStore()
 
 const views: FeedView[] = ['latest', 'following', 'tasks', 'posts']
 const view = computed<FeedView>(() => {
@@ -59,16 +56,10 @@ function toggleTopic(next?: string) {
         </div>
       </div>
 
-      <aside class="focus-rail discovery-rail" :aria-label="view === 'tasks' ? '我的任务与近期截止' : '签到与近期截止'">
-        <template v-if="view === 'tasks'">
-          <TaskMineRail v-if="session.identity" />
-          <UrgentPanel />
-        </template>
-        <template v-else>
-          <CheckInCard />
-          <UrgentPanel />
-          <RecommendationsPanel posts-only />
-        </template>
+      <aside class="focus-rail discovery-rail" :aria-label="view === 'tasks' ? '近期截止' : '签到与近期截止'">
+        <CheckInCard v-if="view !== 'tasks'" />
+        <UrgentPanel />
+        <RecommendationsPanel v-if="view !== 'tasks'" posts-only />
       </aside>
     </div>
   </section>

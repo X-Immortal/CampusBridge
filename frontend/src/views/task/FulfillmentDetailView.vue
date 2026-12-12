@@ -6,6 +6,7 @@ import { ArrowRight, Lock, Scale } from '@lucide/vue'
 import { getFulfillmentDetail, getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
+import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
 import { fulfillmentActions, automaticAcceptanceAt } from '@/composables/task/taskState'
@@ -65,6 +66,13 @@ const isAbnormalEnd = computed(() => {
     || status === 'TERMINATED_REQUESTER_BREACH'
 })
 
+const overview = useTaskOverviewStore()
+
+function afterUpdate() {
+  void overview.refresh()
+  void reload()
+}
+
 function reload() {
   return load(() => getFulfillmentDetail(id.value))
 }
@@ -79,7 +87,7 @@ watch(() => taskSummary.value?.id, taskId => {
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="履约导航">
-      <BackLink :fallback="{ name: 'my-fulfillments' }" label="我的任务" />
+      <BackLink :fallback="{ name: 'my-tasks' }" label="我的任务" />
       <router-link v-if="taskSummary?.id && !loading && !error" class="crumb-link" :to="{ name: 'task-detail', params: { taskId: taskSummary.id } }">
         任务说明
       </router-link>
@@ -197,7 +205,7 @@ watch(() => taskSummary.value?.id, taskId => {
                 :fulfillment="fulfillment"
                 :proof="data?.submissions?.[0]?.proof"
                 :reward-type="taskSummary?.rewardType"
-                @updated="reload"
+                @updated="afterUpdate"
               />
             </div>
 

@@ -1,5 +1,5 @@
 import { getBusinessImage, jsonPart, multipart, request } from './http'
-import type { Query, Schema } from './types'
+import type { Query, Result, Schema } from './types'
 
 export function sendEmailChangeCode(data: Schema<'EmailRequest'>) {
   return request<void>({ method: 'PUT', url: '/account/email', data })
@@ -43,6 +43,14 @@ export function getMyProfile() {
 
 export function updateMyProfile(data: Schema<'UpdateUserProfileRequest'>) {
   return request<NonNullable<Schema<'ApiResponseUserProfileView'>['data']>>({ method: 'PUT', url: '/users/me/profile', data })
+}
+
+export function getTaskOverview(params: Query<'taskOverview'>) {
+  return request<Result<'taskOverview'>>({ method: 'GET', url: '/users/me/tasks/overview', params })
+}
+
+export function pendingTaskCount() {
+  return request<Result<'pendingTaskCount'>>({ method: 'GET', url: '/users/me/tasks/pending-count' })
 }
 
 export function listMyTasks(params?: Query<'listMyTasks'>) {

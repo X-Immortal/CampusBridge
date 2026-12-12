@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { ArrowRight, FileEdit, Trash2 } from '@lucide/vue'
@@ -12,25 +12,23 @@ import { useAction, useRequest } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import MyShell from '@/components/account/MyShell.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import RecordRow from '@/components/shared/RecordRow.vue'
+import TaskOverviewSection from '@/components/task/TaskOverviewSection.vue'
+import { applicationDestination, historyAction, taskRoles } from '@/composables/task/taskOverview'
 import TaskReward from '@/components/task/TaskReward.vue'
 
-type Board = 'published' | 'accepted' | 'drafts'
+type Board = 'overview' | 'published' | 'applications' | 'accepted' | 'drafts' | 'history'
 type TaskStatus = NonNullable<Query<'listMyTasks'>['status']>
 type FulfillmentStatus = NonNullable<Query<'listMyFulfillments'>['status']>
 type Sort = NonNullable<Query<'listMyTasks'>['sortBy']>
-type Applying = 'APPLYING'
+type Role = NonNullable<Query<'listMyFulfillments'>['role']>
 
-/**
- * 任务只有两种身份：我发出去等别人做，和我接过来要我做。
- * 草稿是还没发出去的第三种状态，独立成 tab。申请中的记录归到「我接单的」里，
- * 因为那正是「我打算做、还在等对方选人」。
- */
 const boards: { key: Board; label: string }[] = [
+  { key: 'overview', label: '概览' },
   { key: 'published', label: '我发布的' },
-  { key: 'accepted', label: '我接单的' },
+  { key: 'applications', label: '我申请的' },
+  { key: 'accepted', label: '我接的' },
   { key: 'drafts', label: '草稿箱' }
 ]
 
@@ -47,17 +45,25 @@ const session = useSessionStore()
 
 const board = computed<Board>(() => {
   const raw = route.query.board
-  return raw === 'accepted' || raw === 'drafts' ? raw : 'published'
+  if (raw === 'accepted' && route.query.status === 'APPLYING') return 'applications'
+  if (raw === 'history') return raw
+  return boards.find(item => item.key === raw)?.key ?? (route.query.q || route.query.status || route.query.sort ? 'published' : 'overview')
 })
-const status = computed<string | undefined>(() => typeof route.query.status === 'string' ? route.query.status : undefined)
-const taskStatus = computed<TaskStatus | undefined>(() =>
-  status.value && taskStatusOrder.includes(status.value as TaskStatus) ? status.value as TaskStatus : undefined)
-const acceptedStatus = computed<FulfillmentStatus | Applying | undefined>(() => {
-  if (status.value === 'APPLYING') return 'APPLYING'
-  return status.value && fulfillmentStatusOrder.includes(status.value as FulfillmentStatus)
-    ? status.value as FulfillmentStatus
-    : undefined
+const status = computed(() => route.query.status)
+const taskStatus = computed(() => taskStatusOrder.find(value => value === status.value))
+const acceptedStatus = computed(() => fulfillmentStatusOrder.find(value => value === status.value))
+const role = computed<Role | undefined>(() => {
+  if (board.value === 'accepted') return 'PROVIDER'
+  const value = route.query.role
+  return value === 'REQUESTER' || value === 'PROVIDER' ? value : undefined
 })
+const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim() || undefined : undefined)
+const searchText = ref('')
+watch([keyword, board], () => { searchText.value = keyword.value ?? '' }, { immediate: true })
+function search() {
+  void router.replace({ query: { ...route.query, board: board.value, q: searchText.value.trim() || undefined, page: undefined } })
+}
+
 const sortBy = computed<Sort>(() =>
   route.query.sort === 'DEADLINE_ASC' || route.query.sort === 'DEADLINE_DESC' ? route.query.sort : 'CREATED_AT_DESC')
 const page = computed({
@@ -71,13 +77,13 @@ const applications = useRequest<Schema<'MyTaskApplicationView'>[]>()
 const drafts = useRequest<Schema<'TaskDraftView'>[]>()
 const { busy, run } = useAction()
 
-const pendingApplications = computed(() =>
-  (applications.data.value ?? []).filter(item => item.application?.status === 'PENDING'))
-const waitingCount = computed(() => pendingApplications.value.length)
-
 function selectBoard(next: Board) {
   if (board.value === next) return
-  void router.replace({ query: { ...route.query, board: next === 'published' ? undefined : next, status: undefined, page: undefined } })
+  void router.replace({ query: { board: next === 'overview' ? undefined : next } })
+}
+
+function selectRole(next?: Role) {
+  void router.replace({ query: { ...route.query, role: next, page: undefined } })
 }
 
 function selectStatus(next?: string) {
@@ -90,6 +96,7 @@ function selectSort(next: Sort) {
 
 const reloadPublished = () => tasks.load(() => listMyTasks({
   role: 'REQUESTER',
+  keyword: keyword.value,
   status: taskStatus.value,
   sortBy: sortBy.value,
   page: page.value,
@@ -97,8 +104,9 @@ const reloadPublished = () => tasks.load(() => listMyTasks({
 }))
 
 const reloadAccepted = () => fulfillments.load(() => listMyFulfillments({
-  role: 'PROVIDER',
-  status: acceptedStatus.value === 'APPLYING' ? undefined : acceptedStatus.value,
+  role: role.value,
+  keyword: keyword.value,
+  status: acceptedStatus.value,
   page: page.value,
   size: 12
 }))
@@ -107,16 +115,17 @@ const reloadApplications = () => applications.load(listMyApplications)
 
 async function reloadDrafts() {
   if (!session.identity?.verified) return
-  await Promise.all([drafts.load(listTaskDrafts), reloadApplications()])
+  await drafts.load(listTaskDrafts)
 }
 
 function reload() {
   if (board.value === 'published') return reloadPublished()
-  if (board.value === 'accepted') return Promise.all([reloadAccepted(), reloadApplications()]).then(() => undefined)
-  return reloadDrafts()
+  if (board.value === 'accepted' || board.value === 'history') return reloadAccepted()
+  if (board.value === 'applications') return reloadApplications()
+  if (board.value === 'drafts') return reloadDrafts()
 }
 
-watch([board, status, sortBy, page], reload, { immediate: true })
+watch([board, status, sortBy, page, role, keyword], reload, { immediate: true })
 
 async function withdraw(applicationId?: number) {
   if (!applicationId) return
@@ -143,24 +152,13 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
   if (await run(() => deleteTaskDraft(id), '草稿已删除')) await reloadDrafts()
 }
 
-function taskMeta(category?: string, campus?: string, createdAt?: string) {
-  return [
-    category ? taskCategories[category as keyof typeof taskCategories] : undefined,
-    campus,
-    createdAt ? `发布于 ${formatDateTime(createdAt)}` : undefined
-  ]
-}
-
-function nextAction(item?: Schema<'FulfillmentView'>) {
-  if (item?.status === 'IN_PROGRESS') return '去交付'
-  if (item?.status === 'PENDING_CONFIRMATION') return '查看验收'
-  if (item?.status === 'DISPUTED') return '查看争议'
-  return '查看记录'
+function taskMeta(category?: Schema<'PublicTaskSummary'>['category'], campus?: string, createdAt?: string) {
+  return [category && taskCategories[category], campus, createdAt && '发布于 ' + formatDateTime(createdAt)]
 }
 </script>
 
 <template>
-  <MyShell>
+  <section class="page-detail stack task-workspace">
     <header class="mine-head">
       <h1 class="mine-head__title">我的任务</h1>
 
@@ -179,23 +177,40 @@ function nextAction(item?: Schema<'FulfillmentView'>) {
       </div>
     </header>
 
-    <div class="mine-tabs" role="tablist" aria-label="任务身份">
+    <div class="mine-tabs" role="group" aria-label="任务栏目">
       <button
         v-for="item in boards"
         :key="item.key"
         type="button"
-        role="tab"
         class="mine-tab"
-        :class="{ 'is-active': board === item.key }"
-        :aria-selected="board === item.key"
+        :class="{ 'is-active': (board === 'history' ? 'overview' : board) === item.key }"
+        :aria-pressed="(board === 'history' ? 'overview' : board) === item.key"
         @click="selectBoard(item.key)"
       >
         {{ item.label }}
       </button>
     </div>
 
-    <!-- 我发布的：我在等别人接单或回应 -->
-    <template v-if="board === 'published'">
+    <header v-if="board === 'history'" class="mine-head">
+      <h2>全部协作记录</h2>
+      <div class="mine-chips" role="group" aria-label="按角色筛选">
+        <button type="button" class="filter-chip" :class="{ 'is-active': !role }" @click="selectRole()">全部角色</button>
+        <button type="button" class="filter-chip" :class="{ 'is-active': role === 'REQUESTER' }" @click="selectRole('REQUESTER')">发布者</button>
+        <button type="button" class="filter-chip" :class="{ 'is-active': role === 'PROVIDER' }" @click="selectRole('PROVIDER')">接单者</button>
+      </div>
+    </header>
+
+    <form v-if="board === 'published' || board === 'accepted' || board === 'history'" class="task-search" role="search" @submit.prevent="search">
+      <el-input v-model="searchText" clearable placeholder="搜索任务标题或描述" aria-label="搜索任务标题或描述" @clear="search" />
+      <el-button native-type="submit">搜索</el-button>
+    </form>
+
+    <template v-if="board === 'overview'">
+      <TaskOverviewSection section="PENDING" />
+      <TaskOverviewSection section="RECENT" />
+    </template>
+
+    <template v-else-if="board === 'published'">
       <div class="mine-chips" role="group" aria-label="按任务状态筛选">
         <button type="button" class="filter-chip" :class="{ 'is-active': !taskStatus }" @click="selectStatus()">全部状态</button>
         <button
@@ -214,7 +229,7 @@ function nextAction(item?: Schema<'FulfillmentView'>) {
         :loading="tasks.loading.value"
         :error="tasks.error.value"
         :empty="!tasks.data.value?.items?.length"
-        empty-text="还没有发布过任务"
+        :empty-text="keyword || taskStatus ? '没有符合条件的任务' : '还没有发布过任务'"
         @retry="reloadPublished"
       >
         <div>
@@ -248,18 +263,56 @@ function nextAction(item?: Schema<'FulfillmentView'>) {
       <PagePagination v-model="page" :total="tasks.data.value?.total" :size="tasks.data.value?.size" />
     </template>
 
-    <!-- 我接单的：别人请我做、要我去交付或等对方回应的 -->
-    <template v-else-if="board === 'accepted'">
-      <div class="mine-chips" role="group" aria-label="按接单状态筛选">
-        <button type="button" class="filter-chip" :class="{ 'is-active': !acceptedStatus }" @click="selectStatus()">全部记录</button>
-        <button
-          type="button"
-          class="filter-chip"
-          :class="{ 'is-active': acceptedStatus === 'APPLYING' }"
-          @click="selectStatus('APPLYING')"
-        >
-          等待选人{{ waitingCount ? `（${waitingCount}）` : '' }}
-        </button>
+    <template v-else-if="board === 'applications'">
+      <LoadState
+        :loading="applications.loading.value"
+        :error="applications.error.value"
+        :empty="!applications.data.value?.length"
+        empty-text="还没有申请过任务"
+        @retry="reloadApplications"
+      >
+        <template #empty>
+          <router-link class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去发现找任务</router-link>
+        </template>
+        <div>
+          <RecordRow
+            v-for="item in applications.data.value"
+            :key="item.application?.id"
+            :title="item.task?.title"
+            :description="item.application?.message"
+            :meta="[
+              item.task?.requesterName,
+              item.task?.status && '任务' + taskStatuses[item.task.status],
+              '申请于 ' + formatDateTime(item.application?.createdAt)
+            ]"
+            :to="applicationDestination(item)"
+          >
+            <template #status>
+              <DisplayLabel :value="item.application?.status" :labels="applicationStatuses" />
+            </template>
+            <template #amount>
+              <TaskReward :type="item.task?.rewardType" :amount="item.task?.rewardAmount" :description="item.task?.rewardDescription" />
+            </template>
+            <template #action>
+              <el-button
+                v-if="item.application?.status === 'PENDING'"
+                class="card-control"
+                size="small"
+                link
+                type="danger"
+                :disabled="busy"
+                @click="withdraw(item.application.id)"
+              >撤回申请</el-button>
+              <span v-else-if="applicationDestination(item)?.name === 'fulfillment-detail'" class="action-link">查看协作 <ArrowRight :size="13" /></span>
+            </template>
+          </RecordRow>
+        </div>
+      </LoadState>
+    </template>
+
+    <template v-else-if="board === 'accepted' || board === 'history'">
+      <div class="mine-chips" role="group" aria-label="按协作状态筛选">
+        <button type="button" class="filter-chip" :class="{ 'is-active': !acceptedStatus }" @click="selectStatus()">全部状态</button>
         <button
           v-for="item in fulfillmentStatusOrder"
           :key="item"
@@ -273,74 +326,41 @@ function nextAction(item?: Schema<'FulfillmentView'>) {
       </div>
 
       <LoadState
-        v-if="acceptedStatus === 'APPLYING'"
-        :loading="applications.loading.value"
-        :error="applications.error.value"
-        :empty="!pendingApplications.length"
-        empty-text="没有等待选人的申请"
-        @retry="reloadApplications"
+        :loading="fulfillments.loading.value"
+        :error="fulfillments.error.value"
+        :empty="!fulfillments.data.value?.items?.length"
+        empty-text="没有符合条件的协作记录"
+        @retry="reloadAccepted"
       >
+        <template #empty>
+          <router-link class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去发现找任务</router-link>
+        </template>
         <div>
           <RecordRow
-            v-for="{ application, task } in pendingApplications"
-            :key="application?.id"
-            :title="task?.title || '任务'"
-            :description="application?.message || '已提交接单申请，等待发布者选人'"
-            :meta="taskMeta(task?.category, task?.campus, application?.createdAt)"
-            :to="task?.id ? { name: 'task-detail', params: { taskId: task.id } } : undefined"
+            v-for="item in fulfillments.data.value?.items"
+            :key="item.fulfillment?.id"
+            :title="item.task?.title"
+            :meta="[
+              board === 'history' && item.myRole && taskRoles[item.myRole],
+              item.peerName, item.task?.campus, item.task?.location,
+              '接单于 ' + formatDateTime(item.fulfillment?.acceptedAt)
+            ]"
+            :to="item.fulfillment?.id ? { name: 'fulfillment-detail', params: { fulfillmentId: item.fulfillment.id } } : undefined"
           >
             <template #status>
-              <DisplayLabel :value="application?.status" :labels="applicationStatuses" />
+              <DisplayLabel :value="item.fulfillment?.status" :labels="fulfillmentStatuses" />
             </template>
             <template #amount>
-              <TaskReward :type="task?.rewardType" :amount="task?.rewardAmount" :description="task?.rewardDescription" />
+              <TaskReward :type="item.task?.rewardType" :amount="item.task?.rewardAmount" :description="item.task?.rewardDescription" />
             </template>
             <template #action>
-              <el-button size="small" link type="danger" :disabled="busy" @click="withdraw(application?.id)">
-                撤回申请
-              </el-button>
+              <span class="action-link">{{ historyAction(item) }} <ArrowRight :size="13" aria-hidden="true" /></span>
             </template>
           </RecordRow>
         </div>
       </LoadState>
 
-      <template v-else>
-        <LoadState
-          :loading="fulfillments.loading.value"
-          :error="fulfillments.error.value"
-          :empty="!fulfillments.data.value?.items?.length"
-          empty-text="当前状态下没有接单记录"
-          @retry="reloadAccepted"
-        >
-          <div>
-            <RecordRow
-              v-for="{ fulfillment, task } in fulfillments.data.value?.items ?? []"
-              :key="fulfillment?.id"
-              :title="task?.title || `履约 #${fulfillment?.id}`"
-              :meta="taskMeta(task?.category, task?.campus, fulfillment?.acceptedAt)"
-              :to="task?.id ? { name: 'task-detail', params: { taskId: task.id } } : undefined"
-            >
-              <template #status>
-                <DisplayLabel :value="fulfillment?.status" :labels="fulfillmentStatuses" />
-              </template>
-              <template #amount>
-                <TaskReward :type="task?.rewardType" :amount="task?.rewardAmount" :description="task?.rewardDescription" />
-              </template>
-              <template #action>
-                <router-link
-                  v-if="fulfillment?.id"
-                  class="action-link card-control"
-                  :to="{ name: 'fulfillment-detail', params: { fulfillmentId: fulfillment.id } }"
-                >
-                  {{ nextAction(fulfillment) }} <ArrowRight :size="13" aria-hidden="true" />
-                </router-link>
-              </template>
-            </RecordRow>
-          </div>
-        </LoadState>
-
-        <PagePagination v-model="page" :total="fulfillments.data.value?.total" :size="fulfillments.data.value?.size" />
-      </template>
+      <PagePagination v-model="page" :total="fulfillments.data.value?.total" :size="fulfillments.data.value?.size" />
     </template>
 
     <!-- 草稿箱：还没发出去的 -->
@@ -389,10 +409,36 @@ function nextAction(item?: Schema<'FulfillmentView'>) {
         </div>
       </LoadState>
     </template>
-  </MyShell>
+  </section>
 </template>
 
 <style scoped>
+.task-workspace {
+  max-width: 980px;
+  margin-inline: auto;
+}
+
+.task-search {
+  display: flex;
+  gap: 8px;
+  max-width: 430px;
+}
+
+.mine-head h2 {
+  font-size: 1.06rem;
+  margin: 0;
+}
+
+@media (max-width: 540px) {
+  .mine-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .mine-tab {
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+}
 .verify-prompt {
   display: flex;
   flex-wrap: wrap;

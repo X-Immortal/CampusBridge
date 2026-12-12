@@ -1,14 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { ClipboardList, Coins, FileText, Flag, Settings } from '@lucide/vue'
+import { Coins, FileText, Flag, Settings } from '@lucide/vue'
 
-/**
- * 「我的」左导航：只有五个入口，按「我做过什么 → 我的账户」排列。
- * 每一页内部再用 tab 区分更细的身份或状态，导航本身不再平铺这些维度。
- */
 const items = [
-  { name: 'my-tasks', label: '我的任务', icon: ClipboardList },
   { name: 'my-posts', label: '我的帖子', icon: FileText },
   { name: 'reports', label: '我的举报', icon: Flag },
   { name: 'points', label: '积分账户', icon: Coins },
@@ -17,11 +12,6 @@ const items = [
 
 /** 详情页归属到它所属的列表，左导航保持高亮。 */
 const detailOwners: Record<string, string> = {
-  'task-detail': 'my-tasks',
-  'task-publish': 'my-tasks',
-  'task-draft-edit': 'my-tasks',
-  'fulfillment-detail': 'my-tasks',
-  'dispute-detail': 'my-tasks',
   'post-detail': 'my-posts',
   'post-publish': 'my-posts',
   'post-edit': 'my-posts',

@@ -4,13 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { Search, X } from '@lucide/vue'
 
 /** 顶栏搜索始终落在发现页：浏览页已合并，工作台各页保留自己的关键词筛选。 */
-type SearchScope = 'home' | 'tasks' | 'posts' | 'my-tasks' | 'my-posts' | 'marked-posts' | 'replied-posts'
+type SearchScope = 'home' | 'tasks' | 'posts' | 'my-posts' | 'marked-posts' | 'replied-posts'
 
 const route = useRoute()
 const router = useRouter()
 const query = ref('')
 
-const workspaceRoutes: SearchScope[] = ['my-tasks', 'my-posts', 'marked-posts', 'replied-posts']
+const workspaceRoutes: SearchScope[] = ['my-posts', 'marked-posts', 'replied-posts']
 
 const destination = computed<SearchScope>(() => {
   const name = String(route.name ?? '') as SearchScope
@@ -24,7 +24,6 @@ const view = computed(() => {
 
 const placeholder = computed(() => {
   switch (destination.value) {
-    case 'my-tasks': return '搜索我的任务…'
     case 'my-posts': return '搜索我的帖子…'
     case 'marked-posts': return '搜索我收藏的帖子…'
     case 'replied-posts': return '搜索我回复过的帖子…'
@@ -35,7 +34,8 @@ const placeholder = computed(() => {
   }
 })
 
-watch(() => route.query.q, value => { query.value = typeof value === 'string' ? value : '' }, { immediate: true })
+const activeQuery = computed(() => route.name === destination.value ? route.query.q : undefined)
+watch(activeQuery, value => { query.value = typeof value === 'string' ? value : '' }, { immediate: true })
 
 function search(event?: KeyboardEvent) {
   if (event?.isComposing) return
@@ -46,7 +46,7 @@ function search(event?: KeyboardEvent) {
 }
 
 function clear() {
-  const hasQuery = Boolean(route.query.q)
+  const hasQuery = Boolean(activeQuery.value)
   query.value = ''
   if (hasQuery) search()
 }

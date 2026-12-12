@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { ArrowRight } from '@lucide/vue'
 import { getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
+import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
 import { formatDateTime, formatDeadlineStatus } from '@/composables/presentation'
@@ -42,6 +43,13 @@ const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: strin
       return undefined
   }
 })
+
+const overview = useTaskOverviewStore()
+
+function afterUpdate() {
+  void overview.refresh()
+  void reload()
+}
 
 function reload() {
   return load(() => getTaskDetail(id.value))
@@ -88,7 +96,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
                   <dt>接单方式</dt>
                   <dd>{{ task.matchingMode ? matchingModes[task.matchingMode] : '—' }}</dd>
                 </div>
-                <div class="spec-row">
+                <div v-if="task.status === 'OPEN'" class="spec-row">
                   <dt>招募截止</dt>
                   <dd class="tabular">
                     <span :class="{ 'spec-urgent': deadlineInfo.urgent }">{{ deadlineInfo.text }}</span>
@@ -110,7 +118,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
                   查看任务进展
                   <ArrowRight :size="15" aria-hidden="true" />
                 </router-link>
-                <TaskMatchingActions :task="task" @updated="reload" />
+                <TaskMatchingActions :task="task" @updated="afterUpdate" />
               </div>
 
               <div v-if="chatPeer || !owner" class="side-panel__foot">
@@ -125,7 +133,7 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
               v-if="owner && task.matchingMode === 'APPLICATION'"
               :task-id="id"
               :recruiting="task.status === 'OPEN' && deadlineInFuture(task.deadline)"
-              @updated="reload"
+              @updated="afterUpdate"
             />
             <TaskFulfillmentLinks :task-id="id" :active-id="task.currentFulfillmentId" />
           </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { acceptApplication, listApplications } from '@/api/task'
@@ -16,6 +16,13 @@ const props = defineProps<{ taskId: number; recruiting: boolean }>()
 const emit = defineEmits<{ updated: [] }>()
 const { data, loading, error, load } = useRequest<Schema<'TaskCandidateView'>[]>()
 const { busy, run } = useAction()
+
+function selectable(candidate: Schema<'TaskCandidateView'>) {
+  return props.recruiting && candidate.status === 'PENDING' && candidate.verified
+}
+
+const waiting = computed(() => (data.value ?? []).filter(selectable))
+const other = computed(() => (data.value ?? []).filter(row => !selectable(row)))
 
 function reload() {
   return load(() => listApplications(props.taskId))
@@ -34,18 +41,19 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
   if (await run(() => acceptApplication(props.taskId, id), '已选定接单者')) emit('updated')
 }
 
-watch(() => props.taskId, reload, { immediate: true })
+watch([() => props.taskId, () => props.recruiting], reload, { immediate: true })
 </script>
 
 <template>
   <section class="paper-surface task-subsection">
     <header class="task-subsection__heading">
       <h2>接单申请</h2>
-      <span v-if="data?.length" class="muted tabular">共 {{ data.length }} 人申请</span>
+      <span v-if="recruiting && data" class="muted tabular">{{ waiting.length }} 人待选</span>
     </header>
     <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="暂无人提交接单申请" @retry="reload">
-      <div class="candidate-list">
-        <article v-for="candidate in data" :key="candidate.applicationId" class="candidate-row">
+      <div v-for="(group, index) in [waiting, other]" :key="index" class="candidate-list">
+        <h3 v-if="recruiting && index === 1 && group.length" class="muted">其他申请</h3>
+        <article v-for="candidate in group" :key="candidate.applicationId" class="candidate-row">
           <div class="candidate-row__top">
             <TaskParticipant
               :user-id="candidate.applicantId"
@@ -54,9 +62,12 @@ watch(() => props.taskId, reload, { immediate: true })
               :reputation="candidate"
             />
             <div class="actions">
-              <DisplayLabel :value="candidate.status" :labels="applicationStatuses" />
+              <span v-if="candidate.status === 'PENDING' && !selectable(candidate)" class="muted">
+                {{ recruiting ? '暂不符合接单条件' : '招募已结束' }}
+              </span>
+              <DisplayLabel v-else :value="candidate.status" :labels="applicationStatuses" />
               <el-button
-                v-if="recruiting && candidate.status === 'PENDING'"
+                v-if="selectable(candidate)"
                 type="primary"
                 size="small"
                 :loading="busy"
