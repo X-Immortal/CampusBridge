@@ -3,7 +3,7 @@ import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import {
-  ArrowRight, BadgeCheck, CheckCheck, ClipboardList, MapPin, MoreHorizontal,
+  ArrowRight, BadgeCheck, Bell, CheckCheck, ClipboardList, Inbox, MapPin, MoreHorizontal,
   MessageSquare, MessageSquarePlus, Search, ShieldAlert, ShieldBan, UserRound
 } from '@lucide/vue'
 import { searchUsers } from '@/api/account'
@@ -18,6 +18,7 @@ import { useNotificationStore } from '@/stores/notification'
 import { useSessionStore } from '@/stores/session'
 import BlockListDrawer from '@/components/chat/BlockListDrawer.vue'
 import ChatThread from '@/components/chat/ChatThread.vue'
+import MessageSidebar from '@/components/chat/MessageSidebar.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import ChatAvatar from '@/components/chat/ChatAvatar.vue'
@@ -27,7 +28,12 @@ type NotificationType = NonNullable<Notification['type']>
 type Channel = 'messages' | 'notifications'
 type Category = 'task' | 'social' | 'system'
 const channels = { messages: '私信', notifications: '通知' } as const
-const categories = { all: '全部', task: '任务', social: '互动', system: '系统' }
+const categories = {
+  all: { name: '全部', label: '全部通知', icon: Inbox },
+  task: { name: '任务', label: '任务进展', icon: ClipboardList },
+  social: { name: '互动', label: '社区互动', icon: MessageSquare },
+  system: { name: '系统', label: '系统通知', icon: Bell }
+}
 const channelTypes: Record<Category, NotificationType[]> = {
   task: [
     'DIRECT_ACCEPTED', 'APPLICATION_CREATED', 'APPLICATION_ACCEPTED', 'APPLICATION_REJECTED',
@@ -266,7 +272,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
     </div>
 
     <div class="messages-layout" :class="{ 'has-thread': conversationId, 'has-notices': channel === 'notifications' }">
-      <aside class="thread-sidebar">
+      <MessageSidebar :channel="channel">
         <nav class="channel-nav" aria-label="消息分类">
           <button
             v-for="(label, key) in channels" :key="key" type="button" class="channel-nav__item"
@@ -380,12 +386,16 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
         </template>
         <div v-else class="notice-categories" role="group" aria-label="通知分类">
           <button
-            v-for="(label, key) in categories" :key="key" type="button"
+            v-for="(item, key) in categories" :key="key" type="button"
             class="category" :class="{ 'is-active': key === category }"
             :aria-pressed="key === category" @click="filterNotices(key)"
-          >{{ label }}</button>
+          >
+            <component :is="item.icon" :size="17" aria-hidden="true" />
+            <span class="category-label">{{ item.label }}</span>
+            <span class="category-short">{{ item.name }}</span>
+          </button>
         </div>
-      </aside>
+      </MessageSidebar>
 
       <div v-if="channel === 'messages'" class="thread-stage">
         <ChatThread
@@ -404,7 +414,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
       <div v-else class="notice-flow">
         <header class="notice-flow__head">
           <div class="notice-flow__title">
-            <h1>{{ category === 'all' ? '全部通知' : categories[category] + '通知' }}</h1>
+            <h1>{{ categories[category].label }}</h1>
             <span v-if="inbox.notifications && !filtered" class="muted tabular">{{ inbox.notifications }} 条未读</span>
           </div>
           <button
@@ -483,7 +493,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 </template>
 
 <style scoped>
-.messages-page, .thread-sidebar, .thread-stage {
+.messages-page, .thread-stage {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -494,20 +504,16 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   display: grid;
   flex: 1;
   min-height: 0;
-  grid-template-columns: clamp(250px, 26%, 300px) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   --chat-background: #f0f1f6;
   --chat-divider: #dfe2eb;
-}
-.thread-sidebar {
-  background: #fdfdff;
-  border-right: 1px solid var(--color-divider);
 }
 .channel-nav, .channel-nav__item, .list-menu, .channel-nav__count {
   display: flex;
   align-items: center;
 }
-.channel-nav { flex: none; height: 60px; gap: 29px; padding: 0 16px 0 22px; }
+.channel-nav { flex: none; height: 60px; gap: 20px; padding-inline: 18px; }
 .channel-nav :deep(.el-dropdown) { margin-left: auto; }
 .channel-nav__item, .category, .list-menu {
   background: transparent;
@@ -630,7 +636,15 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 }
 
 .notice-categories { display: grid; gap: 4px; padding: 10px 12px; }
-.category { text-align: left; padding: 10px 14px; border-radius: 5px; }
+.category {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 5px;
+  color: var(--color-text-secondary);
+}
+.category-short { display: none; }
 .category.is-active { color: var(--color-brand); font-weight: 600; background: var(--color-brand-soft); }
 .notice-flow {
   display: flex;
@@ -785,10 +799,11 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   .messages-layout { grid-template-columns: minmax(0, 1fr); }
   .messages-layout.has-notices { grid-template-rows: auto minmax(0, 1fr); }
   .has-thread .thread-sidebar, .messages-layout:not(.has-thread) .thread-stage { display: none; }
-  .thread-sidebar { border: 0; }
   .channel-nav { height: 48px; padding-inline: 16px; }
   .notice-categories { grid-template-columns: repeat(4, 1fr); padding: 8px 12px; }
-  .category { text-align: center; padding: 6px; }
+  .category { justify-content: center; padding: 6px; }
+  .category svg, .category-label { display: none; }
+  .category-short { display: inline; }
   .notice-flow { padding: 10px 14px; }
   .notice-flow__head, .notice-flow__title { flex-wrap: wrap; gap: 4px 10px; }
   .notice-line__foot { gap: 2px 10px; }
