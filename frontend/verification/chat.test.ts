@@ -5,11 +5,11 @@ import { effectScope, ref } from 'vue'
 import { http } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { useChatTitles } from '@/composables/useChatTitles'
-import { chatTimeDivider, messageDay } from '@/composables/presentation'
+import { chatTimeDivider, noticeTime } from '@/composables/presentation'
 
-it('私信按校园日期分组，跨年保留年份', () => {
-  assert.equal(messageDay('2022-02-03T23:59:00'), '2022年2月3日')
-  assert.equal(messageDay('2022-02-03T16:00:00Z'), '2022年2月4日')
+it('通知按校园时区显示日期和时间，跨年保留年份', () => {
+  assert.equal(noticeTime('2022-02-03T23:59:00'), '2022年2月3日 23:59')
+  assert.equal(noticeTime('2022-02-03T16:00:00Z'), '2022年2月4日 00:00')
 })
 
 it('私信按相邻消息的间隔分段，满五分钟或跨天再显示时间', () => {

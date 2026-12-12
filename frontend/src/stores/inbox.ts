@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { notificationUnreadCount } from '@/api/notification'
 import { getUnreadSummary } from '@/api/chat'
@@ -8,7 +8,8 @@ import { useSessionStore } from './session'
 
 export const useInboxStore = defineStore('inbox', () => {
   const session = useSessionStore()
-  const notifications = ref(0)
+  const noticeCounts = ref<Schema<'NotificationUnreadView'>>({})
+  const notifications = computed(() => noticeCounts.value.unreadCount ?? 0)
   const messages = ref(0)
   const profile = ref<Schema<'UserProfileView'> | null>(null)
   let notificationRequest = 0
@@ -20,7 +21,7 @@ export const useInboxStore = defineStore('inbox', () => {
     const version = session.sessionVersion
     const current = ++notificationRequest
     const result = await notificationUnreadCount()
-    if (current === notificationRequest && session.isCurrent(version)) notifications.value = result.unreadCount ?? 0
+    if (current === notificationRequest && session.isCurrent(version)) noticeCounts.value = result
   }
 
   async function refreshMessages() {
@@ -40,7 +41,7 @@ export const useInboxStore = defineStore('inbox', () => {
   }
 
   watch(() => session.identity ? session.sessionVersion : undefined, (version) => {
-    notifications.value = 0
+    noticeCounts.value = {}
     messages.value = 0
     profile.value = null
     if (version !== undefined) {
@@ -48,5 +49,5 @@ export const useInboxStore = defineStore('inbox', () => {
     }
   }, { immediate: true })
 
-  return { notifications, messages, profile, refreshNotifications, refreshMessages, refreshProfile }
+  return { notifications, noticeCounts, messages, profile, refreshNotifications, refreshMessages, refreshProfile }
 })

@@ -11,9 +11,9 @@ export const useNotificationStore = defineStore('notification', () => {
   let countTimer: ReturnType<typeof setTimeout> | undefined
 
   function synchronize() {
-    revision.value++
     clearTimeout(countTimer)
     countTimer = setTimeout(() => {
+      revision.value++
       void inbox.refreshNotifications().catch(() => {
         // The next notification or reconnection retries the unread count.
       })
@@ -41,5 +41,5 @@ export const useNotificationStore = defineStore('notification', () => {
     })
   }
 
-  return { status, revision, connect, stop }
+  return { status, revision, connect, stop, synchronize }
 })

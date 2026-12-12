@@ -26,9 +26,9 @@ const dayFormat = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', 
 const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'Asia/Shanghai' })
 const dayMs = 86_400_000
 
-export function messageDay(value?: string) {
+export function noticeTime(value?: string) {
   const time = campusTimestamp(value)
-  return Number.isNaN(time) ? '更早' : dayLabel(time, Date.now(), 'notice')
+  return Number.isNaN(time) ? '—' : dayLabel(time, Date.now(), 'notice') + ' ' + clock.format(time)
 }
 
 function dayLabel(time: number, now: number, usage: 'notice' | 'chat') {

@@ -61,6 +61,10 @@ export function listReplies(postId: number, params?: Query<'listReplies'>) {
   return request<NonNullable<Schema<'ApiResponsePagedResultReplyView'>['data']>>({ method: 'GET', url: `/posts/${postId}/replies`, params })
 }
 
+export function locateReply(postId: number, replyId: number) {
+  return request<Schema<'ReplyLocation'>>({ method: 'GET', url: `/posts/${postId}/replies/${replyId}/location` })
+}
+
 export function listReplyChildren(postId: number, rootReplyId: number, params?: Query<'listChildren'>) {
   return request<NonNullable<Schema<'ApiResponsePagedResultReplyView'>['data']>>({ method: 'GET', url: `/posts/${postId}/replies/${rootReplyId}/children`, params })
 }

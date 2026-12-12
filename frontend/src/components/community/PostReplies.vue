@@ -10,10 +10,12 @@ import {
   likeReply,
   listReplies,
   listReplyChildren,
+  locateReply,
   pinReply,
   unlikeReply,
   unpinReply
 } from '@/api/community'
+import { ApiError } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatShortDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
@@ -27,6 +29,7 @@ import ReportButton from '@/components/report/ReportButton.vue'
 type Reply = Schema<'ReplyView'>
 interface ExpandedChildrenState {
   items: Reply[]
+  firstPage: number
   page: number
   total: number
   loading: boolean
@@ -46,6 +49,7 @@ const form = ref<FormInstance>()
 const replyInput = ref<InputInstance>()
 const reply = reactive<Schema<'CreateReplyRequest'>>({ content: '' })
 const parentAuthor = ref('')
+const parentContent = ref('')
 const replyTargetRootId = ref<number | undefined>()
 const expanded = reactive<Record<number, ExpandedChildrenState>>({})
 const rules: FormRules<typeof reply> = { content: [{ required: true, whitespace: true, max: 2000, message: '请填写回复，最多 2000 字' }] }
@@ -57,82 +61,112 @@ async function reload() {
   await load(() => listReplies(props.post.id!, { page: page.value, size: pageSize }))
 }
 
-watch([page, () => props.post.id], () => {
-  for (const key of Object.keys(expanded)) delete expanded[Number(key)]
-  void reload()
-}, { immediate: true })
-
 const focusedReply = computed(() => Number(route.query.reply) || undefined)
 const missingReply = ref(false)
-watch([data, focusedReply, () => route.hash], async () => {
-  if (!data.value) return
-  if (!focusedReply.value) {
-    missingReply.value = false
-    if (route.hash === '#post-replies') {
-      await nextTick()
-      document.getElementById('post-replies')?.scrollIntoView()
+const focusError = ref(false)
+
+function changePage(next: number) {
+  page.value = next
+  missingReply.value = false
+  focusError.value = false
+  for (const key of Object.keys(expanded)) delete expanded[Number(key)]
+  void reload()
+}
+
+async function openDiscussion() {
+  const targetId = focusedReply.value
+  const postId = props.post.id!
+  missingReply.value = false
+  focusError.value = false
+  for (const key of Object.keys(expanded)) delete expanded[Number(key)]
+  let location: Schema<'ReplyLocation'> | undefined
+  await load(async () => {
+    if (targetId) {
+      try {
+        location = await locateReply(postId, targetId)
+      } catch (cause) {
+        if (!(cause instanceof ApiError && cause.status === 404)) throw cause
+      }
     }
-    return
+    const current = Math.floor((location?.rootOffset ?? 0) / pageSize) + 1
+    return listReplies(postId, { page: current, size: pageSize })
+  })
+  if (!data.value || error.value || targetId !== focusedReply.value || postId !== props.post.id) return
+  page.value = data.value.page ?? 1
+  const root = data.value.items?.find(row => row.id === location?.rootId)
+  if (root && location?.childOffset != null && location.childOffset >= (root.childPreview?.length ?? 0)) {
+    await loadChildren(root, Math.floor(location.childOffset / pageSize) + 1)
+    if (root.id && expanded[root.id]?.error) {
+      focusError.value = true
+      return
+    }
   }
   await nextTick()
-  const target = document.getElementById('reply-' + focusedReply.value)
-  missingReply.value = !target
-  target?.scrollIntoView({ block: 'center' })
-})
+  if (targetId !== focusedReply.value || postId !== props.post.id) return
+  const target = root?.id === targetId ? root : root && displayedChildren(root).find(row => row.id === targetId)
+  missingReply.value = !!targetId && !target
+  if (target && route.query.compose === '1' && session.identity && props.post.status === 'PUBLISHED' && !reply.content) {
+    await selectParent(target)
+  } else if (target) {
+    document.getElementById('reply-' + target.id)?.scrollIntoView({ block: 'center' })
+  } else if (targetId || route.hash === '#post-replies') {
+    document.getElementById('post-replies')?.scrollIntoView()
+  }
+}
+
+watch([focusedReply, () => props.post.id, () => route.query.compose], openDiscussion, { immediate: true })
 
 function displayedChildren(root: Reply): Reply[] {
   if (root.id && expanded[root.id]) return expanded[root.id].items
   return root.childPreview ?? []
 }
 
-function hasMoreChildren(root: Reply): boolean {
-  if (!root.id) return false
-  const state = expanded[root.id]
-  if (state) return state.items.length < state.total
-  return (root.childCount ?? 0) > (root.childPreview?.length ?? 0)
+function remainingChildren(root: Reply): number {
+  const state = root.id && expanded[root.id]
+  if (!state) return (root.childCount ?? 0) - (root.childPreview?.length ?? 0)
+  return Math.max(0, state.total - state.page * pageSize)
 }
 
-async function loadMoreChildren(root: Reply) {
+async function loadChildren(root: Reply, targetPage?: number) {
   if (!props.post.id || !root.id) return
-  const current = expanded[root.id]
-  const nextPage = current ? current.page + 1 : 1
-  if (current) {
-    current.loading = true
-    current.error = false
-  } else {
-    expanded[root.id] = { items: root.childPreview ?? [], page: 0, total: root.childCount ?? 0, loading: true, error: false }
+  const id = root.id
+  expanded[id] ??= {
+    items: root.childPreview ?? [], firstPage: 1, page: 0, total: root.childCount ?? 0, loading: false, error: false
   }
+  const state = expanded[id]
+  const nextPage = targetPage ?? state.page + 1
+  state.loading = true
+  state.error = false
   try {
-    const res = await listReplyChildren(props.post.id, root.id, { page: nextPage, size: 20 })
+    const res = await listReplyChildren(props.post.id, id, { page: nextPage, size: pageSize })
     const fetched = res.items ?? []
-    const prev = nextPage === 1 ? [] : expanded[root.id].items
-    const seen = new Set(prev.map(i => i.id))
-    expanded[root.id] = {
-      items: [...prev, ...fetched.filter(i => !i.id || !seen.has(i.id))],
-      page: nextPage,
-      total: res.total ?? fetched.length,
-      loading: false, error: false
-    }
+    const previous = state.page === 0 ? [] : state.items
+    const seen = new Set(previous.map(i => i.id))
+    const fresh = fetched.filter(i => !i.id || !seen.has(i.id))
+    state.items = nextPage < state.firstPage ? [...fresh, ...previous] : [...previous, ...fresh]
+    state.firstPage = state.page === 0 ? nextPage : Math.min(state.firstPage, nextPage)
+    state.page = Math.max(state.page, nextPage)
+    state.total = res.total ?? state.items.length
   } catch {
-    if (expanded[root.id]) { expanded[root.id].loading = false; expanded[root.id].error = true }
+    state.error = true
+  } finally {
+    state.loading = false
   }
 }
 
 async function refreshExpandedRoot(rootId?: number) {
-  if (!props.post.id || !rootId || !expanded[rootId]) return
-  const res = await listReplyChildren(props.post.id, rootId, { page: 1, size: Math.max(20, expanded[rootId].items.length + 1) })
-  expanded[rootId] = {
-    items: res.items ?? [],
-    page: 1,
-    total: res.total ?? (res.items?.length ?? 0),
-    loading: false, error: false
-  }
+  const root = data.value?.items?.find(row => row.id === rootId)
+  if (!rootId || !root || !expanded[rootId]) return
+  const current = Math.min(expanded[rootId].page, Math.ceil((root.childCount ?? 0) / pageSize))
+  delete expanded[rootId]
+  if (current > 0) await loadChildren(root, current)
 }
 
 async function selectParent(row: Reply, rootId?: number) {
   if (busy.value) return
   reply.parentReplyId = row.id
   replyTargetRootId.value = rootId ?? row.rootReplyId ?? row.id
+  parentContent.value = row.content ?? ''
   parentAuthor.value = row.authorName || `楼层 #${row.id}`
   await nextTick()
   replyInput.value?.focus()
@@ -155,7 +189,7 @@ async function saveReply() {
     } else {
       const lastPage = Math.ceil(((data.value?.total ?? 0) + 1) / pageSize)
       if (lastPage === page.value) await reload()
-      else page.value = lastPage
+      else changePage(lastPage)
     }
   }, '回复已发布')
 }
@@ -208,7 +242,10 @@ async function removeReply(row: Reply, rootId?: number) {
 
 <template>
   <section id="post-replies" class="paper-surface replies" aria-labelledby="replies-heading">
-    <p v-if="focusedReply && missingReply" class="muted">当前页未找到这条回复，可继续查看其他讨论。</p>
+    <p v-if="focusError" class="muted">
+      暂时无法加载这条回复。<el-button link type="primary" @click="openDiscussion">重试</el-button>
+    </p>
+    <p v-else-if="focusedReply && missingReply" class="muted">这条回复已不可见，可继续查看其他讨论。</p>
     <header class="replies-head">
       <h2 id="replies-heading">全部回复</h2>
       <span class="muted tabular">{{ post.replyCount ?? data?.total ?? 0 }} 条</span>
@@ -219,7 +256,7 @@ async function removeReply(row: Reply, rootId?: number) {
     </p>
 
     <div class="stack">
-      <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" :empty-text="post.status === 'PUBLISHED' ? '还没有回复，来写第一条讨论吧' : '还没有回复'" @retry="reload">
+      <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" :empty-text="post.status === 'PUBLISHED' ? '还没有回复，来写第一条讨论吧' : '还没有回复'" @retry="focusedReply ? openDiscussion() : reload()">
         <div class="reply-list">
           <article
             v-for="row in data?.items"
@@ -297,7 +334,12 @@ async function removeReply(row: Reply, rootId?: number) {
               </template>
             </div>
 
-            <div v-if="displayedChildren(row).length || hasMoreChildren(row)" class="reply-children">
+            <div v-if="displayedChildren(row).length || remainingChildren(row) > 0" class="reply-children">
+              <button
+                v-if="row.id && expanded[row.id]?.firstPage > 1"
+                type="button" class="reply-children__more" :disabled="expanded[row.id].loading"
+                @click="loadChildren(row, expanded[row.id].firstPage - 1)"
+              >{{ expanded[row.id].error ? '加载失败，点击重试' : '查看之前的回复' }}</button>
               <div
                 v-for="child in displayedChildren(row)"
                 :id="child.id ? `reply-${child.id}` : undefined"
@@ -363,24 +405,24 @@ async function removeReply(row: Reply, rootId?: number) {
               </div>
 
               <button
-                v-if="hasMoreChildren(row)"
+                v-if="remainingChildren(row) > 0"
                 type="button"
                 class="reply-children__more"
                 :disabled="Boolean(row.id && expanded[row.id]?.loading)"
-                @click="loadMoreChildren(row)"
+                @click="loadChildren(row)"
               >
                 <ChevronDown :size="13" aria-hidden="true" />
                 <span v-if="row.id && expanded[row.id]?.loading">加载中…</span>
                 <span v-else-if="row.id && expanded[row.id]?.error">加载失败，点击重试</span>
                 <span v-else-if="row.id && expanded[row.id]">
-                  继续展开剩余 {{ expanded[row.id].total - expanded[row.id].items.length }} 条回复
+                  继续展开剩余 {{ remainingChildren(row) }} 条回复
                 </span>
                 <span v-else>展开全部 {{ row.childCount }} 条回复</span>
               </button>
             </div>
           </article>
         </div>
-        <PagePagination v-model="page" :total="data?.total" :size="pageSize" />
+        <PagePagination :model-value="page" @update:model-value="changePage" :total="data?.total" :size="pageSize" />
       </LoadState>
 
       <div v-if="post.status === 'PUBLISHED' && session.identity" class="reply-composer">
@@ -389,6 +431,7 @@ async function removeReply(row: Reply, rootId?: number) {
             <el-tag closable @close="reply.parentReplyId = undefined; replyTargetRootId = undefined">
               正在回复 @{{ parentAuthor }}
             </el-tag>
+            <p>{{ parentContent }}</p>
           </div>
           <el-form-item label="发表回复" prop="content">
             <el-input
@@ -413,7 +456,7 @@ async function removeReply(row: Reply, rootId?: number) {
 <style scoped>
 .focused-reply {
   background: var(--color-brand-soft);
-  box-shadow: inset 3px 0 var(--color-brand);
+  border-radius: 5px;
   padding-inline: 12px;
   scroll-margin-top: var(--header-offset);
 }
@@ -569,6 +612,17 @@ async function removeReply(row: Reply, rootId?: number) {
 
 .reply-composer__quote {
   margin-bottom: 8px;
+}
+
+.reply-composer__quote p {
+  margin: 6px 0;
+  color: var(--color-text-muted);
+  font-size: .86rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .reply-composer__foot {

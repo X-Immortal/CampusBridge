@@ -10,7 +10,7 @@ export function markAllNotificationsRead() {
 }
 
 export function notificationUnreadCount() {
-  return request<NonNullable<Schema<'ApiResponseUnreadCountView'>['data']>>({ method: 'GET', url: '/notifications/unread-count' })
+  return request<NonNullable<Schema<'ApiResponseNotificationUnreadView'>['data']>>({ method: 'GET', url: '/notifications/unread-count' })
 }
 
 export function markNotificationRead(notificationId: number) {
