@@ -1,0 +1,39 @@
+// 由 docs/openapi.yaml 生成。请修改 tools/templates/api.mustache 后重新生成。
+import type { AxiosInstance } from '@ohos/axios'
+import { multipart, type MultipartFactory, type UploadFile as File } from './multipart'
+
+{{#models}}
+{{#model}}{{#isEnum}}{{>modelEnum}}{{/isEnum}}{{#oneOf}}{{#-first}}{{>modelOneOf}}{{/-first}}{{/oneOf}}{{^isEnum}}{{^oneOf}}{{>modelGeneric}}{{/oneOf}}{{/isEnum}}{{/model}}
+{{/models}}
+{{#apiInfo}}{{#apis}}{{#operations}}
+export class {{classname}} {
+  constructor(private readonly http: AxiosInstance, private readonly forms: MultipartFactory) {}
+
+{{#operation}}
+  {{nickname}}({{#allParams}}{{paramName}}{{^required}}?{{/required}}: {{{dataType}}}{{^-last}}, {{/-last}}{{/allParams}}) {
+    const url = '{{{basePathWithoutHost}}}{{{path}}}'{{#pathParams}}
+      .replace({{=<< >>=}}'{<<baseName>>}'<<={{ }}=>>, encodeURIComponent(String({{paramName}}))){{/pathParams}}
+    return this.http.request<{{#isResponseFile}}ArrayBuffer{{/isResponseFile}}{{^isResponseFile}}{{{returnType}}}{{^returnType}}void{{/returnType}}{{/isResponseFile}}>({
+      method: '{{httpMethod}}', url,
+{{#hasQueryParams}}
+      params: { {{#queryParams}}'{{baseName}}': {{paramName}}{{^-last}}, {{/-last}}{{/queryParams}} },
+{{/hasQueryParams}}
+{{#hasHeaderParams}}
+      headers: { {{#headerParams}}'{{baseName}}': {{paramName}}{{^-last}}, {{/-last}}{{/headerParams}} },
+{{/hasHeaderParams}}
+{{#bodyParam}}
+      data: {{paramName}},
+{{/bodyParam}}
+{{#hasFormParams}}
+      headers: { 'Content-Type': 'multipart/form-data' },
+      data: multipart(this.forms, { {{#formParams}}'{{baseName}}': {{paramName}}{{^-last}}, {{/-last}}{{/formParams}} }),
+{{/hasFormParams}}
+{{#isResponseFile}}
+      responseType: 'array_buffer',
+{{/isResponseFile}}
+    })
+  }
+
+{{/operation}}
+}
+{{/operations}}{{/apis}}{{/apiInfo}}

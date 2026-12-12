@@ -4,6 +4,10 @@
   "dependencies": {
     "@ohos/axios": "2.2.15",
     "@agenui/agenui": "1.10.0",
-    "fluid-markdown": "1.0.11"
+    "fluid-markdown": "1.0.11",
+    "@ag-ui/client": "file:../tools/vendor/client.har",
+    "@ag-ui/core": "file:../tools/vendor/core.har",
+    "rxjs": "file:../tools/vendor/rxjs.har",
+    "eventsource-parser": "file:../tools/vendor/eventsource-parser.har"
   }
 }

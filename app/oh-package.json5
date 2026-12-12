@@ -2,5 +2,9 @@
   "modelVersion": "6.0.0",
   "name": "campusbridge",
   "version": "2.0.0",
-  "dependencies": {}
+  "dependencies": {},
+  "overrides": {
+    "@ag-ui/core": "file:./tools/vendor/core.har",
+    "rxjs": "file:./tools/vendor/rxjs.har"
+  }
 }

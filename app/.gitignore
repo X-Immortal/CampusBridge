@@ -11,3 +11,5 @@ local.properties
 *.p7b
 *.cer
 *.jks
+tools/vendor/
+entry/src/main/ets/business/api.ts

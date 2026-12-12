@@ -1,0 +1,24 @@
+{
+  "name": "campusbridge-client-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "node package-agent.mjs && node generate.mjs",
+    "test": "tsc --noEmit && tsx --tsconfig tsconfig.test.json --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@ag-ui/client": "1.0.5",
+    "@ag-ui/core": "1.0.5",
+    "eventsource-parser": "4.1.3",
+    "rxjs": "7.8.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "esbuild": "0.28.2",
+    "tar": "8.1.7",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "yaml": "^2.8.1"
+  }
+}
