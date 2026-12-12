@@ -13,6 +13,7 @@ import com.campusbridge.community.dto.request.UpdatePostRequest;
 import com.campusbridge.community.dto.view.MyReplyPostView;
 import com.campusbridge.community.dto.view.PostDetailView;
 import com.campusbridge.community.dto.view.PostView;
+import com.campusbridge.community.dto.view.ReplyLocation;
 import com.campusbridge.community.dto.view.ReplyView;
 import com.campusbridge.community.entity.Post;
 import com.campusbridge.community.entity.PostInteraction;
@@ -177,6 +178,16 @@ public class PostServiceImpl implements PostService {
                 })
                 .toList();
         return new PagedResult<>(items, page, size, result.getTotal());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReplyLocation locateReply(long postId, long replyId) {
+        var location = replyMapper.locate(postId, replyId);
+        if (location == null) {
+            throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
+        }
+        return location;
     }
 
     @Override

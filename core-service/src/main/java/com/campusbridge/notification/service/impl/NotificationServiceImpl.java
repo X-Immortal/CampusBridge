@@ -1,50 +1,63 @@
 package com.campusbridge.notification.service.impl;
 
-import com.campusbridge.notification.enums.NotificationStreamEvent;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.notification.dto.query.NotificationQuery;
+import com.campusbridge.notification.dto.view.NotificationUnreadView;
 import com.campusbridge.notification.dto.view.NotificationView;
 import com.campusbridge.notification.dto.view.ReadAllNotificationsView;
-import com.campusbridge.notification.entity.Notification;
+import com.campusbridge.notification.enums.NotificationCategory;
+import com.campusbridge.notification.enums.NotificationStreamEvent;
+import com.campusbridge.notification.event.NotificationChanged;
 import com.campusbridge.notification.mapper.NotificationMapper;
 import com.campusbridge.notification.service.NotificationService;
-import com.campusbridge.notification.event.NotificationChanged;
+import java.time.LocalDateTime;
+import java.util.EnumMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class NotificationServiceImpl implements NotificationService {
     private final NotificationMapper notificationMapper;
-
+    private final ApiPaths paths;
     private final ApplicationEventPublisher events;
 
     @Override
+    @Transactional(readOnly = true)
     public PagedResult<NotificationView> list(Long userId, NotificationQuery query) {
-        var result = notificationMapper.listForReceiver(userId, query);
-        return new PagedResult<>(result.getRecords().stream().map(NotificationView::from).toList(),
+        var result = notificationMapper.listForReceiver(Page.of(query.getPage(), query.getSize()), userId, query);
+        return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(paths)).toList(),
                 query.getPage(), query.getSize(), result.getTotal());
     }
 
     @Override
-    public long countUnread(Long userId) {
-        return notificationMapper.countUnread(userId);
+    @Transactional(readOnly = true)
+    public NotificationUnreadView countUnread(Long userId) {
+        var counts = new EnumMap<NotificationCategory, Long>(NotificationCategory.class);
+        for (var row : notificationMapper.unreadTotals(userId)) {
+            counts.merge(NotificationCategory.of(row.type()), row.total(), Long::sum);
+        }
+        long task = counts.getOrDefault(NotificationCategory.TASK, 0L);
+        long social = counts.getOrDefault(NotificationCategory.SOCIAL, 0L);
+        long system = counts.getOrDefault(NotificationCategory.SYSTEM, 0L);
+        return new NotificationUnreadView(task + social + system, task, social, system);
     }
 
     @Override
     @Transactional(readOnly = true)
     public NotificationView get(Long userId, Long notificationId) {
-        Notification notification = notificationMapper.findForReceiver(userId, notificationId);
+        var notification = notificationMapper.findForReceiver(userId, notificationId);
         if (notification == null) {
             throw new BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND);
         }
-        return NotificationView.from(notification);
+        return notification.toView(paths);
     }
 
     @Override

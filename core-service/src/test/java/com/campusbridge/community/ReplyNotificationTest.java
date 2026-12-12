@@ -48,7 +48,7 @@ class ReplyNotificationTest {
     void topLevelReplyNotifiesPostAuthorAndLinksPost() {
         service.createReply(30L, 7L, request(null));
         verify(notifications).publishEvent(new NotificationRequested(10, NotificationType.POST_REPLY, "帖子收到新回复",
-                "帖子“Campus post”：A new reply", RelatedType.POST, 7L));
+                "帖子“Campus post”：A new reply", RelatedType.POST, 7L, 30L, 20L));
     }
 
     @Test
@@ -61,7 +61,7 @@ class ReplyNotificationTest {
         when(replies.lock(19L)).thenReturn(parent);
         service.createReply(30L, 7L, request(19L));
         verify(notifications).publishEvent(new NotificationRequested(40, NotificationType.POST_REPLY, "你的回复收到新回复",
-                "帖子“Campus post”：A new reply", RelatedType.POST, 7L));
+                "帖子“Campus post”：A new reply", RelatedType.POST, 7L, 30L, 20L));
     }
 
     @Test

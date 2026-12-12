@@ -2,6 +2,7 @@ package com.campusbridge.community.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.community.dto.view.ReplyLocation;
 import com.campusbridge.community.dto.view.ReplyView;
 import com.campusbridge.community.entity.Reply;
 import com.campusbridge.community.enums.ReplyStatus;
@@ -27,6 +28,8 @@ public interface ReplyMapper extends BaseMapper<Reply> {
 
     @Update("UPDATE replies SET like_count=like_count+#{delta} WHERE id=#{id} AND like_count+#{delta} >= 0")
     int adjustLikeCount(long id, int delta);
+
+    ReplyLocation locate(long postId, long replyId);
 
     Page<ReplyView.Row> selectRoots(Page<ReplyView.Row> page, long postId, Long viewer);
 

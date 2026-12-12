@@ -4,5 +4,9 @@ import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.spi.RelatedType;
 
 public record NotificationRequested(long receiverId, NotificationType type, String title, String content,
-                                    RelatedType relatedType, Long relatedId) {
+                                    RelatedType relatedType, Long relatedId, Long actorId, Long replyId) {
+    public NotificationRequested(long receiverId, NotificationType type, String title, String content,
+                                 RelatedType relatedType, Long relatedId) {
+        this(receiverId, type, title, content, relatedType, relatedId, null, null);
+    }
 }

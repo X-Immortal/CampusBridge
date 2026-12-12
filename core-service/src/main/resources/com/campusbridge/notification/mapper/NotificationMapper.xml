@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbridge.notification.mapper.NotificationMapper">
+  <sql id="visibleContent">
+    CASE WHEN n.type IN ('POST_REPLY','REPLY_PINNED') AND p.id IS NULL THEN '帖子已不可见'
+         WHEN n.reply_id IS NOT NULL AND root.id IS NULL THEN '这条回复已不可见'
+         WHEN n.type='POST_REPLY' AND n.reply_id IS NULL THEN p.title
+         ELSE n.content END
+  </sql>
+
+  <sql id="notification">
+    SELECT n.id, n.type, n.title, <include refid="visibleContent"/> AS content,
+           n.related_type, n.related_id, n.read_at, n.created_at,
+           n.actor_id, a.nickname, a.avatar_file_id,
+           outgoing.follower_id IS NOT NULL AS following, incoming.follower_id IS NOT NULL AS follows_you,
+           u.enabled AND outgoing.follower_id IS NULL AND b.id IS NULL AND reverse_block.id IS NULL AS can_follow,
+           COALESCE(t.title,p.title) AS subject_title,
+           n.reply_id, root.id AS root_id, IF(root.id IS NULL,NULL,r.content) AS reply_content,
+           r.parent_reply_id AS parent_id, parent.content AS parent_content, image.file_id AS thumbnail_id,
+           p.status='PUBLISHED' AND root.id IS NOT NULL AND r.author_id&lt;&gt;n.receiver_id AS can_reply,
+           (n.type IN ('POST_REPLY','REPLY_PINNED') AND p.id IS NULL)
+             OR (n.type='USER_FOLLOWED' AND u.id IS NULL) AS target_unavailable
+    FROM notifications n
+    LEFT JOIN users u ON u.id=n.actor_id AND u.enabled=1 AND u.role='USER'
+    LEFT JOIN user_profiles a ON a.user_id=u.id
+    LEFT JOIN user_follows outgoing ON outgoing.follower_id=n.receiver_id AND outgoing.followee_id=u.id
+    LEFT JOIN user_follows incoming ON incoming.follower_id=u.id AND incoming.followee_id=n.receiver_id
+    LEFT JOIN user_blocks b ON b.blocker_id=n.receiver_id AND b.blocked_id=u.id
+    LEFT JOIN user_blocks reverse_block ON reverse_block.blocker_id=u.id AND reverse_block.blocked_id=n.receiver_id
+    LEFT JOIN task_disputes d ON n.related_type='DISPUTE' AND d.id=n.related_id
+    LEFT JOIN task_fulfillments f ON f.id=IF(n.related_type='FULFILLMENT',n.related_id,d.fulfillment_id)
+      AND n.receiver_id IN (f.requester_id,f.provider_id)
+    LEFT JOIN tasks t ON t.id=IF(n.related_type='TASK',n.related_id,f.task_id)
+    LEFT JOIN posts p ON n.related_type='POST' AND p.id=n.related_id
+      AND (p.status IN ('PUBLISHED','CLOSED') OR
+           (n.type='CONTENT_REVIEWED' AND p.author_id=n.receiver_id AND p.status&lt;&gt;'DELETED'))
+    LEFT JOIN replies r ON r.id=n.reply_id AND r.post_id=p.id AND r.status='PUBLISHED'
+    LEFT JOIN replies root ON root.id=COALESCE(r.root_reply_id,r.id) AND root.post_id=p.id AND root.status='PUBLISHED'
+    LEFT JOIN replies parent ON parent.id=r.parent_reply_id AND parent.post_id=p.id AND parent.status='PUBLISHED'
+    LEFT JOIN post_files image ON image.post_id=p.id AND image.sort_order=0
+    WHERE n.receiver_id=#{userId}
+  </sql>
+
+  <select id="findForReceiver" resultType="com.campusbridge.notification.mapper.NotificationRow">
+    <include refid="notification"/>
+    AND n.id=#{notificationId}
+  </select>
+
+  <select id="listForReceiver" resultType="com.campusbridge.notification.mapper.NotificationRow">
+    <include refid="notification"/>
+    <if test="query.unreadOnly">AND n.read_at IS NULL</if>
+    <if test="query.types != null and !query.types.isEmpty()">
+      AND n.type IN
+      <foreach collection="query.types" item="type" open="(" separator="," close=")">#{type}</foreach>
+    </if>
+    <if test="query.category != null">
+      AND n.type IN
+      <foreach collection="query.category.types()" item="type" open="(" separator="," close=")">#{type}</foreach>
+    </if>
+    <if test="query.keyword != null and !query.keyword.trim().isEmpty()">
+      <bind name="pattern" value="'%' + query.keyword.trim() + '%'"/>
+      AND (n.title LIKE #{pattern} OR <include refid="visibleContent"/> LIKE #{pattern}
+        OR a.nickname LIKE #{pattern} OR t.title LIKE #{pattern} OR p.title LIKE #{pattern}
+        OR (root.id IS NOT NULL AND r.content LIKE #{pattern}))
+    </if>
+    ORDER BY n.created_at DESC, n.id DESC
+  </select>
+</mapper>

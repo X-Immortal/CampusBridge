@@ -1,6 +1,9 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.notification.dto.query.NotificationQuery;
+import com.campusbridge.notification.enums.NotificationCategory;
+import com.campusbridge.notification.mapper.NotificationMapper;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.community.mapper.PostFileMapper;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
@@ -554,6 +557,85 @@ class ContentPersistenceIntegrationTest {
             var beyondEnd = service.listPending(3, 1);
             assertThat(beyondEnd.items()).isEmpty();
             assertThat(beyondEnd.total()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void notificationPageUsesTwoSelectsAndRespectsThreadVisibility() throws Exception {
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(1,'Author'),(2,'Reader')");
+        jdbc.update("INSERT INTO replies(id,post_id,author_id,content,status) VALUES(20,10,1,'Original','PUBLISHED')");
+        for (int i = 1; i <= 25; i++) {
+            jdbc.update("""
+                    INSERT INTO replies(id,post_id,author_id,root_reply_id,parent_reply_id,content)
+                    VALUES(?,10,2,20,20,'My comment')
+                    """, i + 20);
+        }
+        jdbc.update("""
+                INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,reply_id)
+                SELECT 1,'POST_REPLY','New reply',content,'POST',post_id,author_id,id FROM replies WHERE author_id=2
+                """);
+        try (SqlSession session = sessions.openSession(true)) {
+            var mapper = session.getMapper(NotificationMapper.class);
+            var query = new NotificationQuery();
+            query.setCategory(NotificationCategory.SOCIAL);
+            query.setKeyword("Reader");
+            long before = selectCount(session);
+            var page = mapper.listForReceiver(Page.of(1, 20), 1L, query);
+            assertThat(selectCount(session) - before).isEqualTo(2);
+            assertThat(page.getTotal()).isEqualTo(25);
+            assertThat(page.getRecords()).hasSize(20);
+            var view = page.getRecords().get(0).toView(new ApiPaths("/api/v1"));
+            assertThat(view.actor().nickname()).isEqualTo("Reader");
+            assertThat(view.reply().parentContent()).isEqualTo("Original");
+            assertThat(view.reply().canReply()).isTrue();
+            jdbc.update("UPDATE posts SET status='CLOSED' WHERE id=10");
+            assertThat(mapper.findForReceiver(1, view.id()).isCanReply()).isFalse();
+            jdbc.update("UPDATE replies SET status='HIDDEN' WHERE id=20");
+            session.clearCache();
+            var hidden = mapper.findForReceiver(1, view.id()).toView(new ApiPaths("/api/v1"));
+            assertThat(hidden.reply()).isNull();
+            assertThat(hidden.content()).doesNotContain("My comment");
+            query.setKeyword("My comment");
+            assertThat(mapper.listForReceiver(Page.of(1, 20), 1, query).getTotal()).isZero();
+        }
+    }
+
+    private long selectCount(SqlSession session) throws Exception {
+        try (var statement = session.getConnection().createStatement();
+             var result = statement.executeQuery("SHOW SESSION STATUS LIKE 'Com_select'")) {
+            assertThat(result.next()).isTrue();
+            return result.getLong(2);
+        }
+    }
+
+    @Test
+    void locatesNestedReplyAcrossBothPagesAndExcludesInvisibleRows() {
+        for (int i = 1; i <= 22; i++) {
+            jdbc.update("INSERT INTO replies(id,post_id,author_id,content) VALUES(?,10,1,'Root')", i);
+            jdbc.update("""
+                    INSERT INTO replies(id,post_id,author_id,root_reply_id,parent_reply_id,content)
+                    VALUES(?,10,2,?,?, 'Child')
+                    """, i + 22, i, i);
+        }
+        for (int i = 45; i <= 65; i++) {
+            jdbc.update("""
+                    INSERT INTO replies(id,post_id,author_id,root_reply_id,parent_reply_id,content)
+                    VALUES(?,10,1,22,44,'More')
+                    """, i);
+        }
+        jdbc.update("UPDATE replies SET status='DELETED' WHERE id IN (3,45)");
+        try (SqlSession session = sessions.openSession(true)) {
+            var replies = session.getMapper(ReplyMapper.class);
+            var location = replies.locate(10, 65);
+            assertThat(location.rootId()).isEqualTo(22);
+            assertThat(location.rootOffset()).isEqualTo(20);
+            assertThat(location.childOffset()).isEqualTo(20);
+            assertThat(replies.locate(10, 22).childOffset()).isNull();
+            assertThat(replies.locate(10, 25)).isNull();
+            assertThat(replies.locate(11, 65)).isNull();
+            jdbc.update("UPDATE posts SET status='HIDDEN' WHERE id=10");
+            session.clearCache();
+            assertThat(replies.locate(10, 65)).isNull();
         }
     }
 

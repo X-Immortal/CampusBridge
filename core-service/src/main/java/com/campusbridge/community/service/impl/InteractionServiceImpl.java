@@ -71,7 +71,7 @@ public class InteractionServiceImpl implements InteractionService {
             writePin(postId, replyId);
             if (!userId.equals(reply.getAuthorId())) {
                 events.publishEvent(new NotificationRequested(reply.getAuthorId(), NotificationType.REPLY_PINNED,
-                        "回复已被置顶", post.getTitle(), RelatedType.POST, postId));
+                        "回复已被置顶", post.getTitle(), RelatedType.POST, postId, userId, replyId));
             }
         }
         return new PinnedReplyView(postId, replyId);

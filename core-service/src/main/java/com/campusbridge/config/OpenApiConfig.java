@@ -37,6 +37,7 @@ public class OpenApiConfig {
     private static final Set<String> PUBLIC_READS = Set.of(
             "/tasks", "/tasks/{taskId}", "/posts", "/posts/{postId}",
             "/posts/tags/recommended", "/posts/{postId}/replies",
+            "/posts/{postId}/replies/{replyId}/location",
             "/posts/{postId}/images/{fileId}", "/posts/{postId}/replies/{rootReplyId}/children",
             "/users/{userId}/profile", "/users/{userId}/avatar", "/users/{userId}/tasks",
             "/users/{userId}/posts", "/users/{userId}/following", "/users/{userId}/followers",

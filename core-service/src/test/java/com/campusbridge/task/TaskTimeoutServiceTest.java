@@ -61,7 +61,7 @@ class TaskTimeoutServiceTest {
         assertThat(task.getStatus()).isEqualTo(TaskStatus.OPEN);
         assertThat(task.getOpenTimeoutRemindedAt()).isEqualTo(NOW);
         verify(workflow).save(task, TaskStatus.OPEN);
-        verify(workflow).notify(isNull(), eq(REQUESTER_ID), eq(NotificationType.OPEN_TIMEOUT_REMINDER),
+        verify(workflow).notify(eq(task), isNull(), eq(REQUESTER_ID), eq(NotificationType.OPEN_TIMEOUT_REMINDER),
                 anyString(), eq(RelatedType.TASK), eq(TASK_ID));
 
         assertThat(scanCandidate(NOW.plusHours(24).minusSeconds(1))).isZero();
@@ -71,7 +71,7 @@ class TaskTimeoutServiceTest {
         assertThat(scanCandidate(NOW.plusHours(24))).isOne();
         assertThat(task.getStatus()).isEqualTo(TaskStatus.CANCELLED);
         verify(escrow).refund(TASK_ID);
-        verify(workflow).notify(isNull(), eq(REQUESTER_ID), eq(NotificationType.OPEN_TIMEOUT_CANCELLED),
+        verify(workflow).notify(eq(task), isNull(), eq(REQUESTER_ID), eq(NotificationType.OPEN_TIMEOUT_CANCELLED),
                 anyString(), eq(RelatedType.TASK), eq(TASK_ID));
         verifyNoInteractions(outcome);
     }
@@ -93,8 +93,9 @@ class TaskTimeoutServiceTest {
         assertThat(scanCandidate(reminderTime)).isOne();
         assertThat(fulfillment.getConfirmationTimeoutRemindedAt()).isEqualTo(reminderTime);
         verify(workflow).save(fulfillment, FulfillmentStatus.PENDING_CONFIRMATION);
-        verify(workflow).notify(isNull(), eq(REQUESTER_ID), eq(NotificationType.CONFIRMATION_TIMEOUT_REMINDER),
-                anyString(), eq(RelatedType.FULFILLMENT), eq(FULFILLMENT_ID));
+        verify(workflow).notify(eq(task), isNull(), eq(REQUESTER_ID),
+                eq(NotificationType.CONFIRMATION_TIMEOUT_REMINDER), anyString(),
+                eq(RelatedType.FULFILLMENT), eq(FULFILLMENT_ID));
 
         assertThat(scanCandidate(finishTime.minusSeconds(1))).isZero();
         verifyNoInteractions(escrow, outcome);

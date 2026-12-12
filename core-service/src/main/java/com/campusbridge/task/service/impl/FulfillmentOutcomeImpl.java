@@ -48,7 +48,7 @@ public class FulfillmentOutcomeImpl implements FulfillmentOutcome {
         workflow.record(attempt.getId(), previous, next, actor, event, null, now);
         if (event != FulfillmentEventType.DISPUTE_RESOLVED) {
             for (long user : new long[]{attempt.getRequesterId(), attempt.getProviderId()}) {
-                workflow.notify(actor, user, event, completed ? "履约已完成" : "履约已终止",
+                workflow.notify(task, actor, user, event, completed ? "履约已完成" : "履约已终止",
                         RelatedType.FULFILLMENT, attempt.getId());
             }
         }

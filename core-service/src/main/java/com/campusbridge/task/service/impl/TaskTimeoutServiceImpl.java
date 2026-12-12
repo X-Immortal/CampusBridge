@@ -66,7 +66,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
             if (last == null) {
                 task.setOpenTimeoutRemindedAt(now);
                 workflow.save(task, TaskStatus.OPEN);
-                workflow.notify(null, task.getRequesterId(), NotificationType.OPEN_TIMEOUT_REMINDER,
+                workflow.notify(task, null, task.getRequesterId(), NotificationType.OPEN_TIMEOUT_REMINDER,
                         "任务已到招募截止时间", RelatedType.TASK, id);
             } else if (!last.plusHours(24).isAfter(now)) {
                 task.setStatus(TaskStatus.CANCELLED);
@@ -74,7 +74,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
                 if (task.getRewardType() == RewardType.ONLINE) {
                     escrow.refund(id);
                 }
-                workflow.notify(null, task.getRequesterId(), NotificationType.OPEN_TIMEOUT_CANCELLED,
+                workflow.notify(task, null, task.getRequesterId(), NotificationType.OPEN_TIMEOUT_CANCELLED,
                         "任务招募超时已取消", RelatedType.TASK, id);
             } else {
                 return false;
@@ -93,7 +93,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
         if (last == null) {
             row.setConfirmationTimeoutRemindedAt(now);
             workflow.save(row, FulfillmentStatus.PENDING_CONFIRMATION);
-            workflow.notify(null, task.getRequesterId(), NotificationType.CONFIRMATION_TIMEOUT_REMINDER,
+            workflow.notify(task, null, task.getRequesterId(), NotificationType.CONFIRMATION_TIMEOUT_REMINDER,
                     "完成凭证已等待确认 24 小时",
                     RelatedType.FULFILLMENT, row.getId());
         } else if (!last.plusHours(24).isAfter(now)) {

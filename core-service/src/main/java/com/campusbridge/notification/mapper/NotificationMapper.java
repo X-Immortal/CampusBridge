@@ -5,33 +5,24 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.notification.dto.query.NotificationQuery;
 import com.campusbridge.notification.entity.Notification;
+import com.campusbridge.common.enums.NotificationType;
 import java.time.LocalDateTime;
+import java.util.List;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 public interface NotificationMapper extends BaseMapper<Notification> {
-    default Page<Notification> listForReceiver(long userId, NotificationQuery query) {
-        var filters = Wrappers.<Notification>lambdaQuery().eq(Notification::getReceiverId, userId)
-                .isNull(query.isUnreadOnly(), Notification::getReadAt)
-                .in(query.getTypes() != null && !query.getTypes().isEmpty(), Notification::getType, query.getTypes());
-        if (query.getKeyword() != null && !query.getKeyword().isBlank()) {
-            String keyword = query.getKeyword().trim();
-            filters.and(group -> group.like(Notification::getTitle, keyword)
-                    .or().like(Notification::getContent, keyword));
-        }
-        return selectPage(new Page<>(query.getPage(), query.getSize()),
-                filters.orderByDesc(Notification::getCreatedAt, Notification::getId));
+    Page<NotificationRow> listForReceiver(Page<NotificationRow> page, long userId, NotificationQuery query);
+
+    NotificationRow findForReceiver(long userId, long notificationId);
+
+    record UnreadTotal(NotificationType type, long total) {
     }
 
-    default long countUnread(long userId) {
-        return selectCount(Wrappers.<Notification>lambdaQuery()
-                .eq(Notification::getReceiverId, userId).isNull(Notification::getReadAt));
-    }
-
-    default Notification findForReceiver(long userId, long notificationId) {
-        return selectOne(Wrappers.<Notification>lambdaQuery()
-                .eq(Notification::getReceiverId, userId).eq(Notification::getId, notificationId));
-    }
+    @Select("SELECT type, COUNT(*) total FROM notifications WHERE receiver_id=#{userId} AND read_at IS NULL "
+            + "GROUP BY type")
+    List<UnreadTotal> unreadTotals(long userId);
 
     default int deleteForReceiver(long userId, long notificationId) {
         return delete(Wrappers.<Notification>lambdaQuery()

@@ -21,6 +21,8 @@ public class Notification {
     private String content;
     private RelatedType relatedType;
     private Long relatedId;
+    private Long actorId;
+    private Long replyId;
     private LocalDateTime readAt;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

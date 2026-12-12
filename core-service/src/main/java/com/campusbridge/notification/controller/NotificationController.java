@@ -8,7 +8,7 @@ import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.notification.dto.query.NotificationQuery;
 import com.campusbridge.notification.dto.view.NotificationView;
 import com.campusbridge.notification.dto.view.ReadAllNotificationsView;
-import com.campusbridge.common.web.UnreadCountView;
+import com.campusbridge.notification.dto.view.NotificationUnreadView;
 import com.campusbridge.notification.service.NotificationService;
 import com.campusbridge.account.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -45,10 +45,9 @@ public class NotificationController {
 
     @GetMapping("/unread-count")
     @Operation(summary = "查询未读通知数")
-    public ApiResponse<UnreadCountView> unreadCount(
+    public ApiResponse<NotificationUnreadView> unreadCount(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        return ApiResponse.success(new UnreadCountView(notificationService.countUnread(
-                principal.getUserId())));
+        return ApiResponse.success(notificationService.countUnread(principal.getUserId()));
     }
 
     @GetMapping("/{notificationId}")

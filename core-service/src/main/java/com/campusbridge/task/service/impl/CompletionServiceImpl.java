@@ -77,7 +77,7 @@ public class CompletionServiceImpl implements CompletionService {
         workflow.save(row, FulfillmentStatus.IN_PROGRESS);
         workflow.record(row.getId(), FulfillmentStatus.IN_PROGRESS, row.getStatus(), user,
                 FulfillmentEventType.PROOF_SUBMITTED, null);
-        workflow.notify(user, task.getRequesterId(), FulfillmentEventType.PROOF_SUBMITTED, "完成凭证待确认",
+        workflow.notify(task, user, task.getRequesterId(), FulfillmentEventType.PROOF_SUBMITTED, "完成凭证待确认",
                 RelatedType.FULFILLMENT, row.getId());
         return proof;
     }
@@ -117,7 +117,7 @@ public class CompletionServiceImpl implements CompletionService {
         workflow.save(row, FulfillmentStatus.PENDING_CONFIRMATION);
         workflow.record(row.getId(), FulfillmentStatus.PENDING_CONFIRMATION, row.getStatus(), user,
                 FulfillmentEventType.COMPLETION_REJECTED, reason);
-        workflow.notify(user, row.getProviderId(), FulfillmentEventType.COMPLETION_REJECTED, "完成凭证被驳回",
+        workflow.notify(task, user, row.getProviderId(), FulfillmentEventType.COMPLETION_REJECTED, "完成凭证被驳回",
                 RelatedType.FULFILLMENT, row.getId());
     }
 
@@ -149,7 +149,7 @@ public class CompletionServiceImpl implements CompletionService {
         }
         workflow.record(row.getId(), FulfillmentStatus.IN_PROGRESS, row.getStatus(), user,
                 FulfillmentEventType.PROVIDER_WITHDRAWN, reason);
-        workflow.notify(user, task.getRequesterId(), FulfillmentEventType.PROVIDER_WITHDRAWN, "接单者已退出履约",
+        workflow.notify(task, user, task.getRequesterId(), FulfillmentEventType.PROVIDER_WITHDRAWN, "接单者已退出履约",
                 RelatedType.FULFILLMENT, row.getId());
         return TaskView.from(task).withoutPrivateDeliveryDetails();
     }

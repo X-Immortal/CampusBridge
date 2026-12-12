@@ -53,7 +53,7 @@ class ReviewServiceTest {
         assertThat(review.getFulfillmentId()).isEqualTo(7L);
         verify(ledger).apply(1L, 2L, CreditEvent.REVIEW_POSITIVE_4, 30L);
         verify(events).publishEvent(new NotificationRequested(1, NotificationType.REVIEW_RECEIVED, "收到履约评价",
-                "对方给出了 4 星评价", RelatedType.FULFILLMENT, 7L));
+                "对方给出了 4 星评价", RelatedType.FULFILLMENT, 7L, 2L, null));
     }
 
     @Test

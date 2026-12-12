@@ -2972,6 +2972,15 @@ paths:
         schema:
           type: boolean
       - in: query
+        name: category
+        required: false
+        schema:
+          type: string
+          enum:
+          - TASK
+          - SOCIAL
+          - SYSTEM
+      - in: query
         name: types
         required: false
         schema:
@@ -3120,7 +3129,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseUnreadCountView"
+                $ref: "#/components/schemas/ApiResponseNotificationUnreadView"
           description: OK
         "401":
           content:
@@ -4079,6 +4088,34 @@ paths:
       security:
       - bearerAuth: []
       summary: 点赞回复
+      tags:
+      - 校园社区
+  /posts/{postId}/replies/{replyId}/location:
+    get:
+      operationId: locateReply
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: path
+        name: replyId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseReplyLocation"
+          description: OK
+      summary: 定位公开讨论中的一级回复与楼内回复
       tags:
       - 校园社区
   /posts/{postId}/replies/{replyId}/pin:
@@ -6954,6 +6991,18 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseNotificationUnreadView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/NotificationUnreadView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseNotificationView:
       type: object
       description: 接口成功响应
@@ -7322,6 +7371,18 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/ReadAllNotificationsView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseReplyLocation:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/ReplyLocation"
         message:
           type: string
         meta:
@@ -8865,10 +8926,63 @@ components:
           $ref: "#/components/schemas/TaskApplicationView"
         task:
           $ref: "#/components/schemas/AppliedTaskView"
+    NotificationActor:
+      type: object
+      properties:
+        avatarUrl:
+          type: string
+        canFollow:
+          type: boolean
+        following:
+          type: boolean
+        followsYou:
+          type: boolean
+        id:
+          type: integer
+          format: int64
+        nickname:
+          type: string
+    NotificationReply:
+      type: object
+      properties:
+        canReply:
+          type: boolean
+        content:
+          type: string
+        id:
+          type: integer
+          format: int64
+        parentContent:
+          type: string
+        parentId:
+          type: integer
+          format: int64
+        rootId:
+          type: integer
+          format: int64
+        thumbnailUrl:
+          type: string
+    NotificationUnreadView:
+      type: object
+      properties:
+        social:
+          type: integer
+          format: int64
+        system:
+          type: integer
+          format: int64
+        task:
+          type: integer
+          format: int64
+        unreadCount:
+          type: integer
+          format: int64
     NotificationView:
       type: object
       description: 站内通知
       properties:
+        actor:
+          $ref: "#/components/schemas/NotificationActor"
         content:
           type: string
         createdAt:
@@ -8897,6 +9011,12 @@ components:
           - REVIEW
           - REPORT
           - CONTENT_REVIEW
+        reply:
+          $ref: "#/components/schemas/NotificationReply"
+        subjectTitle:
+          type: string
+        targetUnavailable:
+          type: boolean
         title:
           type: string
         type:
@@ -9689,6 +9809,19 @@ components:
       - code
       - email
       - password
+    ReplyLocation:
+      type: object
+      description: 回复在公开讨论中的位置，偏移量从 0 开始，一级回复没有楼内偏移量
+      properties:
+        childOffset:
+          type: integer
+          format: int64
+        rootId:
+          type: integer
+          format: int64
+        rootOffset:
+          type: integer
+          format: int64
     ReplyView:
       type: object
       description: 帖子回复

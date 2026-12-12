@@ -30,12 +30,13 @@ public interface TaskWorkflow {
     void record(long fulfillmentId, FulfillmentStatus before, FulfillmentStatus after, Long actor,
                 FulfillmentEventType event, String note, LocalDateTime now);
 
-    default void notify(Long actor, long recipient, FulfillmentEventType event, String title,
+    default void notify(Task task, Long actor, long recipient, FulfillmentEventType event, String title,
                         RelatedType type, long id) {
-        notify(actor, recipient, event.notificationType(), title, type, id);
+        notify(task, actor, recipient, event.notificationType(), title, type, id);
     }
 
-    void notify(Long actor, long recipient, NotificationType event, String title, RelatedType type, long id);
+    void notify(Task task, Long actor, long recipient, NotificationType event, String title,
+                RelatedType type, long id);
 
     static void owner(long actual, long expected) {
         if (actual != expected) {

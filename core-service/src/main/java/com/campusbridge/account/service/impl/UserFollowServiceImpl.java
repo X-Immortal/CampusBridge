@@ -47,7 +47,7 @@ public class UserFollowServiceImpl implements UserFollowService {
             return;
         }
         events.publishEvent(new NotificationRequested(followee, NotificationType.USER_FOLLOWED,
-                "新增关注", "有同学关注了你。", RelatedType.USER, follower));
+                "新增关注", "有同学关注了你。", RelatedType.USER, follower, follower, null));
     }
 
     @Override

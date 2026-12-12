@@ -21,6 +21,21 @@
     <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">#{rootId}</foreach>
   </sql>
 
+  <select id="locate" resultType="com.campusbridge.community.dto.view.ReplyLocation">
+    SELECT root.id AS root_id,
+      (SELECT COUNT(*) FROM replies prev
+       WHERE prev.post_id=root.post_id AND prev.root_reply_id IS NULL AND prev.status='PUBLISHED'
+         AND (prev.created_at,prev.id) &lt; (root.created_at,root.id)) AS root_offset,
+      IF(r.root_reply_id IS NULL, NULL,
+        (SELECT COUNT(*) FROM replies prev
+         WHERE prev.post_id=r.post_id AND prev.root_reply_id=root.id AND prev.status='PUBLISHED'
+           AND (prev.created_at,prev.id) &lt; (r.created_at,r.id))) AS child_offset
+    FROM replies r
+    JOIN replies root ON root.id=COALESCE(r.root_reply_id,r.id) AND root.post_id=r.post_id AND root.status='PUBLISHED'
+    JOIN posts p ON p.id=r.post_id AND p.status IN ('PUBLISHED','CLOSED')
+    WHERE r.id=#{replyId} AND r.post_id=#{postId} AND r.status='PUBLISHED'
+  </select>
+
   <select id="selectRoots" resultType="com.campusbridge.community.dto.view.ReplyView$Row">
     SELECT <include refid="viewColumns"/>
     FROM replies r

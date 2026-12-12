@@ -105,6 +105,10 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 `GET /notifications` 支持类型、关键词和未读筛选，`GET /notifications/{id}` 查询本人单条通知，`DELETE /notifications/{id}` 删除本人通知。`GET /notifications/unread-count` 查询未读数，单条和全部已读分别调用 `POST /notifications/{id}/read`、`POST /notifications/read-all`。实时通知使用带 Bearer 头的 `GET /notifications/stream`。浏览器可用支持请求头的流式 fetch，监听推送并在重连时重新拉取列表和未读数。SSE 建连时按刷新会话的剩余时长设置超时，每 20 秒发送心跳注释。`connected` 的数据为 `ok`，`notification.created` 和 `notification.read` 的数据为通知对象，`notification.read-all` 的数据为含整数 `updatedCount` 的对象。通知流使用 `Cache-Control: no-store` 和 `X-Accel-Buffering: no`。会话撤销时从实时投递和信令路由移除关联连接，并关闭连接。
 
+通知列表可用 `category` 按任务（`TASK`）、互动（`SOCIAL`）或系统（`SYSTEM`）筛选，与 `types` 同时提供时取交集。未读统计返回 `unreadCount`、`task`、`social` 和 `system`。列表和单条查询按权限提供 `actor`、`subjectTitle` 和 `reply`，`targetUnavailable` 表示关联入口不可用。新通知推送携带写入时的基本信息，展示时重新查询列表获取当前上下文。
+
+`GET /posts/{postId}/replies/{replyId}/location` 返回公开讨论中的 `rootId` 和从零开始的 `rootOffset`，楼内回复另有 `childOffset`。分别按对应列表的每页条数整除偏移量再加一，即为目标页码。帖子、一级回复或目标回复不可见时返回 404。
+
 ### 履约验收提醒时间
 
 `TaskFulfillmentView.confirmationTimeoutRemindedAt` 返回本次待验收提醒的实际发送时间；尚未提醒或提醒已因退回、争议而清空时为空。仅在履约为 `PENDING_CONFIRMATION` 且该字段非空时，可据此计算提醒满 24 小时的自动验收起始时间。自动验收由定时扫描执行，不能用提交时间加 48 小时替代实际提醒时间。

@@ -684,21 +684,32 @@ SELECT id,score,CASE WHEN score>=90 THEN 'EXCELLENT' WHEN score>=80 THEN 'GREAT'
 FROM (SELECT u.id,70+COALESCE(SUM(r.change_value),0) AS score
       FROM users u LEFT JOIN credit_records r ON r.user_id=u.id GROUP BY u.id) scores;
 
-INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,read_at,created_at)
+INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,reply_id,read_at,created_at)
 SELECT IFNULL(parent.author_id,p.author_id),'POST_REPLY',IF(parent.id IS NULL,'帖子收到新回复','你的回复收到新回复'),
-       CONCAT('帖文《',p.title,'》：',r.content),'POST',p.id,
+       CONCAT('帖子“',p.title,'”：',r.content),'POST',p.id,r.author_id,r.id,
        IF(r.created_at < @seed_time - INTERVAL 24 HOUR,r.created_at + INTERVAL 1 HOUR,NULL),r.created_at
 FROM replies r JOIN posts p ON p.id=r.post_id LEFT JOIN replies parent ON parent.id=r.parent_reply_id
 WHERE r.author_id <> IFNULL(parent.author_id,p.author_id);
-INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,read_at,created_at) VALUES
-  (3,'REPLY_PINNED','回复已被置顶','陈月置顶了你指引西门取号位置的回复。','POST',1,@seed_time - INTERVAL 174 HOUR,@seed_time - INTERVAL 175 HOUR),
-  (3,'FULFILLMENT_COMPLETED','任务已完成','陈月确认已收到六张展签，报酬已到账。','FULFILLMENT',1,@seed_time - INTERVAL 147 HOUR,@seed_time - INTERVAL 148 HOUR),
-  (3,'REVIEW_RECEIVED','收到履约评价','陈月给展签交接打了五星。','FULFILLMENT',1,@seed_time - INTERVAL 143 HOUR,@seed_time - INTERVAL 145 HOUR),
-  (2,'APPLICATION_CREATED','收到新的任务申请','宋然申请协助调整读书会海报，带来了缩印样张。','TASK',8,@seed_time - INTERVAL 7 HOUR,@seed_time - INTERVAL 8 HOUR),
-  (2,'APPLICATION_CREATED','收到新的任务申请','周婷申请协助试印，可以带一张剧社的旧节目单作对照。','TASK',8,NULL,@seed_time - INTERVAL 3 HOUR),
-  (3,'DIRECT_ACCEPTED','有人接下了你的任务','任可已接单，准备和你一起排查外接屏唤醒问题。','FULFILLMENT',4,NULL,@seed_time - INTERVAL 4 HOUR),
-  (2,'PROOF_SUBMITTED','完成凭证待确认','梁帆已把三本预订书送到交换摊，提交了交付说明。','FULFILLMENT',5,NULL,@seed_time - INTERVAL 2 HOUR);
-INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,created_at)
-SELECT f.followee_id,'USER_FOLLOWED','新增关注',CONCAT(p.nickname,'关注了你。'),'USER',f.follower_id,f.created_at
-FROM user_follows f JOIN user_profiles p ON p.user_id=f.follower_id;
+INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,reply_id,read_at,created_at)
+SELECT 3,'REPLY_PINNED','回复已被置顶',title,'POST',id,author_id,pinned_reply_id,
+       @seed_time - INTERVAL 174 HOUR,@seed_time - INTERVAL 175 HOUR FROM posts WHERE id=1;
+INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,read_at,created_at)
+SELECT provider_id,'COMPLETION_CONFIRMED','履约已完成',t.title,'FULFILLMENT',f.id,f.requester_id,
+       @seed_time - INTERVAL 147 HOUR,f.completed_at FROM task_fulfillments f JOIN tasks t ON t.id=f.task_id WHERE f.id=1
+UNION ALL
+SELECT 3,'REVIEW_RECEIVED','收到履约评价','对方给出了 5 星评价','FULFILLMENT',1,2,
+       @seed_time - INTERVAL 143 HOUR,@seed_time - INTERVAL 145 HOUR
+UNION ALL
+SELECT t.requester_id,'APPLICATION_CREATED','收到新的任务申请',t.title,'TASK',a.task_id,a.applicant_id,
+       IF(a.id=3,@seed_time - INTERVAL 7 HOUR,NULL),a.created_at
+FROM task_applications a JOIN tasks t ON t.id=a.task_id WHERE a.id IN (3,4)
+UNION ALL
+SELECT f.requester_id,'DIRECT_ACCEPTED','任务已确定接单者',t.title,'FULFILLMENT',f.id,f.provider_id,NULL,f.accepted_at
+FROM task_fulfillments f JOIN tasks t ON t.id=f.task_id WHERE f.id=4
+UNION ALL
+SELECT f.requester_id,'PROOF_SUBMITTED','完成凭证待确认',t.title,'FULFILLMENT',f.id,f.provider_id,NULL,f.submitted_at
+FROM task_fulfillments f JOIN tasks t ON t.id=f.task_id WHERE f.id=5;
+INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,created_at)
+SELECT followee_id,'USER_FOLLOWED','新增关注','有同学关注了你。','USER',follower_id,follower_id,created_at
+FROM user_follows;
 COMMIT;

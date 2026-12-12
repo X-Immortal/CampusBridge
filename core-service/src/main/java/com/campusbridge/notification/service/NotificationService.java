@@ -1,6 +1,7 @@
 package com.campusbridge.notification.service;
 
 import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.notification.dto.view.NotificationUnreadView;
 import com.campusbridge.notification.dto.query.NotificationQuery;
 import com.campusbridge.notification.dto.view.NotificationView;
 import com.campusbridge.notification.dto.view.ReadAllNotificationsView;
@@ -8,7 +9,7 @@ import com.campusbridge.notification.dto.view.ReadAllNotificationsView;
 public interface NotificationService {
 
     PagedResult<NotificationView> list(Long userId, NotificationQuery query);
-    long countUnread(Long userId);
+    NotificationUnreadView countUnread(Long userId);
     NotificationView get(Long userId, Long notificationId);
     void delete(Long userId, Long notificationId);
     NotificationView markRead(Long userId, Long notificationId);

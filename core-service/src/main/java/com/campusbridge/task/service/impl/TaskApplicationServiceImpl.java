@@ -74,7 +74,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
             TaskWorkflow.require(applications.resubmit(row.getId(), previous, row.getMessage(),
                     row.getCreatedAt()) == 1);
         }
-        workflow.notify(user, task.getRequesterId(), NotificationType.APPLICATION_CREATED,
+        workflow.notify(task, user, task.getRequesterId(), NotificationType.APPLICATION_CREATED,
                 "收到新的任务申请", RelatedType.TASK, id);
         return row;
     }
@@ -96,8 +96,8 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
             TaskWorkflow.require(applications.updateStatusById(contender.getId(), ApplicationStatus.PENDING,
                     next, LocalDateTime.now()) == 1);
             if (!selected) {
-                workflow.notify(owner, contender.getApplicantId(), NotificationType.APPLICATION_REJECTED, "本次申请未被选中",
-                        RelatedType.TASK, id);
+                workflow.notify(task, owner, contender.getApplicantId(), NotificationType.APPLICATION_REJECTED,
+                        "本次申请未被选中", RelatedType.TASK, id);
             }
         }
         return applications.selectById(applicationId);
@@ -165,7 +165,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         task.setStatus(TaskStatus.IN_PROGRESS);
         workflow.save(task, TaskStatus.OPEN);
         workflow.record(row.getId(), null, row.getStatus(), actor, event, null);
-        workflow.notify(actor, actor == provider ? task.getRequesterId() : provider, event, "任务已确定接单者",
+        workflow.notify(task, actor, actor == provider ? task.getRequesterId() : provider, event, "任务已确定接单者",
                 RelatedType.FULFILLMENT, row.getId());
         return row;
     }

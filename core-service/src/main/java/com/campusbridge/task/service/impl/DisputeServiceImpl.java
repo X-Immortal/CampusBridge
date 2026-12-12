@@ -74,7 +74,7 @@ public class DisputeServiceImpl implements DisputeService {
         workflow.record(attempt.getId(), previous, attempt.getStatus(), user, FulfillmentEventType.DISPUTE_OPENED,
                 null);
         long peer = user == task.getRequesterId() ? attempt.getProviderId() : task.getRequesterId();
-        workflow.notify(user, peer, FulfillmentEventType.DISPUTE_OPENED, "履约争议已提交",
+        workflow.notify(task, user, peer, FulfillmentEventType.DISPUTE_OPENED, "履约争议已提交",
                 RelatedType.DISPUTE, dispute.getId());
         return dispute;
     }
@@ -129,7 +129,7 @@ public class DisputeServiceImpl implements DisputeService {
         outcome.finish(locked.task(), attempt, ruling.getTerminalStatus(), ruling.rewardsRequester(), admin,
                 FulfillmentEventType.DISPUTE_RESOLVED);
         for (long participant : new long[]{attempt.getRequesterId(), attempt.getProviderId()}) {
-            workflow.notify(admin, participant, FulfillmentEventType.DISPUTE_RESOLVED, "履约争议已裁决",
+            workflow.notify(locked.task(), admin, participant, FulfillmentEventType.DISPUTE_RESOLVED, "履约争议已裁决",
                     RelatedType.DISPUTE, row.getId());
         }
         if (ruling.getLiableRole() != null) {

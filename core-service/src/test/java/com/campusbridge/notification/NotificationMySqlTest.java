@@ -86,11 +86,11 @@ class NotificationMySqlTest {
                 events.publishEvent(request(receiver, i));
             }
             events.publishEvent(request(other, 1));
-            assertThat(notifications.countUnread(receiver)).isZero();
+            assertThat(notifications.countUnread(receiver).unreadCount()).isZero();
         });
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
-            assertThat(notifications.countUnread(receiver)).isEqualTo(25);
-            assertThat(notifications.countUnread(other)).isOne();
+            assertThat(notifications.countUnread(receiver).unreadCount()).isEqualTo(25);
+            assertThat(notifications.countUnread(other).unreadCount()).isOne();
         });
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE receiver_id=? AND related_id=999",
                 Integer.class, receiver)).isZero();
@@ -102,23 +102,25 @@ class NotificationMySqlTest {
         query.setSize(3);
         var page = notifications.list(receiver, query);
         assertThat(page.total()).isEqualTo(25);
+        assertThat(notifications.countUnread(receiver).task()).isEqualTo(25);
+        assertThat(notifications.countUnread(receiver).social()).isZero();
         assertThat(page.items()).hasSize(3);
         long id = page.items().get(0).id();
         assertThatThrownBy(() -> notifications.markRead(other, id)).isInstanceOf(BusinessException.class);
         var read = notifications.markRead(receiver, id);
         assertThat(notifications.markRead(receiver, id)).isEqualTo(read);
-        assertThat(notifications.countUnread(receiver)).isEqualTo(24);
+        assertThat(notifications.countUnread(receiver).unreadCount()).isEqualTo(24);
         assertThat(notifications.markAllRead(receiver).updatedCount()).isEqualTo(24);
         assertThat(notifications.markAllRead(receiver).updatedCount()).isZero();
         assertThat(notifications.list(receiver, query).total()).isZero();
-        assertThat(notifications.countUnread(other)).isOne();
+        assertThat(notifications.countUnread(other).unreadCount()).isOne();
     }
 
     @Test
     void onlyTheReceiverCanReadOrDeleteANotification() throws Exception {
         transactions.executeWithoutResult(tx -> events.publishEvent(request(receiver, 31)));
         await().atMost(Duration.ofSeconds(10)).untilAsserted(
-                () -> assertThat(notifications.countUnread(receiver)).isOne());
+                () -> assertThat(notifications.countUnread(receiver).unreadCount()).isOne());
         long id = notifications.list(receiver, new NotificationQuery()).items().get(0).id();
         String path = "/notifications/" + id;
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
@@ -129,11 +131,11 @@ class NotificationMySqlTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(id))
                 .andExpect(jsonPath("$.data.relatedType").value("FULFILLMENT"))
                 .andExpect(jsonPath("$.data.relatedId").value(31));
-        assertThat(notifications.countUnread(receiver)).isOne();
+        assertThat(notifications.countUnread(receiver).unreadCount()).isOne();
         mvc.perform(delete(path).header("Authorization", bearer(receiver))).andExpect(status().isNoContent());
         mvc.perform(get(path).header("Authorization", bearer(receiver))).andExpect(status().isNotFound());
         mvc.perform(delete(path).header("Authorization", bearer(receiver))).andExpect(status().isNotFound());
-        assertThat(notifications.countUnread(receiver)).isZero();
+        assertThat(notifications.countUnread(receiver).unreadCount()).isZero();
         assertThat(notifications.list(receiver, new NotificationQuery()).total()).isZero();
     }
 

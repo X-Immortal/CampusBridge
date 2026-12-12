@@ -13,6 +13,7 @@ import com.campusbridge.community.dto.request.UpdatePostRequest;
 import com.campusbridge.community.dto.view.MyReplyPostView;
 import com.campusbridge.community.dto.view.PostDetailView;
 import com.campusbridge.community.dto.view.PostView;
+import com.campusbridge.community.dto.view.ReplyLocation;
 import com.campusbridge.community.dto.view.ReplyView;
 import com.campusbridge.community.service.PostService;
 import com.campusbridge.community.service.ReplyService;
@@ -177,6 +178,13 @@ public class PostController {
             @Valid @ModelAttribute PageQuery query) {
         Long viewer = principal == null ? null : principal.getUserId();
         return ApiResponse.success(postService.listReplies(postId, viewer, query.getPage(), query.getSize(), false));
+    }
+
+    @GetMapping("/{postId}/replies/{replyId}/location")
+    @Operation(summary = "定位公开讨论中的一级回复与楼内回复")
+    public ApiResponse<ReplyLocation> locateReply(
+            @PathVariable @Positive Long postId, @PathVariable @Positive Long replyId) {
+        return ApiResponse.success(postService.locateReply(postId, replyId));
     }
 
     @GetMapping("/{postId}/replies/{rootReplyId}/children")

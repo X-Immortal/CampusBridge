@@ -10,10 +10,20 @@ import java.time.LocalDateTime;
 public record NotificationView(Long id, NotificationType type, String title, String content,
                                RelatedType relatedType, Long relatedId,
                                @Schema(types = {"string", "null"}, format = "date-time") LocalDateTime readAt,
-                               LocalDateTime createdAt) {
+                               LocalDateTime createdAt, NotificationActor actor, String subjectTitle,
+                               NotificationReply reply, boolean targetUnavailable) {
+
+    public record NotificationActor(long id, String nickname, String avatarUrl, boolean following,
+                                    boolean followsYou, boolean canFollow) {
+    }
+
+    public record NotificationReply(long id, long rootId, String content, Long parentId,
+                                    String parentContent, String thumbnailUrl, boolean canReply) {
+    }
+
     public static NotificationView from(Notification notification) {
         return new NotificationView(notification.getId(), notification.getType(), notification.getTitle(),
                 notification.getContent(), notification.getRelatedType(), notification.getRelatedId(),
-                notification.getReadAt(), notification.getCreatedAt());
+                notification.getReadAt(), notification.getCreatedAt(), null, null, null, false);
     }
 }

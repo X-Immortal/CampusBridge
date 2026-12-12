@@ -6,6 +6,7 @@ import com.campusbridge.community.dto.request.UpdatePostRequest;
 import com.campusbridge.community.dto.view.MyReplyPostView;
 import com.campusbridge.community.dto.view.PostDetailView;
 import com.campusbridge.community.dto.view.PostView;
+import com.campusbridge.community.dto.view.ReplyLocation;
 import com.campusbridge.community.dto.view.ReplyView;
 import com.campusbridge.community.enums.PostStatus;
 
@@ -38,6 +39,8 @@ public interface PostService {
     List<String> recommendedTags();
 
     PostDetailView detail(long postId, Long viewer, boolean archive);
+
+    ReplyLocation locateReply(long postId, long replyId);
 
     PagedResult<ReplyView> listReplies(long postId, Long viewer, int page, int size, boolean archive);
 

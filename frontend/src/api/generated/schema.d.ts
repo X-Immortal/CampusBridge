@@ -1579,6 +1579,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/posts/{postId}/replies/{replyId}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 定位公开讨论中的一级回复与楼内回复 */
+        get: operations["locateReply"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/posts/{postId}/replies/{replyId}/pin": {
         parameters: {
             query?: never;
@@ -2613,6 +2630,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponseNotificationUnreadView: {
+            code?: string;
+            data?: components["schemas"]["NotificationUnreadView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponseNotificationView: {
             code?: string;
             data?: components["schemas"]["NotificationView"];
@@ -2826,6 +2850,13 @@ export interface components {
         ApiResponseReadAllNotificationsView: {
             code?: string;
             data?: components["schemas"]["ReadAllNotificationsView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponseReplyLocation: {
+            code?: string;
+            data?: components["schemas"]["ReplyLocation"];
             message?: string;
             meta?: components["schemas"]["ResponseMeta"];
         };
@@ -3611,8 +3642,40 @@ export interface components {
             application?: components["schemas"]["TaskApplicationView"];
             task?: components["schemas"]["AppliedTaskView"];
         };
+        NotificationActor: {
+            avatarUrl?: string;
+            canFollow?: boolean;
+            following?: boolean;
+            followsYou?: boolean;
+            /** Format: int64 */
+            id?: number;
+            nickname?: string;
+        };
+        NotificationReply: {
+            canReply?: boolean;
+            content?: string;
+            /** Format: int64 */
+            id?: number;
+            parentContent?: string;
+            /** Format: int64 */
+            parentId?: number;
+            /** Format: int64 */
+            rootId?: number;
+            thumbnailUrl?: string;
+        };
+        NotificationUnreadView: {
+            /** Format: int64 */
+            social?: number;
+            /** Format: int64 */
+            system?: number;
+            /** Format: int64 */
+            task?: number;
+            /** Format: int64 */
+            unreadCount?: number;
+        };
         /** @description 站内通知 */
         NotificationView: {
+            actor?: components["schemas"]["NotificationActor"];
             content?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -3624,6 +3687,9 @@ export interface components {
             relatedId?: number;
             /** @enum {string} */
             relatedType?: "USER" | "VERIFICATION" | "POST" | "TASK" | "FULFILLMENT" | "DISPUTE" | "REVIEW" | "REPORT" | "CONTENT_REVIEW";
+            reply?: components["schemas"]["NotificationReply"];
+            subjectTitle?: string;
+            targetUnavailable?: boolean;
             title?: string;
             /**
              * @description 站内通知的业务类型
@@ -4069,6 +4135,15 @@ export interface components {
             email: string;
             nickname?: string;
             password: string;
+        };
+        /** @description 回复在公开讨论中的位置，偏移量从 0 开始，一级回复没有楼内偏移量 */
+        ReplyLocation: {
+            /** Format: int64 */
+            childOffset?: number;
+            /** Format: int64 */
+            rootId?: number;
+            /** Format: int64 */
+            rootOffset?: number;
         };
         /** @description 帖子回复 */
         ReplyView: {
@@ -7870,6 +7945,7 @@ export interface operations {
         parameters: {
             query?: {
                 unreadOnly?: boolean;
+                category?: "TASK" | "SOCIAL" | "SYSTEM";
                 types?: ("ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME")[];
                 keyword?: string;
                 /** @description 页码，从 1 开始 */
@@ -7994,7 +8070,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseUnreadCountView"];
+                    "application/json": components["schemas"]["ApiResponseNotificationUnreadView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -8948,6 +9024,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    locateReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: number;
+                replyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseReplyLocation"];
                 };
             };
         };

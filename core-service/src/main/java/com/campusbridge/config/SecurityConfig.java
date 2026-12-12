@@ -81,6 +81,7 @@ public class SecurityConfig {
                                 "/tasks", "/tasks/{id:[0-9]+}",
                                 "/posts", "/posts/{id:[0-9]+}", "/posts/tags/recommended",
                                 "/posts/{id:[0-9]+}/replies",
+                                "/posts/{id:[0-9]+}/replies/{replyId:[0-9]+}/location",
                                 "/posts/{id:[0-9]+}/replies/{rootReplyId:[0-9]+}/children",
                                 "/posts/{id:[0-9]+}/images/{fileId:[0-9]+}",
                                 "/users/{id:[0-9]+}/profile", "/users/{id:[0-9]+}/avatar",
