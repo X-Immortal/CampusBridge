@@ -90,22 +90,28 @@ public class CompletionServiceImpl implements CompletionService {
         return files.read(fileId);
     }
 
-    @Override
-    public void confirmCompletion(Long user, Long id) {
-        Task task = workflow.lock(id);
+    private TaskFulfillment pendingProof(Task task, long user, long fulfillmentId, long proofId) {
         TaskWorkflow.owner(user, task.getRequesterId());
         var row = workflow.current(task);
-        TaskWorkflow.require(row.getStatus() == FulfillmentStatus.PENDING_CONFIRMATION);
+        if (row.getId() != fulfillmentId || row.getStatus() != FulfillmentStatus.PENDING_CONFIRMATION
+                || !Long.valueOf(proofId).equals(proofs.lockPendingId(fulfillmentId))) {
+            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "交付已更新，请重新核对最新凭证");
+        }
+        return row;
+    }
+
+    @Override
+    public void confirmCompletion(long user, long id, long fulfillmentId, long proofId) {
+        Task task = workflow.lock(id);
+        var row = pendingProof(task, user, fulfillmentId, proofId);
         outcome.finish(task, row, FulfillmentStatus.COMPLETED, true, user, FulfillmentEventType.COMPLETION_CONFIRMED);
     }
 
     @Override
-    public void rejectCompletion(Long user, Long id, String reason) {
+    public void rejectCompletion(long user, long id, long fulfillmentId, long proofId, String reason) {
         Task task = workflow.lock(id);
-        TaskWorkflow.owner(user, task.getRequesterId());
-        var row = workflow.current(task);
-        TaskWorkflow.require(row.getStatus() == FulfillmentStatus.PENDING_CONFIRMATION);
-        TaskWorkflow.require(proofs.rejectLatest(row.getId(), reason) == 1);
+        var row = pendingProof(task, user, fulfillmentId, proofId);
+        TaskWorkflow.require(proofs.reject(fulfillmentId, proofId, reason) == 1);
         row.setStatus(FulfillmentStatus.IN_PROGRESS);
         row.setConfirmationTimeoutRemindedAt(null);
         workflow.save(row, FulfillmentStatus.PENDING_CONFIRMATION);

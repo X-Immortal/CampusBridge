@@ -135,6 +135,7 @@ from .chat_ticket_view import ChatTicketView
 from .completion_proof_view import CompletionProofView
 from .completion_reason_request import CompletionReasonRequest
 from .completion_submission_view import CompletionSubmissionView
+from .confirm_completion_request import ConfirmCompletionRequest
 from .content_item_view import ContentItemView
 from .content_item_view_category import ContentItemViewCategory
 from .content_item_view_item_type import ContentItemViewItemType
@@ -463,6 +464,7 @@ __all__ = (
     "CompletionProofView",
     "CompletionReasonRequest",
     "CompletionSubmissionView",
+    "ConfirmCompletionRequest",
     "ContentItemView",
     "ContentItemViewCategory",
     "ContentItemViewItemType",

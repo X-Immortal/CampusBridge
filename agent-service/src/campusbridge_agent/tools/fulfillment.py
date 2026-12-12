@@ -27,6 +27,9 @@ from campusbridge_agent.clients.generated.api.tasks import list_my_fulfillments 
 from campusbridge_agent.clients.generated.models.completion_reason_request import (
     CompletionReasonRequest,
 )
+from campusbridge_agent.clients.generated.models.confirm_completion_request import (
+    ConfirmCompletionRequest,
+)
 from campusbridge_agent.clients.generated.models.create_review_request import CreateReviewRequest
 from campusbridge_agent.clients.generated.models.dispute_evidence_request import (
     DisputeEvidenceRequest,
@@ -118,7 +121,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         expected: set[FulfillmentStatus],
         *,
         role: ListMyFulfillmentsRole | None = None,
-    ) -> tuple[TaskListItemView, TaskFulfillmentView]:
+    ) -> tuple[TaskListItemView, FulfillmentDetailView]:
         task = await call(get_task_detail.asyncio_detailed, context, task_id=task_id)
         if not task.current_fulfillment_id:
             raise BusinessApiError(AgentErrorCode.TASK_STATE_CONFLICT, "没有当前履约记录")
@@ -135,17 +138,18 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             raise BusinessApiError(AgentErrorCode.ACCESS_DENIED, "当前用户无权处理该履约")
         if isinstance(fulfillment.status, Unset) or fulfillment.status not in expected:
             raise BusinessApiError(AgentErrorCode.TASK_STATE_CONFLICT, "履约当前状态不支持该操作")
-        return task, fulfillment
+        return task, data
 
     async def prepare_submit(
         context: AgentRuntimeContext, state: dict[str, Any], args: dict[str, Any]
     ) -> PreparedWrite:
-        task, fulfillment = await current(
+        task, data = await current(
             context,
             args["task_id"],
             {FulfillmentStatus.IN_PROGRESS},
             role=ListMyFulfillmentsRole.PROVIDER,
         )
+        fulfillment = required(data.fulfillment)
         return PreparedWrite(
             "提交完成凭证",
             args,
@@ -161,12 +165,20 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     async def prepare_handle(
         context: AgentRuntimeContext, state: dict[str, Any], args: dict[str, Any]
     ) -> PreparedWrite:
-        task, fulfillment = await current(
+        task, data = await current(
             context,
             args["task_id"],
             {FulfillmentStatus.PENDING_CONFIRMATION},
             role=ListMyFulfillmentsRole.REQUESTER,
         )
+        fulfillment_id = required(required(data.fulfillment).id)
+        submissions = or_else(data.submissions, [])
+        if not submissions:
+            raise BusinessApiError(AgentErrorCode.TASK_STATE_CONFLICT, "未找到待验凭证，请重新查看履约")
+        proof = required(submissions[0].proof)
+        if proof.fulfillment_id != fulfillment_id or proof.rejected_at:
+            raise BusinessApiError(AgentErrorCode.TASK_STATE_CONFLICT, "交付已变化，请重新查看履约")
+        target = {"fulfillmentId": fulfillment_id, "proofId": required(proof.id)}
         confirm = args["action"] == CompletionAction.CONFIRM
         if not confirm and not args.get("reason"):
             raise limit_error("驳回完成凭证须填写原因")
@@ -178,11 +190,13 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             notice = "驳回后回到履约中，接单者可补交凭证。"
         return PreparedWrite(
             "确认完成凭证" if confirm else "驳回完成凭证",
-            args,
+            {**args, **target},
             {
                 "taskId": required(task.id),
                 "title": required(task.title),
-                "fulfillmentId": required(fulfillment.id),
+                **target,
+                "submittedAt": proof.submitted_at.isoformat() if proof.submitted_at else None,
+                "attachmentCount": len(or_else(submissions[0].attachments, [])),
                 "reason": args.get("reason"),
             },
             notice,
@@ -191,12 +205,13 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     async def prepare_withdraw(
         context: AgentRuntimeContext, state: dict[str, Any], args: dict[str, Any]
     ) -> PreparedWrite:
-        task, fulfillment = await current(
+        task, data = await current(
             context,
             args["task_id"],
             {FulfillmentStatus.IN_PROGRESS},
             role=ListMyFulfillmentsRole.PROVIDER,
         )
+        fulfillment = required(data.fulfillment)
         expired = cooling_period_expired(fulfillment)
         return PreparedWrite(
             "退出履约",
@@ -223,11 +238,12 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         if args["mode"] == DisputeMode.OPEN:
             if not args.get("task_id"):
                 raise limit_error("发起争议须指定任务")
-            task, fulfillment = await current(
+            task, data = await current(
                 context,
                 args["task_id"],
                 {FulfillmentStatus.IN_PROGRESS, FulfillmentStatus.PENDING_CONFIRMATION},
             )
+            fulfillment = required(data.fulfillment)
             return PreparedWrite(
                 "发起履约争议",
                 args,
@@ -406,9 +422,18 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         reason: Text300 | None = None,
     ) -> Command:
         """审批后确认完成或带说明驳回凭证。"""
+        locked = runtime.state["pending_approval"]["locked_params"]
+        if not locked.get("fulfillmentId") or not locked.get("proofId"):
+            raise BusinessApiError(AgentErrorCode.APPROVAL_STALE, "缺少待验凭证，请重新确认")
+        fulfillment_id = locked["fulfillmentId"]
+        proof_id = locked["proofId"]
         if action == CompletionAction.CONFIRM:
             await call(
-                confirm_completion.asyncio_detailed, runtime.context, task_id=task_id, optional=True
+                confirm_completion.asyncio_detailed,
+                runtime.context,
+                task_id=task_id,
+                body=ConfirmCompletionRequest(fulfillment_id=fulfillment_id, proof_id=proof_id),
+                optional=True,
             )
         else:
             if reason is None:
@@ -417,7 +442,9 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
                 reject_completion.asyncio_detailed,
                 runtime.context,
                 task_id=task_id,
-                body=CompletionReasonRequest(reason=reason),
+                body=CompletionReasonRequest(
+                    fulfillment_id=fulfillment_id, proof_id=proof_id, reason=reason
+                ),
                 optional=True,
             )
         return tool_result(runtime, {"taskId": task_id, "action": action})
@@ -430,12 +457,13 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     ) -> Command:
         """审批后退出本人当前履约，核对冷静期与信用扣分。"""
         locked = runtime.state["pending_approval"]["locked_params"]
-        _, fulfillment = await current(
+        _, data = await current(
             runtime.context,
             task_id,
             {FulfillmentStatus.IN_PROGRESS},
             role=ListMyFulfillmentsRole.PROVIDER,
         )
+        fulfillment = required(data.fulfillment)
         if (
             required(fulfillment.id) != locked["fulfillmentId"]
             or (6 if cooling_period_expired(fulfillment) else 0) != locked["creditPenalty"]

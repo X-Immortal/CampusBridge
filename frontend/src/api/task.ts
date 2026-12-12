@@ -89,8 +89,8 @@ export function submitCompletion(taskId: number, data: Schema<'SubmitCompletionR
   return request<NonNullable<Schema<'ApiResponseCompletionProofView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/completion`, data: files.length ? multipart({ data: jsonPart(data), files }) : data })
 }
 
-export function confirmCompletion(taskId: number) {
-  return request<void>({ method: 'POST', url: `/tasks/${taskId}/completion/confirm` })
+export function confirmCompletion(taskId: number, data: Schema<'ConfirmCompletionRequest'>) {
+  return request<void>({ method: 'POST', url: `/tasks/${taskId}/completion/confirm`, data })
 }
 
 export function rejectCompletion(taskId: number, data: Schema<'CompletionReasonRequest'>) {

@@ -2934,11 +2934,21 @@ export interface components {
             taskId?: number;
         };
         CompletionReasonRequest: {
+            /** Format: int64 */
+            fulfillmentId: number;
+            /** Format: int64 */
+            proofId: number;
             reason: string;
         };
         CompletionSubmissionView: {
             attachments?: components["schemas"]["FileView"][];
             proof?: components["schemas"]["CompletionProofView"];
+        };
+        ConfirmCompletionRequest: {
+            /** Format: int64 */
+            fulfillmentId: number;
+            /** Format: int64 */
+            proofId: number;
         };
         /** @description 公开帖子或招募任务的摘要 */
         ContentItemView: {
@@ -9625,7 +9635,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmCompletionRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -9636,8 +9650,26 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9671,8 +9703,26 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseVoid"];
                 };
             };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

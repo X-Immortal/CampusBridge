@@ -23,20 +23,9 @@ public interface CompletionService {
 
     FileContent readImage(Long userId, Long taskId, Long proofId, Long fileId);
 
-    /**
-     * 确认完成（Requester操作）
-     * @param requesterId 请求者ID
-     * @param taskId 任务ID
-     */
-    void confirmCompletion(Long requesterId, Long taskId);
+    void confirmCompletion(long requesterId, long taskId, long fulfillmentId, long proofId);
 
-    /**
-     * 驳回完成（Requester操作）
-     * @param requesterId 请求者ID
-     * @param taskId 任务ID
-     * @param reason 驳回原因（必填）
-     */
-    void rejectCompletion(Long requesterId, Long taskId, String reason);
+    void rejectCompletion(long requesterId, long taskId, long fulfillmentId, long proofId, String reason);
 
     TaskView withdrawFromTask(Long providerId, Long taskId, String reason);
 }

@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.task.dto.request.CompletionReasonRequest;
+import com.campusbridge.task.dto.request.ConfirmCompletionRequest;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.dto.request.SubmitCompletionRequest;
 import com.campusbridge.task.dto.request.TaskReasonRequest;
@@ -123,23 +124,28 @@ public class TaskController {
 
     @PostMapping("/tasks/{taskId}/completion/confirm")
     @Operation(summary = "确认履约完成")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<Void> confirmCompletion(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId) {
-        Long currentUserId = principal.getUserId();
-        completionService.confirmCompletion(currentUserId, taskId);
+            @PathVariable @Positive Long taskId,
+            @Valid @RequestBody ConfirmCompletionRequest request) {
+        completionService.confirmCompletion(principal.getUserId(), taskId, request.fulfillmentId(), request.proofId());
         return ApiResponse.success();
     }
 
     @PostMapping("/tasks/{taskId}/completion/reject")
     @Operation(summary = "退回完成凭证")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<Void> rejectCompletion(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
             @Valid @RequestBody CompletionReasonRequest request) {
-        Long currentUserId = principal.getUserId();
-        String reason = request.reason();
-        completionService.rejectCompletion(currentUserId, taskId, reason);
+        completionService.rejectCompletion(principal.getUserId(), taskId, request.fulfillmentId(), request.proofId(),
+                request.reason());
         return ApiResponse.success();
     }
 

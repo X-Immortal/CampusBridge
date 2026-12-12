@@ -192,7 +192,13 @@ watch(() => taskSummary.value?.id, taskId => {
             </div>
 
             <div class="side-panel__section">
-              <FulfillmentActions :fulfillment="fulfillment" :reward-type="taskSummary?.rewardType" @updated="reload" />
+              <FulfillmentActions
+                :key="fulfillment.id"
+                :fulfillment="fulfillment"
+                :proof="data?.submissions?.[0]?.proof"
+                :reward-type="taskSummary?.rewardType"
+                @updated="reload"
+              />
             </div>
 
             <div v-if="peerId || (!isRequester && taskSummary?.id)" class="side-panel__foot">

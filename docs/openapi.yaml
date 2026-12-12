@@ -4968,6 +4968,12 @@ paths:
           type: integer
           format: int64
           exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmCompletionRequest"
+        required: true
       responses:
         "200":
           content:
@@ -4975,12 +4981,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 确认履约完成
@@ -5010,12 +5028,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 退回完成凭证
@@ -7401,11 +7431,21 @@ components:
     CompletionReasonRequest:
       type: object
       properties:
+        fulfillmentId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        proofId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
         reason:
           type: string
           maxLength: 300
           minLength: 0
       required:
+      - fulfillmentId
+      - proofId
       - reason
     CompletionSubmissionView:
       type: object
@@ -7416,6 +7456,20 @@ components:
             $ref: "#/components/schemas/FileView"
         proof:
           $ref: "#/components/schemas/CompletionProofView"
+    ConfirmCompletionRequest:
+      type: object
+      properties:
+        fulfillmentId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        proofId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      required:
+      - fulfillmentId
+      - proofId
     ContentItemView:
       type: object
       description: 公开帖子或招募任务的摘要

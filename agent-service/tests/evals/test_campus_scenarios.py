@@ -216,16 +216,23 @@ async def test_completion_release_and_late_withdrawal_warning(settings):
         _, final = await run(client, thread, resume=approval(events), headers=provider)
         assert final[-1]["outcome"]["type"] == "success"
         stub.routes[("GET", "/fulfillments/40")]["fulfillment"]["status"] = "PENDING_CONFIRMATION"
+        proof = {"id": 71, "fulfillmentId": 40, "description": "已送达"}
+        stub.routes[("GET", "/fulfillments/40")]["submissions"] = [{"proof": proof}]
         model.enqueue(tool_call("handle_completion_proof", {"task_id": 69, "action": "confirm"}))
         owner = await create_thread(client)
         _, events = await run(client, owner, "验收这个任务")
         assert "结算给本次接单者" in str(events)
+        proof["id"] = 72
         _, final = await run(client, owner, resume=approval(events))
         assert final[-1]["outcome"]["type"] == "success"
         assert [call[1] for call in stub.calls if call[0] == "POST"] == [
             "/tasks/69/provider-withdrawal",
             "/tasks/69/completion/confirm",
         ]
+        assert next(c[2] for c in stub.calls if c[1].endswith("/confirm")) == {
+            "fulfillmentId": 40,
+            "proofId": 71,
+        }
 
 
 async def test_untrusted_input_cannot_set_state_or_leak_credentials(settings):

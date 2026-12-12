@@ -192,16 +192,17 @@ class TaskConsistencyMySqlTest implements TestCaller {
     void creditFailureRollsBackCompletionPaymentAndHistoryTogether() {
         long id = tasks.createTask(asVerified(owner), form()).id();
         long fid = matching.acceptDirect(asVerified(provider), id).getId();
-        completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已完成"));
+        long proofId = completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已完成")).getId();
         jdbc.update("DELETE FROM user_credits WHERE user_id=?", provider);
-        assertThatThrownBy(() -> completion.confirmCompletion(owner, id)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> completion.confirmCompletion(owner, id, fid, proofId))
+                .isInstanceOf(BusinessException.class);
         assertThat(state(id)).isEqualTo("IN_PROGRESS");
         assertThat(text("SELECT status FROM task_fulfillments WHERE id=?", fid)).isEqualTo("PENDING_CONFIRMATION");
         assertThat(order(id)).isEqualTo("FROZEN");
         assertThat(count("SELECT balance FROM point_accounts WHERE user_id=?", provider)).isEqualTo(100);
         assertThat(eventCount(fid, "COMPLETION_CONFIRMED")).isZero();
         jdbc.update("INSERT INTO user_credits(user_id) VALUES(?)", provider);
-        completion.confirmCompletion(owner, id);
+        completion.confirmCompletion(owner, id, fid, proofId);
         assertThat(order(id)).isEqualTo("SETTLED");
     }
 
@@ -224,11 +225,30 @@ class TaskConsistencyMySqlTest implements TestCaller {
         reports.punish(id, owner, "下架");
         assertThat(state(id)).isEqualTo("IN_PROGRESS");
         var first = completion.submitCompletionProof(winner, id, new SubmitCompletionRequest("第一份交付"));
-        completion.rejectCompletion(owner, id, "缺少第二页");
+        completion.rejectCompletion(owner, id, first.getFulfillmentId(), first.getId(), "缺少第二页");
         var second = completion.submitCompletionProof(winner, id, new SubmitCompletionRequest("第二份交付"));
         assertThat(first.getFulfillmentId()).isEqualTo(second.getFulfillmentId());
         assertThat(text("SELECT reject_reason FROM completion_proofs WHERE id=?", first.getId())).isEqualTo("缺少第二页");
-        race(() -> completion.confirmCompletion(owner, id), () -> completion.confirmCompletion(owner, id));
+        long fid = second.getFulfillmentId();
+        assertThatThrownBy(() -> completion.confirmCompletion(owner, id, fid, first.getId()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TASK_STATE_CONFLICT));
+        assertThatThrownBy(() -> completion.rejectCompletion(owner, id, fid, first.getId(), "旧页面退回"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TASK_STATE_CONFLICT));
+        assertThatThrownBy(() -> completion.confirmCompletion(owner, id, fid + 1, second.getId()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TASK_STATE_CONFLICT));
+        assertThatThrownBy(() -> completion.confirmCompletion(winner, id, fid, second.getId()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+        assertThat(order(id)).isEqualTo("FROZEN");
+        assertThat(eventCount(fid, "COMPLETION_CONFIRMED")).isZero();
+        assertThat(eventCount(fid, "COMPLETION_REJECTED")).isOne();
+        assertThat(count("SELECT COUNT(*) FROM completion_proofs WHERE id=? AND rejected_at IS NULL",
+                second.getId())).isOne();
+        race(() -> completion.confirmCompletion(owner, id, fid, second.getId()),
+                () -> completion.confirmCompletion(owner, id, fid, second.getId()));
         assertThat(state(id)).isEqualTo("COMPLETED");
         assertThat(order(id)).isEqualTo("SETTLED");
         assertThat(count("SELECT balance FROM point_accounts WHERE user_id=?", winner)).isEqualTo(112);
@@ -357,12 +377,12 @@ class TaskConsistencyMySqlTest implements TestCaller {
         long id = tasks.createTask(asVerified(owner), form()).id();
         long fid = matching.acceptDirect(asVerified(provider), id).getId();
         var proof = new SubmitCompletionRequest("已提交");
-        completion.submitCompletionProof(provider, id, proof);
+        long proofId = completion.submitCompletionProof(provider, id, proof).getId();
         ageSubmission(fid);
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(confirmationReminder(fid)).isNotNull();
         ageConfirmationReminder(fid);
-        completion.rejectCompletion(owner, id, "请补充");
+        completion.rejectCompletion(owner, id, fid, proofId, "请补充");
         assertThat(confirmationReminder(fid)).isNull();
         completion.submitCompletionProof(provider, id, proof);
         timeouts.processTimeouts(LocalDateTime.now());

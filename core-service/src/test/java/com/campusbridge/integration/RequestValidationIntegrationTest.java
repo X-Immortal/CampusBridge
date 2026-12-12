@@ -144,7 +144,10 @@ class RequestValidationIntegrationTest {
                 Arguments.of("/posts", "{\"title\":\" \",\"content\":\"text\"}"),
                 Arguments.of("/tasks/1/applications", "{\"message\":\" \"}"),
                 Arguments.of("/tasks/1/completion", "{}"),
-                Arguments.of("/tasks/1/completion/reject", "{\"reason\":\" \"}"),
+                Arguments.of("/tasks/1/completion/confirm", "{}"),
+                Arguments.of("/tasks/1/completion/confirm", "{\"fulfillmentId\":1,\"proofId\":0}"),
+                Arguments.of("/tasks/1/completion/reject", "{\"reason\":\"补图\"}"),
+                Arguments.of("/tasks/1/completion/reject", "{\"fulfillmentId\":1,\"proofId\":2,\"reason\":\" \"}"),
                 Arguments.of("/tasks/1/reviews", "{\"rating\":0}"),
                 Arguments.of("/tasks/1/reviews", "{\"rating\":6}")
         );

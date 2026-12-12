@@ -4,16 +4,24 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.campusbridge.task.entity.CompletionProof;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface CompletionProofMapper extends BaseMapper<CompletionProof> {
 
+    @Select("""
+            SELECT id FROM completion_proofs
+            WHERE fulfillment_id=#{fid} AND rejected_at IS NULL
+            ORDER BY submitted_at DESC, id DESC LIMIT 1 FOR UPDATE
+            """)
+    Long lockPendingId(long fid);
+
     @Update("""
             UPDATE completion_proofs SET reject_reason=#{reason},rejected_at=CURRENT_TIMESTAMP
-            WHERE fulfillment_id=#{fid} AND rejected_at IS NULL ORDER BY id DESC LIMIT 1
+            WHERE id=#{proofId} AND fulfillment_id=#{fid} AND rejected_at IS NULL
             """)
-    int rejectLatest(long fid, String reason);
+    int reject(long fid, long proofId, String reason);
 
     List<CompletionProof> selectForFulfillment(Long fulfillmentId);
 }

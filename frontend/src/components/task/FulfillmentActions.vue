@@ -4,12 +4,17 @@ import { ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import type { Schema } from '@/api/types'
 import { confirmCompletion, openDispute, rejectCompletion, submitCompletion, withdrawProvider } from '@/api/task'
+import { ApiError } from '@/api/http'
 import { useAction } from '@/composables/useRequest'
 import { fulfillmentActions, withdrawalCostsCredit } from '@/composables/task/taskState'
 import { useSessionStore } from '@/stores/session'
 import TextAndImagesDialog from './TextAndImagesDialog.vue'
 
-const props = defineProps<{ fulfillment: Schema<'TaskFulfillmentView'>; rewardType?: Schema<'TaskView'>['rewardType'] }>()
+const props = defineProps<{
+  fulfillment: Schema<'TaskFulfillmentView'>
+  proof?: Schema<'CompletionProofView'>
+  rewardType?: Schema<'TaskView'>['rewardType']
+}>()
 const emit = defineEmits<{ updated: [] }>()
 const session = useSessionStore()
 const router = useRouter()
@@ -29,9 +34,28 @@ async function submit(description: string, files: File[]) {
   }
 }
 
+const pendingProof = computed<Schema<'ConfirmCompletionRequest'> | undefined>(() => {
+  const { proof, fulfillment } = props
+  if (!fulfillment.id || !proof?.id || proof.fulfillmentId !== fulfillment.id || proof.rejectedAt) return
+  return { fulfillmentId: fulfillment.id, proofId: proof.id }
+})
+
+async function review(request: () => Promise<void>) {
+  try {
+    await request()
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'TASK_STATE_CONFLICT') {
+      reasons.reject = ''
+      emit('updated')
+    }
+    throw error
+  }
+}
+
 async function confirm() {
   const taskId = props.fulfillment.taskId
-  if (!taskId) return
+  const target = pendingProof.value
+  if (!taskId || !target) return
   try {
     await ElMessageBox.confirm(props.rewardType === 'ONLINE' ? '确认后任务完成，托管报酬将结算给接单者。' : '确认后任务完成，双方可互相评价。', '确认交付', {
       type: 'info', confirmButtonText: '确认验收', cancelButtonText: '取消'
@@ -39,13 +63,15 @@ async function confirm() {
   } catch {
     return
   }
-  if (await run(() => confirmCompletion(taskId), props.rewardType === 'ONLINE' ? '已验收并结算报酬' : '任务已验收完成')) emit('updated')
+  if (await run(() => review(() => confirmCompletion(taskId, target)), props.rewardType === 'ONLINE' ? '已验收并结算报酬' : '任务已验收完成')) emit('updated')
 }
 
 async function reasonAction(action: 'reject' | 'withdraw') {
   const taskId = props.fulfillment.taskId
   if (!taskId) return
   const rejecting = action === 'reject'
+  const target = pendingProof.value
+  if (rejecting && !target) return
   const costsCredit = withdrawalCostsCredit(props.fulfillment.acceptedAt)
   let reason: string
   try {
@@ -70,7 +96,9 @@ async function reasonAction(action: 'reject' | 'withdraw') {
     const confirmed = await ElMessageBox.confirm('冷静期已结束，本次退出将扣除 6 信用分。', '退出接单', { confirmButtonText: '退出并扣 6 分', cancelButtonText: '继续任务', type: 'warning' }).then(() => true, () => false)
     if (!confirmed) return
   }
-  const request = () => rejecting ? rejectCompletion(taskId, { reason }) : withdrawProvider(taskId, { reason })
+  const request = rejecting
+    ? () => review(() => rejectCompletion(taskId, { ...target!, reason }))
+    : () => withdrawProvider(taskId, { reason })
   if (await run(request, rejecting ? '已退回交付，等待接单者重交' : '已退出本次履约')) {
     reasons[action] = ''
     emit('updated')
@@ -92,8 +120,11 @@ async function startDispute(reason: string, files: File[]) {
 <template>
   <div v-if="hasAnyAction" class="fulfillment-action-stack">
     <el-button v-if="actions.submit" type="primary" class="full-btn" :loading="busy" @click="submission = true">提交交付凭证</el-button>
-    <el-button v-if="actions.confirm" type="primary" class="full-btn" :loading="busy" @click="confirm">确认验收完成</el-button>
-    <el-button v-if="actions.reject" class="full-btn" :disabled="busy" @click="reasonAction('reject')">退回重交</el-button>
+    <el-alert v-if="actions.confirm && !pendingProof" type="warning" :closable="false" title="未能读取待验凭证">
+      <el-button link @click="emit('updated')">重新加载</el-button>
+    </el-alert>
+    <el-button v-if="actions.confirm && pendingProof" type="primary" class="full-btn" :loading="busy" @click="confirm">确认验收完成</el-button>
+    <el-button v-if="actions.reject && pendingProof" class="full-btn" :disabled="busy" @click="reasonAction('reject')">退回重交</el-button>
     <el-button v-if="actions.withdraw" type="warning" plain class="full-btn" :disabled="busy" @click="reasonAction('withdraw')">退出接单</el-button>
     <el-button v-if="actions.dispute" type="danger" plain class="full-btn" :disabled="busy" @click="dispute = true">申请争议处理</el-button>
   </div>

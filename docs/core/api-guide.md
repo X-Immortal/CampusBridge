@@ -66,7 +66,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | 品类与报酬 | `ERRAND` 默认 `DIRECT_ACCEPT`，`AGENCY`、`TUTORING` 默认 `APPLICATION`；发布人可选模式。`ONLINE` 填正整数金额（单位：元，1.0 经站内积分渠道按 `1 积分 = ¥1` 结算），`OFFLINE` 填报酬说明，`FREE` 表示无偿 |
 | 文本检查与冻结 | 合规则公开，疑似违规则进入 `PENDING_REVIEW` 并生成工单。两种结果均冻结 `ONLINE` 任务的托管资金。每条 `ONLINE` 任务至多一笔托管支付单，拒审（`REJECTED` 终态）或待审撤回会退款 |
 | 确定接单人 | 直接接单调用 `POST /tasks/{id}/accept`。申请模式由申请人 `POST /tasks/{id}/applications`，发布人 `POST /tasks/{id}/applications/{applicationId}/accept` 选人。成功即创建一次履约，任务与当前履约进入 `IN_PROGRESS` |
-| 交付与验收 | 接单人 `POST /tasks/{id}/completion` 提交图文凭证。发布人调用 `/completion/confirm` 结算，或 `/completion/reject` 附原因退回，接单人可重新提交 |
+| 交付与验收 | 接单人 `POST /tasks/{id}/completion` 提交图文凭证。发布者调用 `/completion/confirm` 确认或 `/completion/reject` 退回。两者的 JSON 请求体均须携带查看时的 `fulfillmentId` 和 `proofId`，退回另填 `reason`。履约或凭证已变化时返回 409，重新读取详情并由发布者核对后再决定 |
 | 退出或取消 | 接单人用 `POST /tasks/{id}/provider-withdrawal` 附原因退出。超过五分钟扣 6 信用分；仍在招募期则继续招募、托管续冻，已到期则取消退款。发布人用 `POST /tasks/{id}/cancel` 取消待审或招募中任务 |
 | 任务与履约查询 | `GET /tasks/{id}` 仅返回任务本体（含发布者/当前接单者公开信息、评价画像及按权限投影的 `routeHint`）。`GET /tasks/{id}/fulfillments` 返回当前用户在该任务下有权查看的履约列表，`GET /users/me/fulfillments` 支持按 `role` 与 `status` 筛选本人参与的履约列表（`TaskFulfillmentView` 含该次履约对应的 `requesterName` 与 `providerName`），`GET /fulfillments/{fulfillmentId}` 按单次履约参与关系返回履约本体、基础任务摘要 `PublicTaskSummary`（含报酬方式、线上金额、报酬说明、校区与地点与截止时间，完成标准按需通过 `GET /tasks/{taskId}` 组合读取）、按履约状态控制的 `routeHint`、凭证列表 `submissions`、履约历史 `history` 及关联争议摘要 |
 
