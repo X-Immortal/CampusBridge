@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { publicTasks } from '@/api/account'
-import type { Result } from '@/api/types'
+import type { Result, Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
-import TaskRow from '@/components/task/TaskRow.vue'
+import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
@@ -17,13 +17,31 @@ watch(() => props.userId, () => {
   void reload()
 }, { immediate: true })
 watch(page, reload)
+
+/** 个人主页的任务与发现页同一种卡片。 */
+function card(task: Schema<'PublicTaskSummary'>): Schema<'ContentItemView'> {
+  return {
+    itemType: 'TASK',
+    sourceId: task.id,
+    title: task.title,
+    tags: [],
+    category: task.category,
+    campus: task.campus,
+    location: task.location,
+    deadline: task.deadline,
+    rewardType: task.rewardType,
+    rewardAmount: task.rewardAmount,
+    rewardDescription: task.rewardDescription,
+    status: task.status
+  }
+}
 </script>
 
 <template>
   <div class="stack">
     <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无任务" @retry="reload">
-      <div class="pub-task-list">
-        <TaskRow v-for="item in data?.items" :key="item.id" :task="item" show-status hide-author />
+      <div class="profile-stream">
+        <FeedPostCard v-for="item in data?.items ?? []" :key="item.id" :item="card(item)" />
       </div>
     </LoadState>
     <PagePagination v-model="page" :size="data?.size" :total="data?.total" />
@@ -31,7 +49,7 @@ watch(page, reload)
 </template>
 
 <style scoped>
-.pub-task-list { display: grid; }
-.pub-task-list :deep(.task-row) { padding-inline: 0; }
-.pub-task-list > * + * { box-shadow: inset 0 1px 0 var(--list-divider); }
+.profile-stream {
+  display: grid;
+}
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { ChevronDown, ChevronUp, ExternalLink } from '@lucide/vue'
+import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { getReportDecision, listMyReports } from '@/api/report'
 import type { Query, Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
@@ -9,6 +9,7 @@ import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import MyShell from '@/components/account/MyShell.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
+import RecordRow from '@/components/shared/RecordRow.vue'
 import { useRequest } from '@/composables/useRequest'
 import { moderationActions, reportSeverities, reportStatuses, reportTargets } from '@/constants/governance'
 
@@ -142,83 +143,83 @@ function toggleExpand(row: MyReport) {
         </LoadState>
       </section>
 
-      <section class="paper-list">
+      <section class="reports-list">
         <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无举报记录" @retry="reload">
-          <article v-for="row in data?.items ?? []" :key="row.id" class="paper-list__row report-row">
-            <div class="report-row__summary">
-              <div class="report-row__main">
-                <div class="report-row__head">
-                  <DisplayLabel :value="row.targetType" :labels="reportTargets" :dot="false" />
-                  <DisplayLabel :value="row.status" :labels="reportStatuses" />
-                  <strong class="report-row__reason">{{ row.reason || '违规举报' }}</strong>
-                </div>
-
-                <p v-if="row.targetSummary" class="report-row__target">{{ row.targetSummary }}</p>
-                <p v-if="row.description && expandedId !== row.id" class="report-row__desc">{{ row.description }}</p>
-
-                <div class="report-row__meta tabular">
-                  <router-link
-                    v-if="targetLink(row.targetType, row.targetId)"
-                    class="action-link"
-                    :to="targetLink(row.targetType, row.targetId)!"
-                  >
-                    查看{{ row.targetType === 'USER' ? '主页' : row.targetType === 'TASK' ? '任务' : '帖子' }} <ExternalLink :size="12" aria-hidden="true" />
-                  </router-link>
-                  <span v-if="row.createdAt" class="muted">{{ formatDateTime(row.createdAt) }}</span>
-                </div>
-              </div>
-
+          <RecordRow
+            v-for="row in data?.items ?? []"
+            :key="row.id"
+            :title="row.reason || '违规举报'"
+            :description="row.targetSummary || row.description"
+            :meta="[
+              row.targetType ? reportTargets[row.targetType as keyof typeof reportTargets] : undefined,
+              row.createdAt ? formatDateTime(row.createdAt) : undefined
+            ]"
+          >
+            <template #status>
+              <DisplayLabel :value="row.status" :labels="reportStatuses" />
+            </template>
+            <template #amount>
+              <router-link
+                v-if="targetLink(row.targetType, row.targetId)"
+                class="action-link"
+                :to="targetLink(row.targetType, row.targetId)!"
+              >
+                查看{{ row.targetType === 'USER' ? '主页' : row.targetType === 'TASK' ? '任务' : '帖子' }}
+              </router-link>
+            </template>
+            <template #action>
               <button type="button" class="quiet-control report-toggle" @click="toggleExpand(row)">
                 <span>{{ expandedId === row.id ? '收起' : row.status === 'PENDING' ? '展开说明' : '处理决定' }}</span>
                 <ChevronUp v-if="expandedId === row.id" :size="14" aria-hidden="true" />
                 <ChevronDown v-else :size="14" aria-hidden="true" />
               </button>
-            </div>
+            </template>
+            <template #detail>
+              <div v-if="expandedId === row.id" class="report-inline-detail">
+                <div v-if="row.description" class="report-inline-block">
+                  <span class="report-inline-block__label">补充说明</span>
+                  <p class="preserve-lines report-inline-block__text">{{ row.description }}</p>
+                </div>
 
-            <div v-if="expandedId === row.id" class="report-inline-detail">
-              <div v-if="row.description" class="report-inline-block">
-                <span class="report-inline-block__label">补充说明</span>
-                <p class="preserve-lines report-inline-block__text">{{ row.description }}</p>
+                <div v-if="row.status !== 'PENDING' && row.id" class="report-inline-block">
+                  <span class="report-inline-block__label">处理决定</span>
+                  <LoadState
+                    :loading="Boolean(decisions[row.id]?.loading)"
+                    :error="decisions[row.id]?.error"
+                    :empty="!decisions[row.id]?.data"
+                    @retry="ensureDecision(row.id)"
+                  >
+                    <dl v-if="decisions[row.id]?.data" class="decision-grid">
+                      <div>
+                        <dt>结果</dt>
+                        <dd><DisplayLabel :value="decisions[row.id].data!.action" :labels="moderationActions" /></dd>
+                      </div>
+                      <div v-if="decisions[row.id].data!.severity">
+                        <dt>程度</dt>
+                        <dd><DisplayLabel :value="decisions[row.id].data!.severity" :labels="reportSeverities" /></dd>
+                      </div>
+                      <div v-if="decisions[row.id].data!.creditDeducted">
+                        <dt>扣减信用</dt>
+                        <dd class="tabular">-{{ decisions[row.id].data!.creditDeducted }} 分</dd>
+                      </div>
+                      <div v-if="decisions[row.id].data!.accountDisabled">
+                        <dt>账号</dt>
+                        <dd><span class="cb-badge cb-badge--danger">已禁用</span></dd>
+                      </div>
+                      <div v-if="decisions[row.id].data!.handledAt">
+                        <dt>处理时间</dt>
+                        <dd class="tabular">{{ formatDateTime(decisions[row.id].data!.handledAt) }}</dd>
+                      </div>
+                      <div v-if="decisions[row.id].data!.decisionNote" class="decision-grid__full">
+                        <dt>说明</dt>
+                        <dd class="preserve-lines">{{ decisions[row.id].data!.decisionNote }}</dd>
+                      </div>
+                    </dl>
+                  </LoadState>
+                </div>
               </div>
-
-              <div v-if="row.status !== 'PENDING' && row.id" class="report-inline-block">
-                <span class="report-inline-block__label">处理决定</span>
-                <LoadState
-                  :loading="Boolean(decisions[row.id]?.loading)"
-                  :error="decisions[row.id]?.error"
-                  :empty="!decisions[row.id]?.data"
-                  @retry="ensureDecision(row.id)"
-                >
-                  <dl v-if="decisions[row.id]?.data" class="decision-grid">
-                    <div>
-                      <dt>结果</dt>
-                      <dd><DisplayLabel :value="decisions[row.id].data!.action" :labels="moderationActions" /></dd>
-                    </div>
-                    <div v-if="decisions[row.id].data!.severity">
-                      <dt>程度</dt>
-                      <dd><DisplayLabel :value="decisions[row.id].data!.severity" :labels="reportSeverities" /></dd>
-                    </div>
-                    <div v-if="decisions[row.id].data!.creditDeducted">
-                      <dt>扣减信用</dt>
-                      <dd class="tabular">-{{ decisions[row.id].data!.creditDeducted }} 分</dd>
-                    </div>
-                    <div v-if="decisions[row.id].data!.accountDisabled">
-                      <dt>账号</dt>
-                      <dd><span class="cb-badge cb-badge--danger">已禁用</span></dd>
-                    </div>
-                    <div v-if="decisions[row.id].data!.handledAt">
-                      <dt>处理时间</dt>
-                      <dd class="tabular">{{ formatDateTime(decisions[row.id].data!.handledAt) }}</dd>
-                    </div>
-                    <div v-if="decisions[row.id].data!.decisionNote" class="decision-grid__full">
-                      <dt>说明</dt>
-                      <dd class="preserve-lines">{{ decisions[row.id].data!.decisionNote }}</dd>
-                    </div>
-                  </dl>
-                </LoadState>
-              </div>
-            </div>
-          </article>
+            </template>
+          </RecordRow>
         </LoadState>
       </section>
 
@@ -245,71 +246,11 @@ function toggleExpand(row: MyReport) {
   gap: 12px;
 }
 
-.report-row {
-  display: grid;
-  gap: 10px;
-}
-
-.report-row__summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 20px;
-}
-
-.report-row__main {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-  flex: 1 1 360px;
-}
-
-.report-row__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.report-row__reason {
-  font-size: var(--font-size-base);
-  color: var(--color-text);
-}
-
-.report-row__target {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.report-row__desc {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  line-height: 1.55;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.report-row__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  font-size: var(--font-size-xs);
-}
-
 .report-toggle {
-  flex-shrink: 0;
   min-height: 30px;
   padding: 4px 10px;
   font-size: var(--font-size-xs);
+  white-space: nowrap;
 }
 
 .report-inline-detail {
@@ -365,18 +306,5 @@ function toggleExpand(row: MyReport) {
   margin: 0;
   font-size: var(--font-size-sm);
   color: var(--color-text);
-}
-
-@media (max-width: 860px) {
-  .reports-rail .side-nav__section {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .reports-rail .side-nav__item {
-    width: auto;
-    padding: 6px 12px;
-  }
 }
 </style>

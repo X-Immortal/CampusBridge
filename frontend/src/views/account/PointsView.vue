@@ -7,6 +7,7 @@ import { pointTransactionTypes } from '@/constants/account'
 import { formatDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import LoadState from '@/components/shared/LoadState.vue'
+import RecordRow from '@/components/shared/RecordRow.vue'
 import MyShell from '@/components/account/MyShell.vue'
 
 const cursors = ref<(number | undefined)[]>([undefined])
@@ -73,50 +74,46 @@ function formatDelta(delta?: number | null) {
       </el-button>
     </section>
 
-    <section class="paper-list">
-      <header class="paper-list__head">
-        <h2 class="ledger-heading">积分明细</h2>
-        <span class="muted tabular">第 {{ cursors.length }} 页</span>
+    <section class="ledger">
+      <header class="ledger__head">
+        <h2 class="ledger__title">积分明细</h2>
       </header>
 
       <LoadState :loading="loading" :error="error" :empty="!transactions?.items?.length" empty-text="暂无积分流水" @retry="reloadTransactions">
-        <article v-for="row in transactions?.items ?? []" :key="row.id" class="paper-list__row ledger-row">
-          <div class="ledger-row__main">
-            <div class="ledger-row__title">
-              <strong>{{ row.type ? pointTransactionTypes[row.type] : '积分变动' }}</strong>
-              <router-link v-if="row.bizType === 'TASK' && row.bizId" class="action-link" :to="{ name: 'task-detail', params: { taskId: row.bizId } }">对应任务</router-link>
-            </div>
-            <time v-if="row.createdAt" :datetime="row.createdAt" class="muted tabular ledger-row__time">
-              {{ formatDateTime(row.createdAt) }}
-            </time>
-            <p v-if="row.remark" class="ledger-row__remark">{{ row.remark }}</p>
-          </div>
-
-          <div class="ledger-row__amounts tabular">
-            <div class="ledger-row__deltas">
+        <RecordRow
+          v-for="row in transactions?.items ?? []"
+          :key="row.id"
+          :title="row.type ? pointTransactionTypes[row.type] : '积分变动'"
+          :description="row.remark"
+          :meta="[row.createdAt ? formatDateTime(row.createdAt) : undefined]"
+        >
+          <template #status>
+            <router-link
+              v-if="row.bizType === 'TASK' && row.bizId"
+              class="action-link"
+              :to="{ name: 'task-detail', params: { taskId: row.bizId } }"
+            >
+              对应任务
+            </router-link>
+          </template>
+          <template #amount>
+            <span class="ledger-amount tabular">
               <strong
                 v-if="(row.balanceDelta ?? 0) !== 0 || (row.frozenDelta ?? 0) === 0"
-                class="delta"
+                class="ledger-delta"
                 :class="{
-                  'delta--pos': (row.balanceDelta ?? 0) > 0,
-                  'delta--neg': (row.balanceDelta ?? 0) < 0
+                  'is-pos': (row.balanceDelta ?? 0) > 0,
+                  'is-neg': (row.balanceDelta ?? 0) < 0
                 }"
               >
                 {{ formatDelta(row.balanceDelta) }}
               </strong>
-              <span
-                v-if="(row.frozenDelta ?? 0) !== 0"
-                class="frozen-delta"
-                :class="(row.frozenDelta ?? 0) > 0 ? 'delta--warn' : 'delta--muted'"
-              >
-                暂扣 {{ formatDelta(row.frozenDelta) }}
+              <span class="ledger-after">
+                可用 {{ row.balanceAfter ?? 0 }}<template v-if="row.frozenAfter"> · 暂扣 {{ row.frozenAfter }}</template>
               </span>
-            </div>
-            <span class="muted ledger-row__after">
-              可用 {{ row.balanceAfter ?? 0 }}<template v-if="row.frozenAfter"> · 暂扣 {{ row.frozenAfter }}</template>
             </span>
-          </div>
-        </article>
+          </template>
+        </RecordRow>
       </LoadState>
 
       <footer v-if="cursors.length > 1 || next !== undefined" class="ledger-pager">
@@ -174,86 +171,54 @@ function formatDelta(delta?: number | null) {
   margin-left: auto;
 }
 
-.ledger-heading {
+.ledger__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 2px 10px;
+}
+
+.ledger__title {
   margin: 0;
   font-size: var(--font-size-base);
   font-weight: 700;
   color: var(--color-text);
 }
 
-.ledger-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 20px;
-}
-
-.ledger-row__main {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  flex: 1 1 240px;
-}
-
-.ledger-row__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.ledger-row__remark {
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  overflow-wrap: anywhere;
-}
-
-.ledger-row__time {
-  font-size: var(--font-size-xs);
-}
-
-.ledger-row__amounts {
+.ledger-amount {
   display: grid;
   justify-items: end;
   gap: 2px;
-  flex-shrink: 0;
 }
 
-.ledger-row__deltas {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.delta {
+.ledger-delta {
   font-size: var(--font-size-lg);
   font-weight: 700;
 }
 
-.frozen-delta {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-}
-
-.delta--pos {
+.ledger-delta.is-pos {
   color: var(--color-success-text);
 }
 
-.delta--neg {
+.ledger-delta.is-neg {
   color: var(--color-danger-text);
 }
 
-.delta--warn {
-  color: var(--color-warning-text);
-}
-
-.delta--muted {
+.ledger-after {
   color: var(--color-text-muted);
 }
 
-.ledger-row__after {
+.ledger-after {
   font-size: var(--font-size-xs);
+}
+
+@media (max-width: 700px) {
+  .ledger-amount {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
 }
 
 .ledger-pager {
@@ -261,13 +226,7 @@ function formatDelta(delta?: number | null) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--color-border-soft);
-}
-@media (max-width: 600px) {
-  .ledger-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-  .ledger-row__main { min-width: 0; }
-  .ledger-row__deltas { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
-  .ledger-row__amounts { max-width: 130px; text-align: right; }
+  padding: 12px 2px;
+  border-top: 1px solid var(--color-divider);
 }
 </style>

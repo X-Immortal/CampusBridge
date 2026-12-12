@@ -2,11 +2,11 @@
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listUserPosts } from '@/api/account'
-import type { Result } from '@/api/types'
+import type { Result, Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
+import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
-import PostRow from '@/components/community/PostRow.vue'
 
 const props = defineProps<{ userId: number }>()
 const router = useRouter()
@@ -21,6 +21,25 @@ watch(() => props.userId, () => {
 }, { immediate: true })
 watch(page, reload)
 
+/** 个人主页的帖子与发现页同一种卡片，不另做一套紧凑行。 */
+function card(post: Schema<'PostView'>): Schema<'ContentItemView'> {
+  return {
+    itemType: 'POST',
+    sourceId: post.id,
+    title: post.title,
+    summary: post.content,
+    tags: post.tags,
+    authorId: post.authorId,
+    authorName: post.authorName,
+    authorAvatarUrl: post.authorAvatarUrl,
+    createdAt: post.createdAt,
+    likeCount: post.likeCount,
+    replyCount: post.replyCount,
+    imageCount: post.imageCount,
+    images: post.coverUrl ? [post.coverUrl] : []
+  }
+}
+
 function openTopic(tag: string) {
   void router.push({ name: 'home', query: { view: 'posts', tag } })
 }
@@ -29,8 +48,13 @@ function openTopic(tag: string) {
 <template>
   <div class="stack">
     <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无帖子" @retry="reload">
-      <div class="pub-post-list">
-        <PostRow v-for="post in data?.items" :key="post.id" :post="post" show-status @topic="openTopic" />
+      <div class="profile-stream">
+        <FeedPostCard
+          v-for="post in data?.items ?? []"
+          :key="post.id"
+          :item="card(post)"
+          @topic="openTopic"
+        />
       </div>
     </LoadState>
     <PagePagination v-model="page" :size="data?.size" :total="data?.total" />
@@ -38,6 +62,7 @@ function openTopic(tag: string) {
 </template>
 
 <style scoped>
-.pub-post-list { display: grid; }
-.pub-post-list > * + * { box-shadow: inset 0 1px 0 var(--list-divider); }
+.profile-stream {
+  display: grid;
+}
 </style>

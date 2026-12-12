@@ -1,63 +1,71 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { X } from '@lucide/vue'
 import { listMyPosts } from '@/api/account'
 import { getMarkedPosts, listMyRepliedPosts } from '@/api/community'
 import type { Query, Schema } from '@/api/types'
 import { postStatuses } from '@/constants/community'
-import { useQueryChoice } from '@/composables/useQueryChoice'
+import { formatRelativeTime } from '@/composables/presentation'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
+import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import PostRow from '@/components/community/PostRow.vue'
 import MyShell from '@/components/account/MyShell.vue'
+import RecordRow from '@/components/shared/RecordRow.vue'
 
-type PostFeedRow = Pick<Schema<'MyReplyPostView'>, 'post' | 'replies' | 'replyTotal'>
-type MyPostStatus = Query<'listMyPosts'>['status']
-type Board = 'mine' | 'marked' | 'replied'
+type Board = 'mine' | 'replied' | 'marked'
+type MyPostStatus = NonNullable<Query<'listMyPosts'>['status']>
+type PostFeedRow = Pick<Schema<'MyReplyPostView'>, 'post' | 'replies' | 'replyTotal' | 'lastReplyAt'>
 
-const props = defineProps<{ initialTab: Board }>()
+/**
+ * 三种帖子记录关注点不同，形态也不同：
+ * 我发布的在意「它现在怎么了」，用记录行；我回复的在意「我说了什么」，回复正文当主体；
+ * 我收藏的是要回头再看的内容，直接用发现页的浏览卡片。
+ */
+const boards: { key: Board; label: string }[] = [
+  { key: 'mine', label: '我发布的' },
+  { key: 'replied', label: '我回复的' },
+  { key: 'marked', label: '我收藏的' }
+]
+
+const myStatusOrder: MyPostStatus[] = ['PUBLISHED', 'PENDING_REVIEW', 'REJECTED', 'CLOSED', 'HIDDEN']
+
 const route = useRoute()
 const router = useRouter()
 
-const heads: Record<Board, { title: string; empty: string }> = {
-  mine: { title: '我发布的', empty: '当前筛选下没有发帖记录' },
-  replied: { title: '我回复的', empty: '还没有回复过帖子' },
-  marked: { title: '我收藏的', empty: '还没有收藏的帖子' }
-}
-
-const head = computed(() => heads[props.initialTab])
+const board = computed<Board>(() => {
+  const raw = route.query.board
+  return raw === 'replied' || raw === 'marked' ? raw : 'mine'
+})
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
-const myStatus = useQueryChoice<NonNullable<MyPostStatus>>('status', ['PUBLISHED', 'PENDING_REVIEW', 'REJECTED', 'CLOSED', 'HIDDEN'])
-
-const myStatusFilters: { value: MyPostStatus; label: string }[] = [
-  { value: undefined, label: '全部状态' },
-  { value: 'PUBLISHED', label: postStatuses.PUBLISHED },
-  { value: 'PENDING_REVIEW', label: postStatuses.PENDING_REVIEW },
-  { value: 'REJECTED', label: postStatuses.REJECTED },
-  { value: 'CLOSED', label: postStatuses.CLOSED },
-  { value: 'HIDDEN', label: postStatuses.HIDDEN }
-]
-
-const currentRouteName = computed(() => {
-  if (props.initialTab === 'marked') return 'marked-posts'
-  if (props.initialTab === 'replied') return 'replied-posts'
-  return 'my-posts'
+const myStatus = computed<MyPostStatus | undefined>(() => {
+  const raw = route.query.status
+  return typeof raw === 'string' && myStatusOrder.includes(raw as MyPostStatus) ? raw as MyPostStatus : undefined
 })
 
+const routeName = computed(() => (board.value === 'mine' ? 'my-posts' : board.value === 'replied' ? 'replied-posts' : 'marked-posts'))
+
+function selectBoard(next: Board) {
+  if (board.value === next) return
+  void router.replace({ query: { ...route.query, board: next === 'mine' ? undefined : next, status: undefined } })
+}
+
+function selectStatus(next?: MyPostStatus) {
+  void router.replace({ query: { ...route.query, status: next } })
+}
+
 const feed = useInfiniteFeed<PostFeedRow>({
-  cacheKey: () => JSON.stringify([currentRouteName.value, keyword.value, tag.value, myStatus.value]),
+  cacheKey: () => JSON.stringify([routeName.value, keyword.value, tag.value, myStatus.value]),
   pageSize: 12,
   getKey: item => item.post?.id ?? Math.random(),
   fetchPage: async (page, size) => {
     const filters = { keyword: keyword.value, tag: tag.value, page, size }
-    if (props.initialTab === 'mine') {
+    if (board.value === 'mine') {
       const result = await listMyPosts({ ...filters, status: myStatus.value })
       return { ...result, items: result.items?.map(post => ({ post })) }
     }
-    if (props.initialTab === 'replied') return listMyRepliedPosts(filters)
+    if (board.value === 'replied') return listMyRepliedPosts(filters)
     const marked = await getMarkedPosts({ tag: filters.tag })
     const query = filters.keyword?.toLocaleLowerCase()
     const matches = marked.filter(post => !query || [post.title, post.content].some(text => text?.toLocaleLowerCase().includes(query)))
@@ -65,43 +73,78 @@ const feed = useInfiniteFeed<PostFeedRow>({
   }
 })
 
-function topic(next?: string) {
-  void router.push({ name: currentRouteName.value, query: { ...route.query, tag: next } })
+/** 收藏的内容还原成发现页卡片，只带帖子本身需要的字段。 */
+function markedCard(post: Schema<'PostView'>): Schema<'ContentItemView'> {
+  return {
+    itemType: 'POST',
+    sourceId: post.id,
+    title: post.title,
+    summary: post.content,
+    tags: post.tags,
+    authorId: post.authorId,
+    authorName: post.authorName,
+    authorAvatarUrl: post.authorAvatarUrl,
+    createdAt: post.createdAt,
+    likeCount: post.likeCount,
+    replyCount: post.replyCount,
+    imageCount: post.imageCount,
+    images: post.coverUrl ? [post.coverUrl] : []
+  }
 }
 
-watch([keyword, tag, myStatus, () => props.initialTab], () => { void feed.restore() }, { immediate: true })
+function topic(next?: string) {
+  void router.replace({ query: { ...route.query, tag: next === tag.value ? undefined : next } })
+}
+
+watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediate: true })
 </script>
 
 <template>
   <MyShell>
     <header class="mine-head">
-      <h1 class="mine-head__title">{{ head.title }}</h1>
+      <h1 class="mine-head__title">我的帖子</h1>
 
       <div v-if="keyword || tag" class="mine-chips">
         <router-link
           v-if="keyword"
           class="filter-token"
           :aria-label="'清除搜索 ' + keyword"
-          :to="{ name: currentRouteName, query: { ...route.query, q: undefined } }"
+          :to="{ name: routeName, query: { ...route.query, q: undefined } }"
         >
-          搜索：{{ keyword }} <X :size="13" aria-hidden="true" />
+          搜索：{{ keyword }}
         </router-link>
         <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="topic()">
-          #{{ tag }} <X :size="13" aria-hidden="true" />
+          #{{ tag }}
         </button>
       </div>
     </header>
 
-    <div v-if="initialTab === 'mine'" class="mine-chips" role="group" aria-label="按状态筛选">
+    <div class="mine-tabs" role="tablist" aria-label="帖子记录类型">
       <button
-        v-for="item in myStatusFilters"
-        :key="item.label"
+        v-for="item in boards"
+        :key="item.key"
         type="button"
-        class="filter-chip"
-        :class="{ 'is-active': myStatus === item.value }"
-        @click="myStatus = item.value"
+        role="tab"
+        class="mine-tab"
+        :class="{ 'is-active': board === item.key }"
+        :aria-selected="board === item.key"
+        @click="selectBoard(item.key)"
       >
         {{ item.label }}
+      </button>
+    </div>
+
+    <div v-if="board === 'mine'" class="mine-chips" role="group" aria-label="按状态筛选">
+      <button type="button" class="filter-chip" :class="{ 'is-active': !myStatus }" @click="selectStatus()">全部状态</button>
+      <button
+        v-for="item in myStatusOrder"
+        :key="item"
+        type="button"
+        class="filter-chip"
+        :class="{ 'is-active': myStatus === item }"
+        @click="selectStatus(item)"
+      >
+        {{ postStatuses[item] }}
       </button>
     </div>
 
@@ -109,23 +152,54 @@ watch([keyword, tag, myStatus, () => props.initialTab], () => { void feed.restor
       :loading="feed.loading.value"
       :error="feed.error.value"
       :empty="feed.empty.value"
-      :empty-text="head.empty"
+      empty-text="这里还没有记录"
       @retry="feed.reload"
     >
-      <div class="post-stream paper-list">
-        <div v-for="item in feed.items.value" :key="item.post?.id" class="paper-list__row">
-          <PostRow
-            v-if="item.post"
-            :post="item.post"
-            :active-tag="tag"
-            :show-status="initialTab === 'mine'"
-            @topic="topic"
-          />
-          <div v-if="item.replies?.length" class="reply-excerpt">
-            <span class="muted">我的回复（共 {{ item.replyTotal ?? item.replies.length }} 条）</span>
-            <div v-for="reply in item.replies" :key="reply.id" class="preserve-lines">{{ reply.content }}</div>
-          </div>
-        </div>
+      <!-- 我发布的：状态在前，标题与摘要说明它是什么 -->
+      <div v-if="board === 'mine'">
+        <RecordRow
+          v-for="item in feed.items.value"
+          :key="item.post?.id"
+          :title="item.post?.title || '无标题帖子'"
+          :description="item.post?.content"
+          :meta="[
+            item.post?.replyCount ? `${item.post.replyCount} 条回复` : undefined,
+            item.post?.createdAt ? formatRelativeTime(item.post.createdAt) : undefined
+          ]"
+          :to="item.post?.id ? { name: 'post-detail', params: { postId: item.post.id } } : undefined"
+        >
+          <template #status>
+            <span v-if="item.post?.status && item.post.status !== 'PUBLISHED'" class="cb-badge cb-badge--neutral">
+              {{ postStatuses[item.post.status] }}
+            </span>
+          </template>
+        </RecordRow>
+      </div>
+
+      <!-- 我回复的：以我说过的话为主体，帖子标题只作上下文 -->
+      <div v-else-if="board === 'replied'">
+        <RecordRow
+          v-for="item in feed.items.value"
+          :key="item.post?.id"
+          :title="item.replies?.[0]?.content || '回复已删除'"
+          :meta="[
+            item.post?.title ? `回复《${item.post.title}》` : undefined,
+            item.replies?.[0]?.createdAt ? formatRelativeTime(item.replies[0].createdAt) : undefined,
+            (item.replyTotal ?? 1) > 1 ? `另有 ${(item.replyTotal ?? 1) - 1} 条回复` : undefined
+          ]"
+          :to="item.post?.id ? { name: 'post-detail', params: { postId: item.post.id } } : undefined"
+        />
+      </div>
+
+      <!-- 我收藏的：还原成浏览卡片 -->
+      <div v-else class="marked-stream">
+        <FeedPostCard
+          v-for="item in feed.items.value"
+          :key="item.post?.id"
+          :item="markedCard(item.post!)"
+          :active-tag="tag"
+          @topic="topic"
+        />
       </div>
 
       <InfiniteFeedFooter
@@ -143,15 +217,12 @@ watch([keyword, tag, myStatus, () => props.initialTab], () => { void feed.restor
 </template>
 
 <style scoped>
-.post-stream {
+.marked-stream {
   display: grid;
 }
 
-.reply-excerpt {
-  display: grid;
-  gap: 4px;
-  padding-top: 2px;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
+.marked-stream > :deep(.feed-card:first-child) {
+  border-top: 0;
+  padding-top: 4px;
 }
 </style>

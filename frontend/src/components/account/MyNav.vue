@@ -1,55 +1,43 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import {
-  Bell, Bookmark, ClipboardList, Coins, FileEdit, FileText, Flag,
-  Handshake, MessageSquareText, Send, Settings
-} from '@lucide/vue'
+import { ClipboardList, Coins, FileText, Flag, Settings } from '@lucide/vue'
 
 /**
- * 「我的」统一导航：任务、帖子、举报与账户归在同一处，
- * 头部的头像菜单只留身份、个人主页、后台与退出。
+ * 「我的」左导航：只有五个入口，按「我做过什么 → 我的账户」排列。
+ * 每一页内部再用 tab 区分更细的身份或状态，导航本身不再平铺这些维度。
  */
-const groups = [
-  {
-    label: '任务',
-    items: [
-      { name: 'my-fulfillments', label: '进行中的', icon: Handshake },
-      { name: 'my-tasks', label: '发布与接单', icon: ClipboardList },
-      { name: 'task-applications', label: '接单申请', icon: Send },
-      { name: 'task-drafts', label: '草稿箱', icon: FileEdit }
-    ]
-  },
-  {
-    label: '帖子',
-    items: [
-      { name: 'my-posts', label: '我发布的', icon: FileText },
-      { name: 'replied-posts', label: '我回复的', icon: MessageSquareText },
-      { name: 'marked-posts', label: '我收藏的', icon: Bookmark }
-    ]
-  },
-  {
-    label: '其他',
-    items: [
-      { name: 'reports', label: '我的举报', icon: Flag },
-      { name: 'notifications', label: '通知', icon: Bell },
-      { name: 'points', label: '积分账户', icon: Coins },
-      { name: 'account', label: '账户设置', icon: Settings }
-    ]
-  }
+const items = [
+  { name: 'my-tasks', label: '我的任务', icon: ClipboardList },
+  { name: 'my-posts', label: '我的帖子', icon: FileText },
+  { name: 'reports', label: '我的举报', icon: Flag },
+  { name: 'points', label: '积分账户', icon: Coins },
+  { name: 'account', label: '账户设置', icon: Settings }
 ] as const
 
+/** 详情页归属到它所属的列表，左导航保持高亮。 */
+const detailOwners: Record<string, string> = {
+  'task-detail': 'my-tasks',
+  'task-publish': 'my-tasks',
+  'task-draft-edit': 'my-tasks',
+  'fulfillment-detail': 'my-tasks',
+  'dispute-detail': 'my-tasks',
+  'post-detail': 'my-posts',
+  'post-publish': 'my-posts',
+  'post-edit': 'my-posts',
+  'report-decision': 'reports'
+}
+
 const route = useRoute()
-const active = computed(() => String(route.name ?? ''))
+const active = computed(() => detailOwners[String(route.name ?? '')] ?? String(route.name ?? ''))
 </script>
 
 <template>
   <aside class="browse-rail my-rail" aria-label="我的导航">
     <div class="side-panel-rail side-nav">
-      <nav v-for="group in groups" :key="group.label" class="side-nav__section" :aria-label="group.label">
-        <p class="side-nav__label">{{ group.label }}</p>
+      <nav class="side-nav__section" aria-label="我的">
         <router-link
-          v-for="item in group.items"
+          v-for="item in items"
           :key="item.name"
           class="side-nav__item"
           :class="{ 'is-active': active === item.name }"
@@ -64,27 +52,16 @@ const active = computed(() => String(route.name ?? ''))
 </template>
 
 <style scoped>
-/* 窄屏时导航收成一条横向滚动的选项条，不给内容让出五行的空白。 */
+/* 窄屏时导航收成一行可换行的选项片，不占五行高度，也不把末项挤出屏幕。 */
 @media (max-width: 860px) {
   .my-rail .side-nav {
-    display: flex;
-    gap: 6px;
-    margin: 0 calc(-1 * clamp(14px, 3vw, 20px));
-    padding: 0 clamp(14px, 3vw, 20px);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .my-rail .side-nav::-webkit-scrollbar {
-    display: none;
+    display: block;
   }
 
   .my-rail .side-nav__section {
-    display: contents;
-  }
-
-  .my-rail .side-nav__label {
-    display: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .my-rail .side-nav__item {

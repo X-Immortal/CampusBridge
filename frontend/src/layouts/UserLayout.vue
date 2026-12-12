@@ -3,11 +3,8 @@ import BrandLogo from '@/components/shared/BrandLogo.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  Bell,
   ChevronDown,
   ClipboardList,
-  Coins,
-  LayoutGrid,
   LogOut,
   Menu,
   MessageSquare,
@@ -21,9 +18,7 @@ import { useSessionStore } from '@/stores/session'
 import { useInboxStore } from '@/stores/inbox'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useNotificationStore } from '@/stores/notification'
-import { useAction, useRequest } from '@/composables/useRequest'
-import { getPointAccount } from '@/api/account'
-import type { Result } from '@/api/types'
+import { useAction } from '@/composables/useRequest'
 import GlobalSearch from '@/components/shared/GlobalSearch.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
@@ -62,15 +57,12 @@ watch(() => route.fullPath, () => {
 })
 
 const { busy, run } = useAction()
-const { data: points, load: loadPoints } = useRequest<Result<'account'>>()
-watch(() => session.identity?.id, id => {
-  points.value = undefined
-  if (id) void loadPoints(getPointAccount)
-}, { immediate: true })
 
+/** 顶栏只放三个去向：看内容、收发消息、管理自己。其余入口都在「我的」里面。 */
 const primaryLinks = [
   { name: 'home', label: '发现' },
-  { name: 'my-fulfillments', label: '我的' }
+  { name: 'messages', label: '消息' },
+  { name: 'my-tasks', label: '我的' }
 ] as const
 
 const displayName = computed(() => {
@@ -78,20 +70,18 @@ const displayName = computed(() => {
   return inbox.profile?.nickname?.trim() || (session.isAdmin ? '管理员' : '我的账户')
 })
 
-/** 「我的」覆盖个人记录、通知与账户；详情页只要属于本人就能从这里回到相应列表。 */
+/** 「我的」覆盖个人记录与账户；详情页只要属于本人就归到这里，顶栏保持高亮。 */
 const mineRoutes = [
-  'my-tasks', 'task-drafts', 'task-applications', 'my-fulfillments', 'fulfillment-detail', 'dispute-detail',
-  'my-posts', 'marked-posts', 'replied-posts', 'reports', 'report-decision',
-  'notifications', 'points', 'account', 'user-profile'
+  'my-tasks', 'task-publish', 'task-draft-edit', 'fulfillment-detail', 'dispute-detail',
+  'my-posts', 'post-publish', 'post-edit', 'reports', 'report-decision',
+  'points', 'account', 'user-profile'
 ]
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
-  if (name === 'home') {
-    return ['home', 'post-detail', 'post-publish', 'post-edit'].includes(current)
-  }
-  if (name === 'my-fulfillments') return mineRoutes.includes(current)
-  return current === name
+  if (name === 'home') return ['home', 'post-detail', 'task-detail'].includes(current)
+  if (name === 'messages') return ['messages', 'message-thread', 'message-notifications'].includes(current)
+  return mineRoutes.includes(current)
 }
 
 async function logout() {
@@ -172,39 +162,15 @@ function handleAccountCommand(command: string) {
           </el-dropdown>
           <template v-if="session.identity">
             <router-link
-              v-if="router.hasRoute('points')"
-              :to="{ name: 'points' }"
-              class="points-nav-link"
-              :class="{ 'is-active': route.name === 'points' }"
-              :aria-label="points?.checkedInToday ? `积分 ${points.balance}，今天已签到` : `积分 ${points?.balance ?? 0}`"
-              title="积分账户与每日签到"
-            >
-              <Coins :size="15" aria-hidden="true" />
-              <span class="tabular">{{ points?.balance ?? 0 }}</span>
-            </router-link>
-
-            <router-link
-              v-if="router.hasRoute('conversations')"
-              :to="{ name: 'conversations' }"
+              v-if="router.hasRoute('messages')"
+              :to="{ name: 'messages' }"
               class="icon-nav-btn"
-              :class="{ 'is-active': String(route.name ?? '').startsWith('conversation') }"
-              :aria-label="inbox.messages ? '私聊，' + inbox.messages + ' 条未读' : '私聊'"
-              title="私聊"
+              :class="{ 'is-active': String(route.name ?? '').startsWith('message') }"
+              :aria-label="inbox.messages ? '消息，' + inbox.messages + ' 条未读' : '消息'"
+              title="消息"
             >
               <MessageSquare :size="17" aria-hidden="true" />
               <span v-if="inbox.messages" class="icon-nav-btn__badge tabular">{{ inbox.messages > 99 ? '99+' : inbox.messages }}</span>
-            </router-link>
-
-            <router-link
-              v-if="router.hasRoute('notifications')"
-              :to="{ name: 'notifications' }"
-              class="icon-nav-btn"
-              :class="{ 'is-active': route.name === 'notifications' }"
-              :aria-label="inbox.notifications ? '通知，' + inbox.notifications + ' 条未读' : '通知'"
-              title="通知"
-            >
-              <Bell :size="17" aria-hidden="true" />
-              <span v-if="inbox.notifications" class="icon-nav-btn__badge tabular">{{ inbox.notifications > 99 ? '99+' : inbox.notifications }}</span>
             </router-link>
 
             <el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
@@ -227,10 +193,6 @@ function handleAccountCommand(command: string) {
                   <el-dropdown-item v-if="router.hasRoute('user-profile')" command="my-profile">
                     <UserRound :size="14" class="menu-icon" aria-hidden="true" />
                     个人主页
-                  </el-dropdown-item>
-                  <el-dropdown-item v-if="router.hasRoute('my-fulfillments')" command="my-fulfillments" divided>
-                    <LayoutGrid :size="14" class="menu-icon" aria-hidden="true" />
-                    我的全部记录
                   </el-dropdown-item>
                   <el-dropdown-item v-if="session.isAdmin && router.hasRoute('admin-dashboard')" command="admin-dashboard" divided>
                     <ShieldCheck :size="14" class="menu-icon" aria-hidden="true" />
@@ -445,34 +407,6 @@ function handleAccountCommand(command: string) {
   border-color: var(--color-brand-border);
 }
 
-.points-nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 10px;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  background: var(--color-surface);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  transition: background-color var(--transition-fast), color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.points-nav-link:hover {
-  background: var(--color-surface-hover);
-  border-color: var(--control-border-hover);
-  color: var(--color-brand);
-}
-
-.points-nav-link.is-active {
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  border-color: var(--color-brand-border);
-}
-
 .icon-nav-btn__badge {
   position: absolute;
   top: -4px;
@@ -624,7 +558,6 @@ function handleAccountCommand(command: string) {
     column-gap: 10px;
   }
   .site-brand { --brand-wordmark-display: none; }
-  .points-nav-link { padding: 0 8px; }
   .site-header__search { grid-row: 2; grid-column: 1 / -1; max-width: none; }
   .site-header__right { grid-row: 1; grid-column: 2; gap: 6px; }
 }
