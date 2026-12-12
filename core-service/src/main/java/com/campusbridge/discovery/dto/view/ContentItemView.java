@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.discovery.enums.ContentItemStatus;
 import com.campusbridge.discovery.enums.ContentItemType;
+import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 
@@ -29,6 +30,8 @@ public record ContentItemView(
         @Schema(description = "任务截止时间，仅任务条目返回") LocalDateTime deadline,
         @Schema(description = "任务所在校区，仅任务条目返回") String campus,
         @Schema(description = "任务地点，仅任务条目返回") String location,
+        String deliveryLocation,
+        MatchingMode matchingMode,
         RewardType rewardType,
         @Schema(description = "线上支付报酬金额（元）") Integer rewardAmount,
         String rewardDescription,
@@ -49,6 +52,7 @@ public record ContentItemView(
                       List<String> tags, ContentItemStatus status,
                       LocalDateTime createdAt, LocalDateTime sortTime,
                       LocalDateTime deadline, String campus, String location,
+                      String deliveryLocation, MatchingMode matchingMode,
                       RewardType rewardType, Integer rewardAmount, String rewardDescription,
                       Integer replyCount, Integer likeCount, Boolean viewerLiked, Boolean viewerMarked) {
         public ContentItemView toView(ApiPaths apiPaths, List<Long> imageFileIds) {
@@ -57,6 +61,7 @@ public record ContentItemView(
             return new ContentItemView(itemType, sourceId, title, summary, authorId, authorName,
                     apiPaths.avatar(authorId, avatarFileId),
                     category, tags, status, createdAt, sortTime, deadline, campus, location,
+                    deliveryLocation, matchingMode,
                     rewardType, rewardAmount, rewardDescription, images, images.size(),
                     replyCount == null ? 0 : replyCount,
                     likeCount == null ? 0 : likeCount,

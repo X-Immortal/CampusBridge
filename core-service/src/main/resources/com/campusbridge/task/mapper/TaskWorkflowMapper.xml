@@ -21,4 +21,16 @@
     WHERE a.task_id=#{taskId} ORDER BY a.created_at DESC,a.id DESC
   </select>
 
+  <select id="noticeSubject" resultType="string">
+    SELECT CONCAT_WS(' · ', p.nickname, CONCAT('《', t.title, '》'))
+    FROM tasks t
+    LEFT JOIN user_profiles p ON p.user_id=#{actor} AND #{type} &lt;&gt; 'DISPUTE'
+    WHERE t.id =
+    <choose>
+      <when test="type.name() == 'TASK'">#{id}</when>
+      <when test="type.name() == 'FULFILLMENT'">(SELECT task_id FROM task_fulfillments WHERE id=#{id})</when>
+      <when test="type.name() == 'DISPUTE'">(SELECT task_id FROM task_disputes WHERE id=#{id})</when>
+      <otherwise>NULL</otherwise>
+    </choose>
+  </select>
 </mapper>

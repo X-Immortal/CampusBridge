@@ -14,6 +14,7 @@ import com.campusbridge.task.enums.FulfillmentEventType;
 import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskFulfillmentMapper;
 import com.campusbridge.task.mapper.TaskMapper;
+import com.campusbridge.task.mapper.TaskWorkflowMapper;
 import com.campusbridge.task.mapper.TaskApplicationMapper;
 import com.campusbridge.task.mapper.FulfillmentHistoryMapper;
 import com.campusbridge.task.service.TaskWorkflow;
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class TaskWorkflowImpl implements TaskWorkflow {
     private final TaskMapper tasks;
+    private final TaskWorkflowMapper workflow;
     private final TaskApplicationMapper applications;
     private final AccountReadService accounts;
     private final TaskFulfillmentMapper fulfillments;
@@ -81,7 +83,9 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     @Override
     public void notify(Long actor, long recipient, NotificationType event, String title, RelatedType type, long id) {
         if (!Objects.equals(actor, recipient)) {
-            events.publishEvent(new NotificationRequested(recipient, event, title, title, type, id));
+            String subject = workflow.noticeSubject(type, id, actor);
+            events.publishEvent(new NotificationRequested(recipient, event, title,
+                    subject == null ? title : subject, type, id));
         }
     }
 }

@@ -19,6 +19,8 @@
       <arg name="deadline" column="deadline" javaType="java.time.LocalDateTime"/>
       <arg name="campus" column="campus" javaType="java.lang.String"/>
       <arg name="location" column="location" javaType="java.lang.String"/>
+      <arg name="deliveryLocation" column="delivery_location" javaType="java.lang.String"/>
+      <arg name="matchingMode" column="matching_mode" javaType="com.campusbridge.task.enums.MatchingMode"/>
       <arg name="rewardType" column="reward_type" javaType="com.campusbridge.task.enums.RewardType"/>
       <arg name="rewardAmount" column="reward_amount" javaType="java.lang.Integer"/>
       <arg name="rewardDescription" column="reward_description" javaType="java.lang.String"/>
@@ -49,7 +51,8 @@
   <sql id="taskFilters">
     t.status = 'OPEN' AND t.deadline &gt; CURRENT_TIMESTAMP
     <if test="keyword != null">
-      AND (t.title LIKE CONCAT('%', #{keyword}, '%') OR t.description LIKE CONCAT('%', #{keyword}, '%'))
+      AND (t.title LIKE CONCAT('%', #{keyword}, '%') OR t.description LIKE CONCAT('%', #{keyword}, '%')
+          OR t.location LIKE CONCAT('%', #{keyword}, '%') OR t.delivery_location LIKE CONCAT('%', #{keyword}, '%'))
     </if>
     <if test="category != null">
       AND t.category = #{category}
@@ -80,7 +83,7 @@
           <otherwise>p.created_at AS sort_time,</otherwise>
         </choose>
         NULL AS reward_type, NULL AS reward_amount, NULL AS reward_description, NULL AS deadline,
-        NULL AS campus, NULL AS location, p.reply_count, p.like_count
+        NULL AS campus, NULL AS location, NULL AS delivery_location, NULL AS matching_mode, p.reply_count, p.like_count
       FROM posts p WHERE <include refid="postFilters"/>
     </if>
     <if test="includePosts and includeTasks">UNION ALL</if>
@@ -95,7 +98,7 @@
           <otherwise>t.created_at AS sort_time,</otherwise>
         </choose>
         t.reward_type, t.reward_amount, t.reward_description,
-        t.deadline, t.campus, t.location, 0 AS reply_count, 0 AS like_count
+        t.deadline, t.campus, t.location, t.delivery_location, t.matching_mode, 0 AS reply_count, 0 AS like_count
       FROM tasks t WHERE <include refid="taskFilters"/>
     </if>
   </sql>
@@ -112,6 +115,7 @@
         <otherwise>NULL AS tags,</otherwise>
       </choose>
       status, content.created_at, sort_time, content.deadline, content.campus, content.location,
+      content.delivery_location, content.matching_mode,
       reward_type, reward_amount, reward_description, content.reply_count, content.like_count,
       (likes.target_id IS NOT NULL) AS viewer_liked,
       (marks.target_id IS NOT NULL) AS viewer_marked

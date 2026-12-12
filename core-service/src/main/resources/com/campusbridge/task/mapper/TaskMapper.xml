@@ -75,7 +75,8 @@
 
   <sql id="queryFilters">
       <if test="query.keyword != null and query.keyword != ''">
-        AND (t.title LIKE CONCAT('%', #{query.keyword}, '%') OR t.description LIKE CONCAT('%', #{query.keyword}, '%'))
+        AND (t.title LIKE CONCAT('%', #{query.keyword}, '%') OR t.description LIKE CONCAT('%', #{query.keyword}, '%')
+          OR t.location LIKE CONCAT('%', #{query.keyword}, '%') OR t.delivery_location LIKE CONCAT('%', #{query.keyword}, '%'))
       </if>
       <if test="query.category != null">
         AND t.category = #{query.category}

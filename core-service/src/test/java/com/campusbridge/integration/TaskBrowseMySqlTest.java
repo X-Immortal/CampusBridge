@@ -91,6 +91,8 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         String overview = "/users/me/tasks/overview";
         String pending = "/users/me/tasks/pending-count";
         mvc.perform(get(overview)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/users/me/frozen-tasks")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/users/me/credit-history")).andExpect(status().isUnauthorized());
         mvc.perform(get(pending)).andExpect(status().isUnauthorized());
         mvc.perform(get(overview).param("section", "unknown").header("Authorization", bearer(provider)))
                 .andExpect(status().isBadRequest());

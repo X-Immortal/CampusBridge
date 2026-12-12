@@ -21,7 +21,8 @@
   </sql>
   <select id="list" resultType="com.campusbridge.chat.dto.view.ConversationView$Row">
     <include refid="participantView"/>
-    ORDER BY COALESCE(c.last_message_at,c.created_at) DESC, c.id DESC
+    AND c.last_message_id IS NOT NULL
+    ORDER BY c.last_message_at DESC, c.id DESC
   </select>
   <select id="view" resultType="com.campusbridge.chat.dto.view.ConversationView$Row">
     <include refid="participantView"/> AND c.id=#{id}

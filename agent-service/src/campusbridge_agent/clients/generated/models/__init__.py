@@ -43,6 +43,12 @@ from .api_response_paged_result_content_item_view import (
 from .api_response_paged_result_conversation_view import (
     ApiResponsePagedResultConversationView,
 )
+from .api_response_paged_result_credit_history_view import (
+    ApiResponsePagedResultCreditHistoryView,
+)
+from .api_response_paged_result_frozen_task_view import (
+    ApiResponsePagedResultFrozenTaskView,
+)
 from .api_response_paged_result_my_fulfillment_view import (
     ApiResponsePagedResultMyFulfillmentView,
 )
@@ -142,6 +148,7 @@ from .confirm_completion_request import ConfirmCompletionRequest
 from .content_item_view import ContentItemView
 from .content_item_view_category import ContentItemViewCategory
 from .content_item_view_item_type import ContentItemViewItemType
+from .content_item_view_matching_mode import ContentItemViewMatchingMode
 from .content_item_view_reward_type import ContentItemViewRewardType
 from .content_item_view_status import ContentItemViewStatus
 from .conversation_view import ConversationView
@@ -160,6 +167,8 @@ from .create_task_request_category import CreateTaskRequestCategory
 from .create_task_request_matching_mode import CreateTaskRequestMatchingMode
 from .create_task_request_reward_type import CreateTaskRequestRewardType
 from .create_verification_request import CreateVerificationRequest
+from .credit_history_view import CreditHistoryView
+from .credit_history_view_source_type import CreditHistoryViewSourceType
 from .dashboard_distribution_item import DashboardDistributionItem
 from .dashboard_summary import DashboardSummary
 from .dashboard_todo import DashboardTodo
@@ -176,6 +185,7 @@ from .error_response_code import ErrorResponseCode
 from .evidence import Evidence
 from .evidence_with_images_body import EvidenceWithImagesBody
 from .file_view import FileView
+from .frozen_task_view import FrozenTaskView
 from .fulfillment_detail_view import FulfillmentDetailView
 from .fulfillment_history_view import FulfillmentHistoryView
 from .fulfillment_history_view_event_type import FulfillmentHistoryViewEventType
@@ -239,6 +249,8 @@ from .open_with_images_files_body import OpenWithImagesFilesBody
 from .paged_result_admin_user_view import PagedResultAdminUserView
 from .paged_result_content_item_view import PagedResultContentItemView
 from .paged_result_conversation_view import PagedResultConversationView
+from .paged_result_credit_history_view import PagedResultCreditHistoryView
+from .paged_result_frozen_task_view import PagedResultFrozenTaskView
 from .paged_result_my_fulfillment_view import PagedResultMyFulfillmentView
 from .paged_result_my_reply_post_view import PagedResultMyReplyPostView
 from .paged_result_my_report import PagedResultMyReport
@@ -415,6 +427,8 @@ __all__ = (
     "ApiResponsePagedResultAdminUserView",
     "ApiResponsePagedResultContentItemView",
     "ApiResponsePagedResultConversationView",
+    "ApiResponsePagedResultCreditHistoryView",
+    "ApiResponsePagedResultFrozenTaskView",
     "ApiResponsePagedResultMyFulfillmentView",
     "ApiResponsePagedResultMyReplyPostView",
     "ApiResponsePagedResultMyReport",
@@ -480,6 +494,7 @@ __all__ = (
     "ContentItemView",
     "ContentItemViewCategory",
     "ContentItemViewItemType",
+    "ContentItemViewMatchingMode",
     "ContentItemViewRewardType",
     "ContentItemViewStatus",
     "ConversationView",
@@ -498,6 +513,8 @@ __all__ = (
     "CreateTaskRequestMatchingMode",
     "CreateTaskRequestRewardType",
     "CreateVerificationRequest",
+    "CreditHistoryView",
+    "CreditHistoryViewSourceType",
     "DashboardDistributionItem",
     "DashboardSummary",
     "DashboardTodo",
@@ -514,6 +531,7 @@ __all__ = (
     "Evidence",
     "EvidenceWithImagesBody",
     "FileView",
+    "FrozenTaskView",
     "FulfillmentDetailView",
     "FulfillmentHistoryView",
     "FulfillmentHistoryViewEventType",
@@ -577,6 +595,8 @@ __all__ = (
     "PagedResultAdminUserView",
     "PagedResultContentItemView",
     "PagedResultConversationView",
+    "PagedResultCreditHistoryView",
+    "PagedResultFrozenTaskView",
     "PagedResultMyFulfillmentView",
     "PagedResultMyReplyPostView",
     "PagedResultMyReport",

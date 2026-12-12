@@ -5,6 +5,7 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.governance.service.ReviewTicketService;
 import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.discovery.service.PersonalLedgerService;
 import com.campusbridge.task.enums.TaskNextAction;
 import com.campusbridge.task.enums.TaskOverviewRole;
 import com.campusbridge.task.enums.TaskOverviewSection;
@@ -57,6 +58,7 @@ import static org.awaitility.Awaitility.await;
 class TaskConsistencyMySqlTest implements TestCaller {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TaskService tasks;
+    @Autowired private PersonalLedgerService ledger;
     @Autowired private TaskDraftService drafts;
     @Autowired private TaskApplicationService matching;
     @Autowired private CompletionService completion;
@@ -247,6 +249,12 @@ class TaskConsistencyMySqlTest implements TestCaller {
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
         assertThat(order(id)).isEqualTo("FROZEN");
+        var page = new PageQuery();
+        assertThat(ledger.frozenTasks(owner, page).items()).singleElement().satisfies(row -> {
+            assertThat(row.taskId()).isEqualTo(id);
+            assertThat(row.amount()).isEqualTo(12);
+        });
+        assertThat(ledger.frozenTasks(winner, page).total()).isZero();
         assertThat(eventCount(fid, "COMPLETION_CONFIRMED")).isZero();
         assertThat(eventCount(fid, "COMPLETION_REJECTED")).isOne();
         assertThat(count("SELECT COUNT(*) FROM completion_proofs WHERE id=? AND rejected_at IS NULL",
@@ -255,6 +263,11 @@ class TaskConsistencyMySqlTest implements TestCaller {
                 () -> completion.confirmCompletion(owner, id, fid, second.getId()));
         assertThat(state(id)).isEqualTo("COMPLETED");
         assertThat(order(id)).isEqualTo("SETTLED");
+        assertThat(ledger.frozenTasks(owner, page).total()).isZero();
+        assertThat(ledger.creditHistory(owner, page).items()).anySatisfy(row -> {
+            assertThat(row.fulfillmentId()).isEqualTo(fid);
+            assertThat(row.changeValue()).isEqualTo(2);
+        });
         assertThat(count("SELECT balance FROM point_accounts WHERE user_id=?", winner)).isEqualTo(112);
         assertThat(count("SELECT COUNT(*) FROM credit_records WHERE source_type='FULFILLMENT' AND source_id=?",
                 first.getFulfillmentId())).isEqualTo(2);

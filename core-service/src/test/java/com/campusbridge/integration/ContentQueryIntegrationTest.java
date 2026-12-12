@@ -28,6 +28,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -190,6 +191,21 @@ class ContentQueryIntegrationTest {
         assertThat(query(null, null, 1, 20).items())
                 .extracting(ContentItemView::createdAt)
                 .containsExactly(baseTime.plusDays(3), baseTime.plusDays(2), baseTime.plusDays(1));
+    }
+
+    @Test
+    void publicTaskSearchIncludesBothEndsOfTheRoute() {
+        long id = task("OPEN", baseTime, baseTime.plusDays(1));
+        jdbc.update("UPDATE tasks SET delivery_location='Library' WHERE id=?", id);
+        for (var keyword : List.of("Gate", "Library")) {
+            var filter = new ContentQuery();
+            filter.setKeyword(keyword);
+            assertThat(content.listContent(filter, null).items()).singleElement().satisfies(row -> {
+                assertThat(row.sourceId()).isEqualTo(id);
+                assertThat(row.deliveryLocation()).isEqualTo("Library");
+                assertThat(row.matchingMode().name()).isEqualTo("DIRECT_ACCEPT");
+            });
+        }
     }
 
     @Test
@@ -377,7 +393,8 @@ class ContentQueryIntegrationTest {
                 CREATE TABLE tasks (
                     id BIGINT AUTO_INCREMENT PRIMARY KEY, requester_id BIGINT, category VARCHAR(30),
                     matching_mode VARCHAR(20), title VARCHAR(100), description TEXT, status VARCHAR(30),
-                    campus VARCHAR(50), location VARCHAR(120), completion_standard VARCHAR(500),
+                    campus VARCHAR(50), location VARCHAR(120), delivery_location VARCHAR(120),
+                    completion_standard VARCHAR(500),
                     reward_type VARCHAR(30), reward_description VARCHAR(200), reward_amount INT,
                     deadline TIMESTAMP, created_at TIMESTAMP, updated_at TIMESTAMP)
                 """);

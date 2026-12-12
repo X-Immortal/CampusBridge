@@ -1994,6 +1994,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/credit-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询本人信用变动与关联记录 */
+        get: operations["creditHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/frozen-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询本人仍在冻结积分的任务 */
+        get: operations["frozenTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me/fulfillments": {
         parameters: {
             query?: never;
@@ -2559,6 +2593,20 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponsePagedResultCreditHistoryView: {
+            code?: string;
+            data?: components["schemas"]["PagedResultCreditHistoryView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponsePagedResultFrozenTaskView: {
+            code?: string;
+            data?: components["schemas"]["PagedResultFrozenTaskView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponsePagedResultMyFulfillmentView: {
             code?: string;
             data?: components["schemas"]["PagedResultMyFulfillmentView"];
@@ -3012,6 +3060,7 @@ export interface components {
              * @description 任务截止时间，仅任务条目返回
              */
             deadline?: string;
+            deliveryLocation?: string;
             /**
              * Format: int32
              * @description 帖子配图数量
@@ -3025,6 +3074,11 @@ export interface components {
             likeCount?: number;
             /** @description 任务地点，仅任务条目返回 */
             location?: string;
+            /**
+             * @description 接单模式
+             * @enum {string}
+             */
+            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
             /** Format: int32 */
             replyCount?: number;
             /**
@@ -3161,6 +3215,23 @@ export interface components {
             school: string;
             studentNumber: string;
         };
+        CreditHistoryView: {
+            /** Format: int32 */
+            changeValue?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int64 */
+            fulfillmentId?: number;
+            /** Format: int64 */
+            id?: number;
+            reason?: string;
+            /** Format: int32 */
+            scoreAfter?: number;
+            /** Format: int64 */
+            sourceId?: number;
+            /** @enum {string} */
+            sourceType?: "VERIFICATION" | "FULFILLMENT" | "REVIEW" | "DISPUTE" | "MODERATION_DECISION";
+        };
         DashboardDistributionItem: {
             code?: string;
             /** Format: int64 */
@@ -3256,6 +3327,15 @@ export interface components {
             id?: number;
             /** Format: int64 */
             size?: number;
+        };
+        FrozenTaskView: {
+            /** Format: int32 */
+            amount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int64 */
+            taskId?: number;
+            title?: string;
         };
         FulfillmentDetailView: {
             /** @description 无关联争议时为空 */
@@ -3516,6 +3596,26 @@ export interface components {
         /** @description 按页返回的查询结果 */
         PagedResultConversationView: {
             items?: components["schemas"]["ConversationView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        /** @description 按页返回的查询结果 */
+        PagedResultCreditHistoryView: {
+            items?: components["schemas"]["CreditHistoryView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        /** @description 按页返回的查询结果 */
+        PagedResultFrozenTaskView: {
+            items?: components["schemas"]["FrozenTaskView"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -4031,9 +4131,13 @@ export interface components {
             /** Format: double */
             providerPositiveRate?: number;
             /** Format: int64 */
+            providerReviewCount?: number;
+            /** Format: int64 */
             requesterCompletedCount?: number;
             /** Format: double */
             requesterPositiveRate?: number;
+            /** Format: int64 */
+            requesterReviewCount?: number;
         };
         ReviewTicketView: {
             /** Format: int64 */
@@ -10200,6 +10304,74 @@ export interface operations {
             };
             /** @description 请求内容过大 */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    creditHistory: {
+        parameters: {
+            query?: {
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePagedResultCreditHistoryView"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    frozenTasks: {
+        parameters: {
+            query?: {
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePagedResultFrozenTaskView"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

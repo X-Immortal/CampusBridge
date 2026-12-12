@@ -170,6 +170,10 @@ class ChatMySqlTest {
 
         blocks.unblockUser(a, b);
         assertThat(open(b, a)).isEqualTo(reserved);
+        assertThat(chat.getConversation(b, reserved).peerUserId()).isEqualTo(a);
+        assertThat(chat.listConversations(a, 1, 20).total()).isZero();
+        assertThat(chat.listConversations(b, 1, 20).total()).isZero();
+        send(b, reserved, "你好");
         assertThat(chat.listConversations(a, 1, 20).items()).hasSize(1);
         assertThat(chat.listConversations(b, 1, 20).items()).hasSize(1);
     }

@@ -112,7 +112,7 @@ public class ReviewServiceImpl implements ReviewService {
     public ReviewSummary publicSummary(long userId) {
         requireUser(userId);
         PublicReputation reputation = publicReputations(Set.of(userId)).get(userId);
-        return reputation == null ? new ReviewSummary(0, 0, 0, 0, 0) : reputation.reviewSummary();
+        return reputation == null ? new ReviewSummary(0, 0, 0, 0, 0, 0, 0) : reputation.reviewSummary();
     }
 
     private void requireUser(long userId) {

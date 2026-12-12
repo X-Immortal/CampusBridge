@@ -141,11 +141,13 @@ class FulfillmentReviewMySqlTest {
         assertThat(summary.averageRating()).isCloseTo(11.0 / 3, org.assertj.core.data.Offset.offset(0.0001));
         assertThat(summary.requesterPositiveRate()).isOne();
         assertThat(summary.providerPositiveRate()).isEqualTo(0.5);
+        assertThat(summary.requesterReviewCount()).isOne();
+        assertThat(summary.providerReviewCount()).isEqualTo(2);
         assertThat(summary.requesterCompletedCount()).isOne();
         assertThat(summary.providerCompletedCount()).isEqualTo(3);
         assertThat(reviews.publicSummary(requester)).isEqualTo(summary);
-        assertThat(profiles.get(provider).reviewSummary()).isEqualTo(new ReviewSummary(0, 2, 0, 1, 0));
-        assertThat(profiles.get(unrated).reviewSummary()).isEqualTo(new ReviewSummary(0, 1, 0, 0, 0));
+        assertThat(profiles.get(provider).reviewSummary()).isEqualTo(new ReviewSummary(0, 2, 0, 1, 0, 0, 0));
+        assertThat(profiles.get(unrated).reviewSummary()).isEqualTo(new ReviewSummary(0, 1, 0, 0, 0, 0, 0));
         assertThat(reviews.publicReputations(Set.of())).isEmpty();
     }
 

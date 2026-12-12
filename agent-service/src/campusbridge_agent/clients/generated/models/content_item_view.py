@@ -9,6 +9,7 @@ from attrs import field as _attrs_field
 
 from ..models.content_item_view_category import ContentItemViewCategory
 from ..models.content_item_view_item_type import ContentItemViewItemType
+from ..models.content_item_view_matching_mode import ContentItemViewMatchingMode
 from ..models.content_item_view_reward_type import ContentItemViewRewardType
 from ..models.content_item_view_status import ContentItemViewStatus
 from ..types import UNSET, Unset
@@ -29,11 +30,13 @@ class ContentItemView:
         category (ContentItemViewCategory | Unset): 任务品类，仅任务条目返回
         created_at (datetime.datetime | Unset):
         deadline (datetime.datetime | Unset): 任务截止时间，仅任务条目返回
+        delivery_location (str | Unset):
         image_count (int | Unset): 帖子配图数量
         images (list[str] | Unset): 帖子配图地址，按发布顺序；任务条目为空
         item_type (ContentItemViewItemType | Unset):
         like_count (int | Unset):
         location (str | Unset): 任务地点，仅任务条目返回
+        matching_mode (ContentItemViewMatchingMode | Unset): 接单模式
         reply_count (int | Unset):
         reward_amount (int | Unset): 线上支付报酬金额（元）
         reward_description (str | Unset):
@@ -55,11 +58,13 @@ class ContentItemView:
     category: ContentItemViewCategory | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
     deadline: datetime.datetime | Unset = UNSET
+    delivery_location: str | Unset = UNSET
     image_count: int | Unset = UNSET
     images: list[str] | Unset = UNSET
     item_type: ContentItemViewItemType | Unset = UNSET
     like_count: int | Unset = UNSET
     location: str | Unset = UNSET
+    matching_mode: ContentItemViewMatchingMode | Unset = UNSET
     reply_count: int | Unset = UNSET
     reward_amount: int | Unset = UNSET
     reward_description: str | Unset = UNSET
@@ -96,6 +101,8 @@ class ContentItemView:
         if not isinstance(self.deadline, Unset):
             deadline = self.deadline.isoformat()
 
+        delivery_location = self.delivery_location
+
         image_count = self.image_count
 
         images: list[str] | Unset = UNSET
@@ -109,6 +116,10 @@ class ContentItemView:
         like_count = self.like_count
 
         location = self.location
+
+        matching_mode: str | Unset = UNSET
+        if not isinstance(self.matching_mode, Unset):
+            matching_mode = self.matching_mode.value
 
         reply_count = self.reply_count
 
@@ -159,6 +170,8 @@ class ContentItemView:
             field_dict["createdAt"] = created_at
         if deadline is not UNSET:
             field_dict["deadline"] = deadline
+        if delivery_location is not UNSET:
+            field_dict["deliveryLocation"] = delivery_location
         if image_count is not UNSET:
             field_dict["imageCount"] = image_count
         if images is not UNSET:
@@ -169,6 +182,8 @@ class ContentItemView:
             field_dict["likeCount"] = like_count
         if location is not UNSET:
             field_dict["location"] = location
+        if matching_mode is not UNSET:
+            field_dict["matchingMode"] = matching_mode
         if reply_count is not UNSET:
             field_dict["replyCount"] = reply_count
         if reward_amount is not UNSET:
@@ -228,6 +243,8 @@ class ContentItemView:
         else:
             deadline = datetime.datetime.fromisoformat(_deadline)
 
+        delivery_location = d.pop("deliveryLocation", UNSET)
+
         image_count = d.pop("imageCount", UNSET)
 
         images = cast(list[str], d.pop("images", UNSET))
@@ -242,6 +259,13 @@ class ContentItemView:
         like_count = d.pop("likeCount", UNSET)
 
         location = d.pop("location", UNSET)
+
+        _matching_mode = d.pop("matchingMode", UNSET)
+        matching_mode: ContentItemViewMatchingMode | Unset
+        if isinstance(_matching_mode, Unset):
+            matching_mode = UNSET
+        else:
+            matching_mode = ContentItemViewMatchingMode(_matching_mode)
 
         reply_count = d.pop("replyCount", UNSET)
 
@@ -289,11 +313,13 @@ class ContentItemView:
             category=category,
             created_at=created_at,
             deadline=deadline,
+            delivery_location=delivery_location,
             image_count=image_count,
             images=images,
             item_type=item_type,
             like_count=like_count,
             location=location,
+            matching_mode=matching_mode,
             reply_count=reply_count,
             reward_amount=reward_amount,
             reward_description=reward_description,

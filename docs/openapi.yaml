@@ -5402,6 +5402,92 @@ paths:
       summary: 上传本人头像
       tags:
       - 用户资料
+  /users/me/credit-history:
+    get:
+      operationId: creditHistory
+      parameters:
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultCreditHistoryView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 查询本人信用变动与关联记录
+      tags:
+      - 用户资料
+  /users/me/frozen-tasks:
+    get:
+      operationId: frozenTasks
+      parameters:
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultFrozenTaskView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 查询本人仍在冻结积分的任务
+      tags:
+      - 用户资料
   /users/me/fulfillments:
     get:
       operationId: listMyFulfillments
@@ -6807,6 +6893,30 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultCreditHistoryView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultCreditHistoryView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultFrozenTaskView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultFrozenTaskView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponsePagedResultMyFulfillmentView:
       type: object
       description: 接口成功响应
@@ -7589,6 +7699,8 @@ components:
           type: string
           format: date-time
           description: 任务截止时间，仅任务条目返回
+        deliveryLocation:
+          type: string
         imageCount:
           type: integer
           format: int32
@@ -7609,6 +7721,12 @@ components:
         location:
           type: string
           description: 任务地点，仅任务条目返回
+        matchingMode:
+          type: string
+          description: 接单模式
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
         replyCount:
           type: integer
           format: int32
@@ -7912,6 +8030,37 @@ components:
       - realName
       - school
       - studentNumber
+    CreditHistoryView:
+      type: object
+      properties:
+        changeValue:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        fulfillmentId:
+          type: integer
+          format: int64
+        id:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        scoreAfter:
+          type: integer
+          format: int32
+        sourceId:
+          type: integer
+          format: int64
+        sourceType:
+          type: string
+          enum:
+          - VERIFICATION
+          - FULFILLMENT
+          - REVIEW
+          - DISPUTE
+          - MODERATION_DECISION
     DashboardDistributionItem:
       type: object
       properties:
@@ -8156,6 +8305,20 @@ components:
         size:
           type: integer
           format: int64
+    FrozenTaskView:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        taskId:
+          type: integer
+          format: int64
+        title:
+          type: string
     FulfillmentDetailView:
       type: object
       properties:
@@ -8680,6 +8843,40 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ConversationView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultCreditHistoryView:
+      type: object
+      description: 按页返回的查询结果
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditHistoryView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultFrozenTaskView:
+      type: object
+      description: 按页返回的查询结果
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FrozenTaskView"
         page:
           type: integer
           format: int32
@@ -9587,12 +9784,18 @@ components:
         providerPositiveRate:
           type: number
           format: double
+        providerReviewCount:
+          type: integer
+          format: int64
         requesterCompletedCount:
           type: integer
           format: int64
         requesterPositiveRate:
           type: number
           format: double
+        requesterReviewCount:
+          type: integer
+          format: int64
     ReviewTicketView:
       type: object
       properties:
