@@ -158,7 +158,7 @@ export function useChatThread(id: number) {
   })
 
   return {
-    messages, historyLoading, hasOlder, historyError, syncError, peerReadId, typingLabel,
+    messages, historyLoading, hasOlder, historyError, syncError, peerReadId, peerOnline, typingLabel,
     merge, history, catchUp, inspectPresence, indicateTyping, finishTyping
   }
 }

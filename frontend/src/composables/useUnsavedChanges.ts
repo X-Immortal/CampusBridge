@@ -2,7 +2,11 @@ import { onBeforeUnmount, onMounted } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 
-export function useUnsavedChanges(dirty: () => boolean, busy: () => boolean = () => false) {
+export function useUnsavedChanges(
+  dirty: () => boolean,
+  busy: () => boolean = () => false,
+  options: { preserveOnQueryChange?: boolean } = {}
+) {
   let pending: Promise<boolean> | undefined
   function confirmDiscard() {
     if (busy()) return Promise.resolve(false)
@@ -19,6 +23,9 @@ export function useUnsavedChanges(dirty: () => boolean, busy: () => boolean = ()
   onMounted(() => window.addEventListener('beforeunload', beforeUnload))
   onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
   onBeforeRouteLeave(confirmDiscard)
-  onBeforeRouteUpdate((to, from) => to.path === from.path && JSON.stringify(to.query) === JSON.stringify(from.query) ? true : confirmDiscard())
+  onBeforeRouteUpdate((to, from) => {
+    if (to.path !== from.path) return confirmDiscard()
+    return options.preserveOnQueryChange || JSON.stringify(to.query) === JSON.stringify(from.query) || confirmDiscard()
+  })
   return { confirmDiscard }
 }

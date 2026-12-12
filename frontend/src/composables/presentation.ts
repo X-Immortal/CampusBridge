@@ -22,6 +22,18 @@ export function formatShortDateTime(value?: string | null) {
   return Number.isNaN(instant) ? '—' : shortDateTime.format(instant)
 }
 
+const dayFormat = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'long' })
+
+export function messageDay(value?: string) {
+  const time = campusTimestamp(value)
+  if (Number.isNaN(time)) return '更早'
+  const day = dayFormat.format(time)
+  const today = dayFormat.format(Date.now())
+  if (day === today) return '今天'
+  if (day === dayFormat.format(Date.now() - 86_400_000)) return '昨天'
+  return day.startsWith(today.split('年')[0] + '年') ? day.split('年')[1] : day
+}
+
 export function formatRelativeTime(value?: string | null) {
   const instant = campusTimestamp(value)
   if (Number.isNaN(instant)) return '—'

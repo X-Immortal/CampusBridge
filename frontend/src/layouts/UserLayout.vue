@@ -80,6 +80,7 @@ const primaryLinks = computed(() => [
   ] : [])
 ])
 
+const messageRoutes = ['messages', 'message-thread', 'message-notifications']
 const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', 'fulfillment-detail', 'dispute-detail']
 
 function isPrimaryActive(name: string) {
@@ -92,7 +93,7 @@ function isPrimaryActive(name: string) {
     if (['user-profile', 'reports', 'points', 'account'].includes(from)) return false
   }
   if (name === 'home') return ['home', 'post-detail', 'task-detail'].includes(current)
-  if (name === 'messages') return ['messages', 'message-thread', 'message-notifications'].includes(current)
+  if (name === 'messages') return messageRoutes.includes(current)
   return mineRoutes.includes(current)
 }
 
@@ -105,7 +106,10 @@ function handlePublish(command: string) {
 </script>
 
 <template>
-  <div class="user-shell">
+  <div class="user-shell" :class="{
+    'user-shell--messages': messageRoutes.includes(String(route.name)),
+    'user-shell--thread': route.name === 'message-thread'
+  }">
     <header ref="headerElement" class="site-header">
       <div class="site-header__inner">
         <div class="site-header__left">
@@ -180,6 +184,28 @@ function handlePublish(command: string) {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+.user-shell--messages {
+  height: 100dvh;
+  min-height: 0;
+  background: #e6e9f1;
+}
+.user-shell--messages .site-header { flex: none; }
+.user-shell--messages .app-main {
+  width: min(1180px, 100% - 56px);
+  margin: 16px auto;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+}
+@media (max-width: 900px) {
+  .user-shell--messages .app-main { width: 100%; margin: 0; border-radius: 0; }
+}
+@media (max-width: 780px) {
+  .user-shell--thread .site-header { display: none; }
 }
 
 .site-header {

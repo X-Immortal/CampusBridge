@@ -6,7 +6,8 @@ import { ArrowLeft, CheckCheck, Flag, MoreHorizontal, ShieldBan, UserRound } fro
 import { blockUser, checkBlock, markConversationRead, unblockUser } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
-import UserAvatar from '@/components/shared/UserAvatar.vue'
+import { messageDay } from '@/composables/presentation'
+import { useChatTitles } from '@/composables/useChatTitles'
 import ReportButton from '@/components/report/ReportButton.vue'
 import ChatMessage from './ChatMessage.vue'
 import MessageComposer from './MessageComposer.vue'
@@ -26,11 +27,12 @@ const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof mark
 const { busy, run } = useAction()
 const id = props.conversationId
 const {
-  messages, historyLoading, hasOlder, historyError, syncError, peerReadId, typingLabel,
+  messages, historyLoading, hasOlder, historyError, syncError, peerReadId, peerOnline, typingLabel,
   merge, history, catchUp, inspectPresence, indicateTyping
 } = useChatThread(id)
 const blocked = ref(false)
 const threadPanel = ref<HTMLElement>()
+const chatLog = ref<HTMLElement>()
 const reportRef = ref<InstanceType<typeof ReportButton>>()
 
 const context = computed<Schema<'MessageContext'> | undefined>(() => {
@@ -39,6 +41,28 @@ const context = computed<Schema<'MessageContext'> | undefined>(() => {
   if ((contextType === 'POST' || contextType === 'TASK') && Number.isSafeInteger(parsed) && parsed > 0) return { type: contextType, id: parsed }
   return undefined
 })
+
+const titleFor = useChatTitles(messages, context)
+const rows = computed(() => {
+  let previousDay = ''
+  return messages.value.map(message => {
+    const own = message.senderId === session.identity?.id
+    const day = messageDay(message.createdAt)
+    const divider = previousDay === day ? undefined : day
+    previousDay = day
+    const name = own ? inbox.profile?.nickname : data.value?.peerNickname
+    const avatar = own ? inbox.profile?.avatarUrl : data.value?.peerAvatarUrl
+    return { message, own, name, avatar, divider }
+  })
+})
+const messageReport = ref<InstanceType<typeof ReportButton>>()
+const reportedId = ref<number>()
+
+async function reportMessage(messageId: number) {
+  reportedId.value = messageId
+  await nextTick()
+  messageReport.value?.open()
+}
 
 async function clearContext() {
   const query = { ...route.query }
@@ -106,6 +130,7 @@ function handleCommand(command: string) {
 }
 
 function sent(message: Schema<'MessageView'>) {
+  stickToBottom = true
   merge([message])
   void catchUp()
   emit('changed')
@@ -119,57 +144,50 @@ async function older() {
   if (panel) panel.scrollTop += panel.scrollHeight - height
 }
 
-watch(() => messages.value.at(-1)?.id, async () => {
+let stickToBottom = true
+function trackScroll() {
   const panel = threadPanel.value
-  const nearBottom = !panel || panel.scrollHeight - panel.scrollTop - panel.clientHeight < 96
-  await nextTick()
-  if (threadPanel.value && nearBottom) threadPanel.value.scrollTop = threadPanel.value.scrollHeight
-})
+  if (panel) stickToBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 64
+}
+
+watch(threadPanel, (panel, _, cleanup) => {
+  if (!panel) return
+  const observer = new ResizeObserver(() => {
+    if (stickToBottom) panel.scrollTop = panel.scrollHeight
+  })
+  observer.observe(panel)
+  if (chatLog.value) observer.observe(chatLog.value)
+  cleanup(() => observer.disconnect())
+}, { flush: 'post' })
 
 void reload()
 </script>
 
 <template>
+  <router-link v-if="!data && !loading" class="mobile-back" :to="{ name: 'messages', query: { tab: 'private' } }">
+    <ArrowLeft :size="18" />返回会话列表
+  </router-link>
   <LoadState :loading="loading" :error="error" :empty="!data" @retry="reload">
     <div v-if="data" class="thread-pane">
       <header class="thread-header">
-        <div class="thread-header__peer">
-          <router-link class="mobile-back" :to="{ name: 'messages', query: { tab: 'private' } }" aria-label="返回会话列表">
-            <ArrowLeft :size="17" aria-hidden="true" />
-          </router-link>
-          <UserAvatar :src="data.peerAvatarUrl" :name="data.peerNickname" size="sm" />
-          <div class="thread-header__meta">
-            <div class="thread-header__name-row">
-              <router-link
-                v-if="data.peerUserId && router.hasRoute('user-profile')"
-                class="link-title"
-                :to="{ name: 'user-profile', params: { userId: data.peerUserId } }"
-              >
-                {{ data.peerNickname || '同学' }}
-              </router-link>
-              <strong v-else>{{ data.peerNickname || '同学' }}</strong>
-              <span v-if="blocked" class="cb-badge cb-badge--danger">已拉黑</span>
-            </div>
-            <span v-if="!blocked && typingLabel" class="thread-header__status">{{ typingLabel }}</span>
-          </div>
-        </div>
-
+        <router-link class="mobile-back" :to="{ name: 'messages', query: { tab: 'private' } }" aria-label="返回会话列表">
+          <ArrowLeft :size="20" />
+        </router-link>
+        <router-link v-if="data.peerUserId" class="peer-name" :to="{ name: 'user-profile', params: { userId: data.peerUserId } }">
+          {{ data.peerNickname || '同学' }}
+        </router-link>
+        <span v-if="blocked" class="cb-badge cb-badge--danger">已拉黑</span>
+        <span v-else-if="typingLabel" :class="{ online: peerOnline }" class="peer-status">{{ typingLabel }}</span>
         <div class="thread-header__tools">
-          <router-link
-            v-if="data.peerUserId && router.hasRoute('user-profile')"
-            class="quiet-control thread-tool-btn"
-            :to="{ name: 'user-profile', params: { userId: data.peerUserId } }"
-          >
-            <UserRound :size="14" aria-hidden="true" />
-            <span>主页</span>
-          </router-link>
-
           <el-dropdown trigger="click" placement="bottom-end" @command="handleCommand">
-            <button type="button" class="quiet-control thread-more-btn" :disabled="busy" aria-label="更多会话操作" title="更多操作">
-              <MoreHorizontal :size="16" aria-hidden="true" />
+            <button type="button" class="thread-more-btn" :disabled="busy" aria-label="更多会话操作" title="更多操作">
+              <MoreHorizontal :size="22" aria-hidden="true" />
             </button>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item v-if="data.peerUserId" command="profile">
+                  <UserRound :size="14" class="menu-item-icon" />查看主页
+                </el-dropdown-item>
                 <el-dropdown-item command="read">
                   <CheckCheck :size="14" class="menu-item-icon" aria-hidden="true" />
                   标为已读
@@ -194,148 +212,84 @@ void reload()
         <el-button link @click="catchUp">重试同步</el-button>
       </el-alert>
 
-      <div ref="threadPanel" class="chat-history">
-        <div v-if="hasOlder || historyError" class="thread-older">
-          <el-button link type="primary" size="small" :loading="historyLoading" @click="older">
-            {{ historyError ? '重试加载历史' : '加载更早的消息' }}
-          </el-button>
-          <span v-if="historyError" class="muted">{{ historyError }}</span>
+      <div ref="threadPanel" class="chat-history" @scroll="trackScroll">
+        <div ref="chatLog" class="chat-log">
+          <div v-if="hasOlder || historyError" class="thread-older">
+            <el-button link type="primary" size="small" :loading="historyLoading" @click="older">
+              {{ historyError ? '重试加载历史' : '加载更早的消息' }}
+            </el-button>
+            <span v-if="historyError" class="muted">{{ historyError }}</span>
+          </div>
+          <el-skeleton v-if="historyLoading && !messages.length" :rows="2" animated />
+          <EmptyState v-else-if="!messages.length && !historyError" text="暂无消息，发一句打个招呼吧" />
+          <template v-for="{ message, own, name, avatar, divider } in rows" :key="message.id">
+            <div v-if="divider" class="chat-day">{{ divider }}</div>
+            <ChatMessage
+              :message="message" :context-title="titleFor(message.contextType, message.contextId)"
+              :own="own" :name="name" :avatar="avatar"
+              :read="!!message.id && message.id <= peerReadId" @report="reportMessage"
+            />
+          </template>
         </div>
-        <el-skeleton v-if="historyLoading && !messages.length" :rows="2" animated />
-        <EmptyState v-else-if="!messages.length && !historyError" text="暂无消息，发一句打个招呼吧" />
-        <ChatMessage
-          v-for="message in messages"
-          :key="message.id"
-          :message="message"
-          :peer="data.peerNickname"
-          :own="message.senderId === session.identity?.id"
-          :read="!!message.id && message.id <= peerReadId"
-        />
       </div>
-
+      <ReportButton ref="messageReport" target-type="MESSAGE" :target-id="reportedId" hide-trigger />
       <footer class="thread-composer">
-        <MessageComposer :conversation-id="id" :context="context" :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-context="clearContext" />
+        <MessageComposer
+          :conversation-id="id" :context="context" :context-title="titleFor(context?.type, context?.id)"
+          :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-context="clearContext"
+        />
       </footer>
     </div>
   </LoadState>
 </template>
 
 <style scoped>
-.thread-pane {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 460px;
-}
-
+.thread-pane { height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .thread-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 18px;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border-soft);
-}
-
-.thread-header__peer {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.mobile-back {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
-  color: var(--color-text-secondary);
-}
-
-.mobile-back:hover {
-  background: var(--color-surface-subtle);
-}
-
-.thread-header__meta {
-  display: grid;
-  gap: 2px;
-  line-height: 1.25;
-}
-
-.thread-header__name-row {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 7px;
+  height: 56px;
+  gap: 12px;
+  padding: 0 22px 0 25px;
+  background: #f9f9fc;
+  border-bottom: 1px solid var(--chat-divider);
 }
-
-.thread-header__status {
-  font-size: var(--font-size-xs);
-  color: var(--color-brand);
-}
-
-.thread-header__tools {
-  display: inline-flex;
+.mobile-back, .thread-more-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; }
+.mobile-back { display: none; gap: 6px; }
+.peer-name { font-size: var(--font-size-lg); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peer-name:hover { color: var(--color-brand); }
+.peer-status {
+  display: flex;
   align-items: center;
-  gap: 6px;
-}
-
-.thread-tool-btn {
-  min-height: 30px;
-  padding: 0 10px;
+  gap: 5px;
+  flex: none;
   font-size: var(--font-size-xs);
-}
-
-.thread-more-btn {
-  min-height: 30px;
-  width: 32px;
-  padding: 0;
-}
-
-.menu-item-icon {
-  margin-right: 7px;
   color: var(--color-text-muted);
 }
-
-.is-danger {
-  color: var(--color-danger-text);
-}
-
-.thread-alert {
-  border-radius: 0;
-  border-inline: none;
-}
-
-.chat-history {
-  flex: 1;
-  min-height: 0;
+.peer-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #a8acba; }
+.peer-status.online::before { background: var(--color-success); }
+.thread-header__tools { display: flex; margin-left: auto; flex: none; }
+.thread-more-btn { background: none; border: none; color: var(--color-text-secondary); width: 34px; border-radius: 8px; }
+.thread-more-btn:hover { background: var(--color-surface-muted); }
+.menu-item-icon { margin-right: 7px; color: var(--color-text-muted); }
+.is-danger { color: var(--color-danger-text); }
+.thread-alert { border-radius: 0; border-inline: none; flex: none; }
+.chat-history { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; scrollbar-width: thin; }
+.chat-log { display: flex; flex-direction: column; gap: 14px; padding: 17px 26px 18px; }
+.chat-day, .thread-older {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-  padding: 18px;
-  background: var(--color-surface-subtle);
-}
-
-.thread-older {
-  display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 14px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
 }
-
-.thread-composer {
-  padding: 12px 18px 14px;
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border-soft);
-}
-
+.chat-day::before, .chat-day::after { content: ''; width: 34px; height: 1px; background: #dadee7; }
+.thread-composer { background: var(--color-surface); border-top: 1px solid var(--chat-divider); }
 @media (max-width: 780px) {
-  .mobile-back {
-    display: inline-flex;
-  }
+  .mobile-back { display: inline-flex; }
+  .thread-header { padding: 0 14px; height: 54px; gap: 8px; }
+  .chat-log { padding: 16px 12px; gap: 20px; }
 }
 </style>

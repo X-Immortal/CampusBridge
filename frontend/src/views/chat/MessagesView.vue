@@ -3,14 +3,14 @@ import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import {
-  ArrowRight, BadgeCheck, Bell, CheckCheck, ClipboardList, MapPin,
+  ArrowRight, BadgeCheck, CheckCheck, ClipboardList, MapPin, MoreHorizontal,
   MessageSquare, MessageSquarePlus, Search, ShieldAlert, ShieldBan, UserRound
 } from '@lucide/vue'
 import { searchUsers } from '@/api/account'
 import { createConversation, listConversations, markAllConversationsRead } from '@/api/chat'
 import { deleteNotification, listNotifications, markAllNotificationsRead, markNotificationRead } from '@/api/notification'
 import type { Schema } from '@/api/types'
-import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
+import { formatDateTime, formatRelativeTime, messageDay } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useInboxStore } from '@/stores/inbox'
@@ -18,19 +18,15 @@ import { useNotificationStore } from '@/stores/notification'
 import { useSessionStore } from '@/stores/session'
 import BlockListDrawer from '@/components/chat/BlockListDrawer.vue'
 import ChatThread from '@/components/chat/ChatThread.vue'
-import EmptyState from '@/components/shared/EmptyState.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
-import UserAvatar from '@/components/shared/UserAvatar.vue'
+import ChatAvatar from '@/components/chat/ChatAvatar.vue'
 
 type Notification = Schema<'NotificationView'>
 type NotificationType = NonNullable<Notification['type']>
 type Channel = 'messages' | 'notifications'
 type Category = 'task' | 'social' | 'system'
-const channels: { key: Channel; label: string; icon: typeof MessageSquare }[] = [
-  { key: 'messages', label: '私信', icon: MessageSquare },
-  { key: 'notifications', label: '通知', icon: Bell }
-]
+const channels = { messages: '私信', notifications: '通知' } as const
 const categories = { all: '全部', task: '任务', social: '互动', system: '系统' }
 const channelTypes: Record<Category, NotificationType[]> = {
   task: [
@@ -163,6 +159,7 @@ onScopeDispose(() => {
 })
 
 function selectChannel(next: Channel) {
+  if (next === channel.value) return
   void router.replace(next === 'messages' ? { name: 'messages', query: { tab: 'private' } } : { name: 'message-notifications' })
 }
 
@@ -240,29 +237,16 @@ function destination(notice: Notification): RouteLocationRaw | undefined {
   return router.hasRoute(target.name) ? target : undefined
 }
 
-/** 通知按日期分段，只用在归档段；待处理段不带日期，因为它本来就是「还没过去的事」。 */
 const noticeDays = computed(() => {
-  const groups: { key: string; label: string; items: Notification[] }[] = []
+  const groups: { label: string; items: Notification[] }[] = []
   for (const notice of channelNotices.value) {
-    const created = notice.createdAt ? new Date(notice.createdAt) : undefined
-    const key = created && !Number.isNaN(created.getTime()) ? created.toDateString() : 'unknown'
+    const label = messageDay(notice.createdAt)
     const last = groups.at(-1)
-    if (last?.key === key) last.items.push(notice)
-    else groups.push({ key, label: dayLabel(created), items: [notice] })
+    if (last?.label === label) last.items.push(notice)
+    else groups.push({ label, items: [notice] })
   }
   return groups
 })
-
-function dayLabel(date?: Date) {
-  if (!date || Number.isNaN(date.getTime())) return '更早'
-  const today = new Date()
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
-  const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const diff = Math.round((startOfToday - startOfDay) / 86_400_000)
-  if (diff <= 0) return '今天'
-  if (diff === 1) return '昨天'
-  return `${date.getMonth() + 1} 月 ${date.getDate()} 日`
-}
 
 function noticeIcon(notice: Notification) {
   if (notice.type === 'USER_FOLLOWED') return UserRound
@@ -271,75 +255,55 @@ function noticeIcon(notice: Notification) {
   return ShieldAlert
 }
 
-const channelLabel = computed(() => channels.find(item => item.key === channel.value)?.label ?? '消息')
+const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: inbox.notifications }))
 </script>
 
 <template>
-  <section class="page-detail messages-page">
+  <section class="messages-page">
     <div v-if="socket.state === 'disconnected'" class="status-banner status-banner--warning messages-banner">
       <span>消息实时连接已断开</span>
       <el-button link type="primary" size="small" @click="socket.connect()">重新连接</el-button>
     </div>
 
-    <div class="messages-layout">
-      <nav class="channel-nav" aria-label="消息分类">
-        <button
-          v-for="item in channels"
-          :key="item.key"
-          type="button"
-          class="channel-nav__item"
-          :class="{ 'is-active': channel === item.key }"
-          @click="selectChannel(item.key)"
-        >
-          <component :is="item.icon" :size="15" aria-hidden="true" />
-          <span>{{ item.label }}</span>
-          <span v-if="item.key === 'messages' && inbox.messages" class="channel-nav__count tabular">
-            {{ inbox.messages > 99 ? '99+' : inbox.messages }}
-          </span>
-          <span v-else-if="item.key === 'notifications' && inbox.notifications" class="channel-nav__count tabular">
-            {{ inbox.notifications > 99 ? '99+' : inbox.notifications }}
-          </span>
-        </button>
-
-        <div class="channel-nav__tools">
-          <button type="button" class="quiet-control channel-nav__tool" @click="blockDrawer = true">
-            <ShieldBan :size="14" aria-hidden="true" />
-            拉黑名单
+    <div class="messages-layout" :class="{ 'has-thread': conversationId, 'has-notices': channel === 'notifications' }">
+      <aside class="thread-sidebar">
+        <nav class="channel-nav" aria-label="消息分类">
+          <button
+            v-for="(label, key) in channels" :key="key" type="button" class="channel-nav__item"
+            :aria-pressed="channel === key" @click="selectChannel(key)"
+          >
+            {{ label }}
+            <span v-if="unreadCounts[key]" class="channel-nav__count tabular">
+              {{ unreadCounts[key] > 99 ? '99+' : unreadCounts[key] }}
+            </span>
           </button>
-        </div>
-      </nav>
+          <el-dropdown v-if="channel === 'messages'" trigger="click" placement="bottom-end">
+            <button type="button" class="list-menu" aria-label="更多私信操作"><MoreHorizontal :size="20" /></button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item :disabled="!inbox.messages || busy" @click="readConversations">
+                  <CheckCheck :size="15" />全部私信标为已读
+                </el-dropdown-item>
+                <el-dropdown-item @click="blockDrawer = true"><ShieldBan :size="15" />黑名单</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </nav>
 
-      <!-- 私信：左会话列表，右对话窗口 -->
-      <div v-if="channel === 'messages'" class="thread-layout" :class="{ 'thread-layout--open': conversationId > 0 }">
-        <aside class="thread-sidebar" aria-label="会话列表">
+        <template v-if="channel === 'messages'">
           <div class="thread-sidebar__top">
-            <div class="thread-sidebar__title">
-              <h1 class="thread-sidebar__heading">私信</h1>
-              <button
-                type="button"
-                class="quiet-control icon-btn"
-                :disabled="!inbox.messages || busy"
-                title="全部私信标为已读"
-                aria-label="全部私信标为已读"
-                @click="readConversations"
-              >
-                <CheckCheck :size="14" aria-hidden="true" />
-              </button>
-            </div>
-
             <el-input
               v-model="searchKeyword"
-              size="small"
-              placeholder="搜索同学昵称发起私聊…"
+              placeholder="搜索同学昵称"
               clearable
               aria-label="按昵称搜索同学"
               @keydown.enter.prevent="runUserSearch"
             >
-              <template #prefix><Search :size="14" aria-hidden="true" /></template>
+              <template #prefix><Search :size="16" aria-hidden="true" /></template>
             </el-input>
           </div>
 
-          <div class="thread-sidebar__scroll">
+          <div class="thread-sidebar__scroll" aria-label="会话列表">
             <template v-if="isSearching">
               <LoadState
                 :loading="userSearch.loading.value"
@@ -357,7 +321,7 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
                     :disabled="busy"
                     @click="startChat(user)"
                   >
-                    <UserAvatar :src="user.avatarUrl" :name="user.nickname" size="sm" />
+                    <ChatAvatar :src="user.avatarUrl" :name="user.nickname" :user-id="user.userId" />
                     <div class="conversation-info">
                       <div class="conversation-row-top">
                         <span class="conversation-peer">
@@ -392,7 +356,7 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
                     :class="{ 'conversation-link--selected': entry.id === conversationId }"
                     :to="{ name: 'message-thread', params: { conversationId: entry.id } }"
                   >
-                    <UserAvatar :src="entry.peerAvatarUrl" :name="entry.peerNickname" size="sm" />
+                    <ChatAvatar :src="entry.peerAvatarUrl" :name="entry.peerNickname" :user-id="entry.peerUserId" />
                     <div class="conversation-info">
                       <div class="conversation-row-top">
                         <strong class="conversation-peer">{{ entry.peerNickname || '同学' }}</strong>
@@ -405,32 +369,43 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
                     </div>
                   </router-link>
                 </div>
-                <PagePagination v-model="page" :total="conversations.data.value?.total" :size="conversations.data.value?.size" />
+                <el-pagination
+                  v-if="(conversations.data.value?.total ?? 0) > (conversations.data.value?.size ?? 20)"
+                  v-model:current-page="page" size="small" layout="prev, pager, next" :pager-count="5"
+                  :total="conversations.data.value?.total" :page-size="conversations.data.value?.size"
+                />
               </LoadState>
             </template>
           </div>
-        </aside>
+        </template>
+        <div v-else class="notice-categories" role="group" aria-label="通知分类">
+          <button
+            v-for="(label, key) in categories" :key="key" type="button"
+            class="category" :class="{ 'is-active': key === category }"
+            :aria-pressed="key === category" @click="filterNotices(key)"
+          >{{ label }}</button>
+        </div>
+      </aside>
 
-        <div class="thread-stage">
-          <ChatThread
-            v-if="conversationId > 0"
-            :key="`${session.sessionVersion}:${conversationId}`"
-            :conversation-id="conversationId"
-            :block-revision="blockRevision"
-            @changed="synchronize"
-          />
-          <div v-else class="stage-idle">
-            <EmptyState text="选择左侧的会话开始查看" />
-          </div>
+      <div v-if="channel === 'messages'" class="thread-stage">
+        <ChatThread
+          v-if="conversationId > 0"
+          :key="`${session.sessionVersion}:${conversationId}`"
+          :conversation-id="conversationId"
+          :block-revision="blockRevision"
+          @changed="synchronize"
+        />
+        <div v-else class="stage-idle">
+          <MessageSquare :size="38" :stroke-width="1.4" aria-hidden="true" />
+          <span>选择会话开始聊天</span>
         </div>
       </div>
 
-      <!-- 任务、互动、系统：单列通知流 -->
       <div v-else class="notice-flow">
         <header class="notice-flow__head">
           <div class="notice-flow__title">
-            <h1>{{ channelLabel }}</h1>
-            <span v-if="inbox.notifications" class="muted tabular">{{ inbox.notifications }} 条未读</span>
+            <h1>{{ category === 'all' ? '全部通知' : categories[category] + '通知' }}</h1>
+            <span v-if="inbox.notifications && !filtered" class="muted tabular">{{ inbox.notifications }} 条未读</span>
           </div>
           <button
             type="button"
@@ -445,16 +420,9 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
         </header>
 
         <form class="notice-filters" @submit.prevent="filterNotices()">
-          <div role="group" aria-label="通知分类">
-            <button
-              v-for="(label, key) in categories" :key="key" type="button"
-              class="filter-chip" :class="{ 'is-active': key === category }"
-              :aria-pressed="key === category" @click="filterNotices(key)"
-            >{{ label }}</button>
-          </div>
           <el-checkbox :model-value="unread" @change="filterNotices(category, !unread)">只看未读</el-checkbox>
           <el-input v-model="search" maxlength="100" placeholder="搜索通知" aria-label="搜索通知" clearable @clear="filterNotices(category, unread, '')">
-            <template #suffix><button type="submit" class="quiet-control" aria-label="搜索通知"><Search :size="15" /></button></template>
+            <template #suffix><button type="submit" class="notice-search" aria-label="搜索通知"><Search :size="15" /></button></template>
           </el-input>
         </form>
 
@@ -466,7 +434,7 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
             :empty-text="filtered ? '没有符合条件的通知' : '还没有通知'"
             @retry="reloadChannel"
           >
-            <section v-for="day in noticeDays" :key="day.key" class="notice-group">
+            <section v-for="day in noticeDays" :key="day.label" class="notice-group">
               <p class="notice-group__label">{{ day.label }}</p>
               <article
                 v-for="notice in day.items"
@@ -512,174 +480,90 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
 </template>
 
 <style scoped>
-.messages-banner {
-  margin-bottom: 12px;
-}
-
-.messages-layout {
-  display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
-  column-gap: 28px;
-  max-width: 976px;
-  margin-inline: auto;
-  height: calc(100dvh - var(--header-offset, 60px) - 128px);
-  min-height: 520px;
-}
-
-.channel-nav {
+.messages-page, .thread-sidebar, .thread-stage {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-top: 2px;
+  min-height: 0;
 }
-
-.channel-nav__item {
+.messages-page { height: 100%; }
+.messages-banner { flex: none; }
+.messages-layout {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: clamp(250px, 26%, 300px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  --chat-background: #f0f1f6;
+  --chat-divider: #dfe2eb;
+}
+.thread-sidebar {
+  background: #fdfdff;
+  border-right: 1px solid var(--color-divider);
+}
+.channel-nav, .channel-nav__item, .list-menu, .channel-nav__count {
   display: flex;
   align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
+}
+.channel-nav { flex: none; height: 60px; gap: 29px; padding: 0 16px 0 22px; }
+.channel-nav :deep(.el-dropdown) { margin-left: auto; }
+.channel-nav__item, .category, .list-menu {
   background: transparent;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-  text-align: left;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
+  color: var(--color-text-muted);
+  border: 0;
+  padding: 0;
 }
-
-.channel-nav__item:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+.channel-nav__item { position: relative; gap: 6px; height: 100%; font-size: 1rem; font-weight: 500; }
+.channel-nav__item[aria-pressed="true"] { color: var(--color-brand); font-weight: 700; }
+.channel-nav__item[aria-pressed="true"]::after {
+  content: '';
+  position: absolute;
+  inset: auto 1px 5px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
 }
-
-.channel-nav__item.is-active {
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  font-weight: 600;
-}
-
 .channel-nav__count {
-  margin-left: auto;
-  min-width: 18px;
-  height: 17px;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  font-size: 0.68rem;
-  font-weight: 700;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  font-size: .7rem;
+  font-weight: 600;
   color: var(--color-text-on-primary);
   background: var(--color-brand);
   border-radius: var(--radius-badge);
 }
-
-.channel-nav__tools {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-divider);
-}
-
-.channel-nav__tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  font-size: var(--font-size-xs);
-}
-
-/* 私信：248 的会话列 + 受限宽度的对话区 */
-.thread-layout {
-  display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
-  min-height: 0;
-  border-left: 1px solid var(--color-divider);
-}
-
-.thread-sidebar {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 0 16px 0 18px;
-}
-
-.thread-sidebar__top {
-  display: grid;
-  gap: 10px;
-  padding-bottom: 10px;
-}
-
-.thread-sidebar__title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.thread-sidebar__heading {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--color-text);
-}
-
-.thread-sidebar__scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 2px 4px 12px 0;
-}
-
-.thread-stage {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  padding-left: 18px;
-}
-
+.list-menu { justify-content: center; width: 32px; height: 32px; border-radius: var(--radius-control); }
+.list-menu:hover, .category:hover, .conversation-link:hover { background: var(--color-surface-hover); }
+.thread-sidebar__top { padding: 9px 16px 14px; }
+.thread-sidebar__top :deep(.el-input__wrapper:not(.is-focus)) { box-shadow: none; background: #f1f2f7; }
+.thread-sidebar__top :deep(.el-input__wrapper) { min-height: 35px; }
+.thread-sidebar__scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.thread-stage { background: var(--chat-background); }
 .stage-idle {
+  display: flex;
   flex: 1;
-  display: grid;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--color-text-muted);
 }
-
-.icon-btn {
-  min-height: 28px;
-  padding: 4px 8px;
-}
-
-.icon-btn:disabled {
-  opacity: 0.45;
-}
-
-.conversation-list {
-  display: grid;
-  gap: 2px;
-}
-
+.stage-idle svg { color: var(--color-brand-light-5); }
+.conversation-list { padding: 0 4px; }
 .conversation-link {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 13px;
   width: 100%;
-  padding: 8px 10px;
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
+  padding: 13px;
+  border-radius: 5px;
+  border: 0;
   background: transparent;
   text-align: left;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  transition: background-color var(--transition-fast);
 }
-
-.conversation-link:hover {
-  background: var(--color-surface-hover);
-}
-
-.conversation-link--selected {
-  background: var(--color-brand-soft);
-  border-color: var(--color-brand-border);
-}
+.conversation-link--selected, .conversation-link--selected:hover { background: var(--color-brand-soft); }
 
 .conversation-info {
   flex: 1;
@@ -697,16 +581,12 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
 }
 
 .conversation-peer {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-base);
   color: var(--color-text);
 }
-
 .verified-icon {
   color: var(--color-success-text);
   flex-shrink: 0;
@@ -718,7 +598,7 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
 }
 
 .conversation-time {
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   flex-shrink: 0;
 }
@@ -727,7 +607,7 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--font-size-xs);
+  font-size: .8125rem;
   color: var(--color-text-muted);
 }
 
@@ -746,13 +626,14 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
   flex-shrink: 0;
 }
 
-/* 通知流：单列，行宽控制在阅读舒适区间 */
+.notice-categories { display: grid; gap: 4px; padding: 10px 12px; }
+.category { text-align: left; padding: 10px 14px; border-radius: 5px; }
+.category.is-active { color: var(--color-brand); font-weight: 600; background: var(--color-brand-soft); }
 .notice-flow {
   display: flex;
   flex-direction: column;
+  padding: 18px 26px 14px;
   min-height: 0;
-  padding-left: 20px;
-  border-left: 1px solid var(--color-divider);
 }
 
 .notice-flow__head {
@@ -785,9 +666,10 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
-.notice-filters > div:first-child { display: flex; gap: 4px; }
 .notice-filters .el-input { flex: 1; min-width: 160px; }
 .notice-filters .el-checkbox { margin: 0; }
+.notice-search { display: grid; place-items: center; background: none; border: none; padding: 6px; color: var(--color-text-muted); }
+.notice-search:hover { color: var(--color-brand); }
 .notice-flow__scroll {
   flex: 1;
   min-height: 0;
@@ -896,65 +778,17 @@ const channelLabel = computed(() => channels.find(item => item.key === channel.v
   opacity: 0.5;
 }
 
-@media (max-width: 980px) {
-  .messages-layout {
-    grid-template-columns: 150px minmax(0, 1fr);
-    column-gap: 20px;
-  }
-
-  .thread-layout {
-    grid-template-columns: 220px minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 780px) {
-  .messages-layout {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-    min-height: 0;
-  }
-
-  .channel-nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-bottom: 10px;
-  }
-
-  .channel-nav__item {
-    width: auto;
-  }
-
-  .channel-nav__tools {
-    display: none;
-  }
-
-  .thread-layout {
-    grid-template-columns: minmax(0, 1fr);
-    border-left: none;
-    height: calc(100dvh - var(--header-offset, 60px) - 200px);
-    min-height: 420px;
-  }
-
-  .thread-layout--open .thread-sidebar,
-  .thread-layout:not(.thread-layout--open) .thread-stage {
-    display: none;
-  }
-
-  .thread-sidebar {
-    padding: 0;
-  }
-
-  .thread-stage {
-    padding-left: 0;
-  }
-
+  .messages-layout { grid-template-columns: minmax(0, 1fr); }
+  .messages-layout.has-notices { grid-template-rows: auto minmax(0, 1fr); }
+  .has-thread .thread-sidebar, .messages-layout:not(.has-thread) .thread-stage { display: none; }
+  .thread-sidebar { border: 0; }
+  .channel-nav { height: 48px; padding-inline: 16px; }
+  .notice-categories { grid-template-columns: repeat(4, 1fr); padding: 8px 12px; }
+  .category { text-align: center; padding: 6px; }
+  .notice-flow { padding: 10px 14px; }
+  .notice-flow__head, .notice-flow__title { flex-wrap: wrap; gap: 4px 10px; }
   .notice-line__foot { gap: 2px 10px; }
-  .notice-line__foot time { font-size: 0.72rem; }
-
-  .notice-flow {
-    padding-left: 0;
-    border-left: none;
-  }
+  .notice-line__foot time { flex-basis: 100%; font-size: 0.72rem; }
 }
 </style>
