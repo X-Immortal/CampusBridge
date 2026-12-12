@@ -7,7 +7,10 @@ import com.campusbridge.account.security.UserPrincipal;
 import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.discovery.dto.query.ContentQuery;
+import com.campusbridge.discovery.dto.query.ContentTitleQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
+import com.campusbridge.discovery.dto.view.ContentTitleView;
+import java.util.List;
 import com.campusbridge.discovery.service.ContentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +26,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ContentController {
     private final ContentService contentService;
+
+    @GetMapping("/titles")
+    @Operation(summary = "批量查询当前用户可见的任务与帖子标题")
+    public ApiResponse<List<ContentTitleView>> contentTitles(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @ModelAttribute ContentTitleQuery query) {
+        return ApiResponse.success(contentService.titles(query, principal.getUserId()));
+    }
 
     @GetMapping
     @Operation(summary = "查询公开帖子与招募任务")

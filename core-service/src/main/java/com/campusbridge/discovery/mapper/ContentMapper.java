@@ -1,6 +1,8 @@
 package com.campusbridge.discovery.mapper;
 
+import com.campusbridge.discovery.dto.query.ContentTitleQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
+import com.campusbridge.discovery.dto.view.ContentTitleView;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import org.apache.ibatis.annotations.Mapper;
@@ -23,6 +25,9 @@ public interface ContentMapper {
     List<ContentItemView.Row> selectPage(Filters filters);
 
     long count(Filters filters);
+
+    List<ContentTitleView> selectTitles(@Param("query") ContentTitleQuery query, @Param("viewer") long viewer,
+                                        @Param("admin") boolean admin);
 
     List<PostImage> selectPostImages(@Param("postIds") Collection<Long> postIds);
 }

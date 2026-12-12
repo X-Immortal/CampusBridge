@@ -937,6 +937,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/content/titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 批量查询当前用户可见的任务与帖子标题 */
+        get: operations["contentTitles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/conversations": {
         parameters: {
             query?: never;
@@ -2476,6 +2493,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponseListContentTitleView: {
+            code?: string;
+            data?: components["schemas"]["ContentTitleView"][];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponseListDashboardDistributionItem: {
             code?: string;
             data?: components["schemas"]["DashboardDistributionItem"][];
@@ -3139,6 +3163,13 @@ export interface components {
             viewerLiked?: boolean;
             /** @description 当前请求用户是否已收藏 */
             viewerMarked?: boolean;
+        };
+        ContentTitleView: {
+            /** Format: int64 */
+            id?: number;
+            title?: string;
+            /** @enum {string} */
+            type?: "POST" | "TASK";
         };
         ConversationView: {
             /** Format: date-time */
@@ -7090,6 +7121,38 @@ export interface operations {
             };
             /** @description 请求参数错误 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    contentTitles: {
+        parameters: {
+            query?: {
+                taskIds?: number[];
+                postIds?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListContentTitleView"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

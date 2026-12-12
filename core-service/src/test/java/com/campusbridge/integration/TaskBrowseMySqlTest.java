@@ -27,6 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -70,6 +72,39 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("UPDATE tasks SET current_fulfillment_id=(SELECT id FROM task_fulfillments WHERE task_id=?)"
                 + " WHERE id=?", active, active);
         jdbc.update("INSERT INTO task_drafts(requester_id,title) VALUES(?,?)", owner, prefix + "draft");
+    }
+
+    @Test
+    void contentTitlesOnlyIncludeReadableReferencesForEachViewer() throws Exception {
+        String path = "/content/titles";
+        long cancelled = task(owner, "cancelled", "CANCELLED", 5);
+        long pending = task(owner, "pending", "PENDING_REVIEW", 5);
+        jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'申请')",
+                cancelled, provider);
+        for (String state : new String[]{"CLOSED", "HIDDEN", "DELETED"}) {
+            jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES (?,?,?,?)",
+                    owner, prefix + state, "正文", state);
+        }
+        String[] postIds = jdbc.queryForList("SELECT id FROM posts WHERE author_id=?", Long.class, owner)
+                .stream().map(String::valueOf).toArray(String[]::new);
+        String[] taskIds = {String.valueOf(cancelled), String.valueOf(pending)};
+        mvc.perform(get(path).param("taskIds", taskIds)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get(path).param("postIds", "0").header("Authorization", bearer(owner)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("taskIds", taskIds).param("postIds", postIds)
+                        .header("Authorization", bearer(provider)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[?(@.type=='TASK')].title").value(contains(prefix + "cancelled")))
+                .andExpect(jsonPath("$.data[?(@.type=='POST')].title").value(contains(prefix + "CLOSED")));
+        mvc.perform(get(path).param("taskIds", taskIds).header("Authorization", bearer(user("visitor"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get(path).param("postIds", postIds).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].title").value(containsInAnyOrder(
+                        prefix + "CLOSED", prefix + "HIDDEN")));
     }
 
     @Test
@@ -315,7 +350,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         String listPath = path + "/fulfillments";
         mvc.perform(get(listPath).header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data[*].id").value(
-                        org.hamcrest.Matchers.contains((int) second, (int) first)));
+                        contains((int) second, (int) first)));
         mvc.perform(get(listPath).header("Authorization", bearer(former)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].id").value(first));

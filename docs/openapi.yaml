@@ -2268,6 +2268,52 @@ paths:
       summary: 查询公开帖子与招募任务
       tags:
       - 内容发现
+  /content/titles:
+    get:
+      operationId: contentTitles
+      parameters:
+      - in: query
+        name: taskIds
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+            format: int64
+            exclusiveMinimum: 0
+          maxItems: 100
+          minItems: 0
+          uniqueItems: true
+      - in: query
+        name: postIds
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+            format: int64
+            exclusiveMinimum: 0
+          maxItems: 100
+          minItems: 0
+          uniqueItems: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseListContentTitleView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 批量查询当前用户可见的任务与帖子标题
+      tags:
+      - 内容发现
   /conversations:
     get:
       operationId: listConversations
@@ -6681,6 +6727,20 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseListContentTitleView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContentTitleView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseListDashboardDistributionItem:
       type: object
       description: 接口成功响应
@@ -7835,6 +7895,19 @@ components:
           description: 当前请求用户是否已收藏
       required:
       - tags
+    ContentTitleView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        type:
+          type: string
+          enum:
+          - POST
+          - TASK
     ConversationView:
       type: object
       properties:

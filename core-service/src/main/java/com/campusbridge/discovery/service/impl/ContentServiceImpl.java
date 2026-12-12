@@ -1,12 +1,15 @@
 package com.campusbridge.discovery.service.impl;
 
+import com.campusbridge.account.security.CurrentCaller;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.discovery.dto.query.ContentQuery;
+import com.campusbridge.discovery.dto.query.ContentTitleQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
+import com.campusbridge.discovery.dto.view.ContentTitleView;
 import com.campusbridge.discovery.enums.ContentSort;
 import com.campusbridge.discovery.mapper.ContentMapper;
 import com.campusbridge.discovery.mapper.ContentMapper.Filters;
@@ -23,6 +26,14 @@ import org.springframework.stereotype.Service;
 public class ContentServiceImpl implements ContentService {
     private final ContentMapper contentMapper;
     private final ApiPaths apiPaths;
+
+    @Override
+    public List<ContentTitleView> titles(ContentTitleQuery query, long viewer) {
+        if (query.getTaskIds().isEmpty() && query.getPostIds().isEmpty()) {
+            return List.of();
+        }
+        return contentMapper.selectTitles(query, viewer, CurrentCaller.isAdmin(viewer));
+    }
 
     @Override
     public PagedResult<ContentItemView> listContent(ContentQuery query, Long viewerId) {
