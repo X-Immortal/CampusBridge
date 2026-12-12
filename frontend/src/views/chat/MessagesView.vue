@@ -25,9 +25,12 @@ import ChatAvatar from '@/components/chat/ChatAvatar.vue'
 
 type Notification = Schema<'NotificationView'>
 type NotificationType = NonNullable<Notification['type']>
-type Channel = 'messages' | 'notifications'
+type Channel = keyof typeof channels
 type Category = 'task' | 'social' | 'system'
-const channels = { messages: '私信', notifications: '通知' } as const
+const channels = {
+  messages: { label: '私信', icon: MessageSquare },
+  notifications: { label: '通知', icon: Bell }
+}
 const categories = {
   all: { name: '全部', label: '全部通知', icon: Inbox },
   task: { name: '任务', label: '任务进展', icon: ClipboardList },
@@ -273,28 +276,20 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 
     <div class="messages-layout" :class="{ 'has-thread': conversationId, 'has-notices': channel === 'notifications' }">
       <MessageSidebar :channel="channel">
-        <nav class="channel-nav" aria-label="消息分类">
-          <button
-            v-for="(label, key) in channels" :key="key" type="button" class="channel-nav__item"
-            :aria-pressed="channel === key" @click="selectChannel(key)"
-          >
-            {{ label }}
-            <span v-if="unreadCounts[key]" class="channel-nav__count tabular">
-              {{ unreadCounts[key] > 99 ? '99+' : unreadCounts[key] }}
-            </span>
-          </button>
-          <el-dropdown v-if="channel === 'messages'" trigger="click" placement="bottom-end">
-            <button type="button" class="list-menu" aria-label="更多私信操作"><MoreHorizontal :size="20" /></button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item :disabled="!inbox.messages || busy" @click="readConversations">
-                  <CheckCheck :size="15" />全部私信标为已读
-                </el-dropdown-item>
-                <el-dropdown-item @click="blockDrawer = true"><ShieldBan :size="15" />黑名单</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </nav>
+        <template #channels>
+          <nav class="channel-nav" aria-label="消息分类">
+            <button
+              v-for="(item, key) in channels" :key="key" type="button" class="channel-nav__item"
+              :aria-pressed="channel === key" @click="selectChannel(key)"
+            >
+              <component :is="item.icon" class="channel-nav__icon" :size="22" :stroke-width="1.85" aria-hidden="true" />
+              {{ item.label }}
+              <span v-if="unreadCounts[key]" class="channel-nav__count tabular">
+                {{ unreadCounts[key] > 99 ? '99+' : unreadCounts[key] }}
+              </span>
+            </button>
+          </nav>
+        </template>
 
         <template v-if="channel === 'messages'">
           <div class="thread-sidebar__top">
@@ -307,6 +302,17 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
             >
               <template #prefix><Search :size="16" aria-hidden="true" /></template>
             </el-input>
+            <el-dropdown trigger="click" placement="bottom-end">
+              <button type="button" class="list-menu" aria-label="更多私信操作"><MoreHorizontal :size="20" /></button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item :disabled="!inbox.messages || busy" @click="readConversations">
+                    <CheckCheck :size="15" />全部私信标为已读
+                  </el-dropdown-item>
+                  <el-dropdown-item @click="blockDrawer = true"><ShieldBan :size="15" />黑名单</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
 
           <div class="thread-sidebar__scroll" aria-label="会话列表">
@@ -513,38 +519,55 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   display: flex;
   align-items: center;
 }
-.channel-nav { flex: none; height: 60px; gap: 20px; padding-inline: 18px; }
-.channel-nav :deep(.el-dropdown) { margin-left: auto; }
+.channel-nav {
+  flex: none;
+  flex-direction: column;
+  width: 68px;
+  gap: 8px;
+  padding: 12px 7px;
+  background: #f7f7fb;
+  border-right: 1px solid #e4e6ef;
+}
 .channel-nav__item, .category, .list-menu {
   background: transparent;
   color: var(--color-text-muted);
   border: 0;
   padding: 0;
 }
-.channel-nav__item { position: relative; gap: 6px; height: 100%; font-size: 1rem; font-weight: 500; }
-.channel-nav__item[aria-pressed="true"] { color: var(--color-brand); font-weight: 700; }
-.channel-nav__item[aria-pressed="true"]::after {
-  content: '';
-  position: absolute;
-  inset: auto 1px 5px;
-  height: 3px;
-  border-radius: 2px;
-  background: currentColor;
-}
-.channel-nav__count {
+.channel-nav__item {
+  position: relative;
+  flex-direction: column;
   justify-content: center;
-  min-width: 17px;
-  height: 17px;
+  gap: 4px;
+  width: 52px;
+  height: 60px;
+  border-radius: 8px;
+  font-size: var(--font-size-xs);
+  line-height: 16px;
+  font-weight: 500;
+}
+.channel-nav__item:hover { color: var(--color-brand); background: var(--color-surface-hover); }
+.channel-nav__item[aria-pressed="true"] { color: var(--color-brand); font-weight: 600; background: #eee5f4; }
+.channel-nav__count {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
   padding: 0 4px;
-  font-size: .7rem;
+  font-size: .625rem;
   font-weight: 600;
   color: var(--color-text-on-primary);
   background: var(--color-brand);
   border-radius: var(--radius-badge);
+  box-shadow: 0 0 0 1.5px #f4f4fb;
 }
 .list-menu { justify-content: center; width: 32px; height: 32px; border-radius: var(--radius-control); }
 .list-menu:hover, .category:hover, .conversation-link:hover { background: var(--color-surface-hover); }
-.thread-sidebar__top { padding: 9px 16px 14px; }
+.thread-sidebar__top { display: flex; align-items: center; gap: 7px; padding: 13px 10px 12px 14px; }
+.thread-sidebar__top .el-input { flex: 1; min-width: 0; }
+.thread-sidebar__top :deep(.el-dropdown) { flex: none; }
 .thread-sidebar__top :deep(.el-input__wrapper:not(.is-focus)) { box-shadow: none; background: #f1f2f7; }
 .thread-sidebar__top :deep(.el-input__wrapper) { min-height: 35px; }
 .thread-sidebar__scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
@@ -635,12 +658,13 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   flex-shrink: 0;
 }
 
-.notice-categories { display: grid; gap: 4px; padding: 10px 12px; }
+.notice-categories { display: grid; gap: 4px; padding: 14px 10px 0; overflow-y: auto; }
 .category {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 12px;
+  padding: 11px 14px;
+  font-size: var(--font-size-base);
   border-radius: 5px;
   color: var(--color-text-secondary);
 }
@@ -795,11 +819,34 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   opacity: 0.5;
 }
 
+@media (max-width: 1023px) {
+  .channel-nav {
+    flex-direction: row;
+    height: 48px;
+    width: auto;
+    gap: 12px;
+    padding: 0 12px;
+    background: transparent;
+    border: 0;
+  }
+  .channel-nav__icon { display: none; }
+  .channel-nav__item { flex-direction: row; width: auto; height: 100%; font-size: 1rem; }
+  .channel-nav__item[aria-pressed="true"] { background: transparent; font-weight: 700; }
+  .channel-nav__item[aria-pressed="true"]::after {
+    content: '';
+    position: absolute;
+    inset: auto 1px 5px;
+    height: 3px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+  .channel-nav__count { position: static; height: 17px; min-width: 17px; font-size: .7rem; box-shadow: none; }
+}
 @media (max-width: 780px) {
   .messages-layout { grid-template-columns: minmax(0, 1fr); }
   .messages-layout.has-notices { grid-template-rows: auto minmax(0, 1fr); }
   .has-thread .thread-sidebar, .messages-layout:not(.has-thread) .thread-stage { display: none; }
-  .channel-nav { height: 48px; padding-inline: 16px; }
+  .channel-nav { gap: 20px; padding-inline: 16px; }
   .notice-categories { grid-template-columns: repeat(4, 1fr); padding: 8px 12px; }
   .category { justify-content: center; padding: 6px; }
   .category svg, .category-label { display: none; }

@@ -193,7 +193,7 @@ function handlePublish(command: string) {
 }
 .user-shell--messages .site-header { flex: none; }
 .user-shell--messages .app-main {
-  width: min(1180px, 100% - 56px);
+  width: min(1244px, 100% - 56px);
   margin: 16px auto;
   padding: 0;
   min-height: 0;
