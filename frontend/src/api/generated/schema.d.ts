@@ -1994,6 +1994,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/content-reviews/{targetType}/{targetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查看本人任务或帖子的最近一次审核结果 */
+        get: operations["getMyContentReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me/credit-history": {
         parameters: {
             query?: never;
@@ -2380,6 +2397,13 @@ export interface components {
             /** Format: int64 */
             userId?: number;
             verified?: boolean;
+        };
+        /** @description 接口成功响应 */
+        ApiResponseAuthorReviewView: {
+            code?: string;
+            data?: components["schemas"]["AuthorReviewView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseAvatarView: {
@@ -2991,6 +3015,13 @@ export interface components {
             title?: string;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        AuthorReviewView: {
+            decisionNote?: string;
+            /** Format: date-time */
+            handledAt?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
         };
         AvatarView: {
             avatarUrl?: string;
@@ -3909,6 +3940,8 @@ export interface components {
             title?: string;
             /** Format: date-time */
             updatedAt?: string;
+            viewerLiked?: boolean;
+            viewerMarked?: boolean;
         };
         PublicReputation: {
             /**
@@ -10304,6 +10337,38 @@ export interface operations {
             };
             /** @description 请求内容过大 */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMyContentReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                targetType: "POST" | "TASK";
+                targetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAuthorReviewView"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

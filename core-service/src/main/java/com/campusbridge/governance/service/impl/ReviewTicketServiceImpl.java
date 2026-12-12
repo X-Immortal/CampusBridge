@@ -13,6 +13,7 @@ import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.file.service.FileService;
+import com.campusbridge.governance.dto.view.AuthorReviewView;
 import com.campusbridge.governance.entity.ReviewTicket;
 import com.campusbridge.governance.enums.TicketStatus;
 import com.campusbridge.governance.mapper.ReviewTicketMapper;
@@ -98,6 +99,15 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
                     "内容审核结果", approve ? "内容已通过审核" : reason, relatedType, ticket.getTargetId()));
         }
         return get(id);
+    }
+
+    @Override
+    public AuthorReviewView latestForAuthor(long authorId, ContentTarget type, long targetId) {
+        var result = tickets.latestForAuthor(authorId, type, targetId);
+        if (result == null) {
+            throw new BusinessException(ErrorCode.REPORT_NOT_FOUND, "没有可查看的内容审核记录");
+        }
+        return result;
     }
 
     @Override

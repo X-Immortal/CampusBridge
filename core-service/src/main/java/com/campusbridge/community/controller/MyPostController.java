@@ -29,7 +29,7 @@ public class MyPostController {
     public ApiResponse<PagedResult<PostView>> listMyPosts(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute PostQuery query) {
-        return ApiResponse.success(posts.listByAuthor(principal.getUserId(), false,
+        return ApiResponse.success(posts.listByAuthor(principal.getUserId(), principal.getUserId(), false,
                 query.getKeyword(), query.getTag(), query.getStatus(), query.getPage(), query.getSize()));
     }
 }

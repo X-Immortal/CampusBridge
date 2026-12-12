@@ -134,9 +134,9 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true)
-    public PagedResult<PostView> listByAuthor(long authorId, boolean publicOnly,
+    public PagedResult<PostView> listByAuthor(long authorId, Long viewer, boolean publicOnly,
             String keyword, String tag, PostStatus status, int page, int size) {
-        var result = postMapper.selectByAuthor(Page.of(page, size), authorId, publicOnly,
+        var result = postMapper.selectByAuthor(Page.of(page, size), authorId, viewer, publicOnly,
                 normalizeTagFilter(tag), status, keyword);
         return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
                 page, size, result.getTotal());

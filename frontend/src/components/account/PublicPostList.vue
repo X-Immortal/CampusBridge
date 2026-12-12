@@ -21,7 +21,6 @@ watch(() => props.userId, () => {
 }, { immediate: true })
 watch(page, reload)
 
-/** 个人主页的帖子与发现页同一种卡片，不另做一套紧凑行。 */
 function card(post: Schema<'PostView'>): Schema<'ContentItemView'> {
   return {
     itemType: 'POST',
@@ -33,6 +32,8 @@ function card(post: Schema<'PostView'>): Schema<'ContentItemView'> {
     authorName: post.authorName,
     authorAvatarUrl: post.authorAvatarUrl,
     createdAt: post.createdAt,
+    viewerLiked: post.viewerLiked,
+    viewerMarked: post.viewerMarked,
     likeCount: post.likeCount,
     replyCount: post.replyCount,
     imageCount: post.imageCount,

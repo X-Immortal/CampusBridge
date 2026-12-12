@@ -5402,6 +5402,43 @@ paths:
       summary: 上传本人头像
       tags:
       - 用户资料
+  /users/me/content-reviews/{targetType}/{targetId}:
+    get:
+      operationId: getMyContentReview
+      parameters:
+      - in: path
+        name: targetType
+        required: true
+        schema:
+          type: string
+          enum:
+          - POST
+          - TASK
+      - in: path
+        name: targetId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseAuthorReviewView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 查看本人任务或帖子的最近一次审核结果
+      tags:
+      - 内容治理
   /users/me/credit-history:
     get:
       operationId: creditHistory
@@ -6512,6 +6549,18 @@ components:
           format: int64
         verified:
           type: boolean
+    ApiResponseAuthorReviewView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/AuthorReviewView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseAvatarView:
       type: object
       description: 接口成功响应
@@ -7574,6 +7623,21 @@ components:
         updatedAt:
           type: string
           format: date-time
+    AuthorReviewView:
+      type: object
+      properties:
+        decisionNote:
+          type: string
+        handledAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - CANCELLED
     AvatarView:
       type: object
       properties:
@@ -9369,6 +9433,10 @@ components:
         updatedAt:
           type: string
           format: date-time
+        viewerLiked:
+          type: boolean
+        viewerMarked:
+          type: boolean
       required:
       - tags
     PublicReputation:

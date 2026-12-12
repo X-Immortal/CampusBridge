@@ -23,7 +23,7 @@ public interface PostService {
     PagedResult<PostView> listPosts(
             String keyword, String tag, PostStatus status, int page, int size);
 
-    PagedResult<PostView> listByAuthor(long authorId, boolean publicOnly,
+    PagedResult<PostView> listByAuthor(long authorId, Long viewer, boolean publicOnly,
                                         String keyword, String tag, PostStatus status, int page, int size);
 
     PagedResult<MyReplyPostView> listPostsRepliedByUser(

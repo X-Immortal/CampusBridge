@@ -42,9 +42,12 @@ public class UserDiscoveryController {
 
     @GetMapping("/{userId}/posts")
     @Operation(summary = "分页查询用户公开帖子")
-    public ApiResponse<PagedResult<PostView>> publicPosts(@PathVariable @Positive long userId,
+    public ApiResponse<PagedResult<PostView>> publicPosts(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal viewer,
+            @PathVariable @Positive long userId,
             @Valid @ModelAttribute PostQuery query) {
-        return ApiResponse.success(users.publicPosts(userId, query.getKeyword(), query.getTag(), query.getStatus(),
+        return ApiResponse.success(users.publicPosts(userId, viewer == null ? null : viewer.getUserId(),
+                query.getKeyword(), query.getTag(), query.getStatus(),
                 query.getPage(), query.getSize()));
     }
 

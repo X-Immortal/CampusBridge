@@ -4,13 +4,23 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.common.spi.ContentTarget;
+import com.campusbridge.governance.dto.view.AuthorReviewView;
 import com.campusbridge.governance.entity.ReviewTicket;
 import com.campusbridge.governance.enums.TicketStatus;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface ReviewTicketMapper extends BaseMapper<ReviewTicket> {
+    @Select("""
+            SELECT status, decision_note, handled_at
+              FROM content_review_tickets
+             WHERE target_type=#{type} AND target_id=#{targetId} AND author_id=#{authorId}
+             ORDER BY created_at DESC, id DESC LIMIT 1
+            """)
+    AuthorReviewView latestForAuthor(long authorId, ContentTarget type, long targetId);
+
     default Page<ReviewTicket> pageTickets(Page<ReviewTicket> page, TicketStatus status, ContentTarget type) {
         return selectPage(page, Wrappers.<ReviewTicket>lambdaQuery()
                 .eq(status != null, ReviewTicket::getStatus, status)

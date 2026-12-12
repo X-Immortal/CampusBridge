@@ -426,6 +426,34 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     @Test
+    void latestReviewExposesOnlyTheAuthorsCurrentDecision() throws Exception {
+        String title = UUID.randomUUID().toString();
+        db.update("INSERT INTO posts(author_id,title,content,status) VALUES(?,?,'正文','PENDING_REVIEW')", owner, title);
+        long post = db.queryForObject("SELECT id FROM posts WHERE title=?", Long.class, title);
+        tx.executeWithoutResult(s -> events.publishEvent(new ContentReviewRequested(
+                ContentTarget.POST, post, owner, Map.of("title", title), List.of(), "审核内部原因")));
+        long id = db.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='POST' AND target_id=?",
+                Long.class, post);
+        tickets.decide(id, admin, false, "请补充时间");
+        String path = "/users/me/content-reviews/POST/" + post;
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", bearer(reporter, UserRole.USER)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization", bearer(owner, UserRole.USER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.decisionNote").value("请补充时间"))
+                .andExpect(jsonPath("$.data.handlerId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.hitReason").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.textSnapshot").doesNotHaveJsonPath());
+        db.update("UPDATE posts SET status='PENDING_REVIEW' WHERE id=?", post);
+        tx.executeWithoutResult(s -> events.publishEvent(new ContentReviewRequested(
+                ContentTarget.POST, post, owner, Map.of("title", title), List.of(), "再次送审")));
+        mvc.perform(get(path).header("Authorization", bearer(owner, UserRole.USER)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.decisionNote").doesNotExist());
+    }
+
+    @Test
     void contentReviewNotificationsLinkToTheReviewedPostOrTaskAfterCommit() {
         String title = UUID.randomUUID().toString();
         db.update("INSERT INTO posts(author_id,title,content,status) VALUES(?,?,'待审核正文','PENDING_REVIEW')",

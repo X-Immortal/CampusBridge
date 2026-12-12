@@ -38,7 +38,7 @@ public interface PostMapper extends BaseMapper<Post> {
             @Param("status") PostStatus status,
             @Param("keyword") String keyword);
 
-    Page<PostView.Row> selectByAuthor(Page<PostView.Row> page, long userId, boolean publicOnly,
+    Page<PostView.Row> selectByAuthor(Page<PostView.Row> page, long userId, Long viewer, boolean publicOnly,
                                   String tag, PostStatus status, String keyword);
 
     Page<PostView.Row> selectRepliedByUser(
@@ -86,7 +86,7 @@ public interface PostMapper extends BaseMapper<Post> {
 
     List<PostView.Row> selectHotPosts(@Param("size") Integer size);
 
-    List<PostView.Row> selectMarkedByUser(@Param("userId") Long userId, @Param("tag") String tag);
+    List<PostView.Row> selectMarkedByUser(@Param("viewer") Long viewer, @Param("tag") String tag);
 
     List<PostView.Row> selectRecentPublishedPosts(@Param("limit") int limit);
 }

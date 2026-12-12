@@ -219,7 +219,7 @@ async function removeReply(row: Reply, rootId?: number) {
     </p>
 
     <div class="stack">
-      <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="还没有回复，来写第一条讨论吧" @retry="reload">
+      <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" :empty-text="post.status === 'PUBLISHED' ? '还没有回复，来写第一条讨论吧' : '还没有回复'" @retry="reload">
         <div class="reply-list">
           <article
             v-for="row in data?.items"

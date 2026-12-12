@@ -34,6 +34,8 @@ class PostView:
         status (PostViewStatus | Unset): 帖子可见性与状态
         title (str | Unset):
         updated_at (datetime.datetime | Unset):
+        viewer_liked (bool | Unset):
+        viewer_marked (bool | Unset):
     """
 
     tags: list[str]
@@ -52,6 +54,8 @@ class PostView:
     status: PostViewStatus | Unset = UNSET
     title: str | Unset = UNSET
     updated_at: datetime.datetime | Unset = UNSET
+    viewer_liked: bool | Unset = UNSET
+    viewer_marked: bool | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -93,6 +97,10 @@ class PostView:
         if not isinstance(self.updated_at, Unset):
             updated_at = self.updated_at.isoformat()
 
+        viewer_liked = self.viewer_liked
+
+        viewer_marked = self.viewer_marked
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -130,6 +138,10 @@ class PostView:
             field_dict["title"] = title
         if updated_at is not UNSET:
             field_dict["updatedAt"] = updated_at
+        if viewer_liked is not UNSET:
+            field_dict["viewerLiked"] = viewer_liked
+        if viewer_marked is not UNSET:
+            field_dict["viewerMarked"] = viewer_marked
 
         return field_dict
 
@@ -183,6 +195,10 @@ class PostView:
         else:
             updated_at = datetime.datetime.fromisoformat(_updated_at)
 
+        viewer_liked = d.pop("viewerLiked", UNSET)
+
+        viewer_marked = d.pop("viewerMarked", UNSET)
+
         post_view = cls(
             tags=tags,
             author_avatar_url=author_avatar_url,
@@ -200,6 +216,8 @@ class PostView:
             status=status,
             title=title,
             updated_at=updated_at,
+            viewer_liked=viewer_liked,
+            viewer_marked=viewer_marked,
         )
 
         post_view.additional_properties = d

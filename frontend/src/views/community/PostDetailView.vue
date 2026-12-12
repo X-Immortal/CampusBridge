@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReviewReason from '@/components/shared/ReviewReason.vue'
 import BackLink from '@/components/shared/BackLink.vue'
 import { computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -69,9 +70,9 @@ async function handlePostCommand(command: string) {
 const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: string } | undefined>(() => {
   switch (post.value?.status) {
     case 'PENDING_REVIEW':
-      return { tone: 'warning', text: '该帖子正在等待管理员内容审核，审核通过后将在校园社区公开展示。' }
+      return { tone: 'warning', text: '帖子已提交审核，暂未公开。可在“个人主页 · 帖子”查看结果。' }
     case 'REJECTED':
-      return { tone: 'danger', text: '该帖子未通过内容审核，可编辑修改后重新提交。' }
+      return { tone: 'danger', text: '帖子未通过审核，可修改后重新提交。' }
     case 'CLOSED':
       return { tone: 'info', text: '作者已关闭评论，内容仍可浏览，暂不接受新回复。' }
     default:
@@ -149,8 +150,12 @@ async function remove() {
         <LoadState :loading="loading && !post" :error="error" :empty="!post" @retry="reload">
           <div v-if="post" class="detail-stack">
             <div v-if="statusNotice" class="status-banner" :class="`status-banner--${statusNotice.tone}`">
-              <span>{{ statusNotice.text }}</span>
-              <router-link v-if="owner" class="action-link" :to="{ name: 'my-posts' }">查看我的帖子</router-link>
+              <div>
+                {{ statusNotice.text }}
+                <ReviewReason v-if="owner && post.status === 'REJECTED'" type="POST" :id="id" />
+              </div>
+              <router-link v-if="owner && post.status === 'REJECTED'" class="action-link" :to="{ name: 'post-edit', params: { postId: id } }">修改帖子</router-link>
+              <router-link v-else-if="owner" class="action-link" :to="{ name: 'my-posts' }">查看我的帖子</router-link>
             </div>
 
             <article class="post-article">
@@ -314,7 +319,7 @@ async function remove() {
                 <div class="preserve-lines prose-text">{{ data.pinnedReply.content }}</div>
               </section>
 
-              <PostReplies v-if="post.id" :key="post.id" :post="post" :pinned-reply-id="data?.pinnedReplyId" @changed="reload" />
+              <PostReplies v-if="post.id && (publicPost || post.replyCount)" :key="post.id" :post="post" :pinned-reply-id="data?.pinnedReplyId" @changed="reload" />
             </div>
           </div>
         </LoadState>

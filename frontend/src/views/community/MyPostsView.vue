@@ -73,7 +73,8 @@ function markedCard(post: Schema<'PostView'>): Schema<'ContentItemView'> {
     likeCount: post.likeCount,
     replyCount: post.replyCount,
     imageCount: post.imageCount,
-    viewerMarked: true,
+    viewerLiked: post.viewerLiked,
+    viewerMarked: post.viewerMarked ?? true,
     images: post.coverUrl ? [post.coverUrl] : []
   }
 }
@@ -90,6 +91,13 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
     <form class="mine-search" role="search" @submit.prevent="submitSearch">
       <el-input v-model="search" clearable :placeholder="board === 'marked' ? '搜索收藏的帖子' : '搜索帖子'" @clear="submitSearch" />
       <el-button native-type="submit">搜索</el-button>
+      <el-select
+        v-if="board === 'mine'" class="mobile-status" aria-label="帖子状态" placeholder="全部状态"
+        :model-value="myStatus ?? ''" @change="selectStatus($event || undefined)"
+      >
+        <el-option value="" label="全部状态" />
+        <el-option v-for="item in myStatusOrder" :key="item" :value="item" :label="postStatuses[item]" />
+      </el-select>
       <button v-if="tag" type="button" class="filter-token" @click="topic()">#{{ tag }} ×</button>
     </form>
 
@@ -186,5 +194,12 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
 .marked-stream > :deep(.feed-card:first-child) {
   border-top: 0;
   padding-top: 4px;
+}
+.mobile-status { display: none; }
+@media (max-width: 600px) {
+  .mobile-status { display: inline-block; flex: 0 0 110px; }
+  .mine-search { flex-wrap: wrap; }
+  .mine-search .el-input { flex: 1; min-width: 104px; }
+  .mine-chips { display: none; }
 }
 </style>

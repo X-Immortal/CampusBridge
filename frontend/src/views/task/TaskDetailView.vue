@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReviewReason from '@/components/shared/ReviewReason.vue'
 import BackLink from '@/components/shared/BackLink.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -76,7 +77,10 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
     <LoadState :loading="loading" :error="error" @retry="reload">
       <div v-if="task" class="stack">
         <div v-if="statusNotice" class="status-banner" :class="`status-banner--${statusNotice.tone}`">
-          <span>{{ statusNotice.text }}</span>
+          <div>
+            {{ statusNotice.text }}
+            <ReviewReason v-if="owner && task.status === 'REJECTED'" type="TASK" :id="id" />
+          </div>
         </div>
 
         <div class="detail-columns">

@@ -20,10 +20,24 @@
       <arg name="imageCount" column="image_count" javaType="java.lang.Integer"/>
       <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
       <arg name="updatedAt" column="updated_at" javaType="java.time.LocalDateTime"/>
+      <arg name="viewerLiked" column="viewer_liked" javaType="java.lang.Boolean"/>
+      <arg name="viewerMarked" column="viewer_marked" javaType="java.lang.Boolean"/>
     </constructor>
   </resultMap>
 
   <sql id="viewColumns">
+    <include refid="postColumns"/>, NULL AS viewer_liked, NULL AS viewer_marked
+  </sql>
+
+  <sql id="viewerColumns">
+    <include refid="postColumns"/>,
+    EXISTS (SELECT 1 FROM post_interactions l WHERE l.user_id = #{viewer}
+      AND l.target_type = 'POST' AND l.target_id = p.id AND l.type = 'LIKE') AS viewer_liked,
+    EXISTS (SELECT 1 FROM post_interactions m WHERE m.user_id = #{viewer}
+      AND m.target_type = 'POST' AND m.target_id = p.id AND m.type = 'MARK') AS viewer_marked
+  </sql>
+
+  <sql id="postColumns">
     p.id, p.author_id, up.nickname AS author_name,
     up.avatar_file_id,
     (SELECT JSON_ARRAYAGG(pt.tag) FROM post_tags pt WHERE pt.post_id = p.id) AS tags,
@@ -80,7 +94,7 @@
   </select>
 
   <select id="selectByAuthor" resultMap="postView">
-    SELECT <include refid="viewColumns"/>
+    SELECT <include refid="viewerColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     WHERE p.author_id = #{userId}
@@ -123,11 +137,11 @@
   </select>
 
   <select id="selectMarkedByUser" resultMap="postView">
-    SELECT <include refid="viewColumns"/>
+    SELECT <include refid="viewerColumns"/>
     FROM post_interactions pi
     JOIN posts p ON p.id = pi.target_id
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
-    WHERE pi.user_id = #{userId} AND pi.target_type = 'POST' AND pi.type = 'MARK'
+    WHERE pi.user_id = #{viewer} AND pi.target_type = 'POST' AND pi.type = 'MARK'
       AND p.status IN ('PUBLISHED', 'CLOSED')
     <include refid="tagFilter"/>
     ORDER BY p.created_at DESC

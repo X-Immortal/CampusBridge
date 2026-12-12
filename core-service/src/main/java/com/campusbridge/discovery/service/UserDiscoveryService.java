@@ -46,10 +46,10 @@ public class UserDiscoveryService {
         return tasks.list(userId, page, size);
     }
 
-    public PagedResult<PostView> publicPosts(long userId,
+    public PagedResult<PostView> publicPosts(long userId, Long viewer,
             String keyword, String tag, PostStatus status, int page, int size) {
         requireUser(userId);
-        return posts.listByAuthor(userId, true, keyword, tag, status, page, size);
+        return posts.listByAuthor(userId, viewer, true, keyword, tag, status, page, size);
     }
 
     private void requireUser(long userId) {

@@ -3,6 +3,7 @@
 from .admin_user_view import AdminUserView
 from .admin_user_view_credit_level import AdminUserViewCreditLevel
 from .admin_user_view_role import AdminUserViewRole
+from .api_response_author_review_view import ApiResponseAuthorReviewView
 from .api_response_avatar_view import ApiResponseAvatarView
 from .api_response_block_status_view import ApiResponseBlockStatusView
 from .api_response_chat_ticket_view import ApiResponseChatTicketView
@@ -136,6 +137,8 @@ from .applied_task_view_category import AppliedTaskViewCategory
 from .applied_task_view_matching_mode import AppliedTaskViewMatchingMode
 from .applied_task_view_reward_type import AppliedTaskViewRewardType
 from .applied_task_view_status import AppliedTaskViewStatus
+from .author_review_view import AuthorReviewView
+from .author_review_view_status import AuthorReviewViewStatus
 from .avatar_view import AvatarView
 from .block_status_view import BlockStatusView
 from .cancel_interaction_type import CancelInteractionType
@@ -193,6 +196,7 @@ from .fulfillment_history_view_from_status import FulfillmentHistoryViewFromStat
 from .fulfillment_history_view_to_status import FulfillmentHistoryViewToStatus
 from .fulfillment_view import FulfillmentView
 from .fulfillment_view_status import FulfillmentViewStatus
+from .get_my_content_review_target_type import GetMyContentReviewTargetType
 from .groups_status import GroupsStatus
 from .groups_target_type import GroupsTargetType
 from .home_post_view import HomePostView
@@ -397,6 +401,7 @@ __all__ = (
     "AdminUserView",
     "AdminUserViewCreditLevel",
     "AdminUserViewRole",
+    "ApiResponseAuthorReviewView",
     "ApiResponseAvatarView",
     "ApiResponseBlockStatusView",
     "ApiResponseChatTicketView",
@@ -482,6 +487,8 @@ __all__ = (
     "AppliedTaskViewMatchingMode",
     "AppliedTaskViewRewardType",
     "AppliedTaskViewStatus",
+    "AuthorReviewView",
+    "AuthorReviewViewStatus",
     "AvatarView",
     "BlockStatusView",
     "CancelInteractionType",
@@ -539,6 +546,7 @@ __all__ = (
     "FulfillmentHistoryViewToStatus",
     "FulfillmentView",
     "FulfillmentViewStatus",
+    "GetMyContentReviewTargetType",
     "GroupsStatus",
     "GroupsTargetType",
     "HomePostView",

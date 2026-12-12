@@ -169,8 +169,18 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
                 .andExpect(jsonPath("$.data.items[0].id").value(postId));
         mvc.perform(get("/posts/replied").param("tag", "校园活动").header("Authorization", peerToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].post.id").value(postId));
+        jdbc.update("INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES(?,'POST',?,'LIKE')",
+                peer, postId);
         mvc.perform(get("/posts/marked").param("tag", "自习").header("Authorization", peerToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(postId));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(postId))
+                .andExpect(jsonPath("$.data[0].viewerLiked").value(true))
+                .andExpect(jsonPath("$.data[0].viewerMarked").value(true));
+        mvc.perform(get("/users/" + owner + "/posts").header("Authorization", peerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].viewerMarked").value(true))
+                .andExpect(jsonPath("$.data.items[0].viewerLiked").value(true));
+        mvc.perform(get("/users/" + owner + "/posts").header("Authorization", ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].viewerMarked").value(false))
+                .andExpect(jsonPath("$.data.items[0].viewerLiked").value(false));
         mvc.perform(get("/content").param("tag", "自习"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].sourceId").value(postId))
