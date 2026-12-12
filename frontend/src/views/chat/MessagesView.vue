@@ -8,7 +8,7 @@ import {
 } from '@lucide/vue'
 import { searchUsers } from '@/api/account'
 import { createConversation, listConversations, markAllConversationsRead } from '@/api/chat'
-import { listNotifications, markAllNotificationsRead } from '@/api/notification'
+import { listNotifications, markAllNotificationsRead, markNotificationRead } from '@/api/notification'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
@@ -18,6 +18,7 @@ import { useNotificationStore } from '@/stores/notification'
 import { useSessionStore } from '@/stores/session'
 import BlockListDrawer from '@/components/chat/BlockListDrawer.vue'
 import ChatThread from '@/components/chat/ChatThread.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
@@ -27,8 +28,8 @@ type NotificationType = NonNullable<Notification['type']>
 type GroupKey = 'all' | 'task' | 'community' | 'system'
 
 /**
- * 消息 = 私聊 + 服务通知，合成一个收件箱。左列是会话，置顶「服务通知」，
- * 右侧按选中的会话切换：通知窗口按日期分段，私聊就是一个对话窗口。
+ * 消息 = 私聊 + 站内通知，同一份会话列表。通知是一条普通会话，按最近活动时间
+ * 与其他对话一起排序，不置顶；选中哪条右侧才显示哪条，默认什么都不选。
  */
 const route = useRoute()
 const router = useRouter()
@@ -38,7 +39,7 @@ const socket = useChatConnection()
 const notifications = useNotificationStore()
 
 const conversationId = computed(() => Number(route.params.conversationId) || 0)
-const showingNotifications = computed(() => !conversationId.value)
+const showingNotifications = computed(() => route.name === 'message-notifications')
 /** 窄屏下一次只显示一栏：进入通知窗口或某个对话后，会话列表让位。 */
 const stageOpen = computed(() => conversationId.value > 0 || route.name === 'message-notifications')
 
@@ -57,6 +58,9 @@ const searchKeyword = ref('')
 const conversations = useRequest<Awaited<ReturnType<typeof listConversations>>>()
 const userSearch = useRequest<Schema<'PagedResultUserSearchView'>>()
 const noticeFeed = useRequest<Awaited<ReturnType<typeof listNotifications>>>()
+/** 列表里的「通知」行要一条能代表它的最新通知：标题作摘要、时间参与排序。 */
+const noticeHead = useRequest<Awaited<ReturnType<typeof listNotifications>>>()
+const refreshNoticeHead = () => noticeHead.load(() => listNotifications({ page: 1, size: 1 }))
 const { busy, run } = useAction()
 let refreshTimer: ReturnType<typeof setTimeout> | undefined
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -88,6 +92,32 @@ const groupTabs: { key: GroupKey; label: string; icon: typeof Bell }[] = [
 
 const refreshConversations = () => conversations.load(() => listConversations({ page: page.value }))
 
+type InboxItem =
+  | { key: string; sortAt: number; kind: 'notice' }
+  | { key: string; sortAt: number; kind: 'conversation'; entry: Schema<'ConversationView'> }
+
+function activityTime(value?: string) {
+  if (!value) return 0
+  const time = new Date(value).getTime()
+  return Number.isNaN(time) ? 0 : time
+}
+
+const inboxEntries = computed<InboxItem[]>(() => {
+  const items: InboxItem[] = []
+  const latest = noticeHead.data.value?.items?.[0]
+  if (page.value === 1 && latest) {
+    items.push({ key: 'notice', kind: 'notice', sortAt: activityTime(latest.createdAt) })
+  }
+  for (const entry of conversations.data.value?.items ?? []) {
+    items.push({ key: `conversation-${entry.id}`, kind: 'conversation', entry, sortAt: activityTime(entry.lastMessageAt) })
+  }
+  return items.sort((a, b) => b.sortAt - a.sortAt)
+})
+
+const noticePreview = computed(() => noticeHead.data.value?.items?.[0])
+const retryInbox = () => Promise.all([refreshConversations(), refreshNoticeHead()])
+const noticeUnread = computed(() => inbox.notifications)
+
 function synchronize() {
   clearTimeout(refreshTimer)
   refreshTimer = setTimeout(() => void refreshConversations(), 100)
@@ -109,12 +139,15 @@ async function runUserSearch() {
 }
 
 watch([page, () => session.sessionVersion], refreshConversations, { immediate: true })
-watch([noticePage, noticeGroup], reloadNotices, { immediate: true })
+watch([noticePage, noticeGroup], () => Promise.all([reloadNotices(), refreshNoticeHead()]), { immediate: true })
 watch(() => socket.synchronization, synchronize)
 watch(() => socket.latest, frame => {
   if (frame?.type === 'MESSAGE') synchronize()
 })
-watch(() => notifications.revision, () => { void reloadNotices() })
+watch(() => notifications.revision, () => {
+  void reloadNotices()
+  void refreshNoticeHead()
+})
 watch(searchKeyword, () => {
   clearTimeout(searchTimer)
   if (!trimmedSearch.value) {
@@ -159,6 +192,18 @@ async function readNotices() {
     await markAllNotificationsRead()
     await Promise.all([reloadNotices(), inbox.refreshNotifications()])
   }, '全部通知已标为已读')
+}
+
+/** 单条已读：就地更新这一条，并把未读计数收回。 */
+async function readNotice(notice: Notification) {
+  if (!notice.id || notice.readAt) return
+  await run(async () => {
+    const updated = await markNotificationRead(notice.id!)
+    const items = noticeFeed.data.value?.items
+    const target = items?.find(item => item.id === notice.id)
+    if (target) target.readAt = updated.readAt ?? new Date().toISOString()
+    await Promise.all([inbox.refreshNotifications(), refreshNoticeHead()])
+  })
 }
 
 function actionLabel(type?: Notification['relatedType']) {
@@ -219,7 +264,7 @@ function dayLabel(date?: Date) {
       <el-button link type="primary" size="small" @click="socket.connect()">重新连接</el-button>
     </div>
 
-    <div class="messages-frame" :class="{ 'messages-frame--has-active': stageOpen }">
+    <div class="messages-frame" :class="{ 'messages-frame--has-active': stageOpen || conversationId > 0 }">
       <aside class="messages-sidebar" aria-label="会话列表">
         <div class="messages-sidebar__top">
           <div class="messages-sidebar__title">
@@ -297,52 +342,55 @@ function dayLabel(date?: Date) {
           </template>
 
           <template v-else>
-            <router-link
-              class="conversation-link conversation-link--pinned"
-              :class="{ 'conversation-link--selected': showingNotifications }"
-              :to="{ name: 'message-notifications' }"
-            >
-              <span class="pinned-avatar" aria-hidden="true"><Bell :size="16" /></span>
-              <div class="conversation-info">
-                <div class="conversation-row-top">
-                  <strong class="conversation-peer">服务通知</strong>
-                </div>
-                <div class="conversation-row-bottom">
-                  <span class="conversation-preview">任务、社区与系统消息</span>
-                  <span v-if="inbox.notifications" class="conversation-unread tabular">
-                    {{ inbox.notifications > 99 ? '99+' : inbox.notifications }}
-                  </span>
-                </div>
-              </div>
-            </router-link>
-
             <LoadState
-              :loading="conversations.loading.value && !conversations.data.value"
-              :error="conversations.error.value"
-              :empty="!conversations.data.value?.items?.length"
-              empty-text="暂无私聊会话"
-              @retry="refreshConversations"
+              :loading="(conversations.loading.value && !conversations.data.value) || (noticeHead.loading.value && !noticeHead.data.value)"
+              :error="conversations.error.value || noticeHead.error.value"
+              :empty="!inboxEntries.length"
+              empty-text="还没有会话"
+              @retry="retryInbox"
             >
               <div class="conversation-list">
-                <router-link
-                  v-for="entry in conversations.data.value?.items ?? []"
-                  :key="entry.id"
-                  class="conversation-link"
-                  :class="{ 'conversation-link--selected': entry.id === conversationId }"
-                  :to="{ name: 'message-thread', params: { conversationId: entry.id } }"
-                >
-                  <UserAvatar :src="entry.peerAvatarUrl" :name="entry.peerNickname" size="sm" />
-                  <div class="conversation-info">
-                    <div class="conversation-row-top">
-                      <strong class="conversation-peer">{{ entry.peerNickname || '同学' }}</strong>
-                      <span v-if="entry.lastMessageAt" class="conversation-time tabular">{{ formatRelativeTime(entry.lastMessageAt) }}</span>
+                <template v-for="item in inboxEntries" :key="item.key">
+                  <router-link
+                    v-if="item.kind === 'notice'"
+                    class="conversation-link"
+                    :class="{ 'conversation-link--selected': showingNotifications }"
+                    :to="{ name: 'message-notifications' }"
+                  >
+                    <span class="notice-avatar" aria-hidden="true"><Bell :size="16" /></span>
+                    <div class="conversation-info">
+                      <div class="conversation-row-top">
+                        <strong class="conversation-peer">通知</strong>
+                        <span v-if="noticePreview?.createdAt" class="conversation-time tabular">
+                          {{ formatRelativeTime(noticePreview.createdAt) }}
+                        </span>
+                      </div>
+                      <div class="conversation-row-bottom">
+                        <span class="conversation-preview">{{ noticePreview?.title || '任务、社区与系统消息' }}</span>
+                        <span v-if="noticeUnread" class="conversation-unread tabular">{{ noticeUnread > 99 ? '99+' : noticeUnread }}</span>
+                      </div>
                     </div>
-                    <div class="conversation-row-bottom">
-                      <span class="conversation-preview">{{ entry.lastMessagePreview || '暂无消息' }}</span>
-                      <span v-if="entry.unreadCount" class="conversation-unread tabular">{{ entry.unreadCount > 99 ? '99+' : entry.unreadCount }}</span>
+                  </router-link>
+
+                  <router-link
+                    v-else
+                    class="conversation-link"
+                    :class="{ 'conversation-link--selected': item.entry.id === conversationId }"
+                    :to="{ name: 'message-thread', params: { conversationId: item.entry.id } }"
+                  >
+                    <UserAvatar :src="item.entry.peerAvatarUrl" :name="item.entry.peerNickname" size="sm" />
+                    <div class="conversation-info">
+                      <div class="conversation-row-top">
+                        <strong class="conversation-peer">{{ item.entry.peerNickname || '同学' }}</strong>
+                        <span v-if="item.entry.lastMessageAt" class="conversation-time tabular">{{ formatRelativeTime(item.entry.lastMessageAt) }}</span>
+                      </div>
+                      <div class="conversation-row-bottom">
+                        <span class="conversation-preview">{{ item.entry.lastMessagePreview || '暂无消息' }}</span>
+                        <span v-if="item.entry.unreadCount" class="conversation-unread tabular">{{ item.entry.unreadCount > 99 ? '99+' : item.entry.unreadCount }}</span>
+                      </div>
                     </div>
-                  </div>
-                </router-link>
+                  </router-link>
+                </template>
               </div>
               <PagePagination v-model="page" :total="conversations.data.value?.total" :size="conversations.data.value?.size" />
             </LoadState>
@@ -351,14 +399,14 @@ function dayLabel(date?: Date) {
       </aside>
 
       <div class="messages-stage">
-        <!-- 服务通知：一个按日期分段的通知窗口 -->
+        <!-- 通知：按日期分段的通知流，单条也可以标为已读 -->
         <div v-if="showingNotifications" class="notice-pane">
           <header class="notice-pane__head">
             <router-link class="notice-pane__back" :to="{ name: 'messages' }" aria-label="返回会话列表">
               <ArrowLeft :size="17" aria-hidden="true" />
             </router-link>
             <div class="notice-pane__title">
-              <h2>服务通知</h2>
+              <h2>通知</h2>
               <span v-if="inbox.notifications" class="muted tabular">{{ inbox.notifications }} 条未读</span>
             </div>
             <button
@@ -412,16 +460,45 @@ function dayLabel(date?: Date) {
                   <p v-if="notice.content && notice.content !== notice.title" class="preserve-lines notice-entry__content">
                     {{ notice.content }}
                   </p>
-                  <router-link v-if="destination(notice)" class="action-link notice-entry__link" :to="destination(notice)!">
-                    {{ actionLabel(notice.relatedType) }}
-                    <ArrowRight :size="13" aria-hidden="true" />
-                  </router-link>
+                  <button
+                    v-else-if="notice.id && !notice.readAt"
+                    type="button"
+                    class="action-link notice-entry__read"
+                    :disabled="busy"
+                    @click="readNotice(notice)"
+                  >
+                    标为已读
+                  </button>
+                  <div class="notice-entry__actions">
+                    <router-link
+                      v-if="destination(notice)"
+                      class="action-link"
+                      :to="destination(notice)!"
+                      @click="readNotice(notice)"
+                    >
+                      {{ actionLabel(notice.relatedType) }}
+                      <ArrowRight :size="13" aria-hidden="true" />
+                    </router-link>
+                    <button
+                      v-if="notice.id && !notice.readAt && notice.content && notice.content !== notice.title"
+                      type="button"
+                      class="action-link"
+                      :disabled="busy"
+                      @click="readNotice(notice)"
+                    >
+                      标为已读
+                    </button>
+                  </div>
                 </article>
               </section>
             </LoadState>
           </div>
 
           <PagePagination v-model="noticePage" :total="noticeFeed.data.value?.total" :size="noticeFeed.data.value?.size" />
+        </div>
+
+        <div v-else-if="!conversationId" class="stage-idle">
+          <EmptyState text="选择左侧的会话开始查看" />
         </div>
 
         <!-- 私聊：一个对话窗口 -->
@@ -446,27 +523,23 @@ function dayLabel(date?: Date) {
 
 .messages-frame {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: 272px minmax(0, 1fr);
   height: calc(100dvh - var(--header-offset, 60px) - 128px);
-  min-height: 480px;
-  background: var(--color-surface);
-  border: var(--card-border);
-  border-radius: var(--radius-card);
-  overflow: hidden;
+  min-height: 460px;
 }
 
 .messages-sidebar {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--color-border-soft);
+  padding: 6px 18px 0 0;
+  border-right: 1px solid var(--color-divider);
 }
 
 .messages-sidebar__top {
   display: grid;
   gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border-soft);
+  padding: 0 0 10px;
 }
 
 .messages-sidebar__title {
@@ -478,8 +551,9 @@ function dayLabel(date?: Date) {
 
 .messages-sidebar__heading {
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: 1.15rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--color-text);
 }
 
@@ -502,7 +576,7 @@ function dayLabel(date?: Date) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px;
+  padding: 2px 12px 12px 0;
 }
 
 .conversation-list {
@@ -515,7 +589,7 @@ function dayLabel(date?: Date) {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 9px 10px;
+  padding: 8px 10px;
   border-radius: var(--radius-control);
   border: 1px solid transparent;
   background: transparent;
@@ -532,13 +606,7 @@ function dayLabel(date?: Date) {
   border-color: var(--color-brand-border);
 }
 
-.conversation-link--pinned {
-  margin-bottom: 6px;
-  border-bottom: 1px solid var(--color-divider);
-  border-radius: var(--radius-control) var(--radius-control) 0 0;
-}
-
-.pinned-avatar {
+.notice-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -621,6 +689,13 @@ function dayLabel(date?: Date) {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  padding-left: 20px;
+}
+
+.stage-idle {
+  flex: 1;
+  display: grid;
+  place-items: center;
 }
 
 .notice-pane {
@@ -678,14 +753,15 @@ function dayLabel(date?: Date) {
 }
 
 .notice-day + .notice-day {
-  margin-top: 18px;
+  margin-top: 20px;
 }
 
 .notice-day__label {
   position: sticky;
   top: 0;
-  margin: 0 0 6px;
-  padding: 4px 0;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 0 4px;
   background: var(--color-surface);
   font-size: var(--font-size-xs);
   font-weight: 600;
@@ -693,20 +769,14 @@ function dayLabel(date?: Date) {
 }
 
 .notice-entry {
+  position: relative;
   display: grid;
-  gap: 5px;
-  padding: 12px 14px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--color-border-soft);
+  gap: 4px;
+  padding: 13px 0;
 }
 
 .notice-entry + .notice-entry {
-  margin-top: 8px;
-}
-
-.notice-entry--unread {
-  background: var(--color-surface-subtle);
-  border-color: var(--color-brand-border);
+  border-top: 1px solid var(--color-divider);
 }
 
 .notice-entry__head {
@@ -744,13 +814,35 @@ function dayLabel(date?: Date) {
   color: var(--color-text-secondary);
 }
 
-.notice-entry__link {
-  justify-self: start;
+.notice-entry__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.notice-entry__actions a,
+.notice-entry__actions button {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   font-size: var(--font-size-xs);
   color: var(--color-brand);
+}
+
+.notice-entry__actions button {
+  padding: 0;
+}
+
+.notice-entry__actions button:disabled {
+  opacity: 0.5;
+}
+
+.notice-entry__read {
+  justify-self: start;
+  padding: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
 }
 
 @media (max-width: 780px) {

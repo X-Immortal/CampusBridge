@@ -7,7 +7,6 @@ import {
   ClipboardList,
   LogOut,
   Menu,
-  MessageSquare,
   PenLine,
   Plus,
   ShieldCheck,
@@ -64,6 +63,9 @@ const primaryLinks = [
   { name: 'messages', label: '消息' },
   { name: 'my-tasks', label: '我的' }
 ] as const
+
+/** 导航上的未读总数 = 各会话未读 + 通知未读，和进去看到的一致。 */
+const unreadTotal = computed(() => inbox.messages + inbox.notifications)
 
 const displayName = computed(() => {
   if (!session.identity) return ''
@@ -129,6 +131,9 @@ function handleAccountCommand(command: string) {
                 :class="{ 'is-active': isPrimaryActive(item.name) }"
               >
                 {{ item.label }}
+                <span v-if="item.name === 'messages' && unreadTotal" class="main-nav__badge tabular">
+                  {{ unreadTotal > 99 ? '99+' : unreadTotal }}
+                </span>
               </router-link>
             </template>
           </nav>
@@ -161,19 +166,7 @@ function handleAccountCommand(command: string) {
             </template>
           </el-dropdown>
           <template v-if="session.identity">
-            <router-link
-              v-if="router.hasRoute('messages')"
-              :to="{ name: 'messages' }"
-              class="icon-nav-btn"
-              :class="{ 'is-active': String(route.name ?? '').startsWith('message') }"
-              :aria-label="inbox.messages ? '消息，' + inbox.messages + ' 条未读' : '消息'"
-              title="消息"
-            >
-              <MessageSquare :size="17" aria-hidden="true" />
-              <span v-if="inbox.messages" class="icon-nav-btn__badge tabular">{{ inbox.messages > 99 ? '99+' : inbox.messages }}</span>
-            </router-link>
-
-            <el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
+<el-dropdown trigger="click" placement="bottom-end" @command="handleAccountCommand">
               <button type="button" class="account-trigger" :disabled="busy" aria-label="个人菜单">
                 <UserAvatar :src="inbox.profile?.avatarUrl" :name="displayName" size="xs" />
                 <span class="account-trigger__name">{{ displayName }}</span>
@@ -334,6 +327,22 @@ function handleAccountCommand(command: string) {
   font-weight: 700;
 }
 
+.main-nav__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  margin-left: 5px;
+  padding: 0 5px;
+  vertical-align: 1px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--color-text-on-primary);
+  background: var(--color-brand);
+  border-radius: var(--radius-badge);
+}
+
 .publish-cta {
   height: 32px;
   min-height: 32px;
@@ -378,51 +387,6 @@ function handleAccountCommand(command: string) {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-
-.icon-nav-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 32px;
-  color: var(--color-text-secondary);
-  background: var(--color-surface);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  transition: background-color var(--transition-fast), color var(--transition-fast),
-    border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.icon-nav-btn:hover {
-  background: var(--color-surface-hover);
-  border-color: var(--control-border-hover);
-  color: var(--color-brand);
-}
-
-.icon-nav-btn.is-active {
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
-  border-color: var(--color-brand-border);
-}
-
-.icon-nav-btn__badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.65rem;
-  font-weight: 700;
-  background: var(--color-danger);
-  color: var(--color-text-on-primary);
-  border-radius: var(--radius-badge);
-  border: 1.5px solid var(--color-surface);
 }
 
 .account-trigger {
