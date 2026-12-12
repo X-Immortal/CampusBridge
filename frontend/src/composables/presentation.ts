@@ -23,14 +23,23 @@ export function formatShortDateTime(value?: string | null) {
 }
 
 const dayFormat = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'long' })
+const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'Asia/Shanghai' })
+const dayMs = 86_400_000
 
 export function messageDay(value?: string) {
   const time = campusTimestamp(value)
-  if (Number.isNaN(time)) return '更早'
+  return Number.isNaN(time) ? '更早' : dayLabel(time, Date.now(), 'notice')
+}
+
+function dayLabel(time: number, now: number, usage: 'notice' | 'chat') {
   const day = dayFormat.format(time)
-  const today = dayFormat.format(Date.now())
-  if (day === today) return '今天'
-  if (day === dayFormat.format(Date.now() - 86_400_000)) return '昨天'
+  const today = dayFormat.format(now)
+  if (day === today) return usage === 'chat' ? '' : '今天'
+  if (day === dayFormat.format(now - dayMs)) return '昨天'
+  const weekAgo = now - 7 * dayMs
+  if (usage === 'chat' && time > weekAgo && time < now && day !== dayFormat.format(weekAgo)) {
+    return weekday.format(time)
+  }
   return day.startsWith(today.split('年')[0] + '年') ? day.split('年')[1] : day
 }
 
@@ -71,6 +80,21 @@ const dayStamp = new Intl.DateTimeFormat('en-CA', {
 const monthDay = new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric', day: 'numeric', timeZone: 'Asia/Shanghai',
 })
+
+const chatGapMs = 5 * 60_000
+
+export function chatTimeDivider(value?: string, previousValue?: string, now = Date.now()) {
+  const instant = campusTimestamp(value)
+  if (Number.isNaN(instant)) return
+  const previous = campusTimestamp(previousValue)
+  const day = dayStamp.format(instant)
+  const sameDay = Number.isFinite(previous) && day === dayStamp.format(previous)
+  if (sameDay && instant - previous < chatGapMs) return
+
+  const time = clock.format(instant)
+  const label = sameDay ? '' : dayLabel(instant, now, 'chat')
+  return label ? `${label} ${time}` : time
+}
 
 /** 截止时刻：近两天说“今天/明天 + 时分”，更远说“月日 + 时分”。 */
 export function formatDeadlineMoment(value?: string | null) {

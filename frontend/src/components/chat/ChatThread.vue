@@ -6,7 +6,7 @@ import { ArrowLeft, CheckCheck, Flag, MoreHorizontal, ShieldBan, UserRound } fro
 import { blockUser, checkBlock, markConversationRead, unblockUser } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
-import { messageDay } from '@/composables/presentation'
+import { chatTimeDivider } from '@/composables/presentation'
 import { useChatTitles } from '@/composables/useChatTitles'
 import ReportButton from '@/components/report/ReportButton.vue'
 import ChatMessage from './ChatMessage.vue'
@@ -44,12 +44,10 @@ const context = computed<Schema<'MessageContext'> | undefined>(() => {
 
 const titleFor = useChatTitles(messages, context)
 const rows = computed(() => {
-  let previousDay = ''
-  return messages.value.map(message => {
+  const now = Date.now()
+  return messages.value.map((message, index, list) => {
     const own = message.senderId === session.identity?.id
-    const day = messageDay(message.createdAt)
-    const divider = previousDay === day ? undefined : day
-    previousDay = day
+    const divider = chatTimeDivider(message.createdAt, list[index - 1]?.createdAt, now)
     const name = own ? inbox.profile?.nickname : data.value?.peerNickname
     const avatar = own ? inbox.profile?.avatarUrl : data.value?.peerAvatarUrl
     return { message, own, name, avatar, divider }
@@ -223,7 +221,7 @@ void reload()
           <el-skeleton v-if="historyLoading && !messages.length" :rows="2" animated />
           <EmptyState v-else-if="!messages.length && !historyError" text="暂无消息，发一句打个招呼吧" />
           <template v-for="{ message, own, name, avatar, divider } in rows" :key="message.id">
-            <div v-if="divider" class="chat-day">{{ divider }}</div>
+            <time v-if="divider" class="chat-time" :datetime="message.createdAt">{{ divider }}</time>
             <ChatMessage
               :message="message" :context-title="titleFor(message.contextType, message.contextId)"
               :own="own" :name="name" :avatar="avatar"
@@ -277,7 +275,16 @@ void reload()
 .thread-alert { border-radius: 0; border-inline: none; flex: none; }
 .chat-history { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; scrollbar-width: thin; }
 .chat-log { display: flex; flex-direction: column; gap: 14px; padding: 17px 26px 18px; }
-.chat-day, .thread-older {
+.chat-time {
+  align-self: center;
+  padding: 2px 9px;
+  border-radius: 12px;
+  background: #e2e5ed;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+.thread-older {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -285,7 +292,6 @@ void reload()
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
-.chat-day::before, .chat-day::after { content: ''; width: 34px; height: 1px; background: #dadee7; }
 .thread-composer { background: var(--color-surface); border-top: 1px solid var(--chat-divider); }
 @media (max-width: 780px) {
   .mobile-back { display: inline-flex; }

@@ -5,11 +5,29 @@ import { effectScope, ref } from 'vue'
 import { http } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { useChatTitles } from '@/composables/useChatTitles'
-import { messageDay } from '@/composables/presentation'
+import { chatTimeDivider, messageDay } from '@/composables/presentation'
 
 it('私信按校园日期分组，跨年保留年份', () => {
   assert.equal(messageDay('2022-02-03T23:59:00'), '2022年2月3日')
   assert.equal(messageDay('2022-02-03T16:00:00Z'), '2022年2月4日')
+})
+
+it('私信按相邻消息的间隔分段，满五分钟或跨天再显示时间', () => {
+  const now = Date.parse('2026-12-13T12:00:00+08:00')
+  assert.equal(chatTimeDivider('2026-12-13T09:00:00', undefined, now), '09:00')
+  assert.equal(chatTimeDivider('2026-12-13T09:04:59', '2026-12-13T09:00:00', now), undefined)
+  assert.equal(chatTimeDivider('2026-12-13T09:08:00', '2026-12-13T09:04:59', now), undefined)
+  assert.equal(chatTimeDivider('2026-12-13T09:13:00', '2026-12-13T09:08:00', now), '09:13')
+  assert.equal(chatTimeDivider('2026-12-12T16:00:00Z', '2026-12-12T23:59:00', now), '00:00')
+})
+
+it('私信每天首次标时显示相对日期，同一天后续只显示时分', () => {
+  const now = Date.parse('2026-12-13T12:00:00+08:00')
+  assert.equal(chatTimeDivider('2026-12-12T18:40:00', undefined, now), '昨天 18:40')
+  assert.equal(chatTimeDivider('2026-12-09T19:55:00', undefined, now), '星期三 19:55')
+  assert.equal(chatTimeDivider('2026-12-09T20:55:00', '2026-12-09T19:55:00', now), '20:55')
+  assert.equal(chatTimeDivider('2026-12-06T18:40:00', undefined, now), '12月6日 18:40')
+  assert.equal(chatTimeDivider('2025-12-06T18:40:00', undefined, now), '2025年12月6日 18:40')
 })
 
 it('同页引用去重，帖子与任务同号时分别匹配，省略的标题不可见', async t => {
