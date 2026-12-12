@@ -1,6 +1,7 @@
 package com.campusbridge.governance.dto.view;
 
 import com.campusbridge.common.spi.ReportTarget;
+import com.campusbridge.governance.entity.ContentReport;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
@@ -16,7 +17,8 @@ public record ReportGroup(
     /** 聚合查询的原始行，摘要由服务层按最近一条举报回填。 */
     public record Row(ReportTarget targetType, long targetId, long reportCount, long latestReportId,
                       LocalDateTime lastReportedAt) {
-        public ReportGroup toView(String summary) {
+        public ReportGroup toView(ContentReport latest) {
+            String summary = latest == null ? null : ReportTargetSummary.of(latest);
             return new ReportGroup(targetType, targetId, summary, reportCount, latestReportId, lastReportedAt);
         }
     }

@@ -104,6 +104,18 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     @Test
+    void missingSnapshotFieldDoesNotHideOtherReportGroups() {
+        long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "违规资料", "核对昵称")).id();
+        db.update("UPDATE reports SET evidence_snapshot=JSON_OBJECT() WHERE id=?", id);
+        long other = user("Other", UserRole.USER);
+        reports.submit(reporter, new CreateReport(ReportTarget.USER, other, "违规资料", "核对昵称"));
+
+        assertThat(reports.groups(ReportState.PENDING, ReportTarget.USER, 1, 100).items())
+                .anyMatch(group -> group.targetId() == owner && group.targetSummary() == null)
+                .anyMatch(group -> group.targetId() == other && "Other".equals(group.targetSummary()));
+    }
+
+    @Test
     void concurrentMergedDecisionsApplyOnePenaltyAndKeepOriginalImage() throws Exception {
         byte[] png = Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
