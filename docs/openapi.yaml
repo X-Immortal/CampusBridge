@@ -5429,6 +5429,11 @@ paths:
           - WITHDRAWN
           - TERMINATED_PROVIDER_BREACH
           - TERMINATED_REQUESTER_BREACH
+      - in: query
+        name: keyword
+        required: false
+        schema:
+          type: string
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -5699,6 +5704,79 @@ paths:
       security:
       - bearerAuth: []
       summary: 查询个人任务工作台
+      tags:
+      - 任务与履约
+  /users/me/tasks/overview:
+    get:
+      operationId: taskOverview
+      parameters:
+      - in: query
+        name: section
+        required: false
+        schema:
+          type: string
+          default: PENDING
+          enum:
+          - PENDING
+          - RECENT
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultTaskOverviewItem"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 分页查看本人待处理任务或最近进展
+      tags:
+      - 任务与履约
+  /users/me/tasks/pending-count:
+    get:
+      operationId: pendingTaskCount
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseLong"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 查询本人待处理任务数
       tags:
       - 任务与履约
   /users/search:
@@ -6893,6 +6971,18 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PagedResultTaskListItemView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultTaskOverviewItem:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultTaskOverviewItem"
         message:
           type: string
         meta:
@@ -8397,8 +8487,21 @@ components:
     MyFulfillmentView:
       type: object
       properties:
+        confirmationTimeoutRemindedAt:
+          type: string
+          format: date-time
         fulfillment:
           $ref: "#/components/schemas/FulfillmentView"
+        myRole:
+          type: string
+          enum:
+          - REQUESTER
+          - PROVIDER
+        peerName:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
         task:
           $ref: "#/components/schemas/PublicTaskSummary"
     MyReplyPostView:
@@ -8815,6 +8918,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaskListItemView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultTaskOverviewItem:
+      type: object
+      description: 按页返回的查询结果
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskOverviewItem"
         page:
           type: integer
           format: int32
@@ -9947,6 +10067,78 @@ components:
         routeHint:
           type: string
         status:
+          type: string
+          description: 任务发布与招募状态
+          enum:
+          - PENDING_REVIEW
+          - OPEN
+          - IN_PROGRESS
+          - COMPLETED
+          - CANCELLED
+          - TERMINATED
+          - REJECTED
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    TaskOverviewItem:
+      type: object
+      description: 当前账号参与的任务及下一步操作
+      properties:
+        candidateCount:
+          type: integer
+          format: int32
+        confirmationTimeoutRemindedAt:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
+        dueAt:
+          type: string
+          format: date-time
+          description: 选人截止时间或提醒后可自动验收的起始时间
+        fulfillmentId:
+          type: integer
+          format: int64
+        fulfillmentStatus:
+          type: string
+          description: 单次履约状态
+          enum:
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - DISPUTE_COMPLETED
+          - WITHDRAWN
+          - TERMINATED_PROVIDER_BREACH
+          - TERMINATED_REQUESTER_BREACH
+        myRole:
+          type: string
+          enum:
+          - REQUESTER
+          - PROVIDER
+          - APPLICANT
+        nextAction:
+          type: string
+          enum:
+          - SELECT_PROVIDER
+          - SUBMIT
+          - RESUBMIT
+          - CONFIRM
+        peerId:
+          type: integer
+          format: int64
+        peerName:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        taskId:
+          type: integer
+          format: int64
+        taskStatus:
           type: string
           description: 任务发布与招募状态
           enum:

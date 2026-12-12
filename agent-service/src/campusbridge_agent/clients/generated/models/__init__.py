@@ -75,6 +75,9 @@ from .api_response_paged_result_task_dispute_view import (
 from .api_response_paged_result_task_list_item_view import (
     ApiResponsePagedResultTaskListItemView,
 )
+from .api_response_paged_result_task_overview_item import (
+    ApiResponsePagedResultTaskOverviewItem,
+)
 from .api_response_paged_result_user_follow_view import (
     ApiResponsePagedResultUserFollowView,
 )
@@ -222,6 +225,7 @@ from .moderation_decision_view_action import ModerationDecisionViewAction
 from .moderation_decision_view_severity import ModerationDecisionViewSeverity
 from .moderation_decision_view_target_type import ModerationDecisionViewTargetType
 from .my_fulfillment_view import MyFulfillmentView
+from .my_fulfillment_view_my_role import MyFulfillmentViewMyRole
 from .my_reply_post_view import MyReplyPostView
 from .my_report import MyReport
 from .my_report_status import MyReportStatus
@@ -249,6 +253,7 @@ from .paged_result_report_view import PagedResultReportView
 from .paged_result_review_ticket_view import PagedResultReviewTicketView
 from .paged_result_task_dispute_view import PagedResultTaskDisputeView
 from .paged_result_task_list_item_view import PagedResultTaskListItemView
+from .paged_result_task_overview_item import PagedResultTaskOverviewItem
 from .paged_result_user_follow_view import PagedResultUserFollowView
 from .paged_result_user_search_view import PagedResultUserSearchView
 from .paged_result_verification_detail import PagedResultVerificationDetail
@@ -335,6 +340,12 @@ from .task_list_item_view_category import TaskListItemViewCategory
 from .task_list_item_view_matching_mode import TaskListItemViewMatchingMode
 from .task_list_item_view_reward_type import TaskListItemViewRewardType
 from .task_list_item_view_status import TaskListItemViewStatus
+from .task_overview_item import TaskOverviewItem
+from .task_overview_item_fulfillment_status import TaskOverviewItemFulfillmentStatus
+from .task_overview_item_my_role import TaskOverviewItemMyRole
+from .task_overview_item_next_action import TaskOverviewItemNextAction
+from .task_overview_item_task_status import TaskOverviewItemTaskStatus
+from .task_overview_section import TaskOverviewSection
 from .task_reason_request import TaskReasonRequest
 from .task_view import TaskView
 from .task_view_category import TaskViewCategory
@@ -418,6 +429,7 @@ __all__ = (
     "ApiResponsePagedResultReviewTicketView",
     "ApiResponsePagedResultTaskDisputeView",
     "ApiResponsePagedResultTaskListItemView",
+    "ApiResponsePagedResultTaskOverviewItem",
     "ApiResponsePagedResultUserFollowView",
     "ApiResponsePagedResultUserSearchView",
     "ApiResponsePagedResultVerificationDetail",
@@ -551,6 +563,7 @@ __all__ = (
     "ModerationDecisionViewSeverity",
     "ModerationDecisionViewTargetType",
     "MyFulfillmentView",
+    "MyFulfillmentViewMyRole",
     "MyReplyPostView",
     "MyReport",
     "MyReportStatus",
@@ -578,6 +591,7 @@ __all__ = (
     "PagedResultReviewTicketView",
     "PagedResultTaskDisputeView",
     "PagedResultTaskListItemView",
+    "PagedResultTaskOverviewItem",
     "PagedResultUserFollowView",
     "PagedResultUserSearchView",
     "PagedResultVerificationDetail",
@@ -662,6 +676,12 @@ __all__ = (
     "TaskListItemViewMatchingMode",
     "TaskListItemViewRewardType",
     "TaskListItemViewStatus",
+    "TaskOverviewItem",
+    "TaskOverviewItemFulfillmentStatus",
+    "TaskOverviewItemMyRole",
+    "TaskOverviewItemNextAction",
+    "TaskOverviewItemTaskStatus",
+    "TaskOverviewSection",
     "TaskReasonRequest",
     "TaskView",
     "TaskViewCategory",

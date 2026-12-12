@@ -152,4 +152,74 @@
   </select>
 
 
+  <sql id="overviewRows">
+    SELECT scope.task_id, t.title, scope.my_role, t.status AS task_status,
+           f.id AS fulfillment_id, f.status AS fulfillment_status,
+           CASE WHEN scope.my_role='REQUESTER' THEN f.provider_id ELSE t.requester_id END AS peer_id,
+           CASE WHEN scope.my_role='REQUESTER' AND t.status='OPEN' AND t.matching_mode='APPLICATION'
+                     AND t.deadline &gt; #{now} THEN
+               (SELECT COUNT(*) FROM task_applications a
+                WHERE a.task_id=t.id AND a.status='PENDING'
+                  AND EXISTS (SELECT 1 FROM campus_verifications v
+                              WHERE v.user_id=a.applicant_id AND v.status='VERIFIED'))
+                ELSE 0 END AS candidate_count,
+           t.deadline, f.submitted_at, f.confirmation_timeout_reminded_at,
+           GREATEST(t.updated_at, COALESCE(f.updated_at, t.updated_at),
+                    COALESCE(scope.applied_at, t.updated_at)) AS updated_at
+    FROM (
+      SELECT id AS task_id, 'REQUESTER' AS my_role, NULL AS applied_at
+      FROM tasks WHERE requester_id=#{viewer}
+      UNION ALL
+      SELECT active.task_id, 'PROVIDER', NULL
+      FROM task_fulfillments active JOIN tasks original
+        ON original.id=active.task_id AND original.current_fulfillment_id=active.id
+      WHERE active.provider_id=#{viewer}
+      UNION ALL
+      SELECT a.task_id, 'APPLICANT', a.created_at
+      FROM task_applications a JOIN tasks recruiting ON recruiting.id=a.task_id
+      WHERE a.applicant_id=#{viewer} AND a.status='PENDING' AND recruiting.status='OPEN'
+    ) scope
+    JOIN tasks t ON t.id=scope.task_id
+    LEFT JOIN task_fulfillments f ON f.id=t.current_fulfillment_id AND f.task_id=t.id
+      AND (t.requester_id=#{viewer} OR f.provider_id=#{viewer})
+  </sql>
+
+  <sql id="overviewSection">
+    FROM (
+      SELECT entry.*,
+          CASE
+            WHEN candidate_count &gt; 0 THEN 'SELECT_PROVIDER'
+            WHEN my_role='PROVIDER' AND fulfillment_status='IN_PROGRESS'
+              THEN IF(submitted_at IS NULL, 'SUBMIT', 'RESUBMIT')
+            WHEN my_role='REQUESTER' AND fulfillment_status='PENDING_CONFIRMATION' THEN 'CONFIRM'
+          END AS next_action
+      FROM (<include refid="overviewRows"/>) entry
+    ) work
+    <choose>
+      <when test="section.name() == 'PENDING'">WHERE next_action IS NOT NULL</when>
+      <otherwise>WHERE next_action IS NULL</otherwise>
+    </choose>
+  </sql>
+
+  <select id="countOverview" resultType="long">
+    SELECT COUNT(*) <include refid="overviewSection"/>
+  </select>
+
+  <select id="selectOverview" resultType="com.campusbridge.task.dto.view.TaskOverviewItem">
+    SELECT page.task_id, page.title, page.my_role, page.task_status, page.fulfillment_id, page.fulfillment_status,
+           page.peer_id, profile.nickname AS peer_name, page.next_action, page.candidate_count, page.deadline,
+           page.submitted_at, page.confirmation_timeout_reminded_at, page.due_at, page.updated_at
+    FROM (
+      SELECT work.*,
+             CASE WHEN next_action='SELECT_PROVIDER' THEN deadline
+                  WHEN next_action='CONFIRM' THEN DATE_ADD(confirmation_timeout_reminded_at, INTERVAL 24 HOUR)
+             END AS due_at
+      <include refid="overviewSection"/>
+      ORDER BY due_at IS NULL, due_at, updated_at DESC, task_id DESC
+      LIMIT #{limit} OFFSET #{offset}
+    ) page
+    LEFT JOIN user_profiles profile ON profile.user_id=page.peer_id
+    ORDER BY page.due_at IS NULL, page.due_at, page.updated_at DESC, page.task_id DESC
+  </select>
+
 </mapper>

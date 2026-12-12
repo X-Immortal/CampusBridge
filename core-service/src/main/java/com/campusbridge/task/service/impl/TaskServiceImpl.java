@@ -11,6 +11,9 @@ import com.campusbridge.common.event.ContentReviewRequested;
 import com.campusbridge.common.event.ContentReviewWithdrawn;
 import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.payment.service.EscrowService;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.task.dto.view.TaskOverviewItem;
+import com.campusbridge.task.enums.TaskOverviewSection;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
@@ -80,6 +83,23 @@ public class TaskServiceImpl implements TaskService {
     @Transactional(readOnly = true)
     public List<String> preferredCampuses(long userId, int limit) {
         return tasks.selectPreferredCampuses(userId, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long pendingCount(long userId) {
+        return tasks.countOverview(userId, TaskOverviewSection.PENDING, LocalDateTime.now());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PagedResult<TaskOverviewItem> overview(long userId, TaskOverviewSection section, PageQuery query) {
+        LocalDateTime now = LocalDateTime.now();
+        long total = tasks.countOverview(userId, section, now);
+        long offset = (query.getPage() - 1L) * query.getSize();
+        List<TaskOverviewItem> items = offset >= total ? List.of()
+                : tasks.selectOverview(userId, section, now, offset, query.getSize());
+        return new PagedResult<>(items, query.getPage(), query.getSize(), total);
     }
 
     private PagedResult<TaskView> page(Page<TaskView> rows) {

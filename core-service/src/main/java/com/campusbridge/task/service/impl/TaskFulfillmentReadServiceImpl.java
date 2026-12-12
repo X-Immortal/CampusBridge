@@ -5,10 +5,10 @@ import com.campusbridge.account.security.CurrentCaller;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.file.dto.view.FileView;
 import com.campusbridge.file.service.FileService;
+import com.campusbridge.task.dto.query.MyFulfillmentQuery;
 import com.campusbridge.task.dto.view.CompletionProofView;
 import com.campusbridge.task.dto.view.CompletionSubmissionView;
 import com.campusbridge.task.dto.view.FulfillmentDetailView;
@@ -23,8 +23,6 @@ import com.campusbridge.task.dto.view.TaskFulfillmentView;
 import com.campusbridge.task.entity.CompletionProof;
 import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.entity.TaskFulfillment;
-import com.campusbridge.task.enums.FulfillmentRole;
-import com.campusbridge.task.enums.FulfillmentStatus;
 import com.campusbridge.task.mapper.CompletionProofFileMapper;
 import com.campusbridge.task.mapper.CompletionProofFileMapper.ProofFile;
 import com.campusbridge.task.mapper.CompletionProofMapper;
@@ -53,9 +51,8 @@ public class TaskFulfillmentReadServiceImpl implements TaskFulfillmentReadServic
     private final ApiPaths apiPaths;
 
     @Override
-    public PagedResult<MyFulfillmentView> mine(long viewer, FulfillmentRole role, FulfillmentStatus status,
-                                               PageQuery query) {
-        var page = fulfillments.selectMine(new Page<>(query.getPage(), query.getSize()), viewer, role, status);
+    public PagedResult<MyFulfillmentView> mine(long viewer, MyFulfillmentQuery query) {
+        var page = fulfillments.selectMine(new Page<>(query.getPage(), query.getSize()), viewer, query);
         var taskIds = page.getRecords().stream().map(TaskFulfillment::getTaskId).distinct().toList();
         if (taskIds.isEmpty()) {
             return new PagedResult<>(List.of(), query.getPage(), query.getSize(), page.getTotal());
@@ -63,7 +60,7 @@ public class TaskFulfillmentReadServiceImpl implements TaskFulfillmentReadServic
         var summaries = tasks.selectByIds(taskIds).stream()
                 .collect(Collectors.toMap(Task::getId, PublicTaskSummary::from));
         var items = page.getRecords().stream()
-                .map(row -> new MyFulfillmentView(FulfillmentView.from(row), summaries.get(row.getTaskId())))
+                .map(row -> MyFulfillmentView.from(row, summaries.get(row.getTaskId()), viewer))
                 .toList();
         return new PagedResult<>(items, query.getPage(), query.getSize(), page.getTotal());
     }

@@ -2,13 +2,11 @@ package com.campusbridge.task.controller;
 
 import com.campusbridge.account.security.UserPrincipal;
 import com.campusbridge.common.web.ApiResponse;
-import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.view.FulfillmentDetailView;
 import com.campusbridge.task.dto.view.FulfillmentView;
 import com.campusbridge.task.dto.view.MyFulfillmentView;
-import com.campusbridge.task.enums.FulfillmentRole;
-import com.campusbridge.task.enums.FulfillmentStatus;
+import com.campusbridge.task.dto.query.MyFulfillmentQuery;
 import com.campusbridge.task.service.TaskFulfillmentReadService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,7 +19,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "任务与履约")
@@ -36,10 +33,8 @@ public class FulfillmentController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     public ApiResponse<PagedResult<MyFulfillmentView>> listMyFulfillments(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @RequestParam(required = false) FulfillmentRole role,
-            @RequestParam(required = false) FulfillmentStatus status,
-            @Valid @ModelAttribute PageQuery query) {
-        return ApiResponse.success(fulfillments.mine(principal.getUserId(), role, status, query));
+            @Valid @ModelAttribute MyFulfillmentQuery query) {
+        return ApiResponse.success(fulfillments.mine(principal.getUserId(), query));
     }
 
     @GetMapping("/tasks/{taskId}/fulfillments")

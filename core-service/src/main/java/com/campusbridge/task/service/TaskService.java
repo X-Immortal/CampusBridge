@@ -1,5 +1,8 @@
 package com.campusbridge.task.service;
 
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.task.dto.view.TaskOverviewItem;
+import com.campusbridge.task.enums.TaskOverviewSection;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
@@ -23,6 +26,10 @@ public interface TaskService {
     List<String> preferredCampuses(long userId, int limit);
 
     PagedResult<TaskView> listMyTasks(long userId, MyTaskQuery query);
+
+    long pendingCount(long userId);
+
+    PagedResult<TaskOverviewItem> overview(long userId, TaskOverviewSection section, PageQuery query);
 
     default TaskView getTaskDetail(Long taskId) {
         return getTaskDetail(taskId, null);

@@ -18,6 +18,7 @@ def _get_kwargs(
     *,
     role: ListMyFulfillmentsRole | Unset = UNSET,
     status: ListMyFulfillmentsStatus | Unset = UNSET,
+    keyword: str | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> dict[str, Any]:
@@ -35,6 +36,8 @@ def _get_kwargs(
         json_status = status.value
 
     params["status"] = json_status
+
+    params["keyword"] = keyword
 
     params["page"] = page
 
@@ -93,6 +96,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     role: ListMyFulfillmentsRole | Unset = UNSET,
     status: ListMyFulfillmentsStatus | Unset = UNSET,
+    keyword: str | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> Response[ApiResponsePagedResultMyFulfillmentView | ErrorResponse]:
@@ -101,6 +105,7 @@ def sync_detailed(
     Args:
         role (ListMyFulfillmentsRole | Unset):
         status (ListMyFulfillmentsStatus | Unset): 单次履约状态
+        keyword (str | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -115,6 +120,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         role=role,
         status=status,
+        keyword=keyword,
         page=page,
         size=size,
     )
@@ -131,6 +137,7 @@ def sync(
     client: AuthenticatedClient,
     role: ListMyFulfillmentsRole | Unset = UNSET,
     status: ListMyFulfillmentsStatus | Unset = UNSET,
+    keyword: str | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> ApiResponsePagedResultMyFulfillmentView | ErrorResponse | None:
@@ -139,6 +146,7 @@ def sync(
     Args:
         role (ListMyFulfillmentsRole | Unset):
         status (ListMyFulfillmentsStatus | Unset): 单次履约状态
+        keyword (str | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -154,6 +162,7 @@ def sync(
         client=client,
         role=role,
         status=status,
+        keyword=keyword,
         page=page,
         size=size,
     ).parsed
@@ -164,6 +173,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     role: ListMyFulfillmentsRole | Unset = UNSET,
     status: ListMyFulfillmentsStatus | Unset = UNSET,
+    keyword: str | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> Response[ApiResponsePagedResultMyFulfillmentView | ErrorResponse]:
@@ -172,6 +182,7 @@ async def asyncio_detailed(
     Args:
         role (ListMyFulfillmentsRole | Unset):
         status (ListMyFulfillmentsStatus | Unset): 单次履约状态
+        keyword (str | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -186,6 +197,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         role=role,
         status=status,
+        keyword=keyword,
         page=page,
         size=size,
     )
@@ -200,6 +212,7 @@ async def asyncio(
     client: AuthenticatedClient,
     role: ListMyFulfillmentsRole | Unset = UNSET,
     status: ListMyFulfillmentsStatus | Unset = UNSET,
+    keyword: str | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> ApiResponsePagedResultMyFulfillmentView | ErrorResponse | None:
@@ -208,6 +221,7 @@ async def asyncio(
     Args:
         role (ListMyFulfillmentsRole | Unset):
         status (ListMyFulfillmentsStatus | Unset): 单次履约状态
+        keyword (str | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -224,6 +238,7 @@ async def asyncio(
             client=client,
             role=role,
             status=status,
+            keyword=keyword,
             page=page,
             size=size,
         )

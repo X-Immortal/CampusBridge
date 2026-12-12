@@ -4,6 +4,10 @@ import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.governance.service.ReviewTicketService;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.task.enums.TaskNextAction;
+import com.campusbridge.task.enums.TaskOverviewRole;
+import com.campusbridge.task.enums.TaskOverviewSection;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
@@ -257,6 +261,82 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     @Test
+    void overviewCountsTasksBeforePagingAndChangesWithWithdrawalsAndDeadline() {
+        long id = tasks.createTask(asVerified(owner), form("帮忙取书", MatchingMode.APPLICATION)).id();
+        long other = user(true, false);
+        var msg = new CreateTaskApplicationRequest("可以帮忙");
+        var first = matching.createApplication(asVerified(provider), id, msg);
+        var second = matching.createApplication(asVerified(other), id, msg);
+        PageQuery page = new PageQuery();
+        page.setSize(1);
+        var pending = TaskOverviewSection.PENDING;
+        var recent = TaskOverviewSection.RECENT;
+        assertThat(tasks.pendingCount(owner)).isOne();
+        assertThat(tasks.overview(owner, pending, page).items()).singleElement().satisfies(item -> {
+            assertThat(item.taskId()).isEqualTo(id);
+            assertThat(item.candidateCount()).isEqualTo(2);
+            assertThat(item.nextAction()).isEqualTo(TaskNextAction.SELECT_PROVIDER);
+            assertThat(item.dueAt()).isEqualTo(item.deadline());
+        });
+        assertThat(tasks.overview(provider, recent, page).items()).singleElement()
+                .satisfies(item -> assertThat(item.myRole()).isEqualTo(TaskOverviewRole.APPLICANT));
+        assertThat(tasks.pendingCount(provider)).isZero();
+        long another = tasks.createTask(asVerified(other), form()).id();
+        matching.acceptDirect(asVerified(owner), another);
+        assertThat(tasks.pendingCount(owner)).isEqualTo(2);
+        var result = tasks.overview(owner, pending, page);
+        assertThat(result.total()).isEqualTo(2);
+        assertThat(result.items().get(0).taskId()).isEqualTo(id);
+        page.setPage(2);
+        assertThat(tasks.overview(owner, pending, page).items().get(0).taskId()).isEqualTo(another);
+        page.setPage(1);
+        matching.withdrawApplication(other, second.getId());
+        assertThat(tasks.overview(owner, pending, page).items().get(0).candidateCount()).isOne();
+        matching.withdrawApplication(provider, first.getId());
+        assertThat(tasks.pendingCount(owner)).isOne();
+        matching.createApplication(asVerified(provider), id, msg);
+        expire(id);
+        assertThat(tasks.pendingCount(owner)).isOne();
+        assertThat(tasks.overview(owner, recent, page).items().get(0).candidateCount()).isZero();
+    }
+
+    @Test
+    void overviewFollowsTheCurrentDeliveryAcrossRolesAndReminders() {
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
+        var pending = TaskOverviewSection.PENDING;
+        var recent = TaskOverviewSection.RECENT;
+        PageQuery page = new PageQuery();
+        assertThat(tasks.overview(provider, pending, page).items()).singleElement().satisfies(item -> {
+            assertThat(item.nextAction()).isEqualTo(TaskNextAction.SUBMIT);
+            assertThat(item.fulfillmentId()).isEqualTo(fid);
+            assertThat(item.dueAt()).isNull();
+        });
+        assertThat(tasks.overview(owner, recent, page).items().get(0).peerId()).isEqualTo(provider);
+        var proof = new SubmitCompletionRequest("已提交");
+        long first = completion.submitCompletionProof(provider, id, proof).getId();
+        assertThat(tasks.pendingCount(provider)).isZero();
+        assertThat(tasks.overview(owner, pending, page).items().get(0).dueAt()).isNull();
+        ageSubmission(fid);
+        timeouts.processTimeouts(LocalDateTime.now());
+        assertThat(tasks.overview(owner, pending, page).items()).singleElement().satisfies(item -> {
+            assertThat(item.nextAction()).isEqualTo(TaskNextAction.CONFIRM);
+            assertThat(item.dueAt()).isEqualTo(item.confirmationTimeoutRemindedAt().plusHours(24));
+        });
+        completion.rejectCompletion(owner, id, fid, first, "请补交");
+        assertThat(tasks.pendingCount(owner)).isZero();
+        assertThat(tasks.overview(provider, pending, page).items().get(0).nextAction())
+                .isEqualTo(TaskNextAction.RESUBMIT);
+        long second = completion.submitCompletionProof(provider, id, proof).getId();
+        assertThat(tasks.overview(owner, pending, page).items().get(0).dueAt()).isNull();
+        completion.confirmCompletion(owner, id, fid, second);
+        assertThat(tasks.pendingCount(owner)).isZero();
+        assertThat(tasks.overview(owner, recent, page).items().get(0).fulfillmentStatus())
+                .isEqualTo(FulfillmentStatus.COMPLETED);
+        assertThat(tasks.overview(user(true, false), recent, page).items()).isEmpty();
+    }
+
+    @Test
     void simultaneousCandidateSelectionRejectsOthersAndAllowsReapplicationAfterExit() throws Exception {
         long id = tasks.createTask(asVerified(owner), form("帮忙取书", MatchingMode.APPLICATION)).id();
         long other = user(true, false);
@@ -314,6 +394,8 @@ class TaskConsistencyMySqlTest implements TestCaller {
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(confirmationReminder(fid)).isNotNull();
         long d = disputes.open(owner, id, "交付不符", List.of()).getId();
+        assertThat(tasks.pendingCount(owner)).isZero();
+        assertThat(tasks.pendingCount(provider)).isZero();
         assertThat(confirmationReminder(fid)).isNull();
         assertThatThrownBy(() -> disputes.open(provider, id, "重复", List.of())).isInstanceOf(BusinessException.class);
         disputes.supplement(provider, d, "接收记录", List.of());

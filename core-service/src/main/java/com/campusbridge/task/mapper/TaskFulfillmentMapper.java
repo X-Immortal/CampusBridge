@@ -7,7 +7,7 @@ import com.campusbridge.task.dto.view.FulfillmentParticipants;
 import com.campusbridge.task.dto.view.FulfillmentView;
 import com.campusbridge.task.entity.TaskFulfillment;
 import com.campusbridge.task.enums.FulfillmentStatus;
-import com.campusbridge.task.enums.FulfillmentRole;
+import com.campusbridge.task.dto.query.MyFulfillmentQuery;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
@@ -18,8 +18,7 @@ public interface TaskFulfillmentMapper extends BaseMapper<TaskFulfillment> {
 
     TaskFulfillment selectReadable(long fulfillmentId, long viewer, boolean admin);
 
-    Page<TaskFulfillment> selectMine(Page<TaskFulfillment> page, long viewer, FulfillmentRole role,
-                                     FulfillmentStatus status);
+    Page<TaskFulfillment> selectMine(Page<TaskFulfillment> page, long viewer, MyFulfillmentQuery query);
 
     FulfillmentParticipants participants(long taskId, Long fulfillmentId);
 

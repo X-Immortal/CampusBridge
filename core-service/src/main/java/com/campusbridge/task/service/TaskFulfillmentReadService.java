@@ -1,18 +1,16 @@
 package com.campusbridge.task.service;
 
-import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.view.FulfillmentDetailView;
 import com.campusbridge.task.dto.view.FulfillmentParticipants;
 import com.campusbridge.task.dto.view.FulfillmentRecordView;
 import com.campusbridge.task.dto.view.FulfillmentView;
 import com.campusbridge.task.dto.view.MyFulfillmentView;
-import com.campusbridge.task.enums.FulfillmentRole;
-import com.campusbridge.task.enums.FulfillmentStatus;
+import com.campusbridge.task.dto.query.MyFulfillmentQuery;
 import java.util.List;
 
 public interface TaskFulfillmentReadService {
-    PagedResult<MyFulfillmentView> mine(long viewer, FulfillmentRole role, FulfillmentStatus status, PageQuery query);
+    PagedResult<MyFulfillmentView> mine(long viewer, MyFulfillmentQuery query);
 
     List<FulfillmentView> readable(long taskId, long viewer);
 

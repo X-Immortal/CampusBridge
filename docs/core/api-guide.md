@@ -57,7 +57,9 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ## 任务、积分与履约
 
-`GET /tasks` 和综合内容流 `GET /content` 的任务结果只含截止时间尚未到达的 `OPEN` 任务。使用 `GET /users/me/tasks`（支持按 `role` 筛选发布者或接单者）查看本人发布和参与的正式任务，使用 `GET /users/me/fulfillments`（支持按 `role` 与履约状态 `status` 如 `DISPUTED` 筛选）查看本人参与的单次履约列表，个人草稿箱独立使用 `/task-drafts`。公开主页的发单记录还包括执行中和已完成的任务。任务列表、个人任务和内容流的 `campus` 筛选值最多 50 个字符。内容流使用 `keyword`、`tag`、`itemTypes`、`sortBy`、`page` 和 `size` 查询，`followingOnly=true` 时只返回当前用户已关注作者发布的内容，未登录调用返回 401。`category`、`campus`、`rewardType` 三个任务条件设置后内容流只返回任务条目；`tag` 设置后只返回帖子条目，两类条件不能同时生效。每条 `ContentItemView` 附带作者头像 `authorAvatarUrl`、帖子配图地址 `images` 与 `imageCount`、`replyCount`、`likeCount`，以及当前请求用户的 `viewerLiked`、`viewerMarked`；帖子状态为 `PUBLISHED`，任务状态为 `OPEN`。任务条目另带任务品类 `category` 和 `deadline`，配图为空。积分账户、每日签到和积分流水分别使用 `GET /points`（含 `checkedInToday`、连续签到天数 `streakDays` 与最近七天的 `recentCheckInDates`）、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。今日尚未签到时，连续天数统计到昨天，签到后计入今天。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
+`GET /users/me/tasks/overview` 按当前账号查询任务概览，使用 `page`、`size` 分页。默认 `section=PENDING` 按时限优先列出待办，`section=RECENT` 按最近进展列出其他任务和待选申请。选人按任务计一次，`candidateCount` 给出有效申请数。交付、重交和验收按当前履约计一次。列表的 `nextAction` 指明本人下一步，`dueAt` 仅在有明确时限时返回。选人打开 `taskId`，交付与验收打开 `fulfillmentId`。`GET /users/me/tasks/pending-count` 只返回待办件数，与待办分页的 `total` 使用相同条件。
+
+`GET /tasks` 和综合内容流 `GET /content` 的任务结果只含截止时间尚未到达的 `OPEN` 任务。使用 `GET /users/me/tasks`（支持按 `role` 筛选发布者或接单者）查看本人发布和参与的正式任务，使用 `GET /users/me/fulfillments`（支持按 `role`、履约状态 `status` 和任务标题或描述关键词 `keyword` 筛选）查看本人参与的单次履约列表，个人草稿箱独立使用 `/task-drafts`。公开主页的发单记录还包括执行中和已完成的任务。任务列表、个人任务和内容流的 `campus` 筛选值最多 50 个字符。内容流使用 `keyword`、`tag`、`itemTypes`、`sortBy`、`page` 和 `size` 查询，`followingOnly=true` 时只返回当前用户已关注作者发布的内容，未登录调用返回 401。`category`、`campus`、`rewardType` 三个任务条件设置后内容流只返回任务条目；`tag` 设置后只返回帖子条目，两类条件不能同时生效。每条 `ContentItemView` 附带作者头像 `authorAvatarUrl`、帖子配图地址 `images` 与 `imageCount`、`replyCount`、`likeCount`，以及当前请求用户的 `viewerLiked`、`viewerMarked`；帖子状态为 `PUBLISHED`，任务状态为 `OPEN`。任务条目另带任务品类 `category` 和 `deadline`，配图为空。积分账户、每日签到和积分流水分别使用 `GET /points`（含 `checkedInToday`、连续签到天数 `streakDays` 与最近七天的 `recentCheckInDates`）、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。今日尚未签到时，连续天数统计到昨天，签到后计入今天。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
 
 | 操作 | 请求与结果 |
 | --- | --- |
@@ -68,7 +70,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | 确定接单人 | 直接接单调用 `POST /tasks/{id}/accept`。申请模式由申请人 `POST /tasks/{id}/applications`，发布人 `POST /tasks/{id}/applications/{applicationId}/accept` 选人。成功即创建一次履约，任务与当前履约进入 `IN_PROGRESS` |
 | 交付与验收 | 接单人 `POST /tasks/{id}/completion` 提交图文凭证。发布者调用 `/completion/confirm` 确认或 `/completion/reject` 退回。两者的 JSON 请求体均须携带查看时的 `fulfillmentId` 和 `proofId`，退回另填 `reason`。履约或凭证已变化时返回 409，重新读取详情并由发布者核对后再决定 |
 | 退出或取消 | 接单人用 `POST /tasks/{id}/provider-withdrawal` 附原因退出。超过五分钟扣 6 信用分；仍在招募期则继续招募、托管续冻，已到期则取消退款。发布人用 `POST /tasks/{id}/cancel` 取消待审或招募中任务 |
-| 任务与履约查询 | `GET /tasks/{id}` 仅返回任务本体（含发布者/当前接单者公开信息、评价画像及按权限投影的 `routeHint`）。`GET /tasks/{id}/fulfillments` 返回当前用户在该任务下有权查看的履约列表，`GET /users/me/fulfillments` 支持按 `role` 与 `status` 筛选本人参与的履约列表（`TaskFulfillmentView` 含该次履约对应的 `requesterName` 与 `providerName`），`GET /fulfillments/{fulfillmentId}` 按单次履约参与关系返回履约本体、基础任务摘要 `PublicTaskSummary`（含报酬方式、线上金额、报酬说明、校区与地点与截止时间，完成标准按需通过 `GET /tasks/{taskId}` 组合读取）、按履约状态控制的 `routeHint`、凭证列表 `submissions`、履约历史 `history` 及关联争议摘要 |
+| 任务与履约查询 | `GET /tasks/{id}` 仅返回任务本体（含发布者/当前接单者公开信息、评价画像及按权限投影的 `routeHint`）。`GET /tasks/{id}/fulfillments` 返回当前用户在该任务下有权查看的履约列表，`GET /users/me/fulfillments` 可按角色、状态和任务关键词筛选，返回每次履约的本人角色 `myRole`、对方昵称 `peerName`、最近提交时间和实际提醒时间，`GET /fulfillments/{fulfillmentId}` 按单次履约参与关系返回履约本体、基础任务摘要 `PublicTaskSummary`（含报酬方式、线上金额、报酬说明、校区与地点与截止时间，完成标准按需通过 `GET /tasks/{taskId}` 组合读取）、按履约状态控制的 `routeHint`、凭证列表 `submissions`、履约历史 `history` 及关联争议摘要 |
 
 `GET /task-applications/mine` 返回本人申请与任务公开摘要。招募取消、超时取消或举报下架时，待处理申请转为 `CANCELLED` 并获得 `handledAt`。任务重开后，可通过原申请入口重新提交并复用申请编号。摘要包含任务当前状态。
 

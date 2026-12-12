@@ -73,6 +73,40 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
+    void fulfillmentHistoryUsesTheCounterpartyOfEachRecord() throws Exception {
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?, '发布同学'), (?, '接单同学')",
+                owner, provider);
+        mvc.perform(get("/users/me/fulfillments").header("Authorization", bearer(provider)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].myRole").value("PROVIDER"))
+                .andExpect(jsonPath("$.data.items[0].peerName").value("发布同学"));
+        mvc.perform(get("/users/me/fulfillments").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].myRole").value("REQUESTER"))
+                .andExpect(jsonPath("$.data.items[0].peerName").value("接单同学"));
+    }
+
+    @Test
+    void taskOverviewUsesCallerAndRejectsInvalidSectionsAndPages() throws Exception {
+        String overview = "/users/me/tasks/overview";
+        String pending = "/users/me/tasks/pending-count";
+        mvc.perform(get(overview)).andExpect(status().isUnauthorized());
+        mvc.perform(get(pending)).andExpect(status().isUnauthorized());
+        mvc.perform(get(overview).param("section", "unknown").header("Authorization", bearer(provider)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(overview).param("size", "101").header("Authorization", bearer(provider)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(pending).header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(1));
+        mvc.perform(get(overview).header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].nextAction").value("SUBMIT"))
+                .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
+        mvc.perform(get(overview).param("section", "RECENT").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
+    }
+
+    @Test
     void discoveryComposesThePublicProfileAndPublishedTasks() throws Exception {
         jdbc.update("INSERT INTO user_profiles(user_id,nickname,interest_tags) VALUES(?, '路人', JSON_ARRAY('看书'))",
                 owner);
@@ -226,6 +260,16 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 + "submitted_at,rejected_at) VALUES(?,?,?, ?,NOW() - INTERVAL 2 HOUR,NOW() - INTERVAL 1 HOUR)",
                 first, former, "earlier proof", "please add a photo");
         String path = "/tasks/" + taskId;
+        mvc.perform(get("/users/me/tasks/overview").param("section", "RECENT")
+                        .header("Authorization", bearer(former)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/users/me/fulfillments").param("keyword", prefix + "replacement")
+                        .param("role", "REQUESTER").param("size", "1").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(1));
+        mvc.perform(get("/users/me/fulfillments").param("keyword", prefix + "active")
+                        .header("Authorization", bearer(former)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
         mvc.perform(get("/users/me/tasks").param("keyword", prefix + "replacement").param("role", "PROVIDER")
                         .header("Authorization", bearer(former)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))

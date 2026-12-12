@@ -13,6 +13,9 @@ import com.campusbridge.task.enums.TaskStatus;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.campusbridge.task.dto.view.TaskOverviewItem;
+import com.campusbridge.task.enums.TaskOverviewSection;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
@@ -28,6 +31,11 @@ public interface TaskMapper extends BaseMapper<Task> {
 
     Page<TaskView> selectWorkspace(Page<TaskView> page, @Param("viewer") long viewer,
                                    @Param("query") MyTaskQuery query);
+
+    long countOverview(long viewer, TaskOverviewSection section, LocalDateTime now);
+
+    List<TaskOverviewItem> selectOverview(long viewer, TaskOverviewSection section, LocalDateTime now,
+                                          long offset, int limit);
 
     List<TaskView> selectRecommendedTasks(@Param("size") int size);
 
