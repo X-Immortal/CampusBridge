@@ -150,6 +150,7 @@ async function remove() {
           <div v-if="post" class="detail-stack">
             <div v-if="statusNotice" class="status-banner" :class="`status-banner--${statusNotice.tone}`">
               <span>{{ statusNotice.text }}</span>
+              <router-link v-if="owner" class="action-link" :to="{ name: 'my-posts' }">查看我的帖子</router-link>
             </div>
 
             <article class="post-article">
@@ -253,6 +254,7 @@ async function remove() {
                       <Star :size="16" :fill="data?.markedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
                       <span class="tabular">{{ post.markCount ?? 0 }}</span>
                     </button>
+                    <router-link v-if="data?.markedByCurrentUser" class="action-link" :to="{ name: 'marked-posts' }">我的收藏</router-link>
                     <a class="post-foot-action" href="#post-replies" :aria-label="`回复，当前 ${post.replyCount ?? 0}`" title="查看回复">
                       <MessageSquare :size="16" aria-hidden="true" />
                       <span class="tabular">{{ post.replyCount ?? 0 }}</span>
@@ -319,7 +321,7 @@ async function remove() {
       </div>
 
       <aside class="focus-rail" aria-label="社区热议">
-        <RecommendationsPanel posts-only />
+        <RecommendationsPanel posts-only :exclude-post-id="id" />
       </aside>
     </div>
 

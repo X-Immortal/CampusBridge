@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
-import { ArrowLeft, FileWarning, Save, ShieldCheck } from '@lucide/vue'
+import BackLink from '@/components/shared/BackLink.vue'
+import { FileWarning, Save, ShieldCheck } from '@lucide/vue'
 import {
   createTask, createTaskDraft, getTaskDetail, getTaskDraft, publishTaskDraft, updateTaskDraft
 } from '@/api/task'
@@ -135,10 +136,7 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="发布导航">
-      <router-link class="crumb-back" :to="{ name: 'home', query: { view: 'tasks' } }">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回求助
-      </router-link>
+      <BackLink :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />
       <router-link class="crumb-link" :to="{ name: 'task-drafts' }">我的草稿箱</router-link>
     </nav>
 

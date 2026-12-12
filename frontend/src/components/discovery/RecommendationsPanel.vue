@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ArrowUpRight } from '@lucide/vue'
 import { getRecommendations } from '@/api/discovery'
 import { listTasks } from '@/api/task'
@@ -8,17 +8,18 @@ import { formatDeadlineStatus } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
 import TaskReward from '@/components/task/TaskReward.vue'
 
-const props = defineProps<{ postsOnly?: boolean }>()
+const props = defineProps<{ postsOnly?: boolean; excludePostId?: number }>()
 const activeTab = ref<'tasks' | 'posts'>(props.postsOnly ? 'posts' : 'tasks')
 
 const posts = useRequest<Result<'getRecommendations'>>()
 void posts.load(getRecommendations)
+const suggestedPosts = computed(() => posts.data.value?.hotPosts?.filter(item => item.id !== props.excludePostId).slice(0, 6))
 const tasks = useRequest<Result<'listTasks'>>()
 if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATED_AT_DESC' }))
 </script>
 
 <template>
-  <section class="paper-surface ranking" :aria-label="postsOnly ? '社区热议' : '最新招募与社区热议'">
+  <section class="paper-surface ranking" :aria-label="postsOnly ? '推荐帖子' : '推荐任务与推荐帖子'">
     <div class="ranking__heading">
       <div v-if="!postsOnly" class="ranking__tabs" role="tablist" aria-label="右侧榜单切换">
         <button
@@ -28,7 +29,7 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
           :aria-selected="activeTab === 'tasks'"
           @click="activeTab = 'tasks'"
         >
-          最新招募
+          推荐任务
         </button>
         <button
           type="button"
@@ -37,10 +38,10 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
           :aria-selected="activeTab === 'posts'"
           @click="activeTab = 'posts'"
         >
-          社区热议
+          推荐帖子
         </button>
       </div>
-      <h2 v-else>社区热议</h2>
+      <h2 v-else>推荐帖子</h2>
 
       <router-link v-if="!postsOnly && activeTab === 'tasks'" :to="{ name: 'home', query: { view: 'tasks' } }">
         全部 <ArrowUpRight :size="13" aria-hidden="true" />
@@ -66,8 +67,8 @@ if (!props.postsOnly) void tasks.load(() => listTasks({ size: 6, sortBy: 'CREATE
     </template>
 
     <template v-else>
-      <ul v-if="posts.data.value?.hotPosts?.length">
-        <li v-for="(item, index) in posts.data.value.hotPosts.slice(0, 6)" :key="item.id">
+      <ul v-if="suggestedPosts?.length">
+        <li v-for="(item, index) in suggestedPosts" :key="item.id">
           <router-link v-if="item.id" class="ranking__post" :to="{ name: 'post-detail', params: { postId: item.id } }">
             <span class="ranking__index tabular" :class="{ 'is-top': index < 3 }">{{ index + 1 }}</span>
             <span class="ranking__title">{{ item.title }}</span>

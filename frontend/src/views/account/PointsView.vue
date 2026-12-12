@@ -83,6 +83,10 @@ function formatDelta(delta?: number | null) {
       </el-button>
     </section>
 
+    <p v-if="account" class="muted tabular">
+      连续签到 {{ account.streakDays }} 天 · 近七天签到 {{ account.recentCheckInDates?.length ?? 0 }} 次
+      <span v-if="account.recentCheckInDates?.length">（{{ account.recentCheckInDates.map(day => day.slice(5)).join('、') }}）</span>
+    </p>
     <div class="mine-tabs">
       <button class="mine-tab" :class="{ 'is-active': panel === 'transactions' }" @click="panel = 'transactions'">积分流水</button>
       <button class="mine-tab" :class="{ 'is-active': panel === 'frozen' }" @click="panel = 'frozen'">冻结中的任务</button>

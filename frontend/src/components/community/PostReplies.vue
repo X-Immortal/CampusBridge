@@ -62,6 +62,16 @@ watch([page, () => props.post.id], () => {
   void reload()
 }, { immediate: true })
 
+const focusedReply = computed(() => Number(route.query.reply) || undefined)
+const missingReply = ref(false)
+watch([data, focusedReply], async () => {
+  if (!focusedReply.value || !data.value) return
+  await nextTick()
+  const target = document.getElementById('reply-' + focusedReply.value)
+  missingReply.value = !target
+  target?.scrollIntoView({ block: 'center' })
+})
+
 function displayedChildren(root: Reply): Reply[] {
   if (root.id && expanded[root.id]) return expanded[root.id].items
   return root.childPreview ?? []
@@ -190,6 +200,7 @@ async function removeReply(row: Reply, rootId?: number) {
 
 <template>
   <section id="post-replies" class="paper-surface replies" aria-labelledby="replies-heading">
+    <p v-if="focusedReply && missingReply" class="muted">当前页未找到这条回复，可继续查看其他讨论。</p>
     <header class="replies-head">
       <h2 id="replies-heading">全部回复</h2>
       <span class="muted tabular">{{ post.replyCount ?? data?.total ?? 0 }} 条</span>
@@ -207,7 +218,7 @@ async function removeReply(row: Reply, rootId?: number) {
             :id="row.id ? `reply-${row.id}` : undefined"
             :key="row.id"
             class="reply-item"
-            :class="{ 'reply-item--pinned': row.id === pinnedReplyId }"
+            :class="{ 'reply-item--pinned': row.id === pinnedReplyId, 'focused-reply': !!focusedReply && row.id === focusedReply }"
           >
             <div class="reply-item__top">
               <div class="reply-item__author">
@@ -284,6 +295,7 @@ async function removeReply(row: Reply, rootId?: number) {
                 :id="child.id ? `reply-${child.id}` : undefined"
                 :key="child.id"
                 class="reply-child"
+                :class="{ 'focused-reply': !!focusedReply && child.id === focusedReply }"
               >
                 <div class="reply-child__head">
                   <UserAvatar :src="child.authorAvatarUrl" :name="child.authorName" size="xs" />
@@ -378,7 +390,7 @@ async function removeReply(row: Reply, rootId?: number) {
               maxlength="2000"
               :rows="3"
               show-word-limit
-              placeholder="写下你的回复…"
+              placeholder="写下你的回复，请通过站内私信联系，不留联系方式"
             />
           </el-form-item>
           <div class="reply-composer__foot">
@@ -391,6 +403,7 @@ async function removeReply(row: Reply, rootId?: number) {
 </template>
 
 <style scoped>
+.focused-reply { background: var(--color-brand-soft); box-shadow: inset 3px 0 var(--color-brand); }
 .replies {
   padding: 16px var(--reading-pad, 28px) 18px;
   scroll-margin-top: 100px;

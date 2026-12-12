@@ -5,12 +5,19 @@ import { Flame, GraduationCap, Hash, LayoutGrid, MessageSquare, PackageOpen, Pen
 import { getRecommendedTags } from '@/api/community'
 import { campusPresets } from '@/constants/campus'
 import { rewardTypes, taskCategories } from '@/constants/task'
-import type { FeedView } from '@/components/discovery/ContentFeed.vue'
+import { followingOnly, discoveryQuery, type FeedView } from '@/composables/discovery'
+import { useSessionStore } from '@/stores/session'
 
 const props = defineProps<{ view: FeedView }>()
 const emit = defineEmits<{ view: [value: FeedView] }>()
 const route = useRoute()
 const router = useRouter()
+
+const session = useSessionStore()
+const following = computed(() => followingOnly(route.query))
+function scope(follow: boolean) {
+  void router.push({ query: { ...discoveryQuery(route.query, props.view), scope: follow ? 'following' : undefined } })
+}
 
 const topics = ref<string[]>([])
 
@@ -44,39 +51,25 @@ const rewardType = computed(() => typeof route.query.rewardType === 'string' ? r
 <template>
   <nav class="side-nav discovery-nav" aria-label="发现页导航">
     <div class="side-nav__section">
-      <p class="side-nav__label">看什么</p>
-      <button
-        type="button"
-        class="side-nav__item"
-        :aria-pressed="view === 'following'"
-        @click="emit('view', 'following')"
-      >
-        <Users :size="15" aria-hidden="true" />关注流
+      <button type="button" class="side-nav__item" :aria-pressed="view === 'latest'" @click="emit('view', 'latest')">
+        <Flame :size="15" />全部
       </button>
-      <button
-        type="button"
-        class="side-nav__item"
-        :aria-pressed="view === 'latest'"
-        @click="emit('view', 'latest')"
-      >
-        <Flame :size="15" aria-hidden="true" />最新
+      <button type="button" class="side-nav__item" :aria-pressed="view === 'tasks'" @click="emit('view', 'tasks')">
+        <PenLine :size="15" />找任务
       </button>
-      <button
-        type="button"
-        class="side-nav__item"
-        :aria-pressed="view === 'tasks'"
-        @click="emit('view', 'tasks')"
-      >
-        <PenLine :size="15" aria-hidden="true" />只看求助
+      <button type="button" class="side-nav__item" :aria-pressed="view === 'posts'" @click="emit('view', 'posts')">
+        <MessageSquare :size="15" />看帖子
       </button>
-      <button
-        type="button"
-        class="side-nav__item"
-        :aria-pressed="view === 'posts'"
-        @click="emit('view', 'posts')"
-      >
-        <MessageSquare :size="15" aria-hidden="true" />只看帖子
+      <button v-if="session.identity" type="button" class="side-nav__item" :aria-pressed="view === 'people'" @click="emit('view', 'people')">
+        <Users :size="15" />找人
       </button>
+    </div>
+    <div v-if="session.identity && view !== 'people'" class="side-nav__section">
+      <p class="side-nav__label">内容来自</p>
+      <div class="rail-chips">
+        <button class="filter-chip" :class="{ 'is-active': !following }" @click="scope(false)">全站</button>
+        <button class="filter-chip" :class="{ 'is-active': following }" @click="scope(true)">关注的人</button>
+      </div>
     </div>
 
     <template v-if="props.view === 'tasks'">
@@ -155,13 +148,13 @@ const rewardType = computed(() => typeof route.query.rewardType === 'string' ? r
       </div>
     </template>
 
-    <div v-if="topics.length" class="side-nav__section">
+    <div v-if="topics.length && (view === 'latest' || view === 'posts')" class="side-nav__section topics">
       <p class="side-nav__label">热门话题</p>
       <router-link
         v-for="topic in topics"
         :key="topic"
         class="side-nav__topic"
-        :to="{ name: 'home', query: { view: 'posts', tag: topic } }"
+        :to="{ name: 'home', query: { ...discoveryQuery(route.query, 'posts'), tag: topic } }"
       >
         <Hash :size="13" aria-hidden="true" />{{ topic }}
       </router-link>
@@ -221,7 +214,7 @@ const rewardType = computed(() => typeof route.query.rewardType === 'string' ? r
   }
 
   .discovery-nav .side-nav__label,
-  .discovery-nav .side-nav__section:last-child {
+  .discovery-nav .side-nav__section.topics {
     display: none;
   }
 
@@ -230,12 +223,21 @@ const rewardType = computed(() => typeof route.query.rewardType === 'string' ? r
     width: auto;
     flex-shrink: 0;
     white-space: nowrap;
-    padding: 6px 12px;
+    padding: 6px 9px;
     border-color: var(--color-border-soft);
   }
 
   .discovery-nav .rail-chips {
     display: contents;
+  }
+}
+@media (max-width: 540px) {
+  .discovery-nav [aria-label="任务品类"] .side-nav__item {
+    padding-inline: 6px;
+  }
+
+  .discovery-nav [aria-label="任务品类"] svg {
+    display: none;
   }
 }
 </style>

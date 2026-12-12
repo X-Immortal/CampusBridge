@@ -3,52 +3,33 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search, X } from '@lucide/vue'
 
-/** 顶栏搜索始终落在发现页：浏览页已合并，工作台各页保留自己的关键词筛选。 */
-type SearchScope = 'home' | 'tasks' | 'posts' | 'my-posts' | 'marked-posts' | 'replied-posts'
+import { discoveryQuery, feedView, followingOnly } from '@/composables/discovery'
 
 const route = useRoute()
 const router = useRouter()
 const query = ref('')
-
-const workspaceRoutes: SearchScope[] = ['my-posts', 'marked-posts', 'replied-posts']
-
-const destination = computed<SearchScope>(() => {
-  const name = String(route.name ?? '') as SearchScope
-  return workspaceRoutes.includes(name) ? name : 'home'
-})
-
-const view = computed(() => {
-  const raw = route.query.view
-  return typeof raw === 'string' ? raw : undefined
-})
-
+const current = computed(() => route.name === 'home' ? route.query : {})
+const view = computed(() => feedView(current.value))
 const placeholder = computed(() => {
-  switch (destination.value) {
-    case 'my-posts': return '搜索我的帖子…'
-    case 'marked-posts': return '搜索我收藏的帖子…'
-    case 'replied-posts': return '搜索我回复过的帖子…'
-    default:
-      if (view.value === 'tasks') return '搜索互助任务…'
-      if (view.value === 'posts') return '搜索校园帖子…'
-      return '搜索全站任务和帖子…'
-  }
+  if (view.value === 'people') return '按昵称找人'
+  const scope = followingOnly(current.value) ? '关注的人 · ' : ''
+  if (view.value === 'tasks') return scope + '搜任务或地点'
+  if (view.value === 'posts') return scope + '搜帖子'
+  return scope + '搜任务和帖子'
 })
+watch(() => route.fullPath, () => {
+  const raw = current.value.q
+  query.value = typeof raw === 'string' ? raw : ''
+}, { immediate: true })
 
-const activeQuery = computed(() => route.name === destination.value ? route.query.q : undefined)
-watch(activeQuery, value => { query.value = typeof value === 'string' ? value : '' }, { immediate: true })
-
-function search(event?: KeyboardEvent) {
-  if (event?.isComposing) return
-  event?.preventDefault()
-  const samePage = route.name === 'home' || route.name === destination.value
-  const base = samePage ? route.query : {}
-  void router.push({ name: destination.value, query: { ...base, q: query.value.trim() || undefined } })
+function search() {
+  const base = discoveryQuery(current.value, view.value)
+  void router.push({ name: 'home', query: { ...base, q: query.value.trim() || undefined } })
 }
 
 function clear() {
-  const hasQuery = Boolean(activeQuery.value)
   query.value = ''
-  if (hasQuery) search()
+  if (current.value.q) search()
 }
 </script>
 
@@ -61,7 +42,6 @@ function clear() {
       :placeholder="placeholder"
       :aria-label="placeholder"
       enterkeyhint="search"
-      @keydown.enter="search"
     />
 
     <button v-if="query" type="button" class="global-search__icon-btn" aria-label="清除搜索" @click="clear">

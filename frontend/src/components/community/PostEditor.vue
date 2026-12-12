@@ -82,9 +82,9 @@ async function save(): Promise<Schema<'PostView'> | undefined> {
       files.value = []
       picker.value?.clear()
       initial.value = snapshot()
-      emit('saved', saved)
     }
-  }, props.post?.id ? '帖子已更新' : '帖子已发布')
+  })
+  if (saved) emit('saved', saved)
   return saved
 }
 
@@ -95,6 +95,7 @@ defineExpose({ save, busy, isDirty, snapshot })
 
 <template>
   <el-form ref="form" :model="data" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="save">
+    <p class="muted">请通过站内私信联系，不要在帖子里留下联系方式。</p>
     <el-form-item label="标题" prop="title"><el-input v-model="data.title" maxlength="100" show-word-limit /></el-form-item>
     <el-form-item label="正文" prop="content"><el-input v-model="data.content" type="textarea" :autosize="{ minRows: 10, maxRows: 22 }" maxlength="5000" show-word-limit /></el-form-item>
     <el-form-item label="话题标签（选填）">

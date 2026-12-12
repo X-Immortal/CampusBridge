@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import BackLink from '@/components/shared/BackLink.vue'
 import { getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
@@ -29,9 +29,8 @@ function reload() {
   if (postId.value) void load(() => getPostDetail(postId.value!))
 }
 
-async function submit() {
-  const saved = await editor.value?.save()
-  if (saved?.id) await router.replace({ name: 'post-detail', params: { postId: saved.id } })
+function afterSave(saved: Schema<'PostView'>) {
+  if (saved.id) void router.replace({ name: 'post-detail', params: { postId: saved.id } })
 }
 
 watch(postId, reload, { immediate: true })
@@ -40,10 +39,7 @@ watch(postId, reload, { immediate: true })
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="发布导航">
-      <router-link class="crumb-back" :to="{ name: 'home', query: { view: 'posts' } }">
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回校园社区
-      </router-link>
+      <BackLink :fallback="{ name: 'home', query: { view: 'posts' } }" label="看帖子" />
     </nav>
 
     <LoadState :loading="loading" :error="error" @retry="reload">
@@ -53,12 +49,12 @@ watch(postId, reload, { immediate: true })
             <h1 class="section-title">{{ editing ? '编辑帖子' : '发布帖子' }}</h1>
           </header>
           <div class="publish-card__body">
-            <PostEditor ref="editor" :post="post" :existing-images="images">
+            <PostEditor ref="editor" :post="post" :existing-images="images" @saved="afterSave">
               <div class="publish-actions">
-                <el-button type="primary" :loading="editor?.busy" @click="submit">
+                <el-button type="primary" :loading="editor?.busy" native-type="submit">
                   {{ editing ? '保存修改' : '发布' }}
                 </el-button>
-                <el-button :disabled="editor?.busy" @click="router.back()">取消</el-button>
+                <el-button :disabled="editor?.busy" @click="router.options.history.state.back ? router.back() : router.replace({ name: 'home', query: { view: 'posts' } })">取消</el-button>
               </div>
             </PostEditor>
           </div>

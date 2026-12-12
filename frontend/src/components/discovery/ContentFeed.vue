@@ -11,7 +11,8 @@ import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
 
-export type FeedView = 'latest' | 'following' | 'tasks' | 'posts'
+import { followingOnly, type FeedView } from '@/composables/discovery'
+import { taskCategories, rewardTypes } from '@/constants/task'
 export type ContentSort = NonNullable<Query<'listContent'>['sortBy']>
 
 const props = defineProps<{ view?: FeedView }>()
@@ -22,8 +23,9 @@ const session = useSessionStore()
 
 const view = computed<FeedView>(() => props.view ?? 'latest')
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
-const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
-const guestBlocked = computed(() => view.value === 'following' && !session.identity)
+const tag = computed(() => view.value === 'posts' && typeof route.query.tag === 'string' ? route.query.tag : undefined)
+const following = computed(() => followingOnly(route.query))
+const guestBlocked = computed(() => following.value && !session.identity)
 
 function readValue<T extends string>(key: string, values: readonly T[]): T | undefined {
   const raw = route.query[key]
@@ -44,14 +46,14 @@ const sortBy = computed<ContentSort>(() => taskScoped.value
 
 const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
   cacheKey: () => JSON.stringify([
-    'discovery', view.value, keyword.value, tag.value, category.value, campus.value, rewardType.value, sortBy.value
+    'discovery', view.value, following.value, keyword.value, tag.value, category.value, campus.value, rewardType.value, sortBy.value
   ]),
   pageSize: 10,
   getKey: item => `${item.itemType}-${item.sourceId}`,
   fetchPage: (page, size) => listContent({
     keyword: keyword.value,
     tag: tag.value,
-    followingOnly: view.value === 'following' || undefined,
+    followingOnly: following.value || undefined,
     itemTypes: view.value === 'tasks' ? ['TASK'] : view.value === 'posts' ? ['POST'] : undefined,
     category: category.value,
     campus: campus.value,
@@ -63,7 +65,7 @@ const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
 })
 
 watch(
-  [keyword, tag, view, category, campus, rewardType, sortBy, () => session.identity?.id],
+  [keyword, tag, view, following, category, campus, rewardType, sortBy, () => session.identity?.id],
   () => {
     if (guestBlocked.value) return
     void feed.restore()
@@ -71,8 +73,15 @@ watch(
   { immediate: true }
 )
 
+const filters = computed(() => [
+  { key: 'scope', label: following.value ? '关注的人' : undefined },
+  { key: 'category', label: category.value && taskCategories[category.value] },
+  { key: 'rewardType', label: rewardType.value && rewardTypes[rewardType.value] },
+  { key: 'campus', label: campus.value }
+].filter(filter => filter.label))
+
 const emptyText = computed(() => {
-  if (view.value === 'following') return '你关注的人还没有发布内容，去社区逛逛，遇到聊得来的同学点一下关注'
+  if (following.value) return '关注的人中没有符合条件的内容'
   if (view.value === 'tasks') return '没有符合条件的求助，换个品类或校区看看'
   return '没有找到相关动态，换个话题或关键词看看'
 })
@@ -85,7 +94,7 @@ function chooseSort(next: ContentSort) {
 </script>
 
 <template>
-  <div v-if="keyword || tag || taskScoped" class="feed-tools" aria-label="当前筛选">
+  <div v-if="keyword || tag || taskScoped || following" class="feed-tools" aria-label="当前筛选">
     <div class="feed-tools__tokens">
       <router-link
         v-if="keyword"
@@ -98,6 +107,12 @@ function chooseSort(next: ContentSort) {
       <button v-if="tag" type="button" class="filter-token" :aria-label="'移除话题 ' + tag" @click="emit('topic', tag)">
         #{{ tag }} <X :size="13" aria-hidden="true" />
       </button>
+      <router-link v-for="filter in filters" :key="filter.key" class="filter-token"
+        :to="{ name: 'home', query: { ...route.query, view, [filter.key]: undefined } }">
+        {{ filter.label }} <X :size="13" />
+      </router-link>
+      <router-link v-if="filters.length || tag || (keyword && view !== 'latest')" class="action-link"
+        :to="{ name: 'home', query: { q: keyword } }">全站搜索</router-link>
       <span v-if="feed.total.value !== undefined" class="muted tabular feed-tools__count">共 {{ feed.total.value }} 条</span>
     </div>
 

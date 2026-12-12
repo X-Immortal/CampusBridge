@@ -1,44 +1,36 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import banner from '@/assets/illustrations/campus-banner.svg'
-import ContentFeed, { type FeedView } from '@/components/discovery/ContentFeed.vue'
+import { discoveryQuery, feedView, followingOnly, type FeedView } from '@/composables/discovery'
+import ContentFeed from '@/components/discovery/ContentFeed.vue'
 import DiscoveryNav from '@/components/discovery/DiscoveryNav.vue'
-import CheckInCard from '@/components/discovery/CheckInCard.vue'
+import PeopleResults from '@/components/discovery/PeopleResults.vue'
 import UrgentPanel from '@/components/discovery/UrgentPanel.vue'
 import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
 
-const views: FeedView[] = ['latest', 'following', 'tasks', 'posts']
-const view = computed<FeedView>(() => {
-  const raw = route.query.view
-  return typeof raw === 'string' && views.includes(raw as FeedView) ? raw as FeedView : 'latest'
-})
-const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
-
-const taskFilterKeys = ['category', 'campus', 'rewardType', 'sort'] as const
-
-/** 求助视图的筛选只属于该视图，切走时清掉，避免条件带到别的流里。 */
+const view = computed(() => feedView(route.query))
+const browsing = computed(() => view.value === 'latest' && !followingOnly(route.query) && !route.query.q)
 function chooseView(next: FeedView) {
-  const query: LocationQueryRaw = { ...route.query, view: next === 'latest' ? undefined : next }
-  if (next !== 'tasks') taskFilterKeys.forEach(key => { delete query[key] })
-  void router.push({ name: 'home', query })
+  void router.push({ name: 'home', query: discoveryQuery(route.query, next) })
 }
 
 function toggleTopic(next?: string) {
-  void router.push({ name: 'home', query: { ...route.query, tag: next === tag.value ? undefined : next } })
+  const tag = next === route.query.tag ? undefined : next
+  void router.push({ name: 'home', query: { ...discoveryQuery(route.query, 'posts'), tag } })
 }
 </script>
 
 <template>
   <section class="discovery-page">
-    <div class="focus-shell">
+    <div class="focus-shell" :class="{ 'focus-shell--results': !browsing }">
       <DiscoveryNav class="discovery-page__nav" :view="view" @view="chooseView" />
 
       <div class="focus-main">
-        <header v-if="!tag" class="discovery-hero">
+        <header v-if="browsing" class="discovery-hero">
           <div class="discovery-hero__copy">
             <p class="discovery-hero__kicker">发现</p>
             <h1 class="discovery-hero__title">校园里正在发生的事</h1>
@@ -52,20 +44,23 @@ function toggleTopic(next?: string) {
         </header>
 
         <div class="feed-surface">
-          <ContentFeed :view="view" @topic="toggleTopic" />
+          <PeopleResults v-if="view === 'people'" />
+          <ContentFeed v-else :view="view" @topic="toggleTopic" />
         </div>
       </div>
 
-      <aside class="focus-rail discovery-rail" :aria-label="view === 'tasks' ? '近期截止' : '签到与近期截止'">
-        <CheckInCard v-if="view !== 'tasks'" />
+      <aside v-if="browsing" class="focus-rail discovery-rail" aria-label="近期截止与推荐">
         <UrgentPanel />
-        <RecommendationsPanel v-if="view !== 'tasks'" posts-only />
+        <RecommendationsPanel posts-only />
       </aside>
     </div>
   </section>
 </template>
 
 <style scoped>
+@media (min-width: 901px) {
+  .focus-shell--results { grid-template-columns: 200px minmax(0, 820px); justify-content: center; }
+}
 .discovery-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
