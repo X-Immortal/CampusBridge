@@ -450,6 +450,9 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
                   <p v-if="notice.content && notice.content !== notice.title" class="preserve-lines notice-line__body">
                     {{ notice.content }}
                   </p>
+                  <p v-else-if="notice.type === 'CONFIRMATION_TIMEOUT_COMPLETED'" class="notice-line__body">
+                    发布者未在提醒后 24 小时内验收，系统已自动确认交付。
+                  </p>
                   <div class="notice-line__foot">
                     <time v-if="notice.createdAt" :datetime="notice.createdAt" class="tabular">
                       {{ formatDateTime(notice.createdAt) }}
