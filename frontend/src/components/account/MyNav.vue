@@ -18,7 +18,7 @@ const active = computed(() => {
   if (route.name === 'report-decision') return 'reports'
   if (route.name !== 'account') return route.name
   if (route.query.section === 'password' || route.query.section === 'security') return 'email'
-  return route.query.section || 'profile'
+  return items.find(item => item.name === 'account' && item.section === route.query.section)?.section ?? 'profile'
 })
 </script>
 
@@ -30,12 +30,14 @@ const active = computed(() => {
         <router-link
           v-for="item in items"
           :key="item.section"
-          class="side-nav__item"
-          :class="{ 'is-active': active === item.section }"
+          v-slot="{ href, navigate }"
+          custom
           :to="{ name: item.name, query: item.name === 'account' ? { section: item.section } : {} }"
         >
-          <component :is="item.icon" :size="15" aria-hidden="true" />
-          <span>{{ item.label }}</span>
+          <a class="side-nav__item" :href="href" :aria-current="active === item.section ? 'page' : undefined" @click="navigate">
+            <component :is="item.icon" :size="15" aria-hidden="true" />
+            <span>{{ item.label }}</span>
+          </a>
         </router-link>
       </nav>
     </div>

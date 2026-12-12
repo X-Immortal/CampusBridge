@@ -37,9 +37,11 @@ function outside(event: Event) {
   if (!root.value?.contains(event.target as Node)) setOpen(false)
 }
 
-function escape() {
+function escape(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return
+  const restoreFocus = root.value?.contains(document.activeElement)
   setOpen(false)
-  toggle.value?.focus()
+  if (restoreFocus) toggle.value?.focus()
 }
 
 async function signIn() {
@@ -58,11 +60,13 @@ watch(open, value => {
 })
 watch(() => route.fullPath, () => setOpen(false))
 onMounted(() => {
+  document.addEventListener('keydown', escape)
   document.addEventListener('pointerdown', outside)
   document.addEventListener('focusin', outside)
 })
 onUnmounted(() => {
   clearTimeout(timer)
+  document.removeEventListener('keydown', escape)
   document.removeEventListener('pointerdown', outside)
   document.removeEventListener('focusin', outside)
 })
@@ -70,7 +74,7 @@ onUnmounted(() => {
 
 <template>
   <div v-if="session.identity" ref="root" class="personal" :class="{ 'is-open': open }"
-    @pointerenter="hover($event, true)" @pointerleave="hover($event, false)" @keydown.esc="escape">
+    @pointerenter="hover($event, true)" @pointerleave="hover($event, false)">
     <router-link class="avatar-link" :to="{ name: 'user-profile', params: { userId: session.identity.id } }"
       aria-label="我的个人主页" @click="setOpen(false)">
       <UserAvatar :src="inbox.profile?.avatarUrl" :name="name" size="sm" />

@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import {
   ArrowLeftRight, Bookmark, MessageSquare, BadgeCheck, ClipboardList, FileText, Flag, MapPin, MoreHorizontal,
-  Settings, Shield, ShieldBan, Star, UserCheck, UserPlus, Users
+  ChevronDown, Shield, ShieldBan, Star, UserCheck, UserPlus, Users
 } from '@lucide/vue'
 import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
 import { blockUser, checkBlock, unblockUser } from '@/api/chat'
@@ -32,6 +32,7 @@ const props = defineProps<{ userId: number }>()
 const { data: profile, loading, error, load } = useRequest<Result<'getUserHomepage'>>()
 const { busy, run } = useAction()
 const blocked = ref(false)
+const expanded = ref(false)
 const reportRef = ref<InstanceType<typeof ReportButton>>()
 const isSelf = computed(() => !!session.identity && session.identity.id === props.userId)
 const hasTags = computed(() => Boolean(profile.value?.interestTags?.length || profile.value?.skillTags?.length))
@@ -42,7 +43,7 @@ const navItems = computed<{ key: ProfileTab; label: string; icon: typeof FileTex
     { key: 'replied' as const, label: '我的回复', icon: MessageSquare },
     { key: 'marked' as const, label: '我的收藏', icon: Bookmark }
   ] : []),
-  { key: 'tasks', label: '任务', icon: ClipboardList },
+  { key: 'tasks', label: '公开任务', icon: ClipboardList },
   { key: 'reviews', label: '评价', icon: Star },
   { key: 'following', label: '关注', icon: Users, count: profile.value?.followingCount ?? 0 },
   { key: 'followers', label: '粉丝', icon: UserCheck, count: profile.value?.followerCount ?? 0 }
@@ -111,6 +112,7 @@ function handleMoreCommand(command: string) {
 }
 
 watch([() => props.userId, () => session.identity?.id], () => {
+  expanded.value = false
   void reload()
 }, { immediate: true })
 </script>
@@ -137,102 +139,97 @@ watch([() => props.userId, () => session.identity?.id], () => {
                 <span v-if="item.count !== undefined" class="profile-nav-item__count tabular">{{ item.count }}</span>
               </button>
             </nav>
-
-            <div v-if="isSelf" class="side-nav__section profile-nav-divider">
-              <router-link :to="{ name: 'account' }" class="side-nav__item">
-                <Settings :size="16" aria-hidden="true" />
-                <span>个人中心</span>
-              </router-link>
-            </div>
           </div>
         </aside>
 
-
-          <header class="paper-surface profile-hero">
-            <div class="profile-hero__top">
-              <div class="profile-hero__identity">
-                <UserAvatar :src="profile.avatarUrl" :name="profile.nickname" size="lg" preview />
-                <div class="profile-hero__info">
-                  <div class="profile-hero__name-row">
-                    <h1 class="profile-hero__name">{{ profile.nickname || '校园用户' }}</h1>
-                    <span v-if="profile.verified" class="cb-badge cb-badge--success">
-                      <BadgeCheck :size="12" aria-hidden="true" />
-                      已实名
-                    </span>
-                    <DisplayLabel :value="profile.creditLevel" :labels="creditLevels" :dot="false" />
-                    <span v-if="blocked" class="cb-badge cb-badge--danger">已拉黑</span>
-                  </div>
-
-                  <div v-if="profile.campus || profile.college" class="profile-hero__meta">
-                    <span class="meta-item">
-                      <MapPin :size="13" aria-hidden="true" />
-                      {{ [profile.campus, profile.college].filter(Boolean).join(' · ') }}
-                    </span>
-                  </div>
-
-                  <p v-if="profile.bio" class="preserve-lines profile-hero__bio">{{ profile.bio }}</p>
+        <header class="paper-surface profile-hero">
+          <div class="profile-hero__top">
+            <div class="profile-hero__identity">
+              <UserAvatar :src="profile.avatarUrl" :name="profile.nickname" size="lg" preview />
+              <div class="profile-hero__info">
+                <div class="profile-hero__name-row">
+                  <h1 class="profile-hero__name">{{ profile.nickname || '校园用户' }}</h1>
+                  <span v-if="profile.verified" class="cb-badge cb-badge--success">
+                    <BadgeCheck :size="12" aria-hidden="true" />
+                    已实名
+                  </span>
+                  <DisplayLabel :value="profile.creditLevel" :labels="creditLevels" :dot="false" />
+                  <span v-if="blocked" class="cb-badge cb-badge--danger">已拉黑</span>
                 </div>
-              </div>
 
-              <div class="profile-hero__actions">
-                <template v-if="isSelf">
-                  <router-link :to="{ name: 'account' }">
-                    <el-button>个人中心 · 编辑资料</el-button>
-                  </router-link>
-                </template>
-                <template v-else>
-                  <el-button
-                    :type="profile.followedByCurrentUser ? 'default' : 'primary'"
-                    :loading="busy"
-                    @click="toggleFollow"
-                  >
-                    <ArrowLeftRight v-if="profile.mutualFollow" :size="14" style="margin-right: 5px" aria-hidden="true" />
-                    <UserCheck v-else-if="profile.followedByCurrentUser" :size="14" style="margin-right: 5px" aria-hidden="true" />
-                    <UserPlus v-else :size="14" style="margin-right: 5px" aria-hidden="true" />
-                    {{ profile.mutualFollow ? '互相关注' : profile.followedByCurrentUser ? '已关注' : '关注' }}
-                  </el-button>
+                <div v-if="profile.campus || profile.college" class="profile-hero__meta">
+                  <span class="meta-item">
+                    <MapPin :size="13" aria-hidden="true" />
+                    {{ [profile.campus, profile.college].filter(Boolean).join(' · ') }}
+                  </span>
+                </div>
 
-                  <ChatStartButton :peer-id="profile.userId" size="default" />
-
-                  <el-dropdown trigger="click" placement="bottom-end" @command="handleMoreCommand">
-                    <el-button class="profile-more-btn" :disabled="busy" aria-label="更多操作" title="更多操作">
-                      <MoreHorizontal :size="16" aria-hidden="true" />
-                    </el-button>
-                    <template #dropdown>
-                      <el-dropdown-menu>
-                        <el-dropdown-item command="report">
-                          <Flag :size="14" class="menu-item-icon" aria-hidden="true" />
-                          举报该用户
-                        </el-dropdown-item>
-                        <el-dropdown-item v-if="session.identity" command="block" divided>
-                          <ShieldBan :size="14" class="menu-item-icon" :class="{ 'is-danger': !blocked }" aria-hidden="true" />
-                          <span :class="{ 'is-danger': !blocked }">{{ blocked ? '解除拉黑' : '拉黑该用户' }}</span>
-                        </el-dropdown-item>
-                      </el-dropdown-menu>
-                    </template>
-                  </el-dropdown>
-
-                  <ReportButton ref="reportRef" target-type="USER" :target-id="profile.userId" hide-trigger />
-                </template>
+                <p v-if="profile.bio" class="preserve-lines profile-hero__bio">{{ profile.bio }}</p>
               </div>
             </div>
-          </header>
 
-          <main :key="userId" class="profile-content browse-main stack">
-            <MyPostsView
-              v-if="isSelf && (activeTab === 'posts' || activeTab === 'marked' || activeTab === 'replied')"
-              :key="activeTab"
-              :board="activeTab === 'posts' ? 'mine' : activeTab"
-            />
-            <PublicPostList v-else-if="activeTab === 'posts'" :user-id="userId" />
-            <PublicTaskList v-else-if="activeTab === 'tasks'" :user-id="userId" />
-            <section v-else-if="activeTab === 'reviews'" class="paper-surface review-panel">
-              <PublicReviewList :user-id="userId" />
-            </section>
-            <FollowListPanel v-else :user-id="userId" :kind="activeTab === 'followers' ? 'followers' : 'following'" />
+            <div class="profile-hero__actions">
+              <router-link v-if="isSelf" class="quiet-control" :to="{ name: 'account' }">个人中心 · 编辑资料</router-link>
+              <template v-else>
+                <el-button
+                  :type="profile.followedByCurrentUser ? 'default' : 'primary'"
+                  :loading="busy"
+                  @click="toggleFollow"
+                >
+                  <ArrowLeftRight v-if="profile.mutualFollow" :size="14" style="margin-right: 5px" aria-hidden="true" />
+                  <UserCheck v-else-if="profile.followedByCurrentUser" :size="14" style="margin-right: 5px" aria-hidden="true" />
+                  <UserPlus v-else :size="14" style="margin-right: 5px" aria-hidden="true" />
+                  {{ profile.mutualFollow ? '互相关注' : profile.followedByCurrentUser ? '已关注' : '关注' }}
+                </el-button>
+
+                <ChatStartButton :peer-id="profile.userId" size="default" />
+
+                <el-dropdown trigger="click" placement="bottom-end" @command="handleMoreCommand">
+                  <el-button class="profile-more-btn" :disabled="busy" aria-label="更多操作" title="更多操作">
+                    <MoreHorizontal :size="16" aria-hidden="true" />
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="report">
+                        <Flag :size="14" class="menu-item-icon" aria-hidden="true" />
+                        举报该用户
+                      </el-dropdown-item>
+                      <el-dropdown-item v-if="session.identity" command="block" divided>
+                        <ShieldBan :size="14" class="menu-item-icon" :class="{ 'is-danger': !blocked }" aria-hidden="true" />
+                        <span :class="{ 'is-danger': !blocked }">{{ blocked ? '解除拉黑' : '拉黑该用户' }}</span>
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+
+                <ReportButton ref="reportRef" target-type="USER" :target-id="profile.userId" hide-trigger />
+              </template>
+            </div>
+          </div>
+        </header>
+
+        <main :key="userId" class="profile-content browse-main stack">
+          <MyPostsView
+            v-if="isSelf && (activeTab === 'posts' || activeTab === 'marked' || activeTab === 'replied')"
+            :key="activeTab"
+            :board="activeTab === 'posts' ? 'mine' : activeTab"
+          />
+          <PublicPostList v-else-if="activeTab === 'posts'" :user-id="userId" />
+          <template v-else-if="activeTab === 'tasks'">
+            <router-link v-if="isSelf" class="action-link" :to="{ name: 'my-tasks' }">去我的任务查看申请与协作进度</router-link>
+            <PublicTaskList :user-id="userId" />
+          </template>
+          <section v-else-if="activeTab === 'reviews'" class="paper-surface review-panel">
+            <PublicReviewList :user-id="userId" />
+          </section>
+          <FollowListPanel v-else :user-id="userId" :kind="activeTab === 'followers' ? 'followers' : 'following'" />
         </main>
 
-        <aside class="browse-rail browse-rail--trailing profile-side-rail" aria-label="信誉与标签">
+        <aside class="browse-rail browse-rail--trailing profile-side-rail" :class="{ expanded }" aria-label="信誉与标签">
+          <button class="profile-summary" type="button" :aria-expanded="expanded" @click="expanded = !expanded">
+            <span>信用 {{ profile.creditScore ?? '—' }} 分 · {{ profile.reviewSummary?.averageRating ? '评分 ' + profile.reviewSummary.averageRating.toFixed(1) : '暂无评价' }}</span>
+            <span>{{ expanded ? '收起' : '履约与技能' }} <ChevronDown :size="14" aria-hidden="true" /></span>
+          </button>
           <section class="paper-surface side-card tabular">
             <h2 class="side-card__title">信誉与履约</h2>
             <div class="stat-rows">
@@ -320,11 +317,7 @@ watch([() => props.userId, () => session.identity?.id], () => {
   color: var(--color-brand);
 }
 
-.profile-nav-divider {
-  margin-top: 4px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-border-soft);
-}
+.profile-summary { display: none; }
 
 .profile-hero {
   padding: 20px 22px;
@@ -469,7 +462,7 @@ watch([() => props.userId, () => session.identity?.id], () => {
   padding: 16px 20px;
 }
 
-@media (max-width: 1100px) {
+@media (min-width: 821px) and (max-width: 1100px) {
   .profile-grid-shell {
     grid-template-columns: 200px minmax(0, 760px);
     grid-template-areas: "nav hero" "nav side" "nav content";
@@ -491,11 +484,29 @@ watch([() => props.userId, () => session.identity?.id], () => {
   }
   .profile-side-rail { gap: 0; }
   .profile-side-rail .side-card + .side-card { padding-block: 3px; }
-  .profile-nav-rail .profile-nav-divider { display: none; }
+  .profile-hero { padding: 10px 6px 0; }
+  .profile-hero__top { gap: 8px; }
+  .profile-side-rail { grid-template-columns: minmax(0, 1fr); }
+  .profile-side-rail:not(.expanded) .side-card { display: none; }
+  .profile-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 10px;
+    background: var(--color-brand-soft);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    border: 0;
+    border-radius: var(--radius-control);
+  }
+  .profile-summary span:last-child { display: inline-flex; align-items: center; gap: 4px; color: var(--color-brand); }
+  .expanded .profile-summary svg { transform: rotate(180deg); }
   .profile-hero__actions { margin-top: 0; }
   .stat-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .stat-row { display: grid; gap: 3px; }
   .side-card { padding: 12px; }
+  .profile-nav-item__left { gap: 5px; }
   .profile-nav-rail .side-nav__section {
     display: flex;
     flex-wrap: wrap;
@@ -503,7 +514,8 @@ watch([() => props.userId, () => session.identity?.id], () => {
   }
   .profile-nav-rail .side-nav__item {
     width: auto;
-    padding: 6px 10px;
+    padding: 7px 6px;
+    font-size: var(--font-size-sm);
   }
 }
 </style>
