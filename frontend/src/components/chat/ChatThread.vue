@@ -134,7 +134,7 @@ void reload()
     <div v-if="data" class="thread-pane">
       <header class="thread-header">
         <div class="thread-header__peer">
-          <router-link class="mobile-back" :to="{ name: 'conversations' }" aria-label="返回会话列表">
+          <router-link class="mobile-back" :to="{ name: 'messages' }" aria-label="返回会话列表">
             <ArrowLeft :size="17" aria-hidden="true" />
           </router-link>
           <UserAvatar :src="data.peerAvatarUrl" :name="data.peerNickname" size="sm" />

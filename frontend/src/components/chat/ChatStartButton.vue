@@ -31,7 +31,7 @@ async function open() {
     const conversation = await createConversation({ peerUserId })
     if (!conversation.id) return
     const query = props.context ? { contextType: props.context.type, contextId: props.context.id } : undefined
-    await router.push({ name: 'conversation-detail', params: { conversationId: conversation.id }, query })
+    await router.push({ name: 'message-thread', params: { conversationId: conversation.id }, query })
   })
 }
 </script>

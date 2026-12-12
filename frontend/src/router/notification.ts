@@ -1,8 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router'
 
 export default [
-  {
-    path: 'notifications', alias: '/workspace/notifications', name: 'notifications',
-    component: () => import('@/views/notification/NotificationCenterView.vue'), meta: { auth: true }
-  }
+  { path: 'notifications', redirect: { name: 'message-notifications' } },
+  { path: 'workspace/notifications', redirect: { name: 'message-notifications' } }
 ] satisfies RouteRecordRaw[]
