@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.notification.dto.view.NotificationView;
-import com.campusbridge.notification.dto.view.ReadAllNotificationsView;
+import com.campusbridge.notification.event.ReadAllNotificationsEvent;
 import com.campusbridge.account.security.UserPrincipal;
 import com.campusbridge.notification.stream.NotificationStreams;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +31,7 @@ public class NotificationStreamController {
             """)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "站内通知事件流",
             content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
-                    schema = @Schema(oneOf = {String.class, NotificationView.class, ReadAllNotificationsView.class})))
+                    schema = @Schema(oneOf = {String.class, NotificationView.class, ReadAllNotificationsEvent.class})))
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
     public ResponseEntity<SseEmitter> stream(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {

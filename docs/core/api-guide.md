@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.8 · **更新日期：** 2026-12-12
+**版本：** 1.9 · **更新日期：** 2026-12-13
 
 下文的 HTTP 路径均以 `/api/v1` 为前缀。请求字段、查询参数、响应类型及全部管理入口见 [OpenAPI](../openapi.yaml)。任务与履约的状态图、争议裁决表见 [SRS 第 6 节](srs.md)。
 
@@ -103,7 +103,9 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 客户端先带访问令牌调用 `POST /chat/ws-ticket`，再使用 `/api/v1/ws/chat?ticket=…` 建立原生 WebSocket。票据限用一次，有效 30 秒。连接建成时核验刷新会话，随后每 20 秒按已缓存的到期时间清理失效连接。通过连接接收消息和已读回执；查询在线状态或发送输入提示时，发送带 `conversationId` 的 `PRESENCE` 或 `TYPING` 消息。断线后用 HTTP 游标补拉，再取新票据重连。
 
-`GET /notifications` 支持类型、关键词和未读筛选，`GET /notifications/{id}` 查询本人单条通知，`DELETE /notifications/{id}` 删除本人通知。`GET /notifications/unread-count` 查询未读数，单条和全部已读分别调用 `POST /notifications/{id}/read`、`POST /notifications/read-all`。实时通知使用带 Bearer 头的 `GET /notifications/stream`。浏览器可用支持请求头的流式 fetch，监听推送并在重连时重新拉取列表和未读数。SSE 建连时按刷新会话的剩余时长设置超时，每 20 秒发送心跳注释。`connected` 的数据为 `ok`，`notification.created` 和 `notification.read` 的数据为通知对象，`notification.read-all` 的数据为含整数 `updatedCount` 的对象。通知流使用 `Cache-Control: no-store` 和 `X-Accel-Buffering: no`。会话撤销时从实时投递和信令路由移除关联连接，并关闭连接。
+`GET /notifications` 支持类型、关键词和未读筛选，`GET /notifications/{id}` 查询本人单条通知，`DELETE /notifications/{id}` 删除本人通知。`GET /notifications/unread-count` 查询未读数，单条和全部已读分别调用 `POST /notifications/{id}/read`、`POST /notifications/read-all`。后者返回本次实际更新的条数 `updatedCount` 和通知编号列表 `updatedIds`。没有未读通知时分别为 `0` 和 `[]`。
+
+实时通知使用带 Bearer 头的 `GET /notifications/stream`。浏览器可用支持请求头的流式 fetch，监听推送并在重连时重新拉取列表和未读数。SSE 建连时按刷新会话的剩余时长设置超时，每 20 秒发送心跳注释。`connected` 的数据为 `ok`，`notification.created` 和 `notification.read` 的数据为通知对象，`notification.read-all` 的数据为含整数 `updatedCount` 的对象。通知流使用 `Cache-Control: no-store` 和 `X-Accel-Buffering: no`。会话撤销时从实时投递和信令路由移除关联连接，并关闭连接。
 
 通知列表可用 `category` 按任务（`TASK`）、互动（`SOCIAL`）或系统（`SYSTEM`）筛选，与 `types` 同时提供时取交集。未读统计返回 `unreadCount`、`task`、`social` 和 `system`。列表和单条查询按权限提供 `actor`、`subjectTitle` 和 `reply`，`targetUnavailable` 表示关联入口不可用。新通知推送携带写入时的基本信息，展示时重新查询列表获取当前上下文。
 

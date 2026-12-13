@@ -1,3 +1,6 @@
 package com.campusbridge.notification.dto.view;
 
-public record ReadAllNotificationsView(int updatedCount) {}
+import java.util.List;
+
+public record ReadAllNotificationsView(int updatedCount, List<Long> updatedIds) {
+}

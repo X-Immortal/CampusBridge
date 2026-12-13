@@ -1220,7 +1220,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 标记全部通知已读 */
+        /**
+         * 标记全部通知已读
+         * @description 返回本次由未读变为已读的通知数量和编号。
+         */
         post: operations["markAllRead"];
         delete?: never;
         options?: never;
@@ -4121,9 +4124,14 @@ export interface components {
             /** Format: int32 */
             updatedCount?: number;
         };
+        ReadAllNotificationsEvent: {
+            /** Format: int32 */
+            updatedCount?: number;
+        };
         ReadAllNotificationsView: {
             /** Format: int32 */
             updatedCount?: number;
+            updatedIds?: number[];
         };
         ReasonRequest: {
             reason: string;
@@ -8015,6 +8023,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 资源状态冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     stream: {
@@ -8032,7 +8049,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": string | components["schemas"]["NotificationView"] | components["schemas"]["ReadAllNotificationsView"];
+                    "text/event-stream": string | components["schemas"]["NotificationView"] | components["schemas"]["ReadAllNotificationsEvent"];
                 };
             };
             /** @description 未认证或访问令牌无效 */

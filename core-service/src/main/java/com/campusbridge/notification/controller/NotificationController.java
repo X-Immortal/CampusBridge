@@ -86,7 +86,9 @@ public class NotificationController {
     }
 
     @PostMapping("/read-all")
-    @Operation(summary = "标记全部通知已读")
+    @Operation(summary = "标记全部通知已读", description = "返回本次由未读变为已读的通知数量和编号。")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<ReadAllNotificationsView> markAllRead(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(notificationService.markAllRead(

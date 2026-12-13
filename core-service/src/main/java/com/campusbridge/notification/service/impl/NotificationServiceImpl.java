@@ -12,6 +12,7 @@ import com.campusbridge.notification.dto.view.ReadAllNotificationsView;
 import com.campusbridge.notification.enums.NotificationCategory;
 import com.campusbridge.notification.enums.NotificationStreamEvent;
 import com.campusbridge.notification.event.NotificationChanged;
+import com.campusbridge.notification.event.ReadAllNotificationsEvent;
 import com.campusbridge.notification.mapper.NotificationMapper;
 import com.campusbridge.notification.service.NotificationService;
 import java.time.LocalDateTime;
@@ -79,11 +80,16 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public ReadAllNotificationsView markAllRead(Long userId) {
-        int updated = notificationMapper.markAllRead(userId, LocalDateTime.now());
-        ReadAllNotificationsView result = new ReadAllNotificationsView(updated);
-        if (updated > 0) {
-            events.publishEvent(new NotificationChanged(userId, NotificationStreamEvent.READ_ALL, result));
+        var ids = notificationMapper.lockUnreadIds(userId);
+        if (ids.isEmpty()) {
+            return new ReadAllNotificationsView(0, ids);
         }
-        return result;
+        int updated = notificationMapper.markBatchRead(userId, ids, LocalDateTime.now());
+        if (updated != ids.size()) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
+        }
+        events.publishEvent(new NotificationChanged(userId, NotificationStreamEvent.READ_ALL,
+                new ReadAllNotificationsEvent(updated)));
+        return new ReadAllNotificationsView(updated, ids);
     }
 }

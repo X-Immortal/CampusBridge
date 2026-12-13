@@ -5,7 +5,7 @@ import { useSessionStore } from '@/stores/session'
 
 type NotificationChange =
   | { type: 'notification.created' | 'notification.read'; data: Schema<'NotificationView'> }
-  | { type: 'notification.read-all'; data: Schema<'ReadAllNotificationsView'> }
+  | { type: 'notification.read-all'; data: Schema<'ReadAllNotificationsEvent'> }
 
 class StopSubscription extends Error {}
 
@@ -77,7 +77,7 @@ export function subscribeNotifications(handlers: {
         handlers.update({ type: event.event, data: JSON.parse(event.data) as Schema<'NotificationView'> })
       }
       if (event.event === 'notification.read-all') {
-        handlers.update({ type: event.event, data: JSON.parse(event.data) as Schema<'ReadAllNotificationsView'> })
+        handlers.update({ type: event.event, data: JSON.parse(event.data) as Schema<'ReadAllNotificationsEvent'> })
       }
     },
     onclose() {

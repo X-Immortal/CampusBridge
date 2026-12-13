@@ -3069,6 +3069,7 @@ paths:
       - 站内通知
   /notifications/read-all:
     post:
+      description: 返回本次由未读变为已读的通知数量和编号。
       operationId: markAllRead
       responses:
         "200":
@@ -3083,6 +3084,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 标记全部通知已读
@@ -3102,7 +3109,7 @@ paths:
                 oneOf:
                 - type: string
                 - $ref: "#/components/schemas/NotificationView"
-                - $ref: "#/components/schemas/ReadAllNotificationsView"
+                - $ref: "#/components/schemas/ReadAllNotificationsEvent"
           description: 站内通知事件流
         "401":
           content:
@@ -9768,12 +9775,23 @@ components:
         updatedCount:
           type: integer
           format: int32
+    ReadAllNotificationsEvent:
+      type: object
+      properties:
+        updatedCount:
+          type: integer
+          format: int32
     ReadAllNotificationsView:
       type: object
       properties:
         updatedCount:
           type: integer
           format: int32
+        updatedIds:
+          type: array
+          items:
+            type: integer
+            format: int64
     ReasonRequest:
       type: object
       properties:

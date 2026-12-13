@@ -7,10 +7,14 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.notification.dto.query.NotificationQuery;
+import com.campusbridge.notification.mapper.NotificationMapper;
 import com.campusbridge.notification.service.NotificationService;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,6 +47,7 @@ class NotificationMySqlTest {
     @Autowired private ApplicationEventPublisher events;
     @Autowired private TransactionTemplate transactions;
     @Autowired private NotificationService notifications;
+    @Autowired private NotificationMapper mapper;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mvc;
     @Autowired private JwtTokenIssuer tokens;
@@ -110,10 +116,37 @@ class NotificationMySqlTest {
         var read = notifications.markRead(receiver, id);
         assertThat(notifications.markRead(receiver, id)).isEqualTo(read);
         assertThat(notifications.countUnread(receiver).unreadCount()).isEqualTo(24);
-        assertThat(notifications.markAllRead(receiver).updatedCount()).isEqualTo(24);
-        assertThat(notifications.markAllRead(receiver).updatedCount()).isZero();
+        var expected = jdbc.queryForList("SELECT id FROM notifications WHERE receiver_id=? AND read_at IS NULL",
+                Long.class, receiver);
+        var batch = notifications.markAllRead(receiver);
+        assertThat(batch.updatedCount()).isEqualTo(24);
+        assertThat(batch.updatedIds()).containsExactlyInAnyOrderElementsOf(expected);
+        var repeated = notifications.markAllRead(receiver);
+        assertThat(repeated.updatedCount()).isZero();
+        assertThat(repeated.updatedIds()).isEmpty();
         assertThat(notifications.list(receiver, query).total()).isZero();
         assertThat(notifications.countUnread(other).unreadCount()).isOne();
+    }
+
+    @Test
+    void notificationArrivingAfterTheBatchWasLockedStaysUnreadUntilTheNextVisit() throws Exception {
+        String insert = "INSERT INTO notifications(receiver_id,type,title,content,related_type) "
+                + "VALUES(?,'FULFILLMENT_COMPLETED','任务完成','已结算','FULFILLMENT')";
+        jdbc.update(insert, receiver);
+        transactions.executeWithoutResult(tx -> {
+            var ids = mapper.lockUnreadIds(receiver);
+            assertThat(ids).hasSize(1);
+            CompletableFuture.runAsync(() -> jdbc.update(insert, receiver)).orTimeout(5, TimeUnit.SECONDS).join();
+            assertThat(mapper.markBatchRead(receiver, ids, LocalDateTime.now())).isOne();
+        });
+        assertThat(notifications.countUnread(receiver).unreadCount()).isOne();
+        long latest = jdbc.queryForObject("SELECT MAX(id) FROM notifications WHERE receiver_id=?",
+                Long.class, receiver);
+        mvc.perform(post("/notifications/read-all").header("Authorization", bearer(receiver)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.updatedCount").value(1))
+                .andExpect(jsonPath("$.data.updatedIds.length()").value(1))
+                .andExpect(jsonPath("$.data.updatedIds[0]").value(latest));
+        assertThat(notifications.countUnread(receiver).unreadCount()).isZero();
     }
 
     @Test

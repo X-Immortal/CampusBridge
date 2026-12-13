@@ -35,9 +35,12 @@ public interface NotificationMapper extends BaseMapper<Notification> {
                 .isNull(Notification::getReadAt).set(Notification::getReadAt, now));
     }
 
-    default int markAllRead(long userId, LocalDateTime now) {
+    @Select("SELECT id FROM notifications WHERE receiver_id=#{userId} AND read_at IS NULL ORDER BY id FOR UPDATE")
+    List<Long> lockUnreadIds(long userId);
+
+    default int markBatchRead(long userId, List<Long> ids, LocalDateTime now) {
         return update(null, Wrappers.<Notification>lambdaUpdate()
-                .eq(Notification::getReceiverId, userId).isNull(Notification::getReadAt)
-                .set(Notification::getReadAt, now));
+                .eq(Notification::getReceiverId, userId).in(Notification::getId, ids)
+                .isNull(Notification::getReadAt).set(Notification::getReadAt, now));
     }
 }
