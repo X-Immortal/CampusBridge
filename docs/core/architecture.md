@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.13 · **更新日期：** 2026-12-13
+**版本：** 2.14 · **更新日期：** 2026-12-13
 
 本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、模块依赖、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构与增量演进由 [Flyway 迁移脚本](../../core-service/src/main/resources/db/migration/) 维护。
 
@@ -18,7 +18,7 @@ CampusBridge 采用前后端分离的模块化单体架构。任务招募、单�
 | 文本检查 | `sensitive-word`（自定义词库封装） | 关闭默认内置大词库，按红线直拦、联系方式、疑似待审拆分自定义词库与白名单 |
 | 文件存储 | 本地文件系统持久卷 + MySQL 元数据 | 文件模块统一校验图片、生成存储路径并处理事务回滚清理 |
 | 邮件投递 | `EmailSender` 通道抽象（HTTP 邮件 API / SMTP / 本地日志） | 注册、忘密、换绑邮箱验证码投递，通过配置切换具体渠道 |
-| 调度与实时通道 | Spring `@Scheduled`、SSE（通知）、WebSocket（私聊） | 定时扫描招募与确认超时；提交后异步写入通知并 SSE 推送；私聊 HTTP 写库 + WS 实时送达 |
+| 调度与实时通道 | Spring `@Scheduled`、SSE（通知）、WebSocket（私聊） | 定时扫描招募超时、交付提醒、协商失效与确认超时；提交后异步写入通知并 SSE 推送；私聊 HTTP 写库 + WS 实时送达 |
 | 接口描述 | Springdoc OpenAPI 从 Controller、DTO 和 `config.OpenApiConfig` 生成 | 控制器声明响应与权限语义，DTO 声明字段约束，正式配置维护认证方案和统一错误响应。运行时 JSON 与仓库 YAML 来自同一契约 |
 
 部署规模按单应用实例、单 MySQL、单 Redis 及本地上传持久卷组织。
@@ -64,7 +64,7 @@ Nginx 将静态页面请求转发给前端静态服务，将 `/api/` 下的请�
 | 通用业务 | `community` | 帖子（含图文编辑与话题标签）、两级楼中楼回复、点赞、收藏与作者置顶 | `posts`、`post_tags`、`post_files`、`replies`、`post_interactions` |
 | 通用业务 | `notification` | 通知持久化、单条删查、已读管理与 SSE 推送 | `notifications` |
 | 通用业务 | `governance` | 事前审核、事后举报、合并裁决与证据快照 | `content_review_tickets`、`reports`、`moderation_decisions` |
-| 履约 | `task` | 任务草稿箱、正式任务、申请、履约、超时与争议 | `task_drafts`、`tasks`、`task_applications`、`task_fulfillments`、`fulfillment_histories`、`completion_proofs`、`completion_proof_files`、`task_disputes`、`task_dispute_files` |
+| 履约 | `task` | 任务草稿箱、正式任务、申请、履约、协商、超时与争议 | `task_drafts`、`tasks`、`task_applications`、`task_fulfillments`、`fulfillment_negotiations`、`fulfillment_histories`、`completion_proofs`、`completion_proof_files`、`task_disputes`、`task_dispute_files` |
 | 评价 | `review` | 履约互评、分角色好评率与星级查询 | `reviews` |
 | 只读查询 | `discovery` | 公开主页（含发帖与发单）、公开用户检索聚合、任务大厅与工作台、任务详情与候选人画像、首页推荐与综合内容流 | 无 |
 | 只读查询 | `dashboard` | 管理汇总、趋势、状态分布与待办 | 无 |
@@ -126,9 +126,11 @@ flowchart TB
 
 - **三层独立实体**：
   1. **个人草稿箱（`task_drafts`）**：承载未发布草稿，业务字段全可空，纯作者私有，与招募、审核、托管支付、申请和履约完全隔离。发布草稿时校验完整正式字段，在同一事务内生成正式任务并删除草稿。
-  2. **正式任务主表（`tasks`）**：承载发布后不可变的需求定义、品类（`ERRAND` / `AGENCY` / `TUTORING`）、接单模式（`DIRECT_ACCEPT` / `APPLICATION`）、招募状态与招募超时提醒时间（`open_timeout_reminded_at`）。核心必填列均为 `NOT NULL`，`REJECTED` 为终态，审核状态仅单向流转。
+  2. **正式任务主表（`tasks`）**：承载发布后不可变的需求定义、品类（`ERRAND` / `AGENCY` / `TUTORING`）、接单模式（`DIRECT_ACCEPT` / `APPLICATION`）、原定交付期限、招募状态与招募超时提醒时间（`open_timeout_reminded_at`）。核心必填列均为 `NOT NULL`，`REJECTED` 为终态，审核状态仅单向流转。
   3. **单次履约（`task_fulfillments`）**：作为一等受保护读资源，承载每一次确定接单后的独立执行生命周期，关联强类型履约历史（`fulfillment_histories`）、完成凭证与附件（批量查询元数据）、待确认超时提醒时间（`confirmation_timeout_reminded_at`）及内嵌争议。任何时刻同一任务至多存在一条处于活跃执行期（`IN_PROGRESS` / `PENDING_CONFIRMATION` / `DISPUTED`）的履约记录（由数据库生成列唯一约束强制保证）。
 - **横向统一与双模式入口**：三类任务共用同一套状态机与表结构，仅在品类层施加少量可选字段校验策略（如跑腿代取建议填写 `deliveryLocation`）和默认 `matchingMode`。`DIRECT_ACCEPT` 锁定未过期 `OPEN` 任务后直接创建履约并进入 `IN_PROGRESS`；`APPLICATION` 在选定一条 `PENDING` 申请后同事务创建履约并进入 `IN_PROGRESS`。
+- 正式任务保存可选的**交付期限**。新履约从任务复制该值，当前期限由本次履约维护。历史任务缺少交付期限时按不限时处理。每次提交凭证保存当轮适用的期限快照。退回后按 SRS FR-FULFIL-04 确定补交期限，保留此前的提交与退回时间。仅对执行中且有期限的履约按服务端时间计算是否逾期。
+- **协商记录（`fulfillment_negotiations`）** 归属单次履约，记录申请类型、发起人、原因、申请时间、处理状态、处理人和处理时间。延期另存原期限和提议期限。申请类型区分延期和取消，状态区分待答复、同意、拒绝、撤回和失效。履约历史按申请编号串联申请与结果。协商通知凭履约编号定位协作、凭申请编号定位该条协商。协商沿用该次履约的读取权限，公开任务只展示发布时的约定。
 - **反悔与冷静期**：需调整已发布需求时，在允许取消阶段取消原任务并重新发布新任务，新旧任务在数据上各自独立留档。接单者退出在 5 分钟冷静期内免扣信用分，超时退出扣 `-6` 分；发布者禁止单方面取消执行中的任务。
 - **内嵌争议（`task_disputes`）**：绑定单条 `task_fulfillments`，仅允许该次履约参与者发起，至多一条记录。发起后暂停待确认超时计时（清空 `confirmation_timeout_reminded_at`）并锁定结算。双方可直接上传举证截图（不跨模块读取私聊库）。管理员一次性裁决四选一：`FAVOR_PROVIDER`、`PROVIDER_BREACH`、`REQUESTER_BREACH_SETTLED` 或 `REQUESTER_BREACH_REFUNDED`。
 
@@ -182,6 +184,7 @@ flowchart TB
 - **列表防 N+1 与详情精瘦原则**：
   - 列表视图与状态接口直接附带前端渲染必需且单次查表即可得到的轻量字段：`PostView` / `ReplyView` / `ConversationView` 附可空头像 URL；`UserBlockView` 附 `blockedNickname` 与可空 `blockedAvatarUrl`；`ReplyView` 附 `parentAuthorName` 与 `likedByCurrentUser`；`MyReport` 附单行 `targetSummary`（不塞完整证据快照）；`PointAccountView` 附 `checkedInToday`；`TaskFulfillmentView` 附该次履约对应的 `requesterName` 与 `providerName`（不从父任务借用当前接单者姓名，防止历史退出履约错位）。
   - 单条详情接口保持边界精瘦，不为了单页便利塞胖无关嵌套：`FulfillmentDetailView.task` 保持基础 `PublicTaskSummary`（任务报酬、地点与完成标准由前端按 `taskId` 组合读取）；`PostDetailView` 不内嵌回复列表，仅返回帖子本体、附件、点赞收藏态与 `pinnedReply`。
+- 任务概览按当前履约关联唯一待答复申请，先按本人责任归组，再排序、计数和分页。答复与交付并存时同一任务只计一次。选人按招募截止、交付按当前交付或补交期限、验收按提醒后可自动确认时间排序。已过提议时间的延期申请即使尚未扫描也不计为待办。
 - 任务大厅与统一内容流在数据库查询层限定任务条件为 `status = 'OPEN' AND deadline > NOW()`，已接单、已结束或过期任务不进入可接大厅。个人任务工作台支持按参与角色（发布者 / 接单者）筛选，个人履约列表支持按角色与履约状态（如 `DISPUTED`）筛选。
 - 用户公开主页查询返回该用户的关注数、粉丝数、当前用户关注态与互关标记、公开发布的帖子（`PUBLISHED`、`CLOSED`）、公开发布的任务记录（`OPEN`、`IN_PROGRESS`、`COMPLETED`）与收到的评价列表，并提供关注与粉丝分页列表；公开视图与公开用户搜索均省略登录邮箱、实名材料、任务交付提示及履约凭证；本人发帖列表覆盖除 `DELETED` 外的全部状态。
 - 任务详情接口只返回任务本体、发布者与当前接单者公开信息、评价画像及按当前权限投影的 `routeHint`；单次履约列表与履约详情由独立受保护接口按履约参与关系授权，与父任务当前状态解耦；互评由评价模块接口按任务与可选履约编号提供。
@@ -203,7 +206,8 @@ flowchart TB
 | `user_credits` & `credit_records` | `score` 限制 `0～100`；流水含 `counterparty_id` 与 `(user_id, counterparty_id, event_type, created_at)` 索引支撑同对用户每日正向加分频控 |
 | `task_drafts` & `tasks` | `task_drafts` 独立保存个人可空草稿；`tasks` 仅存已提交的不可变正式任务（核心必填列均为 `NOT NULL`），记录 `open_timeout_reminded_at` 支撑招募超时调度 |
 | `task_applications` | `(task_id, applicant_id)` 唯一索引约束每人每任务一条申请。任务结束招募时用任务行锁串行化状态迁移与申请取消 |
-| `task_fulfillments` & `fulfillment_histories` | 生成列 `active_task_id` 仅在活跃状态取 `task_id` 并建唯一索引，保证一条任务至多有一条在途履约；`confirmation_timeout_reminded_at` 记录待确认超时提醒；`fulfillment_histories` 仅记录单次履约强类型状态迁移与争议举证事件 |
+| `task_fulfillments` & `fulfillment_histories` | 生成列 `active_task_id` 仅在活跃状态取 `task_id` 并建唯一索引，保证一条任务至多有一条在途履约；`confirmation_timeout_reminded_at` 记录待确认超时提醒；`fulfillment_histories` 记录履约流转、协商与争议举证事件 |
+| `fulfillment_negotiations` | 仅待答复记录的生成列取履约编号，其余为 `NULL`。唯一索引约束同一履约至多一条待答复申请 |
 | `task_disputes` | `fulfillment_id` 唯一索引确保单次履约至多一条争议单 |
 | `reviews` | `(fulfillment_id, reviewer_id)` 唯一索引确保单次履约每人至多互评一次；`rating` 限制 `1～5` |
 | `conversations` & `conversation_participants` | `user_a_id < user_b_id` 检查约束与联合唯一索引杜绝并发双向建聊；参与者表主键 `(conversation_id, user_id)` |
@@ -226,8 +230,10 @@ flowchart TB
 | 关注与拉黑联动 | 关注校验非本人且目标启用并幂等写入 `user_follows`；拉黑时由 `chat` 单向调用 `account` 同事务双向解除双方 `user_follows` | 首次关注提交后异步发送新增关注通知（关联关注者主页） |
 | 招募结束 | 在任务行锁下迁移至 `CANCELLED`，批量取消 `PENDING` 申请并设置处理时间（待审撤回或下架同步关闭待审工单） | 按状态迁移发送通知 |
 | 抢单或申请选人 | 锁定任务校验未到期 `OPEN`、更新申请状态、新建 `IN_PROGRESS` 履约、更新任务当前履约指向、写履约历史 | 接单/选人通知 |
-| 提交完成凭证 | 锁定任务与履约校验接单者与状态、写入凭证与文件元数据、履约迁移 `PENDING_CONFIRMATION`、清空待确认提醒时间、写履约历史 | 待确认通知（失败清理新文件） |
+| 提交完成凭证 | 锁定任务与履约校验接单者与状态、写入凭证、当轮期限快照与文件元数据、履约迁移 `PENDING_CONFIRMATION`、清空待确认提醒时间、写履约历史 | 待确认通知（失败清理新文件） |
 | 确认或超时完成 | 锁定任务与履约、更新双终态 `COMPLETED`、托管资金结算给接单者、信用加分（含每日防刷检查）、写履约历史 | 完成与到账通知 |
+| 发起、撤回或答复协商 | 依次锁定任务、当前履约及相关申请，核对身份、执行状态、申请编号和有效期。先关闭已到期的提议，再接受新申请。按待答复状态条件更新并核对影响行数，写履约历史 | 申请与处理结果通知对方 |
+| 同意延期或取消 | 与答复同事务。延期更新本次履约期限及提醒标记。取消将履约置为 `MUTUALLY_CANCELLED`、任务置为 `CANCELLED`，线上任务调用 `payment` 原路退款，保留该次履约记录 | 通知发起人实际生效的期限或取消结果 |
 | 接单者退出 | 锁定任务与履约、校验冷静期（超 5 分钟扣信用 `-6`）、履约置 `WITHDRAWN`、写履约历史；未过期重开 `OPEN`，已过期置 `CANCELLED` 并退款 | 退出通知 |
 | 争议发起、补证与裁决 | 发起时建唯一争议单、清空待确认提醒时间、履约置 `DISPUTED` 并写履约历史。补证写 `DISPUTE_EVIDENCE_ADDED` 履约历史。裁决按结论结算或退款、更新信用、状态与履约历史 | 争议发起与裁决通知关联该争议单 |
 | 举报合并结案 | 锁定目标待处理举报并批量关联同一决定、调用目标模块处分（隐藏内容/下架退款/禁账号）、统一扣减一次信用分 | 举报结果通知 |
@@ -235,7 +241,7 @@ flowchart TB
 
 ### 6.2 完成确认时序
 
-发布者确认与调度器超时确认复用同一完成逻辑。任务、履约、资金、信用和历史在同一事务内提交，通知在提交后独立入库。
+提交、退出、发起争议与协商答复采用相同的加锁顺序。履约离开执行中时，同事务关闭仍待答复的申请并记录失效原因。旧申请不能作用于重交或换人后的履约。发布者确认与调度器超时确认复用同一完成逻辑。任务、履约、协商、资金、信用和历史的关联变更在同一事务内提交，通知在提交后独立入库。
 
 ```mermaid
 sequenceDiagram
@@ -268,6 +274,8 @@ sequenceDiagram
 
 Spring `@Scheduled` 仅作为触发器调用 `task` 超时服务，不直接操作数据表。候选查询与处理分离，单条超时在独立短事务内重新锁定行并复核状态与时间戳：
 - **招募超时（`OPEN`）**：达到 `deadline` 且 `open_timeout_reminded_at` 为空时，写入提醒时间并发送提醒通知；`open_timeout_reminded_at` 满 24 小时且仍为 `OPEN` 时，条件迁移为 `CANCELLED`、批量关闭待处理申请并调用 `payment` 原路退回托管资金。抢单与申请选人入口在锁内同步校验当前时间未超过 `deadline`，超时直接拒绝。
+- **交付提醒（`IN_PROGRESS`）**按本轮有效期限扫描，锁内复核当前履约、轮次和期限。分别记录临期、逾期提醒时间，条件更新成功后发布通知事件。扫描时已逾期只发逾期提醒。延期生效或开启补交时重置提醒标记，旧期限的候选记录不触发提醒。
+- 到达提议时间仍待答复的**延期申请**按待答复状态条件更新为失效并记录履约历史。答复入口在锁内复核时间，避免扫描间隔内同意已过期的提议。取消申请不因无人答复而自动退款。
 - **待确认超时（`PENDING_CONFIRMATION`）**：从最近一次提交完成凭证时间（`submitted_at`）起满 24 小时且 `confirmation_timeout_reminded_at` 为空时，写入提醒时间并发送提醒（驳回重交或进入争议时清空 `confirmation_timeout_reminded_at`，重新提交后从新 `submitted_at` 起算）；`confirmation_timeout_reminded_at` 满 24 小时仍处于 `PENDING_CONFIRMATION` 时，复用人工确认逻辑完成结算与信用加分。一旦进入 `DISPUTED` 状态，超时扫描立即跳过，避免误结算。
 - **限时封禁到期恢复**：除登录、续期与用户查询路径在检测到 `enabled = 0 AND disabled_until <= NOW()` 时即时自动恢复外，定时任务定期扫描已到期的限时封禁账号并批量刷回 `enabled = 1`、清空 `disabled_until` 与 `disabled_reason`，保证管理后台列表状态及时准确。
 
