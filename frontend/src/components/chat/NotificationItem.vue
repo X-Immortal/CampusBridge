@@ -10,7 +10,7 @@ import ChatAvatar from './ChatAvatar.vue'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 type Notice = Schema<'NotificationView'>
-const props = defineProps<{ notice: Notice; busy: boolean; hasTarget: boolean }>()
+const props = defineProps<{ notice: Notice; busy: boolean; hasTarget: boolean; highlighted: boolean }>()
 const emit = defineEmits<{ open: [reply: boolean]; follow: []; remove: [id: number] }>()
 const actor = computed(() => props.notice.actor)
 const reply = computed(() => props.notice.reply)
@@ -76,14 +76,14 @@ const linkLabel = computed(() => {
 
 <template>
   <article
-    class="notice-line" :class="{ unread: !notice.readAt, compact: isFollow, actionable: hasTarget || !notice.readAt }"
-    @click="!busy && (hasTarget || !notice.readAt) && !hasSelection() && emit('open', false)"
+    class="notice-line" :class="{ highlighted, compact: isFollow, actionable: hasTarget || highlighted }"
+    @click="!busy && (hasTarget || highlighted) && !hasSelection() && emit('open', false)"
   >
     <ChatAvatar v-if="actor" :user-id="actor.id" :name="actor.nickname" :src="actor.avatarUrl" />
     <span v-else class="event-icon"><component :is="icon" :size="21" aria-hidden="true" /></span>
     <div class="notice-main">
       <button
-        type="button" class="notice-heading" :disabled="busy || (!hasTarget && !!notice.readAt)"
+        type="button" class="notice-heading" :disabled="busy || (!hasTarget && !highlighted)"
         @click.stop="emit('open', false)"
       >
         <template v-if="actor && action">
@@ -145,7 +145,7 @@ const linkLabel = computed(() => {
   inset: 0 0 auto calc(var(--chat-avatar-size) + 15px);
   border-top: 1px solid var(--color-divider);
 }
-.unread::after {
+.highlighted::after {
   content: '';
   position: absolute;
   top: 37px;
@@ -208,7 +208,7 @@ button { border: 0; padding: 0; background: none; color: inherit; font: inherit;
 @media (max-width: 780px) {
   .notice-line { --chat-avatar-size: 34px; gap: 10px; padding-block: 15px; }
   .notice-line + .notice-line::before { left: 44px; }
-  .unread::after { width: 6px; height: 6px; top: 29px; left: -11px; }
+  .highlighted::after { width: 6px; height: 6px; top: 29px; left: -11px; }
   .notice-meta { gap: 3px 10px; }
   .follow { padding: 4px 9px; }
   .thumbnail { width: 52px; height: 48px; }

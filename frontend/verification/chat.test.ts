@@ -1,11 +1,46 @@
 import assert from 'node:assert/strict'
 import { setImmediate } from 'node:timers/promises'
 import { it } from 'node:test'
+import { createPinia } from 'pinia'
 import { effectScope, ref } from 'vue'
 import { http } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { useChatTitles } from '@/composables/useChatTitles'
+import { useNotificationStore } from '@/stores/notification'
 import { chatTimeDivider, noticeTime } from '@/composables/presentation'
+
+it('从通知详情返回时恢复剩余圆点和位置，重新进入时只标记新一批', async t => {
+  const store = useNotificationStore(createPinia())
+  const adapter = http.defaults.adapter
+  t.after(() => { http.defaults.adapter = adapter })
+  let reads = 0
+  http.defaults.adapter = async config => {
+    assert.equal(config.url, '/notifications/read-all')
+    assert.equal(config.method, 'post')
+    const updatedIds = ++reads === 1 ? [18, 21, 23] : [24]
+    const data = { updatedIds, updatedCount: updatedIds.length }
+    return { config, data: { code: 'SUCCESS', data }, status: 200, headers: {}, statusText: 'OK' }
+  }
+
+  const visit = await store.openList(2)
+  visit.highlights.delete(21)
+  store.rememberList({ ...visit, top: 315 })
+  const restored = await store.openList(2)
+  assert.equal(restored.top, 315)
+  assert.deepEqual([...restored.highlights], [18, 23])
+  assert.equal(reads, 1)
+
+  const next = await store.openList(2)
+  assert.equal(next.top, 0)
+  assert.deepEqual([...next.highlights], [24])
+  store.rememberList(next)
+  await store.openList(4)
+  assert.equal(reads, 3)
+  store.rememberList(next)
+  store.stop()
+  await store.openList(2)
+  assert.equal(reads, 4)
+})
 
 it('通知按校园时区显示日期和时间，跨年保留年份', () => {
   assert.equal(noticeTime('2022-02-03T23:59:00'), '2022年2月3日 23:59')

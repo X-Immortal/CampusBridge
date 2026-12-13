@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import {
   BadgeCheck, Bell, CheckCheck, ClipboardList, Inbox, MapPin, MoreHorizontal,
   MessageSquare, MessageSquarePlus, Search, ShieldBan
 } from '@lucide/vue'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { followUser, searchUsers } from '@/api/account'
 import { createConversation, listConversations, markAllConversationsRead } from '@/api/chat'
-import { deleteNotification, listNotifications, markAllNotificationsRead, markNotificationRead } from '@/api/notification'
+import { deleteNotification, listNotifications, markNotificationRead } from '@/api/notification'
 import type { Schema } from '@/api/types'
 import { formatRelativeTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
@@ -53,30 +53,16 @@ const category = computed(() => {
   return kind === 'task' || kind === 'social' || kind === 'system' ? kind : 'all'
 })
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim() : '')
-const unread = computed(() => route.query.unread === '1')
 const search = ref('')
-const readAllDisabledReason = computed(() => {
-  if (!inbox.notifications) return '没有未读通知'
-  if (category.value !== 'all') return '请在「全部通知」中标记全部已读'
-  if (keyword.value || search.value.trim()) return '清空搜索后可全部标为已读'
-  return ''
-})
-const emptyNoticeText = computed(() => {
-  if (keyword.value) return '没有符合条件的通知'
-  return unread.value ? '没有未读通知' : '还没有通知'
-})
 watch(keyword, value => { search.value = value }, { immediate: true })
 const noticeScroll = ref<HTMLElement>()
-let restoreTop = Number(router.options.history.state.noticeTop) || 0
-onBeforeRouteLeave(() => {
-  if (noticeScroll.value) {
-    window.history.replaceState({ ...window.history.state, noticeTop: noticeScroll.value.scrollTop }, '')
-  }
-})
+const openingNotices = ref(false)
+const highlights = ref(new Set<number>())
+let restoreTop = 0
 
-function filterNotices(kind = category.value, unreadOnly = unread.value, q = search.value.trim()) {
+function filterNotices(kind = category.value, q = search.value.trim()) {
   void router.replace({ name: 'message-notifications', query: {
-    kind: kind === 'all' ? undefined : kind, unread: unreadOnly ? '1' : undefined, q: q || undefined
+    kind: kind === 'all' ? undefined : kind, q: q || undefined
   } })
 }
 
@@ -114,7 +100,6 @@ async function reloadChannel() {
   await noticeFeed.load(() => listNotifications({
     category: category.value === 'all' ? undefined : categoryFilters[category.value],
     keyword: keyword.value || undefined,
-    unreadOnly: unread.value || undefined,
     page: channelPage.value, size: 20
   }))
   if (restoreTop && !noticeFeed.loading.value && !noticeFeed.error.value) {
@@ -141,16 +126,35 @@ async function runUserSearch() {
 }
 
 watch([page, () => session.sessionVersion], refreshConversations, { immediate: true })
-watch([channelPage, channel, category, keyword, unread], () => {
-  noticeScroll.value?.scrollTo(0, 0)
-  if (channel.value !== 'messages') void reloadChannel()
+watch(channel, async (current, _, onCleanup) => {
+  if (current !== 'notifications') return
+  let active = true
+  onCleanup(() => { active = false })
+  openingNotices.value = true
+  noticeFeed.data.value = undefined
+  restoreTop = 0
+  highlights.value = new Set()
+  try {
+    const visit = await notifications.openList(Number(router.options.history.state.position))
+    if (!active) return
+    highlights.value = visit.highlights
+    restoreTop = visit.top
+  } catch {
+    if (active) ElMessage.warning('未能自动标为已读，仍可逐条查看通知')
+  } finally {
+    if (active) openingNotices.value = false
+  }
 }, { immediate: true })
+watch([channelPage, category, keyword, openingNotices], () => {
+  noticeScroll.value?.scrollTo(0, 0)
+  if (channel.value === 'notifications' && !openingNotices.value) void reloadChannel()
+})
 watch(() => socket.synchronization, synchronize)
 watch(() => socket.latest, frame => {
   if (frame?.type === 'MESSAGE') synchronize()
 })
 watch(() => notifications.revision, () => {
-  if (channel.value !== 'messages') void reloadChannel()
+  if (channel.value === 'notifications' && !openingNotices.value) void reloadChannel()
 })
 watch(searchKeyword, () => {
   clearTimeout(searchTimer)
@@ -192,13 +196,6 @@ async function readConversations() {
   }, '全部私信已标为已读')
 }
 
-async function readNotices() {
-  await run(async () => {
-    await markAllNotificationsRead()
-    notifications.synchronize()
-  }, '全部通知已标为已读')
-}
-
 async function readNotice(notice: Notification, reply = false) {
   if (!notice.id || busy.value) return
   const target = destination(notice, reply)
@@ -207,7 +204,15 @@ async function readNotice(notice: Notification, reply = false) {
     if (!ok) return
     notifications.synchronize()
   }
-  if (target) await router.push(target)
+  highlights.value.delete(notice.id)
+  if (target) {
+    notifications.rememberList({
+      position: Number(router.options.history.state.position),
+      highlights: highlights.value,
+      top: noticeScroll.value?.scrollTop ?? 0
+    })
+    await router.push(target)
+  }
 }
 
 async function follow(notice: Notification) {
@@ -216,6 +221,7 @@ async function follow(notice: Notification) {
   await run(async () => {
     await followUser(actorId)
     if (!notice.readAt && notice.id) await markNotificationRead(notice.id)
+    if (notice.id) highlights.value.delete(notice.id)
   })
   notifications.synchronize()
 }
@@ -227,6 +233,7 @@ async function removeNotice(id: number) {
   if (!confirmed) return
   await run(async () => {
     await deleteNotification(id)
+    highlights.value.delete(id)
     notifications.synchronize()
   }, '通知已删除')
 }
@@ -414,36 +421,26 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
           <h1>{{ categories[category].label }}</h1>
           <el-input
             v-model="search" maxlength="100" placeholder="搜索通知" aria-label="搜索通知"
-            clearable @clear="filterNotices(category, unread, '')"
+            clearable @clear="filterNotices(category, '')"
           >
             <template #prefix>
               <button type="submit" class="notice-search" aria-label="搜索通知"><Search :size="15" /></button>
             </template>
           </el-input>
-          <el-switch
-            :model-value="unread" size="small" active-text="只看未读" aria-label="只看未读"
-            @change="filterNotices(category, !unread)"
-          />
-          <button
-            type="button" class="list-action" aria-label="全部标为已读"
-            :title="readAllDisabledReason || '全部标为已读'"
-            :disabled="busy || !!readAllDisabledReason" @click="readNotices"
-          >
-            <CheckCheck :size="20" aria-hidden="true" />
-          </button>
         </form>
 
         <div ref="noticeScroll" class="notice-flow__scroll">
           <LoadState
-            :loading="noticeFeed.loading.value && !noticeFeed.data.value"
+            :loading="openingNotices || (noticeFeed.loading.value && !noticeFeed.data.value)"
             :error="noticeFeed.error.value"
             :empty="!channelNotices.length"
-            :empty-text="emptyNoticeText"
+            :empty-text="keyword ? '没有符合条件的通知' : '还没有通知'"
             @retry="reloadChannel"
           >
             <NotificationItem
               v-for="notice in channelNotices" :key="notice.id" :notice="notice"
               :busy="busy" :has-target="!!destination(notice)"
+              :highlighted="!notice.readAt || !!notice.id && highlights.has(notice.id)"
               @open="readNotice(notice, $event)" @follow="follow(notice)" @remove="removeNotice"
             />
           </LoadState>
@@ -523,7 +520,6 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   box-shadow: 0 0 0 1.5px #f4f4fb;
 }
 .list-action { flex: none; justify-content: center; width: 32px; height: 32px; border-radius: var(--radius-control); }
-.list-action:disabled { opacity: .45; }
 .list-action:enabled:hover { color: var(--color-brand); }
 .list-action:enabled:hover, .category:hover, .conversation-link:hover { background: var(--color-surface-hover); }
 .thread-sidebar__top { display: flex; align-items: center; gap: 7px; padding: 13px 10px 12px 14px; }
@@ -644,7 +640,6 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 .notice-filters .el-input { max-width: 216px; min-width: 0; flex: 1; font-size: .82rem; }
 .notice-filters :deep(.el-input__wrapper) { border-radius: 8px; background: #f4f5f9; }
 .notice-filters :deep(.el-input__wrapper:not(.is-focus)) { box-shadow: none; }
-.notice-filters :deep(.el-switch__label *) { font-size: .82rem; }
 .notice-search { display: grid; place-items: center; background: none; border: 0; padding: 0; color: var(--color-text-muted); }
 .notice-search:hover { color: var(--color-brand); }
 .notice-flow__scroll { flex: 1; min-height: 0; overflow-y: auto; padding-inline: 28px; scrollbar-width: thin; }
