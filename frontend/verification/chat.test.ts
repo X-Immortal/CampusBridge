@@ -6,40 +6,68 @@ import { effectScope, ref } from 'vue'
 import { http } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { useChatTitles } from '@/composables/useChatTitles'
-import { useNotificationStore } from '@/stores/notification'
+import { useNotificationVisitStore } from '@/stores/notification-visit'
+import { useSessionStore } from '@/stores/session'
 import { chatTimeDivider, noticeTime } from '@/composables/presentation'
 
-it('从通知详情返回时恢复剩余圆点和位置，重新进入时只标记新一批', async t => {
-  const store = useNotificationStore(createPinia())
+it('列表先返回时可查看通知，批量已读完成后保留已查看状态和其余圆点', async t => {
+  const store = useNotificationVisitStore(createPinia())
   const adapter = http.defaults.adapter
   t.after(() => { http.defaults.adapter = adapter })
-  let reads = 0
+  const requests: string[] = []
   http.defaults.adapter = async config => {
-    assert.equal(config.url, '/notifications/read-all')
-    assert.equal(config.method, 'post')
-    const updatedIds = ++reads === 1 ? [18, 21, 23] : [24]
+    requests.push(`${config.method} ${config.url}`)
+    const updatedIds = requests.length === 1 ? [18, 21, 23] : [24]
     const data = { updatedIds, updatedCount: updatedIds.length }
     return { config, data: { code: 'SUCCESS', data }, status: 200, headers: {}, statusText: 'OK' }
   }
 
-  const visit = await store.openList(2)
-  visit.highlights.delete(21)
-  store.rememberList({ ...visit, top: 315 })
-  const restored = await store.openList(2)
-  assert.equal(restored.top, 315)
-  assert.deepEqual([...restored.highlights], [18, 23])
-  assert.equal(reads, 1)
+  assert.equal(store.openList(2), 0)
+  assert(store.highlighted({ id: 21 }))
+  store.dismiss(21)
+  store.rememberList(2, 315)
+  await setImmediate()
+  assert.equal(store.openList(2), 315)
+  assert(!store.highlighted({ id: 21 }))
+  assert(store.highlighted({ id: 18, readAt: '2026-12-13T12:00:00' }))
+  assert(!store.needsRead({ id: 23 }))
+  assert(store.needsRead({ id: 24 }))
+  assert.deepEqual(requests, ['post /notifications/read-all'])
 
-  const next = await store.openList(2)
-  assert.equal(next.top, 0)
-  assert.deepEqual([...next.highlights], [24])
-  store.rememberList(next)
-  await store.openList(4)
-  assert.equal(reads, 3)
-  store.rememberList(next)
-  store.stop()
-  await store.openList(2)
-  assert.equal(reads, 4)
+  assert.equal(store.openList(2), 0)
+  await setImmediate()
+  assert.equal(requests.length, 2)
+  assert(!store.highlighted({ id: 18, readAt: '2026-12-13T12:00:00' }))
+  assert(store.highlighted({ id: 24, readAt: '2026-12-13T13:00:00' }))
+})
+
+it('自动已读失败仍能逐条查看，重新进入和切换账号不沿用上次标记', async t => {
+  const pinia = createPinia()
+  const store = useNotificationVisitStore(pinia)
+  const adapter = http.defaults.adapter
+  t.after(() => { http.defaults.adapter = adapter })
+  let attempts = 0
+  http.defaults.adapter = async () => {
+    attempts++
+    throw new Error('网络错误')
+  }
+  store.openList(2)
+  await setImmediate()
+  assert(store.needsRead({ id: 18 }))
+  assert(!store.highlighted({ id: 20, readAt: '2026-12-13T12:00:00' }))
+  store.dismiss(18)
+  store.rememberList(2, 315)
+  assert.equal(store.openList(2), 315)
+  assert(!store.highlighted({ id: 18 }))
+  store.rememberList(2, 120)
+  assert.equal(store.openList(4), 0)
+  assert(store.highlighted({ id: 18 }))
+  store.rememberList(4, 250)
+  useSessionStore(pinia).sessionVersion = 'next'
+  await setImmediate()
+  assert.equal(store.openList(4), 0)
+  await setImmediate()
+  assert.equal(attempts, 3)
 })
 
 it('通知按校园时区显示日期和时间，跨年保留年份', () => {

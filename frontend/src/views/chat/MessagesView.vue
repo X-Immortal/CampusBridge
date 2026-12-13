@@ -6,7 +6,7 @@ import {
   BadgeCheck, Bell, CheckCheck, ClipboardList, Inbox, MapPin, MoreHorizontal,
   MessageSquare, MessageSquarePlus, Search, ShieldBan
 } from '@lucide/vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
 import { followUser, searchUsers } from '@/api/account'
 import { createConversation, listConversations, markAllConversationsRead } from '@/api/chat'
 import { deleteNotification, listNotifications, markNotificationRead } from '@/api/notification'
@@ -16,6 +16,7 @@ import { useAction, useRequest } from '@/composables/useRequest'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useInboxStore } from '@/stores/inbox'
 import { useNotificationStore } from '@/stores/notification'
+import { useNotificationVisitStore } from '@/stores/notification-visit'
 import { useSessionStore } from '@/stores/session'
 import BlockListDrawer from '@/components/chat/BlockListDrawer.vue'
 import ChatThread from '@/components/chat/ChatThread.vue'
@@ -45,6 +46,7 @@ const session = useSessionStore()
 const inbox = useInboxStore()
 const socket = useChatConnection()
 const notifications = useNotificationStore()
+const visit = useNotificationVisitStore()
 
 const conversationId = computed(() => Number(route.params.conversationId) || 0)
 const channel = computed<Channel>(() => route.name === 'message-notifications' ? 'notifications' : 'messages')
@@ -56,8 +58,6 @@ const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q
 const search = ref('')
 watch(keyword, value => { search.value = value }, { immediate: true })
 const noticeScroll = ref<HTMLElement>()
-const openingNotices = ref(false)
-const highlights = ref(new Set<number>())
 let restoreTop = 0
 
 function filterNotices(kind = category.value, q = search.value.trim()) {
@@ -126,35 +126,21 @@ async function runUserSearch() {
 }
 
 watch([page, () => session.sessionVersion], refreshConversations, { immediate: true })
-watch(channel, async (current, _, onCleanup) => {
+watch([channel, channelPage, category, keyword], ([current], [previous]) => {
   if (current !== 'notifications') return
-  let active = true
-  onCleanup(() => { active = false })
-  openingNotices.value = true
-  noticeFeed.data.value = undefined
-  restoreTop = 0
-  highlights.value = new Set()
-  try {
-    const visit = await notifications.openList(Number(router.options.history.state.position))
-    if (!active) return
-    highlights.value = visit.highlights
-    restoreTop = visit.top
-  } catch {
-    if (active) ElMessage.warning('未能自动标为已读，仍可逐条查看通知')
-  } finally {
-    if (active) openingNotices.value = false
+  if (previous !== current) {
+    noticeFeed.data.value = undefined
+    restoreTop = visit.openList(Number(router.options.history.state.position))
   }
-}, { immediate: true })
-watch([channelPage, category, keyword, openingNotices], () => {
   noticeScroll.value?.scrollTo(0, 0)
-  if (channel.value === 'notifications' && !openingNotices.value) void reloadChannel()
-})
+  void reloadChannel()
+}, { immediate: true })
 watch(() => socket.synchronization, synchronize)
 watch(() => socket.latest, frame => {
   if (frame?.type === 'MESSAGE') synchronize()
 })
 watch(() => notifications.revision, () => {
-  if (channel.value === 'notifications' && !openingNotices.value) void reloadChannel()
+  if (channel.value === 'notifications') void reloadChannel()
 })
 watch(searchKeyword, () => {
   clearTimeout(searchTimer)
@@ -199,18 +185,14 @@ async function readConversations() {
 async function readNotice(notice: Notification, reply = false) {
   if (!notice.id || busy.value) return
   const target = destination(notice, reply)
-  if (!notice.readAt) {
+  if (visit.needsRead(notice)) {
     const ok = await run(() => markNotificationRead(notice.id!))
     if (!ok) return
     notifications.synchronize()
   }
-  highlights.value.delete(notice.id)
+  visit.dismiss(notice.id)
   if (target) {
-    notifications.rememberList({
-      position: Number(router.options.history.state.position),
-      highlights: highlights.value,
-      top: noticeScroll.value?.scrollTop ?? 0
-    })
+    visit.rememberList(Number(router.options.history.state.position), noticeScroll.value?.scrollTop ?? 0)
     await router.push(target)
   }
 }
@@ -220,8 +202,8 @@ async function follow(notice: Notification) {
   if (!actorId || !notice.actor?.canFollow) return
   await run(async () => {
     await followUser(actorId)
-    if (!notice.readAt && notice.id) await markNotificationRead(notice.id)
-    if (notice.id) highlights.value.delete(notice.id)
+    if (notice.id && visit.needsRead(notice)) await markNotificationRead(notice.id)
+    if (notice.id) visit.dismiss(notice.id)
   })
   notifications.synchronize()
 }
@@ -233,7 +215,7 @@ async function removeNotice(id: number) {
   if (!confirmed) return
   await run(async () => {
     await deleteNotification(id)
-    highlights.value.delete(id)
+    visit.dismiss(id)
     notifications.synchronize()
   }, '通知已删除')
 }
@@ -431,7 +413,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 
         <div ref="noticeScroll" class="notice-flow__scroll">
           <LoadState
-            :loading="openingNotices || (noticeFeed.loading.value && !noticeFeed.data.value)"
+            :loading="noticeFeed.loading.value && !noticeFeed.data.value"
             :error="noticeFeed.error.value"
             :empty="!channelNotices.length"
             :empty-text="keyword ? '没有符合条件的通知' : '还没有通知'"
@@ -440,7 +422,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
             <NotificationItem
               v-for="notice in channelNotices" :key="notice.id" :notice="notice"
               :busy="busy" :has-target="!!destination(notice)"
-              :highlighted="!notice.readAt || !!notice.id && highlights.has(notice.id)"
+              :highlighted="visit.highlighted(notice)"
               @open="readNotice(notice, $event)" @follow="follow(notice)" @remove="removeNotice"
             />
           </LoadState>

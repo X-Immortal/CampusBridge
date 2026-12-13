@@ -1,14 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { markAllNotificationsRead } from '@/api/notification'
 import { subscribeNotifications } from '@/api/notification-stream'
 import { useInboxStore } from './inbox'
-
-interface NoticeVisit {
-  position: number
-  highlights: Set<number>
-  top: number
-}
 
 export const useNotificationStore = defineStore('notification', () => {
   const status = ref<'connecting' | 'connected' | 'disconnected'>('disconnected')
@@ -16,24 +9,6 @@ export const useNotificationStore = defineStore('notification', () => {
   const inbox = useInboxStore()
   let unsubscribe: (() => void) | undefined
   let countTimer: ReturnType<typeof setTimeout> | undefined
-
-  let detailReturn: NoticeVisit | undefined
-
-  function rememberList(visit: NoticeVisit) {
-    detailReturn = visit
-  }
-
-  async function openList(position: number): Promise<NoticeVisit> {
-    const saved = detailReturn
-    detailReturn = undefined
-    if (saved?.position === position) return saved
-
-    const { updatedIds } = await markAllNotificationsRead()
-    void inbox.refreshNotifications().catch(() => {
-      // SSE 重连时会重新拉取计数。
-    })
-    return { position, highlights: new Set(updatedIds), top: 0 }
-  }
 
   function synchronize() {
     clearTimeout(countTimer)
@@ -46,7 +21,6 @@ export const useNotificationStore = defineStore('notification', () => {
   }
 
   function stop() {
-    detailReturn = undefined
     unsubscribe?.()
     unsubscribe = undefined
     clearTimeout(countTimer)
@@ -67,5 +41,5 @@ export const useNotificationStore = defineStore('notification', () => {
     })
   }
 
-  return { status, revision, connect, stop, synchronize, openList, rememberList }
+  return { status, revision, connect, stop, synchronize }
 })
