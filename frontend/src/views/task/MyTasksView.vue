@@ -2,12 +2,11 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { ChevronRight, ClipboardList, Files, FileEdit, History, PanelsTopLeft, Search, Send, Trash2 } from '@lucide/vue'
+import { ClipboardList, Files, FileEdit, History, PanelsTopLeft, Search, Send, Trash2 } from '@lucide/vue'
 import { useTaskRecords, type TaskBoard } from '@/composables/task/useTaskRecords'
 import { deleteTaskDraft, withdrawApplication } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { applicationStatuses, fulfillmentRoles, taskCategories, taskStatuses } from '@/constants/task'
-import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import { useAction } from '@/composables/useRequest'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -15,7 +14,7 @@ import PagePagination from '@/components/shared/PagePagination.vue'
 import TaskListRow from '@/components/task/TaskListRow.vue'
 import TaskWorkRow from '@/components/task/TaskWorkRow.vue'
 import TaskOverviewSection from '@/components/task/TaskOverviewSection.vue'
-import { applicationDestination, historyItem, publishedItem } from '@/composables/task/taskOverview'
+import { applicationDestination, historyItem, publishedItem, taskRecordTime } from '@/composables/task/taskOverview'
 import TaskReward from '@/components/task/TaskReward.vue'
 
 const boards = [
@@ -152,15 +151,16 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
           <div v-if="records?.kind === 'published'">
             <TaskWorkRow
               v-for="item in records.result.items" :key="item.id"
-              :meta="[item.category && taskCategories[item.category], item.campus, '发布于 ' + formatDateTime(item.createdAt)]"
+              :meta="[item.category && taskCategories[item.category], item.campus]"
+              :time="taskRecordTime(item.createdAt, '发布')"
               :item="publishedItem(item)"
             />
           </div>
           <div v-else-if="records?.kind === 'fulfillments'">
             <TaskWorkRow
               v-for="item in records.result.items" :key="item.fulfillment?.id"
-              :show-role="board === 'history'"
-              :meta="[item.task?.campus, item.task?.location, '接单于 ' + formatDateTime(item.fulfillment?.acceptedAt)]"
+              :meta="[item.task?.campus, item.task?.location]"
+              :time="taskRecordTime(item.fulfillment?.acceptedAt, '接单')"
               :item="historyItem(item)"
             />
           </div>
@@ -170,42 +170,35 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
               :to="applicationDestination({ task, application })" :title="task?.title"
               :peer-name="task?.requesterName" :peer-id="task?.requesterId"
               :note="application?.message && '申请留言 ' + application.message"
+              :progress="bothCancelled(task?.status, application?.status) ? '任务已取消' : application?.status && applicationStatuses[application.status]"
+              :tone="application?.status === 'PENDING' ? 'waiting' : application?.status === 'ACCEPTED' ? 'done' : 'closed'"
+              :time="taskRecordTime(application?.createdAt, '申请')"
             >
               <template #icon><ClipboardList :size="18" /></template>
-              <span v-if="task?.requesterName">{{ task.requesterName }}</span>
+              <span v-if="task?.requesterName">发布人 {{ task.requesterName }}</span>
               <TaskReward :type="task?.rewardType" :amount="task?.rewardAmount" :description="task?.rewardDescription" />
               <span v-if="task?.status && !bothCancelled(task.status, application?.status)">
                 任务{{ taskStatuses[task.status] }}
               </span>
-              <span>申请于 {{ formatDateTime(application?.createdAt) }}</span>
-              <template #actions>
-                <el-button
-                  v-if="application?.status === 'PENDING'" class="card-control" link type="danger"
-                  :disabled="busy" @click="withdraw(application.id)"
-                >撤回申请</el-button>
-                <span v-if="application?.status" class="progress">
-                  {{ bothCancelled(task?.status, application.status) ? '任务已取消' : applicationStatuses[application.status] }}
-                  <ChevronRight :size="15" />
-                </span>
-              </template>
+              <el-button
+                v-if="application?.status === 'PENDING'" class="card-control" link type="danger"
+                :disabled="busy" @click="withdraw(application.id)"
+              >撤回申请</el-button>
             </TaskListRow>
           </div>
           <div v-else-if="records?.kind === 'drafts'">
             <TaskListRow
               v-for="draft in records.result.items" :key="draft.id"
               :title="draft.title || '未命名草稿'" :note="draft.description"
+              progress="继续编辑" tone="draft" :time="taskRecordTime(draft.updatedAt, '编辑')"
               :to="draft.id ? { name: 'task-draft-edit', params: { draftId: draft.id } } : undefined"
             >
               <template #icon><FileEdit :size="18" /></template>
               <span>{{ draft.category ? taskCategories[draft.category] : '未选品类' }}</span>
               <span v-if="draft.campus">{{ draft.campus }}</span>
-              <span v-if="draft.updatedAt">编辑于 {{ formatRelativeTime(draft.updatedAt) }}</span>
-              <template #actions>
-                <span class="progress">继续编辑 <ChevronRight :size="15" /></span>
-                <el-button class="card-control" link type="danger" :disabled="busy" @click="removeDraft(draft)">
-                  <Trash2 :size="14" />删除
-                </el-button>
-              </template>
+              <el-button class="card-control" link type="danger" :disabled="busy" @click="removeDraft(draft)">
+                <Trash2 :size="14" />删除
+              </el-button>
             </TaskListRow>
           </div>
         </LoadState>

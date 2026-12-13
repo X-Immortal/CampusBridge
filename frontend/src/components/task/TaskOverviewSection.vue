@@ -43,7 +43,7 @@ watch([page, () => props.section, () => overview.revision], reload, { immediate:
       @retry="reload"
     >
       <div>
-        <TaskWorkRow v-for="item in data?.items" :key="item.taskId" :item="item" show-role />
+        <TaskWorkRow v-for="item in data?.items" :key="item.taskId" :item="item" />
       </div>
     </LoadState>
     <PagePagination v-model="page" :total="data?.total" :size="data?.size" />

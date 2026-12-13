@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
 import { fulfillmentPeer, settlementNote, deadlineInFuture, fulfillmentActions, deliveryTimeError, deliveryCancellation, releaseEffect, automaticAcceptanceAt } from '@/composables/task/taskState'
-import { publishedItem, historyItem, applicationDestination, taskProgress, taskTimeLimit } from '@/composables/task/taskOverview'
+import { publishedItem, historyItem, applicationDestination, taskPeer, taskProgress, taskSchedule } from '@/composables/task/taskOverview'
 import { formatDateTime } from '@/composables/presentation'
 import { applicationStatuses, fulfillmentStatuses, rewardTypes, taskCategories, taskStatuses } from '@/constants/task'
 
@@ -25,14 +25,15 @@ describe('1.0 任务契约', () => {
   })
 
   it('答复协商仍展示交付期限，逾期满七天时不再引导接单者提交', () => {
-    const pending = taskTimeLimit({ fulfillmentStatus: 'IN_PROGRESS', nextAction: 'RESPOND',
-      dueAt: '2098-08-24T21:35:00', deliveryDeadline: '2098-08-25T21:35:00' })
-    assert.match(pending ?? '', /前答复.*前交付/)
+    const pending: Schema<'TaskOverviewItem'> = { fulfillmentStatus: 'IN_PROGRESS', nextAction: 'RESPOND',
+      dueAt: '2098-08-24T21:35:00', deliveryDeadline: '2098-08-25T21:35:00' }
+    assert.match(taskSchedule(pending).deadline ?? '', /21:35 前答复/)
+    assert.match(taskSchedule(pending).context ?? '', /21:35 前交付/)
     const expired = historyItem({ myRole: 'PROVIDER',
       fulfillment: { status: 'IN_PROGRESS', deliveryDeadline: '2000-01-01T12:00:00' } })
     assert.equal(expired.nextAction, undefined)
     assert.equal(taskProgress(expired), '正在取消')
-    assert.equal(taskTimeLimit(expired), '交付逾期已满 7 天')
+    assert.equal(taskSchedule(expired).deadline, '交付逾期已满 7 天')
   })
 
   it('草稿允许缺项，发布请求补充默认接单方式并保留完整字段', () => {
@@ -115,20 +116,52 @@ describe('1.0 任务契约', () => {
 describe('我的任务与协作详情', () => {
   it('发布列表区分选人、验收和争议，过期的申请不再提示选人', () => {
     const task = { id: 10, candidateCount: 2, deadline: '2098-12-20T12:00:00' }
-    assert.equal(publishedItem(task).nextAction, 'SELECT_PROVIDER')
+    const selecting = publishedItem(task)
+    assert.equal(selecting.nextAction, 'SELECT_PROVIDER')
+    assert.equal(taskSchedule(selecting).context, '2 人待选')
+    assert.match(taskSchedule(selecting).deadline ?? '', /12:00 停止招募/)
     assert.equal(publishedItem({ ...task, deadline: '2000-01-01T12:00:00' }).nextAction, undefined)
     assert.equal(publishedItem({ fulfillmentStatus: 'PENDING_CONFIRMATION' }).nextAction, 'CONFIRM')
     assert.equal(taskProgress(publishedItem({ fulfillmentStatus: 'DISPUTED' })), '争议中')
+  })
+
+  it('双方看到提交时间，提醒后才有自动验收时间', () => {
+    const waiting: Schema<'TaskOverviewItem'> = {
+      myRole: 'PROVIDER', peerName: '陈月', submittedAt: '2098-08-24T21:35:00', fulfillmentStatus: 'PENDING_CONFIRMATION'
+    }
+    assert.equal(taskPeer(waiting), '发布人 陈月')
+    assert.equal(taskProgress(waiting), '等待验收')
+    assert.match(taskSchedule(waiting).context ?? '', /21:35 提交/)
+    assert.equal(taskSchedule(waiting).deadline, undefined)
+    const provider = taskSchedule({ ...waiting, confirmationTimeoutRemindedAt: '2098-08-26T09:00:00' })
+    const requester = taskSchedule({ ...waiting, myRole: 'REQUESTER', nextAction: 'CONFIRM', dueAt: '2098-08-27T09:00:00' })
+    assert.deepEqual(provider, requester)
+    assert.equal(provider.deadline, '8/27 09:00 起可能自动验收')
+  })
+
+  it('交付逾期仍能提交，另有协商时分别提示取消和答复时间', () => {
+    const item: Schema<'TaskOverviewItem'> = {
+      fulfillmentStatus: 'IN_PROGRESS', nextAction: 'SUBMIT', deliveryDeadline: new Date(Date.now() - 3600000).toISOString()
+    }
+    const overdue = taskSchedule(item)
+    assert.equal(overdue.context, '已过交付时间')
+    assert.match(overdue.deadline ?? '', /自动取消/)
+    const negotiating = taskSchedule({ ...item, nextAction: 'RESPOND', dueAt: '2098-08-27T09:00:00' })
+    assert.equal(negotiating.context, '已过交付时间，' + overdue.deadline)
+    assert.match(negotiating.deadline ?? '', /前答复/)
   })
 
   it('退回后双方分别看到重交操作和等待状态', () => {
     const record: Schema<'MyFulfillmentView'> = {
       fulfillment: { id: 7, status: 'IN_PROGRESS', providerId: 3 }, submittedAt: '2026-12-12T12:00:00'
     }
-    assert.equal(historyItem({ ...record, myRole: 'PROVIDER' }).nextAction, 'RESUBMIT')
+    const provider = historyItem({ ...record, myRole: 'PROVIDER' })
+    assert.equal(provider.nextAction, 'RESUBMIT')
+    assert.equal(taskSchedule(provider).context, '上次提交已退回')
     const owner = historyItem({ ...record, myRole: 'REQUESTER', peerName: '陈月' })
     assert.equal(owner.nextAction, undefined)
-    assert.equal(taskProgress(owner), '等陈月补交')
+    assert.equal(taskPeer(owner), '接单人 陈月')
+    assert.equal(taskProgress(owner), '等待补交')
   })
 
   it('换人后旧申请和协作记录不会指向新接单者', () => {

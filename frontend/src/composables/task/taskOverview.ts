@@ -1,7 +1,7 @@
 import type { Schema } from '@/api/types'
-import { deliveryCancellation } from './taskState'
+import { automaticAcceptanceAt, deliveryCancellation } from './taskState'
 import { fulfillmentStatuses, taskStatuses } from '@/constants/task'
-import { campusTimestamp, formatDeadlineMoment, formatDeadlineStatus } from '@/composables/presentation'
+import { campusTimestamp, formatDeadlineMoment, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
 
 type Item = Schema<'TaskOverviewItem'>
 
@@ -9,40 +9,72 @@ export const taskActions = {
   SELECT_PROVIDER: '去选人', SUBMIT: '去交付', RESUBMIT: '重新提交', CONFIRM: '去验收', RESPOND: '去答复'
 } satisfies Record<NonNullable<Item['nextAction']>, string>
 
-export const taskRoles = {
-  REQUESTER: '我发布的', PROVIDER: '我接的', APPLICANT: '我申请的'
-} satisfies Record<NonNullable<Item['myRole']>, string>
+export function taskPeer(item: Item) {
+  if (item.peerName) return (item.myRole === 'REQUESTER' ? '接单人 ' : '发布人 ') + item.peerName
+  if (item.myRole === 'APPLICANT') return '我申请的'
+  return item.myRole === 'PROVIDER' ? '我接的' : '我发布的'
+}
 
 function awaitingCancellation(deadline?: string) {
   return campusTimestamp(deliveryCancellation(deadline)) <= Date.now()
 }
 
 export function taskProgress(item: Item) {
-  if (item.fulfillmentStatus === 'IN_PROGRESS' && awaitingCancellation(item.deliveryDeadline)) return '正在取消'
-  if (item.nextAction === 'SELECT_PROVIDER') return (item.candidateCount ?? 0) + ' 人待选'
-  if (item.nextAction === 'CONFIRM') return '对方已提交'
-  if (item.nextAction === 'RESPOND') return '协商待答复'
-  if (item.nextAction === 'SUBMIT') return '待交付'
-  if (item.nextAction === 'RESUBMIT') return '已退回'
-  if (item.fulfillmentStatus === 'IN_PROGRESS') return '等' + (item.peerName || '对方') + (item.submittedAt ? '补交' : '交付')
-  if (item.fulfillmentStatus === 'PENDING_CONFIRMATION') return '等发布者验收'
+  if (item.fulfillmentStatus === 'IN_PROGRESS') {
+    if (awaitingCancellation(item.deliveryDeadline)) return '正在取消'
+    return item.submittedAt ? '等待补交' : '等待交付'
+  }
+  if (item.fulfillmentStatus === 'PENDING_CONFIRMATION') return '等待验收'
+  if (item.fulfillmentStatus === 'DISPUTED' && item.disputeId) return '查看争议'
   if (item.fulfillmentStatus) return fulfillmentStatuses[item.fulfillmentStatus]
   if (item.taskStatus === 'OPEN' && formatDeadlineStatus(item.deadline).expired) return '招募已截止'
   if (item.myRole === 'APPLICANT') return '等待选人'
   return item.taskStatus && taskStatuses[item.taskStatus]
 }
 
-export function taskTimeLimit(item: Item) {
-  if (item.fulfillmentStatus === 'IN_PROGRESS' && item.deliveryDeadline) {
-    const cancelAt = deliveryCancellation(item.deliveryDeadline)
-    if (cancelAt && campusTimestamp(cancelAt) <= Date.now()) return '交付逾期已满 7 天'
-    const delivery = cancelAt ? '已过交付时间，' + formatDeadlineMoment(cancelAt) + ' 自动取消'
-      : formatDeadlineMoment(item.deliveryDeadline) + (item.submittedAt ? ' 前补交' : ' 前交付')
-    return item.nextAction === 'RESPOND' ? formatDeadlineMoment(item.dueAt) + ' 前答复 · ' + delivery : delivery
+interface TaskSchedule {
+  context?: string
+  accent?: 'selecting' | 'warning'
+  deadline?: string
+}
+
+export function taskSchedule(item: Item): TaskSchedule {
+  if (item.fulfillmentStatus === 'PENDING_CONFIRMATION') {
+    const autoAt = item.dueAt ?? automaticAcceptanceAt({
+      status: item.fulfillmentStatus, confirmationTimeoutRemindedAt: item.confirmationTimeoutRemindedAt
+    })
+    return {
+      context: item.submittedAt && formatDeadlineMoment(item.submittedAt) + ' 提交',
+      deadline: autoAt && formatDeadlineMoment(autoAt) + ' 起可能自动验收'
+    }
   }
-  if (!item.dueAt) return
-  if (item.nextAction === 'SELECT_PROVIDER') return formatDeadlineMoment(item.dueAt) + ' 停止招募'
-  if (item.nextAction === 'CONFIRM') return formatDeadlineMoment(item.dueAt) + ' 起可能自动验收'
+  if (item.fulfillmentStatus === 'IN_PROGRESS') {
+    const reply = item.nextAction === 'RESPOND' && item.dueAt ? formatDeadlineMoment(item.dueAt) + ' 前答复' : undefined
+    const cancelAt = deliveryCancellation(item.deliveryDeadline)
+    if (cancelAt) {
+      if (campusTimestamp(cancelAt) <= Date.now()) return { deadline: '交付逾期已满 7 天' }
+      const cancellation = formatDeadlineMoment(cancelAt) + ' 自动取消'
+      return {
+        context: reply ? '已过交付时间，' + cancellation : '已过交付时间',
+        accent: 'warning', deadline: reply ?? cancellation
+      }
+    }
+    const delivery = item.deliveryDeadline && formatDeadlineMoment(item.deliveryDeadline) + (item.submittedAt ? ' 前补交' : ' 前交付')
+    if (reply) return { context: delivery, deadline: reply }
+    if (item.nextAction === 'RESUBMIT') return { context: '上次提交已退回', accent: 'warning', deadline: delivery }
+    return { deadline: delivery }
+  }
+  if (item.taskStatus === 'OPEN' || item.nextAction === 'SELECT_PROVIDER') {
+    const cutoff = item.deadline ?? item.dueAt
+    const deadline = cutoff && !formatDeadlineStatus(cutoff).expired ? formatDeadlineMoment(cutoff) + ' 停止招募' : undefined
+    if (item.nextAction === 'SELECT_PROVIDER') return { context: (item.candidateCount ?? 0) + ' 人待选', accent: 'selecting', deadline }
+    return { deadline }
+  }
+  return {}
+}
+
+export function taskRecordTime(time?: string, event = '更新') {
+  if (time) return formatRelativeTime(time) + ' ' + event
 }
 
 export function taskDestination(taskId?: number, fulfillmentId?: number) {
@@ -63,12 +95,12 @@ export function publishedItem(task: Schema<'TaskListItemView'>): Item {
     fulfillmentId: task.currentFulfillmentId, fulfillmentStatus: task.fulfillmentStatus,
     peerId: task.providerId, peerName: task.providerName,
     rewardType: task.rewardType, rewardAmount: task.rewardAmount, rewardDescription: task.rewardDescription,
-    candidateCount: task.candidateCount, deadline: task.deadline, dueAt: selecting ? task.deadline : undefined,
+    candidateCount: task.candidateCount, deadline: task.deadline, updatedAt: task.updatedAt, dueAt: selecting ? task.deadline : undefined,
     nextAction: selecting ? 'SELECT_PROVIDER' : task.fulfillmentStatus === 'PENDING_CONFIRMATION' ? 'CONFIRM' : undefined
   }
 }
 
-export function historyItem({ task, fulfillment, myRole, peerName, submittedAt }: Schema<'MyFulfillmentView'>): Item {
+export function historyItem({ task, fulfillment, myRole, peerName, submittedAt, confirmationTimeoutRemindedAt }: Schema<'MyFulfillmentView'>): Item {
   const status = fulfillment?.status
   let nextAction: Item['nextAction']
   if (status === 'IN_PROGRESS' && myRole === 'PROVIDER' && !awaitingCancellation(fulfillment?.deliveryDeadline)) {
@@ -78,6 +110,7 @@ export function historyItem({ task, fulfillment, myRole, peerName, submittedAt }
   return {
     taskId: task?.id, title: task?.title, myRole, peerName, submittedAt, nextAction,
     deliveryDeadline: fulfillment?.deliveryDeadline,
+    confirmationTimeoutRemindedAt,
     fulfillmentId: fulfillment?.id, fulfillmentStatus: status,
     peerId: myRole === 'REQUESTER' ? fulfillment?.providerId : undefined,
     rewardType: task?.rewardType, rewardAmount: task?.rewardAmount, rewardDescription: task?.rewardDescription
