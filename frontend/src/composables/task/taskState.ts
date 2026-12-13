@@ -80,3 +80,30 @@ export function settlementNote(task?: Schema<'PublicTaskSummary'>, status?: Fulf
   if (status === 'TERMINATED') return '已退回发布者 ' + task.rewardAmount + ' 积分'
   return '已托管 ' + task.rewardAmount + ' 积分'
 }
+
+export function settlementCredits(entries: Schema<'CreditHistoryView'>[], id: number, disputeId?: number) {
+  return entries.filter(entry => entry.changeValue != null && (
+    (entry.sourceType === 'FULFILLMENT' && entry.sourceId === id)
+    || (entry.sourceType === 'DISPUTE' && disputeId != null && entry.sourceId === disputeId)
+  ))
+}
+
+export function collaborationStage(detail: Schema<'FulfillmentDetailView'>, viewer: number | undefined, now: number) {
+  const record = detail.fulfillment
+  const requester = viewer === record?.requesterId
+  const pending = detail.negotiations?.find(item => item.status === 'PENDING')
+  const revision = !!detail.submissions?.[0]?.proof?.rejectedAt
+  const cancellation = deliveryCancellation(record?.deliveryDeadline, now)
+  switch (record?.status) {
+    case 'IN_PROGRESS':
+      if (cancellation && campusTimestamp(cancellation) <= now) return '正在取消'
+      if (pending) return pending.initiatorId === viewer ? '等对方答复' : '待我答复'
+      if (revision) return requester ? '等对方补交' : '待我补交'
+      return requester ? '等对方交付' : '待我交付'
+    case 'PENDING_CONFIRMATION': return requester ? '待我验收' : '等对方验收'
+    case 'DISPUTED': return '等待裁决'
+    case 'COMPLETED': return '已完成'
+    case 'WITHDRAWN': return '已解除'
+    case 'TERMINATED': return detail.history?.some(item => item.eventType === 'DELIVERY_TIMEOUT_CANCELLED') ? '超时取消' : '已终止'
+  }
+}

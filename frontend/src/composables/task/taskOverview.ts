@@ -27,7 +27,7 @@ export function taskProgress(item: Item) {
     return item.submittedAt ? '等待补交' : '等待交付'
   }
   if (item.fulfillmentStatus === 'PENDING_CONFIRMATION') return '等待验收'
-  if (item.fulfillmentStatus === 'DISPUTED' && item.disputeId) return '查看争议'
+  if (item.fulfillmentStatus === 'DISPUTED') return '等待裁决'
   if (item.fulfillmentStatus) return fulfillmentStatuses[item.fulfillmentStatus]
   if (item.taskStatus === 'OPEN' && formatDeadlineStatus(item.deadline).expired) return '招募已截止'
   if (item.myRole === 'APPLICANT') return '等待选人'
@@ -81,6 +81,23 @@ export function taskRecordTime(time?: string, event = '更新') {
 export function taskDestination(taskId?: number, fulfillmentId?: number) {
   if (fulfillmentId) return { name: 'fulfillment-detail', params: { fulfillmentId } }
   if (taskId) return { name: 'task-detail', params: { taskId } }
+}
+
+export function taskNoticeDestination(notice: Schema<'NotificationView'>) {
+  const { relatedId: id, relatedType, type } = notice
+  if (!id || notice.targetUnavailable) return
+  if (relatedType === 'TASK') {
+    return type === 'APPLICATION_CREATED'
+      ? { name: 'task-candidates', params: { taskId: id }, query: { applicant: notice.actor?.id } }
+      : taskDestination(id)
+  }
+  if (relatedType !== 'FULFILLMENT') return
+  const focus = type === 'PROOF_SUBMITTED' || type === 'CONFIRMATION_TIMEOUT_REMINDER' ? 'delivery'
+    : type === 'COMPLETION_REJECTED' ? 'revision' : type === 'REVIEW_RECEIVED' ? 'reviews' : undefined
+  return {
+    name: 'fulfillment-detail', params: { fulfillmentId: id },
+    query: { negotiation: notice.negotiationId ?? undefined, focus }
+  }
 }
 
 export function applicationDestination(item: Schema<'MyTaskApplicationView'>) {

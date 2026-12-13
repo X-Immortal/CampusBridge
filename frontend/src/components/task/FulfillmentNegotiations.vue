@@ -1,31 +1,25 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { ApiError } from '@/api/http'
 import { handleNegotiation, proposeNegotiation } from '@/api/task'
 import { campusTimestamp, formatDateTime } from '@/composables/presentation'
-import { deliveryLimit, deliveryTimeError, fulfillmentActions, releaseEffect } from '@/composables/task/taskState'
+import { deliveryLimit, deliveryTimeError, releaseEffect } from '@/composables/task/taskState'
 import { useAction } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
-import NegotiationSummary from './NegotiationSummary.vue'
 
 type Proposal = Schema<'ProposeNegotiationRequest'>
 type Decision = Schema<'HandleNegotiationRequest'>
 const props = defineProps<{
   fulfillment: Schema<'TaskFulfillmentView'>
   task: Schema<'PublicTaskSummary'>
-  items?: Schema<'NegotiationView'>[]
+  pending?: Schema<'NegotiationView'>
   now: number
 }>()
 const emit = defineEmits<{ updated: [] }>()
-const route = useRoute()
 const session = useSessionStore()
 const { busy, run } = useAction()
-const active = computed(() => fulfillmentActions(props.fulfillment, session.identity?.id).negotiate)
-const pending = computed(() => props.items?.find(item => item.status === 'PENDING'))
-const selected = computed(() => props.items?.find(item => item.id === Number(route.query.negotiation) && item.status !== 'PENDING'))
 const limit = computed(() => deliveryLimit(props.task.createdAt))
 const canExtend = computed(() => Math.max(props.now, campusTimestamp(props.fulfillment.deliveryDeadline))
   < Math.floor(limit.value / 60_000) * 60_000)
@@ -38,9 +32,9 @@ const error = ref('')
 const labels = { EXTEND: '申请延期', RELEASE: '申请解除合作', REJECT: '拒绝申请' }
 const title = computed(() => mode.value ? labels[mode.value] : '')
 
-watch(() => pending.value?.id, () => { mode.value = undefined })
+watch(() => props.pending?.id, () => { mode.value = undefined })
 
-watch(() => pending.value?.expiresAt, (expiry, _, onCleanup) => {
+watch(() => props.pending?.expiresAt, (expiry, _, onCleanup) => {
   if (!expiry) return
   const timeout = window.setTimeout(() => emit('updated'), Math.max(1000, campusTimestamp(expiry) - Date.now() + 1000))
   onCleanup(() => window.clearTimeout(timeout))
@@ -72,7 +66,7 @@ async function update(action: () => Promise<unknown>, message: string) {
 
 async function decide(action: Decision['action']) {
   const { taskId, id } = props.fulfillment
-  const request = pending.value
+  const request = props.pending
   if (!taskId || !id || !request?.id) return
   if (action === 'ACCEPT') {
     const message = request.kind === 'EXTEND'
@@ -105,32 +99,18 @@ function submit() {
   return update(() => proposeNegotiation(taskId, id, data), '已发出申请，等待对方答复')
 }
 
-function initiator(user?: number) {
-  if (user === session.identity?.id) return '我'
-  return user === props.fulfillment.requesterId ? props.fulfillment.requesterName || '发布者' : props.fulfillment.providerName || '接单者'
-}
+defineExpose({ busy, openRelease: () => open('RELEASE') })
 </script>
 
 <template>
-  <section v-if="selected" class="negotiation">
-    <NegotiationSummary :item="selected" :initiator="initiator(selected.initiatorId)" />
-  </section>
-  <section v-if="active && pending" class="negotiation">
-    <NegotiationSummary :item="pending" :initiator="initiator(pending.initiatorId)" />
-    <p v-if="pending.kind === 'RELEASE'">{{ releaseNote }}</p>
-    <p class="muted">答复前仍按原期限交付。提交凭证或发起争议后，申请自动失效。</p>
-    <div class="actions">
-      <el-button v-if="pending.initiatorId === session.identity?.id" :disabled="busy" @click="decide('WITHDRAW')">撤回申请</el-button>
-      <template v-else>
-        <el-button type="primary" :loading="busy" @click="decide('ACCEPT')">同意{{ pending.kind === 'EXTEND' ? '延期' : '解除合作' }}</el-button>
-        <el-button :disabled="busy" @click="open('REJECT')">拒绝</el-button>
-      </template>
-    </div>
-  </section>
-  <div v-else-if="active" class="actions">
-    <el-button v-if="canExtend" plain @click="open('EXTEND')">申请延期</el-button>
-    <el-button plain @click="open('RELEASE')">申请解除合作</el-button>
-  </div>
+  <template v-if="pending">
+    <el-button v-if="pending.initiatorId === session.identity?.id" :disabled="busy" @click="decide('WITHDRAW')">撤回申请</el-button>
+    <template v-else>
+      <el-button :disabled="busy" @click="open('REJECT')">拒绝</el-button>
+      <el-button type="primary" :loading="busy" @click="decide('ACCEPT')">同意{{ pending.kind === 'EXTEND' ? '延期' : '解除合作' }}</el-button>
+    </template>
+  </template>
+  <el-button v-else-if="canExtend" :disabled="busy" @click="open('EXTEND')">申请延期</el-button>
   <el-dialog :model-value="!!mode" :title="title" width="min(94vw, 480px)" append-to-body destroy-on-close
     :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy" @close="mode = undefined">
     <el-form label-position="top" :disabled="busy" @submit.prevent="submit">
@@ -156,7 +136,6 @@ function initiator(user?: number) {
 </template>
 
 <style scoped>
-.negotiation { display: grid; gap: 10px; padding: 16px; background: var(--el-color-primary-light-9); border-radius: 10px; }
 .el-form p { line-height: 1.6; margin: 0 0 16px; }
 [role=alert] { color: var(--el-color-danger); }
 .el-form .actions { justify-content: flex-end; }

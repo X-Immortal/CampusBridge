@@ -7,11 +7,7 @@ import TaskListRow from './TaskListRow.vue'
 import TaskReward from './TaskReward.vue'
 
 const props = defineProps<{ item: Schema<'TaskOverviewItem'>; meta?: (string | undefined)[]; time?: string }>()
-const destination = computed(() => {
-  const { disputeId, fulfillmentStatus, taskId, fulfillmentId } = props.item
-  if (disputeId && fulfillmentStatus === 'DISPUTED') return { name: 'dispute-detail', params: { disputeId } }
-  return taskDestination(taskId, fulfillmentId)
-})
+const destination = computed(() => taskDestination(props.item.taskId, props.item.fulfillmentId))
 const tone = computed(() => {
   if (props.item.nextAction) return 'pending'
   const status = props.item.fulfillmentStatus ?? props.item.taskStatus

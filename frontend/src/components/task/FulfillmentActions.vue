@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
 import type { Schema } from '@/api/types'
-import { confirmCompletion, openDispute, rejectCompletion, submitCompletion } from '@/api/task'
+import { confirmCompletion, openDispute, rejectCompletion } from '@/api/task'
 import { ApiError } from '@/api/http'
 import { useAction } from '@/composables/useRequest'
 import { fulfillmentActions, resubmissionDeadline } from '@/composables/task/taskState'
@@ -14,26 +13,16 @@ import TextAndImagesDialog from './TextAndImagesDialog.vue'
 const props = defineProps<{
   fulfillment: Schema<'TaskFulfillmentView'>
   remainingReturns: number
+  negotiating: boolean
   proof?: Schema<'CompletionProofView'>
   rewardType?: Schema<'TaskView'>['rewardType']
 }>()
-const emit = defineEmits<{ updated: [] }>()
+const emit = defineEmits<{ updated: []; compose: [] }>()
 const session = useSessionStore()
-const router = useRouter()
 const { busy, run } = useAction()
 const actions = computed(() => fulfillmentActions(props.fulfillment, session.identity?.id))
-const submission = ref(false)
 const dispute = ref(false)
 let rejectReason = ''
-
-async function submit(description: string, files: File[]) {
-  const taskId = props.fulfillment.taskId
-  if (!taskId) return
-  if (await run(() => submitCompletion(taskId, { description }, files), '交付凭证已提交')) {
-    submission.value = false
-    emit('updated')
-  }
-}
 
 const pendingProof = computed<Schema<'ConfirmCompletionRequest'> | undefined>(() => {
   const { proof, fulfillment } = props
@@ -97,10 +86,9 @@ async function startDispute(reason: string, files: File[]) {
   const taskId = props.fulfillment.taskId
   if (!taskId) return
   await run(async () => {
-    const result = await openDispute(taskId, { reason }, files)
+    await openDispute(taskId, { reason }, files)
     dispute.value = false
-    if (result.id) await router.push({ name: 'dispute-detail', params: { disputeId: result.id } })
-    else emit('updated')
+    emit('updated')
   }, '已发起履约争议')
 }
 defineExpose({
@@ -110,22 +98,18 @@ defineExpose({
 </script>
 
 <template>
-  <div v-if="actions.submit || actions.confirm" class="delivery-actions">
-    <el-button v-if="actions.submit" type="primary" :loading="busy" @click="submission = true">
-      {{ proof?.rejectedAt ? '重新提交' : '提交完成说明' }}
-    </el-button>
-    <el-alert v-if="actions.confirm && !pendingProof" type="warning" :closable="false" title="未能读取待验凭证">
+  <el-button v-if="actions.submit" :type="negotiating ? 'default' : 'primary'" :disabled="busy" @click="emit('compose')">
+    {{ proof?.rejectedAt ? '去补交' : '去交付' }}
+  </el-button>
+  <template v-if="actions.confirm">
+    <el-alert v-if="!pendingProof" type="warning" :closable="false" title="未能读取待验凭证">
       <el-button link @click="emit('updated')">重新加载</el-button>
     </el-alert>
-    <el-button v-if="actions.reject && pendingProof && remainingReturns" :disabled="busy" @click="reject">退回补交（还可 {{ remainingReturns }} 次）</el-button>
-    <span v-if="actions.confirm && !remainingReturns" class="muted">已退回两次，可验收或发起争议。</span>
-    <el-button v-if="actions.confirm && pendingProof" type="primary" :loading="busy" @click="confirm">验收通过</el-button>
-  </div>
-
-  <TextAndImagesDialog v-model="submission" title="提交交付凭证" label="交付说明" :limit="1000" :busy="busy" @submit="submit" />
+    <template v-else>
+      <el-button v-if="remainingReturns" :disabled="busy" @click="reject">退回补交</el-button>
+      <el-button v-else :disabled="busy" @click="dispute = true">发起争议</el-button>
+      <el-button type="primary" :loading="busy" @click="confirm">验收通过</el-button>
+    </template>
+  </template>
   <TextAndImagesDialog v-model="dispute" title="申请争议处理" notice="提交后暂停自动验收与结算，由管理员作出最终裁决。" label="争议原因" :limit="500" :busy="busy" @submit="startDispute" />
 </template>
-
-<style scoped>
-.delivery-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
-</style>

@@ -16,6 +16,16 @@ const previous = computed(() => {
   return target.name && target.name !== 'not-found' && !['login', 'register', 'reset-password'].includes(String(target.name)) ? back : undefined
 })
 
+const previousLabel = computed(() => {
+  if (!previous.value) return
+  const labels: Record<string, string> = {
+    'my-tasks': '我的任务', 'task-detail': '任务详情', 'task-candidates': '申请人',
+    'fulfillment-detail': '本次协作', 'dispute-detail': '争议详情',
+    'message-notifications': '通知', home: '发现'
+  }
+  return labels[String(router.resolve(previous.value).name)] || '上一页'
+})
+
 function goBack(event: MouseEvent) {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return
   event.preventDefault()
@@ -27,6 +37,6 @@ function goBack(event: MouseEvent) {
 <template>
   <a class="crumb-back" :href="previous || router.resolve(fallback).href" @click="goBack">
     <ArrowLeft :size="15" aria-hidden="true" />
-    {{ previous ? '返回上一页' : label }}
+    {{ previousLabel ? '返回' + previousLabel : label }}
   </a>
 </template>

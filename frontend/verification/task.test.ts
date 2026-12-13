@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
-import { fulfillmentPeer, settlementNote, deadlineInFuture, fulfillmentActions, deliveryTimeError, deliveryCancellation, releaseEffect, automaticAcceptanceAt } from '@/composables/task/taskState'
-import { publishedItem, historyItem, applicationDestination, taskPeer, taskProgress, taskSchedule } from '@/composables/task/taskOverview'
+import { collaborationStage, settlementCredits, fulfillmentPeer, settlementNote, deadlineInFuture, fulfillmentActions, deliveryTimeError, deliveryCancellation, releaseEffect, automaticAcceptanceAt } from '@/composables/task/taskState'
+import { taskDestination, taskNoticeDestination, publishedItem, historyItem, applicationDestination, taskPeer, taskProgress, taskSchedule } from '@/composables/task/taskOverview'
 import { formatDateTime } from '@/composables/presentation'
 import { applicationStatuses, fulfillmentStatuses, rewardTypes, taskCategories, taskStatuses } from '@/constants/task'
 
@@ -123,7 +123,7 @@ describe('我的任务与协作详情', () => {
     assert.match(taskSchedule(selecting).deadline ?? '', /12:00 停止招募/)
     assert.equal(publishedItem({ ...task, deadline: '2000-01-01T12:00:00' }).nextAction, undefined)
     assert.equal(publishedItem({ fulfillmentStatus: 'PENDING_CONFIRMATION' }).nextAction, 'CONFIRM')
-    assert.equal(taskProgress(publishedItem({ fulfillmentStatus: 'DISPUTED' })), '争议中')
+    assert.equal(taskProgress(publishedItem({ fulfillmentStatus: 'DISPUTED' })), '等待裁决')
   })
 
   it('区分待本人处理的事项和等待对方的进展', () => {
@@ -191,5 +191,62 @@ describe('我的任务与协作详情', () => {
     assert.equal(settlementNote(task, 'TERMINATED'), '已退回发布者 12 积分')
     assert.equal(settlementNote(task, 'WITHDRAWN'), undefined)
     assert.equal(settlementNote({ rewardType: 'OFFLINE' }, 'COMPLETED'), undefined)
+  })
+
+  it('列表标题与履约通知打开同一次协作，通知按内容定位', () => {
+    const row = taskDestination(4, 12)
+    const notice = { relatedType: 'FULFILLMENT', relatedId: 12 } as const
+    for (const [type, focus] of [
+      ['PROOF_SUBMITTED', 'delivery'], ['CONFIRMATION_TIMEOUT_REMINDER', 'delivery'],
+      ['COMPLETION_REJECTED', 'revision'], ['REVIEW_RECEIVED', 'reviews']
+    ] as const) {
+      assert.deepEqual(taskNoticeDestination({ ...notice, type }), { ...row, query: { negotiation: undefined, focus } })
+    }
+    assert.deepEqual(taskNoticeDestination({ ...notice, negotiationId: 30 }), { ...row, query: { negotiation: 30, focus: undefined } })
+    assert.equal(taskNoticeDestination({ ...notice, targetUnavailable: true }), undefined)
+  })
+
+  it('新申请通知定位到申请人，招募时点任务标题先看任务', () => {
+    assert.deepEqual(taskDestination(4), { name: 'task-detail', params: { taskId: 4 } })
+    assert.deepEqual(taskNoticeDestination({ relatedType: 'TASK', relatedId: 4, type: 'APPLICATION_CREATED', actor: { id: 9 } }),
+      { name: 'task-candidates', params: { taskId: 4 }, query: { applicant: 9 } })
+    assert.deepEqual(taskNoticeDestination({ relatedType: 'TASK', relatedId: 4, type: 'APPLICATION_REJECTED' }), taskDestination(4))
+  })
+
+  it('协作按当前状态和访问者区分答复、补交与验收，旧协商不覆盖新进展', () => {
+    const now = Date.now()
+    const fulfillment = { status: 'IN_PROGRESS', requesterId: 2, providerId: 3 } as const
+    const revision = { fulfillment, submissions: [{ proof: { rejectedAt: '2026-11-06T12:00:00' } }] }
+    const pending = { ...revision, negotiations: [{ status: 'PENDING' as const, initiatorId: 3 }] }
+    assert.equal(collaborationStage(revision, 3, now), '待我补交')
+    assert.equal(collaborationStage(pending, 2, now), '待我答复')
+    assert.equal(collaborationStage(pending, 3, now), '等对方答复')
+    assert.equal(collaborationStage({ ...revision, negotiations: [{ status: 'ACCEPTED' }] }, 2, now), '等对方补交')
+    const checking = { ...pending, fulfillment: { ...fulfillment, status: 'PENDING_CONFIRMATION' as const } }
+    assert.equal(collaborationStage(checking, 2, now), '待我验收')
+    assert.equal(collaborationStage(checking, 3, now), '等对方验收')
+    assert.equal(collaborationStage({ ...pending, fulfillment: { status: 'DISPUTED' } }, 2, now), '等待裁决')
+    assert.equal(collaborationStage({ ...pending, fulfillment: { status: 'COMPLETED' } }, 3, now), '已完成')
+  })
+
+  it('交付逾期满七天后，协作先提示正在取消，再展示实际取消结果', () => {
+    const fulfillment = { status: 'IN_PROGRESS', deliveryDeadline: '2000-01-01T12:00:00' } as const
+    assert.equal(collaborationStage({ fulfillment }, 3, Date.now()), '正在取消')
+    assert.equal(collaborationStage({
+      fulfillment: { status: 'TERMINATED' }, history: [{ eventType: 'DELIVERY_TIMEOUT_CANCELLED', toStatus: 'TERMINATED' }]
+    }, 3, Date.now()), '超时取消')
+  })
+
+  it('仅显示对应履约或争议的结算信用变动，排除同号评价和其他协作', () => {
+    const entries: Schema<'CreditHistoryView'>[] = [
+      { sourceType: 'FULFILLMENT', sourceId: 4, changeValue: 2 },
+      { sourceType: 'DISPUTE', sourceId: 9, changeValue: -15 },
+      { sourceType: 'REVIEW', sourceId: 4, changeValue: -2 },
+      { sourceType: 'FULFILLMENT', sourceId: 9, changeValue: 4 },
+      { sourceType: 'DISPUTE', sourceId: 4, changeValue: -15 }
+    ]
+    assert.deepEqual(settlementCredits(entries, 4), entries.slice(0, 1))
+    assert.deepEqual(settlementCredits(entries, 4, 9), entries.slice(0, 2))
+    assert.deepEqual(settlementCredits(entries, 12), [])
   })
 })

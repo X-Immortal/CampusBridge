@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { submitCompletion } from '@/api/task'
+import { useAction } from '@/composables/useRequest'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
+import ImagePicker from '@/components/shared/ImagePicker.vue'
+
+const props = defineProps<{ taskId: number; revision: boolean; pending: boolean; expired: boolean; requiresProof?: boolean }>()
+const emit = defineEmits<{ cancel: []; submitted: [] }>()
+const description = ref('')
+const files = ref<File[]>([])
+const editor = ref<HTMLFormElement>()
+const { busy, run } = useAction()
+const { confirmDiscard } = useUnsavedChanges(() => !!description.value.trim() || !!files.value.length, () => busy.value)
+
+onMounted(() => {
+  editor.value?.querySelector('textarea')?.focus({ preventScroll: true })
+  editor.value?.scrollIntoView({ block: 'nearest' })
+})
+
+async function submit() {
+  const text = description.value.trim()
+  if (!text || props.expired) return
+  if (await run(() => submitCompletion(props.taskId, { description: text }, files.value), '交付已提交，等待对方验收')) {
+    emit('submitted')
+  }
+}
+
+async function cancel() {
+  if (await confirmDiscard()) emit('cancel')
+}
+</script>
+
+<template>
+  <form ref="editor" @submit.prevent="submit">
+    <label for="delivery-description">{{ revision ? '补交说明' : '交付说明' }}</label>
+    <el-input id="delivery-description" v-model="description" type="textarea" :disabled="busy" :rows="4" maxlength="1000" show-word-limit
+      :placeholder="revision ? '说明本次补充了哪些内容' : '说明完成情况，方便对方验收'" />
+    <span class="muted">{{ requiresProof ? '建议附上交付图片' : '添加图片（选填）' }}，最多 9 张</span>
+    <ImagePicker v-model="files" :limit="9" :disabled="busy" />
+    <span v-if="pending" class="muted">交付后，尚未答复的申请会失效。</span>
+    <div class="actions">
+      <el-button :disabled="busy" @click="cancel">取消</el-button>
+      <el-button type="primary" native-type="submit" :loading="busy" :disabled="expired || !description.trim()">{{ revision ? '重新提交' : '提交交付' }}</el-button>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+form { display: grid; min-width: 0; gap: 12px; scroll-margin: 80px; }
+label { font-weight: 600; }
+.actions { justify-content: flex-end; }
+</style>

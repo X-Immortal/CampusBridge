@@ -81,11 +81,11 @@ const primaryLinks = computed(() => [
 ])
 
 const messageRoutes = ['messages', 'message-thread', 'message-notifications']
-const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', 'fulfillment-detail', 'dispute-detail']
+const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', 'fulfillment-detail', 'dispute-detail', 'task-candidates', 'fulfillment-review']
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
-  if (['task-detail', 'post-detail', 'fulfillment-detail', 'dispute-detail'].includes(current)) {
+  if (['task-detail', 'post-detail', 'fulfillment-detail', 'dispute-detail', 'task-candidates', 'fulfillment-review'].includes(current)) {
     const back = router.options.history.state.back
     const from = typeof back === 'string' ? String(router.resolve(back).name) : ''
     if (from.startsWith('message')) return name === 'messages'
@@ -174,7 +174,7 @@ function handlePublish(command: string) {
       </div>
     </header>
 
-    <main class="app-main" :class="{ 'task-main': ['my-tasks', 'task-detail', 'fulfillment-detail', 'dispute-detail'].includes(String(route.name)) }">
+    <main class="app-main" :class="{ 'task-main': ['my-tasks', 'task-detail', 'fulfillment-detail', 'dispute-detail', 'task-candidates', 'fulfillment-review'].includes(String(route.name)) }">
       <router-view :key="route.name === 'points' ? session.sessionVersion + walletRevision : session.sessionVersion" />
     </main>
   </div>

@@ -7,6 +7,8 @@ import {
   MessageSquare, MessageSquarePlus, Search, ShieldBan
 } from '@lucide/vue'
 import { ElMessageBox } from 'element-plus'
+import { getDispute } from '@/api/task'
+import { taskNoticeDestination } from '@/composables/task/taskOverview'
 import { followUser, searchUsers } from '@/api/account'
 import { createConversation, listConversations, markAllConversationsRead } from '@/api/chat'
 import { deleteNotification, listNotifications, markNotificationRead } from '@/api/notification'
@@ -184,14 +186,20 @@ async function readConversations() {
 
 async function readNotice(notice: Notification, reply = false) {
   if (!notice.id || busy.value) return
-  const target = destination(notice, reply)
-  if (visit.needsRead(notice)) {
-    const ok = await run(() => markNotificationRead(notice.id!))
-    if (!ok) return
-    notifications.synchronize()
-  }
-  visit.dismiss(notice.id)
-  if (target) {
+  let target = destination(notice, reply)
+  const origin = route.fullPath
+  const ok = await run(async () => {
+    if (visit.needsRead(notice)) {
+      await markNotificationRead(notice.id!)
+      notifications.synchronize()
+    }
+    visit.dismiss(notice.id!)
+    if (target && notice.relatedType === 'DISPUTE' && notice.relatedId) {
+      const { dispute } = await getDispute(notice.relatedId)
+      if (dispute?.fulfillmentId) target = { name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } }
+    }
+  })
+  if (ok && target && route.fullPath === origin) {
     visit.rememberList(Number(router.options.history.state.position), noticeScroll.value?.scrollTop ?? 0)
     await router.push(target)
   }
@@ -225,6 +233,7 @@ function destination(notice: Notification, reply = false): RouteLocationRaw | un
   const id = notice.relatedId
   const type = notice.relatedType
   if (!id || !type || type === 'REVIEW' || type === 'CONTENT_REVIEW') return undefined
+  if (type === 'TASK' || type === 'FULFILLMENT') return taskNoticeDestination(notice)
   const targets = {
     USER: { name: 'user-profile', params: { userId: id } },
     VERIFICATION: { name: 'account', query: { section: 'verification' } },
@@ -233,8 +242,6 @@ function destination(notice: Notification, reply = false): RouteLocationRaw | un
       query: { reply: notice.reply?.id, compose: reply && notice.reply?.canReply ? '1' : undefined },
       hash: notice.type === 'CONTENT_REVIEWED' ? '' : '#post-replies'
     },
-    TASK: { name: 'task-detail', params: { taskId: id } },
-    FULFILLMENT: { name: 'fulfillment-detail', params: { fulfillmentId: id }, query: { negotiation: notice.negotiationId } },
     DISPUTE: { name: 'dispute-detail', params: { disputeId: id } },
     REPORT: { name: 'report-decision', params: { reportId: id } }
   } as const

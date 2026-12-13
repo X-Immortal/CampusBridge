@@ -65,7 +65,7 @@ const linkLabel = computed(() => {
   if (props.notice.type === 'CONTENT_REVIEWED') return '查看审核结果'
   switch (props.notice.relatedType) {
     case 'POST': return '查看讨论'
-    case 'TASK': return '查看任务'
+    case 'TASK': return props.notice.type === 'APPLICATION_CREATED' ? '查看申请人' : '查看任务'
     case 'FULFILLMENT': return props.notice.negotiationId ? '查看协商' : '查看进展'
     case 'DISPUTE': return '查看争议'
     case 'VERIFICATION': return '查看审核结果'

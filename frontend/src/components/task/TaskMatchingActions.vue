@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Ellipsis } from '@lucide/vue'
 import { ElMessageBox } from 'element-plus'
 import type { Result, Schema } from '@/api/types'
 import { acceptDirect, cancelTask, createApplication, pageMyApplications, withdrawApplication } from '@/api/task'
@@ -9,6 +10,7 @@ import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { applicationStatuses } from '@/constants/task'
+import { formatDateTime } from '@/composables/presentation'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 
 const props = defineProps<{ task: Schema<'TaskListItemView'>; recruiting: boolean }>()
@@ -109,21 +111,18 @@ watch(() => [props.task.id, session.identity?.id], () => {
 </script>
 
 <template>
-  <div v-if="owner || recruiting || ownApplication || error" class="matching-actions" :class="{ 'has-application': ownApplication }">
-    <template v-if="owner">
-      <router-link :to="{ name: 'task-repost', params: { taskId: task.id } }" class="quiet-control">
-        再发一个类似任务
-      </router-link>
-      <el-button
-        v-if="task.status === 'OPEN' || task.status === 'PENDING_REVIEW'"
-        type="danger"
-        link
-        :disabled="busy"
-        @click="cancel"
-      >
-        {{ task.status === 'PENDING_REVIEW' ? '撤回待审任务' : '取消招募' }}
-      </el-button>
-    </template>
+  <div v-if="owner || recruiting || ownApplication || error" class="matching-actions">
+    <el-dropdown v-if="owner" trigger="click" placement="bottom-end">
+      <el-button text :icon="Ellipsis" aria-label="更多任务操作" />
+      <template #dropdown>
+        <el-dropdown-menu>
+          <el-dropdown-item @click="router.push({ name: 'task-repost', params: { taskId: task.id } })">再发一个类似任务</el-dropdown-item>
+          <el-dropdown-item v-if="task.status === 'OPEN' || task.status === 'PENDING_REVIEW'" :disabled="busy" @click="cancel">
+            {{ task.status === 'PENDING_REVIEW' ? '撤回待审任务' : '取消招募' }}
+          </el-dropdown-item>
+        </el-dropdown-menu>
+      </template>
+    </el-dropdown>
 
     <template v-else>
       <template v-if="recruiting">
@@ -138,7 +137,7 @@ watch(() => [props.task.id, session.identity?.id], () => {
         >完成校园实名后可接单</router-link>
         <el-popconfirm
           v-else-if="task.matchingMode === 'DIRECT_ACCEPT'"
-          title="接单后立即开始任务，解除合作需双方同意。"
+           :title="'接单后立即开始任务，解除合作需双方同意。' + (task.deliveryDeadline ? '请在 ' + formatDateTime(task.deliveryDeadline) + ' 前交付。' : '')"
           :width="300"
           confirm-button-text="立即接单"
           cancel-button-text="取消"
@@ -156,7 +155,7 @@ watch(() => [props.task.id, session.identity?.id], () => {
             :loading="busy"
             @click="startApply"
           >
-            {{ ownApplication ? '重新申请接单' : '申请承接任务' }}
+            {{ ownApplication ? '重新申请' : '申请接单' }}
           </el-button>
           <form v-else class="apply-box" @submit.prevent="submitApply">
             <el-input
@@ -183,7 +182,10 @@ watch(() => [props.task.id, session.identity?.id], () => {
         <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />
       </div>
 
-      <p v-if="ownApplication?.message" class="preserve-lines">{{ ownApplication.message }}</p>
+      <details v-if="ownApplication?.message">
+        <summary>我的申请留言</summary>
+        <p class="preserve-lines">{{ ownApplication.message }}</p>
+      </details>
       <el-popconfirm
         v-if="pending && session.identity"
         title="确认撤回本次接单申请？"
@@ -211,10 +213,11 @@ watch(() => [props.task.id, session.identity?.id], () => {
 }
 
 .full-btn { justify-self: end; min-width: 110px; }
-.matching-actions.has-application { order: -1; padding-bottom: 16px; border-bottom: 1px solid var(--color-border-soft); }
+summary { cursor: pointer; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .matching-actions:empty { display: none; }
 
 .apply-box {
+  min-width: min(100%, 320px);
   display: grid;
   gap: 8px;
 }
