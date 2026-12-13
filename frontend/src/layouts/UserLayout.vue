@@ -81,11 +81,13 @@ const primaryLinks = computed(() => [
 ])
 
 const messageRoutes = ['messages', 'message-thread', 'message-notifications']
-const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', 'fulfillment-detail', 'dispute-detail', 'task-candidates', 'fulfillment-review']
+const collaborationRoutes = ['fulfillment-detail', 'dispute-detail', 'task-candidates', 'fulfillment-review']
+const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', ...collaborationRoutes]
+const taskPage = computed(() => ['my-tasks', 'task-detail', ...collaborationRoutes].includes(String(route.name)))
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
-  if (['task-detail', 'post-detail', 'fulfillment-detail', 'dispute-detail', 'task-candidates', 'fulfillment-review'].includes(current)) {
+  if (['task-detail', 'post-detail', ...collaborationRoutes].includes(current)) {
     const back = router.options.history.state.back
     const from = typeof back === 'string' ? String(router.resolve(back).name) : ''
     if (from.startsWith('message')) return name === 'messages'
@@ -107,7 +109,7 @@ function handlePublish(command: string) {
 
 <template>
   <div class="user-shell" :class="{
-    'user-shell--tasks': route.name === 'my-tasks',
+    'user-shell--tasks': taskPage,
     'user-shell--messages': messageRoutes.includes(String(route.name)),
     'user-shell--thread': route.name === 'message-thread'
   }">
@@ -174,25 +176,13 @@ function handlePublish(command: string) {
       </div>
     </header>
 
-    <main class="app-main" :class="{ 'task-main': ['my-tasks', 'task-detail', 'fulfillment-detail', 'dispute-detail', 'task-candidates', 'fulfillment-review'].includes(String(route.name)) }">
+    <main class="app-main" :class="{ 'task-main--list': route.name === 'my-tasks' }">
       <router-view :key="route.name === 'points' ? session.sessionVersion + walletRevision : session.sessionVersion" />
     </main>
   </div>
 </template>
 
 <style scoped>
-.app-main.task-main {
-  width: min(calc(100% - 32px), 1120px);
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-  padding: 0;
-  margin-inline: auto;
-}
-@media (max-width: 720px) {
-  .app-main.task-main { width: calc(100% - 16px); }
-}
-
 .user-shell {
   min-height: 100vh;
   display: flex;
@@ -204,13 +194,23 @@ function handlePublish(command: string) {
   background: #e6e9f1;
 }
 .user-shell--tasks .app-main {
-  display: flex;
-  flex-direction: column;
-  flex: 1 0 auto;
-  margin-block: 16px;
+  --task-gutter: 28px;
+  flex: none;
+  width: min(calc(100% - 32px), 1120px);
+  margin: 16px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: clip;
+  background: var(--color-surface);
+  box-shadow: 0 6px 24px rgb(32 46 81 / 7%);
 }
+.user-shell--tasks .task-main--list { display: flex; flex-direction: column; flex: 1 0 auto; }
 @media (max-width: 880px) {
-  .user-shell--tasks .app-main { margin-block: 10px; }
+  .user-shell--tasks .app-main { --task-gutter: 16px; margin-block: 10px; }
+}
+@media (max-width: 720px) {
+  .user-shell--tasks .app-main { width: calc(100% - 16px); }
 }
 
 .user-shell--messages {

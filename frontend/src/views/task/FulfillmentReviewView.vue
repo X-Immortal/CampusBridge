@@ -8,9 +8,9 @@ import { useSessionStore } from '@/stores/session'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { fulfillmentActions, fulfillmentPeer } from '@/composables/task/taskState'
-import BackLink from '@/components/shared/BackLink.vue'
+import TaskPage from '@/components/task/TaskPage.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import TaskParticipant from '@/components/task/TaskParticipant.vue'
+import TaskByline from '@/components/task/TaskByline.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -67,19 +67,14 @@ watch([id, () => session.identity?.id], () => {
 </script>
 
 <template>
-  <section class="page-article stack">
-    <nav class="detail-crumb">
-      <BackLink :fallback="order" label="本次协作" />
-      <span class="muted">评价</span>
-    </nav>
+  <TaskPage title="评价" :fallback="order" back-label="本次协作">
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <article v-if="data" class="paper-surface">
-        <h1>评价本次协作</h1>
-        <p class="muted">{{ data.detail.task?.title }}</p>
-        <TaskParticipant v-if="peer" :role="peer.role" :name="peer.name" :user-id="peer.id" />
+      <article v-if="data" class="task-article">
+        <h1>{{ data.detail.task?.title }}</h1>
+        <TaskByline v-if="peer" :role="peer.role" :name="peer.name" :user-id="peer.id" />
         <p v-if="data.reviewed">你已评价过本次协作。<router-link class="action-link" :to="order">查看评价</router-link></p>
         <el-form v-else ref="formRef" :model="form" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
-          <el-form-item label="评分" prop="rating">
+          <el-form-item label="这次合作怎么样？" prop="rating">
             <el-rate v-model="form.rating" size="large" show-text :texts="['很不满意', '不满意', '一般', '满意', '很满意']" />
           </el-form-item>
           <el-form-item :label="form.rating > 0 && form.rating < 3 ? '差评原因' : '评语（选填）'" prop="comment">
@@ -93,13 +88,12 @@ watch([id, () => session.identity?.id], () => {
         </el-form>
       </article>
     </LoadState>
-  </section>
+  </TaskPage>
 </template>
 
 <style scoped>
-.page-article { max-width: 680px; }
-article { padding: clamp(20px, 4vw, 36px); overflow-wrap: anywhere; }
-h1 { font-size: 22px; margin: 0; }
+.task-article { max-width: 720px; }
+.task-article h1 { margin-bottom: 20px; }
 p { margin: 10px 0 20px; }
 .el-form { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--color-border-soft); }
 .actions { justify-content: flex-end; }

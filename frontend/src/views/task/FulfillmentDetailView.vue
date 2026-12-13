@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import BackLink from '@/components/shared/BackLink.vue'
+import TaskPage from '@/components/task/TaskPage.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowUpRight, CheckCircle2, ClipboardCheck, Clock3, Ellipsis, History, Scale, CircleMinus } from '@lucide/vue'
+import { ArrowUpRight, CheckCircle2, ClipboardCheck, Clock3, ChevronDown, History, Scale, CircleMinus } from '@lucide/vue'
 import { getFulfillmentDetail, getTaskDetail, listReviews } from '@/api/task'
 import type { Schema } from '@/api/types'
-import { formatDateTime, campusTimestamp } from '@/composables/presentation'
+import { formatDateTime, noticeTime, campusTimestamp } from '@/composables/presentation'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
@@ -13,9 +13,9 @@ import { automaticAcceptanceAt, collaborationStage, deliveryCancellation, fulfil
 import CollaborationDispute from '@/components/task/CollaborationDispute.vue'
 import FulfillmentTerms from '@/components/task/FulfillmentTerms.vue'
 import TaskExcerpt from '@/components/task/TaskExcerpt.vue'
-import ReportButton from '@/components/report/ReportButton.vue'
+import TaskOptions from '@/components/task/TaskOptions.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
-import TaskParticipant from '@/components/task/TaskParticipant.vue'
+import TaskByline from '@/components/task/TaskByline.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import DeliveryForm from '@/components/task/DeliveryForm.vue'
 import DeliveryReceipt from '@/components/task/DeliveryReceipt.vue'
@@ -72,8 +72,6 @@ const paymentStatus = computed(() => {
   return ended.value ? '已退回' : '已托管'
 })
 const negotiations = ref<InstanceType<typeof FulfillmentNegotiations>>()
-const reportUser = ref<InstanceType<typeof ReportButton>>()
-const reportTask = ref<InstanceType<typeof ReportButton>>()
 const composing = ref(false)
 const historyOpen = ref(false)
 const { data: reviews, loading: loadingReviews, error: reviewError, load: loadReviews } = useRequest<Schema<'ReviewView'>[]>()
@@ -133,31 +131,20 @@ watch(() => taskSummary.value?.id, taskId => {
 </script>
 
 <template>
-  <section class="page-narrow stack">
-    <nav class="detail-crumb" aria-label="协作导航">
-      <BackLink :fallback="{ name: 'my-tasks' }" label="我的任务" />
-      <span class="muted">本次协作</span>
-      <div v-if="fulfillment && !loading && !error" class="actions tools">
+  <TaskPage title="本次协作" :fallback="{ name: 'my-tasks' }" back-label="我的任务">
+    <template #tools>
+      <template v-if="fulfillment && !loading && !error">
         <el-button link :icon="History" @click="historyOpen = true">进度记录</el-button>
-        <el-dropdown v-if="peer?.id" trigger="click">
-          <el-button text circle :icon="Ellipsis" aria-label="更多协作操作" />
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item v-if="negotiations && !pending" :disabled="negotiations.busy" @click="negotiations.openRelease()">申请解除合作</el-dropdown-item>
-              <el-dropdown-item v-if="controls?.actions.dispute" :disabled="controls.busy" @click="controls.openDispute()">发起争议</el-dropdown-item>
-              <el-dropdown-item :divided="!!controls?.actions.dispute" @click="reportUser?.open()">举报对方</el-dropdown-item>
-              <el-dropdown-item v-if="!isRequester && taskSummary?.id" @click="reportTask?.open()">举报任务</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <ReportButton v-if="peer?.id" ref="reportUser" hide-trigger :fulfillment-id="id" target-type="USER" :target-id="peer.id" />
-        <ReportButton v-if="!isRequester && taskSummary?.id" ref="reportTask" hide-trigger :fulfillment-id="id" target-type="TASK" :target-id="taskSummary.id" />
-      </div>
-    </nav>
+        <TaskOptions v-if="peer?.id" label="更多协作操作" :user-id="peer.id" :task-id="!isRequester ? taskSummary?.id : undefined">
+          <el-dropdown-item v-if="negotiations && !pending" :disabled="negotiations.busy" @click="negotiations.openRelease()">申请解除合作</el-dropdown-item>
+          <el-dropdown-item v-if="controls?.actions.dispute" :disabled="controls.busy" @click="controls.openDispute()">发起争议</el-dropdown-item>
+        </TaskOptions>
+      </template>
+    </template>
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <article v-if="fulfillment && data && taskSummary" :key="id" class="paper-surface collaboration">
-        <header class="heading">
-          <div>
+      <article v-if="fulfillment && data && taskSummary" :key="id" class="collaboration">
+        <header class="task-heading">
+          <div class="title">
             <h1>{{ taskSummary.title }}</h1>
             <router-link v-if="taskSummary.id && !fromTask" class="original" :to="{ name: 'task-detail', params: { taskId: taskSummary.id } }">
               原任务 <ArrowUpRight :size="14" />
@@ -167,7 +154,7 @@ watch(() => taskSummary.value?.id, taskId => {
             <template #reference>
               <button class="payment" type="button" aria-label="查看报酬明细">
                 <TaskReward :type="taskSummary.rewardType" :amount="taskSummary.rewardAmount" />
-                <span>{{ paymentStatus }} <ArrowUpRight :size="13" /></span>
+                <span>{{ paymentStatus }} <ChevronDown :size="13" /></span>
               </button>
             </template>
             <strong>{{ settlement || '线下报酬约定' }}</strong>
@@ -188,10 +175,9 @@ watch(() => taskSummary.value?.id, taskId => {
             <h2>{{ stage }}</h2>
           </div>
           <div class="content">
-            <div v-if="peer" class="partner">
-              <TaskParticipant :role="peer.role" :user-id="peer.id" :name="peer.name" />
+            <TaskByline v-if="peer" :role="peer.role" :user-id="peer.id" :name="peer.name">
               <ChatStartButton v-if="taskSummary.id" :peer-id="peer.id" :context="{ type: 'TASK', id: taskSummary.id }" link />
-            </div>
+            </TaskByline>
 
             <NegotiationSummary v-if="pending" :item="pending" :initiator="author(pending.initiatorId)" />
             <section v-if="working && latest?.rejectedAt" class="revision">
@@ -216,7 +202,7 @@ watch(() => taskSummary.value?.id, taskId => {
             <DeliveryReceipt v-if="data.submissions?.length" :submissions="data.submissions"
               :compact="!showDelivery" :completed="mayReview"
               :expanded="route.query.focus === 'delivery' || (route.query.focus === 'revision' && !working)" />
-            <details v-if="!working && data.routeHint">
+            <details v-if="!working && !ended && data.routeHint">
               <summary>私密交付提示</summary>
               <p class="preserve-lines">{{ data.routeHint }}</p>
             </details>
@@ -263,9 +249,12 @@ watch(() => taskSummary.value?.id, taskId => {
               <DisputeEvidenceAction v-if="dispute.id && peer" :dispute-id="dispute.id" @updated="afterUpdate" />
             </template>
             <template v-else-if="ended">
-              <p v-if="mayReview" class="muted">{{ formatDateTime(fulfillment.completedAt ?? fulfillment.closedAt) }} 完成协作</p>
+              <time v-if="mayReview" class="muted" :datetime="fulfillment.completedAt ?? fulfillment.closedAt">
+                {{ noticeTime(fulfillment.completedAt ?? fulfillment.closedAt) }} {{ dispute?.ruling ? '裁决完成' : '完成协作' }}
+              </time>
               <p v-if="fulfillment.status === 'WITHDRAWN' && !fulfillment.withdrawReason">解除时{{ releaseEffect(taskSummary, campusTimestamp(fulfillment.closedAt)) }}，双方信用不变。</p>
-              <p v-if="settlement">{{ settlement }}</p>
+              <p v-if="settlement && mayReview">{{ isRequester ? '已向' + (peer?.name || '接单者') + '结算 ' + taskSummary.rewardAmount + ' 积分' : taskSummary.rewardAmount + ' 积分已到账' }}</p>
+              <p v-else-if="settlement">{{ settlement }}</p>
               <p v-if="timeout">双方信用不变。</p>
               <FulfillmentCredit v-if="!timeout && !release" :fulfillment-id="id" :dispute-id="dispute?.id" />
               <p v-if="!mayReview" class="muted">本次协作不能互评。</p>
@@ -273,8 +262,8 @@ watch(() => taskSummary.value?.id, taskId => {
                 <el-button link @click="reloadReviews">重试加载评价</el-button>
               </el-alert>
               <p v-else-if="reviewed" class="muted">已评价</p>
-              <router-link v-else-if="!loadingReviews && reviews" class="paper-action paper-action--primary evaluate"
-                :to="{ name: 'fulfillment-review', params: { fulfillmentId: id } }">去评价</router-link>
+              <el-button v-else-if="!loadingReviews && reviews" type="primary"
+                @click="router.push({ name: 'fulfillment-review', params: { fulfillmentId: id } })">去评价</el-button>
             </template>
             <FulfillmentTerms v-if="working && composing && !cancelling" :task="task" :summary="taskSummary" :hint="data.routeHint" :folded="false" />
             <div v-if="(working || checking) && !cancelling && !composing" class="actions decisions">
@@ -286,55 +275,65 @@ watch(() => taskSummary.value?.id, taskId => {
           </aside>
         </div>
         <el-dialog v-model="historyOpen" title="进度记录" append-to-body destroy-on-close width="min(94vw, 620px)">
+          <details v-if="ended && data.routeHint" class="history-hint">
+            <summary><ChevronDown :size="14" /> 私密交付提示</summary>
+            <p class="preserve-lines">{{ data.routeHint }}</p>
+          </details>
           <FulfillmentHistory :negotiations="data.negotiations" :history="data.history" show-authors :user-names="userNames" />
         </el-dialog>
       </article>
     </LoadState>
-  </section>
+  </TaskPage>
 </template>
 
 <style scoped>
-.tools { margin-left: auto; }
-.collaboration { --space: clamp(20px, 3vw, 32px); border: 0; overflow: hidden; overflow-wrap: anywhere; }
-.heading, .partner { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.heading { padding: 24px var(--space); border-bottom: 1px solid var(--color-border-soft); }
-h1, h2, h3, p { margin: 0; }
-h1 { font-size: clamp(18px, 2vw, 22px); line-height: 1.45; }
-h2 { font-size: 16px; }
+.task-heading { padding: 24px var(--task-gutter); border-bottom: 1px solid var(--color-divider); }
+.title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+.original, .payment, .payment > span:last-child { display: inline-flex; align-items: center; gap: 4px; }
+.original, .payment > span:last-child { color: var(--color-text-muted); font-size: var(--font-size-sm); white-space: nowrap; }
+.payment { gap: 10px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+.original:hover, .payment:hover > span:last-child { color: var(--color-brand); }
+.body { display: grid; grid-template-columns: minmax(0, 1fr) clamp(310px, 33%, 365px); grid-template-rows: auto 1fr; }
+.content { grid-column: 1; grid-row: 1/3; display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: 22px; padding: var(--task-gutter); }
+.revision, .outcome { display: grid; gap: 8px; }
+.divided { border-top: 1px solid var(--color-divider); padding-top: 20px; }
+h2, h3, p { margin: 0; }
+h2 { font-size: var(--font-size-base); }
 h3 { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
 p { line-height: 1.75; }
-.original, .payment span { display: inline-flex; align-items: center; gap: 4px; }
-.original, .payment > span:last-child { margin-top: 6px; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
-.payment { display: grid; justify-items: end; padding: 0; border: 0; cursor: pointer; background: none; white-space: nowrap; font: inherit; }
-.original:hover, .payment:hover > span:last-child { color: var(--color-brand); }
-.body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(310px, 3fr); grid-template-rows: auto 1fr; }
-.content { grid-column: 1; grid-row: 1/3; display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: 26px; padding: var(--space); }
-.partner :deep(.participant-card) { align-items: center; }
-.partner :deep(.el-button) { flex: none; }
-.revision, .outcome { display: grid; gap: 9px; }
-.content .divided { border-top: 1px solid var(--color-border-soft); padding-top: 20px; }
-summary { cursor: pointer; color: var(--color-text-secondary); }
-.stage, aside { grid-column: 2; background: color-mix(in srgb, var(--color-brand) 4%, var(--color-surface)); }
-.stage { grid-row: 1; display: flex; align-items: center; gap: 10px; color: var(--color-brand); padding: var(--space) var(--space) 0; }
-.stage h2 { font-size: 19px; }
+details p { margin-top: 8px; }
+.stage, aside {
+  grid-column: 2;
+  background: var(--color-surface-subtle);
+  border-left: 1px solid var(--color-border);
+  padding-inline: var(--task-gutter);
+}
+.stage { grid-row: 1; display: flex; align-items: center; gap: 8px; color: var(--color-brand); padding-top: var(--task-gutter); }
+.stage svg { width: 20px; height: 20px; }
+.stage h2 { font-size: var(--font-size-lg); }
 .stage.done { color: var(--color-success-text); }
 .stage.warning, .overdue, .revision h2 { color: var(--color-warning-text); }
-aside { padding: 20px var(--space) var(--space); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+aside { padding-block: 14px var(--task-gutter); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
 aside section > h3 + * { margin-top: 6px; }
-aside .muted { font-size: var(--font-size-sm); line-height: 1.7; }
-.due { margin-top: -6px; font-size: 17px; }
-.decisions { margin-top: auto; width: 100%; padding-top: 12px; }
+aside .muted { font-size: var(--font-size-sm); line-height: 1.65; }
+.due { margin-top: -6px; font-size: var(--font-size-lg); }
+.decisions, aside > :deep(.el-button) { width: 100%; margin-top: 12px; }
 .decisions:empty { display: none; }
-.decisions :deep(.el-button) { flex: 1 1 auto; margin: 0; height: 38px; }
-.evaluate { margin-top: auto; width: 100%; justify-content: center; }
+.decisions :deep(.el-button) { flex: 1 1 auto; margin: 0; }
+.decisions :deep(.el-button), aside > :deep(.el-button) { height: 36px; }
+.history-hint { padding-bottom: 16px; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.history-hint summary { display: flex; align-items: center; gap: 5px; list-style: none; cursor: pointer; }
+.history-hint summary::-webkit-details-marker { display: none; }
+.history-hint:not([open]) svg { transform: rotate(-90deg); }
 @media (max-width: 740px) {
+  .task-heading { padding-block: 18px; align-items: start; }
+  .payment { display: grid; justify-items: end; gap: 4px; }
+  .original, .payment > span:last-child { font-size: var(--font-size-xs); }
   .body { display: flex; flex-direction: column; }
-  .stage { background: transparent; padding-top: 18px; }
-  .stage h2 { font-size: 17px; }
-  .heading { padding-block: 18px; align-items: start; }
-  .content { gap: 18px; }
-  aside { padding-block: 18px; gap: 10px; }
-  .detail-crumb, .tools { gap: 5px; }
-  .detail-crumb :deep(.crumb-back) { padding-inline: 0; }
+  .stage, aside { border-left: none; }
+  .stage { background: transparent; }
+  .content { gap: 16px; }
+  aside { border-top: 1px solid var(--color-divider); padding-block: 18px; }
+  .decisions, aside > :deep(.el-button) { margin-top: 6px; }
 }
 </style>

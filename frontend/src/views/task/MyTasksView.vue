@@ -214,16 +214,14 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
   grid-template-columns: 204px minmax(0, 1fr);
   flex: 1 0 auto;
   overflow: hidden;
-  background: var(--color-surface);
-  border-radius: 14px;
-  box-shadow: 0 6px 24px rgb(32 46 81 / 7%);
+  border-radius: inherit;
 }
 .task-menu {
   display: grid;
   align-content: start;
   padding: 16px 12px;
   gap: 3px;
-  background: #f8f9fc;
+  background: var(--color-surface-subtle);
   border-right: 1px solid #e4e6ef;
 }
 .task-menu button {

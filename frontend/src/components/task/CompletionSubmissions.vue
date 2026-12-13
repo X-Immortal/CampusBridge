@@ -27,8 +27,8 @@ function authorLabel(userId?: number) {
 </script>
 
 <template>
-  <section class="paper-surface task-subsection">
-    <header class="task-subsection__heading">
+  <section :class="route.meta.admin || title ? 'paper-surface task-subsection' : 'embedded'">
+    <header v-if="route.meta.admin || title" class="task-subsection__heading">
       <h2>{{ title || '交付凭证' }}</h2>
       <span v-if="submissions && submissions.length > 1" class="muted tabular">共 {{ submissions.length }} 次提交</span>
     </header>
@@ -59,6 +59,7 @@ function authorLabel(userId?: number) {
             :key="image.id"
             :src="image.fileUrl"
             :alt="image.fileName"
+            fit="contain"
             class="business-thumbnail"
           />
         </div>
@@ -79,6 +80,7 @@ function authorLabel(userId?: number) {
 </template>
 
 <style scoped>
+.embedded { margin-top: 14px; }
 .submission-list {
   display: grid;
 }

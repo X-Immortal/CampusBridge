@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Schema } from '@/api/types'
-import { campusTimestamp, formatDateTime } from '@/composables/presentation'
+import { campusTimestamp, formatDateTime, noticeTime } from '@/composables/presentation'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import TaskExcerpt from './TaskExcerpt.vue'
 import CompletionSubmissions from './CompletionSubmissions.vue'
@@ -20,7 +20,7 @@ const showingHistory = ref(props.expanded)
   <section v-else-if="latest" class="receipt">
     <header>
       <h2>{{ submissions.length > 1 ? '补交说明' : '交付说明' }}</h2>
-      <time class="muted">{{ formatDateTime(latest.submittedAt) }} 提交</time>
+      <time :title="formatDateTime(latest.submittedAt)" class="muted">{{ noticeTime(latest.submittedAt) }} 提交</time>
       <span v-if="latest.deliveryDeadline && campusTimestamp(latest.submittedAt) > campusTimestamp(latest.deliveryDeadline)" class="late">逾期提交</span>
     </header>
     <TaskExcerpt v-if="latest.description" :text="latest.description" label="交付说明" :lines="completed ? 3 : 5" />
@@ -45,7 +45,8 @@ const showingHistory = ref(props.expanded)
 <style scoped>
 .receipt { display: grid; gap: 12px; }
 header { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
-h2 { margin: 0; font-size: 16px; }
+h2 { margin: 0; font-size: var(--font-size-base); }
+time { font-size: var(--font-size-xs); }
 .correction { border-left: 3px solid var(--color-border); padding-left: 12px; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .late { color: var(--color-warning-text); font-size: var(--font-size-sm); }
 .el-button { justify-self: start; }
@@ -55,8 +56,6 @@ h2 { margin: 0; font-size: 16px; }
 .photos.small { grid-template-columns: repeat(auto-fill, minmax(min(30%, 110px), 1fr)); }
 .photos.small .el-image:only-child { grid-column: 1; }
 .comparison :deep(.business-thumbnail) { width: min(100%, 150px); height: 112px; }
-summary { cursor: pointer; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
-details :deep(.task-subsection) { padding: 14px 0 0; border: 0; }
 @media (max-width: 640px) {
   .comparison { grid-template-columns: 1fr; }
 }

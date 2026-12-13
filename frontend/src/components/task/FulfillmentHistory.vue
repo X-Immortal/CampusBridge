@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { formatDateTime } from '@/composables/presentation'
+import { formatDateTime, noticeTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import { fulfillmentEvents, fulfillmentStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -29,6 +29,15 @@ function eventLabel(event: Schema<'FulfillmentHistoryView'>) {
       case 'NEGOTIATION_EXPIRED': return kind + '申请失效'
     }
   }
+  if (!route.meta.admin) {
+    switch (event.eventType) {
+      case 'COMPLETION_CONFIRMED': return '验收通过'
+      case 'CONFIRMATION_TIMEOUT_COMPLETED': return '系统自动验收'
+      case 'PROOF_SUBMITTED': return '提交了交付凭证'
+      case 'COMPLETION_REJECTED': return '退回补交'
+      case 'DISPUTE_RESOLVED': return '平台已作出裁决'
+    }
+  }
   return fulfillmentEvents[event.eventType]
 }
 
@@ -45,8 +54,8 @@ function operatorLabel(userId?: number) {
 </script>
 
 <template>
-  <section class="paper-surface task-subsection">
-    <header class="task-subsection__heading">
+  <section :class="route.meta.admin ? 'paper-surface task-subsection' : 'progress-records'">
+    <header v-if="route.meta.admin" class="task-subsection__heading">
       <h2>履约记录</h2>
       <span v-if="history?.length" class="muted tabular">共 {{ history.length }} 条动态</span>
     </header>
@@ -58,9 +67,9 @@ function operatorLabel(userId?: number) {
         link type="primary" class="earlier" @click="expanded = true"
       >查看更早的 {{ history.length - visible.length }} 条记录</el-button>
       <el-timeline class="history-timeline">
-        <el-timeline-item v-for="event in visible" :key="event.id" :timestamp="formatDateTime(event.createdAt)">
+        <el-timeline-item v-for="event in visible" :key="event.id" :timestamp="route.meta.admin ? formatDateTime(event.createdAt) : undefined">
           <div class="history-row">
-            <div class="actions">
+            <div v-if="route.meta.admin" class="actions">
               <strong>{{ eventLabel(event) }}</strong>
               <DisplayLabel v-if="event.fromStatus && event.fromStatus !== event.toStatus" :value="event.fromStatus" :labels="fulfillmentStatuses" />
               <span v-if="event.fromStatus && event.fromStatus !== event.toStatus" class="muted" aria-label="变更为">→</span>
@@ -68,11 +77,21 @@ function operatorLabel(userId?: number) {
               <template v-if="showAuthors && event.operatorId">
                 <router-link
                   class="crumb-link"
-                  :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId: event.operatorId } }"
+                  :to="{ name: 'admin-user', params: { userId: event.operatorId } }"
                 >
                   {{ operatorLabel(event.operatorId) }}
                 </router-link>
               </template>
+            </div>
+            <div v-else class="progress-event">
+              <div>
+                <router-link v-if="showAuthors && event.operatorId && userNames?.[event.operatorId]"
+                  class="link-title" :to="{ name: 'user-profile', params: { userId: event.operatorId } }">
+                  {{ operatorLabel(event.operatorId) }}
+                </router-link>
+                {{ eventLabel(event) }}
+              </div>
+              <time :datetime="event.createdAt" :title="formatDateTime(event.createdAt)">{{ noticeTime(event.createdAt) }}</time>
             </div>
             <NegotiationSummary v-if="event.negotiationId && requests.has(event.negotiationId) && event.eventType !== 'NEGOTIATION_REQUESTED'"
               history :item="requests.get(event.negotiationId)!" />
@@ -85,6 +104,17 @@ function operatorLabel(userId?: number) {
 </template>
 
 <style scoped>
+.progress-records { padding: 8px 6px 0; }
+.progress-event {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  overflow-wrap: anywhere;
+}
+.progress-event time { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+.progress-records :deep(.el-timeline-item:last-child) { padding-bottom: 0; }
 .earlier { margin-bottom: 15px; }
 .history-timeline {
   padding-left: 2px;

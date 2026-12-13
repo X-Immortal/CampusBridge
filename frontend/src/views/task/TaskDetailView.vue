@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import ReviewReason from '@/components/shared/ReviewReason.vue'
-import BackLink from '@/components/shared/BackLink.vue'
+import { ElMessageBox } from 'element-plus'
+import TaskPage from '@/components/task/TaskPage.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, Clock3, Lock, MapPin } from '@lucide/vue'
-import { getTaskDetail, listApplications } from '@/api/task'
+import { ArrowRight, Clock3, MapPin } from '@lucide/vue'
+import { cancelTask, getTaskDetail, listApplications } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
-import { useRequest } from '@/composables/useRequest'
+import { useAction, useRequest } from '@/composables/useRequest'
 import { campusTimestamp, formatDeadlineMoment } from '@/composables/presentation'
-import { matchingModes, taskStatuses } from '@/constants/task'
+import { matchingModes, taskCategories, taskStatuses } from '@/constants/task'
 import TaskReward from '@/components/task/TaskReward.vue'
-import TaskParticipant from '@/components/task/TaskParticipant.vue'
+import TaskByline from '@/components/task/TaskByline.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
-import ReportButton from '@/components/report/ReportButton.vue'
+import TaskOptions from '@/components/task/TaskOptions.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskMatchingActions from '@/components/task/TaskMatchingActions.vue'
 import TaskCandidates from '@/components/task/TaskCandidates.vue'
@@ -70,6 +71,21 @@ const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: strin
 })
 
 const overview = useTaskOverviewStore()
+const { busy, run } = useAction()
+const choosing = computed(() => candidatesPage.value && canSeeCandidates.value)
+
+async function cancel() {
+  const id = task.value?.id
+  if (!id || !task.value || !owner.value) return
+  try {
+    await ElMessageBox.confirm(task.value.rewardType === 'ONLINE' ? '取消后退回托管的 ' + task.value.rewardAmount + ' 积分，不扣信用分。' : '取消后将停止招募或审核，不扣信用分。', '取消任务', {
+      type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '保留任务'
+    })
+  } catch {
+    return
+  }
+  if (await run(() => cancelTask(id), '任务已取消')) afterUpdate()
+}
 
 function afterUpdate() {
   void overview.refresh()
@@ -80,11 +96,10 @@ function reloadCandidates() {
   return loadCandidates(() => listApplications(id.value))
 }
 
-async function reload() {
+function reload() {
   task.value = undefined
   candidates.value = undefined
-  await load(() => getTaskDetail(id.value))
-  if (canSeeCandidates.value) void reloadCandidates()
+  return load(() => getTaskDetail(id.value))
 }
 
 async function selected() {
@@ -98,24 +113,35 @@ async function selected() {
 }
 
 watch([id, () => session.identity?.id], reload, { immediate: true })
+watch([task, candidatesPage], ([current, viewingList]) => {
+  if (current && canSeeCandidates.value && (viewingList || recruiting.value)) void reloadCandidates()
+})
 </script>
 
 <template>
-  <section class="page-article stack task-detail">
-    <nav class="detail-crumb" aria-label="任务导航">
-      <BackLink :fallback="candidatesPage ? { name: 'task-detail', params: { taskId: id } } : { name: 'home', query: { view: 'tasks' } }"
-        :label="candidatesPage ? '原任务' : '找任务'" />
-      <span class="muted">{{ candidatesPage && canSeeCandidates ? '申请人' : '任务详情' }}</span>
-      <template v-if="task">
-        <router-link v-if="showOriginal" class="right action-link" :to="{ name: 'task-detail', params: { taskId: id } }">原任务</router-link>
-        <TaskMatchingActions v-if="owner && !candidatesPage" class="right" :task="task" :recruiting="recruiting" @updated="afterUpdate" />
-        <div v-else-if="!owner" class="right"><ReportButton target-type="TASK" :target-id="id" label="举报任务" /></div>
-      </template>
-    </nav>
+  <TaskPage :title="choosing ? '申请人' : '任务详情'"
+    :fallback="candidatesPage ? { name: 'task-detail', params: { taskId: id } } : { name: 'home', query: { view: 'tasks' } }"
+    :back-label="candidatesPage ? '原任务' : '找任务'">
+    <template #tools>
+      <router-link v-if="showOriginal" class="action-link" :to="{ name: 'task-detail', params: { taskId: id } }">原任务</router-link>
+      <TaskOptions v-if="task && !choosing" label="更多任务操作" :task-id="owner ? undefined : id">
+        <template v-if="owner">
+          <el-dropdown-item v-if="canSeeCandidates && !recruiting" @click="router.push({ name: 'task-candidates', params: { taskId: id } })">申请记录</el-dropdown-item>
+          <el-dropdown-item @click="router.push({ name: 'task-repost', params: { taskId: id } })">再发一个类似任务</el-dropdown-item>
+          <el-dropdown-item v-if="task.status === 'OPEN' || task.status === 'PENDING_REVIEW'" :disabled="busy" @click="cancel">
+            {{ task.status === 'PENDING_REVIEW' ? '撤回待审任务' : '取消招募' }}
+          </el-dropdown-item>
+        </template>
+      </TaskOptions>
+    </template>
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <article v-if="task" :key="id" class="paper-surface offer">
-        <h1>{{ task.title }}</h1>
-        <template v-if="candidatesPage && canSeeCandidates">
+      <article v-if="task" :key="id" class="task-article offer">
+        <header class="task-heading">
+          <h1>{{ task.title }}</h1>
+          <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
+        </header>
+
+        <template v-if="choosing">
           <div class="facts">
             <span>{{ formatDeadlineMoment(task.deadline) }} 停止招募</span>
             <span v-if="task.deliveryDeadline">{{ formatDeadlineMoment(task.deliveryDeadline) }} 前交付</span>
@@ -127,45 +153,50 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
             查看本次协作 <ArrowRight :size="15" />
           </router-link>
         </template>
+
         <template v-else>
-          <div class="facts price">
-            <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" large />
-            <span v-if="task.matchingMode">{{ task.matchingMode === 'APPLICATION' ? '由发布者选人' : matchingModes[task.matchingMode] }}</span>
+          <TaskByline v-if="!owner" public-task role="REQUESTER" :user-id="task.requesterId" :name="task.requesterName" :reputation="task.requesterReputation">
+            <ChatStartButton :peer-id="task.requesterId" :context="{ type: 'TASK', id }" link />
+          </TaskByline>
+          <div class="facts">
+            <span v-if="task.category" class="category">{{ taskCategories[task.category] }}</span>
+            <span v-if="task.matchingMode">{{ matchingModes[task.matchingMode] }}</span>
+            <span v-if="task.campus || task.location || task.deliveryLocation">
+              <MapPin :size="15" />{{ [task.campus, task.location].filter(Boolean).join(' · ') }}
+              <template v-if="task.deliveryLocation"><ArrowRight :size="14" />{{ task.deliveryLocation }}</template>
+            </span>
+            <span v-if="task.deliveryDeadline"><Clock3 :size="15" />{{ task.currentFulfillmentId ? '原定 ' : '' }}{{ formatDeadlineMoment(task.deliveryDeadline) }} 前交付</span>
             <span v-if="!recruiting && !statusNotice">{{ status }}</span>
           </div>
-          <p v-if="task.rewardDescription" class="preserve-lines">{{ task.rewardDescription }}</p>
           <div v-if="statusNotice" class="status-banner" :class="'status-banner--' + statusNotice.tone">
             <div>{{ statusNotice.text }}<ReviewReason v-if="owner && task.status === 'REJECTED'" type="TASK" :id="id" /></div>
           </div>
-          <div v-if="participant && task.currentFulfillmentId && !fromOrder" class="facts current">
-            <span>{{ owner ? task.providerName : task.requesterName }}</span>
+          <p class="preserve-lines">{{ task.description }}</p>
+          <section v-if="task.completionStandard || task.requiresProof">
+            <h2>验收要求</h2>
+            <p class="preserve-lines">{{ task.completionStandard }}</p>
+            <span v-if="task.requiresProof" class="muted">建议附上交付图片</span>
+          </section>
+          <section v-if="task.rewardDescription">
+            <h2>报酬约定</h2>
+            <p class="preserve-lines">{{ task.rewardDescription }}</p>
+          </section>
+          <details v-if="owner && task.routeHint">
+            <summary>私密交付提示</summary>
+            <p class="preserve-lines">{{ task.routeHint }}</p>
+          </details>
+
+          <div v-if="participant && task.currentFulfillmentId && !fromOrder" class="decision">
+            <span class="muted">{{ owner ? '接单者 ' + task.providerName : '我已接单' }}</span>
             <router-link class="paper-action paper-action--primary" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }">
               {{ task.status === 'IN_PROGRESS' ? '进入本次协作' : '查看本次协作' }} <ArrowRight :size="15" />
             </router-link>
           </div>
-          <div class="facts logistics">
-            <span v-if="task.campus || task.location || task.deliveryLocation">
-              <MapPin :size="16" />{{ [task.campus, task.location].filter(Boolean).join(' · ') }}
-              <template v-if="task.deliveryLocation"><ArrowRight :size="15" />{{ task.deliveryLocation }}</template>
-            </span>
-            <span v-if="task.deliveryDeadline"><Clock3 :size="16" />{{ formatDeadlineMoment(task.deliveryDeadline) }} 前交付{{ task.currentFulfillmentId ? '（原定）' : '' }}</span>
-          </div>
-          <p class="preserve-lines">{{ task.description }}</p>
-          <section><h2>验收要求</h2><p class="preserve-lines">{{ task.completionStandard }}</p>
-            <span v-if="task.requiresProof" class="muted">建议附上交付图片</span>
-          </section>
-          <details v-if="owner && task.routeHint">
-            <summary><Lock :size="14" /> 私密交付提示</summary><p class="preserve-lines">{{ task.routeHint }}</p>
-          </details>
-          <div v-if="!owner" class="pair divided">
-            <TaskParticipant role="REQUESTER" :user-id="task.requesterId" :name="task.requesterName" :reputation="task.requesterReputation" />
-            <ChatStartButton :peer-id="task.requesterId" :context="{ type: 'TASK', id }" />
-          </div>
-          <div v-if="recruiting || canSeeCandidates || !participant" class="pair" :class="{ divided: owner }">
+          <div v-if="recruiting || !participant" class="decision">
             <span v-if="recruiting" class="muted">{{ formatDeadlineMoment(task.deadline) }} 停止招募</span>
-            <router-link v-if="canSeeCandidates" class="paper-action" :class="{ 'paper-action--primary': recruiting && count }"
+            <router-link v-if="canSeeCandidates" class="paper-action paper-action--primary"
               :to="{ name: 'task-candidates', params: { taskId: id } }">
-              {{ recruiting ? count ? count + ' 人申请，去选人' : '查看申请人' : '申请记录' }}
+              {{ count ? '查看 ' + count + ' 位申请人' : '查看申请人' }} <ArrowRight :size="15" />
             </router-link>
             <span v-else-if="owner" class="muted">等待接单</span>
             <TaskMatchingActions v-else :task="task" :recruiting="recruiting" @updated="afterUpdate" />
@@ -174,32 +205,28 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
         </template>
       </article>
     </LoadState>
-  </section>
+  </TaskPage>
 </template>
 
 <style scoped>
-.task-detail { overflow-wrap: anywhere; }
-.detail-crumb .right { margin-left: auto; }
-.offer { display: grid; grid-template-columns: minmax(0, 1fr); padding: clamp(18px, 3vw, 34px); gap: 20px; border: none; }
-.offer h1, .offer h2, .offer p { margin: 0; }
-.offer h1 { font-size: clamp(1.15rem, 2vw, 1.5rem); line-height: 1.45; }
-.offer h2 { font-size: 1rem; margin-bottom: 5px; }
-.offer p { line-height: 1.8; }
-.offer .price { margin-top: -9px; }
-.facts, .pair { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.facts { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
-.logistics span { display: flex; align-items: center; gap: 7px; }
-.logistics svg { flex: none; }
-.pair, .current { justify-content: space-between; }
-.divided { border-top: 1px solid var(--color-border-soft); padding-top: 18px; }
-.pair :deep(.participant-card) { flex: 1 1 230px; }
-.pair :deep(.matching-actions) { max-width: 100%; min-width: 0; }
-.offer :deep(.task-subsection) { padding: 0; border: 0; }
-summary { cursor: pointer; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.offer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.offer h1 { font-size: clamp(1.25rem, 2vw, 1.6rem); }
+.offer h2 { font-size: var(--font-size-base); margin: 0 0 5px; }
+.offer p { margin: 0; line-height: 1.8; }
+.offer details p { margin-top: 8px; }
+.task-heading :deep(.reward-text--paid) { font-size: var(--font-size-lg); }
+.facts, .decision { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.facts { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.facts span { display: inline-flex; align-items: center; gap: 5px; }
+.facts .category { color: var(--color-brand); background: var(--color-brand-soft); padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--font-size-xs); font-weight: 600; }
+.facts svg { flex: none; }
+.decision { justify-content: space-between; border-top: 1px solid var(--color-divider); padding-top: 20px; }
+.decision:empty { display: none; }
 @media (max-width: 600px) {
   .offer { gap: 16px; }
-  .logistics { display: grid; }
-  .pair :deep(.matching-actions) { width: 100%; }
-  .pair :deep(.full-btn) { width: 100%; }
+  .facts { gap: 8px 14px; font-size: var(--font-size-xs); }
+  .facts span:has(svg) { width: 100%; }
+  .decision { padding-top: 16px; }
+  .decision :deep(.matching-actions) { flex: 1 0 auto; }
 }
 </style>

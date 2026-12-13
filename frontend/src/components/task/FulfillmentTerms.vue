@@ -29,11 +29,10 @@ defineProps<{
 
 <style scoped>
 .terms > * + * { margin-top: 9px; }
-h2 { font-size: 16px; margin: 0; }
-p, summary, .hint { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+h2 { font-size: var(--font-size-base); margin: 0; }
+p, .hint { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 p { margin-bottom: 0; line-height: 1.75; }
 svg { vertical-align: -2px; }
-summary { cursor: pointer; }
 .hint { border-left: 3px solid var(--color-border); padding-left: 14px; }
 .hint p { margin-top: 6px; }
 </style>

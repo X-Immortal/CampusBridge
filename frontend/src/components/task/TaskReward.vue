@@ -5,7 +5,6 @@ defineProps<{
   type?: Schema<'TaskView'>['rewardType']
   amount?: number | null
   description?: string | null
-  large?: boolean
 }>()
 </script>
 
@@ -16,8 +15,7 @@ defineProps<{
     :class="{
       'reward-text--paid': type === 'ONLINE',
       'reward-text--offline': type === 'OFFLINE',
-      'reward-text--free': type === 'FREE',
-      'reward-text--large': large
+      'reward-text--free': type === 'FREE'
     }"
   >
     <strong v-if="type === 'ONLINE' && amount != null" class="tabular">
@@ -62,9 +60,5 @@ defineProps<{
 .reward-text--free {
   color: var(--color-success-text);
   font-size: var(--font-size-sm);
-}
-
-.reward-text--large {
-  font-size: 1.45rem;
 }
 </style>

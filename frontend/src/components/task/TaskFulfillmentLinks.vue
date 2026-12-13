@@ -23,7 +23,7 @@ watch(() => props.taskId, reload, { immediate: true })
 </script>
 
 <template>
-  <section v-if="loading || error || records?.length" class="paper-surface task-subsection">
+  <section v-if="error || records?.length || (route.meta.admin && loading)" :class="{ 'paper-surface task-subsection': route.meta.admin }">
     <details :open="!!route.meta.admin || !!error">
       <summary>{{ route.meta.admin ? '履约记录' : '过往协作' }}（{{ records?.length ?? 0 }}）</summary>
       <LoadState :loading="loading" :error="error" @retry="reload">
@@ -52,7 +52,7 @@ watch(() => props.taskId, reload, { immediate: true })
 </template>
 
 <style scoped>
-summary { cursor: pointer; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.task-subsection summary { cursor: pointer; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .fulfillment-links {
   margin-top: 12px;
   display: grid;

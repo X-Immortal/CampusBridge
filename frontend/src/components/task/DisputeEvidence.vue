@@ -19,8 +19,8 @@ function uploaderLabel(userId?: number) {
 </script>
 
 <template>
-  <section class="paper-surface task-subsection">
-    <header class="task-subsection__heading">
+  <section :class="route.meta.admin ? 'paper-surface task-subsection' : 'attachments'">
+    <header v-if="route.meta.admin" class="task-subsection__heading">
       <h2>图片与补充举证</h2>
       <span v-if="images?.length" class="muted tabular">共 {{ images.length }} 份材料</span>
     </header>
@@ -28,7 +28,7 @@ function uploaderLabel(userId?: number) {
     <EmptyState v-if="!images?.length" text="暂无图片举证" />
     <div v-else class="evidence-grid">
       <article v-for="image in images" :key="image.file?.id" class="evidence-card">
-        <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" class="evidence-card__img" />
+        <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" fit="contain" class="evidence-card__img" />
         <div class="evidence-card__meta tabular">
           <router-link
             v-if="image.uploaderId"
@@ -47,6 +47,11 @@ function uploaderLabel(userId?: number) {
 </template>
 
 <style scoped>
+.attachments { margin-top: 12px; }
+.attachments .evidence-card { padding: 0; border: 0; }
+.attachments .evidence-card__img { background: var(--color-surface-subtle); }
+.attachments .evidence-card__meta .muted { font-size: inherit; }
+
 .evidence-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
