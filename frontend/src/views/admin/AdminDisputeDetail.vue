@@ -100,14 +100,16 @@ watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
         <LoadState :loading="fulfillmentLoading" :error="fulfillmentError" @retry="dispute.fulfillmentId && loadFulfillment(() => getFulfillmentDetail(dispute!.fulfillmentId!))">
           <div v-if="fulfillmentData" class="paper-surface task-subsection">
             <strong>本次接单双方</strong>
+            <p>招募截止 {{ formatDateTime(fulfillmentData.task?.deadline) }} · 原定交付 {{ formatDateTime(fulfillmentData.task?.deliveryDeadline) }}</p>
+            <p>本轮交付截止 {{ formatDateTime(fulfillmentData.fulfillment?.deliveryDeadline) }}</p>
             <p>发布者：{{ fulfillmentData.fulfillment?.requesterName || '—' }} · 接单者：{{ fulfillmentData.fulfillment?.providerName || '—' }}</p>
           </div>
         </LoadState>
         <DisputeEvidence :images="data.images" :user-names="userNames" />
         <CompletionSubmissions :submissions="data.submissions" show-authors :user-names="userNames" />
-        <FulfillmentHistory :history="data.history" show-authors :user-names="userNames" />
+        <FulfillmentHistory :negotiations="fulfillmentData?.negotiations" :history="data.history" show-authors :user-names="userNames" />
         <div v-if="dispute.status === 'OPEN' && dispute.handlerId === session.identity?.id" class="admin-decision-bar">
-          <DisputeRulingDialog :id="id" :disabled="fulfillmentLoading || !!fulfillmentError || !fulfillmentData" :reward-type="fulfillmentData?.task?.rewardType" @decided="returnToQueue" @conflict="reload" />
+          <DisputeRulingDialog :id="id" :disabled="fulfillmentLoading || !!fulfillmentError || !fulfillmentData" :task="fulfillmentData?.task" @decided="returnToQueue" @conflict="reload" />
         </div>
       </div>
     </LoadState>

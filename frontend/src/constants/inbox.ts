@@ -8,6 +8,9 @@ export const notificationTypes = {
   CONTENT_REVIEWED: '内容审核', DIRECT_ACCEPTED: '任务被接单', DISPUTE_OPENED: '发起争议',
   DISPUTE_RESOLVED: '争议裁决', FULFILLMENT_COMPLETED: '履约完成', OPEN_TIMEOUT_CANCELLED: '招募超时',
   OPEN_TIMEOUT_REMINDER: '招募到期提醒', POST_REPLY: '收到回复', PROOF_SUBMITTED: '提交交付凭证',
+  NEGOTIATION_REQUESTED: '协商申请', NEGOTIATION_ACCEPTED: '协商达成', NEGOTIATION_REJECTED: '协商被拒绝',
+  NEGOTIATION_WITHDRAWN: '协商撤回', NEGOTIATION_EXPIRED: '协商失效', DELIVERY_TIMEOUT_CANCELLED: '交付超时取消',
+  DELIVERY_REMINDER: '交付提醒', DELIVERY_OVERDUE: '交付逾期', DELIVERY_CANCELLATION_REMINDER: '超时取消提醒',
   PROVIDER_WITHDRAWN: '接单者退出', REPLY_PINNED: '回复被置顶', REPORT_RESOLVED: '举报处理',
   REVIEW_RECEIVED: '收到评价', USER_FOLLOWED: '新增关注', VERIFICATION_REVIEWED: '实名审核', WELCOME: '欢迎加入'
 } satisfies Record<NonNullable<Schema<'NotificationView'>['type']>, string>

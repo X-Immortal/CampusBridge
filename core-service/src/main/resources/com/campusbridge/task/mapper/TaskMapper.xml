@@ -18,6 +18,7 @@
       <arg column="location" javaType="java.lang.String"/>
       <arg column="delivery_location" javaType="java.lang.String"/>
       <arg column="deadline" javaType="java.time.LocalDateTime"/>
+      <arg column="delivery_deadline" javaType="java.time.LocalDateTime"/>
       <arg column="reward_type" javaType="com.campusbridge.task.enums.RewardType"/>
       <arg column="reward_description" javaType="java.lang.String"/>
       <arg column="reward_amount" javaType="java.lang.Integer"/>
@@ -37,7 +38,7 @@
     req.nickname AS requester_name,
     prov.nickname AS provider_name,
     t.category, t.matching_mode, t.title, t.description, t.campus, t.location, t.delivery_location,
-    t.deadline, t.reward_type, t.reward_description, t.reward_amount, t.completion_standard, t.requires_proof
+    t.deadline, t.delivery_deadline, t.reward_type, t.reward_description, t.reward_amount, t.completion_standard, t.requires_proof
   </sql>
 
   <sql id="detailFrom">
@@ -57,7 +58,7 @@
     SELECT <include refid="listColumns"/>,
       CASE WHEN t.requester_id = #{viewer}
         OR (f.provider_id = #{viewer} AND f.status IN
-            ('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED'))
+            ('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED'))
         OR <include refid="viewerHandlesDispute"><property name="fulfillment" value="f"/></include>
         THEN t.route_hint END AS route_hint, t.status, t.created_at, t.updated_at,
       NULL AS fulfillment_status, NULL AS candidate_count
@@ -179,7 +180,7 @@
            CASE WHEN scope.my_role='REQUESTER' THEN
              <include refid="candidateCount"><property name="cutoff" value="#{now}"/></include>
            ELSE 0 END AS candidate_count,
-           t.deadline, f.submitted_at, f.confirmation_timeout_reminded_at,
+           t.deadline, f.delivery_deadline, n.expires_at AS response_deadline, f.submitted_at, f.confirmation_timeout_reminded_at,
            GREATEST(t.updated_at, COALESCE(f.updated_at, t.updated_at),
                     COALESCE(scope.applied_at, t.updated_at)) AS updated_at
     FROM (
@@ -198,12 +199,16 @@
     JOIN tasks t ON t.id=scope.task_id
     LEFT JOIN task_fulfillments f ON f.id=t.current_fulfillment_id AND f.task_id=t.id
       AND (t.requester_id=#{viewer} OR f.provider_id=#{viewer})
+    LEFT JOIN fulfillment_negotiations n ON n.pending_fulfillment_id=f.id
+      AND n.initiator_id &lt;&gt; #{viewer} AND n.expires_at &gt; #{now}
   </sql>
 
   <sql id="overviewSection">
     FROM (
       SELECT entry.*,
           CASE
+            WHEN fulfillment_status='IN_PROGRESS' AND delivery_deadline &lt;= #{now} - INTERVAL 7 DAY THEN NULL
+            WHEN response_deadline IS NOT NULL THEN 'RESPOND'
             WHEN candidate_count &gt; 0 THEN 'SELECT_PROVIDER'
             WHEN my_role='PROVIDER' AND fulfillment_status='IN_PROGRESS'
               THEN IF(submitted_at IS NULL, 'SUBMIT', 'RESUBMIT')
@@ -231,10 +236,12 @@
     SELECT page.task_id, page.title, page.my_role, page.task_status, page.fulfillment_id, page.fulfillment_status,
            page.peer_id, profile.nickname AS peer_name, page.next_action, page.candidate_count, page.deadline,
            page.submitted_at, page.confirmation_timeout_reminded_at, page.due_at, page.updated_at,
-           t.reward_type, t.reward_amount, t.reward_description, d.id AS dispute_id
+           t.reward_type, t.reward_amount, t.reward_description, d.id AS dispute_id, page.delivery_deadline
     FROM (
       SELECT work.*,
              CASE WHEN next_action='SELECT_PROVIDER' THEN deadline
+                  WHEN next_action='RESPOND' THEN response_deadline
+                  WHEN next_action IN ('SUBMIT','RESUBMIT') THEN delivery_deadline
                   WHEN next_action='CONFIRM' THEN DATE_ADD(confirmation_timeout_reminded_at, INTERVAL 24 HOUR)
              END AS due_at
       <include refid="overviewSection"/>

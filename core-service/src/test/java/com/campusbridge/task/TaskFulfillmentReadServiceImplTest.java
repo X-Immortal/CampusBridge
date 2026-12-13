@@ -1,5 +1,6 @@
 package com.campusbridge.task;
 
+import com.campusbridge.task.mapper.FulfillmentNegotiationMapper;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.file.entity.StoredFile;
@@ -39,13 +40,14 @@ class TaskFulfillmentReadServiceImplTest {
     @Mock private CompletionProofFileMapper proofFiles;
     @Mock private FulfillmentHistoryMapper histories;
     @Mock private FileService files;
+    @Mock private FulfillmentNegotiationMapper negotiations;
 
     private TaskFulfillmentReadServiceImpl service;
 
     @BeforeEach
     void setUp() {
         service = new TaskFulfillmentReadServiceImpl(tasks, fulfillments, disputes, proofs, proofFiles,
-                histories, files, new ApiPaths(" /custom/api/ "));
+                histories, negotiations, files, new ApiPaths(" /custom/api/ "));
     }
 
     @Test

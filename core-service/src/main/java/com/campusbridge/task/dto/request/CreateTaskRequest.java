@@ -1,9 +1,9 @@
 package com.campusbridge.task.dto.request;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
@@ -22,6 +22,7 @@ public record CreateTaskRequest(
         @NotBlank @Size(min = 1, max = 120) String location,
         @Size(max = 120) String deliveryLocation,
         @NotNull @Future LocalDateTime deadline,
+        @NotNull LocalDateTime deliveryDeadline,
         @NotNull RewardType rewardType,
         @Schema(types = {"string", "null"}, description = "线下报酬正式提交时须填写说明，其他类型可留空")
         @Size(max = 200) String rewardDescription,

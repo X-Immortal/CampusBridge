@@ -16,6 +16,7 @@ export function draftFields(source: Draft = {}, reuse = false): Draft {
     campus: source.campus ?? '',
     location: source.location ?? '',
     deliveryLocation: source.deliveryLocation ?? '',
+    deliveryDeadline: reuse ? undefined : source.deliveryDeadline ?? undefined,
     deadline: reuse ? undefined : source.deadline ?? undefined,
     rewardType: source.rewardType ?? undefined,
     rewardAmount: source.rewardAmount ?? undefined,
@@ -35,6 +36,7 @@ export function toDraftRequest(form: Draft): Draft {
     campus: form.campus?.trim(),
     location: form.location?.trim(),
     deliveryLocation: form.deliveryLocation?.trim() || undefined,
+    deliveryDeadline: form.deliveryDeadline || undefined,
     deadline: form.deadline || undefined,
     rewardType: form.rewardType || undefined,
     rewardAmount: form.rewardType === 'ONLINE' ? form.rewardAmount ?? undefined : undefined,
@@ -49,7 +51,7 @@ export function toCreateTaskRequest(form: Draft): Schema<'CreateTaskRequest'> | 
   const draft = toDraftRequest(form)
   if (
     !draft.category || !draft.title || !draft.description || !draft.campus || !draft.location ||
-    !draft.deadline || !draft.rewardType || !draft.completionStandard
+    !draft.deadline || !draft.deliveryDeadline || !draft.rewardType || !draft.completionStandard
   ) return
   return {
     ...draft,
@@ -58,6 +60,7 @@ export function toCreateTaskRequest(form: Draft): Schema<'CreateTaskRequest'> | 
     description: draft.description,
     campus: draft.campus,
     location: draft.location,
+    deliveryDeadline: draft.deliveryDeadline,
     deadline: draft.deadline,
     rewardType: draft.rewardType,
     completionStandard: draft.completionStandard,

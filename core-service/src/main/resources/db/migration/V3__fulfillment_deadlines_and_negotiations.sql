@@ -1,0 +1,73 @@
+ALTER TABLE task_drafts ADD COLUMN delivery_deadline DATETIME NULL AFTER deadline;
+ALTER TABLE tasks ADD COLUMN delivery_deadline DATETIME NULL AFTER deadline;
+ALTER TABLE completion_proofs ADD COLUMN delivery_deadline DATETIME NULL COMMENT '提交凭证时适用的交付期限';
+
+-- 旧任务未约定交付时间。仅给未结束的任务留出迁移缓冲期，已结案任务与历史凭证不推测期限。
+UPDATE tasks SET delivery_deadline=GREATEST(CURRENT_TIMESTAMP + INTERVAL 7 DAY, deadline + INTERVAL 1 DAY),
+                 updated_at=updated_at
+WHERE status IN ('PENDING_REVIEW','OPEN','IN_PROGRESS');
+
+ALTER TABLE task_fulfillments
+    MODIFY status ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED','WITHDRAWN','TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH','TERMINATED') NOT NULL DEFAULT 'IN_PROGRESS',
+    MODIFY accepted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '接单时间',
+    ADD COLUMN delivery_deadline DATETIME NULL COMMENT '本次履约当前交付或补交期限',
+    ADD COLUMN delivery_reminded_at DATETIME NULL,
+    ADD COLUMN overdue_reminded_at DATETIME NULL,
+    ADD COLUMN cancellation_reminded_at DATETIME NULL,
+    ADD INDEX idx_fulfillment_delivery (status, delivery_deadline);
+
+UPDATE task_fulfillments f JOIN tasks t ON t.id=f.task_id
+SET f.delivery_deadline=t.delivery_deadline, f.updated_at=f.updated_at
+WHERE f.status IN ('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED');
+
+ALTER TABLE task_disputes MODIFY ruling
+    ENUM('FAVOR_PROVIDER','PROVIDER_BREACH','REQUESTER_BREACH_SETTLED','REQUESTER_BREACH_REFUNDED','NO_FAULT_RELEASE') NULL;
+
+CREATE TABLE fulfillment_negotiations (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    fulfillment_id BIGINT UNSIGNED NOT NULL,
+    kind ENUM('EXTEND','RELEASE') NOT NULL,
+    initiator_id BIGINT UNSIGNED NOT NULL,
+    reason VARCHAR(300) NOT NULL,
+    original_deadline DATETIME NULL,
+    proposed_deadline DATETIME NULL,
+    created_at DATETIME NOT NULL,
+    expires_at DATETIME NOT NULL,
+    status ENUM('PENDING','ACCEPTED','REJECTED','WITHDRAWN','EXPIRED') NOT NULL,
+    handler_id BIGINT UNSIGNED NULL,
+    handled_at DATETIME NULL,
+    rejection_reason VARCHAR(300) NULL,
+    expiry_reason ENUM('TIMEOUT','SUBMITTED','DISPUTED','CANCELLED') NULL,
+    pending_fulfillment_id BIGINT UNSIGNED GENERATED ALWAYS AS
+        (IF(status='PENDING', fulfillment_id, NULL)) STORED,
+    UNIQUE KEY uk_negotiation_pending (pending_fulfillment_id),
+    KEY idx_negotiation_history (fulfillment_id,id),
+    KEY idx_negotiation_expiry (status,expires_at),
+    FOREIGN KEY (fulfillment_id) REFERENCES task_fulfillments(id),
+    FOREIGN KEY (initiator_id) REFERENCES users(id),
+    FOREIGN KEY (handler_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE notifications ADD COLUMN negotiation_id BIGINT UNSIGNED NULL;
+ALTER TABLE fulfillment_histories
+    ADD COLUMN negotiation_id BIGINT UNSIGNED NULL,
+    ADD FOREIGN KEY (negotiation_id) REFERENCES fulfillment_negotiations(id),
+    MODIFY event_type ENUM('DIRECT_ACCEPTED','APPLICATION_ACCEPTED','PROOF_SUBMITTED','COMPLETION_REJECTED','COMPLETION_CONFIRMED','CONFIRMATION_TIMEOUT_COMPLETED','PROVIDER_WITHDRAWN','DISPUTE_OPENED','DISPUTE_EVIDENCE_ADDED','DISPUTE_RESOLVED','NEGOTIATION_REQUESTED','NEGOTIATION_ACCEPTED','NEGOTIATION_REJECTED','NEGOTIATION_WITHDRAWN','NEGOTIATION_EXPIRED','DELIVERY_TIMEOUT_CANCELLED') NOT NULL,
+    MODIFY from_status ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED','WITHDRAWN','TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH','TERMINATED') NULL,
+    MODIFY to_status ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','DISPUTE_COMPLETED','WITHDRAWN','TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH','TERMINATED') NOT NULL;
+
+-- 归并终态，保留原裁决、历史事件和信用流水。
+UPDATE task_fulfillments SET status='COMPLETED', updated_at=updated_at WHERE status='DISPUTE_COMPLETED';
+UPDATE task_fulfillments SET status='TERMINATED', updated_at=updated_at
+WHERE status IN ('TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH');
+UPDATE fulfillment_histories SET from_status='COMPLETED' WHERE from_status='DISPUTE_COMPLETED';
+UPDATE fulfillment_histories SET to_status='COMPLETED' WHERE to_status='DISPUTE_COMPLETED';
+UPDATE fulfillment_histories SET from_status='TERMINATED'
+WHERE from_status IN ('TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH');
+UPDATE fulfillment_histories SET to_status='TERMINATED'
+WHERE to_status IN ('TERMINATED_PROVIDER_BREACH','TERMINATED_REQUESTER_BREACH');
+
+ALTER TABLE task_fulfillments MODIFY status ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','WITHDRAWN','TERMINATED') NOT NULL DEFAULT 'IN_PROGRESS';
+ALTER TABLE fulfillment_histories
+    MODIFY from_status ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','WITHDRAWN','TERMINATED') NULL,
+    MODIFY to_status ENUM('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','WITHDRAWN','TERMINATED') NOT NULL;

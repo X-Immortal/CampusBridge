@@ -27,6 +27,7 @@ public record TaskView(
         String location,
         String deliveryLocation,
         LocalDateTime deadline,
+        LocalDateTime deliveryDeadline,
         RewardType rewardType,
         String rewardDescription,
         @Schema(description = "线上支付报酬金额（元）") Integer rewardAmount,
@@ -48,7 +49,8 @@ public record TaskView(
         return new TaskView(entity.getId(), entity.getRequesterId(), null, entity.getCurrentFulfillmentId(),
                 null, null, entity.getCategory(), entity.getMatchingMode(),
                 entity.getTitle(), entity.getDescription(), entity.getCampus(), entity.getLocation(),
-                entity.getDeliveryLocation(), entity.getDeadline(), entity.getRewardType(),
+                entity.getDeliveryLocation(), entity.getDeadline(), entity.getDeliveryDeadline(),
+                entity.getRewardType(),
                 entity.getRewardDescription(),
                 entity.getRewardAmount(), entity.getCompletionStandard(),
                 Integer.valueOf(1).equals(entity.getRequiresProof()), entity.getRouteHint(), entity.getStatus(),
@@ -58,7 +60,8 @@ public record TaskView(
     public TaskView withoutPrivateDeliveryDetails() {
         return new TaskView(id, requesterId, null, currentFulfillmentId,
                 requesterName, null, category, matchingMode, title, description, campus, location, deliveryLocation,
-                deadline, rewardType, rewardDescription, rewardAmount, completionStandard, requiresProof, null,
+                deadline, deliveryDeadline, rewardType, rewardDescription, rewardAmount, completionStandard,
+                requiresProof, null,
                 status, createdAt, updatedAt, null, null);
     }
 }

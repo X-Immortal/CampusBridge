@@ -61,7 +61,7 @@ class FulfillmentReviewMySqlTest {
                 requester);
         task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, requester);
         jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status)"
-                + " VALUES(?,?,?,'DISPUTE_COMPLETED')", task, requester, provider);
+                + " VALUES(?,?,?,'COMPLETED')", task, requester, provider);
         fulfillment = jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=?", Long.class, task);
         jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", fulfillment, task);
     }

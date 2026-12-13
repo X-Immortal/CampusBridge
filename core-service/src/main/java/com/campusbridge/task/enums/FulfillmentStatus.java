@@ -4,11 +4,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "单次履约状态")
 public enum FulfillmentStatus {
-    IN_PROGRESS, PENDING_CONFIRMATION, DISPUTED, COMPLETED, DISPUTE_COMPLETED,
-    WITHDRAWN, TERMINATED_PROVIDER_BREACH, TERMINATED_REQUESTER_BREACH;
+    IN_PROGRESS, PENDING_CONFIRMATION, DISPUTED, COMPLETED, WITHDRAWN, TERMINATED;
 
     public boolean isCompleted() {
-        return this == COMPLETED || this == DISPUTE_COMPLETED;
+        return this == COMPLETED;
     }
 
     public boolean isReviewable() {

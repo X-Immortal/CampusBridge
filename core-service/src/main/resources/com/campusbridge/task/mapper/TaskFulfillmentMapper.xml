@@ -9,7 +9,7 @@
   </sql>
 
   <select id="listReadable" resultType="com.campusbridge.task.dto.view.FulfillmentView">
-    SELECT f.id, f.provider_id, f.status, f.accepted_at FROM task_fulfillments f
+    SELECT f.id, f.provider_id, f.status, f.accepted_at, f.delivery_deadline FROM task_fulfillments f
     WHERE f.task_id = #{taskId} AND <include refid="readableByViewer"/>
     ORDER BY f.id DESC
   </select>

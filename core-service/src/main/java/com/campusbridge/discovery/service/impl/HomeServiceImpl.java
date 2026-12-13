@@ -54,7 +54,8 @@ public class HomeServiceImpl implements HomeService {
         var task = item.task();
         return new HomeTaskView(task.id(), task.requesterId(), task.category(),
                 task.title(), task.description(), task.campus(), task.location(),
-                task.deliveryLocation(), task.deadline(), task.rewardType(), task.rewardDescription(),
+                task.deliveryLocation(), task.deadline(), task.deliveryDeadline(), task.rewardType(),
+                task.rewardDescription(),
                 task.rewardAmount(), task.matchingMode(), item.requesterReputation());
     }
 }

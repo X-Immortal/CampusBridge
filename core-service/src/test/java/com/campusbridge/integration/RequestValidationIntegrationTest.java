@@ -1,5 +1,7 @@
 package com.campusbridge.integration;
 
+import com.campusbridge.task.service.NegotiationService;
+import com.campusbridge.task.controller.NegotiationController;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.UserPrincipal;
@@ -86,6 +88,7 @@ class RequestValidationIntegrationTest {
     private final CompletionService completions = mock(CompletionService.class);
     private final ConversationService conversations = mock(ConversationService.class);
     private final DisputeService disputes = mock(DisputeService.class);
+    private final NegotiationService negotiations = mock(NegotiationService.class);
     private MockMvc mvc;
 
     @BeforeEach
@@ -97,7 +100,7 @@ class RequestValidationIntegrationTest {
                         new PostController(posts, mock(ReplyService.class)),
                         new ConversationController(conversations), new DisputeController(disputes),
                         new ReviewController(reviews),
-                        new TaskApplicationController(applications),
+                        new TaskApplicationController(applications), new NegotiationController(negotiations),
                         new VerificationController(verifications),
                         new AuthController(auth, CookieCsrfTokenRepository.withHttpOnlyFalse(),
                                 new SessionCookie(new SessionProperties(), new ApiPaths("/api/v1"))),
@@ -323,7 +326,8 @@ class RequestValidationIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"category", "campus", "location", "title", "description", "deadline", "rewardType",
+    @ValueSource(strings = {"category", "campus", "location", "title", "description", "deadline",
+            "deliveryDeadline", "rewardType",
             "completionStandard", "requiresProof"})
     void createAndDraftPublicationRequireEveryFormalField(String field) throws Exception {
         var body = (ObjectNode) json.readTree(submissionBody("2099-01-01T00:00:00"));
@@ -346,10 +350,30 @@ class RequestValidationIntegrationTest {
         verify(drafts).create(eq(7L), any(SaveTaskDraftRequest.class));
     }
 
+    @Test
+    void negotiationReasonsAreValidatedAfterTrimming() throws Exception {
+        String path = "/tasks/1/fulfillments/2/negotiations";
+        for (String reason : List.of(" ", "字".repeat(301))) {
+            mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("kind", "RELEASE", "reason", reason))))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[*].field", hasItem("reason")));
+        }
+        mvc.perform(post(path + "/3/decision").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("action", "REJECT",
+                                "rejectionReason", "字".repeat(301)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("rejectionReason")));
+        verifyNoInteractions(negotiations);
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("kind", "RELEASE", "reason", " " + "字".repeat(300)))))
+                .andExpect(status().isOk());
+    }
+
     private String submissionBody(String deadline) {
         return """
                 {"category":"ERRAND","campus":"仙林","location":"南门",
                  "title":"新标题","description":"新的任务说明","deadline":"%s","rewardType":"FREE",
+                 "deliveryDeadline":"2099-01-02T00:00:00",
                  "rewardDescription":null,"rewardAmount":null,"completionStandard":"送达",
                  "requiresProof":false}
                 """.formatted(deadline);

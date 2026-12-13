@@ -19,16 +19,42 @@ export function fulfillmentActions(fulfillment: Fulfillment, userId?: number) {
   const awaiting = fulfillment.status === 'PENDING_CONFIRMATION'
   return {
     submit: provider && executing,
-    withdraw: provider && executing,
+    negotiate: participant && executing,
     confirm: requester && awaiting,
     reject: requester && awaiting,
     dispute: participant && (executing || awaiting),
-    review: participant && (fulfillment.status === 'COMPLETED' || fulfillment.status === 'DISPUTE_COMPLETED')
+    review: participant && fulfillment.status === 'COMPLETED'
   }
 }
 
-export function withdrawalCostsCredit(acceptedAt?: string, now = Date.now()) {
-  return Math.floor(now / 1000) * 1000 > campusTimestamp(acceptedAt) + 5 * 60_000
+const day = 86_400_000
+
+export function deliveryLimit(createdAt?: string) {
+  return (createdAt ? campusTimestamp(createdAt) : Date.now()) + 30 * day
+}
+
+export function deliveryTimeError(value: string | undefined, after: string | undefined, createdAt?: string) {
+  const timestamp = campusTimestamp(value)
+  if (!Number.isFinite(timestamp)) return '请选择交付截止时间'
+  if (timestamp <= Date.now() || timestamp <= campusTimestamp(after)) {
+    return createdAt ? '请选择晚于当前时间和原交付期限的时间' : '交付截止须晚于当前时间和招募截止'
+  }
+  if (timestamp > deliveryLimit(createdAt)) return '交付截止不能超过发单后 30 天'
+}
+
+export function resubmissionDeadline(deadline?: string) {
+  return new Date(Math.max(campusTimestamp(deadline) || 0, Date.now() + day)).toISOString()
+}
+
+export function deliveryCancellation(deadline?: string, now = Date.now()) {
+  const due = campusTimestamp(deadline)
+  if (Math.floor(now / 1000) * 1000 > due) return new Date(due + 7 * day).toISOString()
+}
+
+export function releaseEffect(task: Schema<'PublicTaskSummary'>, at = Date.now()) {
+  const online = task.rewardType === 'ONLINE'
+  if (campusTimestamp(task.deadline) > at) return online ? '恢复招募，线上报酬继续冻结' : '恢复招募'
+  return online ? '取消任务，线上报酬原路退回' : '取消任务'
 }
 
 export function automaticAcceptanceAt(fulfillment: Fulfillment) {
@@ -50,7 +76,7 @@ export function fulfillmentPeer(record: Fulfillment, task: Schema<'TaskListItemV
 
 export function settlementNote(task?: Schema<'PublicTaskSummary'>, status?: Fulfillment['status']) {
   if (task?.rewardType !== 'ONLINE' || task.rewardAmount == null || !status || status === 'WITHDRAWN') return
-  if (status === 'COMPLETED' || status === 'DISPUTE_COMPLETED') return '已结算给接单者 ' + task.rewardAmount + ' 积分'
-  if (status === 'TERMINATED_PROVIDER_BREACH' || status === 'TERMINATED_REQUESTER_BREACH') return '已退回发布者 ' + task.rewardAmount + ' 积分'
+  if (status === 'COMPLETED') return '已结算给接单者 ' + task.rewardAmount + ' 积分'
+  if (status === 'TERMINATED') return '已退回发布者 ' + task.rewardAmount + ' 积分'
   return '已托管 ' + task.rewardAmount + ' 积分'
 }

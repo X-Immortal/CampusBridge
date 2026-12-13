@@ -42,7 +42,7 @@ class ReviewServiceTest {
     @Test
     void ruledCompletionAllowsEitherParticipantToReviewTheirCounterparty() {
         when(fulfillments.participants(10, null)).thenReturn(
-                new FulfillmentParticipants(7, 1, 2, FulfillmentStatus.DISPUTE_COMPLETED));
+                new FulfillmentParticipants(7, 1, 2, FulfillmentStatus.COMPLETED));
         when(mapper.insert(any(Review.class))).thenAnswer(call -> {
             ((Review) call.getArgument(0)).setId(30L);
             return 1;

@@ -24,6 +24,7 @@ public record MyTaskApplicationView(TaskApplicationView application, AppliedTask
             String location,
             String deliveryLocation,
             LocalDateTime deadline,
+            LocalDateTime deliveryDeadline,
             RewardType rewardType,
             String rewardDescription,
             Integer rewardAmount,
@@ -41,7 +42,8 @@ public record MyTaskApplicationView(TaskApplicationView application, AppliedTask
                     task.requesterName(), task.providerName(), task.category(),
                     task.matchingMode(),
                     task.title(), task.description(), task.campus(), task.location(), task.deliveryLocation(),
-                    task.deadline(), task.rewardType(), task.rewardDescription(), task.rewardAmount(),
+                    task.deadline(), task.deliveryDeadline(), task.rewardType(),
+                    task.rewardDescription(), task.rewardAmount(),
                     task.completionStandard(), task.requiresProof(), task.status(), task.createdAt(), task.updatedAt(),
                     item.requesterReputation(), item.providerReputation());
         }

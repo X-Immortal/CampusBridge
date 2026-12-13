@@ -44,7 +44,7 @@ class TaskDiscoveryControllerTest {
         tasks = mock(TaskDiscoveryService.class);
         var task = new TaskView(1L, 10L, 2L, null, null, "Provider", null, null,
                 null, null, null, "Public campus gate", null, null, null, null, null, null, null,
-                "Internal route", TaskStatus.OPEN, null, null, null, null);
+                null, "Internal route", TaskStatus.OPEN, null, null, null, null);
         var publicItem = new TaskListItemView(task.withoutPrivateDeliveryDetails(), null, null);
         when(tasks.listTasks(any(TaskQuery.class), org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(new PagedResult<>(List.of(publicItem), 1, 20, 1L));

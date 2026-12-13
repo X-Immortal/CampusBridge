@@ -234,7 +234,7 @@ function destination(notice: Notification, reply = false): RouteLocationRaw | un
       hash: notice.type === 'CONTENT_REVIEWED' ? '' : '#post-replies'
     },
     TASK: { name: 'task-detail', params: { taskId: id } },
-    FULFILLMENT: { name: 'fulfillment-detail', params: { fulfillmentId: id } },
+    FULFILLMENT: { name: 'fulfillment-detail', params: { fulfillmentId: id }, query: { negotiation: notice.negotiationId } },
     DISPUTE: { name: 'dispute-detail', params: { disputeId: id } },
     REPORT: { name: 'report-decision', params: { reportId: id } }
   } as const

@@ -32,6 +32,6 @@ public class NotificationRow extends Notification {
                 parentId, parentContent, thumbnailId == null ? null : paths.postImage(getRelatedId(), thumbnailId),
                 canReply);
         return new NotificationView(getId(), getType(), getTitle(), getContent(), getRelatedType(), getRelatedId(),
-                getReadAt(), getCreatedAt(), actor, subjectTitle, reply, targetUnavailable);
+                getReadAt(), getCreatedAt(), actor, subjectTitle, reply, targetUnavailable, getNegotiationId());
     }
 }

@@ -32,7 +32,7 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
   const id = candidate.applicationId
   if (!id) return
   try {
-    await ElMessageBox.confirm(`选定 ${candidate.nickname || '该申请人'} 后任务立即开始，其他申请将结束。`, '确认接单者', {
+    await ElMessageBox.confirm(`选定 ${candidate.nickname || '该申请人'} 后任务立即开始，其他申请将结束。接单后双方均不能单方面解除合作。`, '确认接单者', {
       type: 'info', confirmButtonText: '选定并开始任务', cancelButtonText: '取消'
     })
   } catch {

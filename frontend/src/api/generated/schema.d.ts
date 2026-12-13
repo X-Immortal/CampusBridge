@@ -1996,7 +1996,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tasks/{taskId}/provider-withdrawal": {
+    "/tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations": {
         parameters: {
             query?: never;
             header?: never;
@@ -2005,8 +2005,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 接单者退出履约 */
-        post: operations["withdrawProvider"];
+        /** 申请延期交付或解除合作 */
+        post: operations["proposeNegotiation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations/{negotiationId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 同意、拒绝或撤回协商申请 */
+        post: operations["handleNegotiation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2667,6 +2684,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponseNegotiationView: {
+            code?: string;
+            data?: components["schemas"]["NegotiationView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponseNotificationUnreadView: {
             code?: string;
             data?: components["schemas"]["NotificationUnreadView"];
@@ -3086,6 +3110,8 @@ export interface components {
             currentFulfillmentId?: number;
             /** Format: date-time */
             deadline?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             deliveryLocation?: string;
             description?: string;
             /** Format: int64 */
@@ -3144,6 +3170,8 @@ export interface components {
             ticket?: string;
         };
         CompletionProofView: {
+            /** Format: date-time */
+            deliveryDeadline?: string;
             description?: string;
             /** Format: int64 */
             fulfillmentId?: number;
@@ -3329,6 +3357,8 @@ export interface components {
             completionStandard: string;
             /** Format: date-time */
             deadline: string;
+            /** Format: date-time */
+            deliveryDeadline: string;
             deliveryLocation?: string;
             description: string;
             location: string;
@@ -3486,6 +3516,7 @@ export interface components {
             dispute?: components["schemas"]["TaskDisputeView"];
             fulfillment?: components["schemas"]["TaskFulfillmentView"];
             history?: components["schemas"]["FulfillmentHistoryView"][];
+            negotiations?: components["schemas"]["NegotiationView"][];
             /** @description 按本次履约参与关系和状态展示 */
             routeHint?: string | null;
             submissions?: components["schemas"]["CompletionSubmissionView"][];
@@ -3496,16 +3527,18 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             /** @enum {string} */
-            eventType: "DIRECT_ACCEPTED" | "APPLICATION_ACCEPTED" | "PROOF_SUBMITTED" | "COMPLETION_REJECTED" | "COMPLETION_CONFIRMED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "PROVIDER_WITHDRAWN" | "DISPUTE_OPENED" | "DISPUTE_EVIDENCE_ADDED" | "DISPUTE_RESOLVED";
+            eventType: "DIRECT_ACCEPTED" | "APPLICATION_ACCEPTED" | "PROOF_SUBMITTED" | "COMPLETION_REJECTED" | "COMPLETION_CONFIRMED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "PROVIDER_WITHDRAWN" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DISPUTE_OPENED" | "DISPUTE_EVIDENCE_ADDED" | "DISPUTE_RESOLVED";
             /**
              * @description 首次接单时为空
              * @enum {string}
              */
-            fromStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
+            fromStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
             /** Format: int64 */
             fulfillmentId?: number;
             /** Format: int64 */
             id?: number;
+            /** Format: int64 */
+            negotiationId?: number;
             note?: string | null;
             /** Format: int64 */
             operatorId?: number;
@@ -3513,11 +3546,13 @@ export interface components {
              * @description 单次履约状态
              * @enum {string}
              */
-            toStatus: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
+            toStatus: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
         };
         FulfillmentView: {
             /** Format: date-time */
             acceptedAt?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             /** Format: int64 */
             id?: number;
             /** Format: int64 */
@@ -3526,7 +3561,12 @@ export interface components {
              * @description 单次履约状态
              * @enum {string}
              */
-            status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
+            status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
+        };
+        HandleNegotiationRequest: {
+            /** @enum {string} */
+            action: "ACCEPT" | "REJECT" | "WITHDRAW";
+            rejectionReason?: string;
         };
         HomePostView: {
             /** Format: int64 */
@@ -3557,6 +3597,8 @@ export interface components {
             category?: "ERRAND" | "AGENCY" | "TUTORING";
             /** Format: date-time */
             deadline?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             deliveryLocation?: string;
             description?: string;
             /** Format: int64 */
@@ -3693,6 +3735,32 @@ export interface components {
             application?: components["schemas"]["TaskApplicationView"];
             task?: components["schemas"]["AppliedTaskView"];
         };
+        NegotiationView: {
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** @enum {string} */
+            expiryReason?: "TIMEOUT" | "SUBMITTED" | "DISPUTED" | "CANCELLED";
+            /** Format: date-time */
+            handledAt?: string;
+            /** Format: int64 */
+            handlerId?: number;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            initiatorId?: number;
+            /** @enum {string} */
+            kind?: "EXTEND" | "RELEASE";
+            /** Format: date-time */
+            originalDeadline?: string;
+            /** Format: date-time */
+            proposedDeadline?: string;
+            reason?: string;
+            rejectionReason?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "EXPIRED";
+        };
         NotificationActor: {
             avatarUrl?: string;
             canFollow?: boolean;
@@ -3732,6 +3800,8 @@ export interface components {
             createdAt?: string;
             /** Format: int64 */
             id?: number;
+            /** Format: int64 */
+            negotiationId?: number;
             /** Format: date-time */
             readAt?: string | null;
             /** Format: int64 */
@@ -3746,7 +3816,7 @@ export interface components {
              * @description 站内通知的业务类型
              * @enum {string}
              */
-            type?: "ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME";
+            type?: "ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DELIVERY_REMINDER" | "DELIVERY_OVERDUE" | "DELIVERY_CANCELLATION_REMINDER" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME";
         };
         /** @description 发起履约争议的原因 */
         OpenDisputeRequest: {
@@ -4111,6 +4181,13 @@ export interface components {
             viewerLiked?: boolean;
             viewerMarked?: boolean;
         };
+        ProposeNegotiationRequest: {
+            /** @enum {string} */
+            kind: "EXTEND" | "RELEASE";
+            /** Format: date-time */
+            proposedDeadline?: string;
+            reason: string;
+        };
         PublicReputation: {
             /**
              * @description 由信用分确定的信用档位
@@ -4152,7 +4229,11 @@ export interface components {
              */
             category?: "ERRAND" | "AGENCY" | "TUTORING";
             /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
             deadline?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             /** Format: int64 */
             id?: number;
             location?: string;
@@ -4328,7 +4409,7 @@ export interface components {
              * @description 履约争议裁决结果
              * @enum {string}
              */
-            ruling: "FAVOR_PROVIDER" | "PROVIDER_BREACH" | "REQUESTER_BREACH_SETTLED" | "REQUESTER_BREACH_REFUNDED";
+            ruling: "FAVOR_PROVIDER" | "PROVIDER_BREACH" | "REQUESTER_BREACH_SETTLED" | "REQUESTER_BREACH_REFUNDED" | "NO_FAULT_RELEASE";
         };
         ResponseMeta: {
             requestId?: string;
@@ -4409,6 +4490,8 @@ export interface components {
             completionStandard?: string;
             /** Format: date-time */
             deadline?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             deliveryLocation?: string;
             description?: string;
             location?: string;
@@ -4501,7 +4584,7 @@ export interface components {
              * @description 履约争议裁决结果
              * @enum {string}
              */
-            ruling?: "FAVOR_PROVIDER" | "PROVIDER_BREACH" | "REQUESTER_BREACH_SETTLED" | "REQUESTER_BREACH_REFUNDED";
+            ruling?: "FAVOR_PROVIDER" | "PROVIDER_BREACH" | "REQUESTER_BREACH_SETTLED" | "REQUESTER_BREACH_REFUNDED" | "NO_FAULT_RELEASE";
             rulingNote?: string;
             /** @enum {string} */
             status?: "OPEN" | "RESOLVED";
@@ -4520,6 +4603,8 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             deadline?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             deliveryLocation?: string;
             description?: string;
             /** Format: int64 */
@@ -4558,6 +4643,8 @@ export interface components {
             completedAt?: string;
             /** Format: date-time */
             confirmationTimeoutRemindedAt?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             /** Format: int64 */
             id?: number;
             /** Format: int64 */
@@ -4570,7 +4657,7 @@ export interface components {
              * @description 单次履约状态
              * @enum {string}
              */
-            status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
+            status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
             /** Format: date-time */
             submittedAt?: string;
             /** Format: int64 */
@@ -4599,13 +4686,15 @@ export interface components {
             currentFulfillmentId?: number;
             /** Format: date-time */
             deadline?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             deliveryLocation?: string;
             description?: string;
             /**
              * @description 仅本人发布列表返回的当前履约状态
              * @enum {string}
              */
-            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
+            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
             /** Format: int64 */
             id?: number;
             location?: string;
@@ -4652,11 +4741,13 @@ export interface components {
             confirmationTimeoutRemindedAt?: string;
             /** Format: date-time */
             deadline?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             /** Format: int64 */
             disputeId?: number;
             /**
              * Format: date-time
-             * @description 选人截止时间或提醒后可自动验收的起始时间
+             * @description 选人、答复、交付或自动验收时间
              */
             dueAt?: string;
             /** Format: int64 */
@@ -4665,11 +4756,11 @@ export interface components {
              * @description 单次履约状态
              * @enum {string}
              */
-            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
+            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
             /** @enum {string} */
             myRole?: "REQUESTER" | "PROVIDER" | "APPLICANT";
             /** @enum {string} */
-            nextAction?: "SELECT_PROVIDER" | "SUBMIT" | "RESUBMIT" | "CONFIRM";
+            nextAction?: "SELECT_PROVIDER" | "SUBMIT" | "RESUBMIT" | "RESPOND" | "CONFIRM";
             /** Format: int64 */
             peerId?: number;
             peerName?: string;
@@ -4694,9 +4785,6 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        TaskReasonRequest: {
-            reason: string;
-        };
         /** @description 任务摘要及当前履约信息 */
         TaskView: {
             campus?: string;
@@ -4717,13 +4805,15 @@ export interface components {
             currentFulfillmentId?: number;
             /** Format: date-time */
             deadline?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
             deliveryLocation?: string;
             description?: string;
             /**
              * @description 仅本人发布列表返回的当前履约状态
              * @enum {string}
              */
-            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
+            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
             /** Format: int64 */
             id?: number;
             location?: string;
@@ -8052,7 +8142,7 @@ export interface operations {
             query?: {
                 unreadOnly?: boolean;
                 category?: "TASK" | "SOCIAL" | "SYSTEM";
-                types?: ("ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME")[];
+                types?: ("ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DELIVERY_REMINDER" | "DELIVERY_OVERDUE" | "DELIVERY_CANCELLATION_REMINDER" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME")[];
                 keyword?: string;
                 /** @description 页码，从 1 开始 */
                 page?: number;
@@ -10475,18 +10565,19 @@ export interface operations {
             };
         };
     };
-    withdrawProvider: {
+    proposeNegotiation: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 taskId: number;
+                fulfillmentId: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TaskReasonRequest"];
+                "application/json": components["schemas"]["ProposeNegotiationRequest"];
             };
         };
         responses: {
@@ -10496,7 +10587,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseTaskView"];
+                    "application/json": components["schemas"]["ApiResponseNegotiationView"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    handleNegotiation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+                fulfillmentId: number;
+                negotiationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandleNegotiationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseNegotiationView"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -10828,7 +10956,7 @@ export interface operations {
         parameters: {
             query?: {
                 role?: "REQUESTER" | "PROVIDER";
-                status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
+                status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
                 keyword?: string;
                 sortBy?: "NEWEST" | "OLDEST";
                 /** @description 页码，从 1 开始 */

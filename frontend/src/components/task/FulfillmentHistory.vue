@@ -5,15 +5,33 @@ import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import { fulfillmentEvents, fulfillmentStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import NegotiationSummary from './NegotiationSummary.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{
   history?: Schema<'FulfillmentHistoryView'>[]
+  negotiations?: Schema<'NegotiationView'>[]
   showAuthors?: boolean
   userNames?: Record<number, string>
 }>()
 
 const route = useRoute()
+const requests = computed(() => new Map(props.negotiations?.map(item => [item.id, item])))
+function eventLabel(event: Schema<'FulfillmentHistoryView'>) {
+  const item = event.negotiationId && requests.value.get(event.negotiationId)
+  if (item) {
+    const kind = item.kind === 'EXTEND' ? '延期' : '解除合作'
+    switch (event.eventType) {
+      case 'NEGOTIATION_REQUESTED': return '申请' + kind
+      case 'NEGOTIATION_ACCEPTED': return '同意' + kind
+      case 'NEGOTIATION_REJECTED': return '拒绝' + kind
+      case 'NEGOTIATION_WITHDRAWN': return '撤回' + kind + '申请'
+      case 'NEGOTIATION_EXPIRED': return kind + '申请失效'
+    }
+  }
+  return fulfillmentEvents[event.eventType]
+}
+
 const expanded = ref(false)
 const visible = computed(() => {
   const items = props.history ?? []
@@ -43,8 +61,8 @@ function operatorLabel(userId?: number) {
         <el-timeline-item v-for="event in visible" :key="event.id" :timestamp="formatDateTime(event.createdAt)">
           <div class="history-row">
             <div class="actions">
-              <strong>{{ fulfillmentEvents[event.eventType] }}</strong>
-              <DisplayLabel v-if="event.fromStatus" :value="event.fromStatus" :labels="fulfillmentStatuses" />
+              <strong>{{ eventLabel(event) }}</strong>
+              <DisplayLabel v-if="event.fromStatus && event.fromStatus !== event.toStatus" :value="event.fromStatus" :labels="fulfillmentStatuses" />
               <span v-if="event.fromStatus && event.fromStatus !== event.toStatus" class="muted" aria-label="变更为">→</span>
               <DisplayLabel v-if="event.fromStatus !== event.toStatus" :value="event.toStatus" :labels="fulfillmentStatuses" />
               <template v-if="showAuthors && event.operatorId">
@@ -56,6 +74,8 @@ function operatorLabel(userId?: number) {
                 </router-link>
               </template>
             </div>
+            <NegotiationSummary v-if="event.negotiationId && requests.has(event.negotiationId) && event.eventType !== 'NEGOTIATION_REQUESTED'"
+              history :item="requests.get(event.negotiationId)!" />
             <p v-if="event.note" class="preserve-lines history-note">{{ event.note }}</p>
           </div>
         </el-timeline-item>

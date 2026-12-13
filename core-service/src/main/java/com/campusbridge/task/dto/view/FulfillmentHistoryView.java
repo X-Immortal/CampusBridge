@@ -12,9 +12,11 @@ public record FulfillmentHistoryView(Long id, Long fulfillmentId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) FulfillmentStatus toStatus,
         Long operatorId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) FulfillmentEventType eventType,
-        @Schema(types = {"string", "null"}, maxLength = 500) String note, LocalDateTime createdAt) {
+        @Schema(types = {"string", "null"}, maxLength = 500) String note, LocalDateTime createdAt,
+        Long negotiationId) {
     public static FulfillmentHistoryView from(FulfillmentHistory row) {
         return new FulfillmentHistoryView(row.getId(), row.getFulfillmentId(), row.getFromStatus(),
-                row.getToStatus(), row.getOperatorId(), row.getEventType(), row.getNote(), row.getCreatedAt());
+                row.getToStatus(), row.getOperatorId(), row.getEventType(), row.getNote(), row.getCreatedAt(),
+                row.getNegotiationId());
     }
 }

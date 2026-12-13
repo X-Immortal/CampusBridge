@@ -11,7 +11,7 @@ public record NotificationView(Long id, NotificationType type, String title, Str
                                RelatedType relatedType, Long relatedId,
                                @Schema(types = {"string", "null"}, format = "date-time") LocalDateTime readAt,
                                LocalDateTime createdAt, NotificationActor actor, String subjectTitle,
-                               NotificationReply reply, boolean targetUnavailable) {
+                               NotificationReply reply, boolean targetUnavailable, Long negotiationId) {
 
     public record NotificationActor(long id, String nickname, String avatarUrl, boolean following,
                                     boolean followsYou, boolean canFollow) {
@@ -24,6 +24,7 @@ public record NotificationView(Long id, NotificationType type, String title, Str
     public static NotificationView from(Notification notification) {
         return new NotificationView(notification.getId(), notification.getType(), notification.getTitle(),
                 notification.getContent(), notification.getRelatedType(), notification.getRelatedId(),
-                notification.getReadAt(), notification.getCreatedAt(), null, null, null, false);
+                notification.getReadAt(), notification.getCreatedAt(), null, null, null, false,
+                notification.getNegotiationId());
     }
 }

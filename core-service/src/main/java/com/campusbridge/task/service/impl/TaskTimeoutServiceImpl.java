@@ -3,15 +3,19 @@ package com.campusbridge.task.service.impl;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.payment.service.EscrowService;
-import com.campusbridge.task.enums.FulfillmentStatus;
-import com.campusbridge.task.enums.RewardType;
+import com.campusbridge.task.entity.Task;
+import com.campusbridge.task.entity.TaskFulfillment;
 import com.campusbridge.task.enums.FulfillmentEventType;
+import com.campusbridge.task.enums.FulfillmentStatus;
+import com.campusbridge.task.enums.NegotiationExpiry;
+import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskWorkflowMapper;
 import com.campusbridge.task.service.FulfillmentOutcome;
 import com.campusbridge.task.service.TaskTimeoutService;
 import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,7 +43,8 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
     }
 
     @Override
-    public int processTimeouts(LocalDateTime now) {
+    public int processTimeouts(LocalDateTime scanTime) {
+        var now = scanTime.withNano(0);
         long cursor = 0;
         int count = 0;
         List<Long> ids;
@@ -85,6 +90,9 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
             return false;
         }
         var row = workflow.current(task);
+        if (row.getStatus() == FulfillmentStatus.IN_PROGRESS) {
+            return processDelivery(task, row, now);
+        }
         if (row.getStatus() != FulfillmentStatus.PENDING_CONFIRMATION
                 || row.getSubmittedAt().plusHours(24).isAfter(now)) {
             return false;
@@ -101,6 +109,44 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
                     FulfillmentEventType.CONFIRMATION_TIMEOUT_COMPLETED, now);
         } else {
             return false;
+        }
+        return true;
+    }
+
+    private boolean processDelivery(Task task, TaskFulfillment row, LocalDateTime now) {
+        var due = row.getDeliveryDeadline();
+        var cancellation = row.cancellationAt();
+        if (!now.isBefore(cancellation)) {
+            outcome.cancelOverdue(task, row, now);
+            return true;
+        }
+        boolean expired = workflow.expireNegotiation(row, NegotiationExpiry.TIMEOUT, now);
+        if (!now.isAfter(due)) {
+            if (row.getDeliveryRemindedAt() != null || due.minusMinutes(30).isAfter(now)) {
+                return expired;
+            }
+            workflow.remindDelivery(task, row, now);
+            return true;
+        }
+        NotificationType event;
+        if (!now.isBefore(cancellation.minusHours(24))) {
+            if (row.getCancellationRemindedAt() != null) {
+                return expired;
+            }
+            row.setCancellationRemindedAt(now);
+            event = NotificationType.DELIVERY_CANCELLATION_REMINDER;
+        } else {
+            if (row.getOverdueRemindedAt() != null) {
+                return expired;
+            }
+            row.setOverdueRemindedAt(now);
+            event = NotificationType.DELIVERY_OVERDUE;
+        }
+        workflow.save(row, FulfillmentStatus.IN_PROGRESS);
+        String title = "交付已逾期，未提交将于 " + cancellation.format(DateTimeFormatter.ofPattern("MM月dd日 HH:mm"))
+                + " 自动取消";
+        for (long user : new long[]{row.getRequesterId(), row.getProviderId()}) {
+            workflow.notify(task, null, user, event, title, RelatedType.FULFILLMENT, row.getId());
         }
         return true;
     }

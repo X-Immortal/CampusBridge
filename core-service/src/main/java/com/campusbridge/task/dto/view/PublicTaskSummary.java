@@ -18,11 +18,13 @@ public record PublicTaskSummary(
         String rewardDescription,
         String campus,
         String location,
-        LocalDateTime deadline) {
+        LocalDateTime deadline,
+        LocalDateTime deliveryDeadline,
+        LocalDateTime createdAt) {
 
     public static PublicTaskSummary from(Task task) {
         return new PublicTaskSummary(task.getId(), task.getTitle(), task.getCategory(), task.getStatus(),
                 task.getRewardType(), task.getRewardAmount(), task.getRewardDescription(), task.getCampus(),
-                task.getLocation(), task.getDeadline());
+                task.getLocation(), task.getDeadline(), task.getDeliveryDeadline(), task.getCreatedAt());
     }
 }

@@ -16,6 +16,7 @@ export const disputeStatuses = {
   OPEN: '处理中', RESOLVED: '已裁决'
 } satisfies Record<NonNullable<Schema<'TaskDisputeView'>['status']>, string>
 export const disputeRulings = {
+  NO_FAULT_RELEASE: '双方无过错，解除合作',
   FAVOR_PROVIDER: '支持接单者并结算', PROVIDER_BREACH: '接单者违约并退款',
   REQUESTER_BREACH_SETTLED: '发布者违约，已履约并结算',
   REQUESTER_BREACH_REFUNDED: '发布者违约，未履约并退款'

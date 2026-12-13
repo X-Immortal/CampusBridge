@@ -19,6 +19,7 @@ public record SaveTaskDraftRequest(
         @Size(max = 120) String location,
         @Size(max = 120) String deliveryLocation,
         LocalDateTime deadline,
+        LocalDateTime deliveryDeadline,
         RewardType rewardType,
         @Schema(types = {"string", "null"}, description = "线下报酬正式提交时须填写说明，其他类型可留空")
         @Size(max = 200) String rewardDescription,

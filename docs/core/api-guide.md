@@ -61,20 +61,26 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 `GET /content` 和 `GET /tasks` 的任务关键词可匹配标题、描述、公开地点和目的地。内容流中的任务提供 `matchingMode` 和 `deliveryLocation`。私信列表仅返回已有消息的会话，发出首条消息前通过会话详情访问。
 
-`GET /users/me/tasks/overview` 按当前账号查询任务概览，使用 `page`、`size` 分页。默认 `section=PENDING` 按时限优先列出待办。`section=ACTIVE` 列出其余进行中的任务和待选申请，`section=ENDED` 列出已结束的任务，两组分别按更新时间倒序分页。`section=RECENT` 仍返回这两组的合并列表。概览包含报酬和关联的 `disputeId`。本人发布列表还提供当前履约状态和有效待选人数。选人按任务计一次，`candidateCount` 给出有效申请数。交付、重交和验收按当前履约计一次。列表的 `nextAction` 指明本人下一步，`dueAt` 仅在有明确时限时返回。选人打开 `taskId`，交付与验收打开 `fulfillmentId`。`GET /users/me/tasks/pending-count` 只返回待办件数，与待办分页的 `total` 使用相同条件。
+`GET /users/me/tasks/overview` 按当前账号查询任务概览，使用 `page`、`size` 分页。默认 `section=PENDING` 按时限优先列出待办。`section=ACTIVE` 列出其余进行中的任务和待选申请，`section=ENDED` 列出已结束的任务，两组分别按更新时间倒序分页。`section=RECENT` 仍返回这两组的合并列表。概览包含报酬和关联的 `disputeId`。本人发布列表还提供当前履约状态和有效待选人数。选人按任务计一次，`candidateCount` 给出有效申请数。交付、补交、验收和答复协商按当前履约计一次。协商待答复时优先返回 `RESPOND` 和申请失效时间，`deliveryDeadline` 同时给出当前交付期限。列表的 `nextAction` 指明本人下一步，`dueAt` 仅在有明确时限时返回。选人打开 `taskId`，交付、答复与验收打开 `fulfillmentId`。`GET /users/me/tasks/pending-count` 只返回待办件数，与待办分页的 `total` 使用相同条件。
 
 `GET /tasks` 和综合内容流 `GET /content` 的任务结果只含截止时间尚未到达的 `OPEN` 任务。使用 `GET /users/me/tasks`（支持按 `role` 筛选发布者或接单者）查看本人发布和参与的正式任务，使用 `GET /users/me/fulfillments`（支持按 `role`、履约状态 `status` 和任务标题或描述关键词 `keyword` 筛选）查看本人参与的单次履约列表，个人草稿箱独立使用 `/task-drafts`。公开主页的发单记录还包括执行中和已完成的任务。任务列表、个人任务和内容流的 `campus` 筛选值最多 50 个字符。内容流使用 `keyword`、`tag`、`itemTypes`、`sortBy`、`page` 和 `size` 查询，`followingOnly=true` 时只返回当前用户已关注作者发布的内容，未登录调用返回 401。`category`、`campus`、`rewardType` 三个任务条件设置后内容流只返回任务条目；`tag` 设置后只返回帖子条目，两类条件不能同时生效。每条 `ContentItemView` 附带作者头像 `authorAvatarUrl`、帖子配图地址 `images` 与 `imageCount`、`replyCount`、`likeCount`，以及当前请求用户的 `viewerLiked`、`viewerMarked`；帖子状态为 `PUBLISHED`，任务状态为 `OPEN`。任务条目另带任务品类 `category` 和 `deadline`，配图为空。积分账户、每日签到和积分流水分别使用 `GET /points`（含 `checkedInToday`、连续签到天数 `streakDays` 与最近七天的 `recentCheckInDates`）、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。今日尚未签到时，连续天数统计到昨天，签到后计入今天。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
 
 | 操作 | 请求与结果 |
 | --- | --- |
 | 个人草稿箱 | `GET /task-drafts`、`GET /task-drafts/{draftId}`、`POST /task-drafts`、`PUT /task-drafts/{draftId}`、`DELETE /task-drafts/{draftId}` 维护本人可空草稿；`POST /task-drafts/{draftId}/publish` 提交完整 `CreateTaskRequest`，一步校验、创建正式任务并删除草稿，返回 `TaskView` |
-| 发布正式任务 | `POST /tasks` 完整提交并返回 `TaskView`。正式任务发布后内容不可修改，需调整需求时取消原任务并重新发布新任务 |
+| 发布正式任务 | `POST /tasks` 完整提交并返回 `TaskView`。正式发布和发布草稿均须提交招募截止 `deadline` 与交付截止 `deliveryDeadline`，交付须晚于招募截止，最晚为正式发单后 30 天。正式任务发布后内容不可修改，需调整需求时取消原任务并重新发布新任务 |
 | 品类与报酬 | `ERRAND` 默认 `DIRECT_ACCEPT`，`AGENCY`、`TUTORING` 默认 `APPLICATION`；发布人可选模式。`ONLINE` 填正整数金额（单位：元，1.0 经站内积分渠道按 `1 积分 = ¥1` 结算），`OFFLINE` 填报酬说明，`FREE` 表示无偿 |
 | 文本检查与冻结 | 合规则公开，疑似违规则进入 `PENDING_REVIEW` 并生成工单。两种结果均冻结 `ONLINE` 任务的托管资金。每条 `ONLINE` 任务至多一笔托管支付单，拒审（`REJECTED` 终态）或待审撤回会退款 |
 | 确定接单人 | 直接接单调用 `POST /tasks/{id}/accept`。申请模式由申请人 `POST /tasks/{id}/applications`，发布人 `POST /tasks/{id}/applications/{applicationId}/accept` 选人。成功即创建一次履约，任务与当前履约进入 `IN_PROGRESS` |
-| 交付与验收 | 接单人 `POST /tasks/{id}/completion` 提交图文凭证。发布者调用 `/completion/confirm` 确认或 `/completion/reject` 退回。两者的 JSON 请求体均须携带查看时的 `fulfillmentId` 和 `proofId`，退回另填 `reason`。履约或凭证已变化时返回 409，重新读取详情并由发布者核对后再决定 |
-| 退出或取消 | 接单人用 `POST /tasks/{id}/provider-withdrawal` 附原因退出。超过五分钟扣 6 信用分；仍在招募期则继续招募、托管续冻，已到期则取消退款。发布人用 `POST /tasks/{id}/cancel` 取消待审或招募中任务 |
-| 任务与履约查询 | `GET /tasks/{id}` 仅返回任务本体（含发布者/当前接单者公开信息、评价画像及按权限投影的 `routeHint`）。`GET /tasks/{id}/fulfillments` 返回当前用户在该任务下有权查看的履约列表，`GET /users/me/fulfillments` 可按角色、状态和任务关键词筛选，返回每次履约的本人角色 `myRole`、对方昵称 `peerName`、最近提交时间和实际提醒时间，`GET /fulfillments/{fulfillmentId}` 按单次履约参与关系返回履约本体、基础任务摘要 `PublicTaskSummary`（含报酬方式、线上金额、报酬说明、校区与地点与截止时间，完成标准按需通过 `GET /tasks/{taskId}` 组合读取）、按履约状态控制的 `routeHint`、凭证列表 `submissions`、履约历史 `history` 及关联争议摘要 |
+| 交付与验收 | 接单人 `POST /tasks/{id}/completion` 提交图文凭证。发布者调用 `/completion/confirm` 确认或 `/completion/reject` 退回。两者的 JSON 请求体均须携带查看时的 `fulfillmentId` 和 `proofId`，退回另填 `reason`，每次履约最多退回两次。补交截止取当前有效期限和退回后 24 小时中的较晚者。履约或凭证已变化时返回 409，重新读取详情并由发布者核对后再决定 |
+| 取消招募 | 发布人用 `POST /tasks/{id}/cancel` 取消待审或招募中任务 |
+| 发起协商 | 执行中双方均可 `POST /tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations`。提交 `kind` 和原因 `reason`（去除首尾空白后 1～300 字）。延期 `EXTEND` 另填 `proposedDeadline`，晚于当前时间和本轮期限，且不超过任务 `createdAt` 加 30 天。解除 `RELEASE` 不填提议时间 |
+| 处理协商 | `POST /tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations/{negotiationId}/decision` 提交 `action`。对方可同意 `ACCEPT` 或拒绝 `REJECT`，拒绝可附 `rejectionReason`（去除首尾空白后最多 300 字）。申请人可撤回 `WITHDRAW`。过期、已处理或当前履约变更返回 409，重新加载原履约 |
+| 任务与履约查询 | `GET /tasks/{id}` 仅返回任务本体（含发布者/当前接单者公开信息、评价画像及按权限投影的 `routeHint`）。`GET /tasks/{id}/fulfillments` 返回当前用户在该任务下有权查看的履约列表，`GET /users/me/fulfillments` 可按角色、状态和任务关键词筛选，返回每次履约的本人角色 `myRole`、对方昵称 `peerName`、最近提交时间和实际提醒时间，`GET /fulfillments/{fulfillmentId}` 按单次履约参与关系返回履约本体、基础任务摘要 `PublicTaskSummary`（含报酬方式、线上金额、报酬说明、校区与地点与截止时间，完成标准按需通过 `GET /tasks/{taskId}` 组合读取）、按履约状态控制的 `routeHint`、凭证列表 `submissions`、协商记录 `negotiations`、履约历史 `history` 及关联争议摘要 |
+
+任务的 `deliveryDeadline` 为原定交付期限，履约的同名字段为本轮有效期限，凭证的同名字段记录提交时适用的期限。旧版已结束任务和历史凭证可能没有该字段。待答复协商不暂停计时，`expiresAt` 为发起后 24 小时与提议期限中的较早者。超时、提交凭证、进入争议或自动取消会使申请失效，`expiryReason` 分别为 `TIMEOUT`、`SUBMITTED`、`DISPUTED`、`CANCELLED`。协商历史和通知通过 `negotiationId` 关联同一次申请，通知的 `relatedType` 为 `FULFILLMENT`，`relatedId` 为该次履约编号。
+
+同意解除或裁决无责解除时，履约为 `WITHDRAWN`。生效时仍在招募期则任务恢复 `OPEN` 并继续冻结线上报酬，否则任务转为 `CANCELLED` 并退款。执行中逾期满 7 天仍未交付时，任务取消并退款，履约为 `TERMINATED`，履约历史记录 `DELIVERY_TIMEOUT_CANCELLED`。上述情形均不扣信用、不开放互评。
 
 工作台列表使用 `page`、`size` 分页，`keyword` 匹配标题和描述。以下三个接口的 `sortBy` 默认为 `NEWEST`，可选 `OLDEST`。时间相同时按记录编号同向排序。
 
@@ -86,7 +92,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 `GET /task-applications/mine` 返回本人申请与任务公开摘要。招募取消、超时取消或举报下架时，待处理申请转为 `CANCELLED` 并获得 `handledAt`。任务重开后，可通过原申请入口重新提交并复用申请编号。摘要包含任务当前状态。
 
-双方在执行或待确认时可调用 `POST /tasks/{taskId}/disputes` 发起争议。文字补证使用 `POST /disputes/{id}/evidence` 并填写 `note`，图片补证使用 `POST /disputes/{id}/evidence/images` 并上传 1～9 个 `files`，可附 `note`。管理员从 `GET /admin/disputes` 认领争议后读取材料，向 `POST /admin/disputes/{id}/ruling` 提交结论和说明。支持接单者或认定发布者违约且已履约时结算，并开放互评；接单者违约或发布者违约且未履约时退款并终止。争议中的履约暂停自动确认。补证记录为 `DISPUTE_EVIDENCE_ADDED`，裁决通知的 `relatedType` 为 `DISPUTE`，`relatedId` 为争议单编号。
+双方在执行或待确认时可调用 `POST /tasks/{taskId}/disputes` 发起争议。文字补证使用 `POST /disputes/{id}/evidence` 并填写 `note`，图片补证使用 `POST /disputes/{id}/evidence/images` 并上传 1～9 个 `files`，可附 `note`。管理员从 `GET /admin/disputes` 认领争议后读取材料，向 `POST /admin/disputes/{id}/ruling` 提交结论和说明。支持接单者或认定发布者违约且已履约时结算，并开放互评；接单者违约或发布者违约且未履约时退款并终止。双方无过错、无需结算且无法继续合作时可裁决 `NO_FAULT_RELEASE`。裁决结算与正常完成均返回 `COMPLETED`，违约退款返回 `TERMINATED`，具体责任查看 `ruling`。争议期间暂停自动取消与自动验收。补证记录为 `DISPUTE_EVIDENCE_ADDED`，裁决通知的 `relatedType` 为 `DISPUTE`，`relatedId` 为争议单编号。
 
 互评通过 `POST /tasks/{id}/reviews` 提交，提交 `rating`、可选 `fulfillmentId` 与 `comment`。查询任务履约评价使用 `GET /tasks/{id}/reviews`（支持可选 `fulfillmentId` 按单次履约筛选）。系统从履约关系确定被评价方，每方在同一次完成的履约上限评一次。1～2 星须填原因。公开摘要中按发布者和接单者分别统计完成次数与收到评价的好评率，4～5 星计好评，好评率取 0～1。互评通知（`REVIEW_RECEIVED`）的 `relatedType` 为 `FULFILLMENT`、`relatedId` 为对应履约编号。
 

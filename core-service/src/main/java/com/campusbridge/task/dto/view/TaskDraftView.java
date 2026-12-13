@@ -20,6 +20,7 @@ public record TaskDraftView(
         String location,
         String deliveryLocation,
         LocalDateTime deadline,
+        LocalDateTime deliveryDeadline,
         RewardType rewardType,
         String rewardDescription,
         @Schema(description = "线上支付报酬金额（元）") Integer rewardAmount,
@@ -32,7 +33,8 @@ public record TaskDraftView(
     public static TaskDraftView from(TaskDraft draft) {
         return new TaskDraftView(draft.getId(), draft.getRequesterId(), draft.getCategory(), draft.getMatchingMode(),
                 draft.getTitle(), draft.getDescription(), draft.getCampus(), draft.getLocation(),
-                draft.getDeliveryLocation(), draft.getDeadline(), draft.getRewardType(), draft.getRewardDescription(),
+                draft.getDeliveryLocation(), draft.getDeadline(), draft.getDeliveryDeadline(),
+                draft.getRewardType(), draft.getRewardDescription(),
                 draft.getRewardAmount(), draft.getCompletionStandard(), draft.getRequiresProof(), draft.getRouteHint(),
                 draft.getCreatedAt(), draft.getUpdatedAt());
     }

@@ -2999,6 +2999,15 @@ paths:
             - CONFIRMATION_TIMEOUT_COMPLETED
             - CONFIRMATION_TIMEOUT_REMINDER
             - CONTENT_REVIEWED
+            - NEGOTIATION_REQUESTED
+            - NEGOTIATION_ACCEPTED
+            - NEGOTIATION_REJECTED
+            - NEGOTIATION_WITHDRAWN
+            - NEGOTIATION_EXPIRED
+            - DELIVERY_TIMEOUT_CANCELLED
+            - DELIVERY_REMINDER
+            - DELIVERY_OVERDUE
+            - DELIVERY_CANCELLATION_REMINDER
             - DIRECT_ACCEPTED
             - DISPUTE_OPENED
             - DISPUTE_RESOLVED
@@ -5428,12 +5437,19 @@ paths:
       summary: 查询有权查看的任务履约
       tags:
       - 任务与履约
-  /tasks/{taskId}/provider-withdrawal:
+  /tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations:
     post:
-      operationId: withdrawProvider
+      operationId: proposeNegotiation
       parameters:
       - in: path
         name: taskId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: path
+        name: fulfillmentId
         required: true
         schema:
           type: integer
@@ -5443,14 +5459,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TaskReasonRequest"
+              $ref: "#/components/schemas/ProposeNegotiationRequest"
         required: true
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskView"
+                $ref: "#/components/schemas/ApiResponseNegotiationView"
           description: OK
         "401":
           content:
@@ -5460,7 +5476,56 @@ paths:
           description: 未认证或访问令牌无效
       security:
       - bearerAuth: []
-      summary: 接单者退出履约
+      summary: 申请延期交付或解除合作
+      tags:
+      - 任务与履约
+  /tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations/{negotiationId}/decision:
+    post:
+      operationId: handleNegotiation
+      parameters:
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: path
+        name: fulfillmentId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: path
+        name: negotiationId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HandleNegotiationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseNegotiationView"
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 同意、拒绝或撤回协商申请
       tags:
       - 任务与履约
   /tasks/{taskId}/reviews:
@@ -5786,10 +5851,8 @@ paths:
           - PENDING_CONFIRMATION
           - DISPUTED
           - COMPLETED
-          - DISPUTE_COMPLETED
           - WITHDRAWN
-          - TERMINATED_PROVIDER_BREACH
-          - TERMINATED_REQUESTER_BREACH
+          - TERMINATED
       - in: query
         name: keyword
         required: false
@@ -7156,6 +7219,18 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseNegotiationView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/NegotiationView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseNotificationUnreadView:
       type: object
       description: 接口成功响应
@@ -7874,6 +7949,9 @@ components:
         deadline:
           type: string
           format: date-time
+        deliveryDeadline:
+          type: string
+          format: date-time
         deliveryLocation:
           type: string
         description:
@@ -7980,6 +8058,9 @@ components:
     CompletionProofView:
       type: object
       properties:
+        deliveryDeadline:
+          type: string
+          format: date-time
         description:
           type: string
         fulfillmentId:
@@ -8333,6 +8414,9 @@ components:
         deadline:
           type: string
           format: date-time
+        deliveryDeadline:
+          type: string
+          format: date-time
         deliveryLocation:
           type: string
           maxLength: 120
@@ -8388,6 +8472,7 @@ components:
       - category
       - completionStandard
       - deadline
+      - deliveryDeadline
       - description
       - location
       - requiresProof
@@ -8718,6 +8803,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FulfillmentHistoryView"
+        negotiations:
+          type: array
+          items:
+            $ref: "#/components/schemas/NegotiationView"
         routeHint:
           type:
           - string
@@ -8746,6 +8835,12 @@ components:
           - COMPLETION_CONFIRMED
           - CONFIRMATION_TIMEOUT_COMPLETED
           - PROVIDER_WITHDRAWN
+          - NEGOTIATION_REQUESTED
+          - NEGOTIATION_ACCEPTED
+          - NEGOTIATION_REJECTED
+          - NEGOTIATION_WITHDRAWN
+          - NEGOTIATION_EXPIRED
+          - DELIVERY_TIMEOUT_CANCELLED
           - DISPUTE_OPENED
           - DISPUTE_EVIDENCE_ADDED
           - DISPUTE_RESOLVED
@@ -8757,14 +8852,15 @@ components:
           - PENDING_CONFIRMATION
           - DISPUTED
           - COMPLETED
-          - DISPUTE_COMPLETED
           - WITHDRAWN
-          - TERMINATED_PROVIDER_BREACH
-          - TERMINATED_REQUESTER_BREACH
+          - TERMINATED
         fulfillmentId:
           type: integer
           format: int64
         id:
+          type: integer
+          format: int64
+        negotiationId:
           type: integer
           format: int64
         note:
@@ -8783,10 +8879,8 @@ components:
           - PENDING_CONFIRMATION
           - DISPUTED
           - COMPLETED
-          - DISPUTE_COMPLETED
           - WITHDRAWN
-          - TERMINATED_PROVIDER_BREACH
-          - TERMINATED_REQUESTER_BREACH
+          - TERMINATED
       required:
       - eventType
       - toStatus
@@ -8794,6 +8888,9 @@ components:
       type: object
       properties:
         acceptedAt:
+          type: string
+          format: date-time
+        deliveryDeadline:
           type: string
           format: date-time
         id:
@@ -8810,10 +8907,23 @@ components:
           - PENDING_CONFIRMATION
           - DISPUTED
           - COMPLETED
-          - DISPUTE_COMPLETED
           - WITHDRAWN
-          - TERMINATED_PROVIDER_BREACH
-          - TERMINATED_REQUESTER_BREACH
+          - TERMINATED
+    HandleNegotiationRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - ACCEPT
+          - REJECT
+          - WITHDRAW
+        rejectionReason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - action
     HomePostView:
       type: object
       properties:
@@ -8868,6 +8978,9 @@ components:
           - AGENCY
           - TUTORING
         deadline:
+          type: string
+          format: date-time
+        deliveryDeadline:
           type: string
           format: date-time
         deliveryLocation:
@@ -9115,6 +9228,57 @@ components:
           $ref: "#/components/schemas/TaskApplicationView"
         task:
           $ref: "#/components/schemas/AppliedTaskView"
+    NegotiationView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        expiryReason:
+          type: string
+          enum:
+          - TIMEOUT
+          - SUBMITTED
+          - DISPUTED
+          - CANCELLED
+        handledAt:
+          type: string
+          format: date-time
+        handlerId:
+          type: integer
+          format: int64
+        id:
+          type: integer
+          format: int64
+        initiatorId:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          enum:
+          - EXTEND
+          - RELEASE
+        originalDeadline:
+          type: string
+          format: date-time
+        proposedDeadline:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        rejectionReason:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - REJECTED
+          - WITHDRAWN
+          - EXPIRED
     NotificationActor:
       type: object
       properties:
@@ -9180,6 +9344,9 @@ components:
         id:
           type: integer
           format: int64
+        negotiationId:
+          type: integer
+          format: int64
         readAt:
           type:
           - string
@@ -9222,6 +9389,15 @@ components:
           - CONFIRMATION_TIMEOUT_COMPLETED
           - CONFIRMATION_TIMEOUT_REMINDER
           - CONTENT_REVIEWED
+          - NEGOTIATION_REQUESTED
+          - NEGOTIATION_ACCEPTED
+          - NEGOTIATION_REJECTED
+          - NEGOTIATION_WITHDRAWN
+          - NEGOTIATION_EXPIRED
+          - DELIVERY_TIMEOUT_CANCELLED
+          - DELIVERY_REMINDER
+          - DELIVERY_OVERDUE
+          - DELIVERY_CANCELLATION_REMINDER
           - DIRECT_ACCEPTED
           - DISPUTE_OPENED
           - DISPUTE_RESOLVED
@@ -9855,6 +10031,24 @@ components:
           type: boolean
       required:
       - tags
+    ProposeNegotiationRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - EXTEND
+          - RELEASE
+        proposedDeadline:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - kind
+      - reason
     PublicReputation:
       type: object
       properties:
@@ -9923,7 +10117,13 @@ components:
           - ERRAND
           - AGENCY
           - TUTORING
+        createdAt:
+          type: string
+          format: date-time
         deadline:
+          type: string
+          format: date-time
+        deliveryDeadline:
           type: string
           format: date-time
         id:
@@ -10260,6 +10460,7 @@ components:
           - PROVIDER_BREACH
           - REQUESTER_BREACH_SETTLED
           - REQUESTER_BREACH_REFUNDED
+          - NO_FAULT_RELEASE
       required:
       - note
       - ruling
@@ -10401,6 +10602,9 @@ components:
           maxLength: 500
           minLength: 0
         deadline:
+          type: string
+          format: date-time
+        deliveryDeadline:
           type: string
           format: date-time
         deliveryLocation:
@@ -10586,6 +10790,7 @@ components:
           - PROVIDER_BREACH
           - REQUESTER_BREACH_SETTLED
           - REQUESTER_BREACH_REFUNDED
+          - NO_FAULT_RELEASE
         rulingNote:
           type: string
         status:
@@ -10614,6 +10819,9 @@ components:
           type: string
           format: date-time
         deadline:
+          type: string
+          format: date-time
+        deliveryDeadline:
           type: string
           format: date-time
         deliveryLocation:
@@ -10671,6 +10879,9 @@ components:
         confirmationTimeoutRemindedAt:
           type: string
           format: date-time
+        deliveryDeadline:
+          type: string
+          format: date-time
         id:
           type: integer
           format: int64
@@ -10692,10 +10903,8 @@ components:
           - PENDING_CONFIRMATION
           - DISPUTED
           - COMPLETED
-          - DISPUTE_COMPLETED
           - WITHDRAWN
-          - TERMINATED_PROVIDER_BREACH
-          - TERMINATED_REQUESTER_BREACH
+          - TERMINATED
         submittedAt:
           type: string
           format: date-time
@@ -10735,6 +10944,9 @@ components:
         deadline:
           type: string
           format: date-time
+        deliveryDeadline:
+          type: string
+          format: date-time
         deliveryLocation:
           type: string
         description:
@@ -10747,10 +10959,8 @@ components:
           - PENDING_CONFIRMATION
           - DISPUTED
           - COMPLETED
-          - DISPUTE_COMPLETED
           - WITHDRAWN
-          - TERMINATED_PROVIDER_BREACH
-          - TERMINATED_REQUESTER_BREACH
+          - TERMINATED
         id:
           type: integer
           format: int64
@@ -10822,13 +11032,16 @@ components:
         deadline:
           type: string
           format: date-time
+        deliveryDeadline:
+          type: string
+          format: date-time
         disputeId:
           type: integer
           format: int64
         dueAt:
           type: string
           format: date-time
-          description: 选人截止时间或提醒后可自动验收的起始时间
+          description: 选人、答复、交付或自动验收时间
         fulfillmentId:
           type: integer
           format: int64
@@ -10840,10 +11053,8 @@ components:
           - PENDING_CONFIRMATION
           - DISPUTED
           - COMPLETED
-          - DISPUTE_COMPLETED
           - WITHDRAWN
-          - TERMINATED_PROVIDER_BREACH
-          - TERMINATED_REQUESTER_BREACH
+          - TERMINATED
         myRole:
           type: string
           enum:
@@ -10856,6 +11067,7 @@ components:
           - SELECT_PROVIDER
           - SUBMIT
           - RESUBMIT
+          - RESPOND
           - CONFIRM
         peerId:
           type: integer
@@ -10896,15 +11108,6 @@ components:
         updatedAt:
           type: string
           format: date-time
-    TaskReasonRequest:
-      type: object
-      properties:
-        reason:
-          type: string
-          maxLength: 300
-          minLength: 0
-      required:
-      - reason
     TaskView:
       type: object
       description: 任务摘要及当前履约信息
@@ -10933,6 +11136,9 @@ components:
         deadline:
           type: string
           format: date-time
+        deliveryDeadline:
+          type: string
+          format: date-time
         deliveryLocation:
           type: string
         description:
@@ -10945,10 +11151,8 @@ components:
           - PENDING_CONFIRMATION
           - DISPUTED
           - COMPLETED
-          - DISPUTE_COMPLETED
           - WITHDRAWN
-          - TERMINATED_PROVIDER_BREACH
-          - TERMINATED_REQUESTER_BREACH
+          - TERMINATED
         id:
           type: integer
           format: int64

@@ -1,5 +1,13 @@
 package com.campusbridge.integration;
 
+import com.campusbridge.task.service.NegotiationService;
+import com.campusbridge.task.service.TaskFulfillmentReadService;
+import com.campusbridge.task.dto.request.ProposeNegotiationRequest;
+import com.campusbridge.task.dto.request.HandleNegotiationRequest;
+import com.campusbridge.task.enums.NegotiationAction;
+import com.campusbridge.task.enums.NegotiationKind;
+import com.campusbridge.task.enums.NegotiationStatus;
+import com.campusbridge.task.enums.NegotiationExpiry;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
@@ -58,6 +66,8 @@ import static org.awaitility.Awaitility.await;
 class TaskConsistencyMySqlTest implements TestCaller {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TaskService tasks;
+    @Autowired private NegotiationService negotiations;
+    @Autowired private TaskFulfillmentReadService fulfillmentReads;
     @Autowired private PersonalLedgerService ledger;
     @Autowired private TaskDraftService drafts;
     @Autowired private TaskApplicationService matching;
@@ -91,7 +101,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(drafts.list(asVerified(provider))).isEmpty();
         assertThat(drafts.get(asVerified(owner), first.id()).rewardType()).isEqualTo(RewardType.ONLINE);
         var cleared = new SaveTaskDraftRequest(null, null, "新标题", null, null, null, null, null,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null);
         assertThat(drafts.update(asVerified(owner), first.id(), cleared).rewardType()).isNull();
         assertThat(drafts.get(asVerified(owner), first.id()).title()).isEqualTo("新标题");
 
@@ -324,7 +334,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
             assertThat(item.nextAction()).isEqualTo(TaskNextAction.SUBMIT);
             assertThat(item.fulfillmentId()).isEqualTo(fid);
             assertThat(item.rewardType()).isEqualTo(RewardType.ONLINE);
-            assertThat(item.dueAt()).isNull();
+            assertThat(item.dueAt()).isNotNull().isEqualTo(item.deliveryDeadline());
         });
         assertThat(tasks.overview(owner, TaskOverviewSection.ACTIVE, page).total()).isOne();
         assertThat(tasks.overview(provider, TaskOverviewSection.ACTIVE, page).total()).isZero();
@@ -357,7 +367,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     @Test
-    void simultaneousCandidateSelectionRejectsOthersAndAllowsReapplicationAfterExit() throws Exception {
+    void simultaneousCandidateSelectionRejectsOthersAndAllowsReapplicationAfterRelease() throws Exception {
         long id = tasks.createTask(asVerified(owner), form("帮忙取书", MatchingMode.APPLICATION)).id();
         long other = user(true, false);
         var msg = new CreateTaskApplicationRequest("可以帮忙");
@@ -370,7 +380,9 @@ class TaskConsistencyMySqlTest implements TestCaller {
                 b.getId()));
         assertThat(count("SELECT COUNT(*) FROM task_applications WHERE task_id=? AND status='REJECTED'", id)).isOne();
         long winner = count("SELECT provider_id FROM task_fulfillments WHERE task_id=?", id);
-        assertThat(completion.withdrawFromTask(winner, id, "退出").routeHint()).isNull();
+        long fid = count("SELECT current_fulfillment_id FROM tasks WHERE id=?", id);
+        agreeRelease(id, fid, winner);
+        assertThat(fulfillmentReads.detail(fid, winner).routeHint()).isNull();
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE id=? AND current_fulfillment_id IS NULL", id)).isOne();
         assertThat(matching.createApplication(asVerified(provider), id, msg).getId()).isEqualTo(a.getId());
         assertThat(matching.createApplication(asVerified(other), id, msg).getId()).isEqualTo(b.getId());
@@ -381,8 +393,8 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     @ParameterizedTest
-    @CsvSource({"3,false,OPEN,FROZEN,0", "10,false,OPEN,FROZEN,-6", "10,true,CANCELLED,REFUNDED,-6"})
-    void withdrawalAppliesTimeWindowAndRefundsOnlyAfterDeadline(int minutes, boolean expired, String taskState,
+    @CsvSource({"3,false,OPEN,FROZEN,0", "10,false,OPEN,FROZEN,0", "10,true,CANCELLED,REFUNDED,0"})
+    void agreedReleaseRefundsOnlyAfterRecruitmentDeadline(int minutes, boolean expired, String taskState,
                                                                String paymentState, int delta) {
         long id = tasks.createTask(asVerified(owner), form()).id();
         var row = matching.acceptDirect(asVerified(provider), id);
@@ -391,7 +403,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
         if (expired) {
             expire(id);
         }
-        completion.withdrawFromTask(provider, id, "无法继续");
+        agreeRelease(id, row.getId(), provider);
         assertThat(state(id)).isEqualTo(taskState);
         assertThat(order(id)).isEqualTo(paymentState);
         assertThat(text("SELECT status FROM task_fulfillments WHERE id=?", row.getId())).isEqualTo("WITHDRAWN");
@@ -399,10 +411,11 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     @ParameterizedTest
-    @CsvSource({"FAVOR_PROVIDER,DISPUTE_COMPLETED,COMPLETED,SETTLED,2,4",
-            "PROVIDER_BREACH,TERMINATED_PROVIDER_BREACH,TERMINATED,REFUNDED,0,-15",
-            "REQUESTER_BREACH_SETTLED,DISPUTE_COMPLETED,COMPLETED,SETTLED,-15,4",
-            "REQUESTER_BREACH_REFUNDED,TERMINATED_REQUESTER_BREACH,TERMINATED,REFUNDED,-15,0"})
+    @CsvSource({"NO_FAULT_RELEASE,WITHDRAWN,OPEN,FROZEN,0,0",
+            "FAVOR_PROVIDER,COMPLETED,COMPLETED,SETTLED,2,4",
+            "PROVIDER_BREACH,TERMINATED,TERMINATED,REFUNDED,0,-15",
+            "REQUESTER_BREACH_SETTLED,COMPLETED,COMPLETED,SETTLED,-15,4",
+            "REQUESTER_BREACH_REFUNDED,TERMINATED,TERMINATED,REFUNDED,-15,0"})
     void disputeSuspendsClockAndResolvesOnlyOnce(DisputeRuling ruling, String end, String taskState,
                                                  String paymentState, int requesterCredit, int providerCredit)
             throws Exception {
@@ -503,6 +516,217 @@ class TaskConsistencyMySqlTest implements TestCaller {
                         FulfillmentStatus.COMPLETED);
     }
 
+    private void agreeRelease(long id, long fid, long partner) {
+        var request = negotiations.propose(partner, id, fid,
+                new ProposeNegotiationRequest(NegotiationKind.RELEASE, "无法继续", null));
+        assertThat(state(id)).isEqualTo("IN_PROGRESS");
+        var accept = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
+        assertThatThrownBy(() -> negotiations.handle(partner, id, fid, request.id(), accept))
+                .isInstanceOf(BusinessException.class);
+        negotiations.handle(owner, id, fid, request.id(), accept);
+        assertThatThrownBy(() -> negotiations.handle(owner, id, fid, request.id(), accept))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void extensionKeepsTheOriginalLimitAndDoesNotLeakToTheNextProvider() {
+        var task = tasks.createTask(asVerified(owner), form());
+        long id = task.id();
+        var first = matching.acceptDirect(asVerified(provider), id);
+        long fid = first.getId();
+        var limit = task.createdAt().plusDays(30);
+        var form = new ProposeNegotiationRequest(NegotiationKind.EXTEND, "  需要改期 ", limit);
+        var request = negotiations.propose(owner, id, fid, form);
+        assertThat(request.reason()).isEqualTo("需要改期");
+        assertThat(tasks.pendingCount(provider)).isOne();
+        assertThat(tasks.overview(provider, TaskOverviewSection.PENDING, new PageQuery()).items())
+                .singleElement().satisfies(item -> {
+                    assertThat(item.nextAction()).isEqualTo(TaskNextAction.RESPOND);
+                    assertThat(item.deliveryDeadline()).isEqualTo(task.deliveryDeadline());
+                    assertThat(item.dueAt()).isEqualTo(request.expiresAt());
+                });
+        var accept = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
+        negotiations.handle(provider, id, fid, request.id(), accept);
+        assertThat(fulfillmentReads.detail(fid, provider).fulfillment().deliveryDeadline()).isEqualTo(limit);
+        assertThatThrownBy(() -> negotiations.propose(provider, id, fid,
+                new ProposeNegotiationRequest(NegotiationKind.EXTEND, "再延一天", limit.plusSeconds(1))))
+                .isInstanceOf(BusinessException.class);
+        agreeRelease(id, fid, provider);
+        long next = user(true, false);
+        var second = matching.acceptDirect(asVerified(next), id);
+        assertThat(second.getDeliveryDeadline()).isEqualTo(task.deliveryDeadline());
+        assertThat(fulfillmentReads.detail(second.getId(), next).negotiations()).isEmpty();
+        assertThatThrownBy(() -> fulfillmentReads.detail(fid, next)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> negotiations.handle(next, id, fid, request.id(), accept))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void expiredRequestsLeaveTheOverviewImmediatelyAndCannotBlockNewRequests() {
+        var task = tasks.createTask(asVerified(owner), form());
+        long id = task.id();
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
+        var release = new ProposeNegotiationRequest(NegotiationKind.RELEASE, "没有时间", null);
+        var first = negotiations.propose(provider, id, fid, release);
+        assertThat(tasks.pendingCount(owner)).isOne();
+        jdbc.update("UPDATE fulfillment_negotiations SET expires_at=NOW() WHERE id=?", first.id());
+        assertThat(tasks.pendingCount(owner)).isZero();
+        var accept = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
+        assertThatThrownBy(() -> negotiations.handle(owner, id, fid, first.id(), accept))
+                .isInstanceOf(BusinessException.class);
+        assertThat(fulfillmentReads.detail(fid, owner).negotiations().get(0).status())
+                .isEqualTo(NegotiationStatus.EXPIRED);
+        var second = negotiations.propose(provider, id, fid, release);
+        var reject = new HandleNegotiationRequest(NegotiationAction.REJECT, " 已交接 ");
+        assertThat(negotiations.handle(owner, id, fid, second.id(), reject).rejectionReason()).isEqualTo("已交接");
+        var third = negotiations.propose(owner, id, fid, release);
+        negotiations.handle(owner, id, fid, third.id(), new HandleNegotiationRequest(NegotiationAction.WITHDRAW, null));
+        assertThat(eventCount(fid, "NEGOTIATION_EXPIRED")).isOne();
+        assertThat(state(id)).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    void submissionInvalidatesNegotiationAndOnlyTwoReturnsAreAllowed() {
+        var task = tasks.createTask(asVerified(owner), form());
+        long id = task.id();
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
+        var release = new ProposeNegotiationRequest(NegotiationKind.RELEASE, "临时有事", null);
+        negotiations.propose(provider, id, fid, release);
+        jdbc.update("UPDATE task_fulfillments SET delivery_deadline=NOW()-INTERVAL 1 HOUR WHERE id=?", fid);
+        var proof = new SubmitCompletionRequest("已提交");
+        var first = completion.submitCompletionProof(provider, id, proof);
+        assertThat(first.getDeliveryDeadline()).isBefore(first.getSubmittedAt());
+        completion.rejectCompletion(owner, id, fid, first.getId(), "请补图");
+        var detail = fulfillmentReads.detail(fid, provider);
+        assertThat(detail.negotiations().get(0).expiryReason()).isEqualTo(NegotiationExpiry.SUBMITTED);
+        assertThat(detail.fulfillment().deliveryDeadline())
+                .isEqualTo(detail.submissions().get(0).proof().rejectedAt().plusHours(24));
+        long second = completion.submitCompletionProof(provider, id, proof).getId();
+        completion.rejectCompletion(owner, id, fid, second, "请补说明");
+        long third = completion.submitCompletionProof(provider, id, proof).getId();
+        assertThatThrownBy(() -> completion.rejectCompletion(owner, id, fid, third, "再补充"))
+                .isInstanceOf(BusinessException.class);
+        completion.confirmCompletion(owner, id, fid, third);
+        assertThat(order(id)).isEqualTo("SETTLED");
+    }
+
+    @Test
+    void concurrentProposalsAndReleaseVersusSubmissionHaveOnlyOneWinner() throws Exception {
+        var task = tasks.createTask(asVerified(owner), form());
+        long id = task.id();
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
+        var release = new ProposeNegotiationRequest(NegotiationKind.RELEASE, "无法交接", null);
+        race(() -> negotiations.propose(owner, id, fid, release),
+                () -> negotiations.propose(provider, id, fid, release));
+        var pending = fulfillmentReads.detail(fid, owner).negotiations().get(0);
+        long responder = pending.initiatorId() == owner ? provider : owner;
+        var agree = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
+        race(() -> negotiations.handle(responder, id, fid, pending.id(), agree),
+                () -> completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("完成")));
+        var detail = fulfillmentReads.detail(fid, provider);
+        var result = detail.negotiations().get(0).status();
+        assertThat(result).isEqualTo(detail.submissions().isEmpty()
+                ? NegotiationStatus.ACCEPTED : NegotiationStatus.EXPIRED);
+        assertThat(order(id)).isEqualTo("FROZEN");
+    }
+
+    @Test
+    void deliveryRemindersAreOncePerRoundAndTimeoutRefundsOnce() {
+        var task = tasks.createTask(asVerified(owner), form());
+        long id = task.id();
+        var now = LocalDateTime.now().withNano(0);
+        jdbc.update("UPDATE tasks SET deadline=?,delivery_deadline=? WHERE id=?",
+                now.plusMinutes(10), now.plusMinutes(20), id);
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
+        timeouts.processTimeouts(now);
+        jdbc.update("UPDATE task_fulfillments SET delivery_deadline=? WHERE id=?", now.minusSeconds(1), fid);
+        timeouts.processTimeouts(now);
+        timeouts.processTimeouts(now);
+        jdbc.update("UPDATE task_fulfillments SET delivery_deadline=? WHERE id=?", now.minusDays(6), fid);
+        timeouts.processTimeouts(now);
+        timeouts.processTimeouts(now);
+        assertThat(order(id)).isEqualTo("FROZEN");
+        negotiations.propose(owner, id, fid, new ProposeNegotiationRequest(NegotiationKind.RELEASE, "取消", null));
+        jdbc.update("UPDATE task_fulfillments SET delivery_deadline=? WHERE id=?", now.minusDays(7), fid);
+        timeouts.processTimeouts(now);
+        timeouts.processTimeouts(now);
+        assertThat(order(id)).isEqualTo("REFUNDED");
+        assertThat(state(id)).isEqualTo("CANCELLED");
+        assertThat(eventCount(fid, "DELIVERY_TIMEOUT_CANCELLED")).isOne();
+        assertThat(credit(provider)).isZero();
+        assertThat(credit(owner)).isZero();
+        var detail = fulfillmentReads.detail(fid, provider);
+        assertThat(detail.fulfillment().status()).isEqualTo(FulfillmentStatus.TERMINATED);
+        assertThat(detail.negotiations().get(0).expiryReason()).isEqualTo(NegotiationExpiry.CANCELLED);
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            String sql = "SELECT COUNT(*) FROM notifications WHERE related_type='FULFILLMENT'"
+                    + " AND related_id=? AND type=?";
+            assertThat(count(sql, fid, "DELIVERY_REMINDER")).isOne();
+            assertThat(count(sql, fid, "DELIVERY_OVERDUE")).isEqualTo(2);
+            assertThat(count(sql, fid, "DELIVERY_CANCELLATION_REMINDER")).isEqualTo(2);
+            assertThat(count(sql, fid, "DELIVERY_TIMEOUT_CANCELLED")).isEqualTo(2);
+            assertThat(count(sql + " AND negotiation_id=?", fid, "NEGOTIATION_REQUESTED",
+                    detail.negotiations().get(0).id())).isOne();
+        });
+    }
+
+    @Test
+    void delayedScanCannotAllowActionsAfterTheCancellationDeadline() {
+        var task = tasks.createTask(asVerified(owner), form());
+        long id = task.id();
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
+        var form = new ProposeNegotiationRequest(NegotiationKind.EXTEND, "改期", task.createdAt().plusDays(6));
+        var request = negotiations.propose(provider, id, fid, form);
+        jdbc.update("UPDATE task_fulfillments SET delivery_deadline=NOW()-INTERVAL 7 DAY WHERE id=?", fid);
+        assertThat(tasks.pendingCount(owner)).isZero();
+        assertThat(tasks.pendingCount(provider)).isZero();
+        var accept = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
+        assertThatThrownBy(() -> negotiations.handle(owner, id, fid, request.id(), accept))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("逾期");
+        assertThatThrownBy(() -> completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("补交")))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("逾期");
+        assertThatThrownBy(() -> disputes.open(owner, id, "超时", List.of()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("逾期");
+        timeouts.processTimeouts(LocalDateTime.now());
+        assertThat(state(id)).isEqualTo("CANCELLED");
+        assertThat(order(id)).isEqualTo("REFUNDED");
+    }
+
+    @Test
+    void disputeInvalidatesPendingApplicationAndSuspendsCancellationUntilRuling() {
+        var task = tasks.createTask(asVerified(owner), form());
+        long id = task.id();
+        long fid = matching.acceptDirect(asVerified(provider), id).getId();
+        negotiations.propose(provider, id, fid, new ProposeNegotiationRequest(NegotiationKind.RELEASE, "改期", null));
+        var dispute = disputes.open(owner, id, "无法继续", List.of());
+        expire(id);
+        jdbc.update("UPDATE task_fulfillments SET delivery_deadline=NOW()-INTERVAL 8 DAY WHERE id=?", fid);
+        timeouts.processTimeouts(LocalDateTime.now());
+        assertThat(order(id)).isEqualTo("FROZEN");
+        var detail = fulfillmentReads.detail(fid, owner);
+        assertThat(detail.negotiations().get(0).expiryReason()).isEqualTo(NegotiationExpiry.DISPUTED);
+        long admin = user(false, true);
+        disputes.claim(admin, dispute.getId());
+        disputes.resolve(admin, dispute.getId(), DisputeRuling.NO_FAULT_RELEASE, "双方均无过错");
+        assertThat(order(id)).isEqualTo("REFUNDED");
+        assertThat(state(id)).isEqualTo("CANCELLED");
+        assertThat(credit(owner)).isZero();
+        assertThat(credit(provider)).isZero();
+    }
+
+    @Test
+    void invalidDeliveryDeadlinesCannotFreezeFunds() {
+        var recruitment = LocalDateTime.now().plusDays(1);
+        for (var deadline : List.of(recruitment, recruitment.minusMinutes(1), recruitment.plusDays(30))) {
+            var request = new CreateTaskRequest(TaskCategory.ERRAND, null, "取书", "图书馆取书", "东校区", "一楼",
+                    null, recruitment, deadline, RewardType.ONLINE, null, "送到服务台", false, null, 12);
+            assertThatThrownBy(() -> tasks.createTask(asVerified(owner), request))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+        }
+        assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isZero();
+    }
+
     private void race(Runnable a, Runnable b) throws Exception {
         var pool = Executors.newFixedThreadPool(2);
         var start = new CountDownLatch(1);
@@ -570,7 +794,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     private SaveTaskDraftRequest draftForm() {
-        return new SaveTaskDraftRequest(null, null, null, null, null, null, null, null, RewardType.ONLINE,
+        return new SaveTaskDraftRequest(null, null, null, null, null, null, null, null, null, RewardType.ONLINE,
                 null, null, null, null, null);
     }
 
@@ -580,7 +804,8 @@ class TaskConsistencyMySqlTest implements TestCaller {
 
     private CreateTaskRequest form(String title, MatchingMode mode) {
         return new CreateTaskRequest(TaskCategory.ERRAND, mode, title, "从图书馆取书", "东校区", "图书馆",
-                null, LocalDateTime.now().plusDays(2), RewardType.ONLINE, null, "送到服务台", false,
+                null, LocalDateTime.now().plusDays(2), LocalDateTime.now().plusDays(3),
+                RewardType.ONLINE, null, "送到服务台", false,
                 "到门口领取", 12);
     }
 

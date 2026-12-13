@@ -23,6 +23,7 @@ public class Notification {
     private Long relatedId;
     private Long actorId;
     private Long replyId;
+    private Long negotiationId;
     private LocalDateTime readAt;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

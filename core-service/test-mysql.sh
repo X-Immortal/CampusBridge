@@ -83,7 +83,8 @@ for pass in 1 2; do
     mysql_demo < "$project_root/deploy/mysql/reseed_demo_data.sql"
     valid="$(mysql_demo --batch --skip-column-names <<'SQL'
 SELECT (SELECT COUNT(*) FROM information_schema.tables
-        WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history' AND table_type='BASE TABLE') = 34
+        WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history' AND table_type='BASE TABLE') = 35
+  AND EXISTS (SELECT 1 FROM flyway_schema_history WHERE version='3' AND success=1)
   AND EXISTS (SELECT 1 FROM flyway_schema_history WHERE version='1' AND success=1)
   AND (SELECT COUNT(*) FROM users) > 0
   AND EXISTS (SELECT 1 FROM post_tags)

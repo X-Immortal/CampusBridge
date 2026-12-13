@@ -441,7 +441,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         long otherAdmin = user("other-admin");
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id IN (?,?)", handler, otherAdmin);
         long taskId = task(owner, "disputed", "COMPLETED", 24);
-        long attempt = fulfillment(taskId, provider, "DISPUTE_COMPLETED");
+        long attempt = fulfillment(taskId, provider, "COMPLETED");
         long former = fulfillment(taskId, user("former"), "WITHDRAWN");
         jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", attempt, taskId);
         jdbc.update("INSERT INTO task_disputes(fulfillment_id,task_id,initiator_id,initiator_role,reason,"
@@ -533,7 +533,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", admin);
         for (String state : new String[]{"CANCELLED", "TERMINATED"}) {
             long id = task(owner, state, state, 24);
-            long attempt = fulfillment(id, former, "TERMINATED_PROVIDER_BREACH");
+            long attempt = fulfillment(id, former, "TERMINATED");
             jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", attempt, id);
             jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message,status)"
                     + " VALUES(?,?,'fixture','WITHDRAWN')", id, pastApplicant);

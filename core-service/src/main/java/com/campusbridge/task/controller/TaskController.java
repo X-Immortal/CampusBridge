@@ -8,7 +8,6 @@ import com.campusbridge.task.dto.request.CompletionReasonRequest;
 import com.campusbridge.task.dto.request.ConfirmCompletionRequest;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.dto.request.SubmitCompletionRequest;
-import com.campusbridge.task.dto.request.TaskReasonRequest;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.dto.view.CompletionProofView;
 import com.campusbridge.task.dto.view.TaskFulfillmentView;
@@ -77,17 +76,6 @@ public class TaskController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId) {
         taskService.cancelTask(principal.getUserId(), taskId);
-    }
-
-    @PostMapping("/tasks/{taskId}/provider-withdrawal")
-    @Operation(summary = "接单者退出履约")
-    public ApiResponse<TaskView> withdrawProvider(
-            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
-            @Valid @RequestBody TaskReasonRequest request) {
-        Long currentUserId = principal.getUserId();
-        var task = completionService.withdrawFromTask(currentUserId, taskId, request.reason());
-        return ApiResponse.success(task);
     }
 
     @PostMapping(value = "/tasks/{taskId}/completion", consumes = MediaType.APPLICATION_JSON_VALUE)

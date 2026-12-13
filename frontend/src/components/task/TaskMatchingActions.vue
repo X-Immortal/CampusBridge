@@ -138,7 +138,7 @@ watch(() => [props.task.id, session.identity?.id], () => {
         >完成校园实名后可接单</router-link>
         <el-popconfirm
           v-else-if="task.matchingMode === 'DIRECT_ACCEPT'"
-          title="接单后立即开始任务。5 分钟后退出扣 6 信用分。"
+          title="接单后立即开始任务，解除合作需双方同意。"
           :width="300"
           confirm-button-text="立即接单"
           cancel-button-text="取消"
@@ -169,7 +169,7 @@ watch(() => [props.task.id, session.identity?.id], () => {
               :disabled="busy"
             />
             <p v-if="applyError" class="apply-box__error">{{ applyError }}</p>
-            <p class="matching-prompt">被选中后立即接单，接单超过 5 分钟退出扣 6 信用分。</p>
+            <p class="matching-prompt">被选中后立即接单，解除合作需双方同意。</p>
             <div class="apply-box__actions">
               <el-button type="primary" native-type="submit" size="small" :loading="busy">提交申请</el-button>
               <el-button size="small" :disabled="busy" @click="cancelApply">取消</el-button>

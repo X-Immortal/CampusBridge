@@ -51,9 +51,9 @@ class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture 
     void listBindsTypedFiltersAndReturnsIndependentRecords() throws Exception {
         String token = token();
         var first = new NotificationView(11L, NotificationType.APPLICATION_CREATED, "申请", "正文",
-                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false);
+                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false, null);
         var second = new NotificationView(12L, NotificationType.COMPLETION_CONFIRMED, "完成", "正文",
-                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false);
+                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false, null);
         when(notifications.list(eq(1L), any(NotificationQuery.class)))
                 .thenReturn(new PagedResult<>(List.of(first, second), 1, 20, 2L));
         mvc.perform(get("/notifications").header("Authorization", token)

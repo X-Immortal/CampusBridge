@@ -2,23 +2,23 @@ package com.campusbridge.task.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.security.VerifiedAccount;
-import com.campusbridge.common.page.PagedResult;
-import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.spi.RelatedType;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.task.dto.query.MyApplicationQuery;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
-import com.campusbridge.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.task.dto.view.TaskApplicationCandidateView;
+import com.campusbridge.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.entity.TaskApplication;
 import com.campusbridge.task.entity.TaskFulfillment;
 import com.campusbridge.task.enums.ApplicationStatus;
+import com.campusbridge.task.enums.FulfillmentEventType;
 import com.campusbridge.task.enums.FulfillmentStatus;
 import com.campusbridge.task.enums.MatchingMode;
-import com.campusbridge.task.enums.FulfillmentEventType;
 import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskApplicationMapper;
 import com.campusbridge.task.mapper.TaskFulfillmentMapper;
@@ -167,7 +167,8 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         row.setTaskId(task.getId());
         row.setProviderId(provider);
         row.setRequesterId(task.getRequesterId());
-        row.setAcceptedAt(LocalDateTime.now());
+        row.setAcceptedAt(LocalDateTime.now().withNano(0));
+        row.startDeliveryRound(task.getDeliveryDeadline());
         row.setUpdatedAt(row.getAcceptedAt());
         row.setStatus(FulfillmentStatus.IN_PROGRESS);
         TaskWorkflow.require(fulfillments.insert(row) == 1);
@@ -177,6 +178,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         workflow.record(row.getId(), null, row.getStatus(), actor, event, null);
         workflow.notify(task, actor, actor == provider ? task.getRequesterId() : provider, event, "任务已确定接单者",
                 RelatedType.FULFILLMENT, row.getId());
+        workflow.remindDelivery(task, row, row.getAcceptedAt());
         return row;
     }
 }

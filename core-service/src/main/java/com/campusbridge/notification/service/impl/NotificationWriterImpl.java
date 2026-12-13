@@ -33,6 +33,7 @@ public class NotificationWriterImpl implements NotificationWriter {
         row.setRelatedId(request.relatedId());
         row.setActorId(request.actorId());
         row.setReplyId(request.replyId());
+        row.setNegotiationId(request.negotiationId());
         if (mapper.insert(row) != 1) {
             log.error("未能写入用户 {} 的 {} 通知", request.receiverId(), request.type());
             return;

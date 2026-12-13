@@ -2,15 +2,15 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
-import { fulfillmentPeer, settlementNote, deadlineInFuture, fulfillmentActions, withdrawalCostsCredit, automaticAcceptanceAt } from '@/composables/task/taskState'
-import { publishedItem, historyItem, applicationDestination, taskProgress } from '@/composables/task/taskOverview'
+import { fulfillmentPeer, settlementNote, deadlineInFuture, fulfillmentActions, deliveryTimeError, deliveryCancellation, releaseEffect, automaticAcceptanceAt } from '@/composables/task/taskState'
+import { publishedItem, historyItem, applicationDestination, taskProgress, taskTimeLimit } from '@/composables/task/taskOverview'
 import { formatDateTime } from '@/composables/presentation'
 import { applicationStatuses, fulfillmentStatuses, rewardTypes, taskCategories, taskStatuses } from '@/constants/task'
 
 const baseDraft: Schema<'SaveTaskDraftRequest'> = {
   title: ' 代取材料 ', description: ' 在服务台领取 ', campus: '仙林', location: '图书馆',
   completionStandard: '送到服务台', category: 'ERRAND', rewardType: 'ONLINE', rewardAmount: 10,
-  deadline: '2098-08-24T21:35:00'
+  deadline: '2098-08-24T21:35:00', deliveryDeadline: '2098-08-25T21:35:00'
 }
 
 describe('1.0 任务契约', () => {
@@ -24,6 +24,17 @@ describe('1.0 任务契约', () => {
     assert.ok(applicationStatuses.CANCELLED)
   })
 
+  it('答复协商仍展示交付期限，逾期满七天时不再引导接单者提交', () => {
+    const pending = taskTimeLimit({ fulfillmentStatus: 'IN_PROGRESS', nextAction: 'RESPOND',
+      dueAt: '2098-08-24T21:35:00', deliveryDeadline: '2098-08-25T21:35:00' })
+    assert.match(pending ?? '', /前答复.*前交付/)
+    const expired = historyItem({ myRole: 'PROVIDER',
+      fulfillment: { status: 'IN_PROGRESS', deliveryDeadline: '2000-01-01T12:00:00' } })
+    assert.equal(expired.nextAction, undefined)
+    assert.equal(taskProgress(expired), '正在取消')
+    assert.equal(taskTimeLimit(expired), '交付逾期已满 7 天')
+  })
+
   it('草稿允许缺项，发布请求补充默认接单方式并保留完整字段', () => {
     assert.equal(toDraftRequest({ title: ' 阶段草稿 ' }).title, '阶段草稿')
     assert.equal(toCreateTaskRequest({ title: '阶段草稿' }), undefined)
@@ -33,6 +44,8 @@ describe('1.0 任务契约', () => {
     assert.equal(publish.rewardAmount, 10)
     assert.equal(publish.matchingMode, 'DIRECT_ACCEPT')
     assert.equal(publish.deadline, '2098-08-24T21:35:00')
+    assert.equal(publish.deliveryDeadline, baseDraft.deliveryDeadline)
+    assert.equal(toCreateTaskRequest({ ...baseDraft, deliveryDeadline: undefined }), undefined)
     assert.equal(publish.completionStandard, '送到服务台')
     const offline = toCreateTaskRequest({ ...baseDraft, rewardType: 'OFFLINE', rewardDescription: '  现场报酬  ' })
     assert.equal(offline?.rewardAmount, undefined)
@@ -42,6 +55,7 @@ describe('1.0 任务契约', () => {
   it('再来一单沿用需求与报酬，重新填写招募截止时间', () => {
     const next = draftFields(baseDraft, true)
     assert.equal(next.deadline, undefined)
+    assert.equal(next.deliveryDeadline, undefined)
     assert.equal(next.title, baseDraft.title)
     assert.equal(next.rewardAmount, 10)
   })
@@ -57,12 +71,21 @@ describe('1.0 任务契约', () => {
     assert.equal(formatDateTime(deadline), formatDateTime('2098-08-24T13:35:00Z'))
   })
 
-  it('冷静期按秒计算且超过五分钟才扣分', () => {
-    const acceptedAt = '2098-08-24T21:35:00'
-    const boundary = Date.parse('2098-08-24T13:40:00Z')
-    assert.equal(withdrawalCostsCredit(acceptedAt, boundary), false)
-    assert.equal(withdrawalCostsCredit(acceptedAt, boundary + 999), false)
-    assert.equal(withdrawalCostsCredit(acceptedAt, boundary + 1000), true)
+  it('发单和延期共用三十天上限，交付到秒判定，解除以招募截止为界', context => {
+    const start = '2098-08-01T11:00:00'
+    const due = '2098-08-31T11:00:00'
+    const end = Date.parse('2098-08-31T03:00:00Z')
+    context.mock.method(Date, 'now', () => Date.parse('2098-08-01T03:00:00Z'))
+    assert.ok(deliveryTimeError(start, start))
+    assert.ok(deliveryTimeError(due, due))
+    assert.equal(deliveryTimeError(due, start), undefined)
+    assert.equal(deliveryTimeError(due, start, start), undefined)
+    assert.ok(deliveryTimeError('2098-08-31T11:00:01', start, start))
+    assert.equal(deliveryCancellation(due, end), undefined)
+    assert.equal(deliveryCancellation(due, end + 1000), '2098-09-07T03:00:00.000Z')
+    const task = { rewardType: 'ONLINE' as const, deadline: due }
+    assert.match(releaseEffect(task, end - 1), /继续冻结/)
+    assert.match(releaseEffect(task, end), /原路退回/)
   })
 
   it('自动验收以实际提醒时间计算，退回或争议不显示旧期限', () => {
@@ -74,18 +97,18 @@ describe('1.0 任务契约', () => {
     assert.equal(automaticAcceptanceAt({ ...reminded, status: 'IN_PROGRESS' }), undefined)
   })
 
-  it('验收由发布者执行，退出由接单者执行，争议状态暂停普通动作', () => {
+  it('验收由发布者执行，协商由双方发起，争议状态暂停普通动作', () => {
     const awaiting = { requesterId: 2, providerId: 3, status: 'PENDING_CONFIRMATION' } as const
     const requester = fulfillmentActions(awaiting, 2)
     const provider = fulfillmentActions(awaiting, 3)
     assert.ok(requester.confirm && requester.reject && requester.dispute)
     assert.ok(!provider.confirm && !provider.reject && provider.dispute)
     const inProgress = fulfillmentActions({ ...awaiting, status: 'IN_PROGRESS' }, 3)
-    assert.ok(inProgress.submit && inProgress.withdraw)
+    assert.ok(inProgress.submit && inProgress.negotiate)
     const disputed = fulfillmentActions({ ...awaiting, status: 'DISPUTED' }, 3)
-    assert.ok(!disputed.submit && !disputed.withdraw)
-    assert.equal(fulfillmentActions({ ...awaiting, status: 'DISPUTE_COMPLETED' }, 2).review, true)
-    assert.equal(fulfillmentActions({ ...awaiting, status: 'DISPUTE_COMPLETED' }, 4).review, false)
+    assert.ok(!disputed.submit && !disputed.negotiate)
+    assert.equal(fulfillmentActions({ ...awaiting, status: 'COMPLETED' }, 2).review, true)
+    assert.equal(fulfillmentActions({ ...awaiting, status: 'COMPLETED' }, 4).review, false)
   })
 })
 
@@ -121,8 +144,8 @@ describe('我的任务与协作详情', () => {
   it('结算说明按本次履约和支付方式展示', () => {
     const task = { rewardType: 'ONLINE' as const, rewardAmount: 12 }
     assert.equal(settlementNote(task, 'DISPUTED'), '已托管 12 积分')
-    assert.equal(settlementNote(task, 'DISPUTE_COMPLETED'), '已结算给接单者 12 积分')
-    assert.equal(settlementNote(task, 'TERMINATED_PROVIDER_BREACH'), '已退回发布者 12 积分')
+    assert.equal(settlementNote(task, 'COMPLETED'), '已结算给接单者 12 积分')
+    assert.equal(settlementNote(task, 'TERMINATED'), '已退回发布者 12 积分')
     assert.equal(settlementNote(task, 'WITHDRAWN'), undefined)
     assert.equal(settlementNote({ rewardType: 'OFFLINE' }, 'COMPLETED'), undefined)
   })

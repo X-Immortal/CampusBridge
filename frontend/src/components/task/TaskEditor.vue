@@ -3,7 +3,8 @@ import { computed, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { matchingModes, rewardTypes, taskCategories } from '@/constants/task'
-import { deadlineInFuture } from '@/composables/task/taskState'
+import { campusTimestamp } from '@/composables/presentation'
+import { deadlineInFuture, deliveryLimit, deliveryTimeError } from '@/composables/task/taskState'
 import { defaultMatchingMode, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
 
 type Draft = Schema<'SaveTaskDraftRequest'>
@@ -43,6 +44,13 @@ const rules = computed<FormRules<Draft>>(() => ({
       callback(deadlineInFuture(value) ? undefined : new Error('请选择未来的招募截止时间'))
     }
   }],
+  deliveryDeadline: [{
+    required: true,
+    validator: (_rule, value: string, callback) => {
+      const message = deliveryTimeError(value, form.value.deadline)
+      callback(message ? new Error(message) : undefined)
+    }
+  }],
   rewardType: [{ required: true, message: '请选择报酬方式' }],
   rewardAmount: form.value.rewardType === 'ONLINE'
     ? [{ required: true, type: 'integer', min: 1, max: 2_147_483_647, message: '请输入正整数金额（元）' }]
@@ -72,6 +80,11 @@ function formatBeijingLocal(date: Date) {
 function setDeadlineHours(hours: number) {
   form.value.deadline = formatBeijingLocal(new Date(Date.now() + hours * 3_600_000))
   formRef.value?.clearValidate('deadline')
+}
+
+function disableDeliveryDate(date: Date) {
+  const start = campusTimestamp(formatBeijingLocal(date).slice(0, 10) + 'T00:00:00')
+  return start > deliveryLimit() || start + 86_400_000 <= Math.max(Date.now(), campusTimestamp(form.value.deadline) || 0)
 }
 
 const preview = ref(false)
@@ -200,7 +213,17 @@ function confirmPublish() {
         </div>
       </el-form-item>
 
-      <p class="muted">招募截止后不能接单、申请或选人。完成时间请写在任务说明中。</p>
+      <el-form-item prop="deliveryDeadline" label="交付截止时间（北京时间）">
+        <el-date-picker
+          v-model="form.deliveryDeadline"
+          type="datetime"
+          format="YYYY-MM-DD HH:mm"
+          value-format="YYYY-MM-DDTHH:mm:ss"
+          :disabled-date="disableDeliveryDate"
+          placeholder="请选择交付截止时间"
+        />
+      </el-form-item>
+      <p class="muted">招募截止后不能接单、申请或选人。交付截止须晚于招募截止，最晚为发单后 30 天。</p>
     </fieldset>
 
     <fieldset class="form-group">
@@ -263,7 +286,11 @@ function confirmPublish() {
       <p>验收标准 · {{ form.completionStandard }}{{ form.requiresProof ? '（建议附图）' : '' }}</p>
       <p>{{ [form.campus, form.location, form.deliveryLocation].filter(Boolean).join(' → ') }}</p>
       <p v-if="form.routeHint" class="private-hint">私密交付提示 · {{ form.routeHint }}</p>
-      <p>{{ form.matchingMode === 'APPLICATION' ? '申请挑人' : '先到先得' }} · 招募至 {{ form.deadline?.replace('T', ' ') }}</p>
+      <p>{{ form.matchingMode === 'APPLICATION' ? '申请挑人' : '先到先得' }}</p>
+      <div class="actions">
+        <span>招募截止 {{ form.deadline?.replace('T', ' ') }}</span>
+        <span>交付截止 {{ form.deliveryDeadline?.replace('T', ' ') }}</span>
+      </div>
       <p v-if="form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }} · 发布时冻结 {{ form.rewardAmount }} 积分<span v-if="availablePoints !== undefined && form.rewardAmount">，剩余可用 {{ availablePoints - form.rewardAmount }} 积分</span></p>
       <p v-else>{{ form.rewardType === 'OFFLINE' ? '线下协商' : '无偿' }} · 不冻结积分</p>
       <p v-if="form.rewardDescription">{{ form.rewardDescription }}</p>

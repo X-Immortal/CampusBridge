@@ -1,27 +1,27 @@
 package com.campusbridge.task.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.security.CurrentCaller;
 import com.campusbridge.account.security.VerifiedAccount;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.error.FieldValidationException;
-import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.event.ContentReviewRequested;
 import com.campusbridge.common.event.ContentReviewWithdrawn;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.payment.service.EscrowService;
-import com.campusbridge.common.page.PageQuery;
-import com.campusbridge.task.dto.view.TaskOverviewItem;
-import com.campusbridge.task.enums.TaskOverviewSection;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
-import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.task.dto.view.TaskOverviewItem;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
+import com.campusbridge.task.enums.TaskOverviewSection;
 import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskApplicationMapper;
 import com.campusbridge.task.mapper.TaskMapper;
@@ -143,8 +143,14 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private TaskView submit(Task task) {
-        if (task.getDeadline() == null || !task.getDeadline().isAfter(LocalDateTime.now())) {
+        var now = LocalDateTime.now().withNano(0);
+        task.setCreatedAt(now);
+        if (task.getDeadline() == null || !task.getDeadline().isAfter(now)) {
             throw new FieldValidationException("deadline", "招募截止时间须晚于提交时间");
+        }
+        var delivery = task.getDeliveryDeadline();
+        if (delivery == null || !delivery.isAfter(task.getDeadline()) || delivery.isAfter(now.plusDays(30))) {
+            throw new FieldValidationException("deliveryDeadline", "交付截止须晚于招募截止，且在提交后 30 天内");
         }
         validateReward(task);
         Map<String, String> text = reviewText(task);
@@ -193,6 +199,10 @@ public class TaskServiceImpl implements TaskService {
         }
     }
 
+    private static LocalDateTime toSeconds(LocalDateTime time) {
+        return time == null ? null : time.withNano(0);
+    }
+
     private void apply(Task task, CreateTaskRequest form) {
         task.setCategory(form.category());
         task.setMatchingMode(form.matchingMode() != null ? form.matchingMode()
@@ -202,7 +212,8 @@ public class TaskServiceImpl implements TaskService {
         task.setCampus(form.campus());
         task.setLocation(form.location());
         task.setDeliveryLocation(form.deliveryLocation());
-        task.setDeadline(form.deadline());
+        task.setDeadline(toSeconds(form.deadline()));
+        task.setDeliveryDeadline(toSeconds(form.deliveryDeadline()));
         task.setRewardType(form.rewardType());
         task.setRewardAmount(form.rewardAmount());
         task.setRewardDescription(form.rewardDescription());

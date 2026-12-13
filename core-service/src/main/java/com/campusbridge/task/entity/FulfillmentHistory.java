@@ -28,4 +28,5 @@ public class FulfillmentHistory {
     private String note;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
+    private Long negotiationId;
 }

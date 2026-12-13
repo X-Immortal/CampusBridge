@@ -16,6 +16,7 @@ DELETE FROM moderation_decisions;
 DELETE FROM content_review_tickets;
 DELETE FROM reviews;
 DELETE FROM fulfillment_histories;
+DELETE FROM fulfillment_negotiations;
 DELETE FROM task_dispute_files;
 DELETE FROM task_disputes;
 DELETE FROM completion_proof_files;
@@ -547,14 +548,19 @@ INSERT INTO task_applications(id,task_id,applicant_id,message,status,created_at,
   (5,8,10,'下午要看交换摊，没法赶上试印了，下次海报校对再叫我。','WITHDRAWN',@seed_time - INTERVAL 9 HOUR,@seed_time - INTERVAL 5 HOUR),
   (6,13,3,'有空去电子楼，能分清常用的视频接口和两种 USB 转接头。','PENDING',@seed_time - INTERVAL 3 HOUR,NULL);
 
+UPDATE tasks SET delivery_deadline=deadline + INTERVAL 1 DAY, updated_at=updated_at;
+
 INSERT INTO task_fulfillments(id,task_id,requester_id,provider_id,status,accepted_at,submitted_at,completed_at,closed_at) VALUES
   (1,1,2,3,'COMPLETED',@seed_time - INTERVAL 151 HOUR,@seed_time - INTERVAL 149 HOUR,@seed_time - INTERVAL 148 HOUR,@seed_time - INTERVAL 148 HOUR),
   (2,2,3,4,'DISPUTED',@seed_time - INTERVAL 70 HOUR,@seed_time - INTERVAL 65 HOUR,NULL,NULL),
-  (3,4,5,6,'TERMINATED_PROVIDER_BREACH',@seed_time - INTERVAL 126 HOUR,NULL,NULL,@seed_time - INTERVAL 103 HOUR),
+  (3,4,5,6,'TERMINATED',@seed_time - INTERVAL 126 HOUR,NULL,NULL,@seed_time - INTERVAL 103 HOUR),
   (4,9,3,17,'IN_PROGRESS',@seed_time - INTERVAL 4 HOUR,NULL,NULL,NULL),
   (5,10,2,3,'PENDING_CONFIRMATION',@seed_time - INTERVAL 7 HOUR,@seed_time - INTERVAL 2 HOUR,NULL,NULL);
 UPDATE tasks t JOIN task_fulfillments f ON f.task_id=t.id SET t.current_fulfillment_id=f.id,
   t.updated_at=COALESCE(f.closed_at,f.submitted_at,f.accepted_at);
+
+UPDATE task_fulfillments f JOIN tasks t ON t.id=f.task_id
+SET f.delivery_deadline=t.delivery_deadline, f.updated_at=f.updated_at;
 
 INSERT INTO completion_proofs(id,fulfillment_id,submitter_id,description,submitted_at) VALUES
   (1,1,3,'六张展签按编号核过了，连同牛皮纸袋交给了逸夫楼连廊值班的同学。附件是当面勾好的交接清单。',@seed_time - INTERVAL 149 HOUR),
@@ -566,6 +572,9 @@ INSERT INTO task_disputes(id,fulfillment_id,task_id,initiator_id,initiator_role,
   (1,2,2,3,'REQUESTER','借用单有两间教室，回执上只有 204。想请值班员核对 206 是否录入；如果没有，我们得换一间做分组装配。','OPEN',NULL,NULL,NULL,@seed_time - INTERVAL 63 HOUR,NULL),
   (2,3,4,5,'REQUESTER','彩排结束时侧门没有收到节目单。印店确认两包已经取走，场务只能临时用手机稿报幕。','RESOLVED','PROVIDER_BREACH','核对印店取件记录与侧门交接表后，确认未在约定时间送达，两包节目单由社团次日取回。',1,@seed_time - INTERVAL 117 HOUR,@seed_time - INTERVAL 103 HOUR);
 INSERT INTO task_dispute_files(dispute_id,file_id,uploader_id,note) VALUES(1,31,3,'借用联写有 204 和 206，请与窗口回执核对。');
+UPDATE completion_proofs p JOIN task_fulfillments f ON f.id=p.fulfillment_id
+SET p.delivery_deadline=f.delivery_deadline;
+
 INSERT INTO fulfillment_histories(fulfillment_id,operator_id,event_type,from_status,to_status,created_at) VALUES
   (1,3,'DIRECT_ACCEPTED',NULL,'IN_PROGRESS',@seed_time - INTERVAL 151 HOUR),
   (1,3,'PROOF_SUBMITTED','IN_PROGRESS','PENDING_CONFIRMATION',@seed_time - INTERVAL 149 HOUR),
@@ -575,7 +584,7 @@ INSERT INTO fulfillment_histories(fulfillment_id,operator_id,event_type,from_sta
   (2,3,'DISPUTE_OPENED','PENDING_CONFIRMATION','DISPUTED',@seed_time - INTERVAL 63 HOUR),
   (3,5,'APPLICATION_ACCEPTED',NULL,'IN_PROGRESS',@seed_time - INTERVAL 126 HOUR),
   (3,5,'DISPUTE_OPENED','IN_PROGRESS','DISPUTED',@seed_time - INTERVAL 117 HOUR),
-  (3,1,'DISPUTE_RESOLVED','DISPUTED','TERMINATED_PROVIDER_BREACH',@seed_time - INTERVAL 103 HOUR),
+  (3,1,'DISPUTE_RESOLVED','DISPUTED','TERMINATED',@seed_time - INTERVAL 103 HOUR),
   (4,17,'DIRECT_ACCEPTED',NULL,'IN_PROGRESS',@seed_time - INTERVAL 4 HOUR),
   (5,3,'DIRECT_ACCEPTED',NULL,'IN_PROGRESS',@seed_time - INTERVAL 7 HOUR),
   (5,3,'PROOF_SUBMITTED','IN_PROGRESS','PENDING_CONFIRMATION',@seed_time - INTERVAL 2 HOUR);

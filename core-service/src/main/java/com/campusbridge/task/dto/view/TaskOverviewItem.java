@@ -14,7 +14,7 @@ public record TaskOverviewItem(
         Long fulfillmentId, FulfillmentStatus fulfillmentStatus, Long peerId, String peerName,
         TaskNextAction nextAction, int candidateCount, LocalDateTime deadline,
         LocalDateTime submittedAt, LocalDateTime confirmationTimeoutRemindedAt,
-        @Schema(description = "选人截止时间或提醒后可自动验收的起始时间") LocalDateTime dueAt,
+        @Schema(description = "选人、答复、交付或自动验收时间") LocalDateTime dueAt,
         LocalDateTime updatedAt, RewardType rewardType, Integer rewardAmount, String rewardDescription,
-        Long disputeId) {
+        Long disputeId, LocalDateTime deliveryDeadline) {
 }

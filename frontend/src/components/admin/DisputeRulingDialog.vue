@@ -6,10 +6,11 @@ import { ApiError } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
+import { releaseEffect } from '@/composables/task/taskState'
 import { disputeRulings } from '@/constants/governance'
 
 type Ruling = Schema<'ResolveDisputeRequest'>
-const props = defineProps<{ id: number; disabled?: boolean; rewardType?: Schema<'TaskView'>['rewardType'] }>()
+const props = defineProps<{ id: number; disabled?: boolean; task?: Schema<'PublicTaskSummary'> }>()
 const emit = defineEmits<{ decided: []; conflict: [] }>()
 const visible = ref(false)
 const form = ref<FormInstance>()
@@ -24,6 +25,7 @@ const rules: FormRules<Ruling> = {
 const { busy, run } = useAction()
 
 const outcomes = {
+  NO_FAULT_RELEASE: '双方信用不变，不开放互评。请先核实双方均无过错、无需结算且实物已妥善交接。',
   FAVOR_PROVIDER: '任务完成，双方按正常完成加分，可互评。',
   PROVIDER_BREACH: '任务终止，接单者扣 15 信用分，不开放互评。',
   REQUESTER_BREACH_SETTLED: '任务完成，发布者扣 15 信用分，接单者按正常完成加分，可互评。',
@@ -31,7 +33,8 @@ const outcomes = {
 } satisfies Record<Ruling['ruling'], string>
 const outcome = computed(() => {
   if (!model.ruling) return ''
-  const settlement = props.rewardType === 'ONLINE'
+  if (model.ruling === 'NO_FAULT_RELEASE') return (props.task ? '现在裁决将' + releaseEffect(props.task) + '。' : '') + outcomes[model.ruling]
+  const settlement = props.task?.rewardType === 'ONLINE'
     ? (['FAVOR_PROVIDER', 'REQUESTER_BREACH_SETTLED'].includes(model.ruling) ? '托管报酬结算给接单者。' : '托管报酬退回发布者。') : ''
   return settlement + outcomes[model.ruling]
 })

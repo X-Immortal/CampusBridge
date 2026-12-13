@@ -25,4 +25,5 @@ public class CompletionProof {
     private Long submitterId;
     private String description;
     private LocalDateTime submittedAt;
+    private LocalDateTime deliveryDeadline;
 }

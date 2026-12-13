@@ -194,7 +194,7 @@ class ContentPersistenceIntegrationTest {
                 """, firstDay, firstDay, lastDay, firstDay.minusDays(1));
         db.update("""
                 INSERT INTO task_fulfillments(id,task_id,requester_id,provider_id,status)
-                VALUES (30,21,1,2,'DISPUTED'), (31,22,1,2,'DISPUTE_COMPLETED')
+                VALUES (30,21,1,2,'DISPUTED'), (31,22,1,2,'COMPLETED')
                 """);
         db.update("UPDATE tasks SET current_fulfillment_id=30 WHERE id=21");
         db.update("UPDATE tasks SET current_fulfillment_id=31 WHERE id=22");

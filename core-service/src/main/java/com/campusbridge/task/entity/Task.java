@@ -44,6 +44,8 @@ public class Task {
     @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime deadline;
     @TableField(updateStrategy = FieldStrategy.NEVER)
+    private LocalDateTime deliveryDeadline;
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private RewardType rewardType;
     @TableField(updateStrategy = FieldStrategy.NEVER)
     private String rewardDescription;

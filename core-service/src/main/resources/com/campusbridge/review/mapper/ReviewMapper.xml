@@ -51,12 +51,12 @@
         ), requested AS (
             SELECT f.requester_id, COUNT(*) AS completed
               FROM task_fulfillments f JOIN selected u ON u.user_id = f.requester_id
-             WHERE f.status IN ('COMPLETED', 'DISPUTE_COMPLETED')
+             WHERE f.status = 'COMPLETED'
              GROUP BY f.requester_id
         ), provided AS (
             SELECT f.provider_id, COUNT(*) AS completed
               FROM task_fulfillments f JOIN selected u ON u.user_id = f.provider_id
-             WHERE f.status IN ('COMPLETED', 'DISPUTE_COMPLETED')
+             WHERE f.status = 'COMPLETED'
              GROUP BY f.provider_id
         )
         SELECT u.user_id, v.verified_user_id IS NOT NULL AS verified, u.level, u.score,

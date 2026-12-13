@@ -3,15 +3,17 @@ import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import type { Schema } from '@/api/types'
-import { confirmCompletion, openDispute, rejectCompletion, submitCompletion, withdrawProvider } from '@/api/task'
+import { confirmCompletion, openDispute, rejectCompletion, submitCompletion } from '@/api/task'
 import { ApiError } from '@/api/http'
 import { useAction } from '@/composables/useRequest'
-import { fulfillmentActions, withdrawalCostsCredit } from '@/composables/task/taskState'
+import { fulfillmentActions, resubmissionDeadline } from '@/composables/task/taskState'
+import { formatDateTime } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
 import TextAndImagesDialog from './TextAndImagesDialog.vue'
 
 const props = defineProps<{
   fulfillment: Schema<'TaskFulfillmentView'>
+  remainingReturns: number
   proof?: Schema<'CompletionProofView'>
   rewardType?: Schema<'TaskView'>['rewardType']
 }>()
@@ -22,7 +24,7 @@ const { busy, run } = useAction()
 const actions = computed(() => fulfillmentActions(props.fulfillment, session.identity?.id))
 const submission = ref(false)
 const dispute = ref(false)
-const reasons = { reject: '', withdraw: '' }
+let rejectReason = ''
 
 async function submit(description: string, files: File[]) {
   const taskId = props.fulfillment.taskId
@@ -44,7 +46,7 @@ async function review(request: () => Promise<void>) {
     await request()
   } catch (error) {
     if (error instanceof ApiError && error.code === 'TASK_STATE_CONFLICT') {
-      reasons.reject = ''
+      rejectReason = ''
       emit('updated')
     }
     throw error
@@ -65,41 +67,28 @@ async function confirm() {
   if (await run(() => review(() => confirmCompletion(taskId, target)), props.rewardType === 'ONLINE' ? '已验收并结算报酬' : '任务已验收完成')) emit('updated')
 }
 
-async function reasonAction(action: 'reject' | 'withdraw') {
+async function reject() {
   const taskId = props.fulfillment.taskId
-  if (!taskId) return
-  const rejecting = action === 'reject'
   const target = pendingProof.value
-  if (rejecting && !target) return
-  const costsCredit = withdrawalCostsCredit(props.fulfillment.acceptedAt)
-  let reason: string
+  if (!taskId || !target || !props.remainingReturns) return
+  const due = formatDateTime(resubmissionDeadline(props.fulfillment.deliveryDeadline))
   try {
     const result = await ElMessageBox.prompt(
-      rejecting ? '请说明需要重交的具体内容。' : (costsCredit ? '本次退出将扣除 6 信用分。请填写退出原因。' : '目前仍在接单后 5 分钟冷静期内，退出不扣信用分；超过冷静期扣 6 分。'),
-      rejecting ? '退回交付凭证' : '退出接单',
+      '还可退回 ' + props.remainingReturns + ' 次。现在退回，补交截止约为 ' + due + '。请说明需要补交的内容。',
+      '退回补交',
       {
-        type: 'warning',
-        inputType: 'textarea',
-        inputValue: reasons[action],
-        confirmButtonText: rejecting ? '退回重交' : costsCredit ? '退出并扣 6 分' : '确认退出',
-        cancelButtonText: '取消',
+        inputType: 'textarea', inputValue: rejectReason,
+        confirmButtonText: '确认退回', cancelButtonText: '取消',
         inputValidator: value => !!value?.trim() && value.trim().length <= 300 || '请输入 1～300 字原因'
       }
     )
-    reason = result.value.trim()
-    reasons[action] = reason
+    rejectReason = result.value.trim()
   } catch {
     return
   }
-  if (!rejecting && !costsCredit && withdrawalCostsCredit(props.fulfillment.acceptedAt)) {
-    const confirmed = await ElMessageBox.confirm('冷静期已结束，本次退出将扣除 6 信用分。', '退出接单', { confirmButtonText: '退出并扣 6 分', cancelButtonText: '继续任务', type: 'warning' }).then(() => true, () => false)
-    if (!confirmed) return
-  }
-  const request = rejecting
-    ? () => review(() => rejectCompletion(taskId, { ...target!, reason }))
-    : () => withdrawProvider(taskId, { reason })
-  if (await run(request, rejecting ? '已退回交付，等待接单者重交' : '已退出本次履约')) {
-    reasons[action] = ''
+  const request = () => review(() => rejectCompletion(taskId, { ...target, reason: rejectReason }))
+  if (await run(request, '已退回交付，等待接单者补交')) {
+    rejectReason = ''
     emit('updated')
   }
 }
@@ -116,7 +105,6 @@ async function startDispute(reason: string, files: File[]) {
 }
 defineExpose({
   actions, busy,
-  withdraw: () => reasonAction('withdraw'),
   openDispute: () => { dispute.value = true }
 })
 </script>
@@ -129,7 +117,8 @@ defineExpose({
     <el-alert v-if="actions.confirm && !pendingProof" type="warning" :closable="false" title="未能读取待验凭证">
       <el-button link @click="emit('updated')">重新加载</el-button>
     </el-alert>
-    <el-button v-if="actions.reject && pendingProof" :disabled="busy" @click="reasonAction('reject')">退回补交</el-button>
+    <el-button v-if="actions.reject && pendingProof && remainingReturns" :disabled="busy" @click="reject">退回补交（还可 {{ remainingReturns }} 次）</el-button>
+    <span v-if="actions.confirm && !remainingReturns" class="muted">已退回两次，可验收或发起争议。</span>
     <el-button v-if="actions.confirm && pendingProof" type="primary" :loading="busy" @click="confirm">验收通过</el-button>
   </div>
 
@@ -138,5 +127,5 @@ defineExpose({
 </template>
 
 <style scoped>
-.delivery-actions { display: flex; justify-content: flex-end; }
+.delivery-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 </style>

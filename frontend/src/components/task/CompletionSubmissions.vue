@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { formatDateTime } from '@/composables/presentation'
+import { campusTimestamp, formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
@@ -46,7 +46,9 @@ function authorLabel(userId?: number) {
             </router-link>
             <span class="muted">·</span>
           </template>
+          <span v-if="proof?.deliveryDeadline" class="muted">本轮截止 {{ formatDateTime(proof.deliveryDeadline) }}</span>
           <span class="muted">提交于 {{ formatDateTime(proof?.submittedAt) }}</span>
+          <span v-if="proof?.deliveryDeadline && campusTimestamp(proof.submittedAt) > campusTimestamp(proof.deliveryDeadline)">逾期提交</span>
         </div>
 
         <p v-if="proof?.description" class="preserve-lines submission-item__desc">{{ proof.description }}</p>

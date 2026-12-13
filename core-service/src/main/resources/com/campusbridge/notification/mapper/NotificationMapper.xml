@@ -15,7 +15,7 @@
            outgoing.follower_id IS NOT NULL AS following, incoming.follower_id IS NOT NULL AS follows_you,
            u.enabled AND outgoing.follower_id IS NULL AND b.id IS NULL AND reverse_block.id IS NULL AS can_follow,
            COALESCE(t.title,p.title) AS subject_title,
-           n.reply_id, root.id AS root_id, IF(root.id IS NULL,NULL,r.content) AS reply_content,
+           n.negotiation_id, n.reply_id, root.id AS root_id, IF(root.id IS NULL,NULL,r.content) AS reply_content,
            r.parent_reply_id AS parent_id, parent.content AS parent_content, image.file_id AS thumbnail_id,
            p.status='PUBLISHED' AND root.id IS NOT NULL AND r.author_id&lt;&gt;n.receiver_id AS can_reply,
            (n.type IN ('POST_REPLY','REPLY_PINNED') AND p.id IS NULL)

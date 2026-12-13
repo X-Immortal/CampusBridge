@@ -2,10 +2,10 @@ package com.campusbridge.task.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.security.CurrentCaller;
-import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.file.dto.view.FileView;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.task.dto.query.MyFulfillmentQuery;
@@ -17,20 +17,23 @@ import com.campusbridge.task.dto.view.FulfillmentParticipants;
 import com.campusbridge.task.dto.view.FulfillmentRecordView;
 import com.campusbridge.task.dto.view.FulfillmentView;
 import com.campusbridge.task.dto.view.MyFulfillmentView;
+import com.campusbridge.task.dto.view.NegotiationView;
 import com.campusbridge.task.dto.view.PublicTaskSummary;
 import com.campusbridge.task.dto.view.TaskDisputeView;
 import com.campusbridge.task.dto.view.TaskFulfillmentView;
 import com.campusbridge.task.entity.CompletionProof;
 import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.entity.TaskFulfillment;
-import com.campusbridge.task.mapper.CompletionProofFileMapper;
 import com.campusbridge.task.mapper.CompletionProofFileMapper.ProofFile;
+import com.campusbridge.task.mapper.CompletionProofFileMapper;
 import com.campusbridge.task.mapper.CompletionProofMapper;
 import com.campusbridge.task.mapper.FulfillmentHistoryMapper;
+import com.campusbridge.task.mapper.FulfillmentNegotiationMapper;
 import com.campusbridge.task.mapper.TaskDisputeMapper;
 import com.campusbridge.task.mapper.TaskFulfillmentMapper;
 import com.campusbridge.task.mapper.TaskMapper;
 import com.campusbridge.task.service.TaskFulfillmentReadService;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +50,7 @@ public class TaskFulfillmentReadServiceImpl implements TaskFulfillmentReadServic
     private final CompletionProofMapper proofs;
     private final CompletionProofFileMapper proofFiles;
     private final FulfillmentHistoryMapper histories;
+    private final FulfillmentNegotiationMapper negotiations;
     private final FileService files;
     private final ApiPaths apiPaths;
 
@@ -85,9 +89,11 @@ public class TaskFulfillmentReadServiceImpl implements TaskFulfillmentReadServic
                 || (dispute != null && Long.valueOf(viewer).equals(dispute.getHandlerId())
                         && CurrentCaller.isAdmin(viewer));
         var record = record(row);
+        var now = LocalDateTime.now();
         return new FulfillmentDetailView(TaskFulfillmentView.from(row), PublicTaskSummary.from(task),
                 canReadRoute ? task.getRouteHint() : null, record.submissions(), record.history(),
-                TaskDisputeView.from(dispute));
+                negotiations.listForFulfillment(fulfillmentId).stream()
+                        .map(item -> NegotiationView.from(item, now)).toList(), TaskDisputeView.from(dispute));
     }
 
     @Override

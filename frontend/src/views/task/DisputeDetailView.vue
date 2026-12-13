@@ -4,10 +4,10 @@ import { useRoute } from 'vue-router'
 import { FileText, PlusCircle } from '@lucide/vue'
 import { addEvidence, addEvidenceImages, getDispute, getFulfillmentDetail, getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
-import { formatDateTime } from '@/composables/presentation'
+import { campusTimestamp, formatDateTime } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { fulfillmentPeer, settlementNote } from '@/composables/task/taskState'
+import { fulfillmentPeer, releaseEffect, settlementNote } from '@/composables/task/taskState'
 import { disputeRulings } from '@/constants/governance'
 import { fulfillmentRoles } from '@/constants/task'
 import BackLink from '@/components/shared/BackLink.vue'
@@ -113,8 +113,9 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
           <p v-if="dispute.rulingNote" class="preserve-lines">{{ dispute.rulingNote }}</p>
           <p v-if="dispute.handledAt" class="muted">{{ formatDateTime(dispute.handledAt) }} 裁决</p>
           <p v-if="fulfillment">
+            <span v-if="fulfillment.status === 'WITHDRAWN' && taskSummary">裁决时{{ releaseEffect(taskSummary, campusTimestamp(dispute.handledAt)) }}，双方信用不变。</span>
             {{ settlementNote(taskSummary, fulfillment.status) }}
-            <router-link v-if="fulfillment.status === 'DISPUTE_COMPLETED'" class="action-link" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: fulfillment.id } }">查看协作与评价</router-link>
+            <router-link v-if="fulfillment.status === 'COMPLETED'" class="action-link" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: fulfillment.id } }">查看协作与评价</router-link>
             <span v-else>本次协作不能互评。</span>
           </p>
         </section>
@@ -148,7 +149,7 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
           </div>
           <DisputeEvidence v-if="data?.images?.length" :images="data.images" :user-names="userNames" />
         </section>
-        <FulfillmentHistory :history="data?.history" show-authors :user-names="userNames" />
+        <FulfillmentHistory :negotiations="fulfillmentData?.negotiations" :history="data?.history" show-authors :user-names="userNames" />
       </TaskFrame>
     </LoadState>
 

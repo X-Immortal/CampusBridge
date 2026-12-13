@@ -18,12 +18,13 @@ export const applicationStatuses = {
 } satisfies Record<NonNullable<Schema<'TaskApplicationView'>['status']>, string>
 export const fulfillmentStatuses = {
   IN_PROGRESS: '进行中', PENDING_CONFIRMATION: '待验收', DISPUTED: '争议中', COMPLETED: '已完成',
-  DISPUTE_COMPLETED: '裁决完成', WITHDRAWN: '接单者已退出',
-  TERMINATED_PROVIDER_BREACH: '接单者违约终止', TERMINATED_REQUESTER_BREACH: '发布者违约终止'
+  WITHDRAWN: '已解除', TERMINATED: '已终止'
 } satisfies Record<NonNullable<Schema<'FulfillmentView'>['status']>, string>
 export const fulfillmentEvents = {
   DIRECT_ACCEPTED: '直接接单', APPLICATION_ACCEPTED: '确认接单者', PROOF_SUBMITTED: '提交交付凭证',
   COMPLETION_REJECTED: '退回交付', COMPLETION_CONFIRMED: '确认交付', CONFIRMATION_TIMEOUT_COMPLETED: '超时自动确认',
+  NEGOTIATION_REQUESTED: '发起协商', NEGOTIATION_ACCEPTED: '同意协商', NEGOTIATION_REJECTED: '拒绝协商',
+  NEGOTIATION_WITHDRAWN: '撤回申请', NEGOTIATION_EXPIRED: '协商失效', DELIVERY_TIMEOUT_CANCELLED: '交付超时，任务已取消',
   PROVIDER_WITHDRAWN: '接单者退出', DISPUTE_OPENED: '发起争议',
   DISPUTE_EVIDENCE_ADDED: '补充争议证据', DISPUTE_RESOLVED: '裁决争议'
 } satisfies Record<NonNullable<Schema<'FulfillmentHistoryView'>['eventType']>, string>

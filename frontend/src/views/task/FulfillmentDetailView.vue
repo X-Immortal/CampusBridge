@@ -1,21 +1,22 @@
 <script setup lang="ts">
 import BackLink from '@/components/shared/BackLink.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { AlarmClock, FileText, Lock } from '@lucide/vue'
 import { getFulfillmentDetail, getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
-import { formatDateTime } from '@/composables/presentation'
+import { formatDateTime, campusTimestamp } from '@/composables/presentation'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
-import { fulfillmentActions, automaticAcceptanceAt, fulfillmentPeer, settlementNote } from '@/composables/task/taskState'
+import { deliveryCancellation, releaseEffect, fulfillmentActions, automaticAcceptanceAt, fulfillmentPeer, settlementNote } from '@/composables/task/taskState'
 import { disputeRulings } from '@/constants/governance'
 import { fulfillmentStatuses } from '@/constants/task'
 import ReportButton from '@/components/report/ReportButton.vue'
 import TaskFrame from '@/components/task/TaskFrame.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import CompletionSubmissions from '@/components/task/CompletionSubmissions.vue'
+import FulfillmentNegotiations from '@/components/task/FulfillmentNegotiations.vue'
 import FulfillmentActions from '@/components/task/FulfillmentActions.vue'
 import FulfillmentHistory from '@/components/task/FulfillmentHistory.vue'
 import FulfillmentReviews from '@/components/task/FulfillmentReviews.vue'
@@ -34,9 +35,19 @@ const isRequester = computed(() => !!session.identity && fulfillment.value?.requ
 const peer = computed(() => fulfillment.value && fulfillmentPeer(fulfillment.value, task.value, session.identity?.id))
 const controls = ref<InstanceType<typeof FulfillmentActions>>()
 const latest = computed(() => data.value?.submissions?.[0]?.proof)
+const remainingReturns = computed(() => Math.max(0, 2 - (data.value?.submissions?.filter(item => item.proof?.rejectedAt).length ?? 0)))
+const now = ref(Date.now())
+const timer = setInterval(() => { now.value = Date.now() }, 1000)
+onScopeDispose(() => clearInterval(timer))
+const cancellation = computed(() => deliveryCancellation(fulfillment.value?.deliveryDeadline, now.value))
+const cancelling = computed(() => fulfillment.value?.status === 'IN_PROGRESS'
+  && !!cancellation.value && campusTimestamp(cancellation.value) <= now.value)
+const timeout = computed(() => data.value?.history?.some(item => item.eventType === 'DELIVERY_TIMEOUT_CANCELLED'))
 const statusText = computed(() => {
   const status = fulfillment.value?.status
   if (status === 'IN_PROGRESS') {
+    if (cancelling.value) return '正在取消'
+    if (data.value?.negotiations?.some(item => item.status === 'PENDING' && item.initiatorId !== session.identity?.id)) return '待我答复'
     if (latest.value?.rejectedAt) return isRequester.value ? '等对方补交' : '待我补交'
     return isRequester.value ? '等对方交付' : '待我交付'
   }
@@ -63,15 +74,13 @@ const stepIndex = computed(() => {
   const status = fulfillment.value?.status
   if (status === 'IN_PROGRESS') return 1
   if (status === 'PENDING_CONFIRMATION') return 2
-  if (status === 'COMPLETED' || status === 'DISPUTE_COMPLETED') return 3
+  if (status === 'COMPLETED') return 3
   return 1
 })
 
 const isAbnormalEnd = computed(() => {
   const status = fulfillment.value?.status
-  return status === 'WITHDRAWN'
-    || status === 'TERMINATED_PROVIDER_BREACH'
-    || status === 'TERMINATED_REQUESTER_BREACH'
+  return status === 'WITHDRAWN' || status === 'TERMINATED'
 })
 
 const overview = useTaskOverviewStore()
@@ -107,6 +116,9 @@ watch(() => taskSummary.value?.id, taskId => {
       >
         <template #facts>
           <span>{{ formatDateTime(fulfillment.acceptedAt) }} 接单</span>
+          <span v-if="fulfillment.deliveryDeadline && !isAbnormalEnd && !mayReview">
+            {{ latest?.rejectedAt ? '补交' : '交付' }}截止 {{ formatDateTime(fulfillment.deliveryDeadline) }}
+          </span>
         </template>
         <template #rail>
           <section>
@@ -114,7 +126,6 @@ watch(() => taskSummary.value?.id, taskId => {
               <FileText :size="15" /> 查看原任务
             </router-link>
             <el-button v-if="controls?.actions.dispute" link type="warning" :disabled="controls.busy" @click="controls.openDispute">发起争议</el-button>
-            <el-button v-if="controls?.actions.withdraw" link type="danger" :disabled="controls.busy" @click="controls.withdraw">退出接单</el-button>
             <div class="actions">
               <ReportButton v-if="peer?.id" :fulfillment-id="id" target-type="USER" :target-id="peer.id" label="举报对方" />
               <ReportButton v-if="!isRequester && taskSummary?.id" :fulfillment-id="id" target-type="TASK" :target-id="taskSummary.id" label="举报任务" />
@@ -127,6 +138,15 @@ watch(() => taskSummary.value?.id, taskId => {
           <el-step :title="stepIndex > 1 ? '已交付' : latest?.rejectedAt ? '补交' : '执行与交付'" />
           <el-step :title="mayReview ? '已完成' : '验收与完成'" />
         </el-steps>
+        <p v-if="cancelling" class="timer">
+          <AlarmClock :size="16" /> 交付逾期已满 7 天，系统正在取消任务。
+          <el-button link type="primary" @click="afterUpdate">刷新进度</el-button>
+        </p>
+        <p v-else-if="fulfillment.status === 'IN_PROGRESS' && cancellation" class="timer">
+          <AlarmClock :size="16" /> 已过交付时间，未提交将于 {{ formatDateTime(cancellation) }} 自动取消。取消前仍可交付或协商。
+        </p>
+        <FulfillmentNegotiations v-if="taskSummary && !cancelling" :task="taskSummary" :fulfillment="fulfillment"
+          :now="now" :items="data?.negotiations" @updated="afterUpdate" />
         <section v-if="dispute?.id" class="dispute-info">
           <h2>{{ dispute.ruling ? disputeRulings[dispute.ruling] : '自动验收和结算已暂停' }}</h2>
           <p class="preserve-lines">{{ dispute.reason }}</p>
@@ -139,7 +159,11 @@ watch(() => taskSummary.value?.id, taskId => {
           <p>{{ taskSummary?.rewardType === 'ONLINE' ? '托管报酬已结算给接单者。' : '' }}双方可各评价一次。</p>
         </section>
         <section v-else-if="isAbnormalEnd">
-          <h2>{{ fulfillment.status === 'WITHDRAWN' ? '接单者已退出' : '本次协作已终止' }}</h2>
+          <h2>{{ timeout ? '交付超时，任务已取消' : fulfillment.status === 'WITHDRAWN' ? '本次协作已解除' : '本次协作已终止' }}</h2>
+          <p v-if="fulfillment.closedAt" class="muted">{{ formatDateTime(fulfillment.closedAt) }} 结束</p>
+          <p v-if="fulfillment.status === 'WITHDRAWN' && !fulfillment.withdrawReason && taskSummary">
+            解除时{{ releaseEffect(taskSummary, campusTimestamp(fulfillment.closedAt)) }}，双方信用不变。
+          </p>
           <p v-if="fulfillment.withdrawReason" class="preserve-lines">退出原因 · {{ fulfillment.withdrawReason }}</p>
           <p>{{ settlementNote(taskSummary, fulfillment.status) }} 本次协作不能互评。</p>
         </section>
@@ -165,7 +189,7 @@ watch(() => taskSummary.value?.id, taskId => {
           title="完成说明"
         />
         <FulfillmentActions
-          ref="controls" :fulfillment="fulfillment" :proof="latest"
+          v-if="!cancelling" ref="controls" :fulfillment="fulfillment" :proof="latest" :remaining-returns="remainingReturns"
           :reward-type="taskSummary?.rewardType" @updated="afterUpdate"
         />
         <div v-if="fulfillment.status === 'PENDING_CONFIRMATION'" class="timer">
@@ -179,7 +203,7 @@ watch(() => taskSummary.value?.id, taskId => {
           v-if="(data?.submissions?.length ?? 0) > 1" :submissions="data?.submissions?.slice(1)"
           show-authors :user-names="userNames" title="此前提交"
         />
-        <FulfillmentHistory class="secondary" :history="data?.history" show-authors :user-names="userNames" />
+        <FulfillmentHistory :negotiations="data?.negotiations" class="secondary" :history="data?.history" show-authors :user-names="userNames" />
       </TaskFrame>
     </LoadState>
   </section>

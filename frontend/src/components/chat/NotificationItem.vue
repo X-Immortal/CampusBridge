@@ -38,6 +38,7 @@ const activity: Partial<Record<NonNullable<Notice['type']>, string>> = {
   REVIEW_RECEIVED: '评价了这次协作'
 }
 const action = computed(() => {
+  if (props.notice.negotiationId) return props.notice.title
   if (props.notice.type === 'POST_REPLY') {
     if (!reply.value) return
     return reply.value.parentId ? '回复了你的评论' : '回复了你的帖子'
@@ -65,7 +66,7 @@ const linkLabel = computed(() => {
   switch (props.notice.relatedType) {
     case 'POST': return '查看讨论'
     case 'TASK': return '查看任务'
-    case 'FULFILLMENT': return '查看进展'
+    case 'FULFILLMENT': return props.notice.negotiationId ? '查看协商' : '查看进展'
     case 'DISPUTE': return '查看争议'
     case 'VERIFICATION': return '查看审核结果'
     case 'REPORT': return '查看处理结果'

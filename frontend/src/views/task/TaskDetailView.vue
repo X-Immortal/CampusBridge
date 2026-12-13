@@ -86,12 +86,14 @@ watch([id, () => session.identity?.id], reload, { immediate: true })
         <template #facts>
           <span v-if="task.matchingMode">{{ matchingModes[task.matchingMode] }}</span>
           <span v-if="recruiting">{{ formatDeadlineMoment(task.deadline) }} 停止招募</span>
+          <span v-if="task.deliveryDeadline">{{ formatDeadlineMoment(task.deliveryDeadline) }} 前交付</span>
         </template>
         <template #rail>
           <section>
             <dl>
               <div v-if="task.createdAt"><dt>发布时间</dt><dd>{{ formatDateTime(task.createdAt) }}</dd></div>
               <div v-if="task.deadline"><dt>招募截止</dt><dd>{{ formatDateTime(task.deadline) }}</dd></div>
+              <div v-if="task.deliveryDeadline"><dt>交付截止</dt><dd>{{ formatDateTime(task.deliveryDeadline) }}</dd></div>
               <div v-if="task.requiresProof"><dt>交付凭证</dt><dd>建议附图</dd></div>
             </dl>
             <TaskMatchingActions v-if="owner" :task="task" :recruiting="recruiting" @updated="afterUpdate" />

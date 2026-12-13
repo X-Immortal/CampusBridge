@@ -109,8 +109,16 @@ export function listTaskFulfillments(taskId: number) {
   return request<NonNullable<Schema<'ApiResponseListFulfillmentView'>['data']>>({ method: 'GET', url: `/tasks/${taskId}/fulfillments` })
 }
 
-export function withdrawProvider(taskId: number, data: Schema<'TaskReasonRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseTaskView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/provider-withdrawal`, data })
+export function proposeNegotiation(taskId: number, fulfillmentId: number, data: Schema<'ProposeNegotiationRequest'>) {
+  return request<Schema<'NegotiationView'>>({
+    method: 'POST', url: '/tasks/' + taskId + '/fulfillments/' + fulfillmentId + '/negotiations', data
+  })
+}
+
+export function handleNegotiation(taskId: number, fulfillmentId: number, id: number, data: Schema<'HandleNegotiationRequest'>) {
+  return request<Schema<'NegotiationView'>>({
+    method: 'POST', url: '/tasks/' + taskId + '/fulfillments/' + fulfillmentId + '/negotiations/' + id + '/decision', data
+  })
 }
 
 export function listReviews(taskId: number, params?: Query<'listReviews'>) {

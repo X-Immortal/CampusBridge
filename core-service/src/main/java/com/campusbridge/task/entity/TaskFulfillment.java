@@ -25,6 +25,13 @@ public class TaskFulfillment {
     private FulfillmentStatus status;
     private String withdrawReason;
     private LocalDateTime acceptedAt;
+    private LocalDateTime deliveryDeadline;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private LocalDateTime deliveryRemindedAt;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private LocalDateTime overdueRemindedAt;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private LocalDateTime cancellationRemindedAt;
     private LocalDateTime submittedAt;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private LocalDateTime confirmationTimeoutRemindedAt;
@@ -32,4 +39,15 @@ public class TaskFulfillment {
     private LocalDateTime closedAt;
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
+
+    public LocalDateTime cancellationAt() {
+        return deliveryDeadline.plusDays(7);
+    }
+
+    public void startDeliveryRound(LocalDateTime deadline) {
+        deliveryDeadline = deadline;
+        deliveryRemindedAt = null;
+        overdueRemindedAt = null;
+        cancellationRemindedAt = null;
+    }
 }

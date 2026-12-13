@@ -102,6 +102,7 @@ public class TaskDraftServiceImpl implements TaskDraftService {
         draft.setLocation(request.location());
         draft.setDeliveryLocation(request.deliveryLocation());
         draft.setDeadline(request.deadline());
+        draft.setDeliveryDeadline(request.deliveryDeadline());
         draft.setRewardType(request.rewardType());
         draft.setRewardAmount(request.rewardAmount());
         draft.setRewardDescription(request.rewardDescription());

@@ -47,7 +47,7 @@ public interface TaskMapper extends BaseMapper<Task> {
         var rows = selectPage(page, Wrappers.<Task>lambdaQuery()
                 .select(Task::getId, Task::getTitle, Task::getCategory, Task::getStatus, Task::getRewardType,
                         Task::getRewardAmount, Task::getRewardDescription, Task::getCampus, Task::getLocation,
-                        Task::getDeadline)
+                        Task::getDeadline, Task::getDeliveryDeadline, Task::getCreatedAt)
                 .eq(Task::getRequesterId, userId)
                 .in(Task::getStatus, TaskStatus.OPEN, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED)
                 .orderByDesc(Task::getCreatedAt, Task::getId));

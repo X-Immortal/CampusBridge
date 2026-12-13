@@ -73,6 +73,7 @@ watch(() => route.path, reload, { immediate: true })
         <section class="paper-surface task-subsection stack">
           <TaskReward :type="data.task.rewardType" :amount="data.task.rewardAmount" :description="data.task.rewardDescription" />
           <p>{{ [data.task.campus, data.task.location, data.task.deliveryLocation].filter(Boolean).join(' → ') }}</p>
+          <p v-if="data.task.deliveryDeadline">交付截止 {{ formatDateTime(data.task.deliveryDeadline) }}</p>
           <p v-if="data.task.matchingMode">{{ matchingModes[data.task.matchingMode] }} · 招募截止 {{ formatDateTime(data.task.deadline) }}</p>
         </section>
         <TaskFulfillmentLinks v-if="data.task.id" :task-id="data.task.id" :active-id="data.task.currentFulfillmentId" />
@@ -92,7 +93,7 @@ watch(() => route.path, reload, { immediate: true })
           <p v-if="record?.routeHint" class="preserve-lines">交付提示 · {{ record.routeHint }}</p>
         </section>
         <CompletionSubmissions :submissions="record?.submissions" show-authors :user-names="names" />
-        <FulfillmentHistory :history="record?.history" show-authors :user-names="names" />
+        <FulfillmentHistory :negotiations="record?.negotiations" :history="record?.history" show-authors :user-names="names" />
       </template>
     </LoadState>
   </article>

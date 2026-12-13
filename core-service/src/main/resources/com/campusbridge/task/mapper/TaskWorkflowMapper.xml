@@ -4,10 +4,18 @@
 
   <select id="due" resultType="long">
     SELECT t.id FROM tasks t LEFT JOIN task_fulfillments f ON f.id=t.current_fulfillment_id
+    LEFT JOIN fulfillment_negotiations n ON n.pending_fulfillment_id=f.id
     WHERE t.id&gt;#{after} AND ((t.status='OPEN' AND t.deadline&lt;=#{now}
          AND (t.open_timeout_reminded_at IS NULL OR t.open_timeout_reminded_at&lt;=#{pendingBefore})) OR
         (t.status='IN_PROGRESS' AND f.status='PENDING_CONFIRMATION' AND f.submitted_at&lt;=#{pendingBefore}
-         AND (f.confirmation_timeout_reminded_at IS NULL OR f.confirmation_timeout_reminded_at&lt;=#{pendingBefore})))
+         AND (f.confirmation_timeout_reminded_at IS NULL OR f.confirmation_timeout_reminded_at&lt;=#{pendingBefore})) OR
+        (t.status='IN_PROGRESS' AND f.status='IN_PROGRESS' AND (
+            n.expires_at &lt;= #{now} OR
+            (f.delivery_reminded_at IS NULL AND f.delivery_deadline BETWEEN #{now} AND #{now} + INTERVAL 30 MINUTE) OR
+            (f.overdue_reminded_at IS NULL AND f.delivery_deadline &lt; #{now}
+                AND f.delivery_deadline &gt; #{now} - INTERVAL 6 DAY) OR
+            (f.cancellation_reminded_at IS NULL AND f.delivery_deadline &lt;= #{now} - INTERVAL 6 DAY) OR
+            f.delivery_deadline &lt;= #{now} - INTERVAL 7 DAY)))
     ORDER BY t.id LIMIT 100
   </select>
 
