@@ -2,6 +2,8 @@ package com.campusbridge.task.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.task.dto.query.MyApplicationQuery;
 import com.campusbridge.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.task.entity.TaskApplication;
 import com.campusbridge.task.enums.ApplicationStatus;
@@ -34,6 +36,9 @@ public interface TaskApplicationMapper extends BaseMapper<TaskApplication> {
         return selectList(Wrappers.<TaskApplication>lambdaQuery().eq(TaskApplication::getTaskId, taskId)
                 .orderByDesc(TaskApplication::getCreatedAt, TaskApplication::getId));
     }
+
+    Page<TaskApplicationWithTask> selectApplicationPage(
+            Page<TaskApplicationWithTask> page, long applicantId, MyApplicationQuery query);
 
     List<TaskApplicationWithTask> selectMyApplications(@Param("applicantId") long applicantId);
 

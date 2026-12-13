@@ -108,6 +108,52 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
+    void applicationPagesFilterBeforePagingAndOnlyExposeTheApplicantsRecords() throws Exception {
+        String path = "/task-applications/mine/page";
+        long first = task(owner, "first", "OPEN", 24);
+        long second = task(owner, "second", "OPEN", 24);
+        jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES "
+                + "(?,?,'周五协助'),(?,?,'周六协助'),(?,?,'其他人协助')", first, provider, second, provider,
+                first, user("other"));
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).param("size", "1").param("page", "2").param("keyword", "协助")
+                        .param("status", "PENDING").header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].task.id").value(first))
+                .andExpect(jsonPath("$.data.items[0].task.routeHint").doesNotHaveJsonPath());
+        mvc.perform(get(path).param("sortBy", "OLDEST").param("keyword", prefix)
+                        .header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].task.id").value(first));
+        mvc.perform(get(path).param("taskId", String.valueOf(second)).header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].application.message").value("周六协助"));
+        mvc.perform(get(path).param("status", "REJECTED").header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get(path).param("status", "OPEN").header("Authorization", bearer(provider)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("taskId", "0").header("Authorization", bearer(provider)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void draftPagesSearchTitleAndDescriptionWithinTheOwnerAndSortByEditTime() throws Exception {
+        String path = "/task-drafts/page";
+        jdbc.update("INSERT INTO task_drafts(requester_id,description) VALUES (?,?),(?,?)",
+                owner, prefix, provider, prefix);
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).param("keyword", prefix).param("size", "1").param("sortBy", "OLDEST")
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].title").value(prefix + "draft"));
+        mvc.perform(get(path).param("keyword", prefix).param("size", "1").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].description").value(prefix));
+        mvc.perform(get(path).param("size", "101").header("Authorization", bearer(owner)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("sortBy", "INVALID").header("Authorization", bearer(owner)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void fulfillmentHistoryUsesTheCounterpartyOfEachRecord() throws Exception {
         jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?, '发布同学'), (?, '接单同学')",
                 owner, provider);
@@ -310,7 +356,11 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get("/users/me/fulfillments").param("keyword", prefix + "replacement")
                         .param("role", "REQUESTER").param("size", "1").header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
-                .andExpect(jsonPath("$.data.items.length()").value(1));
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].fulfillment.id").value(second));
+        mvc.perform(get("/users/me/fulfillments").param("keyword", prefix + "replacement")
+                        .param("sortBy", "OLDEST").param("size", "1").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].fulfillment.id").value(first));
         mvc.perform(get("/users/me/fulfillments").param("keyword", prefix + "active")
                         .header("Authorization", bearer(former)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));

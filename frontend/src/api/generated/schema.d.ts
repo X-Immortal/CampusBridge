@@ -1685,6 +1685,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/task-applications/mine/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询本人接单申请 */
+        get: operations["pageMyApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/task-applications/{applicationId}": {
         parameters: {
             query?: never;
@@ -1714,6 +1731,23 @@ export interface paths {
         put?: never;
         /** 保存新任务草稿 */
         post: operations["createTaskDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/task-drafts/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页查询本人任务草稿 */
+        get: operations["pageTaskDrafts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2703,6 +2737,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponsePagedResultMyTaskApplicationView: {
+            code?: string;
+            data?: components["schemas"]["PagedResultMyTaskApplicationView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponsePagedResultNotificationView: {
             code?: string;
             data?: components["schemas"]["PagedResultNotificationView"];
@@ -2769,6 +2810,13 @@ export interface components {
         ApiResponsePagedResultTaskDisputeView: {
             code?: string;
             data?: components["schemas"]["PagedResultTaskDisputeView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponsePagedResultTaskDraftView: {
+            code?: string;
+            data?: components["schemas"]["PagedResultTaskDraftView"];
             message?: string;
             meta?: components["schemas"]["ResponseMeta"];
         };
@@ -3785,6 +3833,16 @@ export interface components {
             total?: number;
         };
         /** @description 按页返回的查询结果 */
+        PagedResultMyTaskApplicationView: {
+            items?: components["schemas"]["MyTaskApplicationView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        /** @description 按页返回的查询结果 */
         PagedResultNotificationView: {
             items?: components["schemas"]["NotificationView"][];
             /** Format: int32 */
@@ -3877,6 +3935,16 @@ export interface components {
         /** @description 按页返回的查询结果 */
         PagedResultTaskDisputeView: {
             items?: components["schemas"]["TaskDisputeView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        /** @description 按页返回的查询结果 */
+        PagedResultTaskDraftView: {
+            items?: components["schemas"]["TaskDraftView"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -9286,6 +9354,53 @@ export interface operations {
             };
         };
     };
+    pageMyApplications: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
+                taskId?: number;
+                keyword?: string;
+                sortBy?: "NEWEST" | "OLDEST";
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePagedResultMyTaskApplicationView"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     withdrawApplication: {
         parameters: {
             query?: never;
@@ -9375,6 +9490,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseTaskDraftView"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 需要完成校园实名认证 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    pageTaskDrafts: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                sortBy?: "NEWEST" | "OLDEST";
+                /** @description 页码，从 1 开始 */
+                page?: number;
+                /** @description 每页条数 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePagedResultTaskDraftView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -10661,6 +10830,7 @@ export interface operations {
                 role?: "REQUESTER" | "PROVIDER";
                 status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
                 keyword?: string;
+                sortBy?: "NEWEST" | "OLDEST";
                 /** @description 页码，从 1 开始 */
                 page?: number;
                 /** @description 每页条数 */

@@ -1,5 +1,7 @@
 package com.campusbridge.task.service;
 
+import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.task.dto.query.MyApplicationQuery;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.task.dto.view.TaskApplicationCandidateView;
@@ -21,6 +23,8 @@ public interface TaskApplicationService {
             Long taskId);
 
     List<TaskApplicationWithTask> listMyApplications(Long applicantId);
+
+    PagedResult<TaskApplicationWithTask> applicationPage(long applicantId, MyApplicationQuery query);
 
     TaskApplication withdrawApplication(Long applicantId, Long applicationId);
 

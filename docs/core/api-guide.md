@@ -76,6 +76,14 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | 退出或取消 | 接单人用 `POST /tasks/{id}/provider-withdrawal` 附原因退出。超过五分钟扣 6 信用分；仍在招募期则继续招募、托管续冻，已到期则取消退款。发布人用 `POST /tasks/{id}/cancel` 取消待审或招募中任务 |
 | 任务与履约查询 | `GET /tasks/{id}` 仅返回任务本体（含发布者/当前接单者公开信息、评价画像及按权限投影的 `routeHint`）。`GET /tasks/{id}/fulfillments` 返回当前用户在该任务下有权查看的履约列表，`GET /users/me/fulfillments` 可按角色、状态和任务关键词筛选，返回每次履约的本人角色 `myRole`、对方昵称 `peerName`、最近提交时间和实际提醒时间，`GET /fulfillments/{fulfillmentId}` 按单次履约参与关系返回履约本体、基础任务摘要 `PublicTaskSummary`（含报酬方式、线上金额、报酬说明、校区与地点与截止时间，完成标准按需通过 `GET /tasks/{taskId}` 组合读取）、按履约状态控制的 `routeHint`、凭证列表 `submissions`、履约历史 `history` 及关联争议摘要 |
 
+工作台列表使用 `page`、`size` 分页，`keyword` 匹配标题和描述。以下三个接口的 `sortBy` 默认为 `NEWEST`，可选 `OLDEST`。时间相同时按记录编号同向排序。
+
+| 接口 | 时间依据 | 查询范围 |
+|---|---|---|
+| `GET /task-applications/mine/page` | 申请时间 | 本人申请，关键词也匹配申请留言。`status` 筛选申请结果，`taskId` 定位单个任务的本人申请 |
+| `GET /users/me/fulfillments` | 接单时间 | 本人参与的协作，可按 `role`、`status` 筛选角色和协作状态 |
+| `GET /task-drafts/page` | 最后编辑时间 | 已实名用户本人的草稿 |
+
 `GET /task-applications/mine` 返回本人申请与任务公开摘要。招募取消、超时取消或举报下架时，待处理申请转为 `CANCELLED` 并获得 `handledAt`。任务重开后，可通过原申请入口重新提交并复用申请编号。摘要包含任务当前状态。
 
 双方在执行或待确认时可调用 `POST /tasks/{taskId}/disputes` 发起争议。文字补证使用 `POST /disputes/{id}/evidence` 并填写 `note`，图片补证使用 `POST /disputes/{id}/evidence/images` 并上传 1～9 个 `files`，可附 `note`。管理员从 `GET /admin/disputes` 认领争议后读取材料，向 `POST /admin/disputes/{id}/ruling` 提交结论和说明。支持接单者或认定发布者违约且已履约时结算，并开放互评；接单者违约或发布者违约且未履约时退款并终止。争议中的履约暂停自动确认。补证记录为 `DISPUTE_EVIDENCE_ADDED`，裁决通知的 `relatedType` 为 `DISPUTE`，`relatedId` 为争议单编号。

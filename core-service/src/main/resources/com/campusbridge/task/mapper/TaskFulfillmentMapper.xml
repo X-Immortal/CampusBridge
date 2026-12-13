@@ -39,7 +39,10 @@
       AND EXISTS (SELECT 1 FROM tasks t WHERE t.id = f.task_id
         AND (t.title LIKE CONCAT('%', #{query.keyword}, '%') OR t.description LIKE CONCAT('%', #{query.keyword}, '%')))
     </if>
-    ORDER BY f.accepted_at DESC, f.id DESC
+    <choose>
+      <when test="query.sortBy != null and query.sortBy.name() == 'OLDEST'">ORDER BY f.accepted_at, f.id</when>
+      <otherwise>ORDER BY f.accepted_at DESC, f.id DESC</otherwise>
+    </choose>
   </select>
 
   <select id="participants" resultType="com.campusbridge.task.dto.view.FulfillmentParticipants">

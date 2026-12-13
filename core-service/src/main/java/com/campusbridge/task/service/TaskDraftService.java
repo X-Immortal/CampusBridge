@@ -1,5 +1,7 @@
 package com.campusbridge.task.service;
 
+import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.task.dto.query.TaskRecordQuery;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.task.dto.view.TaskDraftView;
@@ -8,6 +10,8 @@ import java.util.List;
 
 public interface TaskDraftService {
     List<TaskDraftView> list(long requesterId);
+
+    PagedResult<TaskDraftView> page(long requesterId, TaskRecordQuery query);
 
     TaskDraftView get(long requesterId, long draftId);
 

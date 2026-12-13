@@ -3,6 +3,8 @@ package com.campusbridge.task.service.impl;
 import com.campusbridge.account.security.VerifiedAccount;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.task.dto.query.TaskRecordQuery;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.task.dto.view.TaskDraftView;
@@ -29,6 +31,15 @@ public class TaskDraftServiceImpl implements TaskDraftService {
     @Transactional(readOnly = true)
     public List<TaskDraftView> list(long requesterId) {
         return drafts.selectOwned(requesterId).stream().map(TaskDraftView::from).toList();
+    }
+
+    @Override
+    @VerifiedAccount
+    @Transactional(readOnly = true)
+    public PagedResult<TaskDraftView> page(long requesterId, TaskRecordQuery query) {
+        var page = drafts.selectOwnedPage(requesterId, query);
+        var items = page.getRecords().stream().map(TaskDraftView::from).toList();
+        return new PagedResult<>(items, query.getPage(), query.getSize(), page.getTotal());
     }
 
     @Override

@@ -23,7 +23,7 @@
     </constructor>
   </resultMap>
 
-  <select id="selectMyApplications" resultMap="myApplication">
+  <sql id="myApplications">
     SELECT a.id AS application_id, a.task_id AS application_task_id, a.applicant_id AS application_applicant_id,
            a.message AS application_message, a.status AS application_status,
            a.created_at AS application_created_at, a.handled_at AS application_handled_at,
@@ -36,7 +36,26 @@
     LEFT JOIN task_fulfillments f ON f.id = t.current_fulfillment_id AND f.task_id = t.id
     LEFT JOIN user_profiles prov ON prov.user_id = f.provider_id
     WHERE a.applicant_id = #{applicantId}
+  </sql>
+
+  <select id="selectMyApplications" resultMap="myApplication">
+    <include refid="myApplications"/>
     ORDER BY a.created_at DESC, a.id DESC
+  </select>
+
+  <select id="selectApplicationPage" resultMap="myApplication">
+    <include refid="myApplications"/>
+    <if test="query.taskId != null">AND a.task_id = #{query.taskId}</if>
+    <if test="query.status != null">AND a.status = #{query.status}</if>
+    <if test="query.keyword != null and !query.keyword.isBlank()">
+      AND (t.title LIKE CONCAT('%', #{query.keyword}, '%')
+        OR t.description LIKE CONCAT('%', #{query.keyword}, '%')
+        OR a.message LIKE CONCAT('%', #{query.keyword}, '%'))
+    </if>
+    <choose>
+      <when test="query.sortBy != null and query.sortBy.name() == 'OLDEST'">ORDER BY a.created_at, a.id</when>
+      <otherwise>ORDER BY a.created_at DESC, a.id DESC</otherwise>
+    </choose>
   </select>
 
   <select id="selectPreferredCategories" resultType="com.campusbridge.task.enums.TaskCategory">

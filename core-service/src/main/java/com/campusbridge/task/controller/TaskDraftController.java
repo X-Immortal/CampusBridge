@@ -1,7 +1,9 @@
 package com.campusbridge.task.controller;
 
 import com.campusbridge.account.security.UserPrincipal;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiResponse;
+import com.campusbridge.task.dto.query.TaskRecordQuery;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.task.dto.view.TaskDraftView;
@@ -19,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -41,6 +44,16 @@ public class TaskDraftController {
     public ApiResponse<List<TaskDraftView>> listTaskDrafts(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(drafts.list(principal.getUserId()));
+    }
+
+    @GetMapping("/page")
+    @Operation(summary = "分页查询本人任务草稿")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    public ApiResponse<PagedResult<TaskDraftView>> pageTaskDrafts(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @ModelAttribute TaskRecordQuery query) {
+        return ApiResponse.success(drafts.page(principal.getUserId(), query));
     }
 
     @GetMapping("/{draftId}")

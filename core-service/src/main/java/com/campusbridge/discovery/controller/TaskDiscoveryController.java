@@ -7,6 +7,7 @@ import com.campusbridge.discovery.dto.view.MyTaskApplicationView;
 import com.campusbridge.discovery.dto.view.TaskCandidateView;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
 import com.campusbridge.discovery.service.TaskDiscoveryService;
+import com.campusbridge.task.dto.query.MyApplicationQuery;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import io.swagger.v3.oas.annotations.Operation;
@@ -73,6 +74,17 @@ public class TaskDiscoveryController {
             @PathVariable @Positive Long taskId) {
         Long currentUserId = principal.getUserId();
         return ApiResponse.success(tasks.listApplications(currentUserId, taskId));
+    }
+
+    @Tag(name = "任务申请")
+    @GetMapping("/task-applications/mine/page")
+    @Operation(summary = "分页查询本人接单申请")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    public ApiResponse<PagedResult<MyTaskApplicationView>> pageMyApplications(
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @ModelAttribute MyApplicationQuery query) {
+        return ApiResponse.success(tasks.applicationPage(principal.getUserId(), query));
     }
 
     @Tag(name = "任务申请")

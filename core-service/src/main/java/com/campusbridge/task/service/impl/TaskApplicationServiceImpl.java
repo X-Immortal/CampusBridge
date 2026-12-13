@@ -1,11 +1,14 @@
 package com.campusbridge.task.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.security.VerifiedAccount;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.spi.RelatedType;
+import com.campusbridge.task.dto.query.MyApplicationQuery;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.task.dto.view.TaskApplicationCandidateView;
@@ -117,6 +120,13 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     @Transactional(readOnly = true)
     public List<TaskApplicationWithTask> listMyApplications(Long user) {
         return applications.selectMyApplications(user);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PagedResult<TaskApplicationWithTask> applicationPage(long applicantId, MyApplicationQuery query) {
+        var page = applications.selectApplicationPage(new Page<>(query.getPage(), query.getSize()), applicantId, query);
+        return new PagedResult<>(page.getRecords(), query.getPage(), query.getSize(), page.getTotal());
     }
 
     @Override

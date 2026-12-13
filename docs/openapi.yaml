@@ -4339,6 +4339,86 @@ paths:
       summary: 查询本人接单申请
       tags:
       - 任务申请
+  /task-applications/mine/page:
+    get:
+      operationId: pageMyApplications
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - REJECTED
+          - WITHDRAWN
+          - CANCELLED
+      - in: query
+        name: taskId
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: query
+        name: keyword
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: sortBy
+        required: false
+        schema:
+          type: string
+          enum:
+          - NEWEST
+          - OLDEST
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultMyTaskApplicationView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+      security:
+      - bearerAuth: []
+      summary: 分页查询本人接单申请
+      tags:
+      - 任务申请
   /task-applications/{applicationId}:
     delete:
       operationId: withdrawApplication
@@ -4431,6 +4511,74 @@ paths:
       security:
       - bearerAuth: []
       summary: 保存新任务草稿
+      tags:
+      - 任务与履约
+  /task-drafts/page:
+    get:
+      operationId: pageTaskDrafts
+      parameters:
+      - in: query
+        name: keyword
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: sortBy
+        required: false
+        schema:
+          type: string
+          enum:
+          - NEWEST
+          - OLDEST
+      - description: 页码，从 1 开始
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          description: 页码，从 1 开始
+          minimum: 1
+      - description: 每页条数
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          description: 每页条数
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResultTaskDraftView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 需要完成校园实名认证
+      security:
+      - bearerAuth: []
+      summary: 分页查询本人任务草稿
       tags:
       - 任务与履约
   /task-drafts/{draftId}:
@@ -5647,6 +5795,14 @@ paths:
         required: false
         schema:
           type: string
+      - in: query
+        name: sortBy
+        required: false
+        schema:
+          type: string
+          enum:
+          - NEWEST
+          - OLDEST
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -7120,6 +7276,18 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultMyTaskApplicationView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultMyTaskApplicationView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponsePagedResultNotificationView:
       type: object
       description: 接口成功响应
@@ -7236,6 +7404,18 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PagedResultTaskDisputeView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePagedResultTaskDraftView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PagedResultTaskDraftView"
         message:
           type: string
         meta:
@@ -9203,6 +9383,23 @@ components:
         total:
           type: integer
           format: int64
+    PagedResultMyTaskApplicationView:
+      type: object
+      description: 按页返回的查询结果
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyTaskApplicationView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
     PagedResultNotificationView:
       type: object
       description: 按页返回的查询结果
@@ -9364,6 +9561,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaskDisputeView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+    PagedResultTaskDraftView:
+      type: object
+      description: 按页返回的查询结果
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskDraftView"
         page:
           type: integer
           format: int32
