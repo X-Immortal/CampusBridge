@@ -54,8 +54,17 @@ const category = computed(() => {
 })
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim() : '')
 const unread = computed(() => route.query.unread === '1')
-const filtered = computed(() => !!keyword.value || unread.value || category.value !== 'all')
 const search = ref('')
+const readAllDisabledReason = computed(() => {
+  if (!inbox.notifications) return '没有未读通知'
+  if (category.value !== 'all') return '请在「全部通知」中标记全部已读'
+  if (keyword.value || search.value.trim()) return '清空搜索后可全部标为已读'
+  return ''
+})
+const emptyNoticeText = computed(() => {
+  if (keyword.value) return '没有符合条件的通知'
+  return unread.value ? '没有未读通知' : '还没有通知'
+})
 watch(keyword, value => { search.value = value }, { immediate: true })
 const noticeScroll = ref<HTMLElement>()
 let restoreTop = Number(router.options.history.state.noticeTop) || 0
@@ -283,7 +292,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
               <template #prefix><Search :size="16" aria-hidden="true" /></template>
             </el-input>
             <el-dropdown trigger="click" placement="bottom-end">
-              <button type="button" class="list-menu" aria-label="更多私信操作"><MoreHorizontal :size="20" /></button>
+              <button type="button" class="list-action" aria-label="更多私信操作"><MoreHorizontal :size="20" /></button>
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item :disabled="!inbox.messages || busy" @click="readConversations">
@@ -415,16 +424,13 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
             :model-value="unread" size="small" active-text="只看未读" aria-label="只看未读"
             @change="filterNotices(category, !unread)"
           />
-          <el-dropdown v-if="!filtered" trigger="click" placement="bottom-end">
-            <button type="button" class="list-menu" aria-label="更多通知操作"><MoreHorizontal :size="20" /></button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item :disabled="!inbox.notifications || busy" @click="readNotices">
-                  <CheckCheck :size="15" />全部通知标为已读
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+          <button
+            type="button" class="list-action" aria-label="全部标为已读"
+            :title="readAllDisabledReason || '全部标为已读'"
+            :disabled="busy || !!readAllDisabledReason" @click="readNotices"
+          >
+            <CheckCheck :size="20" aria-hidden="true" />
+          </button>
         </form>
 
         <div ref="noticeScroll" class="notice-flow__scroll">
@@ -432,7 +438,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
             :loading="noticeFeed.loading.value && !noticeFeed.data.value"
             :error="noticeFeed.error.value"
             :empty="!channelNotices.length"
-            :empty-text="filtered ? '没有符合条件的通知' : '还没有通知'"
+            :empty-text="emptyNoticeText"
             @retry="reloadChannel"
           >
             <NotificationItem
@@ -468,7 +474,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   --chat-background: #f0f1f6;
   --chat-divider: #dfe2eb;
 }
-.channel-nav, .channel-nav__item, .list-menu, .channel-nav__count {
+.channel-nav, .channel-nav__item, .list-action, .channel-nav__count {
   display: flex;
   align-items: center;
 }
@@ -481,7 +487,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   background: #f7f7fb;
   border-right: 1px solid #e4e6ef;
 }
-.channel-nav__item, .category, .list-menu {
+.channel-nav__item, .category, .list-action {
   background: transparent;
   color: var(--color-text-muted);
   border: 0;
@@ -516,8 +522,10 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   border-radius: var(--radius-badge);
   box-shadow: 0 0 0 1.5px #f4f4fb;
 }
-.list-menu { justify-content: center; width: 32px; height: 32px; border-radius: var(--radius-control); }
-.list-menu:hover, .category:hover, .conversation-link:hover { background: var(--color-surface-hover); }
+.list-action { flex: none; justify-content: center; width: 32px; height: 32px; border-radius: var(--radius-control); }
+.list-action:disabled { opacity: .45; }
+.list-action:enabled:hover { color: var(--color-brand); }
+.list-action:enabled:hover, .category:hover, .conversation-link:hover { background: var(--color-surface-hover); }
 .thread-sidebar__top { display: flex; align-items: center; gap: 7px; padding: 13px 10px 12px 14px; }
 .thread-sidebar__top .el-input { flex: 1; min-width: 0; }
 .thread-sidebar__top :deep(.el-dropdown) { flex: none; }
