@@ -173,13 +173,25 @@ function handlePublish(command: string) {
       </div>
     </header>
 
-    <main class="app-main">
+    <main class="app-main" :class="{ 'task-main': ['my-tasks', 'task-detail', 'fulfillment-detail', 'dispute-detail'].includes(String(route.name)) }">
       <router-view :key="route.name === 'points' ? session.sessionVersion + walletRevision : session.sessionVersion" />
     </main>
   </div>
 </template>
 
 <style scoped>
+.app-main.task-main {
+  width: min(calc(100% - 32px), 1120px);
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  margin-inline: auto;
+}
+@media (max-width: 720px) {
+  .app-main.task-main { width: calc(100% - 16px); }
+}
+
 .user-shell {
   min-height: 100vh;
   display: flex;

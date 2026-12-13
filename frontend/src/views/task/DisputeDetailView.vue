@@ -1,45 +1,41 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, PlusCircle } from '@lucide/vue'
+import { FileText, PlusCircle } from '@lucide/vue'
 import { addEvidence, addEvidenceImages, getDispute, getFulfillmentDetail, getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { isFulfillmentParticipant } from '@/composables/task/taskState'
-import { disputeRulings, disputeStatuses } from '@/constants/governance'
+import { fulfillmentPeer, settlementNote } from '@/composables/task/taskState'
+import { disputeRulings } from '@/constants/governance'
 import { fulfillmentRoles } from '@/constants/task'
-import ChatStartButton from '@/components/chat/ChatStartButton.vue'
+import BackLink from '@/components/shared/BackLink.vue'
+import TaskFrame from '@/components/task/TaskFrame.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import CompletionSubmissions from '@/components/task/CompletionSubmissions.vue'
 import DisputeEvidence from '@/components/task/DisputeEvidence.vue'
 import FulfillmentHistory from '@/components/task/FulfillmentHistory.vue'
-import TaskParticipant from '@/components/task/TaskParticipant.vue'
 import TextAndImagesDialog from '@/components/task/TextAndImagesDialog.vue'
 
 const route = useRoute()
 const session = useSessionStore()
 const id = computed(() => Number(route.params.disputeId))
 const { data, loading, error, load } = useRequest<Schema<'DisputeView'>>()
-const { data: fulfillmentData, load: loadFulfillment } = useRequest<Schema<'FulfillmentDetailView'>>()
-const { data: taskDetail, load: loadTaskDetail } = useRequest<Schema<'TaskListItemView'>>()
+const { data: fulfillmentData, error: fulfillmentError, load: loadFulfillment } = useRequest<Schema<'FulfillmentDetailView'>>()
+const { data: taskDetail, error: taskError, load: loadTaskDetail } = useRequest<Schema<'TaskListItemView'>>()
 const { busy, run } = useAction()
 const dialog = ref(false)
 const dispute = computed(() => data.value?.dispute)
 const fulfillment = computed(() => fulfillmentData.value?.fulfillment?.id === dispute.value?.fulfillmentId ? fulfillmentData.value?.fulfillment : undefined)
-const taskSummary = computed(() => fulfillmentData.value?.task)
+const taskSummary = computed(() => fulfillment.value ? fulfillmentData.value?.task : undefined)
 const task = computed(() => taskDetail.value?.id === dispute.value?.taskId ? taskDetail.value : undefined)
 
 const isRequester = computed(() => !!session.identity && fulfillment.value?.requesterId === session.identity.id)
-const peerId = computed(() => {
-  if (!session.identity || !fulfillment.value) return undefined
-  if (fulfillment.value.requesterId === session.identity.id) return fulfillment.value.providerId
-  if (fulfillment.value.providerId === session.identity.id) return fulfillment.value.requesterId
-  return undefined
-})
+const peer = computed(() => fulfillment.value && fulfillmentPeer(fulfillment.value, task.value, session.identity?.id))
+const open = computed(() => dispute.value?.status === 'OPEN')
+const evidence = computed(() => data.value?.history?.filter(item => item.eventType === 'DISPUTE_EVIDENCE_ADDED'))
 
 const userNames = computed<Record<number, string>>(() => {
   const map: Record<number, string> = {}
@@ -51,8 +47,6 @@ const userNames = computed<Record<number, string>>(() => {
   }
   return map
 })
-
-const mayAddEvidence = computed(() => dispute.value?.status === 'OPEN' && !!fulfillment.value && isFulfillmentParticipant(fulfillment.value, session.identity?.id))
 
 function reload() {
   return load(() => getDispute(id.value))
@@ -69,6 +63,7 @@ async function submit(note: string, files: File[]) {
 
 watch([id, () => session.identity?.id], reload, { immediate: true })
 watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
+  fulfillmentData.value = undefined
   if (fulfillmentId) void loadFulfillment(() => getFulfillmentDetail(fulfillmentId))
 }, { immediate: true })
 watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
@@ -80,103 +75,81 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
 <template>
   <section class="page-detail stack">
     <nav class="detail-crumb" aria-label="争议导航">
-      <router-link
-        v-if="dispute?.fulfillmentId && !loading && !error"
-        class="crumb-back"
-        :to="{ name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } }"
-      >
-        <ArrowLeft :size="15" aria-hidden="true" />
-        返回本次协作
-      </router-link>
-      <router-link v-if="dispute?.taskId" class="crumb-link" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
-        任务说明
-      </router-link>
+      <BackLink
+        :fallback="dispute?.fulfillmentId ? { name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } } : { name: 'my-tasks' }"
+        :label="dispute?.fulfillmentId ? '本次协作' : '我的任务'"
+      />
+      <span class="muted">争议详情</span>
     </nav>
-
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <div v-if="dispute" class="detail-columns">
-        <article class="paper-surface detail-reading dispute-doc">
-          <header class="dispute-doc__head">
-            <div class="actions">
-              <DisplayLabel :value="dispute.status" :labels="disputeStatuses" />
-              <DisplayLabel :value="dispute.ruling" :labels="disputeRulings" />
-              <span class="muted tabular">争议 #{{ dispute.id }}</span>
-            </div>
-            <h1 class="section-title">{{ taskSummary?.title || task?.title ? `履约争议 · ${taskSummary?.title || task?.title}` : '履约争议与举证' }}</h1>
-          </header>
-
-          <div class="dispute-doc__body">
-            <div v-if="fulfillment" class="participants-grid">
-              <div class="participant-box">
-                <span class="participant-box__role">发布者</span>
-                <TaskParticipant
-                  :user-id="fulfillment.requesterId"
-                  :name="fulfillment.requesterName"
-                  :reputation="task?.requesterReputation"
-                />
-              </div>
-              <div class="participant-box">
-                <span class="participant-box__role">接单者</span>
-                <TaskParticipant
-                  :user-id="fulfillment.providerId"
-                  :name="fulfillment.providerName"
-                  :reputation="fulfillment.providerId === task?.providerId ? task?.providerReputation : undefined"
-                />
-              </div>
-            </div>
-
-            <el-descriptions :column="1" border>
-              <el-descriptions-item v-if="dispute.initiatorRole" label="发起角色">
-                {{ fulfillmentRoles[dispute.initiatorRole] }}
-              </el-descriptions-item>
-              <el-descriptions-item label="发起时间">
-                <span class="tabular">{{ formatDateTime(dispute.createdAt) }}</span>
-              </el-descriptions-item>
-              <el-descriptions-item label="争议说明">
-                <div class="preserve-lines">{{ dispute.reason }}</div>
-              </el-descriptions-item>
-              <el-descriptions-item v-if="dispute.rulingNote" label="裁决说明">
-                <div class="preserve-lines">{{ dispute.rulingNote }}</div>
-              </el-descriptions-item>
-              <el-descriptions-item v-if="dispute.handledAt" label="裁决时间">
-                <span class="tabular">{{ formatDateTime(dispute.handledAt) }}</span>
-              </el-descriptions-item>
-            </el-descriptions>
-          </div>
-        </article>
-
-        <aside class="browse-rail" aria-label="争议操作">
-          <section class="paper-surface side-panel">
-            <div class="side-panel__section">
-              <div class="rail-state">
-                <span class="muted">当前状态</span>
-                <DisplayLabel :value="dispute.status" :labels="disputeStatuses" />
-              </div>
-              <p v-if="dispute.status === 'OPEN'" class="side-panel__hint">
-                争议期间暂停自动确认，裁决前可补充举证。
-              </p>
-              <el-button v-if="mayAddEvidence" type="primary" style="width: 100%" @click="dialog = true">
-                <PlusCircle :size="15" style="margin-right: 4px" aria-hidden="true" />
-                补充举证材料
-              </el-button>
-            </div>
-
-            <div v-if="peerId" class="side-panel__foot">
-              <ChatStartButton :peer-id="peerId" :context="dispute.taskId ? { type: 'TASK', id: dispute.taskId } : undefined" size="small" link />
-              <div class="actions">
-                <ReportButton target-type="USER" :target-id="peerId" label="举报对方" />
-                <ReportButton v-if="!isRequester && dispute.taskId" target-type="TASK" :target-id="dispute.taskId" label="举报任务" />
-              </div>
+      <TaskFrame
+        v-if="dispute" :key="id" :task="task ?? taskSummary" :peer="peer" :tone="open ? 'dispute' : 'done'"
+        :status="open ? '争议处理中' : '已裁决'" :reward-note="settlementNote(taskSummary, fulfillment?.status)"
+      >
+        <template #facts><span>{{ formatDateTime(dispute.createdAt) }} 发起争议</span></template>
+        <template #rail>
+          <section>
+            <router-link v-if="dispute.taskId" class="paper-action" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
+              <FileText :size="15" /> 查看原任务
+            </router-link>
+            <router-link v-if="dispute.fulfillmentId" class="action-link" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } }">
+              查看本次协作
+            </router-link>
+            <div v-if="peer?.id" class="actions">
+              <ReportButton target-type="USER" :target-id="peer.id" label="举报对方" />
+              <ReportButton v-if="!isRequester && dispute.taskId" target-type="TASK" :target-id="dispute.taskId" label="举报任务" />
             </div>
           </section>
-        </aside>
-
-        <div class="detail-follow stack">
-          <DisputeEvidence :images="data?.images" :user-names="userNames" />
-          <CompletionSubmissions :submissions="data?.submissions" show-authors :user-names="userNames" />
-          <FulfillmentHistory :history="data?.history" show-authors :user-names="userNames" />
-        </div>
-      </div>
+        </template>
+        <el-steps :active="open ? 1 : 3" finish-status="success" simple>
+          <el-step title="已发起" /><el-step title="平台处理" /><el-step title="裁决结果" />
+        </el-steps>
+        <section v-if="open">
+          <h2>等待平台裁决</h2>
+          <p>自动验收和结算已暂停，裁决前双方都可以补充材料。</p>
+        </section>
+        <section v-else>
+          <h2>{{ dispute.ruling ? disputeRulings[dispute.ruling] : '裁决结果' }}</h2>
+          <p v-if="dispute.rulingNote" class="preserve-lines">{{ dispute.rulingNote }}</p>
+          <p v-if="dispute.handledAt" class="muted">{{ formatDateTime(dispute.handledAt) }} 裁决</p>
+          <p v-if="fulfillment">
+            {{ settlementNote(taskSummary, fulfillment.status) }}
+            <router-link v-if="fulfillment.status === 'DISPUTE_COMPLETED'" class="action-link" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: fulfillment.id } }">查看协作与评价</router-link>
+            <span v-else>本次协作不能互评。</span>
+          </p>
+        </section>
+        <el-alert v-if="fulfillmentError || taskError" type="error" :title="fulfillmentError || taskError" :closable="false">
+          <el-button v-if="fulfillmentError && dispute.fulfillmentId" link @click="loadFulfillment(() => getFulfillmentDetail(dispute!.fulfillmentId!))">重试加载协作</el-button>
+          <el-button v-if="taskError && dispute.taskId" link @click="loadTaskDetail(() => getTaskDetail(dispute!.taskId!))">重试加载任务</el-button>
+        </el-alert>
+        <section>
+          <div class="section-head">
+            <h2>争议原因</h2>
+            <span v-if="dispute.initiatorRole" class="muted">{{ dispute.initiatorId && userNames[dispute.initiatorId] || fulfillmentRoles[dispute.initiatorRole] }} 发起</span>
+          </div>
+          <p class="preserve-lines">{{ dispute.reason }}</p>
+        </section>
+        <section v-if="task?.completionStandard">
+          <h2>交付标准</h2><p class="preserve-lines">{{ task.completionStandard }}</p>
+        </section>
+        <CompletionSubmissions v-if="data?.submissions?.length" :submissions="data.submissions" show-authors :user-names="userNames" />
+        <section class="evidence">
+          <div class="section-head">
+            <h2>双方材料</h2>
+            <el-button v-if="open && peer" :icon="PlusCircle" :disabled="busy" @click="dialog = true">补充材料</el-button>
+          </div>
+          <p v-if="!evidence?.length && !data?.images?.length" class="muted">暂无补充材料</p>
+          <div v-for="record in evidence" :key="record.id" class="evidence-note">
+            <div class="section-head">
+              <strong>{{ record.operatorId && userNames[record.operatorId] || '参与者' }} 补充了材料</strong>
+              <time class="muted">{{ formatDateTime(record.createdAt) }}</time>
+            </div>
+            <p v-if="record.note" class="preserve-lines">{{ record.note }}</p>
+          </div>
+          <DisputeEvidence v-if="data?.images?.length" :images="data.images" :user-names="userNames" />
+        </section>
+        <FulfillmentHistory :history="data?.history" show-authors :user-names="userNames" />
+      </TaskFrame>
     </LoadState>
 
     <TextAndImagesDialog
@@ -187,71 +160,10 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
 </template>
 
 <style scoped>
-.dispute-doc__head {
-  display: grid;
-  gap: 10px;
-  padding: 22px clamp(18px, 3vw, 28px) 18px;
-  border-bottom: 1px solid var(--color-border-soft);
-}
-
-.dispute-doc__body {
-  display: grid;
-  gap: 18px;
-  padding: 20px clamp(18px, 3vw, 28px) 24px;
-}
-
-.participants-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
-}
-
-.participant-box {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-}
-
-.participant-box__role {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.side-panel {
-  display: grid;
-}
-
-.side-panel__section {
-  display: grid;
-  gap: 12px;
-  padding: 18px 20px;
-}
-
-.rail-state {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.side-panel__hint {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  line-height: 1.6;
-}
-
-.side-panel__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 20px;
-  border-top: 1px solid var(--color-border-soft);
-}
+.section-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.actions, .action-link { justify-content: center; }
+.evidence { padding-block: 16px; border-block: 1px solid var(--color-border-soft); }
+.evidence-note { margin-top: 16px; }
+.evidence :deep(.task-subsection) { margin-top: 12px; padding: 0; border: 0; }
+.evidence :deep(.task-subsection__heading) { display: none; }
 </style>

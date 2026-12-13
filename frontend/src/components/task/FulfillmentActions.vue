@@ -20,7 +20,6 @@ const session = useSessionStore()
 const router = useRouter()
 const { busy, run } = useAction()
 const actions = computed(() => fulfillmentActions(props.fulfillment, session.identity?.id))
-const hasAnyAction = computed(() => actions.value.submit || actions.value.confirm || actions.value.reject || actions.value.withdraw || actions.value.dispute)
 const submission = ref(false)
 const dispute = ref(false)
 const reasons = { reject: '', withdraw: '' }
@@ -115,18 +114,23 @@ async function startDispute(reason: string, files: File[]) {
     else emit('updated')
   }, '已发起履约争议')
 }
+defineExpose({
+  actions, busy,
+  withdraw: () => reasonAction('withdraw'),
+  openDispute: () => { dispute.value = true }
+})
 </script>
 
 <template>
-  <div v-if="hasAnyAction" class="fulfillment-action-stack">
-    <el-button v-if="actions.submit" type="primary" class="full-btn" :loading="busy" @click="submission = true">提交交付凭证</el-button>
+  <div v-if="actions.submit || actions.confirm" class="delivery-actions">
+    <el-button v-if="actions.submit" type="primary" :loading="busy" @click="submission = true">
+      {{ proof?.rejectedAt ? '重新提交' : '提交完成说明' }}
+    </el-button>
     <el-alert v-if="actions.confirm && !pendingProof" type="warning" :closable="false" title="未能读取待验凭证">
       <el-button link @click="emit('updated')">重新加载</el-button>
     </el-alert>
-    <el-button v-if="actions.confirm && pendingProof" type="primary" class="full-btn" :loading="busy" @click="confirm">确认验收完成</el-button>
-    <el-button v-if="actions.reject && pendingProof" class="full-btn" :disabled="busy" @click="reasonAction('reject')">退回重交</el-button>
-    <el-button v-if="actions.withdraw" type="warning" plain class="full-btn" :disabled="busy" @click="reasonAction('withdraw')">退出接单</el-button>
-    <el-button v-if="actions.dispute" type="danger" plain class="full-btn" :disabled="busy" @click="dispute = true">申请争议处理</el-button>
+    <el-button v-if="actions.reject && pendingProof" :disabled="busy" @click="reasonAction('reject')">退回补交</el-button>
+    <el-button v-if="actions.confirm && pendingProof" type="primary" :loading="busy" @click="confirm">验收通过</el-button>
   </div>
 
   <TextAndImagesDialog v-model="submission" title="提交交付凭证" label="交付说明" :limit="1000" :busy="busy" @submit="submit" />
@@ -134,17 +138,5 @@ async function startDispute(reason: string, files: File[]) {
 </template>
 
 <style scoped>
-.fulfillment-action-stack {
-  display: grid;
-  gap: 8px;
-}
-
-.full-btn {
-  width: 100%;
-  margin-left: 0;
-}
-
-.no-action-note {
-  margin: 0;
-}
+.delivery-actions { display: flex; justify-content: flex-end; }
 </style>

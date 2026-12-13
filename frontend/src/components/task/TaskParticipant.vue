@@ -4,27 +4,30 @@ import { BadgeCheck, Star } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { creditLevels } from '@/constants/account'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import ChatAvatar from '@/components/chat/ChatAvatar.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const route = useRoute()
-defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputation?: Schema<'PublicReputation'> }>()
+defineProps<{ role?: 'REQUESTER' | 'PROVIDER' | 'APPLICANT'; userId?: number; name?: string; avatarUrl?: string | null; reputation?: Schema<'PublicReputation'> }>()
 </script>
 
 <template>
   <div v-if="userId" class="participant-card">
-    <UserAvatar :src="avatarUrl" :name="name || `用户 ${userId}`" size="sm" />
+    <ChatAvatar v-if="role" :src="avatarUrl" :name="name" :user-id="userId" />
+    <UserAvatar v-else :src="avatarUrl" :name="name || `用户 ${userId}`" size="sm" />
     <div class="participant-card__body">
       <div class="participant-card__head">
         <router-link class="link-title" :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId } }">
           {{ name || `用户 ${userId}` }}
         </router-link>
+        <span v-if="role && role !== 'APPLICANT'" class="muted">{{ role === 'REQUESTER' ? '发布者' : '接单者' }}</span>
         <span v-if="reputation?.verified" class="verified-chip">
           <BadgeCheck :size="13" aria-hidden="true" />
           已实名
         </span>
-        <DisplayLabel :value="reputation?.creditLevel" :labels="creditLevels" :dot="false" />
+        <DisplayLabel v-if="!role" :value="reputation?.creditLevel" :labels="creditLevels" :dot="false" />
         <span v-if="reputation?.creditScore !== undefined" class="credit-num tabular">
-          {{ reputation.creditScore }} 分
+          信用 {{ reputation.creditScore }} 分
         </span>
       </div>
       <div v-if="reputation?.reviewSummary" class="participant-card__stats tabular">
@@ -32,16 +35,16 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
           <Star :size="12" aria-hidden="true" />
           {{ reputation.reviewSummary.averageRating ? reputation.reviewSummary.averageRating.toFixed(1) + ' 分' : '暂无评价' }}
         </span>
-        <span>
+        <span v-if="!role || role === 'REQUESTER'">
           完成发单 {{ reputation.reviewSummary.requesterCompletedCount ?? 0 }} 次
           <template v-if="reputation.reviewSummary.requesterReviewCount">
-            · {{ Math.round((reputation.reviewSummary.requesterPositiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewSummary.requesterReviewCount }} 条）
+            · {{ Math.round((reputation.reviewSummary.requesterPositiveRate ?? 0) * 100) }}% 好评<template v-if="!role">（{{ reputation.reviewSummary.requesterReviewCount }} 条）</template>
           </template>
         </span>
-        <span>
+        <span v-if="role !== 'REQUESTER'">
           完成接单 {{ reputation.reviewSummary.providerCompletedCount ?? 0 }} 次
           <template v-if="reputation.reviewSummary.providerReviewCount">
-            · {{ Math.round((reputation.reviewSummary.providerPositiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewSummary.providerReviewCount }} 条）
+            · {{ Math.round((reputation.reviewSummary.providerPositiveRate ?? 0) * 100) }}% 好评<template v-if="!role">（{{ reputation.reviewSummary.providerReviewCount }} 条）</template>
           </template>
         </span>
       </div>
@@ -51,6 +54,7 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
 
 <style scoped>
 .participant-card {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: flex-start;
   gap: 10px;

@@ -47,7 +47,7 @@ watch([() => props.taskId, () => props.recruiting], reload, { immediate: true })
 <template>
   <section class="paper-surface task-subsection">
     <header class="task-subsection__heading">
-      <h2>接单申请</h2>
+      <h2>{{ recruiting ? '申请人' : '申请记录' }}</h2>
       <span v-if="recruiting && data" class="muted tabular">{{ waiting.length }} 人待选</span>
     </header>
     <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="暂无人提交接单申请" @retry="reload">
@@ -56,6 +56,7 @@ watch([() => props.taskId, () => props.recruiting], reload, { immediate: true })
         <article v-for="candidate in group" :key="candidate.applicationId" class="candidate-row">
           <div class="candidate-row__top">
             <TaskParticipant
+              role="APPLICANT"
               :user-id="candidate.applicantId"
               :name="candidate.nickname"
               :avatar-url="candidate.avatarUrl"
@@ -65,9 +66,11 @@ watch([() => props.taskId, () => props.recruiting], reload, { immediate: true })
               <span v-if="candidate.status === 'PENDING' && !selectable(candidate)" class="muted">
                 {{ recruiting ? '暂不符合接单条件' : '招募已结束' }}
               </span>
-              <DisplayLabel v-else :value="candidate.status" :labels="applicationStatuses" />
+              <DisplayLabel v-else-if="!selectable(candidate)" :value="candidate.status" :labels="applicationStatuses" />
+              <ChatStartButton :peer-id="candidate.applicantId" :context="{ type: 'TASK', id: taskId }" size="small" link />
               <el-button
                 v-if="selectable(candidate)"
+                plain
                 type="primary"
                 size="small"
                 :loading="busy"
@@ -81,7 +84,6 @@ watch([() => props.taskId, () => props.recruiting], reload, { immediate: true })
           <div class="candidate-row__foot">
             <span class="candidate-row__time tabular">申请于 {{ formatDateTime(candidate.createdAt) }}</span>
             <div class="actions">
-              <ChatStartButton :peer-id="candidate.applicantId" :context="{ type: 'TASK', id: taskId }" size="small" link />
               <ReportButton target-type="USER" :target-id="candidate.applicantId" />
             </div>
           </div>
@@ -124,16 +126,15 @@ watch([() => props.taskId, () => props.recruiting], reload, { immediate: true })
 
 .candidate-row__msg {
   margin: 0;
-  padding: 10px 14px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-control);
+  padding-left: 52px;
+  overflow-wrap: anywhere;
   font-size: var(--font-size-sm);
   color: var(--color-text);
   line-height: 1.6;
 }
 
 .candidate-row__foot {
+  padding-left: 52px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

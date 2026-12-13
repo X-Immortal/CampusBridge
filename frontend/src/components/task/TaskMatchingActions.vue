@@ -102,7 +102,7 @@ watch(() => [props.task.id, session.identity?.id], () => {
 </script>
 
 <template>
-  <div class="matching-actions">
+  <div v-if="owner || recruiting || ownApplication || error" class="matching-actions" :class="{ 'has-application': ownApplication }">
     <template v-if="owner">
       <router-link :to="{ name: 'task-repost', params: { taskId: task.id } }" class="quiet-control">
         再发一个类似任务
@@ -172,10 +172,11 @@ watch(() => [props.task.id, session.identity?.id], () => {
       </template>
 
       <div v-if="session.identity && ownApplication" class="application-state">
-        <span class="muted">我的申请状态</span>
+        <strong>我的申请</strong>
         <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />
       </div>
 
+      <p v-if="ownApplication?.message" class="preserve-lines">{{ ownApplication.message }}</p>
       <el-popconfirm
         v-if="pending && session.identity"
         title="确认撤回本次接单申请？"
@@ -189,7 +190,7 @@ watch(() => [props.task.id, session.identity?.id], () => {
         </template>
       </el-popconfirm>
 
-      <el-alert v-if="error && recruiting" type="error" :title="error" :closable="false">
+      <el-alert v-if="error" type="error" :title="error" :closable="false">
         <el-button link type="primary" @click="reloadApplications">重试</el-button>
       </el-alert>
     </template>
@@ -202,9 +203,9 @@ watch(() => [props.task.id, session.identity?.id], () => {
   gap: 8px;
 }
 
-.full-btn {
-  width: 100%;
-}
+.full-btn { justify-self: end; min-width: 110px; }
+.matching-actions.has-application { order: -1; padding-bottom: 16px; border-bottom: 1px solid var(--color-border-soft); }
+.matching-actions:empty { display: none; }
 
 .apply-box {
   display: grid;

@@ -55,8 +55,9 @@ watch(() => [props.taskId, props.fulfillmentId], reload, { immediate: true })
       </el-button>
     </header>
 
-    <LoadState :loading="loading" :error="error" :empty="!data?.length" empty-text="暂无履约评价" @retry="reload">
-      <div class="review-list">
+    <LoadState :loading="loading" :error="error" @retry="reload">
+      <p v-if="!data?.length" class="muted">暂无履约评价</p>
+      <div v-else class="review-list">
         <article v-for="review in data" :key="review.id" class="review-item">
           <div class="review-item__head">
             <div class="actions">

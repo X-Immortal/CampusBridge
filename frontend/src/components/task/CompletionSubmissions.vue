@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
@@ -6,12 +7,18 @@ import BusinessImage from '@/components/shared/BusinessImage.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{
+  title?: string
   submissions?: Schema<'CompletionSubmissionView'>[]
   showAuthors?: boolean
   userNames?: Record<number, string>
 }>()
 
 const route = useRoute()
+const expanded = ref(false)
+const visible = computed(() => {
+  const items = props.submissions ?? []
+  return route.meta.admin || expanded.value || items.length <= 3 ? items : items.slice(0, 2)
+})
 
 function authorLabel(userId?: number) {
   if (!userId) return ''
@@ -22,13 +29,13 @@ function authorLabel(userId?: number) {
 <template>
   <section class="paper-surface task-subsection">
     <header class="task-subsection__heading">
-      <h2>交付凭证</h2>
-      <span v-if="submissions?.length" class="muted tabular">共 {{ submissions.length }} 次提交</span>
+      <h2>{{ title || '交付凭证' }}</h2>
+      <span v-if="submissions && submissions.length > 1" class="muted tabular">共 {{ submissions.length }} 次提交</span>
     </header>
 
     <EmptyState v-if="!submissions?.length" text="暂无交付凭证" />
     <div v-else class="submission-list">
-      <article v-for="{ proof, attachments } in submissions" :key="proof?.id" class="submission-item">
+      <article v-for="{ proof, attachments } in visible" :key="proof?.id" class="submission-item">
         <div class="submission-item__meta tabular">
           <template v-if="showAuthors && proof?.submitterId">
             <router-link
@@ -61,6 +68,10 @@ function authorLabel(userId?: number) {
           </div>
         </div>
       </article>
+      <el-button
+        v-if="visible.length < submissions.length"
+        link type="primary" @click="expanded = true"
+      >查看更早的 {{ submissions.length - visible.length }} 次提交</el-button>
     </div>
   </section>
 </template>

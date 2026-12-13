@@ -36,3 +36,21 @@ export function automaticAcceptanceAt(fulfillment: Fulfillment) {
   const reminded = campusTimestamp(fulfillment.confirmationTimeoutRemindedAt)
   return Number.isFinite(reminded) ? new Date(reminded + 24 * 3_600_000).toISOString() : undefined
 }
+
+export function fulfillmentPeer(record: Fulfillment, task: Schema<'TaskListItemView'> | undefined, viewer?: number) {
+  if (!isFulfillmentParticipant(record, viewer)) return
+  if (record.requesterId === viewer) {
+    return {
+      id: record.providerId, name: record.providerName, role: 'PROVIDER' as const,
+      reputation: record.providerId === task?.providerId ? task?.providerReputation : undefined
+    }
+  }
+  return { id: record.requesterId, name: record.requesterName ?? task?.requesterName, role: 'REQUESTER' as const, reputation: task?.requesterReputation }
+}
+
+export function settlementNote(task?: Schema<'PublicTaskSummary'>, status?: Fulfillment['status']) {
+  if (task?.rewardType !== 'ONLINE' || task.rewardAmount == null || !status || status === 'WITHDRAWN') return
+  if (status === 'COMPLETED' || status === 'DISPUTE_COMPLETED') return '已结算给接单者 ' + task.rewardAmount + ' 积分'
+  if (status === 'TERMINATED_PROVIDER_BREACH' || status === 'TERMINATED_REQUESTER_BREACH') return '已退回发布者 ' + task.rewardAmount + ' 积分'
+  return '已托管 ' + task.rewardAmount + ' 积分'
+}

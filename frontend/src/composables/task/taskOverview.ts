@@ -1,11 +1,11 @@
 import type { Schema } from '@/api/types'
 import { fulfillmentStatuses, taskStatuses } from '@/constants/task'
-import { formatDeadlineStatus, formatShortDateTime } from '@/composables/presentation'
+import { formatDeadlineMoment, formatDeadlineStatus } from '@/composables/presentation'
 
 type Item = Schema<'TaskOverviewItem'>
 
 export const taskActions = {
-  SELECT_PROVIDER: '选人', SUBMIT: '提交完成说明', RESUBMIT: '重新提交', CONFIRM: '验收'
+  SELECT_PROVIDER: '去选人', SUBMIT: '去交付', RESUBMIT: '重新提交', CONFIRM: '去验收'
 } satisfies Record<NonNullable<Item['nextAction']>, string>
 
 export const taskRoles = {
@@ -17,7 +17,7 @@ export function taskProgress(item: Item) {
   if (item.nextAction === 'CONFIRM') return '对方已提交'
   if (item.nextAction === 'SUBMIT') return '待交付'
   if (item.nextAction === 'RESUBMIT') return '已退回'
-  if (item.fulfillmentStatus === 'IN_PROGRESS') return item.submittedAt ? '等对方补交' : '等对方交付'
+  if (item.fulfillmentStatus === 'IN_PROGRESS') return '等' + (item.peerName || '对方') + (item.submittedAt ? '补交' : '交付')
   if (item.fulfillmentStatus === 'PENDING_CONFIRMATION') return '等发布者验收'
   if (item.fulfillmentStatus) return fulfillmentStatuses[item.fulfillmentStatus]
   if (item.taskStatus === 'OPEN' && formatDeadlineStatus(item.deadline).expired) return '招募已截止'
@@ -27,8 +27,8 @@ export function taskProgress(item: Item) {
 
 export function taskTimeLimit(item: Item) {
   if (!item.dueAt) return
-  if (item.nextAction === 'SELECT_PROVIDER') return formatDeadlineStatus(item.dueAt).text
-  if (item.nextAction === 'CONFIRM') return formatShortDateTime(item.dueAt) + ' 起可能自动验收'
+  if (item.nextAction === 'SELECT_PROVIDER') return formatDeadlineMoment(item.dueAt) + ' 停止招募'
+  if (item.nextAction === 'CONFIRM') return formatDeadlineMoment(item.dueAt) + ' 起可能自动验收'
 }
 
 export function taskDestination(taskId?: number, fulfillmentId?: number) {
@@ -42,10 +42,27 @@ export function applicationDestination(item: Schema<'MyTaskApplicationView'>) {
   return taskDestination(task?.id, selected ? task.currentFulfillmentId : undefined)
 }
 
-export function historyAction(item: Schema<'MyFulfillmentView'>) {
-  const status = item.fulfillment?.status
-  if (status === 'IN_PROGRESS' && item.myRole === 'PROVIDER') return item.submittedAt ? '重新提交' : '去交付'
-  if (status === 'PENDING_CONFIRMATION' && item.myRole === 'REQUESTER') return '去验收'
-  if (status === 'DISPUTED') return '查看争议'
-  return '查看记录'
+export function publishedItem(task: Schema<'TaskListItemView'>): Item {
+  const selecting = !!task.candidateCount && !formatDeadlineStatus(task.deadline).expired
+  return {
+    taskId: task.id, title: task.title, taskStatus: task.status, myRole: 'REQUESTER',
+    fulfillmentId: task.currentFulfillmentId, fulfillmentStatus: task.fulfillmentStatus,
+    peerId: task.providerId, peerName: task.providerName,
+    rewardType: task.rewardType, rewardAmount: task.rewardAmount, rewardDescription: task.rewardDescription,
+    candidateCount: task.candidateCount, deadline: task.deadline, dueAt: selecting ? task.deadline : undefined,
+    nextAction: selecting ? 'SELECT_PROVIDER' : task.fulfillmentStatus === 'PENDING_CONFIRMATION' ? 'CONFIRM' : undefined
+  }
+}
+
+export function historyItem({ task, fulfillment, myRole, peerName, submittedAt }: Schema<'MyFulfillmentView'>): Item {
+  const status = fulfillment?.status
+  let nextAction: Item['nextAction']
+  if (status === 'IN_PROGRESS' && myRole === 'PROVIDER') nextAction = submittedAt ? 'RESUBMIT' : 'SUBMIT'
+  if (status === 'PENDING_CONFIRMATION' && myRole === 'REQUESTER') nextAction = 'CONFIRM'
+  return {
+    taskId: task?.id, title: task?.title, myRole, peerName, submittedAt, nextAction,
+    fulfillmentId: fulfillment?.id, fulfillmentStatus: status,
+    peerId: myRole === 'REQUESTER' ? fulfillment?.providerId : undefined,
+    rewardType: task?.rewardType, rewardAmount: task?.rewardAmount, rewardDescription: task?.rewardDescription
+  }
 }

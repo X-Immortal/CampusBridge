@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
-import { deadlineInFuture, fulfillmentActions, withdrawalCostsCredit, automaticAcceptanceAt } from '@/composables/task/taskState'
+import { fulfillmentPeer, settlementNote, deadlineInFuture, fulfillmentActions, withdrawalCostsCredit, automaticAcceptanceAt } from '@/composables/task/taskState'
+import { publishedItem, historyItem, applicationDestination, taskProgress } from '@/composables/task/taskOverview'
 import { formatDateTime } from '@/composables/presentation'
 import { applicationStatuses, fulfillmentStatuses, rewardTypes, taskCategories, taskStatuses } from '@/constants/task'
 
@@ -85,5 +86,44 @@ describe('1.0 任务契约', () => {
     assert.ok(!disputed.submit && !disputed.withdraw)
     assert.equal(fulfillmentActions({ ...awaiting, status: 'DISPUTE_COMPLETED' }, 2).review, true)
     assert.equal(fulfillmentActions({ ...awaiting, status: 'DISPUTE_COMPLETED' }, 4).review, false)
+  })
+})
+
+describe('我的任务与协作详情', () => {
+  it('发布列表区分选人、验收和争议，过期的申请不再提示选人', () => {
+    const task = { id: 10, candidateCount: 2, deadline: '2098-12-20T12:00:00' }
+    assert.equal(publishedItem(task).nextAction, 'SELECT_PROVIDER')
+    assert.equal(publishedItem({ ...task, deadline: '2000-01-01T12:00:00' }).nextAction, undefined)
+    assert.equal(publishedItem({ fulfillmentStatus: 'PENDING_CONFIRMATION' }).nextAction, 'CONFIRM')
+    assert.equal(taskProgress(publishedItem({ fulfillmentStatus: 'DISPUTED' })), '争议中')
+  })
+
+  it('退回后双方分别看到重交操作和等待状态', () => {
+    const record: Schema<'MyFulfillmentView'> = {
+      fulfillment: { id: 7, status: 'IN_PROGRESS', providerId: 3 }, submittedAt: '2026-12-12T12:00:00'
+    }
+    assert.equal(historyItem({ ...record, myRole: 'PROVIDER' }).nextAction, 'RESUBMIT')
+    const owner = historyItem({ ...record, myRole: 'REQUESTER', peerName: '陈月' })
+    assert.equal(owner.nextAction, undefined)
+    assert.equal(taskProgress(owner), '等陈月补交')
+  })
+
+  it('换人后旧申请和协作记录不会指向新接单者', () => {
+    const task = { id: 1, providerId: 4, currentFulfillmentId: 9, providerReputation: { creditScore: 99 } }
+    assert.equal(applicationDestination({ task, application: { status: 'ACCEPTED', applicantId: 3 } })?.name, 'task-detail')
+    const record = { requesterId: 2, providerId: 3, providerName: '梁帆' }
+    const peer = fulfillmentPeer(record, task, 2)
+    assert.equal(peer?.id, 3)
+    assert.equal(peer?.reputation, undefined)
+    assert.equal(fulfillmentPeer(record, task, 4), undefined)
+  })
+
+  it('结算说明按本次履约和支付方式展示', () => {
+    const task = { rewardType: 'ONLINE' as const, rewardAmount: 12 }
+    assert.equal(settlementNote(task, 'DISPUTED'), '已托管 12 积分')
+    assert.equal(settlementNote(task, 'DISPUTE_COMPLETED'), '已结算给接单者 12 积分')
+    assert.equal(settlementNote(task, 'TERMINATED_PROVIDER_BREACH'), '已退回发布者 12 积分')
+    assert.equal(settlementNote(task, 'WITHDRAWN'), undefined)
+    assert.equal(settlementNote({ rewardType: 'OFFLINE' }, 'COMPLETED'), undefined)
   })
 })

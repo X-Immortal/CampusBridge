@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
@@ -13,6 +14,11 @@ const props = defineProps<{
 }>()
 
 const route = useRoute()
+const expanded = ref(false)
+const visible = computed(() => {
+  const items = props.history ?? []
+  return route.meta.admin || expanded.value || items.length <= 5 ? items : items.slice(-4)
+})
 
 function operatorLabel(userId?: number) {
   if (!userId) return ''
@@ -28,31 +34,38 @@ function operatorLabel(userId?: number) {
     </header>
 
     <EmptyState v-if="!history?.length" text="暂无履约记录" />
-    <el-timeline v-else class="history-timeline">
-      <el-timeline-item v-for="event in history" :key="event.id" :timestamp="formatDateTime(event.createdAt)">
-        <div class="history-row">
-          <div class="actions">
-            <strong>{{ fulfillmentEvents[event.eventType] }}</strong>
-            <DisplayLabel v-if="event.fromStatus" :value="event.fromStatus" :labels="fulfillmentStatuses" />
-            <span v-if="event.fromStatus && event.fromStatus !== event.toStatus" class="muted" aria-label="变更为">→</span>
-            <DisplayLabel v-if="event.fromStatus !== event.toStatus" :value="event.toStatus" :labels="fulfillmentStatuses" />
-            <template v-if="showAuthors && event.operatorId">
-              <router-link
-                class="crumb-link"
-                :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId: event.operatorId } }"
-              >
-                {{ operatorLabel(event.operatorId) }}
-              </router-link>
-            </template>
+    <template v-else>
+      <el-button
+        v-if="visible.length < history.length"
+        link type="primary" class="earlier" @click="expanded = true"
+      >查看更早的 {{ history.length - visible.length }} 条记录</el-button>
+      <el-timeline class="history-timeline">
+        <el-timeline-item v-for="event in visible" :key="event.id" :timestamp="formatDateTime(event.createdAt)">
+          <div class="history-row">
+            <div class="actions">
+              <strong>{{ fulfillmentEvents[event.eventType] }}</strong>
+              <DisplayLabel v-if="event.fromStatus" :value="event.fromStatus" :labels="fulfillmentStatuses" />
+              <span v-if="event.fromStatus && event.fromStatus !== event.toStatus" class="muted" aria-label="变更为">→</span>
+              <DisplayLabel v-if="event.fromStatus !== event.toStatus" :value="event.toStatus" :labels="fulfillmentStatuses" />
+              <template v-if="showAuthors && event.operatorId">
+                <router-link
+                  class="crumb-link"
+                  :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId: event.operatorId } }"
+                >
+                  {{ operatorLabel(event.operatorId) }}
+                </router-link>
+              </template>
+            </div>
+            <p v-if="event.note" class="preserve-lines history-note">{{ event.note }}</p>
           </div>
-          <p v-if="event.note" class="preserve-lines history-note">{{ event.note }}</p>
-        </div>
-      </el-timeline-item>
-    </el-timeline>
+        </el-timeline-item>
+      </el-timeline>
+    </template>
   </section>
 </template>
 
 <style scoped>
+.earlier { margin-bottom: 15px; }
 .history-timeline {
   padding-left: 2px;
 }
