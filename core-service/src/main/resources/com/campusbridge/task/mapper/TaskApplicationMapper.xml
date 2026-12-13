@@ -28,7 +28,8 @@
            a.message AS application_message, a.status AS application_status,
            a.created_at AS application_created_at, a.handled_at AS application_handled_at,
            <include refid="com.campusbridge.task.mapper.TaskMapper.listColumns"/>,
-           NULL AS route_hint, t.status, t.created_at, t.updated_at
+           NULL AS route_hint, t.status, t.created_at, t.updated_at,
+           NULL AS fulfillment_status, NULL AS candidate_count
     FROM task_applications a
     JOIN tasks t ON t.id = a.task_id
     LEFT JOIN user_profiles req ON req.user_id = t.requester_id

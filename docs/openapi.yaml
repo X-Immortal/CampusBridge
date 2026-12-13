@@ -5931,6 +5931,8 @@ paths:
           default: PENDING
           enum:
           - PENDING
+          - ACTIVE
+          - ENDED
           - RECENT
       - description: 页码，从 1 开始
         in: query
@@ -10497,6 +10499,10 @@ components:
       properties:
         campus:
           type: string
+        candidateCount:
+          type: integer
+          format: int32
+          description: 仅本人发布列表返回的有效待选人数
         category:
           type: string
           description: 任务品类
@@ -10519,6 +10525,18 @@ components:
           type: string
         description:
           type: string
+        fulfillmentStatus:
+          type: string
+          description: 仅本人发布列表返回的当前履约状态
+          enum:
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - DISPUTE_COMPLETED
+          - WITHDRAWN
+          - TERMINATED_PROVIDER_BREACH
+          - TERMINATED_REQUESTER_BREACH
         id:
           type: integer
           format: int64
@@ -10590,6 +10608,9 @@ components:
         deadline:
           type: string
           format: date-time
+        disputeId:
+          type: integer
+          format: int64
         dueAt:
           type: string
           format: date-time
@@ -10627,6 +10648,18 @@ components:
           format: int64
         peerName:
           type: string
+        rewardAmount:
+          type: integer
+          format: int32
+        rewardDescription:
+          type: string
+        rewardType:
+          type: string
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
+          enum:
+          - FREE
+          - ONLINE
+          - OFFLINE
         submittedAt:
           type: string
           format: date-time
@@ -10664,6 +10697,10 @@ components:
       properties:
         campus:
           type: string
+        candidateCount:
+          type: integer
+          format: int32
+          description: 仅本人发布列表返回的有效待选人数
         category:
           type: string
           description: 任务品类
@@ -10686,6 +10723,18 @@ components:
           type: string
         description:
           type: string
+        fulfillmentStatus:
+          type: string
+          description: 仅本人发布列表返回的当前履约状态
+          enum:
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - DISPUTE_COMPLETED
+          - WITHDRAWN
+          - TERMINATED_PROVIDER_BREACH
+          - TERMINATED_REQUESTER_BREACH
         id:
           type: integer
           format: int64

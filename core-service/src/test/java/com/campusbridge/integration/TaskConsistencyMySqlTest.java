@@ -323,8 +323,12 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(tasks.overview(provider, pending, page).items()).singleElement().satisfies(item -> {
             assertThat(item.nextAction()).isEqualTo(TaskNextAction.SUBMIT);
             assertThat(item.fulfillmentId()).isEqualTo(fid);
+            assertThat(item.rewardType()).isEqualTo(RewardType.ONLINE);
             assertThat(item.dueAt()).isNull();
         });
+        assertThat(tasks.overview(owner, TaskOverviewSection.ACTIVE, page).total()).isOne();
+        assertThat(tasks.overview(provider, TaskOverviewSection.ACTIVE, page).total()).isZero();
+        assertThat(tasks.overview(owner, TaskOverviewSection.ENDED, page).total()).isZero();
         assertThat(tasks.overview(owner, recent, page).items().get(0).peerId()).isEqualTo(provider);
         var proof = new SubmitCompletionRequest("已提交");
         long first = completion.submitCompletionProof(provider, id, proof).getId();
@@ -344,6 +348,9 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(tasks.overview(owner, pending, page).items().get(0).dueAt()).isNull();
         completion.confirmCompletion(owner, id, fid, second);
         assertThat(tasks.pendingCount(owner)).isZero();
+        assertThat(tasks.overview(owner, TaskOverviewSection.ACTIVE, page).total()).isZero();
+        assertThat(tasks.overview(owner, TaskOverviewSection.ENDED, page).total()).isOne();
+        assertThat(tasks.overview(provider, TaskOverviewSection.ENDED, page).total()).isOne();
         assertThat(tasks.overview(owner, recent, page).items().get(0).fulfillmentStatus())
                 .isEqualTo(FulfillmentStatus.COMPLETED);
         assertThat(tasks.overview(user(true, false), recent, page).items()).isEmpty();

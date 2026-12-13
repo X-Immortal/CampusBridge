@@ -262,7 +262,14 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get("/users/me/tasks").param("keyword", prefix)
                         .header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.items[0].status").value("IN_PROGRESS"));
+                .andExpect(jsonPath("$.data.items[0].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.items[0].fulfillmentStatus").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].candidateCount").doesNotExist());
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix).param("status", "IN_PROGRESS")
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].fulfillmentStatus").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.items[0].candidateCount").value(0));
         mvc.perform(get("/users/me/tasks").param("keyword", prefix).param("role", "REQUESTER")
                         .header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));

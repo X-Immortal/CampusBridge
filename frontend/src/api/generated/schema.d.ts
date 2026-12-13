@@ -4515,6 +4515,11 @@ export interface components {
         TaskListItemView: {
             campus?: string;
             /**
+             * Format: int32
+             * @description 仅本人发布列表返回的有效待选人数
+             */
+            candidateCount?: number;
+            /**
              * @description 任务品类
              * @enum {string}
              */
@@ -4528,6 +4533,11 @@ export interface components {
             deadline?: string;
             deliveryLocation?: string;
             description?: string;
+            /**
+             * @description 仅本人发布列表返回的当前履约状态
+             * @enum {string}
+             */
+            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
             /** Format: int64 */
             id?: number;
             location?: string;
@@ -4574,6 +4584,8 @@ export interface components {
             confirmationTimeoutRemindedAt?: string;
             /** Format: date-time */
             deadline?: string;
+            /** Format: int64 */
+            disputeId?: number;
             /**
              * Format: date-time
              * @description 选人截止时间或提醒后可自动验收的起始时间
@@ -4593,6 +4605,14 @@ export interface components {
             /** Format: int64 */
             peerId?: number;
             peerName?: string;
+            /** Format: int32 */
+            rewardAmount?: number;
+            rewardDescription?: string;
+            /**
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
+             * @enum {string}
+             */
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             /** Format: date-time */
             submittedAt?: string;
             /** Format: int64 */
@@ -4613,6 +4633,11 @@ export interface components {
         TaskView: {
             campus?: string;
             /**
+             * Format: int32
+             * @description 仅本人发布列表返回的有效待选人数
+             */
+            candidateCount?: number;
+            /**
              * @description 任务品类
              * @enum {string}
              */
@@ -4626,6 +4651,11 @@ export interface components {
             deadline?: string;
             deliveryLocation?: string;
             description?: string;
+            /**
+             * @description 仅本人发布列表返回的当前履约状态
+             * @enum {string}
+             */
+            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "DISPUTE_COMPLETED" | "WITHDRAWN" | "TERMINATED_PROVIDER_BREACH" | "TERMINATED_REQUESTER_BREACH";
             /** Format: int64 */
             id?: number;
             location?: string;
@@ -10824,7 +10854,7 @@ export interface operations {
     taskOverview: {
         parameters: {
             query?: {
-                section?: "PENDING" | "RECENT";
+                section?: "PENDING" | "ACTIVE" | "ENDED" | "RECENT";
                 /** @description 页码，从 1 开始 */
                 page?: number;
                 /** @description 每页条数 */

@@ -1,6 +1,7 @@
 package com.campusbridge.task.dto.view;
 
 import com.campusbridge.task.enums.FulfillmentStatus;
+import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskNextAction;
 import com.campusbridge.task.enums.TaskOverviewRole;
 import com.campusbridge.task.enums.TaskStatus;
@@ -14,5 +15,6 @@ public record TaskOverviewItem(
         TaskNextAction nextAction, int candidateCount, LocalDateTime deadline,
         LocalDateTime submittedAt, LocalDateTime confirmationTimeoutRemindedAt,
         @Schema(description = "选人截止时间或提醒后可自动验收的起始时间") LocalDateTime dueAt,
-        LocalDateTime updatedAt) {
+        LocalDateTime updatedAt, RewardType rewardType, Integer rewardAmount, String rewardDescription,
+        Long disputeId) {
 }
