@@ -118,11 +118,20 @@ describe('我的任务与协作详情', () => {
     const task = { id: 10, candidateCount: 2, deadline: '2098-12-20T12:00:00' }
     const selecting = publishedItem(task)
     assert.equal(selecting.nextAction, 'SELECT_PROVIDER')
-    assert.equal(taskSchedule(selecting).context, '2 人待选')
+    assert.equal(taskProgress(selecting), '2 人待选')
+    assert.equal(taskSchedule(selecting).context, undefined)
     assert.match(taskSchedule(selecting).deadline ?? '', /12:00 停止招募/)
     assert.equal(publishedItem({ ...task, deadline: '2000-01-01T12:00:00' }).nextAction, undefined)
     assert.equal(publishedItem({ fulfillmentStatus: 'PENDING_CONFIRMATION' }).nextAction, 'CONFIRM')
     assert.equal(taskProgress(publishedItem({ fulfillmentStatus: 'DISPUTED' })), '争议中')
+  })
+
+  it('区分待本人处理的事项和等待对方的进展', () => {
+    const delivery = { fulfillmentStatus: 'IN_PROGRESS' } as const
+    assert.equal(taskProgress(delivery), '等待交付')
+    assert.equal(taskProgress({ ...delivery, nextAction: 'SUBMIT' }), '待我交付')
+    assert.equal(taskProgress({ ...delivery, nextAction: 'RESPOND' }), '待我答复')
+    assert.equal(taskProgress({ fulfillmentStatus: 'PENDING_CONFIRMATION', nextAction: 'CONFIRM' }), '待我验收')
   })
 
   it('双方看到提交时间，提醒后才有自动验收时间', () => {
@@ -157,6 +166,7 @@ describe('我的任务与协作详情', () => {
     }
     const provider = historyItem({ ...record, myRole: 'PROVIDER' })
     assert.equal(provider.nextAction, 'RESUBMIT')
+    assert.equal(taskProgress(provider), '待我补交')
     assert.equal(taskSchedule(provider).context, '上次提交已退回')
     const owner = historyItem({ ...record, myRole: 'REQUESTER', peerName: '陈月' })
     assert.equal(owner.nextAction, undefined)

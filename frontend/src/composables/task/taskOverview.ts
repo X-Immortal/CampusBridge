@@ -5,8 +5,8 @@ import { campusTimestamp, formatDeadlineMoment, formatDeadlineStatus, formatRela
 
 type Item = Schema<'TaskOverviewItem'>
 
-export const taskActions = {
-  SELECT_PROVIDER: '去选人', SUBMIT: '去交付', RESUBMIT: '重新提交', CONFIRM: '去验收', RESPOND: '去答复'
+const pendingStatuses = {
+  SELECT_PROVIDER: '待我选人', SUBMIT: '待我交付', RESUBMIT: '待我补交', CONFIRM: '待我验收', RESPOND: '待我答复'
 } satisfies Record<NonNullable<Item['nextAction']>, string>
 
 export function taskPeer(item: Item) {
@@ -20,6 +20,8 @@ function awaitingCancellation(deadline?: string) {
 }
 
 export function taskProgress(item: Item) {
+  if (item.nextAction === 'SELECT_PROVIDER' && item.candidateCount) return item.candidateCount + ' 人待选'
+  if (item.nextAction) return pendingStatuses[item.nextAction]
   if (item.fulfillmentStatus === 'IN_PROGRESS') {
     if (awaitingCancellation(item.deliveryDeadline)) return '正在取消'
     return item.submittedAt ? '等待补交' : '等待交付'
@@ -34,7 +36,7 @@ export function taskProgress(item: Item) {
 
 interface TaskSchedule {
   context?: string
-  accent?: 'selecting' | 'warning'
+  accent?: 'warning'
   deadline?: string
 }
 
@@ -67,7 +69,6 @@ export function taskSchedule(item: Item): TaskSchedule {
   if (item.taskStatus === 'OPEN' || item.nextAction === 'SELECT_PROVIDER') {
     const cutoff = item.deadline ?? item.dueAt
     const deadline = cutoff && !formatDeadlineStatus(cutoff).expired ? formatDeadlineMoment(cutoff) + ' 停止招募' : undefined
-    if (item.nextAction === 'SELECT_PROVIDER') return { context: (item.candidateCount ?? 0) + ' 人待选', accent: 'selecting', deadline }
     return { deadline }
   }
   return {}

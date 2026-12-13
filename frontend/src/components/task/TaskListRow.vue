@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { CheckCircle2, ChevronRight, CircleMinus, Clock3, FileEdit, TriangleAlert } from '@lucide/vue'
+import { CheckCircle2, ChevronRight, CircleDot, CircleMinus, Clock3, FileEdit, TriangleAlert } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
 import ChatAvatar from '@/components/chat/ChatAvatar.vue'
 
-const icons = { waiting: Clock3, done: CheckCircle2, warning: TriangleAlert, closed: CircleMinus, draft: FileEdit }
+const icons = { pending: CircleDot, waiting: Clock3, done: CheckCircle2, warning: TriangleAlert, closed: CircleMinus, draft: FileEdit }
 defineProps<{
   to?: RouteLocationRaw
   title?: string
   peerName?: string
   peerId?: number
   note?: string
-  action?: string
   progress?: string
   tone?: keyof typeof icons
   deadline?: string
@@ -32,14 +31,13 @@ defineProps<{
     </div>
     <div class="row-actions">
       <div class="row-state">
-        <span v-if="action" class="next">{{ action }}</span>
-        <span v-else class="progress" :class="tone">
+        <span class="progress" :class="tone">
           <component :is="icons[tone ?? 'waiting']" :size="14" aria-hidden="true" />
           {{ progress }}
         </span>
         <span v-if="deadline || time" class="row-time tabular" :class="{ deadline }">{{ deadline || time }}</span>
       </div>
-      <ChevronRight v-if="to && !action" class="chevron" :size="15" aria-hidden="true" />
+      <ChevronRight v-if="to" class="chevron" :size="15" aria-hidden="true" />
     </div>
   </article>
 </template>
@@ -81,21 +79,12 @@ defineProps<{
 .row-state { display: grid; justify-items: end; gap: 6px; }
 .progress { display: inline-flex; align-items: center; gap: 7px; }
 .progress svg { color: var(--color-brand); }
+.progress.pending { color: var(--color-brand); font-weight: 600; }
 .progress.done svg { color: var(--color-success-text); }
 .progress.closed svg, .row-time { color: var(--color-text-muted); }
 .progress.warning, .progress.warning svg, .deadline { color: var(--color-warning-text); }
 .chevron { color: var(--color-text-placeholder); flex: none; }
 .row-time { font-size: .95em; line-height: 1.45; word-break: keep-all; text-wrap: balance; }
-.next {
-  text-align: center;
-  color: var(--color-brand);
-  background: var(--color-brand-soft);
-  min-width: 86px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 6px;
-}
-.work-row:is(:hover, :focus-within) .next { color: white; background: var(--color-brand); }
 .row-note { margin-top: 5px; font-size: var(--font-size-sm); color: var(--color-text-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .row-icon { display: inline-grid; place-items: center; color: var(--color-brand); background: var(--color-brand-soft); width: var(--chat-avatar-size); aspect-ratio: 1; border-radius: 50%; }
 @container (max-width: 560px) {
@@ -107,7 +96,6 @@ defineProps<{
   .progress { gap: 5px; }
   .progress svg, .chevron { width: 12px; }
   .row-time { font-size: .92em; }
-  .next { min-width: 72px; }
   .row-note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
 </style>

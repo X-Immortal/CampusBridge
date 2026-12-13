@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { ClipboardList, Users } from '@lucide/vue'
 import type { Schema } from '@/api/types'
-import { taskActions, taskDestination, taskPeer, taskProgress, taskRecordTime, taskSchedule } from '@/composables/task/taskOverview'
+import { taskDestination, taskPeer, taskProgress, taskRecordTime, taskSchedule } from '@/composables/task/taskOverview'
 import TaskListRow from './TaskListRow.vue'
 import TaskReward from './TaskReward.vue'
 
@@ -13,6 +13,7 @@ const destination = computed(() => {
   return taskDestination(taskId, fulfillmentId)
 })
 const tone = computed(() => {
+  if (props.item.nextAction) return 'pending'
   const status = props.item.fulfillmentStatus ?? props.item.taskStatus
   if (status === 'DISPUTED' || status === 'REJECTED') return 'warning'
   if (status === 'COMPLETED') return 'done'
@@ -25,7 +26,7 @@ const schedule = computed(() => taskSchedule(props.item))
 <template>
   <TaskListRow
     v-if="destination" :to="destination" :title="item.title" :peer-name="item.peerName" :peer-id="item.peerId"
-    :action="item.nextAction && taskActions[item.nextAction]" :progress="taskProgress(item)" :tone="tone"
+    :progress="taskProgress(item)" :tone="tone"
     :deadline="schedule.deadline" :time="time ?? taskRecordTime(item.updatedAt)"
   >
     <template #icon>
@@ -40,6 +41,5 @@ const schedule = computed(() => taskSchedule(props.item))
 
 <style scoped>
 .context { color: var(--color-text-muted); }
-.selecting { color: var(--color-brand); }
 .warning { color: var(--color-warning-text); }
 </style>
