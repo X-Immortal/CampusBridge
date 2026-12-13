@@ -2,8 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import type { Schema } from '@/api/types'
-import { acceptDirect, cancelTask, createApplication, listMyApplications, withdrawApplication } from '@/api/task'
+import type { Result, Schema } from '@/api/types'
+import { acceptDirect, cancelTask, createApplication, pageMyApplications, withdrawApplication } from '@/api/task'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
@@ -18,19 +18,26 @@ const route = useRoute()
 const session = useSessionStore()
 const overview = useTaskOverviewStore()
 const { busy, run } = useAction()
-const { data, loading, error, load } = useRequest<Schema<'MyTaskApplicationView'>[]>()
+const { data, loading, error, load } = useRequest<Result<'pageMyApplications'>>()
 const applying = ref(false)
 const applyMessage = ref('')
 const applyError = ref('')
 const { confirmDiscard } = useUnsavedChanges(() => applying.value && !!applyMessage.value.trim(), () => busy.value && applying.value)
 
 const owner = computed(() => !!session.identity && props.task.requesterId === session.identity.id)
-const ownApplication = computed(() => data.value?.find(item => item.task?.id === props.task.id)?.application)
+const ownApplication = computed(() => {
+  const item = data.value?.items?.[0]
+  return item?.task?.id === props.task.id && item?.application?.applicantId === session.identity?.id
+    ? item?.application : undefined
+})
 const pending = computed(() => ownApplication.value?.status === 'PENDING')
 const mayApply = computed(() => !loading.value && !error.value && !pending.value && ownApplication.value?.status !== 'ACCEPTED')
 
 function reloadApplications() {
-  if (session.identity && !owner.value && props.task.matchingMode === 'APPLICATION') return load(listMyApplications)
+  const taskId = props.task.id
+  if (taskId && session.identity && !owner.value && props.task.matchingMode === 'APPLICATION') {
+    return load(() => pageMyApplications({ taskId, size: 1 }))
+  }
 }
 
 async function cancel() {

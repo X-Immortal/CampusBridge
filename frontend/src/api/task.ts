@@ -1,5 +1,5 @@
 import { getBusinessImage, jsonPart, multipart, request } from './http'
-import type { Query, Schema } from './types'
+import type { Query, Result, Schema } from './types'
 
 export function getDispute(id: number) {
   return request<NonNullable<Schema<'ApiResponseDisputeView'>['data']>>({ method: 'GET', url: `/disputes/${id}` })
@@ -21,16 +21,16 @@ export function getFulfillmentDetail(fulfillmentId: number) {
   return request<NonNullable<Schema<'ApiResponseFulfillmentDetailView'>['data']>>({ method: 'GET', url: `/fulfillments/${fulfillmentId}` })
 }
 
-export function listMyApplications() {
-  return request<NonNullable<Schema<'ApiResponseListMyTaskApplicationView'>['data']>>({ method: 'GET', url: '/task-applications/mine' })
+export function pageMyApplications(params: Query<'pageMyApplications'>) {
+  return request<Result<'pageMyApplications'>>({ method: 'GET', url: '/task-applications/mine/page', params })
 }
 
 export function withdrawApplication(applicationId: number) {
   return request<NonNullable<Schema<'ApiResponseTaskApplicationView'>['data']>>({ method: 'DELETE', url: `/task-applications/${applicationId}` })
 }
 
-export function listTaskDrafts() {
-  return request<NonNullable<Schema<'ApiResponseListTaskDraftView'>['data']>>({ method: 'GET', url: '/task-drafts' })
+export function pageTaskDrafts(params: Query<'pageTaskDrafts'>) {
+  return request<Result<'pageTaskDrafts'>>({ method: 'GET', url: '/task-drafts/page', params })
 }
 
 export function createTaskDraft(data: Schema<'SaveTaskDraftRequest'>) {

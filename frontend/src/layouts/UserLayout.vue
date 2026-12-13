@@ -107,6 +107,7 @@ function handlePublish(command: string) {
 
 <template>
   <div class="user-shell" :class="{
+    'user-shell--tasks': route.name === 'my-tasks',
     'user-shell--messages': messageRoutes.includes(String(route.name)),
     'user-shell--thread': route.name === 'message-thread'
   }">
@@ -196,6 +197,20 @@ function handlePublish(command: string) {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+.user-shell--tasks {
+  min-height: 100dvh;
+  background: #e6e9f1;
+}
+.user-shell--tasks .app-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  margin-block: 16px;
+}
+@media (max-width: 880px) {
+  .user-shell--tasks .app-main { margin-block: 10px; }
 }
 
 .user-shell--messages {
