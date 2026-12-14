@@ -22,9 +22,8 @@ defineProps<{ title: string; fallback: RouteLocationRaw; backLabel: string }>()
 .task-page { overflow-wrap: anywhere; }
 .page-bar, .tools { display: flex; align-items: center; gap: 10px; }
 .page-bar {
-  padding: 10px var(--task-gutter);
+  padding: 14px var(--task-gutter) 6px;
   min-height: 58px;
-  border-bottom: 1px solid var(--color-divider);
   font-size: var(--font-size-sm);
 }
 .page-bar :deep(.crumb-back) { margin-left: -8px; padding-right: 6px; font-weight: 500; }
@@ -35,12 +34,12 @@ defineProps<{ title: string; fallback: RouteLocationRaw; backLabel: string }>()
 .tools :deep(.el-button.is-link) { color: var(--color-text-secondary); font-size: inherit; }
 .tools :deep(.el-button.is-link:hover) { color: var(--color-brand); }
 .task-page :deep(.task-article) {
-  width: min(100%, 860px);
+  width: 100%;
   margin-inline: auto;
-  padding: 28px var(--task-gutter) 32px;
+  padding: 14px var(--task-gutter) 32px;
   min-width: 0;
 }
-.task-page :deep(h1) { margin: 0; font-size: var(--font-size-xl); line-height: 1.4; letter-spacing: -.015em; }
+.task-page :deep(.task-article > h1), .task-page :deep(.task-heading h1) { margin: 0; font-size: var(--font-size-xl); line-height: 1.4; letter-spacing: -.015em; }
 .task-page :deep(.task-heading) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .task-page :deep(.task-heading > :last-child) { flex: none; }
 .task-page :deep(.load-error) { margin: var(--task-gutter); }
@@ -62,11 +61,14 @@ defineProps<{ title: string; fallback: RouteLocationRaw; backLabel: string }>()
 }
 .task-page :deep(details[open] > summary::before) { transform: translateY(-1px) rotate(45deg); }
 .task-page :deep(summary:hover) { color: var(--color-brand); }
+@media (min-width: 881px) {
+  .task-page { --task-gutter: 40px; }
+}
 @media (max-width: 740px) {
   .page-bar { min-height: 50px; padding-block: 8px; gap: 4px; }
   .tools { gap: 6px; }
   .task-page :deep(.task-article) { padding-block: 20px 24px; }
-  .task-page :deep(h1) { font-size: 1.15rem; }
+  .task-page :deep(.task-article > h1), .task-page :deep(.task-heading h1) { font-size: 1.15rem; }
 }
 @media (max-width: 400px) {
   .page-bar { font-size: var(--font-size-xs); }

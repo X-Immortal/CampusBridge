@@ -144,7 +144,7 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
       </section>
 
       <template v-else>
-        <LoadState :loading="loading" :error="error" :empty="!records?.result.items?.length" :empty-text="emptyText" @retry="reload">
+        <LoadState :loading="loading && !records" :error="error" :empty="!records?.result.items?.length" :empty-text="emptyText" @retry="reload">
           <template #empty>
             <router-link v-if="!filtered && board !== 'drafts'" class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去发现找任务</router-link>
           </template>

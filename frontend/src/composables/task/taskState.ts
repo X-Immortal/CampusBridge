@@ -1,5 +1,5 @@
 import type { Schema } from '@/api/types'
-import { campusTimestamp } from '@/composables/presentation'
+import { campusTimestamp, formatDeadlineMoment } from '@/composables/presentation'
 
 type Fulfillment = Schema<'TaskFulfillmentView'>
 
@@ -99,11 +99,32 @@ export function collaborationStage(detail: Schema<'FulfillmentDetailView'>, view
       if (cancellation && campusTimestamp(cancellation) <= now) return '正在取消'
       if (pending) return pending.initiatorId === viewer ? '等对方答复' : '待我答复'
       if (revision) return requester ? '等对方补交' : '待我补交'
-      return requester ? '等对方交付' : '待我交付'
+      return requester ? '等待交付' : '待我交付'
     case 'PENDING_CONFIRMATION': return requester ? '待我验收' : '等对方验收'
     case 'DISPUTED': return '等待裁决'
     case 'COMPLETED': return '已完成'
     case 'WITHDRAWN': return '已解除'
     case 'TERMINATED': return detail.history?.some(item => item.eventType === 'DELIVERY_TIMEOUT_CANCELLED') ? '超时取消' : '已终止'
   }
+}
+
+export function collaborationTiming(detail: Schema<'FulfillmentDetailView'>, viewer?: number, now = Date.now()) {
+  const record = detail.fulfillment
+  if (record?.status === 'IN_PROGRESS') {
+    const cancellation = deliveryCancellation(record.deliveryDeadline, now)
+    if (cancellation && campusTimestamp(cancellation) <= now) return { deadline: '交付逾期已满 7 天' }
+    const pending = detail.negotiations?.find(item => item.status === 'PENDING')
+    if (pending?.expiresAt) {
+      const suffix = pending.initiatorId === viewer ? ' 申请到期' : ' 前答复'
+      return { deadline: formatDeadlineMoment(pending.expiresAt) + suffix }
+    }
+    if (cancellation) return { deadline: formatDeadlineMoment(cancellation) + ' 自动取消' }
+    const suffix = detail.submissions?.[0]?.proof?.rejectedAt ? ' 前补交' : ' 前交付'
+    return { deadline: record.deliveryDeadline && formatDeadlineMoment(record.deliveryDeadline) + suffix }
+  }
+  if (record?.status === 'PENDING_CONFIRMATION') {
+    const at = detail.submissions?.[0]?.proof?.submittedAt ?? record.submittedAt
+    return { time: at && formatDeadlineMoment(at) + ' 提交' }
+  }
+  return {}
 }

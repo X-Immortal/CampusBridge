@@ -99,7 +99,7 @@ function submit() {
   return update(() => proposeNegotiation(taskId, id, data), '已发出申请，等待对方答复')
 }
 
-defineExpose({ busy, openRelease: () => open('RELEASE') })
+defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: () => open('RELEASE') })
 </script>
 
 <template>
@@ -110,7 +110,6 @@ defineExpose({ busy, openRelease: () => open('RELEASE') })
       <el-button type="primary" :loading="busy" @click="decide('ACCEPT')">同意{{ pending.kind === 'EXTEND' ? '延期' : '解除合作' }}</el-button>
     </template>
   </template>
-  <el-button v-else-if="canExtend" :disabled="busy" @click="open('EXTEND')">申请延期</el-button>
   <el-dialog :model-value="!!mode" :title="title" width="min(94vw, 480px)" append-to-body destroy-on-close
     :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy" @close="mode = undefined">
     <el-form label-position="top" :disabled="busy" @submit.prevent="submit">

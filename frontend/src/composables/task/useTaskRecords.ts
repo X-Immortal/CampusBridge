@@ -5,6 +5,7 @@ import { pageMyApplications, pageTaskDrafts } from '@/api/task'
 import type { Query } from '@/api/types'
 import { applicationStatuses, fulfillmentRoles, fulfillmentStatuses, taskSorts, taskStatuses } from '@/constants/task'
 import { useRequest } from '@/composables/useRequest'
+import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 
 export type TaskBoard = 'overview' | 'published' | 'applications' | 'accepted' | 'drafts' | 'history'
@@ -57,12 +58,12 @@ export function useTaskRecords(board: ComputedRef<TaskBoard>) {
   function filter(key: 'q' | 'sort' | 'status' | 'role', value: string) {
     const reset = key === 'sort' && (value === 'CREATED_AT_DESC' || value === 'NEWEST')
     const next = reset ? undefined : value.trim() || undefined
-    void router.replace({ query: { ...route.query, board: board.value, [key]: next, page: undefined } })
+    void router.replace({ query: { ...route.query, collaboration: undefined, board: board.value, [key]: next, page: undefined } })
   }
 
   const page = computed({
     get: () => Math.max(1, Math.floor(Number(route.query.page) || 1)),
-    set: value => { void router.replace({ query: { ...route.query, page: value > 1 ? value : undefined } }) }
+    set: value => { void router.replace({ query: { ...route.query, collaboration: undefined, page: value > 1 ? value : undefined } }) }
   })
 
   async function fetchRecords() {
@@ -89,7 +90,14 @@ export function useTaskRecords(board: ComputedRef<TaskBoard>) {
     if (loading.value || error.value || current !== page.value || !result || result.items?.length || current === 1) return
     page.value = Math.max(1, Math.ceil((result.total ?? 0) / pageSize))
   }
-  watch([board, status, sort, role, keyword, page, needsVerification], reload, { immediate: true })
+  const overview = useTaskOverviewStore()
+  watch(() => overview.revision, () => {
+    if (route.query.collaboration && board.value !== 'overview') void reload()
+  })
+  watch([board, status, sort, role, keyword, page, needsVerification], () => {
+    records.value = undefined
+    void reload()
+  }, { immediate: true })
 
   return { records, loading, error, reload, page, filter, filtered, searchText, statuses, status, role, sorts, sort, needsVerification }
 }

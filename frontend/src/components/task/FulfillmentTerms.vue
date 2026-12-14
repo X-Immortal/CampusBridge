@@ -20,19 +20,19 @@ defineProps<{
       <MapPin :size="15" /> {{ [summary.campus, summary.location].filter(Boolean).join(' · ') }}
       <template v-if="task?.deliveryLocation"> → {{ task.deliveryLocation }}</template>
     </p>
-    <section v-if="hint" class="hint">
-      <strong><Lock :size="14" /> 私密交付提示</strong>
+    <details v-if="hint" class="hint">
+      <summary><Lock :size="14" /> 私密交付提示</summary>
       <p class="preserve-lines">{{ hint }}</p>
-    </section>
+    </details>
   </component>
 </template>
 
 <style scoped>
-.terms > * + * { margin-top: 9px; }
-h2 { font-size: var(--font-size-base); margin: 0; }
+.terms > * + * { margin-top: 6px; }
+h2 { font-size: .875rem; margin: 0; }
 p, .hint { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 p { margin-bottom: 0; line-height: 1.75; }
 svg { vertical-align: -2px; }
-.hint { border-left: 3px solid var(--color-border); padding-left: 14px; }
+.hint { margin-top: 14px; }
 .hint p { margin-top: 6px; }
 </style>

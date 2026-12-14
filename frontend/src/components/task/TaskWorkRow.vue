@@ -22,6 +22,7 @@ const schedule = computed(() => taskSchedule(props.item))
 <template>
   <TaskListRow
     v-if="destination" :to="destination" :title="item.title" :peer-name="item.peerName" :peer-id="item.peerId"
+    :applicants="item.nextAction === 'SELECT_PROVIDER' ? item.taskId : undefined"
     :progress="taskProgress(item)" :tone="tone"
     :deadline="schedule.deadline" :time="time ?? taskRecordTime(item.updatedAt)"
   >

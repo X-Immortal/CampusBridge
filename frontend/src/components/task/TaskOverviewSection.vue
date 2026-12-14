@@ -18,7 +18,7 @@ const titles = { PENDING: '待我处理', ACTIVE: '正在进行', ENDED: '最近
 const pageKey = computed(() => props.section.toLowerCase() + 'Page')
 const page = computed({
   get: () => Math.max(1, Math.floor(Number(route.query[pageKey.value]) || 1)),
-  set: value => { void router.replace({ query: { ...route.query, [pageKey.value]: value > 1 ? value : undefined } }) }
+  set: value => { void router.replace({ query: { ...route.query, collaboration: undefined, [pageKey.value]: value > 1 ? value : undefined } }) }
 })
 
 async function reload() {

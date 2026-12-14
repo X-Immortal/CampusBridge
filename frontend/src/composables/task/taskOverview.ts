@@ -1,3 +1,4 @@
+import type { RouteLocationResolved } from 'vue-router'
 import type { Schema } from '@/api/types'
 import { automaticAcceptanceAt, deliveryCancellation } from './taskState'
 import { fulfillmentStatuses, taskStatuses } from '@/constants/task'
@@ -76,6 +77,16 @@ export function taskSchedule(item: Item): TaskSchedule {
 
 export function taskRecordTime(time?: string, event = '更新') {
   if (time) return formatRelativeTime(time) + ' ' + event
+}
+
+export function canExpandCollaboration() {
+  return !window.matchMedia('(max-width: 580px)').matches
+}
+
+export function isCollaborationLocation(route: Pick<RouteLocationResolved, 'name' | 'params' | 'query'>, id?: number) {
+  if (!id) return false
+  if (route.name === 'my-tasks') return route.query.collaboration === String(id)
+  return route.name === 'fulfillment-detail' && route.params.fulfillmentId === String(id)
 }
 
 export function taskDestination(taskId?: number, fulfillmentId?: number) {

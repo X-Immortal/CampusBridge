@@ -9,6 +9,7 @@ import { useRequest } from '@/composables/useRequest'
 import { fulfillmentPeer, releaseEffect, settlementNote } from '@/composables/task/taskState'
 import { disputeRulings } from '@/constants/governance'
 import { fulfillmentRoles } from '@/constants/task'
+import { isCollaborationLocation } from '@/composables/task/taskOverview'
 import TaskPage from '@/components/task/TaskPage.vue'
 import TaskOptions from '@/components/task/TaskOptions.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -33,7 +34,7 @@ const isRequester = computed(() => !!session.identity && fulfillment.value?.requ
 const peer = computed(() => fulfillment.value && fulfillmentPeer(fulfillment.value, task.value, session.identity?.id))
 const fromOrder = computed(() => {
   const back = router.options.history.state.back
-  return typeof back === 'string' && router.resolve(back).path === '/fulfillments/' + dispute.value?.fulfillmentId
+  return typeof back === 'string' && isCollaborationLocation(router.resolve(back), dispute.value?.fulfillmentId)
 })
 const open = computed(() => dispute.value?.status === 'OPEN')
 const evidence = computed(() => data.value?.history?.filter(item => item.eventType === 'DISPUTE_EVIDENCE_ADDED' && item.note))

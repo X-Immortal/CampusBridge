@@ -8,6 +8,7 @@ import { useSessionStore } from '@/stores/session'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { fulfillmentActions, fulfillmentPeer } from '@/composables/task/taskState'
+import { isCollaborationLocation } from '@/composables/task/taskOverview'
 import TaskPage from '@/components/task/TaskPage.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskByline from '@/components/task/TaskByline.vue'
@@ -46,7 +47,7 @@ function reload() {
 
 function returnToOrder() {
   const back = router.options.history.state.back
-  if (typeof back === 'string' && router.resolve(back).path === router.resolve(order.value).path) router.back()
+  if (typeof back === 'string' && isCollaborationLocation(router.resolve(back), id.value)) router.back()
   else void router.replace(order.value)
 }
 

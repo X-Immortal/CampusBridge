@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ReviewReason from '@/components/shared/ReviewReason.vue'
 import { ElMessageBox } from 'element-plus'
+import { isCollaborationLocation, canExpandCollaboration } from '@/composables/task/taskOverview'
 import TaskPage from '@/components/task/TaskPage.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -32,14 +33,14 @@ const participant = computed(() => owner.value || (!!session.identity && task.va
 const { data: candidates, loading: looking, error: candidateError, load: loadCandidates } = useRequest<Schema<'TaskCandidateView'>[]>()
 const canSeeCandidates = computed(() => owner.value && task.value?.matchingMode === 'APPLICATION')
 const count = computed(() => candidates.value?.filter(item => item.status === 'PENDING' && item.verified).length ?? 0)
-const previousPath = computed(() => {
+const previousRoute = computed(() => {
   void route.fullPath
   const back = router.options.history.state.back
-  return typeof back === 'string' ? router.resolve(back).path : undefined
+  return typeof back === 'string' ? router.resolve(back) : undefined
 })
-const fromOrder = computed(() => previousPath.value === '/fulfillments/' + task.value?.currentFulfillmentId)
+const fromOrder = computed(() => previousRoute.value && isCollaborationLocation(previousRoute.value, task.value?.currentFulfillmentId))
 const showOriginal = computed(() => candidatesPage.value && canSeeCandidates.value
-  && previousPath.value && previousPath.value !== '/tasks/' + id.value)
+  && previousRoute.value && previousRoute.value.path !== '/tasks/' + id.value)
 const now = ref(Date.now())
 const timer = setInterval(() => { now.value = Date.now() }, 1000)
 onScopeDispose(() => clearInterval(timer))
@@ -108,7 +109,10 @@ async function selected() {
   await reload()
   const fulfillmentId = task.value?.currentFulfillmentId
   if (id.value === original && fulfillmentId && candidatesPage.value) {
-    await router.replace({ name: 'fulfillment-detail', params: { fulfillmentId } })
+    const fromList = previousRoute.value?.name === 'my-tasks'
+    await router.replace(fromList && canExpandCollaboration()
+      ? { name: 'my-tasks', query: { collaboration: String(fulfillmentId) } }
+      : { name: 'fulfillment-detail', params: { fulfillmentId } })
   }
 }
 
@@ -155,9 +159,6 @@ watch([task, candidatesPage], ([current, viewingList]) => {
         </template>
 
         <template v-else>
-          <TaskByline v-if="!owner" public-task role="REQUESTER" :user-id="task.requesterId" :name="task.requesterName" :reputation="task.requesterReputation">
-            <ChatStartButton :peer-id="task.requesterId" :context="{ type: 'TASK', id }" link />
-          </TaskByline>
           <div class="facts">
             <span v-if="task.category" class="category">{{ taskCategories[task.category] }}</span>
             <span v-if="task.matchingMode">{{ matchingModes[task.matchingMode] }}</span>
@@ -168,6 +169,9 @@ watch([task, candidatesPage], ([current, viewingList]) => {
             <span v-if="task.deliveryDeadline"><Clock3 :size="15" />{{ task.currentFulfillmentId ? '原定 ' : '' }}{{ formatDeadlineMoment(task.deliveryDeadline) }} 前交付</span>
             <span v-if="!recruiting && !statusNotice">{{ status }}</span>
           </div>
+          <TaskByline v-if="!owner" public-task role="REQUESTER" :user-id="task.requesterId" :name="task.requesterName" :reputation="task.requesterReputation">
+            <ChatStartButton :peer-id="task.requesterId" :context="{ type: 'TASK', id }" link />
+          </TaskByline>
           <div v-if="statusNotice" class="status-banner" :class="'status-banner--' + statusNotice.tone">
             <div>{{ statusNotice.text }}<ReviewReason v-if="owner && task.status === 'REJECTED'" type="TASK" :id="id" /></div>
           </div>
@@ -186,9 +190,10 @@ watch([task, candidatesPage], ([current, viewingList]) => {
             <p class="preserve-lines">{{ task.routeHint }}</p>
           </details>
 
-          <div v-if="participant && task.currentFulfillmentId && !fromOrder" class="decision">
+          <div v-if="participant && task.currentFulfillmentId" class="decision">
             <span class="muted">{{ owner ? '接单者 ' + task.providerName : '我已接单' }}</span>
-            <router-link class="paper-action paper-action--primary" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }">
+            <button v-if="fromOrder" type="button" class="paper-action paper-action--primary" @click="router.back()">本次协作 <ArrowRight :size="15" /></button>
+            <router-link v-else class="paper-action paper-action--primary" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }">
               {{ task.status === 'IN_PROGRESS' ? '进入本次协作' : '查看本次协作' }} <ArrowRight :size="15" />
             </router-link>
           </div>
@@ -209,8 +214,7 @@ watch([task, candidatesPage], ([current, viewingList]) => {
 </template>
 
 <style scoped>
-.offer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-.offer h1 { font-size: clamp(1.25rem, 2vw, 1.6rem); }
+.offer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .offer h2 { font-size: var(--font-size-base); margin: 0 0 5px; }
 .offer p { margin: 0; line-height: 1.8; }
 .offer details p { margin-top: 8px; }

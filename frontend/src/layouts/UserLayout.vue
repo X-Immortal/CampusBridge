@@ -205,6 +205,7 @@ function handlePublish(command: string) {
   background: var(--color-surface);
   box-shadow: 0 6px 24px rgb(32 46 81 / 7%);
 }
+.user-shell--tasks .app-main:not(.task-main--list) { max-width: 920px; }
 .user-shell--tasks .task-main--list { display: flex; flex-direction: column; flex: 1 0 auto; }
 @media (max-width: 880px) {
   .user-shell--tasks .app-main { --task-gutter: 16px; margin-block: 10px; }

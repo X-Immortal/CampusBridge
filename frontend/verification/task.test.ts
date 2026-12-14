@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
-import { collaborationStage, settlementCredits, fulfillmentPeer, settlementNote, deadlineInFuture, fulfillmentActions, deliveryTimeError, deliveryCancellation, releaseEffect, automaticAcceptanceAt } from '@/composables/task/taskState'
-import { taskDestination, taskNoticeDestination, publishedItem, historyItem, applicationDestination, taskPeer, taskProgress, taskSchedule } from '@/composables/task/taskOverview'
+import { collaborationStage, collaborationTiming, settlementCredits, fulfillmentPeer, settlementNote, deadlineInFuture, fulfillmentActions, deliveryTimeError, deliveryCancellation, releaseEffect, automaticAcceptanceAt } from '@/composables/task/taskState'
+import { isCollaborationLocation, taskDestination, taskNoticeDestination, publishedItem, historyItem, applicationDestination, taskPeer, taskProgress, taskSchedule } from '@/composables/task/taskOverview'
 import { formatDateTime } from '@/composables/presentation'
 import { applicationStatuses, fulfillmentStatuses, rewardTypes, taskCategories, taskStatuses } from '@/constants/task'
 
@@ -193,6 +193,38 @@ describe('我的任务与协作详情', () => {
     assert.equal(settlementNote({ rewardType: 'OFFLINE' }, 'COMPLETED'), undefined)
   })
 
+  it('从原任务或评价返回时只匹配同一次协作，保留列表筛选条件', () => {
+    const inline = { name: 'my-tasks', query: { board: 'history', role: 'REQUESTER', page: '2', collaboration: '12' }, params: {} }
+    const page = { name: 'fulfillment-detail', query: { focus: 'delivery' }, params: { fulfillmentId: '12' } }
+    for (const route of [inline, page]) {
+      assert.ok(isCollaborationLocation(route, 12))
+      assert.ok(!isCollaborationLocation(route, 7))
+      assert.ok(!isCollaborationLocation(route, undefined))
+    }
+    assert.ok(!isCollaborationLocation({ ...inline, name: 'task-detail' }, 12))
+    assert.ok(!isCollaborationLocation({ ...inline, query: {} }, 12))
+  })
+
+  it('协作按当前交付、补交和答复期限提示，待验收改用最新提交时间', () => {
+    const fulfillment = { status: 'IN_PROGRESS', deliveryDeadline: '2098-08-25T19:00:00' } as const
+    const revision = { fulfillment, submissions: [{ proof: { rejectedAt: '2098-08-22T12:00:00' } }] }
+    const pending = { ...revision, negotiations: [{ status: 'PENDING' as const, initiatorId: 3, expiresAt: '2098-08-24T17:30:00' }] }
+    assert.match(collaborationTiming({ fulfillment }).deadline ?? '', /19:00 前交付/)
+    assert.match(collaborationTiming(revision).deadline ?? '', /19:00 前补交/)
+    assert.match(collaborationTiming(pending, 2).deadline ?? '', /17:30 前答复/)
+    assert.match(collaborationTiming(pending, 3).deadline ?? '', /17:30 申请到期/)
+    const checking = { ...pending, fulfillment: { status: 'PENDING_CONFIRMATION' as const },
+      submissions: [{ proof: { submittedAt: '2098-08-24T16:05:00' } }, ...revision.submissions] }
+    assert.match(collaborationTiming(checking).time ?? '', /16:05 提交/)
+    assert.deepEqual(collaborationTiming({ ...checking, fulfillment: { status: 'COMPLETED' } }), {})
+  })
+
+  it('我发布的列表中原定交付时间不能当作延期后的协作期限', () => {
+    const published = publishedItem({ currentFulfillmentId: 10, fulfillmentStatus: 'IN_PROGRESS', deliveryDeadline: '2000-01-01T18:30:00' })
+    assert.equal(taskSchedule(published).deadline, undefined)
+    assert.equal(taskProgress(published), '等待交付')
+  })
+
   it('列表标题与履约通知打开同一次协作，通知按内容定位', () => {
     const row = taskDestination(4, 12)
     const notice = { relatedType: 'FULFILLMENT', relatedId: 12 } as const
@@ -231,6 +263,8 @@ describe('我的任务与协作详情', () => {
 
   it('交付逾期满七天后，协作先提示正在取消，再展示实际取消结果', () => {
     const fulfillment = { status: 'IN_PROGRESS', deliveryDeadline: '2000-01-01T12:00:00' } as const
+    assert.match(collaborationTiming({ fulfillment }, 3, Date.parse('2000-01-02T00:00:00+08:00')).deadline ?? '', /自动取消/)
+    assert.equal(collaborationTiming({ fulfillment }, 3).deadline, '交付逾期已满 7 天')
     assert.equal(collaborationStage({ fulfillment }, 3, Date.now()), '正在取消')
     assert.equal(collaborationStage({
       fulfillment: { status: 'TERMINATED' }, history: [{ eventType: 'DELIVERY_TIMEOUT_CANCELLED', toStatus: 'TERMINATED' }]

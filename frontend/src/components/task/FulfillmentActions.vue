@@ -99,7 +99,7 @@ defineExpose({
 
 <template>
   <el-button v-if="actions.submit" :type="negotiating ? 'default' : 'primary'" :disabled="busy" @click="emit('compose')">
-    {{ proof?.rejectedAt ? '去补交' : '去交付' }}
+    {{ proof?.rejectedAt ? '重新提交' : '提交交付说明' }}
   </el-button>
   <template v-if="actions.confirm">
     <el-alert v-if="!pendingProof" type="warning" :closable="false" title="未能读取待验凭证">
@@ -108,7 +108,7 @@ defineExpose({
     <template v-else>
       <el-button v-if="remainingReturns" :disabled="busy" @click="reject">退回补交</el-button>
       <el-button v-else :disabled="busy" @click="dispute = true">发起争议</el-button>
-      <el-button type="primary" :loading="busy" @click="confirm">验收通过</el-button>
+      <el-button type="primary" :loading="busy" @click="confirm">确认验收</el-button>
     </template>
   </template>
   <TextAndImagesDialog v-model="dispute" title="申请争议处理" notice="提交后暂停自动验收与结算，由管理员作出最终裁决。" label="争议原因" :limit="500" :busy="busy" @submit="startDispute" />
