@@ -1,6 +1,6 @@
 # 交互协议、生成式 UI、审批防重与部署详细设计
 
-**版本：** 1.1 · **更新日期：** 2026-12-11
+**版本：** 1.2 · **更新日期：** 2026-12-16
 
 **用途：** 依据 [2.0 需求规格](../srs.md) 与 [2.0 总体架构](../architecture.md)，冻结 Agent Service（`agent-service/`）对外 REST/AG-UI 1.0 线协议、统一响应与错误信封、确定性草稿直调通道、与 HarmonyOS AGenUI 对齐的 **A2UI v0.9** 载荷结构与组件目录、基于 `HumanInTheLoopMiddleware` 的审批锁定与防重机制、首阶段对话内混合主动规则，以及部署编排、Langfuse 观测与分级验证方案。
 
@@ -90,7 +90,7 @@ Agent Service 统一使用 `/api/agent/v1` 前缀，全部业务接口均须携�
 | **A2UI v0.9 界面创建/组件更新/删除** | `ACTIVITY_SNAPSHOT`（`activityType: "a2ui-surface"`） | `content` 固定使用 `ag_ui_langgraph.A2UI_OPERATIONS_KEY`（`"a2ui_operations"`）承载 A2UI v0.9 操作数组：`createSurface`、`updateComponents`（扁平邻接表）、`updateDataModel`、`deleteSurface` |
 | **A2UI v0.9 局部数据刷新** | `ACTIVITY_DELTA` 或 `ACTIVITY_SNAPSHOT`（含单条 `updateDataModel`） | 仅更新指定 `surfaceId` 下某个 JSON `path` 的数据模型，保持客户端表单输入焦点不整页重绘 |
 
-会话详情与 AG-UI 状态使用 camelCase。`activeTaskContext` 包含 `taskId` 及已有的 `fulfillmentId`、`roleInTask`。`pendingApproval` 公开 `approvalId`、`actionName`、`stateVersion` 和 `riskSummary`，会话详情另含 `summary`。
+会话详情与 AG-UI 状态使用 camelCase。`activeTaskContext` 包含 `taskId` 和 `roleInTask`。`pendingApproval` 公开 `approvalId`、`actionName`、`stateVersion` 和 `riskSummary`，会话详情另含 `summary`。
 
 **标准 A2UI v0.9 载荷示例（`ACTIVITY_SNAPSHOT`）**：
 
@@ -146,13 +146,13 @@ CampusBridge 定义扩展目录 `https://campusbridge.local/a2ui/v0_9/campus_cat
 
 | 组件名 | 业务语义 | 绑定数据路径与关键属性 |
 | --- | --- | --- |
-| `TaskCard` | 单个互助任务卡片 | `taskId`、`title`、`category`、`matchingMode`、`rewardType`/`rewardAmount`/`rewardDescription`、`campus`、`location`、`deadline`、`status`、`publisherCreditLevel` |
+| `TaskCard` | 单个互助任务卡片 | `taskId`、`title`、`category`、`matchingMode`、`rewardType`/`rewardAmount`/`rewardDescription`、`campus`、`location`、`deadline`、`deliveryDeadline`、`termsVersion`、`status` |
 | `TaskList` | 任务发现与推荐列表 | `items: TaskCard[]`、`matchReasons`、`total`、`hasMore`、分页与筛选快捷动作 |
-| `TaskDraftEditor` | 任务发布交互草稿表单 | `draftId`、`persisted`（是否已同步 1.0 草稿箱）、`stateVersion`、14 个任务草稿字段、`missingRequiredFields`；点击“保存草稿”直接调确定性接口 `PUT /threads/{id}/draft`，点击“申请发布”派发 `userAction` |
-| `ApplicantComparison` | 候选申请者横向对比视图 | `taskId`、`applicants[]`（昵称、头像、实名标记、信用分/档位、接单完成数与好评率、申请留言）、选定申请者动作 |
-| `UserCreditBadge` | 用户公开信用与评价画像 | `userId`、`nickname`、`verified`、`creditScore`、`creditLevel`、`averageRating`、关注/互关状态、分角色完成数与好评率 |
-| `FulfillmentTracker` | 单次履约状态与进度视图 | `fulfillmentId`、`taskId`、`status`、冷静期/24 小时超时提示、受权 `routeHint`、最新完成凭证与驳回说明、快捷下一步动作 |
-| `ApprovalConfirmPanel` | 高影响写操作审批面板 | `interruptId`、`approvalId`、`stateVersion`、`actionTitle`、`summaryRows`（锁定参数键值对）、`riskNotice`（资金冻结/扣分/不可修改等提示）、确认与取消按钮（触发 `RunAgentInput.resume`） |
+| `TaskDraftEditor` | 任务发布交互草稿表单 | `draftId`、`persisted`（是否已同步 1.0 草稿箱）、`stateVersion`、任务草稿字段、`missingRequiredFields`；点击“保存草稿”直接调确定性接口 `PUT /threads/{id}/draft`，点击“申请发布”派发 `userAction` |
+| `ApplicantComparison` | 候选申请者横向对比视图 | `taskId`、`termsVersion`、`applicants[]`（申请编号、昵称、头像、实名标记、接单完成数、好评率、评价数、申请留言）、选定申请者动作 |
+| `UserReviewSummary` | 用户合作评价 | `userId`、`nickname`、`verified`、`averageRating`、关注和互关状态、分角色完成数、好评率和评价数 |
+| `TaskProgress` | 任务进度视图 | `taskId`、`status`、有效期限、自动处理时间、授权可见的 `routeHint`、最新凭证与退回原因、解除协商及可用入口 |
+| `ApprovalConfirmPanel` | 高影响写操作审批面板 | `interruptId`、`approvalId`、`stateVersion`、`actionTitle`、`summaryRows`（按动作锁定约定版本、申请编号或凭证编号等参数）、`riskNotice`（冻结、结算、退款或锁定约定等影响）、确认与取消按钮（触发 `RunAgentInput.resume`） |
 
 ### 3.2 第二类：A2UI v0.9 基础通用原语（AGenUI 原生支持）
 
@@ -173,7 +173,7 @@ CampusBridge 定义扩展目录 `https://campusbridge.local/a2ui/v0_9/campus_cat
 
 ## 4. 高影响写操作审批锁定与防重机制
 
-[业务工具目录](runtime-and-tools.md#42-工具清单10-映射与权限分级) 中的全部 13 个**高影响写工具**均注册到 `HumanInTheLoopMiddleware(interrupt_on=..., interrupt_mode="batched")`，仅允许 `["approve", "reject"]`，并叠加版本锁定与数据库防重守卫：
+[业务工具目录](runtime-and-tools.md#42-工具清单10-映射与权限分级) 中的全部**高影响写工具**均注册到 `HumanInTheLoopMiddleware(interrupt_on=..., interrupt_mode="batched")`，仅允许 `["approve", "reject"]`，并叠加版本锁定与数据库防重守卫：
 
 ```mermaid
 flowchart TB
@@ -202,10 +202,10 @@ flowchart TB
 
 | 触发时机 | 触发条件 | Agent 主动行为 | 用户可控性 |
 | --- | --- | --- | --- |
-| **开场待办汇报** | 会话首次进入且 `briefing_done == False`，调用 `get_my_pending_briefing` 发现存在未读通知、待处理申请、待确认交付、今日未签到（`checkedInToday == false`）或即将到期招募任务 | 通过 `show_ui` 展示可折叠的轻量待办摘要卡片，附带快捷操作按钮；无待办时完全静默 | 可直接忽略、折叠或输入任意新诉求 |
+| **开场待办汇报** | 会话首次进入且 `briefing_done == False`，调用 `get_my_pending_briefing` 查询任务待办、未读通知和签到状态 | 通过 `show_ui` 分别展示待办、消息与签到提示，待办直接采用服务端件数、主要动作和相关时限 | 用户可忽略、折叠或转入其他诉求 |
 | **起草缺项澄清与门槛提醒** | 识别到任务缺少必填字段、用户未实名、或 `ONLINE` 报酬超过实时积分可用余额 | 主动通过 `TaskDraftEditor` 高亮缺失项，或给出实名认证页跳转入口与调整报酬建议 | 用户可按任意顺序修改，或调整为 `FREE`/`OFFLINE` |
-| **不可变与风险规则预提示** | 用户试图修改已发任务、取消执行中任务、超时退出履约（超过 5 分钟冷静期）或提交 1～2 星评价 | 主动说明 1.0 规则并给出合法替代方案（如确认取消后自动预填新草稿、提示 `-6` 信用分影响、引导填写差评原因） | 须经用户确认才执行后续动作 |
-| **候选人与任务匹配建议** | 发布者查看多名申请者，或用户按模糊条件找任务 | 主动结合实时信用档位、分角色好评率及用户长期偏好生成对比说明与推荐理由，明确标注偏好来源 | 推荐仅作参考，最终选择由用户确认 |
+| **操作前提示** | 用户要编辑任务、延期、协商解除或提交低星评价 | 按阶段说明是否可编辑、报酬与时限影响、解除须对方确认、低星需填写原因 | 须经用户确认才执行后续动作 |
+| **候选人与任务匹配建议** | 发布者比较申请者，或用户按模糊条件找任务 | 结合实名、分角色完成数、好评率、评价数量与用户偏好说明推荐理由，标注偏好来源 | 最终选择由用户确认 |
 
 ## 6. 部署拓扑扩展、可观测性与分级验证
 
@@ -236,4 +236,4 @@ flowchart TB
 | --- | --- | --- |
 | **静态检查与单元测试** | `Ruff` + `pytest tests/unit/` | JWT 本地验签与过期拒绝、OpenAPI 客户端规范化与错误转译、工具输出裁剪、草稿 `updatedAt` 冲突合并、A2UI v0.9 白名单校验、审批参数锁定与旧 `stateVersion` 拒绝 |
 | **真实双库集成测试** | `pytest tests/integration/`（真实 PostgreSQL+pgvector 与 `core-service` 测试实例） | Checkpointer 中断挂起与刷新令牌后 `RunAgentInput.resume` 恢复、`AsyncPostgresStore` 跨用户隔离与 `pgvector` 精确近邻检索、`PUT /threads/{id}/draft` 与对话双路径实时同步 `task_drafts`、`core-service` `/auth/token/*` 轮换与重放撤销、`agent_write_executions` 并发防重 |
-| **核心业务行为评测** | `pytest tests/evals/`（配合 Langfuse 评测记录） | 口语澄清→表单/对话双向修改草稿→审批发布、未实名拦截引导、已发任务取消自动预填重发、历史过时余额不替代实时查询、候选人对比选人、履约验收/冷静期退出提醒、提示注入防越权与隐私不泄露 |
+| **核心业务行为评测** | `pytest tests/evals/`（配合 Langfuse 评测记录） | 口语澄清→表单/对话双向修改草稿→审批发布、未实名拦截引导、招募编辑与驳回重提、撤回预填重发、历史过时余额不替代实时查询、候选人对比选人、旧约定与旧凭证冲突、延期与协商解除、提示注入防越权与隐私不泄露 |

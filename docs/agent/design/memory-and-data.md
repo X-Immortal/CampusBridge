@@ -1,6 +1,6 @@
 # 记忆体系、数据存储与草稿实时同步详细设计
 
-**版本：** 1.1 · **更新日期：** 2026-12-11
+**版本：** 1.2 · **更新日期：** 2026-12-16
 
 **用途：** 依据 [2.0 总体架构设计](../architecture.md) 与 [ADR-05 / ADR-08](../architecture.md#10-关键架构决策记录adr)，定义 Agent Service（`agent-service/`）的 PostgreSQL + pgvector 存储边界、LangGraph 短期 State 结构、交互草稿与 1.0 个人任务草稿箱（`task_drafts`）的全程实时双向同步服务（`DraftSyncService`），以及基于 LangGraph Store + LangMem 的跨会话长期记忆模型与检索策略。
 
@@ -15,7 +15,7 @@ Agent Service 独占单个 PostgreSQL 16（启用 `pgvector` 扩展）数据库�
 | **`agent_threads`（自有表）** | SQLAlchemy + Alembic | 会话目录索引：`thread_id`（PK）、`user_id`（索引）、`title`、`active_draft_id`、`status`（`ACTIVE`/`ARCHIVED`）、`last_message_preview`、`created_at`、`updated_at` | 解决 Checkpointer 不适合按用户分页列举会话列表与快速校验会话归属的问题 |
 | **`agent_write_executions`（自有表）** | SQLAlchemy + Alembic | 高影响写操作防重与执行记录：`execution_key`（PK）、`user_id`、`thread_id`、`approval_id`（唯一约束）、`action_name`、`param_digest`、`status`（`PENDING`/`SUCCEEDED`/`FAILED`）、`business_entity_id`、`result_summary`、`created_at`、`updated_at` | 保证 Interrupt Resume 重试或网络超时重放不重复触发 1.0 新建类写操作（详见 [交互与审批设计](interaction-and-ui.md)） |
 
-**数据所有权红线**：Agent 库不镜像 1.0 的用户、任务、履约、积分或信用表；实时业务事实始终经 1.0 Business API 获取。
+**数据所有权红线**：Agent 库不镜像 1.0 的用户、任务、积分或评价表；实时业务事实始终经 1.0 Business API 获取。
 
 ## 2. 短期记忆与 LangGraph State 结构
 
@@ -24,8 +24,8 @@ Agent Service 独占单个 PostgreSQL 16（启用 `pgvector` 扩展）数据库�
 | State 字段 | 类型 / 语义 | 持久化与生命周期 |
 | --- | --- | --- |
 | `messages` | 对话与工具消息序列（继承 `AgentState` 默认归约） | Checkpointer 全量持久化；送入模型前经 `SummarizationMiddleware` 与 `ContextEditingMiddleware` 裁剪 |
-| `active_draft` | `TaskDraftState \| None`，当前聚焦的任务交互草稿 | 含 `draft_id`、`draft_updated_at`、`persisted`（是否已同步 1.0）、14 个与 `SaveTaskDraftRequest` 对齐的草稿字段、`missing_required_fields`、`state_version`（单调递增整数） |
-| `active_task_context` | `ActiveTaskContext \| None`，当前讨论的正式任务或履约引用 | 仅存轻量索引（`task_id`、`fulfillment_id`、`role_in_task`），具体状态与详情按需实时查 1.0 |
+| `active_draft` | `TaskDraftState \| None`，当前聚焦的任务交互草稿 | 含 `draft_id`、`draft_updated_at`、`persisted`（是否已同步 1.0）、与 `SaveTaskDraftRequest` 对齐的草稿字段、`missing_required_fields`、`state_version`（单调递增整数） |
+| `active_task_context` | `ActiveTaskContext \| None`，当前讨论的任务 | 保存 `task_id`、`role_in_task`。任务约定、期限与材料按当前权限实时读取 |
 | `ui_surfaces` | `dict[str, SurfaceState]`，当前活跃 A2UI v0.9 Surface 索引 | 记录 `surface_id`、`catalog_id`、`root_id`、`data_model_version`，支撑 `updateDataModel` 增量更新 |
 | `pending_approval` | `PendingApprovalState \| None`，等待用户确认的高影响写操作锁定记录 | 含 `approval_id`（与 LangGraph `Interrupt.id` 关联）、`action_name`、`locked_params`、`param_digest`、`state_version`、`risk_summary`、`created_at`；确认、拒绝或草稿版本变化后立即失效清除 |
 | `briefing_done` | `bool`，本会话是否已完成开场待办主动汇报 | 防止同一会话内重复触发开场待办拉取 |
@@ -34,7 +34,7 @@ Agent Service 独占单个 PostgreSQL 16（启用 `pgvector` 扩展）数据库�
 
 ## 3. 交互草稿与 1.0 `task_drafts` 全程实时双向同步（ADR-08）
 
-1.0 已提供完整的个人任务草稿箱接口（`GET/POST /api/v1/task-drafts`、`GET/PUT/DELETE /api/v1/task-drafts/{draftId}`、`POST /api/v1/task-drafts/{draftId}/publish`），且 `SaveTaskDraftRequest` 与 `CreateTaskRequest` 共享完全相同的 14 个业务字段（草稿接口全部可空，发布接口校验 9 个必填项及条件项）。
+`SaveTaskDraftRequest` 与 `CreateTaskRequest` 共享[任务字段](../../core/srs.md#62-需求发布草稿箱与双接单模式)，包括招募截止和交付截止。草稿字段均可空，正式发布须校验必填项、条件项和期限。草稿读写与发布见 [1.0 接口使用说明](../../core/api-guide.md#从发布到验收)。
 
 ### 3.1 统一同步服务（`DraftSyncService`）与双入口收敛
 
@@ -60,7 +60,7 @@ sequenceDiagram
     else 已有 draft_id 的后续修改
         Sync->>Biz: GET /api/v1/task-drafts/{draftId}（核对远端 updatedAt）
         alt 远端 updatedAt 与本地一致
-            Sync->>Biz: PUT /api/v1/task-drafts/{draftId}（合并后全量 14 字段）
+            Sync->>Biz: PUT /api/v1/task-drafts/{draftId}（合并后完整草稿）
             Biz-->>Sync: 最新 TaskDraftView（新 updatedAt）
         else 远端 updatedAt 更新（用户在传统草稿页刚改过）
             Sync->>Sync: 以远端最新字段为基线合并本次非冲突改动；同字段冲突则返回冲突详情由用户确认
@@ -80,7 +80,7 @@ sequenceDiagram
 
 1. **未实名用户的起草保护**：1.0 要求已通过校园实名认证才可访问 `/api/v1/task-drafts`。当 `AgentRuntimeContext.verified == False` 时，`DraftSyncService` 不调用 1.0 草稿接口，直接返回实名门槛提示；若用户希望先梳理需求，仅在 `active_draft` 中保存未持久化预览（`persisted = False`、`draft_id = None`），待用户通过实名并刷新令牌后再一键同步创建 1.0 草稿。
 2. **传统草稿箱回流至 Agent**：用户在传统草稿页已存有草稿时，既可通过对话说“继续改我刚才的取快递草稿”（Agent 调用 `list_my_task_drafts` 定位），也可在 `POST /api/agent/v1/threads` 创建会话时直接传入 `draft_id`；服务端调用 `GET /api/v1/task-drafts/{draftId}` 回填 `active_draft` 并立即下发 `TaskDraftEditor` 的 A2UI Surface。
-3. **取消已发任务后重发**：1.0 正式任务发布后不可原地修改。用户经审批取消 `PENDING_REVIEW` 或 `OPEN` 任务后，若设置了 `prefill_new_draft=True`，Agent 立即调用 `DraftSyncService` 基于原任务字段创建新 1.0 草稿并应用用户拟调整的字段，再进入生成式表单与确认发布闭环。
+3. **调整正式任务。** 招募期符合编辑条件或审核驳回后，按原任务编号和用户核对过的约定版本提交。撤回待审任务后预填新任务，取消招募后按 `prefill_new_draft` 决定是否预填。复制时由 `DraftSyncService` 创建独立草稿，清空时间，提醒用户重新核对私密提示与报酬。
 4. **草稿变更自动使旧审批失效**：无论通过确定性表单接口还是自然语言修改 `active_draft` 中任何字段，`state_version` 均单调递增并立即清空 `pending_approval`（表单直调路径通过 `graph.aupdate_state` 同步更新 Checkpointer State），确保旧确认面板无法按旧参数执行。
 
 ## 4. 跨会话长期记忆模型（LangGraph Store + LangMem）
@@ -119,7 +119,7 @@ sequenceDiagram
 
 记忆提取指令约束候选内容。入库前逐条检查 LangMem 候选，画像 PATCH 逐字段检查用户文本，拒绝以下三类数据。
 
-1. **1.0 实时业务事实**：积分可用/冻结余额、当日签到态、信用分与信用档位、校园实名认证状态、具体任务/申请/履约/争议状态、未读通知数。
+1. **1.0 实时业务事实**：积分可用/冻结余额、当日签到态、完成次数与评价统计、校园实名认证状态、具体任务、申请和争议状态、未读通知数。
 2. **敏感隐私与受限业务数据**：登录邮箱 `email`、真实姓名、学号、实名证明图片、任务 `routeHint`（取件码/宿舍门牌等交付提示）、履约凭证与争议举证内容、私聊原文及他人信息。
 3. **一次性临时情境**：如“今天下雨不想出门”“明天上午有高数课”等仅对当前单次任务有效的情境，仅保留在当前 Thread 短期记忆中。
 

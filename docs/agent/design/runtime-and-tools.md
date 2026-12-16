@@ -1,6 +1,6 @@
 # Agent 运行时、认证衔接与业务工具详细设计
 
-**版本：** 1.3 · **更新日期：** 2026-12-11
+**版本：** 1.4 · **更新日期：** 2026-12-16
 
 **用途：** 依据 [2.0 总体架构设计](../architecture.md) 与 [1.0 OpenAPI 契约](../../openapi.yaml)，定义 Python Agent Service（`agent-service/`）的代码组织、已验证依赖基线、1.0 原生客户端刷新认证精确契约、OpenAPI Python Client 生成与规范化规则、首阶段精选业务工具目录、Skills 渐进式披露机制以及 LangChain v1.5+ 运行时装配与上下文策略。
 
@@ -107,12 +107,11 @@ agent-service/
 
 ## 3. OpenAPI Python Client 生成与错误映射规范
 
-实测针对最新 [docs/openapi.yaml](../../openapi.yaml)（OpenAPI 3.1.0，127 个路径，声明 `servers: [{ url: "/api/v1" }]`）运行 `openapi-python-client 0.30.0`，须在生成脚本中处理以下契约特性：
+生成脚本使用与目标服务匹配的 [OpenAPI](../../openapi.yaml) 和 `openapi-python-client 0.30.0`。客户端生成前统一处理媒体类型和模块名。
 
 1. **媒体类型与 Tag 规范化（`scripts/generate_business_client.py`）**：
-   - 1.0 `OpenApiConfig` 已将所有常规 JSON 2xx 响应直接导出为 `"application/json"`；8 个二进制图片端点保留 `"*/*"` 与 `format: binary`。生成脚本在调用生成器前将 `format: binary` 的 `"*/*"` 规范化为 `"application/octet-stream"`（并对意外出现的非二进制 `"*/*"` 防御性转为 `"application/json"`）。
-   - 将 OpenAPI 的 20 个中文 Tag 映射为稳定 ASCII 子包名（如 `任务与履约 → tasks`、`任务申请 → task_applications`、`校园社区 → community`、`站内积分 → points`、`用户资料 → users`、`用户关注 → follows`、`内容发现 → discovery`、`站内通知 → notifications`、`校园实名认证 → verifications`、`履约争议 → disputes`、`履约评价 → reviews`、`公开评价 → public_reviews`），避免生成中文 Python 模块目录。
-   - 该规范化流程已实测通过：**127 个端点零告警生成**完整强类型异步方法与 `ApiResponse*` / `TokenLoginView` / `ErrorResponse` 模型（321 个模型）。
+   - 1.0 `OpenApiConfig` 将常规 JSON 成功响应导出为 `application/json`。对图片端点，将 `format: binary` 的 `*/*` 规范化为 `application/octet-stream`，其他 `*/*` 按 JSON 响应处理。
+   - 将中文 Tag 映射为稳定的 ASCII 子包名。任务、申请、争议、评价和站内积分分别使用 `tasks`、`task_applications`、`disputes`、`reviews` 和 `points`。
 2. **Base URL 约定**：生成客户端的路径相对于 OpenAPI `servers`（如 `/task-drafts/{draft_id}/publish`），因此 `clients/business_api.py` 构造客户端时**必须拼接前缀** `f"{settings.business_api_base_url.rstrip('/')}/api/v1"`。
 3. **薄封装职责（`clients/business_api.py`）**：
    - 维护生命周期内复用的异步 HTTP 连接池（连接超时 3s，普通业务读写超时 10s）；
@@ -135,34 +134,34 @@ agent-service/
 
 ### 4.2 工具清单、1.0 映射与权限分级
 
-操作分级：**只读**（直接执行）、**低风险写**（幂等或本人私有草稿实时同步，不触发审批）、**高影响写**（统一注册进 `HumanInTheLoopMiddleware.interrupt_on`，**强制用户审批并锁定参数**）。下文 1.0 路径均省略统一前缀 `/api/v1`。
+只读工具直接执行，低风险写工具用于幂等操作或本人私有草稿同步。高影响写工具统一注册到 `HumanInTheLoopMiddleware.interrupt_on`，审批时锁定用户看到的参数。以下路径省略 `/api/v1`，任务调用按 [1.0 目标约定](../../core/api-guide.md#任务与积分)设计。任务的 `termsVersion` 与本地交互草稿的 `stateVersion` 分别校验。约定、申请或待验凭证冲突时重新查询，变更后的请求须重新审批。
 
 | 领域 | 工具名 | 级别 | 映射的 1.0 端点 | 核心入参、输出裁剪与 1.0 对齐约束 |
 | --- | --- | --- | --- | --- |
-| **账户与总览** | `get_my_account_overview` | 只读 | `GET /users/me/profile` + `GET /points` + `GET /verifications` | 无模型入参；复合返回昵称、校区、信用分/档位、实名状态（及待审/驳回原因）、积分可用/冻结余额与 **`checkedInToday`**（当日是否已签到），不含邮箱与原始实名材料 |
-| | `get_user_public_profile` | 只读 | `GET /users/{userId}/profile` + `/review-summary` + `/reviews?size=5` | 入参 `user_id`；复合返回目标用户公开资料、实名标记、信用档位、关注/粉丝与互关标记、分角色完成数/好评率及最近 5 条评价摘要 |
-| | `get_my_pending_briefing` | 只读 | `GET /notifications/unread-count` + `GET /notifications?unreadOnly=true&size=10` + `GET /users/me/tasks` + `GET /task-applications/mine` | 无模型入参；用于会话开场主动待办汇报，返回未读通知摘要、在途/待确认任务与待处理申请汇总 |
+| **账户与总览** | `get_my_account_overview` | 只读 | `GET /users/me/profile` + `GET /points` + `GET /verifications` | 无模型入参；复合返回昵称、校区、实名状态（及待审/驳回原因）、积分可用/冻结余额与 **`checkedInToday`**（当日是否已签到），不含邮箱与原始实名材料 |
+| | `get_user_public_profile` | 只读 | `GET /users/{userId}/profile` + `/review-summary` + `/reviews?size=5` | 入参 `user_id`；复合返回目标用户公开资料、实名标记、关注/粉丝与互关标记、分角色完成数、好评率、评价数量及最近 5 条评价摘要 |
+| | `get_my_pending_briefing` | 只读 | `GET /notifications/unread-count` + `GET /notifications?unreadOnly=true&size=10` + `GET /users/me/tasks/pending` + `GET /points` | 分列消息摘要、任务待办和签到状态。待办数取分页 `total`，按 `nextAction` 与 `dueAt` 提示用户 |
 | | `daily_check_in` | 低风险写 | `POST /points/check-ins` | 无模型入参；按北京时间每日幂等签到 `+5` 积分，已签到返回明确提示 |
 | **任务发现** | `search_open_tasks` | 只读 | `GET /tasks` | 入参 `keyword`/`category`/`campus`/`reward_type`/`requires_proof`/`sort_by`/`page`/`size`（默认 `size=10`）；仅返回未过 `deadline` 的 `OPEN` 任务并裁剪为卡片核心字段 |
-| | `get_task_detail` | 只读 | `GET /tasks/{taskId}` | 入参 `task_id`；返回任务需求全字段、发布者/接单者姓名与画像及 1.0 权限投影后的 `routeHint` |
-| | `list_my_tasks` | 只读 | `GET /users/me/tasks` | 入参 `role`（发布者/接单者）、`status`、`category`、`keyword`、`page`、`size`（默认 `size=10`） |
+| | `get_task_detail` | 只读 | `GET /tasks/{taskId}` | 入参 `task_id`。返回任务约定、版本、当前关系、进展与时间，按用户权限读取私密提示、交付凭证、解除协商与争议摘要 |
+| | `list_my_tasks` | 只读 | `GET /users/me/tasks` 或 `GET /task-applications/mine/page` | 查询发布、接单或本人申请记录，支持按对应状态、关键词和页码筛选 |
 | **草稿与发布** | `list_my_task_drafts` | 只读 | `GET /task-drafts` | 无模型入参；仅已实名可用，返回本人草稿摘要列表（`draftId`、`title`、`category`、`updatedAt`） |
-| | `sync_task_draft` | 低风险写 | `GET /task-drafts/{id}` + `POST /task-drafts` / `PUT /task-drafts/{id}` | 入参 `draft_id?` + 部分或全部 14 个草稿字段；经 `DraftSyncService` 核对远端 `updatedAt` 合并后实时同步 1.0 草稿箱并更新 `active_draft`（未实名时仅返实名提示与本地预览） |
+| | `sync_task_draft` | 低风险写 | `GET /task-drafts/{id}` + `POST /task-drafts` / `PUT /task-drafts/{id}` | 入参 `draft_id?` + 部分或全部草稿字段；经 `DraftSyncService` 核对远端 `updatedAt` 合并后实时同步 1.0 草稿箱并更新 `active_draft`（未实名时仅返实名提示与本地预览） |
 | | `delete_task_draft` | 高影响写 | `DELETE /task-drafts/{draftId}` | 入参 `draft_id`；删除前请求审批确认 |
 | | `publish_task` | 高影响写 | `POST /task-drafts/{draftId}/publish`（优先）或 `POST /tasks` | 入参 `draft_id?` + 完整 `CreateTaskRequest` 字段；前置校验实名、必填项与 `ONLINE` 余额；审批卡片展示锁定参数与冻结提示，明确反馈 `OPEN` / `PENDING_REVIEW` / `REJECT` |
-| | `cancel_task` | 高影响写 | `POST /tasks/{taskId}/cancel` | 入参 `task_id`、`prefill_new_draft: bool = False`；仅允许取消 `PENDING_REVIEW`/`OPEN` 任务；`prefill_new_draft=True` 时取消成功后自动基于原任务字段建新草稿供修改重发 |
-| **招募与选人** | `accept_task_directly` | 高影响写 | `POST /tasks/{taskId}/accept` | 入参 `task_id`；仅 `DIRECT_ACCEPT` 且未过 `deadline` 的 `OPEN` 任务；审批卡片提示 5 分钟冷静期与超时退出 `-6` 信用分规则 |
-| | `submit_task_application` | 高影响写 | `POST /tasks/{taskId}/applications` | 入参 `task_id`、`message`（1～300 字）；仅 `APPLICATION` 模式 |
+| | `edit_task` | 高影响写 | `PUT /tasks/{taskId}` | 提交 `task_id`、`terms_version` 与完整约定。限招募中无有效申请时编辑或驳回后重提。锁定报酬类型和金额，提示重新送审或重新冻结的条件 |
+| | `cancel_task` | 高影响写 | `POST /tasks/{taskId}/cancel` | 仅撤回待审或取消招募。提示退款及申请处理结果，撤回后预填新任务，取消招募时按 `prefill_new_draft` 决定是否预填 |
+| **招募与选人** | `accept_task_directly` | 高影响写 | `POST /tasks/{taskId}/accept` | 入参 `task_id`、`terms_version`。确认时展示交付约定、期限和报酬，接单即锁定核心约定 |
+| | `submit_task_application` | 高影响写 | `POST /tasks/{taskId}/applications` | 入参 `task_id`、`terms_version`、`message`（1～300 字）。仅限申请挑人模式 |
 | | `withdraw_task_application` | 高影响写 | `DELETE /task-applications/{applicationId}` | 入参 `application_id`；仅撤回本人 `PENDING` 申请 |
-| | `list_task_applications` | 只读 | `GET /tasks/{taskId}/applications` + 批量 `GET /users/{id}/profile` & `/review-summary` | 入参 `task_id`；发布者专用复合查询，一次汇总全部申请者留言、信用档位、接单完成数与好评率支撑候选人对比 UI |
-| | `select_task_applicant` | 高影响写 | `POST /tasks/{taskId}/applications/{applicationId}/accept` | 入参 `task_id`、`application_id`；审批卡片展示选中人昵称、信用画像与留言，确认后自动拒绝其余申请并进入 `IN_PROGRESS` |
-| **履约、争议与评价** | `list_my_fulfillments` | 只读 | `GET /users/me/fulfillments` 或 `GET /tasks/{taskId}/fulfillments` | 入参 `task_id?`、`role?`、`status?`（如 `IN_PROGRESS`/`PENDING_CONFIRMATION`/`DISPUTED`）、`page`、`size`；返回含 `requesterName`/`providerName` 的履约摘要 |
-| | `get_fulfillment_detail` | 只读 | `GET /fulfillments/{fulfillmentId}`（按需补调 `GET /tasks/{taskId}`） | 入参 `fulfillment_id`、`include_full_task: bool = False`；因 1.0 履约详情返回精简 `PublicTaskSummary`，需核对报酬/完成标准时自动补查 `GET /tasks/{taskId}` |
+| | `list_task_applications` | 只读 | `GET /tasks/{taskId}/applications` | 发布者查询有效申请人的留言、实名、接单完成数、好评率和评价数 |
+| | `select_task_applicant` | 高影响写 | `POST /tasks/{taskId}/applications/{applicationId}/accept` | 入参 `task_id`、`terms_version`、`application_id`。确认前展示申请人和留言，说明其余待选申请将结束 |
+| **交付、争议与评价** | `extend_delivery_deadline` | 高影响写 | `POST /tasks/{taskId}/extend` | 入参 `task_id`、`delivery_deadline`。仅执行中的发布者可延长，审批时对照新旧期限 |
 | | `submit_completion_proof` | 高影响写 | `POST /tasks/{taskId}/completion` | 入参 `task_id`、`description`（1～1000 字）；纯文字走 JSON，带图场景由客户端走原生上传或受控附件引用 |
-| | `handle_completion_proof` | 高影响写 | `POST /tasks/{taskId}/completion/confirm` 或 `/completion/reject` | 入参 `task_id`、`action: Literal["confirm", "reject"]`、`reason?`（驳回必填，≤ 300 字）；确认时审批卡片明确提示托管积分释放给接单者 |
-| | `withdraw_from_fulfillment` | 高影响写 | `POST /tasks/{taskId}/provider-withdrawal` | 入参 `task_id`、`reason`（1～300 字）；审批卡片结合接单时间显式提示是否仍在 5 分钟冷静期或将扣 `-6` 信用分 |
-| | `manage_task_dispute` | 高影响写 | `POST /tasks/{taskId}/disputes` 或 `POST /disputes/{id}/evidence` | 入参 `mode: Literal["open", "add_evidence"]`、`task_id?`、`dispute_id?`、`text`；发起争议时明确提示暂停自动确认与结算 |
-| | `submit_fulfillment_review` | 高影响写 | `POST /tasks/{taskId}/reviews` | 入参 `task_id`、`rating`（1～5）、`fulfillment_id?`、`comment?`；1～2 星强制要求评语，审批卡片提示提交后不可修改或删除 |
+| | `handle_completion_proof` | 高影响写 | `POST /tasks/{taskId}/completion/confirm` 或 `/completion/reject` | 入参 `task_id`、`proof_id`、`action`（确认或退回）、`reason?`（退回必填）。锁定待验凭证编号，说明结算结果或补交期限 |
+| | `manage_task_release` | 高影响写 | `POST /tasks/{taskId}/negotiations` 或其下的 `/{negotiationId}/decision` | 任一方填写原因发起，按申请编号撤回或答复。提示交付计时继续，同意后取消退款 |
+| | `manage_task_dispute` | 高影响写 | `POST /tasks/{taskId}/disputes` 或 `POST /disputes/{id}/evidence` | 入参 `mode: Literal["open", "add_evidence"]`、`task_id?`、`dispute_id?`、`text`；发起争议时明确提示暂停自动取消、自动验收和结算 |
+| | `submit_task_review` | 高影响写 | `POST /tasks/{taskId}/reviews` | 入参 `task_id`、`rating`（1～5）、`comment?`。仅已完成任务双方各一次，1～2 星须填写原因，提交后不可修改或删除 |
 | **社区辅助** | `search_community_posts` | 只读 | `GET /posts` / `GET /content` + `GET /posts/{postId}` + `GET /posts/{postId}/replies` + `GET /posts/{postId}/replies/{rootReplyId}/children` | 入参 `mode: Literal["search", "detail", "reply_children"]`、`keyword?`、`tag?`、`post_id?`、`root_reply_id?`；详情返回正文摘要、**置顶回复 `pinnedReply`** 及一级回复与子回复预览（正文截断 ≤ 400 字） |
 | | `publish_community_post` | 高影响写 | `POST /posts` 或 `POST /posts/{postId}/replies` | 入参 `mode: Literal["post", "reply"]`、标题/正文/0～5 个 `tags` 或 `post_id`/`parent_reply_id`/`content`；审批前提示 1.0 禁止站外联系方式规则 |
 
@@ -174,9 +173,9 @@ agent-service/
 
 | Skill 名称 | 摘要职责（`description`） | `references/` 核心参考内容 |
 | --- | --- | --- |
-| `task-publishing` | 协助用户澄清需求、实时同步草稿箱、发布任务以及处理已发任务的取消重发 | 1.0 任务 14 字段约束、三品类默认值、三档内容检查与托管冻结规则、正式任务不可变与取消重发操作指引 |
-| `task-discovery-and-matching` | 协助用户按偏好筛选大厅任务、撰写申请留言、比较多位申请者并选定接单者 | 任务大厅可见性规则、信用五档位与分角色好评率解读、`DIRECT_ACCEPT` 与 `APPLICATION` 差异 |
-| `fulfillment-and-dispute` | 协助跟踪单次履约进度、提交/验收/驳回完成凭证、处理退出冷静期、争议举证与互评 | 单次履约状态机、5 分钟冷静期与 `-6` 信用分规则、24 小时超时提醒与自动流转、四类争议裁决影响与互评频控 |
+| `task-publishing` | 澄清需求、同步草稿箱、发布与调整任务 | 草稿与正式提交约束、品类默认值、三档内容检查、报酬锁定、编辑与重提、取消重发 |
+| `task-discovery-and-matching` | 筛选任务、撰写申请、比较候选人与选人 | 大厅可见性、实名与合作评价、两种接单方式、约定版本校验 |
+| `fulfillment-and-dispute` | 跟踪任务、交付与验收、延期与解除、争议举证与互评 | 任务状态、自动处理时点、凭证版本与退回限制、双方解除、五类裁决的结果与互评资格 |
 | `community-and-campus-guide` | 协助检索校园社区帖子与置顶/楼中楼回复、撰写带话题标签的求助帖、引导校园实名认证与每日签到 | 社区 0～5 话题标签与两级楼中楼/置顶规则、实名认证门槛与首次 `+100` 积分、隐私红线（禁止泄露联系方式与邮箱） |
 
 ### 5.2 渐进式加载与缓存保护机制
@@ -194,7 +193,7 @@ agent-service/
 ```text
 create_agent(
     model=main_agent_model,
-    tools=[*26_business_tools, load_skill, *3_ui_tools],
+    tools=[*business_tools, load_skill, *ui_tools],
     system_prompt=STATIC_SYSTEM_PROMPT_WITH_SKILL_INDEX,
     state_schema=CampusBridgeAgentState,
     context_schema=AgentRuntimeContext,
@@ -211,7 +210,7 @@ create_agent(
         ModelRetryMiddleware(...),
         ModelFallbackMiddleware(...) ,                    # 若配置了 fallback_model 时启用
         HumanInTheLoopMiddleware(
-            interrupt_on={ <13 个高影响写工具>: {"allowed_decisions": ["approve", "reject"]} },
+            interrupt_on={name: {"allowed_decisions": ["approve", "reject"]} for name in high_impact_tools},
             interrupt_mode="batched",
         ),
     ],

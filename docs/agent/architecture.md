@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.4 · **更新日期：** 2026-12-11
+**版本：** 1.5 · **更新日期：** 2026-12-16
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、双服务职责边界、Agent Harness 核心技术选型、业务工具工程、领域知识与本体定位、记忆与数据存储、上下文工程、模型管理、生成式 UI 协议链路、服务集成安全边界与关键架构决策（ADR）。
 
@@ -56,7 +56,7 @@ flowchart TB
 
 | 组件 | 唯一职责与边界 | 显式禁止越界的行为 |
 | --- | --- | --- |
-| **Business Service（1.0 Java 后端）** | 维持模块化单体架构，负责用户认证与授权、1 对 1 任务/草稿/申请/履约/争议、托管支付与积分、平台信用与互评、社区与三档内容治理、私聊与站内通知、文件存储及全部核心业务事务一致性，通过 OpenAPI 契约对外提供 REST API | 不因引入 2.0 而拆分为多个业务微服务；不依赖 Agent Service 才能正常运行 |
+| **Business Service（1.0 Java 后端）** | 维持模块化单体架构，负责用户认证与授权、一对一任务、草稿、申请、交付与争议、托管支付与积分、合作评价与统计、社区与三档内容治理、私聊与站内通知、文件存储及全部核心业务事务一致性，通过 OpenAPI 契约对外提供 REST API | 不因引入 2.0 而拆分为多个业务微服务；不依赖 Agent Service 才能正常运行 |
 | **Agent Service（2.0 Python 后端）** | 负责 Agent 推理与执行循环、多模型适配与配置、业务工具注册与调用、Skills 与领域知识管理、会话状态与跨会话长期记忆、上下文工程、A2UI 界面生成与状态协同、AG-UI 流式事件输出及混合主动交互策略 | **严禁直接访问 MySQL 业务库或 Redis 业务会话库**；不得复制维护与 Java 后端脱节的业务状态机或权限规则；不新建重复的用户登录认证体系 |
 | **客户端（HarmonyOS 及既有 Web）** | HarmonyOS 客户端（ArkTS / ArkUI）作为 2.0 核心终端，通过 AGenUI 承载生成式 UI，并允许传统确定性页面与 Agent 交互界面共存；可直接调用 1.0 业务 API，也可经 AG-UI 接入 Agent Service。1.0 Web 客户端（Vue 3）继续承担既有 Web 业务与管理端能力 | 前端界面隐藏操作不替代服务端权限校验；不承担任意动态 HTML/JS 脚本执行 |
 
@@ -140,7 +140,7 @@ Java 业务实现（core-service/） → OpenAPI 契约（docs/openapi.yaml） �
 
 - **底层传输自动化**：利用 `openapi-python-client` 产出强类型 Python API Client，减少手写 HTTP 请求、路径拼接与请求/响应模型带来的重复工作与契约漂移风险。
 - **上层工具语义化（已确定）**：严禁将全部 127 个 HTTP 端点机械地 1:1 暴露给模型。管理端接口（`/admin/**`）、认证与账号安全接口（`/auth/**`、`/account/**`）及底层二进制流接口不应作为普通用户 Agent Tool 暴露。Agent Tool 是面向模型推理的业务能力抽象，应具备清晰的名称、描述、参数约束、结果语义与合理粒度——单个 Tool 可封装一个接口，也可按高频复合查询场景编排多个只读接口。
-- **工具实现与集中注册**：工具代码按业务领域（任务发现与详情、草稿与发布、招募申请与接单、履约与争议、积分/信用/评价、社区与通知等）分模块组织，通过统一的 Tool Registry 完成注册、元数据管理与运行时调度。工具可被多个 Skills 共享，不在单个 Skill 内重复实现。
+- **工具实现与集中注册**：工具代码按业务领域（任务发现与详情、草稿与发布、招募申请与接单、履约与争议、积分与评价、社区与通知等）分模块组织，通过统一的 Tool Registry 完成注册、元数据管理与运行时调度。工具可被多个 Skills 共享，不在单个 Skill 内重复实现。
 - **上下文注入与结果裁剪**：当前用户 ID、角色、实名标记、Bearer Token 与请求追踪号一律通过程序运行时上下文（如 LangChain/LangGraph Runtime Context）注入工具执行函数，绝不定义为模型可自行生成的入参。工具返回结果应面向模型上下文进行摘要或字段裁剪，避免将大型原始 API 响应或无关元数据完整注入对话上下文。
 
 ### 4.2 工具与 Skills 关联及动态暴露策略
@@ -161,7 +161,7 @@ MCP 是面向外部工具与资源接入的标准化协议，不是内部 Agent 
 
 在 CampusBridge 2.0 中，Ontology 指对校园互助领域概念、属性、实体关系、操作前置条件与业务规则的显式表达，不等同于独立的本体数据库、知识图谱或通用推理引擎。
 
-1.0 已有的 Java 领域模型、枚举、数据库约束、任务/履约状态机、OpenAPI 契约与 Tool Pydantic Schema 已经承载了绝大多数结构化领域语义与执行约束。因此，2.0 倾向采用：
+1.0 已有的 Java 领域模型、枚举、数据库约束、任务状态机、OpenAPI 契约与 Tool Pydantic Schema 已经承载了绝大多数结构化领域语义与执行约束。因此，2.0 倾向采用：
 
 > **Agent Skills（`SKILL.md`）+ Markdown References + 1.0 既有结构化业务契约 + 必要的轻量结构化元数据**
 
@@ -171,8 +171,8 @@ MCP 是面向外部工具与资源接入的标准化协议，不是内部 Agent 
 
 在内容上明确区分两类知识，但统一收纳于同一套由 Git 版本管理的 Agent Skills 文件体系中，不分别建设两套知识库：
 
-- **领域语义知识**：业务概念定义（如任务与单次履约分离、`ONLINE` 报酬与积分托管关系、信用五档位与频控）、状态迁移含义、权限与隐私可见性规则。
-- **操作知识**：Agent 如何引导特定校园互助需求、如何组合业务工具、何时调用交互草稿与确认面板、如何处理三档审核或不可变任务的取消重发。
+- **领域语义知识**：业务概念定义（如任务阶段与约定锁定、`ONLINE` 报酬与积分托管关系、分角色完成次数和评价）、状态迁移含义、权限与隐私可见性规则。
+- **操作知识**：Agent 如何引导特定校园互助需求、如何组合业务工具、何时调用交互草稿与确认面板、如何处理内容检查、招募期编辑、驳回重提或取消重发。
 
 目录组织借鉴既有 Agent Skills 渐进式披露模式：`SKILL.md` 承担摘要路由与核心操作指引，详细规则、状态流转与工具使用示例置于 `references/`，由 Agent 按需读取，避免将全部领域文档一次性加载进模型上下文。
 
@@ -238,7 +238,7 @@ Agent Service 统一使用 PostgreSQL 搭配 `pgvector` 扩展完成关系存储
 | 当前任务状态与交互草稿 | 结构化保存于 State，按需清晰注入模型请求 |
 | 用户授权与关键操作参数 | 确定性结构化保存，严禁依赖有损文本摘要传递 |
 
-实现上直接复用 LangChain v1.5+ 内置中间件（`SummarizationMiddleware`、`ContextEditingMiddleware` + `ClearToolUsesEdit`、`ModelRetryMiddleware`、`ModelFallbackMiddleware`）及可按需复用的 Deep Agents 上下文卸载组件，CampusBridge 侧聚焦信息分类、预算协调与缓存稳定性控制。具体组装顺序、触发阈值与前缀缓存保护规则见 [运行时、认证与业务工具设计第 6 节](design/runtime-and-tools.md#6-模型配置与上下文工程运行策略)。
+实现上直接复用 LangChain v1.5+ 内置中间件（`SummarizationMiddleware`、`ContextEditingMiddleware` + `ClearToolUsesEdit`、`ModelRetryMiddleware`、`ModelFallbackMiddleware`）及可按需复用的 Deep Agents 上下文卸载组件，CampusBridge 侧聚焦信息分类、预算协调与缓存稳定性控制。具体组装顺序、触发阈值与前缀缓存保护规则见 [运行时、认证与业务工具设计第 6 节](design/runtime-and-tools.md#6-langchain-v15-运行时装配模型与上下文策略)。
 
 ### 7.2 统一模型适配与按功能配置
 
@@ -286,7 +286,7 @@ sequenceDiagram
     User->>UI: 提交修改或点击确认发布
     UI->>Agent: AG-UI Resume / 新交互事件（同步逻辑状态与确认意图）
     Agent->>Biz: 调用 1.0 创建正式任务 API（参数与确认内容一致）
-    Biz-->>Agent: 返回正式任务结果（OPEN / PENDING_REVIEW / REJECT）
+    Biz-->>Agent: 返回任务状态 OPEN 或 PENDING_REVIEW，或直接拦截原因
     Agent-->>UI: AG-UI + A2UI 更新（展示任务结果卡片）
 ```
 
