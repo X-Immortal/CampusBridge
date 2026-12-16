@@ -97,31 +97,37 @@ watch(() => [props.task.id, session.identity?.id], () => {
 <template>
   <div v-if="recruiting || ownApplication || error" class="matching-actions">
     <template v-if="recruiting">
-      <p v-if="!session.identity" class="matching-prompt">
-        <router-link class="action-link" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录</router-link>
-        后可{{ task.matchingMode === 'APPLICATION' ? '申请接单' : '直接接单' }}
-      </p>
+      <router-link
+        v-if="!session.identity"
+        class="action-cta action-cta--primary"
+        :to="{ name: 'login', query: { redirect: route.fullPath } }"
+      >
+        登录后{{ task.matchingMode === 'APPLICATION' ? '申请接单' : '直接接单' }}
+      </router-link>
       <router-link
         v-else-if="!session.identity.verified"
         :to="{ name: 'account', query: { section: 'verification', resume: route.fullPath } }"
-        class="quiet-control"
-      >完成校园实名后可接单</router-link>
+        class="action-cta action-cta--subtle"
+      >
+        完成校园实名后可接单
+      </router-link>
       <el-popconfirm
         v-else-if="task.matchingMode === 'DIRECT_ACCEPT'"
-         :title="'接单后立即开始任务，解除合作需双方同意。' + (task.deliveryDeadline ? '请在 ' + formatDateTime(task.deliveryDeadline) + ' 前交付。' : '')"
+        :title="'接单后立即开始任务，解除合作需双方同意。' + (task.deliveryDeadline ? '请在 ' + formatDateTime(task.deliveryDeadline) + ' 前交付。' : '')"
         :width="300"
         confirm-button-text="立即接单"
         cancel-button-text="取消"
         @confirm="take"
       >
         <template #reference>
-          <el-button type="primary" class="full-btn" :loading="busy">直接接单</el-button>
+          <el-button type="primary" size="large" class="full-btn" :loading="busy">直接接单</el-button>
         </template>
       </el-popconfirm>
       <template v-else-if="task.matchingMode === 'APPLICATION' && mayApply">
         <el-button
           v-if="!applying"
           type="primary"
+          size="large"
           class="full-btn"
           :loading="busy"
           @click="startApply"
@@ -132,10 +138,10 @@ watch(() => [props.task.id, session.identity?.id], () => {
           <el-input
             v-model="applyMessage"
             type="textarea"
-            :rows="3"
+            :rows="4"
             maxlength="300"
             show-word-limit
-            placeholder="简述时间安排或完成方式…"
+            placeholder="写下你的时间安排、经验或完成方式…"
             :disabled="busy"
           />
           <p v-if="applyError" class="apply-box__error">{{ applyError }}</p>
@@ -148,27 +154,28 @@ watch(() => [props.task.id, session.identity?.id], () => {
       </template>
     </template>
 
-    <div v-if="session.identity && ownApplication && !applying" class="application-state">
-      <strong>我的申请</strong>
-      <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />
+    <div v-if="session.identity && ownApplication && !applying" class="application-card">
+      <div class="application-state">
+        <span class="application-state__label">我的申请</span>
+        <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />
+      </div>
+      <details v-if="ownApplication.message" class="application-note">
+        <summary>查看申请留言</summary>
+        <p class="preserve-lines">{{ ownApplication.message }}</p>
+      </details>
+      <el-popconfirm
+        v-if="pending"
+        title="确认撤回本次接单申请？"
+        confirm-button-text="撤回"
+        cancel-button-text="取消"
+        confirm-button-type="danger"
+        @confirm="withdraw"
+      >
+        <template #reference>
+          <el-button class="full-btn" :loading="busy">撤回申请</el-button>
+        </template>
+      </el-popconfirm>
     </div>
-
-    <details v-if="ownApplication?.message && !applying">
-      <summary>我的申请留言</summary>
-      <p class="preserve-lines">{{ ownApplication.message }}</p>
-    </details>
-    <el-popconfirm
-      v-if="pending && session.identity"
-      title="确认撤回本次接单申请？"
-      confirm-button-text="撤回"
-      cancel-button-text="取消"
-      confirm-button-type="danger"
-      @confirm="withdraw"
-    >
-      <template #reference>
-        <el-button class="full-btn" :loading="busy">撤回申请</el-button>
-      </template>
-    </el-popconfirm>
 
     <el-alert v-if="error" type="error" :title="error" :closable="false">
       <el-button link type="primary" @click="reloadApplications">重试</el-button>
@@ -179,15 +186,52 @@ watch(() => [props.task.id, session.identity?.id], () => {
 <style scoped>
 .matching-actions {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-  max-width: 100%;
+  width: 100%;
 }
-.matching-actions:has(.apply-box) { flex: 1 0 100%; }
-.matching-actions:has(.application-state) { min-width: min(100%, 220px); }
-.apply-box__actions :deep(.el-button + .el-button) { margin-left: 0; }
-.full-btn { justify-self: end; min-width: 110px; }
-.matching-actions:empty { display: none; }
+
+.matching-actions:empty {
+  display: none;
+}
+
+.full-btn {
+  width: 100%;
+  margin-left: 0;
+}
+
+.action-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.action-cta--primary {
+  background: var(--color-brand);
+  color: var(--color-text-on-primary);
+  box-shadow: var(--shadow-btn);
+}
+
+.action-cta--primary:hover {
+  background: var(--color-brand-hover);
+}
+
+.action-cta--subtle {
+  background: var(--color-surface);
+  color: var(--color-brand);
+  border: 1px solid var(--color-brand-border);
+}
+
+.action-cta--subtle:hover {
+  background: var(--color-brand-soft);
+}
 
 .apply-box {
   min-width: 0;
@@ -202,9 +246,29 @@ watch(() => [props.task.id, session.identity?.id], () => {
 }
 
 .apply-box__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 8px;
+}
+
+.apply-box__actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
+.matching-prompt {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.application-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
 
 .application-state {
@@ -214,9 +278,22 @@ watch(() => [props.task.id, session.identity?.id], () => {
   gap: 8px;
 }
 
-.matching-prompt {
-  margin: 0;
-  color: var(--color-text-secondary);
+.application-state__label {
   font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.application-note summary {
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.application-note p {
+  margin: 8px 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.65;
 }
 </style>

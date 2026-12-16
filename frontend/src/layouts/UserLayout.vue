@@ -83,7 +83,7 @@ const primaryLinks = computed(() => [
 const messageRoutes = ['messages', 'message-thread', 'message-notifications']
 const collaborationRoutes = ['fulfillment-detail', 'dispute-detail', 'task-candidates', 'fulfillment-review']
 const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', ...collaborationRoutes]
-const taskPage = computed(() => ['my-tasks', 'task-detail', ...collaborationRoutes].includes(String(route.name)))
+const taskPage = computed(() => ['my-tasks', ...collaborationRoutes].includes(String(route.name)))
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
