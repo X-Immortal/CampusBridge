@@ -1,6 +1,6 @@
 # 记忆体系、数据存储与草稿实时同步详细设计
 
-**版本：** 1.4 · **更新日期：** 2026-12-16
+**版本：** 1.5 · **更新日期：** 2026-12-17
 
 **用途：** 依据 [2.0 总体架构设计](../architecture.md) 与 [ADR-05 / ADR-08](../architecture.md#10-关键架构决策记录adr)，定义 Agent Service（`agent-service/`）的 PostgreSQL + pgvector 存储边界、LangGraph 短期 State 结构、交互草稿与 1.0 个人任务草稿箱（`task_drafts`）的全程实时双向同步服务（`DraftSyncService`），以及基于 LangGraph Store + LangMem 的跨会话长期记忆模型与检索策略。
 
@@ -80,7 +80,7 @@ sequenceDiagram
 
 1. **未实名用户的起草保护**：1.0 要求已通过校园实名认证才可访问 `/api/v1/task-drafts`。当 `AgentRuntimeContext.verified == False` 时，`DraftSyncService` 不调用 1.0 草稿接口，直接返回实名门槛提示；若用户希望先梳理需求，仅在 `active_draft` 中保存未持久化预览（`persisted = False`、`draft_id = None`），待用户通过实名并刷新令牌后再一键同步创建 1.0 草稿。
 2. **传统草稿箱回流至 Agent**：用户在传统草稿页已存有草稿时，既可通过对话说“继续改我刚才的取快递草稿”（Agent 调用 `list_my_task_drafts` 定位），也可在 `POST /api/agent/v1/threads` 创建会话时直接传入 `draft_id`；服务端调用 `GET /api/v1/task-drafts/{draftId}` 回填 `active_draft` 并立即下发 `TaskDraftEditor` 的 A2UI Surface。
-3. **调整正式任务。** 仅招募期符合编辑条件时按原任务编号和用户核对过的约定版本提交修改。审核驳回后按用户意愿复制需求，待审撤回后预填新任务，取消招募后按 `prefill_new_draft` 决定是否预填。`DraftSyncService` 将复制的需求保存为独立草稿，清空两项截止时间，允许修改报酬并提醒用户核对私密提示。
+3. **调整正式任务**：仅招募期符合编辑条件时按原任务编号和用户核对过的约定版本提交修改。审核驳回后按用户意愿复制需求，待审撤回后预填新任务，取消招募后按 `prefill_new_draft` 决定是否预填。`DraftSyncService` 将复制的需求保存为独立草稿，清空两项截止时间，允许修改报酬并提醒用户核对私密提示。
 4. **草稿变更自动使旧审批失效**：无论通过确定性表单接口还是自然语言修改 `active_draft` 中任何字段，`state_version` 均单调递增并立即清空 `pending_approval`（表单直调路径通过 `graph.aupdate_state` 同步更新 Checkpointer State），确保旧确认面板无法按旧参数执行。
 
 ## 4. 跨会话长期记忆模型（LangGraph Store + LangMem）

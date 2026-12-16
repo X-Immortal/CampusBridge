@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.14 · **更新日期：** 2026-12-17
+**版本：** 1.15 · **更新日期：** 2026-12-17
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
@@ -83,7 +83,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ### 从发布到验收
 
-`GET /tasks/{taskId}` 返回任务约定、状态、约定版本 `termsVersion`、本人关系、有效期限与已确定的自动处理时间。按权限提供 `routeHint`、历次凭证 `submissions`、解除记录 `negotiations`、任务历史 `history`、争议摘要和报酬结果。`GET /task-applications/mine` 返回本人申请与可见任务摘要，发布者可用 `GET /tasks/{taskId}/applications` 查看候选人。候选列表和 `candidateCount` 仅统计招募期内已实名且未被封禁的待选申请人。申请人被封禁时申请保留 `PENDING`，解禁后若仍符合条件，原申请重新计入。任务详情中的用户摘要与候选人摘要提供实名标记、对应角色的完成次数、好评率和评价数。私密材料和附件按请求时的权限读取。
+`GET /tasks/{taskId}` 返回任务约定、状态、约定版本 `termsVersion`、本人关系、有效期限与已确定的自动处理时间，并按权限提供 `routeHint`、历次凭证 `submissions`、解除记录 `negotiations`、任务历史 `history`、争议摘要和报酬结果。`GET /task-applications/mine` 返回本人申请与可见任务摘要，发布者可通过 `GET /tasks/{taskId}/applications` 查看有效候选人（有效申请判定规则见 [SRS 第 6.2 节](srs.md#62-需求发布草稿箱与双接单模式)）。任务详情中的用户摘要与候选人摘要提供实名标记、对应角色的完成次数、好评率和评价数；私密材料和附件按请求时的权限读取。
 
 | 操作 | 请求与结果 |
 | --- | --- |
@@ -99,7 +99,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | 协商解除 | 执行中的任一方调用 `POST /tasks/{taskId}/negotiations` 提交 `reason`。通过 `POST /tasks/{taskId}/negotiations/{negotiationId}/decision` 提交 `action`，发起人可 `WITHDRAW`，接收人可 `ACCEPT` 或 `REJECT`，拒绝可附 `rejectionReason`。同意后取消退款 |
 | 交付与验收 | `POST /tasks/{taskId}/completion` 提交说明和图片。发布者向同一路径下的 `/confirm` 或 `/reject` 发送 `POST`，均须在 JSON 请求体中提交最新待验 `proofId`。退回另填 `reason`，最多两次。补交至少留足 24 小时 |
 
-任务的 `deliveryDeadline` 表示当前有效期限，每轮凭证的同名字段是提交时快照。待审或招募中到达 `deadline` 即取消。执行中交付逾期满 24 小时仍未交付则取消。待验收时按本轮提交满 48 小时自动验收，退回后按下次提交重新计时。解除申请的 `expiresAt` 为发起后 24 小时，期间仍可交付。`expiryReason` 区分超时（`TIMEOUT`）、提交凭证（`SUBMITTED`）、进入争议（`DISPUTED`）和取消（`CANCELLED`）。
+任务的 `deliveryDeadline` 表示当前有效交付期限，每轮凭证的同名字段为提交时快照。招募超时、交付逾期取消、自动验收及解除申请有效期按 [SRS 第 6.3 节](srs.md#63-交付解除超时与争议)执行，解除申请失效时的 `expiryReason` 区分 `TIMEOUT`、`SUBMITTED`、`DISPUTED` 和 `CANCELLED`。
 
 约定已修改、申请已失效、凭证已更新或状态冲突时返回 409。客户端重读原任务，请用户核对后重新决定。任务通知以 `relatedType=TASK` 和 `relatedId=taskId` 定位，按事件附 `applicationId`、`proofId` 或 `negotiationId`。
 
