@@ -86,6 +86,18 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
         WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history' AND table_type='BASE TABLE') = 32
   AND EXISTS (SELECT 1 FROM flyway_schema_history WHERE version='1' AND success=1)
   AND (SELECT COUNT(*) FROM users) > 0
+  AND (SELECT COUNT(DISTINCT status) FROM tasks)=8
+  AND NOT EXISTS (
+    SELECT 1 FROM tasks t
+    WHERE NOT (t.status <=> (SELECT h.to_status FROM task_histories h WHERE h.task_id=t.id
+                             ORDER BY h.created_at DESC,h.id DESC LIMIT 1)))
+  AND NOT EXISTS (
+    SELECT 1 FROM tasks t JOIN task_applications a ON a.task_id=t.id
+    WHERE (a.status='PENDING' AND t.status<>'OPEN')
+       OR (a.status='ACCEPTED' AND NOT (a.applicant_id <=> t.provider_id)))
+  AND NOT EXISTS (
+    SELECT 1 FROM completion_proofs p JOIN tasks t ON t.id=p.task_id
+    WHERE NOT (p.submitter_id <=> t.provider_id))
   AND EXISTS (SELECT 1 FROM post_tags)
   AND EXISTS (SELECT 1 FROM posts p WHERE NOT EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id=p.id))
   AND EXISTS (SELECT 1 FROM posts WHERE pinned_reply_id IS NOT NULL)
@@ -129,7 +141,9 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
   AND NOT EXISTS (
     SELECT 1 FROM tasks t LEFT JOIN payment_orders o ON o.biz_type='TASK_ESCROW' AND o.biz_id=t.id
     WHERE (t.reward_type='ONLINE' AND (o.id IS NULL OR o.amount<>t.reward_amount OR o.channel<>'POINT'))
-       OR (t.reward_type<>'ONLINE' AND o.id IS NOT NULL))
+       OR (t.reward_type<>'ONLINE' AND o.id IS NOT NULL)
+       OR o.status<>CASE WHEN t.status='COMPLETED' THEN 'SETTLED'
+                         WHEN t.status IN ('CANCELLED','REJECTED') THEN 'REFUNDED' ELSE 'FROZEN' END)
   AND NOT EXISTS (
     SELECT 1 FROM users u
     LEFT JOIN user_profiles p ON p.user_id=u.id

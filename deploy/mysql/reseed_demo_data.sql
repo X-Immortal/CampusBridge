@@ -555,8 +555,12 @@ INSERT INTO task_disputes(id,task_id,initiator_id,initiator_role,reason,status,
   (2,4,5,'REQUESTER','彩排结束时侧门没有收到节目单。印店确认两包已经取走，场务只能临时用手机稿报幕。','RESOLVED','PROVIDER_BREACH','核对印店取件记录与侧门交接表后，确认未在约定时间送达，两包节目单由社团次日取回。',1,@seed_time - INTERVAL 117 HOUR,@seed_time - INTERVAL 103 HOUR);
 INSERT INTO task_dispute_files(dispute_id,file_id,uploader_id,note) VALUES(1,31,3,'借用联写有 204 和 206，请与窗口回执核对。');
 
-
+INSERT INTO task_histories(task_id,operator_id,event_type,to_status,created_at)
+SELECT id, requester_id, 'CREATED', IF(status IN ('PENDING_REVIEW','REJECTED'),'PENDING_REVIEW','OPEN'), created_at
+FROM tasks;
 INSERT INTO task_histories(task_id,operator_id,event_type,from_status,to_status,created_at) VALUES
+  (6,6,'CANCELLED','OPEN','CANCELLED',@seed_time - INTERVAL 50 HOUR),
+  (7,1,'REJECTED','PENDING_REVIEW','REJECTED',@seed_time - INTERVAL 95 HOUR),
   (1,3,'DIRECT_ACCEPTED','OPEN','IN_PROGRESS',@seed_time - INTERVAL 151 HOUR),
   (1,3,'PROOF_SUBMITTED','IN_PROGRESS','PENDING_CONFIRMATION',@seed_time - INTERVAL 149 HOUR),
   (1,2,'COMPLETION_CONFIRMED','PENDING_CONFIRMATION','COMPLETED',@seed_time - INTERVAL 148 HOUR),
@@ -573,7 +577,7 @@ INSERT INTO reviews(id,task_id,reviewer_id,reviewee_id,reviewee_role,rating,comm
 VALUES (1,1,2,3,'PROVIDER',5,'展签最怕对折，梁帆特地借了块硬板夹着送。六张的编号也逐个核过，省了我们布展时再拆袋找。',@seed_time - INTERVAL 145 HOUR);
 
 INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,created_at)
-SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title,'description',description),'签到',created_at FROM tasks
+SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title,'description',description,'termsVersion',terms_version),'签到',created_at FROM tasks
 WHERE status='PENDING_REVIEW';
 INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,created_at)
 SELECT 'POST',p.id,p.author_id,JSON_OBJECT('title',p.title,'content',p.content,'tags',
@@ -581,7 +585,7 @@ SELECT 'POST',p.id,p.author_id,JSON_OBJECT('title',p.title,'content',p.content,'
 FROM posts p WHERE p.status='PENDING_REVIEW';
 INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,status,handler_id,
                                    decision_note,created_at,handled_at)
-SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title,'description',description),'签到','REJECTED',1,'讲座需本人现场登记，不能替缺席成员签到。',created_at,updated_at
+SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title,'description',description,'termsVersion',terms_version),'签到','REJECTED',1,'讲座需本人现场登记，不能替缺席成员签到。',created_at,updated_at
 FROM tasks WHERE id=7;
 
 INSERT INTO conversations(id,user_a_id,user_b_id,created_at) VALUES
@@ -689,6 +693,7 @@ FROM tasks f JOIN completion_proofs p ON p.task_id=f.id WHERE f.id=10;
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,created_at)
 SELECT followee_id,'USER_FOLLOWED','新增关注','有同学关注了你。','USER',follower_id,follower_id,created_at
 FROM user_follows;
+UPDATE notifications SET proof_id=1 WHERE type='COMPLETION_CONFIRMED';
 UPDATE notifications SET proof_id=3 WHERE type='PROOF_SUBMITTED';
 UPDATE notifications n JOIN task_applications a ON n.related_id=a.task_id AND n.actor_id=a.applicant_id
 SET n.application_id=a.id WHERE n.type='APPLICATION_CREATED';
