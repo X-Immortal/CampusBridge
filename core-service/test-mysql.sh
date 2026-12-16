@@ -83,8 +83,7 @@ for pass in 1 2; do
     mysql_demo < "$project_root/deploy/mysql/reseed_demo_data.sql"
     valid="$(mysql_demo --batch --skip-column-names <<'SQL'
 SELECT (SELECT COUNT(*) FROM information_schema.tables
-        WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history' AND table_type='BASE TABLE') = 35
-  AND EXISTS (SELECT 1 FROM flyway_schema_history WHERE version='3' AND success=1)
+        WHERE table_schema=DATABASE() AND table_name <> 'flyway_schema_history' AND table_type='BASE TABLE') = 32
   AND EXISTS (SELECT 1 FROM flyway_schema_history WHERE version='1' AND success=1)
   AND (SELECT COUNT(*) FROM users) > 0
   AND EXISTS (SELECT 1 FROM post_tags)
@@ -135,8 +134,7 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
     SELECT 1 FROM users u
     LEFT JOIN user_profiles p ON p.user_id=u.id
     LEFT JOIN point_accounts a ON a.user_id=u.id
-    LEFT JOIN user_credits c ON c.user_id=u.id
-    WHERE p.user_id IS NULL OR a.user_id IS NULL OR c.user_id IS NULL)
+    WHERE p.user_id IS NULL OR a.user_id IS NULL)
   AND NOT EXISTS (
     SELECT 1 FROM point_accounts a LEFT JOIN (
       SELECT user_id, SUM(balance_delta) balance, SUM(frozen_delta) frozen FROM point_transactions GROUP BY user_id
