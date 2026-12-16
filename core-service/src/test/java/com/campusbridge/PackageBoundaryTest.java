@@ -1,7 +1,5 @@
 package com.campusbridge;
 
-import org.junit.jupiter.api.Test;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -9,10 +7,11 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.Set;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -21,7 +20,7 @@ class PackageBoundaryTest {
     private static final Path RESOURCE_ROOT = Path.of("src/main/resources/com/campusbridge");
 
     private static final Set<String> MODULES = Set.of(
-            "account", "community", "task", "credit", "review", "chat", "notification",
+            "account", "community", "task", "review", "chat", "notification",
             "payment", "governance", "discovery", "dashboard", "file", "common");
     private static final Set<String> LAYERS = Set.of(
             "controller", "service", "mapper", "entity", "dto", "enums", "security", "event", "spi",
@@ -40,7 +39,7 @@ class PackageBoundaryTest {
 
     private static final Pattern MODULE_REFERENCE = Pattern.compile("com\\.campusbridge\\.(\\w+)\\b");
     private static final List<Set<String>> DEPENDENCY_LEVELS = List.of(
-            Set.of("common"), Set.of("credit", "file"), Set.of("account"),
+            Set.of("common"), Set.of("file"), Set.of("account"),
             Set.of("payment", "chat", "community", "notification", "governance"),
             Set.of("task"), Set.of("review"), Set.of("discovery", "dashboard"));
 

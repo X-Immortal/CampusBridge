@@ -1,51 +1,49 @@
 package com.campusbridge.integration;
 
-import com.campusbridge.task.service.NegotiationService;
-import com.campusbridge.task.controller.NegotiationController;
-import com.campusbridge.common.web.ApiPaths;
-import com.campusbridge.account.enums.UserRole;
-import com.campusbridge.account.security.UserPrincipal;
-import org.junit.jupiter.api.AfterEach;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
-
-import com.campusbridge.common.web.GlobalExceptionHandler;
 import com.campusbridge.account.controller.AccountController;
-import com.campusbridge.config.SessionProperties;
-import com.campusbridge.config.JsonConfig;
+import com.campusbridge.account.controller.AuthController;
+import com.campusbridge.account.controller.UserController;
+import com.campusbridge.account.controller.VerificationController;
+import com.campusbridge.account.enums.UserRole;
+import com.campusbridge.account.security.SessionCookie;
+import com.campusbridge.account.security.UserPrincipal;
+import com.campusbridge.account.service.AuthService;
+import com.campusbridge.account.service.UserProfileService;
+import com.campusbridge.account.service.VerificationService;
 import com.campusbridge.chat.controller.ConversationController;
 import com.campusbridge.chat.dto.request.MessageContext;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
-import com.campusbridge.chat.service.ConversationService;
-import com.campusbridge.common.web.TraceIdFilter;
 import com.campusbridge.chat.enums.MessageContextType;
-import com.campusbridge.task.controller.DisputeController;
-import com.campusbridge.task.service.DisputeService;
-import com.campusbridge.account.controller.AuthController;
-import com.campusbridge.account.security.SessionCookie;
+import com.campusbridge.chat.service.ConversationService;
+import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.common.web.GlobalExceptionHandler;
+import com.campusbridge.common.web.TraceIdFilter;
 import com.campusbridge.community.controller.PostController;
+import com.campusbridge.community.dto.request.UpdatePostRequest;
+import com.campusbridge.community.service.PostService;
+import com.campusbridge.community.service.ReplyService;
+import com.campusbridge.config.JsonConfig;
+import com.campusbridge.config.SessionProperties;
 import com.campusbridge.review.controller.ReviewController;
+import com.campusbridge.review.service.ReviewService;
+import com.campusbridge.task.controller.DisputeController;
+import com.campusbridge.task.controller.NegotiationController;
 import com.campusbridge.task.controller.TaskApplicationController;
 import com.campusbridge.task.controller.TaskController;
 import com.campusbridge.task.controller.TaskDraftController;
-import com.campusbridge.account.controller.UserController;
-import com.campusbridge.account.controller.VerificationController;
 import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
-import com.campusbridge.community.dto.request.UpdatePostRequest;
-import com.campusbridge.account.service.AuthService;
 import com.campusbridge.task.service.CompletionService;
-import com.campusbridge.community.service.PostService;
-import com.campusbridge.community.service.ReplyService;
-import com.campusbridge.review.service.ReviewService;
+import com.campusbridge.task.service.DisputeService;
+import com.campusbridge.task.service.NegotiationService;
 import com.campusbridge.task.service.TaskApplicationService;
-import com.campusbridge.task.service.TaskService;
 import com.campusbridge.task.service.TaskDraftService;
-import com.campusbridge.account.service.UserProfileService;
-import com.campusbridge.account.service.VerificationService;
+import com.campusbridge.task.service.TaskService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -56,12 +54,12 @@ import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
@@ -69,8 +67,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -148,9 +146,9 @@ class RequestValidationIntegrationTest {
                 Arguments.of("/tasks/1/applications", "{\"message\":\" \"}"),
                 Arguments.of("/tasks/1/completion", "{}"),
                 Arguments.of("/tasks/1/completion/confirm", "{}"),
-                Arguments.of("/tasks/1/completion/confirm", "{\"fulfillmentId\":1,\"proofId\":0}"),
+                Arguments.of("/tasks/1/completion/confirm", "{\"proofId\":0}"),
                 Arguments.of("/tasks/1/completion/reject", "{\"reason\":\"补图\"}"),
-                Arguments.of("/tasks/1/completion/reject", "{\"fulfillmentId\":1,\"proofId\":2,\"reason\":\" \"}"),
+                Arguments.of("/tasks/1/completion/reject", "{\"proofId\":2,\"reason\":\" \"}"),
                 Arguments.of("/tasks/1/reviews", "{\"rating\":0}"),
                 Arguments.of("/tasks/1/reviews", "{\"rating\":6}")
         );
@@ -352,10 +350,10 @@ class RequestValidationIntegrationTest {
 
     @Test
     void negotiationReasonsAreValidatedAfterTrimming() throws Exception {
-        String path = "/tasks/1/fulfillments/2/negotiations";
+        String path = "/tasks/1/negotiations";
         for (String reason : List.of(" ", "字".repeat(301))) {
             mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
-                            .content(json.writeValueAsString(Map.of("kind", "RELEASE", "reason", reason))))
+                            .content(json.writeValueAsString(Map.of("reason", reason))))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[*].field", hasItem("reason")));
         }
         mvc.perform(post(path + "/3/decision").contentType(MediaType.APPLICATION_JSON)
@@ -365,7 +363,7 @@ class RequestValidationIntegrationTest {
                 .andExpect(jsonPath("$.errors[*].field", hasItem("rejectionReason")));
         verifyNoInteractions(negotiations);
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("kind", "RELEASE", "reason", " " + "字".repeat(300)))))
+                        .content(json.writeValueAsString(Map.of("reason", " " + "字".repeat(300)))))
                 .andExpect(status().isOk());
     }
 

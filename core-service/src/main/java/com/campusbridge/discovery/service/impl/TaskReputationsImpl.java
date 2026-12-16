@@ -1,8 +1,9 @@
 package com.campusbridge.discovery.service.impl;
 
-import com.campusbridge.discovery.service.TaskReputations;
 import com.campusbridge.discovery.dto.view.TaskCandidateView;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
+import com.campusbridge.discovery.dto.view.TaskReputation;
+import com.campusbridge.discovery.service.TaskReputations;
 import com.campusbridge.review.service.ReviewService;
 import com.campusbridge.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.task.dto.view.TaskView;
@@ -30,8 +31,9 @@ public class TaskReputationsImpl implements TaskReputations {
             }
         }
         var profiles = reviews.publicReputations(users);
-        return tasks.stream().map(task -> new TaskListItemView(task, profiles.get(task.requesterId()),
-                task.providerId() == null ? null : profiles.get(task.providerId()))).toList();
+        return tasks.stream().map(task -> new TaskListItemView(task,
+                TaskReputation.requester(profiles.get(task.requesterId())),
+                task.providerId() == null ? null : TaskReputation.provider(profiles.get(task.providerId())))).toList();
     }
 
     @Override
@@ -42,9 +44,9 @@ public class TaskReputationsImpl implements TaskReputations {
         var users = candidates.stream().map(TaskApplicationCandidateView::applicantId).collect(Collectors.toSet());
         var profiles = reviews.publicReputations(users);
         return candidates.stream().map(candidate -> {
-            var profile = profiles.get(candidate.applicantId());
-            return new TaskCandidateView(candidate, profile != null && profile.verified(),
-                    profile == null ? null : profile.reviewSummary());
+            var provider = TaskReputation.provider(profiles.get(candidate.applicantId()));
+            return new TaskCandidateView(candidate, provider.verified(), provider.completedCount(),
+                    provider.positiveRate(), provider.reviewCount());
         }).toList();
     }
 }

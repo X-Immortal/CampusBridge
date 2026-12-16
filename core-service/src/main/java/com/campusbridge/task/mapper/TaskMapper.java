@@ -4,22 +4,35 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.payment.entity.PaymentOrder;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
+import com.campusbridge.task.dto.view.BreachCounts;
+import com.campusbridge.task.dto.view.CompletionCounts;
 import com.campusbridge.task.dto.view.PublicTaskSummary;
+import com.campusbridge.task.dto.view.TaskOverviewItem;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.enums.TaskStatus;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-
-import com.campusbridge.task.dto.view.TaskOverviewItem;
-import com.campusbridge.task.enums.TaskOverviewSection;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.apache.ibatis.annotations.MapKey;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface TaskMapper extends BaseMapper<Task> {
+
+    @MapKey("userId")
+    Map<Long, CompletionCounts> completions(Set<Long> userIds);
+
+    BreachCounts breaches(long userId);
+
+    @Select("SELECT status FROM payment_orders WHERE biz_type='TASK_ESCROW' AND biz_id=#{taskId}")
+    PaymentOrder.State escrowStatus(long taskId);
 
     TaskView selectVisibleDetail(@Param("id") Long id, @Param("viewer") Long viewer, @Param("admin") boolean admin);
 
@@ -32,9 +45,9 @@ public interface TaskMapper extends BaseMapper<Task> {
     Page<TaskView> selectWorkspace(Page<TaskView> page, @Param("viewer") long viewer,
                                    @Param("query") MyTaskQuery query);
 
-    long countOverview(long viewer, TaskOverviewSection section, LocalDateTime now);
+    long countPending(long viewer, LocalDateTime now);
 
-    List<TaskOverviewItem> selectOverview(long viewer, TaskOverviewSection section, LocalDateTime now,
+    List<TaskOverviewItem> selectPending(long viewer, LocalDateTime now,
                                           long offset, int limit);
 
     List<TaskView> selectRecommendedTasks(@Param("size") int size);
@@ -49,7 +62,8 @@ public interface TaskMapper extends BaseMapper<Task> {
                         Task::getRewardAmount, Task::getRewardDescription, Task::getCampus, Task::getLocation,
                         Task::getDeadline, Task::getDeliveryDeadline, Task::getCreatedAt)
                 .eq(Task::getRequesterId, userId)
-                .in(Task::getStatus, TaskStatus.OPEN, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED)
+                .in(Task::getStatus, TaskStatus.OPEN, TaskStatus.IN_PROGRESS,
+                        TaskStatus.PENDING_CONFIRMATION, TaskStatus.DISPUTED, TaskStatus.COMPLETED)
                 .orderByDesc(Task::getCreatedAt, Task::getId));
         return rows.convert(PublicTaskSummary::from);
     }

@@ -1,10 +1,11 @@
 package com.campusbridge.discovery.controller;
 
 import com.campusbridge.account.security.UserPrincipal;
-import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.discovery.dto.view.MyTaskApplicationView;
 import com.campusbridge.discovery.dto.view.TaskCandidateView;
+import com.campusbridge.discovery.dto.view.TaskDetailView;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
 import com.campusbridge.discovery.service.TaskDiscoveryService;
 import com.campusbridge.task.dto.query.MyApplicationQuery;
@@ -55,7 +56,7 @@ public class TaskDiscoveryController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public ApiResponse<TaskListItemView> getTaskDetail(
+    public ApiResponse<TaskDetailView> getTaskDetail(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId) {
         Long currentUserId = principal == null ? null : principal.getUserId();

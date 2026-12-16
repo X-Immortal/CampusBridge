@@ -1,9 +1,9 @@
 package com.campusbridge.notification.mapper;
 
 import com.campusbridge.common.web.ApiPaths;
-import com.campusbridge.notification.dto.view.NotificationView;
 import com.campusbridge.notification.dto.view.NotificationView.NotificationActor;
 import com.campusbridge.notification.dto.view.NotificationView.NotificationReply;
+import com.campusbridge.notification.dto.view.NotificationView;
 import com.campusbridge.notification.entity.Notification;
 import lombok.Getter;
 import lombok.Setter;
@@ -32,6 +32,7 @@ public class NotificationRow extends Notification {
                 parentId, parentContent, thumbnailId == null ? null : paths.postImage(getRelatedId(), thumbnailId),
                 canReply);
         return new NotificationView(getId(), getType(), getTitle(), getContent(), getRelatedType(), getRelatedId(),
-                getReadAt(), getCreatedAt(), actor, subjectTitle, reply, targetUnavailable, getNegotiationId());
+                getReadAt(), getCreatedAt(), actor, subjectTitle, reply, targetUnavailable, getNegotiationId(),
+                getApplicationId(), getProofId());
     }
 }

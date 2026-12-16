@@ -18,7 +18,7 @@
 
   <select id="countActiveTasks" resultType="long">
     SELECT COUNT(*) FROM tasks
-    WHERE status IN ('OPEN', 'IN_PROGRESS')
+    WHERE status IN ('OPEN', 'IN_PROGRESS', 'PENDING_CONFIRMATION', 'DISPUTED')
   </select>
 
   <select id="countCompletedTasks" resultType="long">

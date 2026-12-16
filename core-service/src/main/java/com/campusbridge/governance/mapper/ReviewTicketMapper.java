@@ -13,6 +13,10 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface ReviewTicketMapper extends BaseMapper<ReviewTicket> {
+    default ReviewTicket lock(long id) {
+        return selectOne(Wrappers.<ReviewTicket>lambdaQuery().eq(ReviewTicket::getId, id).last("FOR UPDATE"));
+    }
+
     @Select("""
             SELECT status, decision_note, handled_at
               FROM content_review_tickets

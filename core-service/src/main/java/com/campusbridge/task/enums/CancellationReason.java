@@ -1,0 +1,6 @@
+package com.campusbridge.task.enums;
+
+public enum CancellationReason {
+    REQUESTER_CANCELLED, REVIEW_WITHDRAWN, RECRUITMENT_TIMEOUT, DELIVERY_TIMEOUT,
+    MUTUAL_RELEASE, NO_FAULT_RELEASE, BREACH_REFUND, REPORT
+}

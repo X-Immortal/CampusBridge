@@ -103,7 +103,7 @@ class NotificationMySqlTest {
 
         NotificationQuery query = new NotificationQuery();
         query.setKeyword("任务完成");
-        query.setTypes(Set.of(NotificationType.FULFILLMENT_COMPLETED));
+        query.setTypes(Set.of(NotificationType.COMPLETION_CONFIRMED));
         query.setUnreadOnly(true);
         query.setSize(3);
         var page = notifications.list(receiver, query);
@@ -131,7 +131,7 @@ class NotificationMySqlTest {
     @Test
     void notificationArrivingAfterTheBatchWasLockedStaysUnreadUntilTheNextVisit() throws Exception {
         String insert = "INSERT INTO notifications(receiver_id,type,title,content,related_type) "
-                + "VALUES(?,'FULFILLMENT_COMPLETED','任务完成','已结算','FULFILLMENT')";
+                + "VALUES(?,'COMPLETION_CONFIRMED','任务完成','已结算','TASK')";
         jdbc.update(insert, receiver);
         transactions.executeWithoutResult(tx -> {
             var ids = mapper.lockUnreadIds(receiver);
@@ -162,7 +162,7 @@ class NotificationMySqlTest {
         mvc.perform(delete(path).header("Authorization", bearer(other))).andExpect(status().isNotFound());
         mvc.perform(get(path).header("Authorization", bearer(receiver)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(id))
-                .andExpect(jsonPath("$.data.relatedType").value("FULFILLMENT"))
+                .andExpect(jsonPath("$.data.relatedType").value("TASK"))
                 .andExpect(jsonPath("$.data.relatedId").value(31));
         assertThat(notifications.countUnread(receiver).unreadCount()).isOne();
         mvc.perform(delete(path).header("Authorization", bearer(receiver))).andExpect(status().isNoContent());
@@ -176,8 +176,8 @@ class NotificationMySqlTest {
         return "Bearer " + tokens.issueAccessToken(userId, UserRole.USER, false, UUID.randomUUID().toString());
     }
 
-    private NotificationRequested request(long receiverId, long fulfillmentId) {
-        return new NotificationRequested(receiverId, NotificationType.FULFILLMENT_COMPLETED, "任务完成", "已结算",
-                RelatedType.FULFILLMENT, fulfillmentId);
+    private NotificationRequested request(long receiverId, long taskId) {
+        return new NotificationRequested(receiverId, NotificationType.COMPLETION_CONFIRMED, "任务完成", "已结算",
+                RelatedType.TASK, taskId);
     }
 }

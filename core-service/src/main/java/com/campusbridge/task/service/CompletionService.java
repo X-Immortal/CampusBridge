@@ -1,11 +1,10 @@
 package com.campusbridge.task.service;
 
+import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.task.dto.request.SubmitCompletionRequest;
 import com.campusbridge.task.entity.CompletionProof;
-
-import com.campusbridge.file.dto.view.FileContent;
-import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
+import org.springframework.web.multipart.MultipartFile;
 
 public interface CompletionService {
     /**
@@ -22,7 +21,7 @@ public interface CompletionService {
 
     FileContent readImage(Long userId, Long taskId, Long proofId, Long fileId);
 
-    void confirmCompletion(long requesterId, long taskId, long fulfillmentId, long proofId);
+    void confirmCompletion(long requesterId, long taskId, long proofId);
 
-    void rejectCompletion(long requesterId, long taskId, long fulfillmentId, long proofId, String reason);
+    void rejectCompletion(long requesterId, long taskId, long proofId, String reason);
 }

@@ -4,9 +4,9 @@
 
   <select id="readableFile" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM task_dispute_files df JOIN task_disputes d ON d.id = df.dispute_id
-      JOIN task_fulfillments f ON f.id = d.fulfillment_id
+      JOIN tasks t ON t.id = d.task_id
       WHERE d.id = #{id} AND df.file_id = #{file}
-        AND <include refid="com.campusbridge.task.mapper.TaskFulfillmentMapper.readableByViewer"/>)
+        AND <include refid="com.campusbridge.task.mapper.TaskMapper.readableByViewer"/>)
   </select>
 
 </mapper>

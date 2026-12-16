@@ -7,7 +7,7 @@
       <idArg column="id" javaType="java.lang.Long"/>
       <arg column="requester_id" javaType="java.lang.Long"/>
       <arg column="provider_id" javaType="java.lang.Long"/>
-      <arg column="current_fulfillment_id" javaType="java.lang.Long"/>
+      <arg column="terms_version" javaType="java.lang.Integer"/>
       <arg column="requester_name" javaType="java.lang.String"/>
       <arg column="provider_name" javaType="java.lang.String"/>
       <arg column="category" javaType="com.campusbridge.task.enums.TaskCategory"/>
@@ -28,49 +28,66 @@
       <arg column="status" javaType="com.campusbridge.task.enums.TaskStatus"/>
       <arg column="created_at" javaType="java.time.LocalDateTime"/>
       <arg column="updated_at" javaType="java.time.LocalDateTime"/>
-      <arg column="fulfillment_status" javaType="com.campusbridge.task.enums.FulfillmentStatus"/>
+      <arg column="rejection_reason" javaType="java.lang.String"/>
       <arg column="candidate_count" javaType="java.lang.Integer"/>
+      <arg column="accepted_at" javaType="java.time.LocalDateTime"/>
+      <arg column="completed_at" javaType="java.time.LocalDateTime"/>
+      <arg column="cancelled_at" javaType="java.time.LocalDateTime"/>
+      <arg column="cancellation_reason" javaType="com.campusbridge.task.enums.CancellationReason"/>
     </constructor>
   </resultMap>
 
   <sql id="listColumns">
-    t.id, t.requester_id, f.provider_id, t.current_fulfillment_id,
-    req.nickname AS requester_name,
-    prov.nickname AS provider_name,
-    t.category, t.matching_mode, t.title, t.description, t.campus, t.location, t.delivery_location,
-    t.deadline, t.delivery_deadline, t.reward_type, t.reward_description, t.reward_amount, t.completion_standard, t.requires_proof
+    t.id, t.requester_id, t.provider_id, t.terms_version, req.nickname AS requester_name,
+    prov.nickname AS provider_name, t.category, t.matching_mode, t.title, t.description,
+    t.campus, t.location, t.delivery_location, t.deadline, t.delivery_deadline, t.reward_type,
+    t.reward_description, t.reward_amount, t.completion_standard, t.requires_proof,
+    t.created_at, t.updated_at, t.accepted_at, t.completed_at, t.cancelled_at
   </sql>
 
   <sql id="detailFrom">
     FROM tasks t
     LEFT JOIN user_profiles req ON req.user_id = t.requester_id
-    LEFT JOIN task_fulfillments f ON f.id = t.current_fulfillment_id AND f.task_id = t.id
-    LEFT JOIN user_profiles prov ON prov.user_id = f.provider_id
+    LEFT JOIN user_profiles prov ON prov.user_id = t.provider_id
   </sql>
 
-  <sql id="viewerHandlesDispute">
-    EXISTS (SELECT 1 FROM task_disputes d
-      WHERE #{admin} AND d.task_id = t.id AND d.handler_id = #{viewer}
-      AND d.fulfillment_id = ${fulfillment}.id)
+  <sql id="readableByViewer">
+    (#{viewer} IN (t.requester_id,t.provider_id) OR (#{admin} AND EXISTS (
+      SELECT 1 FROM task_disputes handler WHERE handler.task_id=t.id AND handler.handler_id=#{viewer})))
   </sql>
 
-  <select id="selectVisibleDetail" resultType="com.campusbridge.task.dto.view.TaskView">
+  <sql id="validApplication">
+    t.status='OPEN' AND t.matching_mode='APPLICATION' AND t.deadline &gt; ${time}
+    AND a.task_id=t.id AND a.status='PENDING'
+    AND EXISTS (SELECT 1 FROM users u JOIN campus_verifications v ON v.verified_user_id=u.id
+                WHERE u.id=a.applicant_id AND (u.enabled=1 OR u.disabled_until &lt;= ${time}))
+  </sql>
+
+  <sql id="candidateCount">
+    (SELECT COUNT(*) FROM task_applications a WHERE <include refid="validApplication">
+      <property name="time" value="CURRENT_TIMESTAMP"/>
+    </include>)
+  </sql>
+
+  <sql id="publicStatus">
+    CASE WHEN t.status IN ('PENDING_CONFIRMATION','DISPUTED') THEN 'IN_PROGRESS' ELSE t.status END
+  </sql>
+
+  <select id="selectVisibleDetail" resultMap="taskView">
     SELECT <include refid="listColumns"/>,
-      CASE WHEN t.requester_id = #{viewer}
-        OR (f.provider_id = #{viewer} AND f.status IN
-            ('IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED'))
-        OR <include refid="viewerHandlesDispute"><property name="fulfillment" value="f"/></include>
-        THEN t.route_hint END AS route_hint, t.status, t.created_at, t.updated_at,
-      NULL AS fulfillment_status, NULL AS candidate_count
+      CASE WHEN <include refid="readableByViewer"/> AND
+        (t.status!='CANCELLED' OR t.requester_id=#{viewer} OR t.provider_id!=#{viewer})
+        THEN t.route_hint END AS route_hint,
+      CASE WHEN <include refid="readableByViewer"/> THEN t.status ELSE <include refid="publicStatus"/> END AS status,
+      t.rejection_reason,
+      IF(t.requester_id=#{viewer}, <include refid="candidateCount"/>, NULL) AS candidate_count,
+      IF(<include refid="readableByViewer"/>,t.cancellation_reason,NULL) AS cancellation_reason
     <include refid="detailFrom"/>
-    WHERE t.id = #{id} AND (
-      t.status IN ('OPEN','IN_PROGRESS','COMPLETED') OR t.requester_id = #{viewer}
-      OR (t.status IN ('PENDING_REVIEW','REJECTED') AND #{admin})
-      OR (t.status IN ('CANCELLED','TERMINATED') AND (
-          #{admin} OR EXISTS (SELECT 1 FROM task_applications a WHERE a.task_id = t.id AND a.applicant_id = #{viewer})
-          OR EXISTS (SELECT 1 FROM task_fulfillments past WHERE past.task_id = t.id
-                       AND past.provider_id = #{viewer})))
-    )
+    WHERE t.id=#{id} AND (
+      t.status IN ('OPEN','IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED')
+      OR t.requester_id=#{viewer} OR #{admin}
+      OR (t.status='CANCELLED' AND (t.provider_id=#{viewer} OR EXISTS (
+        SELECT 1 FROM task_applications a WHERE a.task_id=t.id AND a.applicant_id=#{viewer}))))
   </select>
 
   <sql id="recruiting">
@@ -96,162 +113,125 @@
   <sql id="queryOrder">
     <choose>
       <when test="query.sortBy != null and query.sortBy.name() == 'DEADLINE_ASC'">
-        ORDER BY t.deadline ASC, t.id DESC
+        ORDER BY t.deadline ASC, t.id ASC
       </when>
       <when test="query.sortBy != null and query.sortBy.name() == 'DEADLINE_DESC'">
         ORDER BY t.deadline DESC, t.id DESC
       </when>
+      <when test="query.sortBy != null and query.sortBy.name() == 'OLDEST'">ORDER BY t.created_at, t.id</when>
       <otherwise>
         ORDER BY t.created_at DESC, t.id DESC
       </otherwise>
     </choose>
   </sql>
 
-  <select id="selectRecruiting" resultType="com.campusbridge.task.dto.view.TaskView">
-    SELECT <include refid="listColumns"/>, NULL AS route_hint, t.status, t.created_at, t.updated_at,
-      NULL AS fulfillment_status, NULL AS candidate_count
+  <sql id="publicColumns">
+    <include refid="listColumns"/>, NULL AS route_hint, t.status, NULL AS rejection_reason,
+    NULL AS candidate_count, NULL AS cancellation_reason
+  </sql>
+
+  <select id="selectRecruiting" resultMap="taskView">
+    SELECT <include refid="publicColumns"/>
     <include refid="detailFrom"/>
     WHERE <include refid="recruiting"/>
     <include refid="queryFilters"/>
     <include refid="queryOrder"/>
   </select>
 
-  <sql id="providerWorkspace">
-    t.status IN ('OPEN','IN_PROGRESS','COMPLETED','CANCELLED','TERMINATED')
-    AND EXISTS (SELECT 1 FROM task_fulfillments past WHERE past.task_id = t.id AND past.provider_id = #{viewer})
-  </sql>
-
-  <sql id="candidateCount">
-    CASE WHEN t.status='OPEN' AND t.matching_mode='APPLICATION'
-              AND t.deadline &gt; ${cutoff} THEN
-        (SELECT COUNT(*) FROM task_applications a
-         WHERE a.task_id=t.id AND a.status='PENDING'
-           AND EXISTS (SELECT 1 FROM campus_verifications v
-                       WHERE v.user_id=a.applicant_id AND v.status='VERIFIED'))
-         ELSE 0 END
-  </sql>
-
-  <select id="selectWorkspace" resultType="com.campusbridge.task.dto.view.TaskView">
-    SELECT <include refid="listColumns"/>, NULL AS route_hint, t.status, t.created_at, t.updated_at,
-      CASE WHEN t.requester_id=#{viewer} THEN f.status END AS fulfillment_status,
-      CASE WHEN t.requester_id=#{viewer} THEN
-        <include refid="candidateCount"><property name="cutoff" value="CURRENT_TIMESTAMP"/></include>
-      END AS candidate_count
+  <select id="selectWorkspace" resultMap="taskView">
+    SELECT <include refid="listColumns"/>, NULL AS route_hint, t.status, t.rejection_reason,
+      IF(t.requester_id=#{viewer}, <include refid="candidateCount"/>, NULL) AS candidate_count,
+      t.cancellation_reason
     <include refid="detailFrom"/>
     WHERE
     <choose>
-      <when test="query.role != null and query.role.name() == 'REQUESTER'">t.requester_id = #{viewer}</when>
-      <when test="query.role != null and query.role.name() == 'PROVIDER'"><include refid="providerWorkspace"/></when>
-      <otherwise>(t.requester_id = #{viewer} OR (<include refid="providerWorkspace"/>))</otherwise>
+      <when test="query.role != null and query.role.name() == 'PROVIDER'">t.provider_id=#{viewer}</when>
+      <when test="query.role != null and query.role.name() == 'REQUESTER'">t.requester_id=#{viewer}</when>
+      <otherwise>#{viewer} IN (t.requester_id,t.provider_id)</otherwise>
     </choose>
-    <if test="query.status != null">AND t.status = #{query.status}</if>
+    <if test="query.status != null">AND t.status=#{query.status}</if>
     <include refid="queryFilters"/>
-    <include refid="queryOrder"/>
+    <choose>
+      <when test="query.role != null and query.role.name() == 'PROVIDER'">
+        <choose>
+          <when test="query.sortBy != null and query.sortBy.name() == 'OLDEST'">ORDER BY t.accepted_at, t.id</when>
+          <otherwise>ORDER BY t.accepted_at DESC, t.id DESC</otherwise>
+        </choose>
+      </when>
+      <otherwise><include refid="queryOrder"/></otherwise>
+    </choose>
   </select>
 
-  <select id="selectRecommendedTasks" resultType="com.campusbridge.task.dto.view.TaskView">
-    SELECT <include refid="listColumns"/>, NULL AS route_hint, t.status, t.created_at, t.updated_at,
-      NULL AS fulfillment_status, NULL AS candidate_count
+  <select id="selectRecommendedTasks" resultMap="taskView">
+    SELECT <include refid="publicColumns"/>
     <include refid="detailFrom"/>
     WHERE <include refid="recruiting"/>
-    ORDER BY t.created_at DESC, t.id DESC
-    LIMIT #{size}
+    ORDER BY t.created_at DESC, t.id DESC LIMIT #{size}
   </select>
 
   <select id="selectPreferredCampuses" resultType="java.lang.String">
-    SELECT campus
-    FROM (
-      SELECT requester_id AS user_id, campus FROM tasks WHERE campus IS NOT NULL
-      UNION ALL
-      SELECT f.provider_id AS user_id, t.campus FROM task_fulfillments f
-      JOIN tasks t ON t.id = f.task_id WHERE t.campus IS NOT NULL
-    ) combined
-    WHERE user_id = #{userId}
-    GROUP BY campus
-    ORDER BY COUNT(*) DESC
-    LIMIT #{limit}
+    SELECT campus FROM tasks WHERE #{userId} IN (requester_id,provider_id)
+    GROUP BY campus ORDER BY COUNT(*) DESC, campus LIMIT #{limit}
   </select>
 
-
-  <sql id="overviewRows">
-    SELECT scope.task_id, t.title, scope.my_role, t.status AS task_status,
-           f.id AS fulfillment_id, f.status AS fulfillment_status,
-           CASE WHEN scope.my_role='REQUESTER' THEN f.provider_id ELSE t.requester_id END AS peer_id,
-           CASE WHEN scope.my_role='REQUESTER' THEN
-             <include refid="candidateCount"><property name="cutoff" value="#{now}"/></include>
-           ELSE 0 END AS candidate_count,
-           t.deadline, f.delivery_deadline, n.expires_at AS response_deadline, f.submitted_at, f.confirmation_timeout_reminded_at,
-           GREATEST(t.updated_at, COALESCE(f.updated_at, t.updated_at),
-                    COALESCE(scope.applied_at, t.updated_at)) AS updated_at
-    FROM (
-      SELECT id AS task_id, 'REQUESTER' AS my_role, NULL AS applied_at
-      FROM tasks WHERE requester_id=#{viewer}
-      UNION ALL
-      SELECT active.task_id, 'PROVIDER', NULL
-      FROM task_fulfillments active JOIN tasks original
-        ON original.id=active.task_id AND original.current_fulfillment_id=active.id
-      WHERE active.provider_id=#{viewer}
-      UNION ALL
-      SELECT a.task_id, 'APPLICANT', a.created_at
-      FROM task_applications a JOIN tasks recruiting ON recruiting.id=a.task_id
-      WHERE a.applicant_id=#{viewer} AND a.status='PENDING' AND recruiting.status='OPEN'
-    ) scope
-    JOIN tasks t ON t.id=scope.task_id
-    LEFT JOIN task_fulfillments f ON f.id=t.current_fulfillment_id AND f.task_id=t.id
-      AND (t.requester_id=#{viewer} OR f.provider_id=#{viewer})
-    LEFT JOIN fulfillment_negotiations n ON n.pending_fulfillment_id=f.id
-      AND n.initiator_id &lt;&gt; #{viewer} AND n.expires_at &gt; #{now}
+  <sql id="pending">
+    SELECT t.id AS task_id, t.status AS task_status, t.title, t.deadline, t.delivery_deadline, t.updated_at,
+           t.reward_type, t.reward_amount, t.reward_description,
+           IF(t.requester_id=#{viewer},'REQUESTER','PROVIDER') AS my_role,
+           IF(t.requester_id=#{viewer},t.provider_id,t.requester_id) AS peer_id,
+           COALESCE(c.candidates,0) AS candidate_count, n.id AS negotiation_id, p.id AS proof_id, p.submitted_at,
+           IF(t.status='IN_PROGRESS',t.delivery_deadline + INTERVAL 24 HOUR,NULL) AS cancellation_at,
+           CASE WHEN n.id IS NOT NULL THEN 'RESPOND'
+                WHEN t.status='OPEN' THEN 'SELECT_PROVIDER'
+                WHEN t.status='PENDING_CONFIRMATION' THEN 'CONFIRM'
+                WHEN EXISTS (SELECT 1 FROM completion_proofs old WHERE old.task_id=t.id
+                             AND old.rejected_at IS NOT NULL) THEN 'RESUBMIT'
+                ELSE 'SUBMIT' END AS next_action,
+           CASE WHEN n.id IS NOT NULL THEN LEAST(n.expires_at,t.delivery_deadline + INTERVAL 24 HOUR)
+                WHEN t.status='OPEN' THEN t.deadline
+                WHEN t.status='PENDING_CONFIRMATION' THEN p.submitted_at + INTERVAL 48 HOUR
+                ELSE t.delivery_deadline END AS due_at
+    FROM tasks t
+    LEFT JOIN (
+      SELECT t.id, COUNT(*) AS candidates FROM tasks t JOIN task_applications a ON a.task_id=t.id
+      WHERE t.requester_id=#{viewer} AND <include refid="validApplication"><property name="time" value="#{now}"/></include>
+      GROUP BY t.id
+    ) c ON c.id=t.id
+    LEFT JOIN task_negotiations n ON n.pending_task_id=t.id AND n.initiator_id!=#{viewer} AND n.expires_at&gt;#{now}
+    LEFT JOIN completion_proofs p ON p.pending_task_id=t.id
+    WHERE c.candidates&gt;0
+       OR (t.status='IN_PROGRESS' AND t.delivery_deadline + INTERVAL 24 HOUR &gt; #{now}
+           AND (t.provider_id=#{viewer} OR (n.id IS NOT NULL AND t.requester_id=#{viewer})))
+       OR (t.status='PENDING_CONFIRMATION' AND t.requester_id=#{viewer}
+           AND p.submitted_at + INTERVAL 48 HOUR &gt; #{now})
   </sql>
 
-  <sql id="overviewSection">
-    FROM (
-      SELECT entry.*,
-          CASE
-            WHEN fulfillment_status='IN_PROGRESS' AND delivery_deadline &lt;= #{now} - INTERVAL 7 DAY THEN NULL
-            WHEN response_deadline IS NOT NULL THEN 'RESPOND'
-            WHEN candidate_count &gt; 0 THEN 'SELECT_PROVIDER'
-            WHEN my_role='PROVIDER' AND fulfillment_status='IN_PROGRESS'
-              THEN IF(submitted_at IS NULL, 'SUBMIT', 'RESUBMIT')
-            WHEN my_role='REQUESTER' AND fulfillment_status='PENDING_CONFIRMATION' THEN 'CONFIRM'
-          END AS next_action
-      FROM (<include refid="overviewRows"/>) entry
-    ) work
-    <choose>
-      <when test="section.name() == 'PENDING'">WHERE next_action IS NOT NULL</when>
-      <when test="section.name() == 'ACTIVE'">
-        WHERE next_action IS NULL AND task_status IN ('PENDING_REVIEW','OPEN','IN_PROGRESS')
-      </when>
-      <when test="section.name() == 'ENDED'">
-        WHERE task_status IN ('COMPLETED','TERMINATED','CANCELLED','REJECTED')
-      </when>
-      <otherwise>WHERE next_action IS NULL</otherwise>
-    </choose>
-  </sql>
-
-  <select id="countOverview" resultType="long">
-    SELECT COUNT(*) <include refid="overviewSection"/>
+  <select id="countPending" resultType="long">
+    SELECT COUNT(*) FROM (<include refid="pending"/>) pending
   </select>
 
-  <select id="selectOverview" resultType="com.campusbridge.task.dto.view.TaskOverviewItem">
-    SELECT page.task_id, page.title, page.my_role, page.task_status, page.fulfillment_id, page.fulfillment_status,
-           page.peer_id, profile.nickname AS peer_name, page.next_action, page.candidate_count, page.deadline,
-           page.submitted_at, page.confirmation_timeout_reminded_at, page.due_at, page.updated_at,
-           t.reward_type, t.reward_amount, t.reward_description, d.id AS dispute_id, page.delivery_deadline
-    FROM (
-      SELECT work.*,
-             CASE WHEN next_action='SELECT_PROVIDER' THEN deadline
-                  WHEN next_action='RESPOND' THEN response_deadline
-                  WHEN next_action IN ('SUBMIT','RESUBMIT') THEN delivery_deadline
-                  WHEN next_action='CONFIRM' THEN DATE_ADD(confirmation_timeout_reminded_at, INTERVAL 24 HOUR)
-             END AS due_at
-      <include refid="overviewSection"/>
-      ORDER BY due_at IS NULL, due_at, updated_at DESC, task_id DESC
-      LIMIT #{limit} OFFSET #{offset}
-    ) page
-    JOIN tasks t ON t.id=page.task_id
-    LEFT JOIN task_disputes d ON d.fulfillment_id=page.fulfillment_id
-    LEFT JOIN user_profiles profile ON profile.user_id=page.peer_id
-    ORDER BY page.due_at IS NULL, page.due_at, page.updated_at DESC, page.task_id DESC
+  <select id="selectPending" resultType="com.campusbridge.task.dto.view.TaskOverviewItem">
+    SELECT q.task_id, q.title, q.my_role, q.task_status, q.peer_id, peer.nickname AS peer_name,
+           q.next_action, q.candidate_count, q.deadline, q.submitted_at, q.due_at, q.updated_at,
+           q.reward_type, q.reward_amount, q.reward_description, q.delivery_deadline, q.cancellation_at,
+           q.negotiation_id, q.proof_id
+    FROM (<include refid="pending"/>) q LEFT JOIN user_profiles peer ON peer.user_id=q.peer_id
+    ORDER BY q.due_at, q.task_id LIMIT #{offset}, #{limit}
   </select>
 
+  <select id="completions" resultType="com.campusbridge.task.dto.view.CompletionCounts">
+    SELECT u.id AS user_id,
+        (SELECT COUNT(*) FROM tasks t WHERE t.requester_id=u.id AND t.status='COMPLETED') AS requester,
+        (SELECT COUNT(*) FROM tasks t WHERE t.provider_id=u.id AND t.status='COMPLETED') AS provider
+    FROM users u WHERE u.id IN
+    <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+  <select id="breaches" resultType="com.campusbridge.task.dto.view.BreachCounts">
+    SELECT COUNT(CASE WHEN t.requester_id=#{userId}
+                     AND d.ruling IN ('REQUESTER_BREACH_SETTLED','REQUESTER_BREACH_REFUNDED') THEN 1 END) AS requester,
+           COUNT(CASE WHEN t.provider_id=#{userId} AND d.ruling='PROVIDER_BREACH' THEN 1 END) AS provider
+    FROM task_disputes d JOIN tasks t ON t.id=d.task_id
+    WHERE d.status='RESOLVED' AND #{userId} IN (t.requester_id,t.provider_id)
+  </select>
 </mapper>

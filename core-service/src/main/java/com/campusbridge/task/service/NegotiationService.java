@@ -5,8 +5,8 @@ import com.campusbridge.task.dto.request.ProposeNegotiationRequest;
 import com.campusbridge.task.dto.view.NegotiationView;
 
 public interface NegotiationService {
-    NegotiationView propose(long user, long taskId, long fulfillmentId, ProposeNegotiationRequest form);
+    NegotiationView propose(long user, long taskId, ProposeNegotiationRequest form);
 
-    NegotiationView handle(long user, long taskId, long fulfillmentId, long negotiationId,
+    NegotiationView handle(long user, long taskId, long negotiationId,
                            HandleNegotiationRequest form);
 }

@@ -3,49 +3,38 @@ package com.campusbridge.task.service;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.spi.RelatedType;
-import com.campusbridge.task.entity.FulfillmentNegotiation;
 import com.campusbridge.task.entity.Task;
-import com.campusbridge.task.entity.TaskFulfillment;
-import com.campusbridge.task.enums.FulfillmentEventType;
-import com.campusbridge.task.enums.FulfillmentStatus;
+import com.campusbridge.task.entity.TaskApplication;
+import com.campusbridge.task.enums.CancellationReason;
 import com.campusbridge.task.enums.NegotiationExpiry;
+import com.campusbridge.task.enums.TaskEventType;
 import com.campusbridge.task.enums.TaskStatus;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public interface TaskWorkflow {
     Task lock(long id);
 
-    TaskFulfillment current(Task task);
-
-    void verified(long userId);
-
-    boolean expireNegotiation(TaskFulfillment row, NegotiationExpiry reason, LocalDateTime now);
-
-    void recordNegotiation(FulfillmentNegotiation negotiation, FulfillmentStatus after, Long actor,
-                           FulfillmentEventType event, LocalDateTime now);
-
-    void remindDelivery(Task task, TaskFulfillment row, LocalDateTime now);
-
+    void recruitmentTime(Task task, LocalDateTime now);
+    void cancel(Task task, Long actor, CancellationReason reason, LocalDateTime now);
+    void complete(Task task, Long actor, TaskEventType event, LocalDateTime now, Long proofId);
+    void cancelApplications(Task task, List<TaskApplication> rows, LocalDateTime now);
+    boolean expireNegotiation(Task task, NegotiationExpiry reason, LocalDateTime now,
+                                     Long actor, Long expectedId);
+    boolean remindDelivery(Task task, LocalDateTime now);
     void save(Task task, TaskStatus expected);
 
-    void save(TaskFulfillment fulfillment, FulfillmentStatus expected);
-
-    default void record(long fulfillmentId, FulfillmentStatus before, FulfillmentStatus after, Long actor,
-                        FulfillmentEventType event, String note) {
-        record(fulfillmentId, before, after, actor, event, note, LocalDateTime.now());
+    default void record(Task task, TaskStatus before, Long actor, TaskEventType event, String note,
+                        LocalDateTime now) {
+        record(task, before, actor, event, note, now, null, null);
     }
 
-    void record(long fulfillmentId, FulfillmentStatus before, FulfillmentStatus after, Long actor,
-                FulfillmentEventType event, String note, LocalDateTime now);
+    void record(Task task, TaskStatus before, Long actor, TaskEventType event, String note, LocalDateTime now,
+                Long negotiationId, LocalDateTime originalDeadline);
 
-    default void notify(Task task, Long actor, long recipient, FulfillmentEventType event, String title,
-                        RelatedType type, long id) {
-        notify(task, actor, recipient, event.notificationType(), title, type, id);
-    }
+    void notify(Task task, Long actor, long recipient, NotificationType event, String title, Long detailId);
 
-    void notify(Task task, Long actor, long recipient, NotificationType event, String title,
-                RelatedType type, long id);
+    void disputeNotice(Task task, Long actor, long recipient, NotificationType type, String title, long disputeId);
 
     static void owner(long actual, long expected) {
         if (actual != expected) {
@@ -53,9 +42,9 @@ public interface TaskWorkflow {
         }
     }
 
-    static void requireBeforeCancellation(TaskFulfillment row, LocalDateTime now) {
+    static void requireBeforeCancellation(Task row, LocalDateTime now) {
         if (!now.isBefore(row.cancellationAt())) {
-            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "交付逾期已满 7 天，系统正在取消任务");
+            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "交付逾期已满 24 小时，系统正在取消任务");
         }
     }
 

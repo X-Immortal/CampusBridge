@@ -3,20 +3,17 @@ package com.campusbridge.task.spi;
 import com.campusbridge.account.security.CurrentCaller;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.event.ContentReviewWithdrawn;
-import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.common.spi.ReportTargetHandler;
-import com.campusbridge.payment.service.EscrowService;
 import com.campusbridge.task.entity.Task;
-import com.campusbridge.task.enums.RewardType;
+import com.campusbridge.task.enums.CancellationReason;
 import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskMapper;
+import com.campusbridge.task.service.TaskWorkflow;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
-import com.campusbridge.task.service.TaskWorkflow;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,8 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskReportHandler implements ReportTargetHandler {
     private final TaskMapper tasks;
     private final TaskWorkflow workflow;
-    private final EscrowService escrow;
-    private final ApplicationEventPublisher events;
 
     @Override
     public ReportTarget targetType() {
@@ -64,13 +59,6 @@ public class TaskReportHandler implements ReportTargetHandler {
         if (!previous.isCancellable()) {
             return;
         }
-        task.setStatus(TaskStatus.CANCELLED);
-        workflow.save(task, previous);
-        if (previous == TaskStatus.PENDING_REVIEW) {
-            events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, targetId, task.getRequesterId()));
-        }
-        if (task.getRewardType() == RewardType.ONLINE) {
-            escrow.refund(targetId);
-        }
+        workflow.cancel(task, adminId, CancellationReason.REPORT, LocalDateTime.now().withNano(0));
     }
 }

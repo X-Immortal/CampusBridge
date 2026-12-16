@@ -23,7 +23,7 @@ public record PublicTaskSummary(
         LocalDateTime createdAt) {
 
     public static PublicTaskSummary from(Task task) {
-        return new PublicTaskSummary(task.getId(), task.getTitle(), task.getCategory(), task.getStatus(),
+        return new PublicTaskSummary(task.getId(), task.getTitle(), task.getCategory(), task.getStatus().publicStatus(),
                 task.getRewardType(), task.getRewardAmount(), task.getRewardDescription(), task.getCampus(),
                 task.getLocation(), task.getDeadline(), task.getDeliveryDeadline(), task.getCreatedAt());
     }

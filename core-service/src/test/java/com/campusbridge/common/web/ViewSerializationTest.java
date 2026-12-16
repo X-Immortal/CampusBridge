@@ -1,26 +1,25 @@
 package com.campusbridge.common.web;
 
+import com.campusbridge.chat.dto.view.ConversationView;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.community.dto.view.PinnedReplyView;
-import com.campusbridge.chat.dto.view.ConversationView;
 import com.campusbridge.community.dto.view.PostView;
 import com.campusbridge.community.dto.view.ReplyView;
-import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
-import com.campusbridge.task.entity.Task;
 import com.campusbridge.governance.enums.DecisionAction;
+import com.campusbridge.task.dto.view.TaskView;
+import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.enums.TaskStatus;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,19 +36,12 @@ class ViewSerializationTest {
     }
 
     @Test
-    void hidingGuestFieldsOnTheViewDoesNotMutateThePersistenceEntity() {
+    void taskViewKeepsTheVersionSeenByTheCaller() {
         Task entity = new Task();
-        entity.setId(10L);
-        entity.setCurrentFulfillmentId(2L);
-        entity.setRouteHint("Internal route");
+        entity.setTermsVersion(2);
         TaskView view = TaskView.from(entity);
-        TaskView guestView = view.withoutPrivateDeliveryDetails();
-
-        assertThat(guestView.currentFulfillmentId()).isEqualTo(2L);
-        assertThat(guestView.routeHint()).isNull();
-        assertThat(view.routeHint()).isEqualTo("Internal route");
-        assertThat(entity.getCurrentFulfillmentId()).isEqualTo(2L);
-        assertThat(entity.getRouteHint()).isEqualTo("Internal route");
+        entity.setTermsVersion(3);
+        assertThat(view.termsVersion()).isEqualTo(2);
     }
 
     @Test
@@ -70,7 +62,8 @@ class ViewSerializationTest {
                         "matchingMode", "title", "description", "campus", "location", "deliveryLocation",
                         "deadline", "deliveryDeadline", "rewardType",
                         "rewardDescription", "rewardAmount", "completionStandard", "requiresProof",
-                        "currentFulfillmentId", "routeHint",
+                        "termsVersion", "routeHint", "acceptedAt", "completedAt", "cancelledAt",
+                        "cancellationReason", "candidateCount", "rejectionReason",
                         "requesterReputation", "providerReputation", "status", "createdAt", "updatedAt");
         var task = TaskView.from(new Task());
         return Stream.of(

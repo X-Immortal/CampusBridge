@@ -1,29 +1,32 @@
 package com.campusbridge.task.service.impl;
 
-import com.campusbridge.account.service.AccountReadService;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.error.RecruitmentExpiredException;
+import com.campusbridge.common.event.ContentReviewWithdrawn;
 import com.campusbridge.common.event.NotificationRequested;
+import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.common.spi.RelatedType;
-import com.campusbridge.task.entity.FulfillmentHistory;
-import com.campusbridge.task.entity.FulfillmentNegotiation;
+import com.campusbridge.payment.service.EscrowService;
 import com.campusbridge.task.entity.Task;
-import com.campusbridge.task.entity.TaskFulfillment;
-import com.campusbridge.task.enums.FulfillmentEventType;
-import com.campusbridge.task.enums.FulfillmentStatus;
+import com.campusbridge.task.entity.TaskApplication;
+import com.campusbridge.task.entity.TaskHistory;
+import com.campusbridge.task.enums.ApplicationStatus;
+import com.campusbridge.task.enums.CancellationReason;
 import com.campusbridge.task.enums.NegotiationExpiry;
 import com.campusbridge.task.enums.NegotiationStatus;
+import com.campusbridge.task.enums.RewardType;
+import com.campusbridge.task.enums.TaskEventType;
 import com.campusbridge.task.enums.TaskStatus;
-import com.campusbridge.task.mapper.FulfillmentHistoryMapper;
-import com.campusbridge.task.mapper.FulfillmentNegotiationMapper;
 import com.campusbridge.task.mapper.TaskApplicationMapper;
-import com.campusbridge.task.mapper.TaskFulfillmentMapper;
+import com.campusbridge.task.mapper.TaskHistoryMapper;
 import com.campusbridge.task.mapper.TaskMapper;
+import com.campusbridge.task.mapper.TaskNegotiationMapper;
 import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Objects;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -33,11 +36,10 @@ import org.springframework.stereotype.Service;
 public class TaskWorkflowImpl implements TaskWorkflow {
     private final TaskMapper tasks;
     private final TaskApplicationMapper applications;
-    private final AccountReadService accounts;
-    private final TaskFulfillmentMapper fulfillments;
-    private final FulfillmentHistoryMapper histories;
+    private final TaskHistoryMapper histories;
     private final ApplicationEventPublisher events;
-    private final FulfillmentNegotiationMapper negotiations;
+    private final TaskNegotiationMapper negotiations;
+    private final EscrowService escrow;
 
     @Override
     public Task lock(long id) {
@@ -49,45 +51,102 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     }
 
     @Override
-    public TaskFulfillment current(Task task) {
-        TaskWorkflow.require(task.getStatus() == TaskStatus.IN_PROGRESS && task.getCurrentFulfillmentId() != null);
-        TaskFulfillment row = fulfillments.lock(task.getId(), task.getCurrentFulfillmentId());
-        TaskWorkflow.require(row != null && row.getStatus().isActive());
-        return row;
-    }
-
-    @Override
-    public void verified(long id) {
-        if (!accounts.verified(id)) {
-            throw new BusinessException(ErrorCode.VERIFICATION_REQUIRED);
+    public void recruitmentTime(Task task, LocalDateTime now) {
+        if (!task.getDeadline().isAfter(now)) {
+            cancel(task, null, CancellationReason.RECRUITMENT_TIMEOUT, now);
+            throw new RecruitmentExpiredException();
         }
     }
 
     @Override
     public void save(Task task, TaskStatus expected) {
         TaskWorkflow.require(tasks.updateFromStatus(task, expected) == 1);
-        if (task.getStatus() == TaskStatus.CANCELLED || task.getStatus() == TaskStatus.REJECTED) {
-            // Application creation and withdrawal take the same task lock.
-            applications.cancelPending(task.getId());
+    }
+
+    @Override
+    public void cancelApplications(Task task, List<TaskApplication> rows, LocalDateTime now) {
+        for (var row : rows) {
+            TaskWorkflow.require(applications.updateStatusById(row.getId(), ApplicationStatus.PENDING,
+                    ApplicationStatus.CANCELLED, now) == 1);
+            notify(task, null, row.getApplicantId(), NotificationType.APPLICATION_CANCELLED,
+                    "任务招募已变更，申请已取消", row.getId());
         }
     }
 
     @Override
-    public void save(TaskFulfillment attempt, FulfillmentStatus expected) {
-        TaskWorkflow.require(fulfillments.updateFromStatus(attempt, expected) == 1);
+    public void cancel(Task task, Long actor, CancellationReason reason, LocalDateTime now) {
+        var before = task.getStatus();
+        if (before == TaskStatus.PENDING_REVIEW) {
+            events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, task.getId(), task.getRequesterId()));
+        } else if (before == TaskStatus.OPEN) {
+            cancelApplications(task, applications.lockPending(task.getId()), now);
+        } else if (before == TaskStatus.IN_PROGRESS) {
+            expireNegotiation(task, NegotiationExpiry.CANCELLED, now, actor, null);
+        } else {
+            TaskWorkflow.require(before == TaskStatus.DISPUTED);
+        }
+        task.setStatus(TaskStatus.CANCELLED);
+        task.setCancelledAt(now);
+        task.setCancellationReason(reason);
+        save(task, before);
+        boolean online = task.getRewardType() == RewardType.ONLINE;
+        if (online) {
+            escrow.refund(task.getId());
+        }
+        record(task, before, actor, before == TaskStatus.DISPUTED ? TaskEventType.DISPUTE_RESOLVED
+                : TaskEventType.CANCELLED, reason.name(), now);
+        if (before != TaskStatus.DISPUTED && reason != CancellationReason.MUTUAL_RELEASE) {
+            var type = switch (reason) {
+                case DELIVERY_TIMEOUT -> NotificationType.DELIVERY_TIMEOUT_CANCELLED;
+                case RECRUITMENT_TIMEOUT -> NotificationType.OPEN_TIMEOUT_CANCELLED;
+                default -> NotificationType.TASK_CANCELLED;
+            };
+            String title = online ? "任务已取消，托管报酬已退回" : "任务已取消";
+            if (!task.getRequesterId().equals(actor)) {
+                notify(task, null, task.getRequesterId(), type, title, null);
+            }
+            if (task.getProviderId() != null && !task.getProviderId().equals(actor)) {
+                notify(task, null, task.getProviderId(), type, title, null);
+            }
+        }
     }
 
     @Override
-    public void record(long fulfillmentId, FulfillmentStatus before, FulfillmentStatus after, Long actor,
-                       FulfillmentEventType event, String note, LocalDateTime now) {
-        TaskWorkflow.require(histories.insert(new FulfillmentHistory(null, fulfillmentId, before, after,
-                actor, event, note, now, null)) == 1);
+    public void complete(Task task, Long actor, TaskEventType event, LocalDateTime now, Long proofId) {
+        var before = task.getStatus();
+        TaskWorkflow.require(before == TaskStatus.PENDING_CONFIRMATION || before == TaskStatus.DISPUTED);
+        task.setStatus(TaskStatus.COMPLETED);
+        task.setCompletedAt(now);
+        save(task, before);
+        boolean online = task.getRewardType() == RewardType.ONLINE;
+        if (online) {
+            escrow.settle(task.getId(), task.getProviderId());
+        }
+        record(task, before, actor, event, null, now);
+        if (before != TaskStatus.DISPUTED) {
+            var type = actor == null ? NotificationType.CONFIRMATION_TIMEOUT_COMPLETED
+                    : NotificationType.COMPLETION_CONFIRMED;
+            notify(task, actor, task.getProviderId(), type, online ? "任务已完成，报酬已到账" : "任务已完成", proofId);
+            if (actor == null) {
+                notify(task, null, task.getRequesterId(), type, "任务已自动验收", proofId);
+            }
+        }
     }
 
     @Override
-    public boolean expireNegotiation(TaskFulfillment row, NegotiationExpiry reason, LocalDateTime now) {
-        var pending = negotiations.lockPending(row.getId());
-        if (pending == null || (reason == NegotiationExpiry.TIMEOUT && !pending.expiredAt(now))) {
+    public void record(Task task, TaskStatus before, Long actor, TaskEventType event, String note, LocalDateTime now,
+                       Long negotiationId, LocalDateTime originalDeadline) {
+        var updated = originalDeadline == null ? null : task.getDeliveryDeadline();
+        TaskWorkflow.require(histories.insert(new TaskHistory(null, task.getId(), before, task.getStatus(),
+                actor, event, note, now, negotiationId, originalDeadline, updated)) == 1);
+    }
+
+    @Override
+    public boolean expireNegotiation(Task task, NegotiationExpiry reason, LocalDateTime now,
+                                     Long actor, Long expectedId) {
+        var pending = negotiations.lockPending(task.getId());
+        if (pending == null || (expectedId != null && !expectedId.equals(pending.getId()))
+                || (reason == NegotiationExpiry.TIMEOUT && !pending.expiredAt(now))) {
             return false;
         }
         boolean timedOut = pending.expiredAt(now);
@@ -95,37 +154,48 @@ public class TaskWorkflowImpl implements TaskWorkflow {
         pending.setExpiryReason(timedOut ? NegotiationExpiry.TIMEOUT : reason);
         pending.setHandledAt(timedOut ? pending.getExpiresAt() : now);
         TaskWorkflow.require(negotiations.resolve(pending) == 1);
-        recordNegotiation(pending, row.getStatus(), null, FulfillmentEventType.NEGOTIATION_EXPIRED,
-                pending.getHandledAt());
+        record(task, task.getStatus(), null, TaskEventType.NEGOTIATION_EXPIRED, pending.getExpiryReason().name(),
+                pending.getHandledAt(), pending.getId(), null);
+        if (timedOut || !pending.getInitiatorId().equals(actor)) {
+            notify(task, timedOut ? null : actor, pending.getInitiatorId(), NotificationType.NEGOTIATION_EXPIRED,
+                    "解除申请已失效", pending.getId());
+        }
         return true;
     }
 
     @Override
-    public void recordNegotiation(FulfillmentNegotiation negotiation, FulfillmentStatus after, Long actor,
-                                  FulfillmentEventType event, LocalDateTime now) {
-        TaskWorkflow.require(histories.insert(new FulfillmentHistory(null, negotiation.getFulfillmentId(),
-                FulfillmentStatus.IN_PROGRESS, after, actor, event, null, now, negotiation.getId())) == 1);
+    public boolean remindDelivery(Task task, LocalDateTime now) {
+        var due = task.getDeliveryDeadline();
+        if (task.getDeliveryRemindedAt() != null || due.minusMinutes(30).isAfter(now) || now.isAfter(due)) {
+            return false;
+        }
+        task.setDeliveryRemindedAt(now);
+        save(task, TaskStatus.IN_PROGRESS);
+        notify(task, null, task.getProviderId(), NotificationType.DELIVERY_REMINDER,
+                "请在 " + due.format(DateTimeFormatter.ofPattern("MM月dd日 HH:mm")) + " 前提交凭证", null);
+        return true;
     }
 
     @Override
-    public void remindDelivery(Task task, TaskFulfillment row, LocalDateTime now) {
-        var due = row.getDeliveryDeadline();
-        if (row.getDeliveryRemindedAt() == null && !due.minusMinutes(30).isAfter(now) && !now.isAfter(due)) {
-            row.setDeliveryRemindedAt(now);
-            save(row, FulfillmentStatus.IN_PROGRESS);
-            notify(task, null, row.getProviderId(), NotificationType.DELIVERY_REMINDER,
-                    "请在 " + due.format(DateTimeFormatter.ofPattern("MM月dd日 HH:mm")) + " 前提交凭证",
-                    RelatedType.FULFILLMENT, row.getId());
+    public void notify(Task task, Long actor, long recipient, NotificationType type, String title, Long detailId) {
+        Long application = null;
+        Long proof = null;
+        Long negotiation = null;
+        switch (type) {
+            case APPLICATION_CREATED, APPLICATION_ACCEPTED, APPLICATION_REJECTED,
+                    APPLICATION_CANCELLED -> application = detailId;
+            case NEGOTIATION_REQUESTED, NEGOTIATION_ACCEPTED, NEGOTIATION_REJECTED,
+                    NEGOTIATION_WITHDRAWN, NEGOTIATION_EXPIRED -> negotiation = detailId;
+            default -> proof = detailId;
         }
+        events.publishEvent(new NotificationRequested(recipient, type, title, task.getTitle(),
+                RelatedType.TASK, task.getId(), actor, null, negotiation, application, proof));
     }
 
     @Override
-    public void notify(Task task, Long actor, long recipient, NotificationType event, String title,
-                       RelatedType type, long id) {
-        if (!Objects.equals(actor, recipient)) {
-            Long publicActor = event == NotificationType.DISPUTE_RESOLVED ? null : actor;
-            events.publishEvent(new NotificationRequested(recipient, event, title, task.getTitle(),
-                    type, id, publicActor, null));
-        }
+    public void disputeNotice(Task task, Long actor, long recipient, NotificationType type, String title,
+                              long disputeId) {
+        events.publishEvent(new NotificationRequested(recipient, type, title, task.getTitle(),
+                RelatedType.DISPUTE, disputeId, actor, null));
     }
 }

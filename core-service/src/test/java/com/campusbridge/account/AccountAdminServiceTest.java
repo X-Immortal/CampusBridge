@@ -12,7 +12,6 @@ import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.common.web.ApiPaths;
-import com.campusbridge.credit.service.CreditLedger;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,7 +33,7 @@ class AccountAdminServiceTest {
     private final UserMapper users = mock(UserMapper.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final AccountAdminServiceImpl service =
-            new AccountAdminServiceImpl(users, mock(CreditLedger.class), events, new ApiPaths(""));
+            new AccountAdminServiceImpl(users, events, new ApiPaths(""));
 
     @Test
     void adminCannotDisableTheirOwnAccount() {

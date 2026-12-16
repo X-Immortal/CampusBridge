@@ -1,13 +1,13 @@
 package com.campusbridge.task.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.campusbridge.task.enums.DisputeRuling;
 import com.campusbridge.task.enums.DisputeStatus;
-import com.campusbridge.task.enums.FulfillmentRole;
+import com.campusbridge.task.enums.TaskRole;
 import java.time.LocalDateTime;
 import lombok.Data;
 
@@ -17,9 +17,8 @@ public class TaskDispute {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long taskId;
-    private Long fulfillmentId;
     private Long initiatorId;
-    private FulfillmentRole initiatorRole;
+    private TaskRole initiatorRole;
     private String reason;
     private DisputeStatus status;
     private DisputeRuling ruling;

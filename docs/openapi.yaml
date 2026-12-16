@@ -2908,47 +2908,6 @@ paths:
       summary: 读取争议举证图片
       tags:
       - 履约争议
-  /fulfillments/{fulfillmentId}:
-    get:
-      operationId: getFulfillmentDetail
-      parameters:
-      - in: path
-        name: fulfillmentId
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiResponseFulfillmentDetailView"
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求参数错误
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求的资源不存在
-      security:
-      - bearerAuth: []
-      summary: 读取单次履约详情
-      tags:
-      - 任务与履约
   /home/recommendations:
     get:
       operationId: getRecommendations
@@ -3007,16 +2966,15 @@ paths:
             - DELIVERY_TIMEOUT_CANCELLED
             - DELIVERY_REMINDER
             - DELIVERY_OVERDUE
-            - DELIVERY_CANCELLATION_REMINDER
+            - DELIVERY_EXTENDED
             - DIRECT_ACCEPTED
             - DISPUTE_OPENED
             - DISPUTE_RESOLVED
-            - FULFILLMENT_COMPLETED
             - OPEN_TIMEOUT_CANCELLED
-            - OPEN_TIMEOUT_REMINDER
+            - TASK_CANCELLED
             - POST_REPLY
             - PROOF_SUBMITTED
-            - PROVIDER_WITHDRAWN
+            - APPLICATION_CANCELLED
             - REPLY_PINNED
             - REPORT_RESOLVED
             - REVIEW_RECEIVED
@@ -4838,6 +4796,8 @@ paths:
         schema:
           type: string
           enum:
+          - NEWEST
+          - OLDEST
           - CREATED_AT_DESC
           - DEADLINE_ASC
           - DEADLINE_DESC
@@ -4938,7 +4898,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskListItemView"
+                $ref: "#/components/schemas/ApiResponseTaskDetailView"
           description: OK
         "400":
           content:
@@ -4955,6 +4915,70 @@ paths:
       summary: 读取任务详情
       tags:
       - 任务与履约
+    put:
+      operationId: editTask
+      parameters:
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditTaskRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseTaskView"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 内容命中平台规则，已拦截
+      security:
+      - bearerAuth: []
+      summary: 修改招募中的任务约定
+      tags:
+      - 任务与履约
   /tasks/{taskId}/accept:
     post:
       operationId: acceptDirect
@@ -4966,19 +4990,49 @@ paths:
           type: integer
           format: int64
           exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskVersionRequest"
+        required: true
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseTaskFulfillmentView"
+                $ref: "#/components/schemas/ApiResponseTaskView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 直接接单
@@ -5054,12 +5108,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskApplicationView"
           description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 提交接单申请
@@ -5083,6 +5161,12 @@ paths:
           type: integer
           format: int64
           exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskVersionRequest"
+        required: true
       responses:
         "200":
           content:
@@ -5090,12 +5174,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskApplicationView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 选定任务接单者
@@ -5187,12 +5295,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseCompletionProofView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
         "413":
           content:
             application/json:
@@ -5396,9 +5528,9 @@ paths:
       summary: 发起履约争议
       tags:
       - 履约争议
-  /tasks/{taskId}/fulfillments:
-    get:
-      operationId: listTaskFulfillments
+  /tasks/{taskId}/extend:
+    post:
+      operationId: extendTask
       parameters:
       - in: path
         name: taskId
@@ -5407,12 +5539,18 @@ paths:
           type: integer
           format: int64
           exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtendTaskRequest"
+        required: true
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseListFulfillmentView"
+                $ref: "#/components/schemas/ApiResponseTaskView"
           description: OK
         "400":
           content:
@@ -5426,30 +5564,35 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
         "404":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
-      summary: 查询有权查看的任务履约
+      summary: 延长交付期限
       tags:
       - 任务与履约
-  /tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations:
+  /tasks/{taskId}/negotiations:
     post:
       operationId: proposeNegotiation
       parameters:
       - in: path
         name: taskId
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - in: path
-        name: fulfillmentId
         required: true
         schema:
           type: integer
@@ -5468,30 +5611,47 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseNegotiationView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
-      summary: 申请延期交付或解除合作
+      summary: 申请解除合作
       tags:
       - 任务与履约
-  /tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations/{negotiationId}/decision:
+  /tasks/{taskId}/negotiations/{negotiationId}/decision:
     post:
       operationId: handleNegotiation
       parameters:
       - in: path
         name: taskId
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - in: path
-        name: fulfillmentId
         required: true
         schema:
           type: integer
@@ -5517,12 +5677,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseNegotiationView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 无权执行此操作
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 同意、拒绝或撤回协商申请
@@ -5535,13 +5719,6 @@ paths:
       - in: path
         name: taskId
         required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - in: query
-        name: fulfillmentId
-        required: false
         schema:
           type: integer
           format: int64
@@ -5742,49 +5919,6 @@ paths:
       summary: 查看本人任务或帖子的最近一次审核结果
       tags:
       - 内容治理
-  /users/me/credit-history:
-    get:
-      operationId: creditHistory
-      parameters:
-      - description: 页码，从 1 开始
-        in: query
-        name: page
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 1
-          description: 页码，从 1 开始
-          minimum: 1
-      - description: 每页条数
-        in: query
-        name: size
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 20
-          description: 每页条数
-          maximum: 100
-          minimum: 1
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultCreditHistoryView"
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
-      summary: 查询本人信用变动与关联记录
-      tags:
-      - 用户资料
   /users/me/frozen-tasks:
     get:
       operationId: frozenTasks
@@ -5828,89 +5962,6 @@ paths:
       summary: 查询本人仍在冻结积分的任务
       tags:
       - 用户资料
-  /users/me/fulfillments:
-    get:
-      operationId: listMyFulfillments
-      parameters:
-      - in: query
-        name: role
-        required: false
-        schema:
-          type: string
-          enum:
-          - REQUESTER
-          - PROVIDER
-      - in: query
-        name: status
-        required: false
-        schema:
-          type: string
-          description: 单次履约状态
-          enum:
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - DISPUTED
-          - COMPLETED
-          - WITHDRAWN
-          - TERMINATED
-      - in: query
-        name: keyword
-        required: false
-        schema:
-          type: string
-      - in: query
-        name: sortBy
-        required: false
-        schema:
-          type: string
-          enum:
-          - NEWEST
-          - OLDEST
-      - description: 页码，从 1 开始
-        in: query
-        name: page
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 1
-          description: 页码，从 1 开始
-          minimum: 1
-      - description: 每页条数
-        in: query
-        name: size
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 20
-          description: 每页条数
-          maximum: 100
-          minimum: 1
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiResponsePagedResultMyFulfillmentView"
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求参数错误
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-      security:
-      - bearerAuth: []
-      summary: 查询本人参与的履约
-      tags:
-      - 任务与履约
   /users/me/posts:
     get:
       operationId: listMyPosts
@@ -6035,14 +6086,15 @@ paths:
         required: false
         schema:
           type: string
-          description: 任务发布与招募状态
+          description: 任务状态
           enum:
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
           - COMPLETED
           - CANCELLED
-          - TERMINATED
           - REJECTED
       - in: query
         name: role
@@ -6090,6 +6142,8 @@ paths:
         schema:
           type: string
           enum:
+          - NEWEST
+          - OLDEST
           - CREATED_AT_DESC
           - DEADLINE_ASC
           - DEADLINE_DESC
@@ -6138,21 +6192,10 @@ paths:
       summary: 查询个人任务工作台
       tags:
       - 任务与履约
-  /users/me/tasks/overview:
+  /users/me/tasks/pending:
     get:
       operationId: taskOverview
       parameters:
-      - in: query
-        name: section
-        required: false
-        schema:
-          type: string
-          default: PENDING
-          enum:
-          - PENDING
-          - ACTIVE
-          - ENDED
-          - RECENT
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -6189,7 +6232,7 @@ paths:
           description: 未认证或访问令牌无效
       security:
       - bearerAuth: []
-      summary: 分页查看本人待处理任务或最近进展
+      summary: 分页查看本人待处理任务
       tags:
       - 任务与履约
   /users/me/tasks/pending-count:
@@ -6827,18 +6870,6 @@ components:
         createdAt:
           type: string
           format: date-time
-        creditLevel:
-          type: string
-          description: 由信用分确定的信用档位
-          enum:
-          - EXCELLENT
-          - GREAT
-          - GOOD
-          - FAIR
-          - POOR
-        creditScore:
-          type: integer
-          format: int32
         disabledReason:
           type: string
         disabledUntil:
@@ -6968,18 +6999,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseFulfillmentDetailView:
-      type: object
-      description: 接口成功响应
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/FulfillmentDetailView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseHomeRecommendationsView:
       type: object
       description: 接口成功响应
@@ -7030,20 +7049,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DashboardTodo"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseListFulfillmentView:
-      type: object
-      description: 接口成功响应
-      properties:
-        code:
-          type: string
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/FulfillmentView"
         message:
           type: string
         meta:
@@ -7291,18 +7296,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePagedResultCreditHistoryView:
-      type: object
-      description: 接口成功响应
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/PagedResultCreditHistoryView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponsePagedResultFrozenTaskView:
       type: object
       description: 接口成功响应
@@ -7311,18 +7304,6 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/PagedResultFrozenTaskView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponsePagedResultMyFulfillmentView:
-      type: object
-      description: 接口成功响应
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/PagedResultMyFulfillmentView"
         message:
           type: string
         meta:
@@ -7747,6 +7728,18 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseTaskDetailView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/TaskDetailView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseTaskDisputeView:
       type: object
       description: 接口成功响应
@@ -7767,30 +7760,6 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/TaskDraftView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseTaskFulfillmentView:
-      type: object
-      description: 接口成功响应
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/TaskFulfillmentView"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseTaskListItemView:
-      type: object
-      description: 接口成功响应
-      properties:
-        code:
-          type: string
-        data:
-          $ref: "#/components/schemas/TaskListItemView"
         message:
           type: string
         meta:
@@ -7943,9 +7912,6 @@ components:
         createdAt:
           type: string
           format: date-time
-        currentFulfillmentId:
-          type: integer
-          format: int64
         deadline:
           type: string
           format: date-time
@@ -7973,14 +7939,14 @@ components:
         providerName:
           type: string
         providerReputation:
-          $ref: "#/components/schemas/PublicReputation"
+          $ref: "#/components/schemas/TaskReputation"
         requesterId:
           type: integer
           format: int64
         requesterName:
           type: string
         requesterReputation:
-          $ref: "#/components/schemas/PublicReputation"
+          $ref: "#/components/schemas/TaskReputation"
         requiresProof:
           type: boolean
         rewardAmount:
@@ -7997,15 +7963,19 @@ components:
           - OFFLINE
         status:
           type: string
-          description: 任务发布与招募状态
+          description: 任务状态
           enum:
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
           - COMPLETED
           - CANCELLED
-          - TERMINATED
           - REJECTED
+        termsVersion:
+          type: integer
+          format: int32
         title:
           type: string
         updatedAt:
@@ -8063,9 +8033,6 @@ components:
           format: date-time
         description:
           type: string
-        fulfillmentId:
-          type: integer
-          format: int64
         id:
           type: integer
           format: int64
@@ -8086,10 +8053,6 @@ components:
     CompletionReasonRequest:
       type: object
       properties:
-        fulfillmentId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
         proofId:
           type: integer
           format: int64
@@ -8099,7 +8062,6 @@ components:
           maxLength: 300
           minLength: 0
       required:
-      - fulfillmentId
       - proofId
       - reason
     CompletionSubmissionView:
@@ -8114,16 +8076,11 @@ components:
     ConfirmCompletionRequest:
       type: object
       properties:
-        fulfillmentId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
         proofId:
           type: integer
           format: int64
           exclusiveMinimum: 0
       required:
-      - fulfillmentId
       - proofId
     ContentItemView:
       type: object
@@ -8371,10 +8328,6 @@ components:
           type: string
           maxLength: 500
           minLength: 0
-        fulfillmentId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
         rating:
           type: integer
           format: int32
@@ -8390,8 +8343,13 @@ components:
           type: string
           maxLength: 300
           minLength: 0
+        termsVersion:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
       required:
       - message
+      - termsVersion
     CreateTaskRequest:
       type: object
       description: 任务发布字段
@@ -8502,37 +8460,6 @@ components:
       - realName
       - school
       - studentNumber
-    CreditHistoryView:
-      type: object
-      properties:
-        changeValue:
-          type: integer
-          format: int32
-        createdAt:
-          type: string
-          format: date-time
-        fulfillmentId:
-          type: integer
-          format: int64
-        id:
-          type: integer
-          format: int64
-        reason:
-          type: string
-        scoreAfter:
-          type: integer
-          format: int32
-        sourceId:
-          type: integer
-          format: int64
-        sourceType:
-          type: string
-          enum:
-          - VERIFICATION
-          - FULFILLMENT
-          - REVIEW
-          - DISPUTE
-          - MODERATION_DECISION
     DashboardDistributionItem:
       type: object
       properties:
@@ -8654,7 +8581,7 @@ components:
         history:
           type: array
           items:
-            $ref: "#/components/schemas/FulfillmentHistoryView"
+            $ref: "#/components/schemas/TaskHistoryView"
         images:
           type: array
           items:
@@ -8663,6 +8590,97 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CompletionSubmissionView"
+    EditTaskRequest:
+      type: object
+      description: 招募期编辑字段
+      properties:
+        campus:
+          type: string
+          maxLength: 50
+          minLength: 1
+        category:
+          type: string
+          description: 任务品类
+          enum:
+          - ERRAND
+          - AGENCY
+          - TUTORING
+        completionStandard:
+          type: string
+          maxLength: 500
+          minLength: 1
+        deadline:
+          type: string
+          format: date-time
+        deliveryDeadline:
+          type: string
+          format: date-time
+        deliveryLocation:
+          type: string
+          maxLength: 120
+          minLength: 0
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 1
+        location:
+          type: string
+          maxLength: 120
+          minLength: 1
+        matchingMode:
+          type: string
+          description: 省略时沿用品类默认模式
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
+        requiresProof:
+          type: boolean
+        rewardAmount:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: 线上支付任务正式提交时须填正整数金额（元）
+          exclusiveMinimum: 0
+          minimum: 1
+        rewardDescription:
+          type:
+          - string
+          - "null"
+          description: 线下报酬正式提交时须填写说明，其他类型可留空
+          maxLength: 200
+          minLength: 0
+        rewardType:
+          type: string
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
+          enum:
+          - FREE
+          - ONLINE
+          - OFFLINE
+        routeHint:
+          type: string
+          maxLength: 300
+          minLength: 0
+        termsVersion:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
+        title:
+          type: string
+          maxLength: 100
+          minLength: 1
+      required:
+      - campus
+      - category
+      - completionStandard
+      - deadline
+      - deliveryDeadline
+      - description
+      - location
+      - requiresProof
+      - rewardType
+      - termsVersion
+      - title
     EmailCodeRequest:
       type: object
       properties:
@@ -8762,6 +8780,14 @@ components:
         uploaderId:
           type: integer
           format: int64
+    ExtendTaskRequest:
+      type: object
+      properties:
+        deliveryDeadline:
+          type: string
+          format: date-time
+      required:
+      - deliveryDeadline
     FileView:
       type: object
       properties:
@@ -8791,124 +8817,6 @@ components:
           format: int64
         title:
           type: string
-    FulfillmentDetailView:
-      type: object
-      properties:
-        dispute:
-          $ref: "#/components/schemas/TaskDisputeView"
-          description: 无关联争议时为空
-        fulfillment:
-          $ref: "#/components/schemas/TaskFulfillmentView"
-        history:
-          type: array
-          items:
-            $ref: "#/components/schemas/FulfillmentHistoryView"
-        negotiations:
-          type: array
-          items:
-            $ref: "#/components/schemas/NegotiationView"
-        routeHint:
-          type:
-          - string
-          - "null"
-          description: 按本次履约参与关系和状态展示
-        submissions:
-          type: array
-          items:
-            $ref: "#/components/schemas/CompletionSubmissionView"
-        task:
-          $ref: "#/components/schemas/PublicTaskSummary"
-    FulfillmentHistoryView:
-      type: object
-      description: 单次履约的状态流转记录
-      properties:
-        createdAt:
-          type: string
-          format: date-time
-        eventType:
-          type: string
-          enum:
-          - DIRECT_ACCEPTED
-          - APPLICATION_ACCEPTED
-          - PROOF_SUBMITTED
-          - COMPLETION_REJECTED
-          - COMPLETION_CONFIRMED
-          - CONFIRMATION_TIMEOUT_COMPLETED
-          - PROVIDER_WITHDRAWN
-          - NEGOTIATION_REQUESTED
-          - NEGOTIATION_ACCEPTED
-          - NEGOTIATION_REJECTED
-          - NEGOTIATION_WITHDRAWN
-          - NEGOTIATION_EXPIRED
-          - DELIVERY_TIMEOUT_CANCELLED
-          - DISPUTE_OPENED
-          - DISPUTE_EVIDENCE_ADDED
-          - DISPUTE_RESOLVED
-        fromStatus:
-          type: string
-          description: 首次接单时为空
-          enum:
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - DISPUTED
-          - COMPLETED
-          - WITHDRAWN
-          - TERMINATED
-        fulfillmentId:
-          type: integer
-          format: int64
-        id:
-          type: integer
-          format: int64
-        negotiationId:
-          type: integer
-          format: int64
-        note:
-          type:
-          - string
-          - "null"
-          maxLength: 500
-        operatorId:
-          type: integer
-          format: int64
-        toStatus:
-          type: string
-          description: 单次履约状态
-          enum:
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - DISPUTED
-          - COMPLETED
-          - WITHDRAWN
-          - TERMINATED
-      required:
-      - eventType
-      - toStatus
-    FulfillmentView:
-      type: object
-      properties:
-        acceptedAt:
-          type: string
-          format: date-time
-        deliveryDeadline:
-          type: string
-          format: date-time
-        id:
-          type: integer
-          format: int64
-        providerId:
-          type: integer
-          format: int64
-        status:
-          type: string
-          description: 单次履约状态
-          enum:
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - DISPUTED
-          - COMPLETED
-          - WITHDRAWN
-          - TERMINATED
     HandleNegotiationRequest:
       type: object
       properties:
@@ -9002,7 +8910,7 @@ components:
           type: integer
           format: int64
         requesterReputation:
-          $ref: "#/components/schemas/PublicReputation"
+          $ref: "#/components/schemas/TaskReputation"
         rewardAmount:
           type: integer
           format: int32
@@ -9112,9 +9020,6 @@ components:
           enum:
           - DISMISSED
           - PUNISHED
-        creditDeducted:
-          type: integer
-          format: int32
         decisionNote:
           type: string
         handledAt:
@@ -9130,7 +9035,6 @@ components:
           type: string
           description: 举报处罚等级
           enum:
-          - MINOR
           - MODERATE
           - SEVERE
         targetId:
@@ -9147,26 +9051,6 @@ components:
         targetUserId:
           type: integer
           format: int64
-    MyFulfillmentView:
-      type: object
-      properties:
-        confirmationTimeoutRemindedAt:
-          type: string
-          format: date-time
-        fulfillment:
-          $ref: "#/components/schemas/FulfillmentView"
-        myRole:
-          type: string
-          enum:
-          - REQUESTER
-          - PROVIDER
-        peerName:
-          type: string
-        submittedAt:
-          type: string
-          format: date-time
-        task:
-          $ref: "#/components/schemas/PublicTaskSummary"
     MyReplyPostView:
       type: object
       properties:
@@ -9256,17 +9140,6 @@ components:
         initiatorId:
           type: integer
           format: int64
-        kind:
-          type: string
-          enum:
-          - EXTEND
-          - RELEASE
-        originalDeadline:
-          type: string
-          format: date-time
-        proposedDeadline:
-          type: string
-          format: date-time
         reason:
           type: string
         rejectionReason:
@@ -9336,6 +9209,9 @@ components:
       properties:
         actor:
           $ref: "#/components/schemas/NotificationActor"
+        applicationId:
+          type: integer
+          format: int64
         content:
           type: string
         createdAt:
@@ -9345,6 +9221,9 @@ components:
           type: integer
           format: int64
         negotiationId:
+          type: integer
+          format: int64
+        proofId:
           type: integer
           format: int64
         readAt:
@@ -9362,7 +9241,6 @@ components:
           - VERIFICATION
           - POST
           - TASK
-          - FULFILLMENT
           - DISPUTE
           - REVIEW
           - REPORT
@@ -9397,16 +9275,15 @@ components:
           - DELIVERY_TIMEOUT_CANCELLED
           - DELIVERY_REMINDER
           - DELIVERY_OVERDUE
-          - DELIVERY_CANCELLATION_REMINDER
+          - DELIVERY_EXTENDED
           - DIRECT_ACCEPTED
           - DISPUTE_OPENED
           - DISPUTE_RESOLVED
-          - FULFILLMENT_COMPLETED
           - OPEN_TIMEOUT_CANCELLED
-          - OPEN_TIMEOUT_REMINDER
+          - TASK_CANCELLED
           - POST_REPLY
           - PROOF_SUBMITTED
-          - PROVIDER_WITHDRAWN
+          - APPLICATION_CANCELLED
           - REPLY_PINNED
           - REPORT_RESOLVED
           - REVIEW_RECEIVED
@@ -9474,23 +9351,6 @@ components:
         total:
           type: integer
           format: int64
-    PagedResultCreditHistoryView:
-      type: object
-      description: 按页返回的查询结果
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/CreditHistoryView"
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        total:
-          type: integer
-          format: int64
     PagedResultFrozenTaskView:
       type: object
       description: 按页返回的查询结果
@@ -9499,23 +9359,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FrozenTaskView"
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        total:
-          type: integer
-          format: int64
-    PagedResultMyFulfillmentView:
-      type: object
-      description: 按页返回的查询结果
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/MyFulfillmentView"
         page:
           type: integer
           format: int32
@@ -10034,43 +9877,12 @@ components:
     ProposeNegotiationRequest:
       type: object
       properties:
-        kind:
-          type: string
-          enum:
-          - EXTEND
-          - RELEASE
-        proposedDeadline:
-          type: string
-          format: date-time
         reason:
           type: string
           maxLength: 300
           minLength: 0
       required:
-      - kind
       - reason
-    PublicReputation:
-      type: object
-      properties:
-        creditLevel:
-          type: string
-          description: 由信用分确定的信用档位
-          enum:
-          - EXCELLENT
-          - GREAT
-          - GOOD
-          - FAIR
-          - POOR
-        creditScore:
-          type: integer
-          format: int32
-        reviewSummary:
-          $ref: "#/components/schemas/ReviewSummary"
-        userId:
-          type: integer
-          format: int64
-        verified:
-          type: boolean
     PublicReviewView:
       type: object
       properties:
@@ -10146,14 +9958,15 @@ components:
           - OFFLINE
         status:
           type: string
-          description: 任务发布与招募状态
+          description: 任务状态
           enum:
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
           - COMPLETED
           - CANCELLED
-          - TERMINATED
           - REJECTED
         title:
           type: string
@@ -10176,7 +9989,6 @@ components:
           type: string
           description: 举报处罚等级
           enum:
-          - MINOR
           - MODERATE
           - SEVERE
       required:
@@ -10314,9 +10126,6 @@ components:
           enum:
           - DISMISSED
           - PUNISHED
-        creditDeducted:
-          type: integer
-          format: int32
         decisionNote:
           type: string
         handledAt:
@@ -10329,7 +10138,6 @@ components:
           type: string
           description: 举报处罚等级
           enum:
-          - MINOR
           - MODERATE
           - SEVERE
         targetId:
@@ -10487,6 +10295,9 @@ components:
         averageRating:
           type: number
           format: double
+        providerBreachCount:
+          type: integer
+          format: int64
         providerCompletedCount:
           type: integer
           format: int64
@@ -10494,6 +10305,9 @@ components:
           type: number
           format: double
         providerReviewCount:
+          type: integer
+          format: int64
+        requesterBreachCount:
           type: integer
           format: int64
         requesterCompletedCount:
@@ -10552,16 +10366,13 @@ components:
           additionalProperties: {}
     ReviewView:
       type: object
-      description: 单次履约评价
+      description: 任务评价
       properties:
         comment:
           type: string
         createdAt:
           type: string
           format: date-time
-        fulfillmentId:
-          type: integer
-          format: int64
         id:
           type: integer
           format: int64
@@ -10706,6 +10517,9 @@ components:
         taskId:
           type: integer
           format: int64
+        termsVersion:
+          type: integer
+          format: int32
     TaskCandidateView:
       type: object
       properties:
@@ -10723,27 +10537,22 @@ components:
           type: string
         college:
           type: string
+        completedCount:
+          type: integer
+          format: int64
         createdAt:
           type: string
           format: date-time
-        creditLevel:
-          type: string
-          description: 由信用分确定的信用档位
-          enum:
-          - EXCELLENT
-          - GREAT
-          - GOOD
-          - FAIR
-          - POOR
-        creditScore:
-          type: integer
-          format: int32
         message:
           type: string
         nickname:
           type: string
-        reviewSummary:
-          $ref: "#/components/schemas/ReviewSummary"
+        positiveRate:
+          type: number
+          format: double
+        reviewCount:
+          type: integer
+          format: int64
         status:
           type: string
           enum:
@@ -10754,15 +10563,157 @@ components:
           - CANCELLED
         verified:
           type: boolean
+    TaskDetailView:
+      type: object
+      properties:
+        acceptedAt:
+          type: string
+          format: date-time
+        autoConfirmAt:
+          type: string
+          format: date-time
+        campus:
+          type: string
+        cancellationAt:
+          type: string
+          format: date-time
+        cancellationReason:
+          type: string
+          enum:
+          - REQUESTER_CANCELLED
+          - REVIEW_WITHDRAWN
+          - RECRUITMENT_TIMEOUT
+          - DELIVERY_TIMEOUT
+          - MUTUAL_RELEASE
+          - NO_FAULT_RELEASE
+          - BREACH_REFUND
+          - REPORT
+        cancelledAt:
+          type: string
+          format: date-time
+        candidateCount:
+          type: integer
+          format: int32
+        category:
+          type: string
+          description: 任务品类
+          enum:
+          - ERRAND
+          - AGENCY
+          - TUTORING
+        completedAt:
+          type: string
+          format: date-time
+        completionStandard:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
+        deliveryDeadline:
+          type: string
+          format: date-time
+        deliveryLocation:
+          type: string
+        description:
+          type: string
+        dispute:
+          $ref: "#/components/schemas/TaskDisputeView"
+        escrowStatus:
+          type: string
+          enum:
+          - FROZEN
+          - SETTLED
+          - REFUNDED
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskHistoryView"
+        id:
+          type: integer
+          format: int64
+        location:
+          type: string
+        matchingMode:
+          type: string
+          description: 接单模式
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
+        myRole:
+          type: string
+          enum:
+          - REQUESTER
+          - PROVIDER
+        negotiations:
+          type: array
+          items:
+            $ref: "#/components/schemas/NegotiationView"
+        providerId:
+          type: integer
+          format: int64
+        providerName:
+          type: string
+        providerReputation:
+          $ref: "#/components/schemas/TaskReputation"
+        rejectionReason:
+          type: string
+        requesterId:
+          type: integer
+          format: int64
+        requesterName:
+          type: string
+        requesterReputation:
+          $ref: "#/components/schemas/TaskReputation"
+        requiresProof:
+          type: boolean
+        rewardAmount:
+          type: integer
+          format: int32
+          description: 线上支付报酬金额（元）
+        rewardDescription:
+          type: string
+        rewardType:
+          type: string
+          description: 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
+          enum:
+          - FREE
+          - ONLINE
+          - OFFLINE
+        routeHint:
+          type: string
+        status:
+          type: string
+          description: 任务状态
+          enum:
+          - PENDING_REVIEW
+          - OPEN
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - CANCELLED
+          - REJECTED
+        submissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompletionSubmissionView"
+        termsVersion:
+          type: integer
+          format: int32
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
     TaskDisputeView:
       type: object
       properties:
         createdAt:
           type: string
           format: date-time
-        fulfillmentId:
-          type: integer
-          format: int64
         handledAt:
           type: string
           format: date-time
@@ -10801,6 +10752,18 @@ components:
         taskId:
           type: integer
           format: int64
+        taskStatus:
+          type: string
+          description: 任务状态
+          enum:
+          - PENDING_REVIEW
+          - OPEN
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - CANCELLED
+          - REJECTED
     TaskDraftView:
       type: object
       properties:
@@ -10864,68 +10827,112 @@ components:
         updatedAt:
           type: string
           format: date-time
-    TaskFulfillmentView:
+    TaskHistoryView:
       type: object
+      description: 任务的状态流转记录
       properties:
-        acceptedAt:
+        createdAt:
           type: string
           format: date-time
-        closedAt:
+        eventType:
           type: string
-          format: date-time
-        completedAt:
-          type: string
-          format: date-time
-        confirmationTimeoutRemindedAt:
-          type: string
-          format: date-time
-        deliveryDeadline:
-          type: string
-          format: date-time
-        id:
-          type: integer
-          format: int64
-        providerId:
-          type: integer
-          format: int64
-        providerName:
-          type: string
-        requesterId:
-          type: integer
-          format: int64
-        requesterName:
-          type: string
-        status:
-          type: string
-          description: 单次履约状态
           enum:
+          - CREATED
+          - EDITED
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+          - DIRECT_ACCEPTED
+          - APPLICATION_ACCEPTED
+          - PROOF_SUBMITTED
+          - COMPLETION_REJECTED
+          - COMPLETION_CONFIRMED
+          - CONFIRMATION_TIMEOUT_COMPLETED
+          - DISPUTE_OPENED
+          - DISPUTE_EVIDENCE_ADDED
+          - DISPUTE_RESOLVED
+          - NEGOTIATION_REQUESTED
+          - NEGOTIATION_ACCEPTED
+          - NEGOTIATION_REJECTED
+          - NEGOTIATION_WITHDRAWN
+          - NEGOTIATION_EXPIRED
+          - EXTENDED
+        fromStatus:
+          type: string
+          description: 首次发布时为空
+          enum:
+          - PENDING_REVIEW
+          - OPEN
           - IN_PROGRESS
           - PENDING_CONFIRMATION
           - DISPUTED
           - COMPLETED
-          - WITHDRAWN
-          - TERMINATED
-        submittedAt:
+          - CANCELLED
+          - REJECTED
+        id:
+          type: integer
+          format: int64
+        negotiationId:
+          type: integer
+          format: int64
+        newDeadline:
+          type: string
+          format: date-time
+        note:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+        operatorId:
+          type: integer
+          format: int64
+        originalDeadline:
           type: string
           format: date-time
         taskId:
           type: integer
           format: int64
-        updatedAt:
+        toStatus:
           type: string
-          format: date-time
-        withdrawReason:
-          type: string
+          description: 任务状态
+          enum:
+          - PENDING_REVIEW
+          - OPEN
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - CANCELLED
+          - REJECTED
+      required:
+      - eventType
+      - toStatus
     TaskListItemView:
       type: object
-      description: 任务摘要、当前履约及参与者画像
+      description: 任务摘要和双方合作统计
       properties:
+        acceptedAt:
+          type: string
+          format: date-time
         campus:
           type: string
+        cancellationReason:
+          type: string
+          enum:
+          - REQUESTER_CANCELLED
+          - REVIEW_WITHDRAWN
+          - RECRUITMENT_TIMEOUT
+          - DELIVERY_TIMEOUT
+          - MUTUAL_RELEASE
+          - NO_FAULT_RELEASE
+          - BREACH_REFUND
+          - REPORT
+        cancelledAt:
+          type: string
+          format: date-time
         candidateCount:
           type: integer
           format: int32
-          description: 仅本人发布列表返回的有效待选人数
         category:
           type: string
           description: 任务品类
@@ -10933,14 +10940,14 @@ components:
           - ERRAND
           - AGENCY
           - TUTORING
+        completedAt:
+          type: string
+          format: date-time
         completionStandard:
           type: string
         createdAt:
           type: string
           format: date-time
-        currentFulfillmentId:
-          type: integer
-          format: int64
         deadline:
           type: string
           format: date-time
@@ -10951,16 +10958,6 @@ components:
           type: string
         description:
           type: string
-        fulfillmentStatus:
-          type: string
-          description: 仅本人发布列表返回的当前履约状态
-          enum:
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - DISPUTED
-          - COMPLETED
-          - WITHDRAWN
-          - TERMINATED
         id:
           type: integer
           format: int64
@@ -10978,14 +10975,16 @@ components:
         providerName:
           type: string
         providerReputation:
-          $ref: "#/components/schemas/PublicReputation"
+          $ref: "#/components/schemas/TaskReputation"
+        rejectionReason:
+          type: string
         requesterId:
           type: integer
           format: int64
         requesterName:
           type: string
         requesterReputation:
-          $ref: "#/components/schemas/PublicReputation"
+          $ref: "#/components/schemas/TaskReputation"
         requiresProof:
           type: boolean
         rewardAmount:
@@ -11005,15 +11004,19 @@ components:
           type: string
         status:
           type: string
-          description: 任务发布与招募状态
+          description: 任务状态
           enum:
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
           - COMPLETED
           - CANCELLED
-          - TERMINATED
           - REJECTED
+        termsVersion:
+          type: integer
+          format: int32
         title:
           type: string
         updatedAt:
@@ -11021,46 +11024,30 @@ components:
           format: date-time
     TaskOverviewItem:
       type: object
-      description: 当前账号参与的任务及下一步操作
       properties:
+        cancellationAt:
+          type: string
+          format: date-time
         candidateCount:
           type: integer
           format: int32
-        confirmationTimeoutRemindedAt:
-          type: string
-          format: date-time
         deadline:
           type: string
           format: date-time
         deliveryDeadline:
           type: string
           format: date-time
-        disputeId:
-          type: integer
-          format: int64
         dueAt:
           type: string
           format: date-time
-          description: 选人、答复、交付或自动验收时间
-        fulfillmentId:
-          type: integer
-          format: int64
-        fulfillmentStatus:
-          type: string
-          description: 单次履约状态
-          enum:
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - DISPUTED
-          - COMPLETED
-          - WITHDRAWN
-          - TERMINATED
         myRole:
           type: string
           enum:
           - REQUESTER
           - PROVIDER
-          - APPLICANT
+        negotiationId:
+          type: integer
+          format: int64
         nextAction:
           type: string
           enum:
@@ -11074,6 +11061,9 @@ components:
           format: int64
         peerName:
           type: string
+        proofId:
+          type: integer
+          format: int64
         rewardAmount:
           type: integer
           format: int32
@@ -11094,30 +11084,73 @@ components:
           format: int64
         taskStatus:
           type: string
-          description: 任务发布与招募状态
+          description: 任务状态
           enum:
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
           - COMPLETED
           - CANCELLED
-          - TERMINATED
           - REJECTED
         title:
           type: string
         updatedAt:
           type: string
           format: date-time
+    TaskReputation:
+      type: object
+      properties:
+        completedCount:
+          type: integer
+          format: int64
+        positiveRate:
+          type: number
+          format: double
+        reviewCount:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        verified:
+          type: boolean
+    TaskVersionRequest:
+      type: object
+      properties:
+        termsVersion:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
+      required:
+      - termsVersion
     TaskView:
       type: object
-      description: 任务摘要及当前履约信息
+      description: 任务约定与进度
       properties:
+        acceptedAt:
+          type: string
+          format: date-time
         campus:
           type: string
+        cancellationReason:
+          type: string
+          enum:
+          - REQUESTER_CANCELLED
+          - REVIEW_WITHDRAWN
+          - RECRUITMENT_TIMEOUT
+          - DELIVERY_TIMEOUT
+          - MUTUAL_RELEASE
+          - NO_FAULT_RELEASE
+          - BREACH_REFUND
+          - REPORT
+        cancelledAt:
+          type: string
+          format: date-time
         candidateCount:
           type: integer
           format: int32
-          description: 仅本人发布列表返回的有效待选人数
         category:
           type: string
           description: 任务品类
@@ -11125,14 +11158,14 @@ components:
           - ERRAND
           - AGENCY
           - TUTORING
+        completedAt:
+          type: string
+          format: date-time
         completionStandard:
           type: string
         createdAt:
           type: string
           format: date-time
-        currentFulfillmentId:
-          type: integer
-          format: int64
         deadline:
           type: string
           format: date-time
@@ -11143,16 +11176,6 @@ components:
           type: string
         description:
           type: string
-        fulfillmentStatus:
-          type: string
-          description: 仅本人发布列表返回的当前履约状态
-          enum:
-          - IN_PROGRESS
-          - PENDING_CONFIRMATION
-          - DISPUTED
-          - COMPLETED
-          - WITHDRAWN
-          - TERMINATED
         id:
           type: integer
           format: int64
@@ -11168,6 +11191,8 @@ components:
           type: integer
           format: int64
         providerName:
+          type: string
+        rejectionReason:
           type: string
         requesterId:
           type: integer
@@ -11193,15 +11218,19 @@ components:
           type: string
         status:
           type: string
-          description: 任务发布与招募状态
+          description: 任务状态
           enum:
           - PENDING_REVIEW
           - OPEN
           - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
           - COMPLETED
           - CANCELLED
-          - TERMINATED
           - REJECTED
+        termsVersion:
+          type: integer
+          format: int32
         title:
           type: string
         updatedAt:
@@ -11382,18 +11411,6 @@ components:
           type: string
         college:
           type: string
-        creditLevel:
-          type: string
-          description: 由信用分确定的信用档位
-          enum:
-          - EXCELLENT
-          - GREAT
-          - GOOD
-          - FAIR
-          - POOR
-        creditScore:
-          type: integer
-          format: int32
         followedByCurrentUser:
           type: boolean
         followerCount:
@@ -11432,18 +11449,6 @@ components:
           type: string
         college:
           type: string
-        creditLevel:
-          type: string
-          description: 由信用分确定的信用档位
-          enum:
-          - EXCELLENT
-          - GREAT
-          - GOOD
-          - FAIR
-          - POOR
-        creditScore:
-          type: integer
-          format: int32
         interestTags:
           type: array
           items:

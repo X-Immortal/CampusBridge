@@ -1,8 +1,6 @@
 package com.campusbridge.discovery.dto.view;
 
-import com.campusbridge.credit.enums.CreditLevel;
 import com.campusbridge.review.dto.view.ReviewSummary;
-
 import java.util.List;
 
 public record UserHomepageView(
@@ -13,8 +11,6 @@ public record UserHomepageView(
         String campus,
         String college,
         Boolean verified,
-        CreditLevel creditLevel,
-        int creditScore,
         List<String> interestTags,
         List<String> skillTags,
         ReviewSummary reviewSummary,

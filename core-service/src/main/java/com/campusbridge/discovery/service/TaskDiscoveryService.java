@@ -3,16 +3,20 @@ package com.campusbridge.discovery.service;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.discovery.dto.view.MyTaskApplicationView;
 import com.campusbridge.discovery.dto.view.TaskCandidateView;
+import com.campusbridge.discovery.dto.view.TaskDetailView;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
 import com.campusbridge.task.dto.query.MyApplicationQuery;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.task.dto.view.TaskView;
+import com.campusbridge.task.enums.TaskRole;
 import com.campusbridge.task.service.TaskApplicationService;
+import com.campusbridge.task.service.TaskReadService;
 import com.campusbridge.task.service.TaskService;
 import java.util.List;
-import java.util.stream.IntStream;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class TaskDiscoveryService {
     private final TaskService tasks;
+    private final TaskReadService records;
     private final TaskApplicationService applications;
     private final TaskReputations reputations;
 
@@ -33,8 +38,12 @@ public class TaskDiscoveryService {
         return attach(tasks.listMyTasks(userId, query));
     }
 
-    public TaskListItemView getTaskDetail(long taskId, Long viewer) {
-        return reputations.attach(List.of(tasks.getTaskDetail(taskId, viewer))).get(0);
+    public TaskDetailView getTaskDetail(long taskId, Long viewer) {
+        var task = tasks.getTaskDetail(taskId, viewer);
+        var role = task.requesterId().equals(viewer) ? TaskRole.REQUESTER
+                : viewer != null && viewer.equals(task.providerId()) ? TaskRole.PROVIDER : null;
+        return new TaskDetailView(reputations.attach(List.of(task)).get(0), role,
+                records.visibleRecord(taskId, viewer));
     }
 
     public List<TaskCandidateView> listApplications(long userId, long taskId) {
@@ -51,11 +60,11 @@ public class TaskDiscoveryService {
     }
 
     private List<MyTaskApplicationView> attachApplications(List<TaskApplicationWithTask> rows) {
-        var enriched = reputations.attach(rows.stream().map(TaskApplicationWithTask::task).toList());
-        return IntStream.range(0, rows.size())
-                .mapToObj(i -> new MyTaskApplicationView(rows.get(i).application(),
-                        MyTaskApplicationView.AppliedTaskView.from(enriched.get(i))))
-                .toList();
+        var visible = rows.stream().map(TaskApplicationWithTask::task).filter(Objects::nonNull).distinct().toList();
+        var enriched = reputations.attach(visible).stream().collect(Collectors.toMap(
+                item -> item.task().id(), MyTaskApplicationView.AppliedTaskView::from));
+        return rows.stream().map(row -> new MyTaskApplicationView(row.application(),
+                enriched.get(row.application().taskId()))).toList();
     }
 
     private PagedResult<TaskListItemView> attach(PagedResult<TaskView> page) {

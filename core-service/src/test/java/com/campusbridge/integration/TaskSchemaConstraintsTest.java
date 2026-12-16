@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class TaskSchemaConstraintsTest {
     @Test
-    void mysqlEnforcesDraftTaskFulfillmentAndEscrowConstraints() throws Exception {
+    void mysqlEnforcesDraftTaskAndEscrowConstraints() throws Exception {
         String url = System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL");
         Assumptions.assumeTrue(url != null && !url.isBlank());
         try (Connection connection = DriverManager.getConnection(url, System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"),
@@ -41,8 +41,9 @@ class TaskSchemaConstraintsTest {
                 .isInstanceOf(DataAccessException.class);
         jdbc.update("""
                 INSERT INTO tasks(requester_id,category,matching_mode,title,description,campus,location,deadline,
-                    reward_type,reward_amount,completion_standard)
-                VALUES(?,'ERRAND','DIRECT_ACCEPT','Fixture','Fixture','Campus','Gate',NOW(),'ONLINE',10,'Deliver')
+                    delivery_deadline,reward_type,reward_amount,completion_standard)
+                VALUES(?,'ERRAND','DIRECT_ACCEPT','Fixture','Fixture','Campus','Gate',NOW(),
+                    NOW()+INTERVAL 1 DAY,'ONLINE',10,'Deliver')
                 """, user);
         long task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, user);
         assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET reward_amount=NULL WHERE id=?", task))
@@ -53,28 +54,24 @@ class TaskSchemaConstraintsTest {
                 .isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET status='DRAFT' WHERE id=?", task))
                 .isInstanceOf(DataAccessException.class);
-        assertThat(jdbc.queryForObject("SELECT open_timeout_reminded_at FROM tasks WHERE id=?", String.class, task))
-                .isNull();
-
-        String fulfillment = "INSERT INTO task_fulfillments(task_id,requester_id,provider_id) VALUES(?,?,?)";
-        jdbc.update(fulfillment, task, user, user);
-        assertThatThrownBy(() -> jdbc.update(fulfillment, task, user, user)).isInstanceOf(DataAccessException.class);
-        long fid = jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=?", Long.class, task);
-        assertThat(jdbc.queryForObject(
-                "SELECT confirmation_timeout_reminded_at FROM task_fulfillments WHERE id=?", String.class, fid))
-                .isNull();
-        String history = "INSERT INTO fulfillment_histories(fulfillment_id,event_type,to_status) VALUES(?,?,?)";
-        jdbc.update(history, fid, "DIRECT_ACCEPTED", "IN_PROGRESS");
-        assertThat(jdbc.queryForObject("SELECT from_status FROM fulfillment_histories WHERE fulfillment_id=?",
-                String.class, fid)).isNull();
-        assertThatThrownBy(() -> jdbc.update(history, null, "DIRECT_ACCEPTED", "IN_PROGRESS"))
-                .isInstanceOf(DataAccessException.class);
-        assertThatThrownBy(() -> jdbc.update(history, fid, "CREATED", "IN_PROGRESS"))
-                .isInstanceOf(DataAccessException.class);
-        assertThatThrownBy(() -> jdbc.update(history, fid, "DIRECT_ACCEPTED", "OPEN"))
-                .isInstanceOf(DataAccessException.class);
-        assertThatThrownBy(() -> jdbc.update(history, fid, "DIRECT_ACCEPTED", null))
-                .isInstanceOf(DataAccessException.class);
+        for (String values : java.util.List.of("status='IN_PROGRESS'", "status='CANCELLED'",
+                "status='IN_PROGRESS', provider_id=requester_id, accepted_at=NOW()")) {
+            assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET " + values + " WHERE id=?", task))
+                    .isInstanceOf(DataAccessException.class);
+        }
+        String application = "INSERT INTO task_applications(task_id,applicant_id,message) VALUES(?,?,'申请')";
+        jdbc.update(application, task, user);
+        assertThatThrownBy(() -> jdbc.update(application, task, user)).isInstanceOf(DataAccessException.class);
+        jdbc.update("UPDATE task_applications SET status='WITHDRAWN',handled_at=NOW() WHERE task_id=?", task);
+        jdbc.update(application, task, user);
+        String proof = "INSERT INTO completion_proofs(task_id,submitter_id,description,delivery_deadline)"
+                + " VALUES(?,?,'说明',NOW())";
+        jdbc.update(proof, task, user);
+        assertThatThrownBy(() -> jdbc.update(proof, task, user)).isInstanceOf(DataAccessException.class);
+        String release = "INSERT INTO task_negotiations(task_id,initiator_id,reason,created_at,expires_at,status)"
+                + " VALUES(?,?,'原因',NOW(),NOW()+INTERVAL 1 DAY,'PENDING')";
+        jdbc.update(release, task, user);
+        assertThatThrownBy(() -> jdbc.update(release, task, user)).isInstanceOf(DataAccessException.class);
 
         String payment = "INSERT INTO payment_orders(order_no,biz_type,biz_id,payer_id,amount,status)"
                 + " VALUES(?,'TASK_ESCROW',?,?,10,?)";

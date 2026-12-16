@@ -37,10 +37,10 @@
       SELECT 'TASK' AS type, t.id, t.title FROM tasks t
       WHERE t.id IN
       <foreach collection="query.taskIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-      AND (t.status IN ('OPEN','IN_PROGRESS','COMPLETED') OR t.requester_id = #{viewer} OR #{admin}
-        OR (t.status IN ('CANCELLED','TERMINATED') AND (
+      AND (t.status IN ('OPEN','IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED') OR t.requester_id = #{viewer} OR #{admin}
+        OR (t.status ='CANCELLED' AND (
           EXISTS (SELECT 1 FROM task_applications a WHERE a.task_id = t.id AND a.applicant_id = #{viewer})
-          OR EXISTS (SELECT 1 FROM task_fulfillments f WHERE f.task_id = t.id AND f.provider_id = #{viewer}))))
+          OR t.provider_id = #{viewer})))
     </if>
     <if test="!query.taskIds.isEmpty() and !query.postIds.isEmpty()">UNION ALL</if>
     <if test="!query.postIds.isEmpty()">

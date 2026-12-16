@@ -1,41 +1,38 @@
 package com.campusbridge.account.service.impl;
 
-import com.campusbridge.common.web.ApiPaths;
-import com.campusbridge.common.error.BusinessException;
-import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.account.dto.view.PublicUserProfile;
 import com.campusbridge.account.dto.view.UserProfileView;
 import com.campusbridge.account.dto.view.UserView;
 import com.campusbridge.account.entity.CampusVerification;
 import com.campusbridge.account.entity.User;
-import com.campusbridge.account.security.IdentityCipher;
-import com.campusbridge.common.contentcheck.ContentChecker;
-import com.campusbridge.file.event.AvatarReplaced;
-import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.account.entity.UserProfile;
 import com.campusbridge.account.enums.VerificationStatus;
 import com.campusbridge.account.mapper.CampusVerificationMapper;
-import com.campusbridge.credit.service.CreditLedger;
 import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.mapper.UserProfileMapper;
+import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.service.UserProfileService;
-import com.campusbridge.file.service.FileService;
-import com.campusbridge.file.enums.FilePurpose;
+import com.campusbridge.common.contentcheck.ContentChecker;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.file.dto.view.FileContent;
+import com.campusbridge.file.enums.FilePurpose;
+import com.campusbridge.file.event.AvatarReplaced;
+import com.campusbridge.file.service.FileService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class UserProfileServiceImpl implements UserProfileService {
     private final UserMapper userMapper;
     private final UserProfileMapper userProfileMapper;
-    private final CreditLedger creditLedger;
     private final ContentChecker checker;
     private final IdentityCipher cipher;
     private final ApplicationEventPublisher events;
@@ -161,7 +158,6 @@ public class UserProfileServiceImpl implements UserProfileService {
     }
 
     private UserProfileView toProfileView(UserProfile profile, Long userId) {
-        var credit = creditLedger.profile(userId);
         CampusVerification verification =
                 campusVerificationMapper.selectLatestByUserId(userId);
 
@@ -178,9 +174,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                 maskedNumber(verification),
                 tagsOrEmpty(profile.getInterestTags()),
                 tagsOrEmpty(profile.getSkillTags()),
-                verified,
-                credit.level(),
-                credit.score());
+                verified);
     }
 
     private String maskedNumber(CampusVerification verification) {

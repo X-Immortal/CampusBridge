@@ -5,7 +5,6 @@ import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.task.dto.view.TaskOverviewItem;
-import com.campusbridge.task.enums.TaskOverviewSection;
 import com.campusbridge.task.service.TaskService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -16,7 +15,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "任务与履约")
@@ -33,12 +31,11 @@ public class TaskOverviewController {
         return ApiResponse.success(tasks.pendingCount(principal.getUserId()));
     }
 
-    @GetMapping("/overview")
-    @Operation(summary = "分页查看本人待处理任务或最近进展")
+    @GetMapping("/pending")
+    @Operation(summary = "分页查看本人待处理任务")
     public ApiResponse<PagedResult<TaskOverviewItem>> taskOverview(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @RequestParam(defaultValue = "PENDING") TaskOverviewSection section,
             @Valid @ModelAttribute PageQuery query) {
-        return ApiResponse.success(tasks.overview(principal.getUserId(), section, query));
+        return ApiResponse.success(tasks.pending(principal.getUserId(), query));
     }
 }

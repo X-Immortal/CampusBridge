@@ -8,16 +8,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Schema(description = "履约争议裁决结果")
 public enum DisputeRuling {
-    FAVOR_PROVIDER(FulfillmentStatus.COMPLETED, null),
-    PROVIDER_BREACH(FulfillmentStatus.TERMINATED, FulfillmentRole.PROVIDER),
-    REQUESTER_BREACH_SETTLED(FulfillmentStatus.COMPLETED, FulfillmentRole.REQUESTER),
-    REQUESTER_BREACH_REFUNDED(FulfillmentStatus.TERMINATED, FulfillmentRole.REQUESTER),
-    NO_FAULT_RELEASE(FulfillmentStatus.WITHDRAWN, null);
+    FAVOR_PROVIDER(TaskStatus.COMPLETED),
+    PROVIDER_BREACH(TaskStatus.CANCELLED),
+    REQUESTER_BREACH_SETTLED(TaskStatus.COMPLETED),
+    REQUESTER_BREACH_REFUNDED(TaskStatus.CANCELLED),
+    NO_FAULT_RELEASE(TaskStatus.CANCELLED);
 
-    private final FulfillmentStatus terminalStatus;
-    private final FulfillmentRole liableRole;
-
-    public boolean rewardsRequester() {
-        return liableRole == null;
-    }
+    private final TaskStatus terminalStatus;
 }

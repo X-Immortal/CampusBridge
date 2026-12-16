@@ -1,48 +1,57 @@
 package com.campusbridge.integration;
 
-import com.campusbridge.common.web.ApiPaths;
-import com.campusbridge.notification.dto.query.NotificationQuery;
-import com.campusbridge.notification.enums.NotificationCategory;
-import com.campusbridge.notification.mapper.NotificationMapper;
-import com.campusbridge.file.service.FileService;
-import com.campusbridge.community.mapper.PostFileMapper;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
-import com.campusbridge.config.TimeFieldFillHandler;
-import com.campusbridge.config.MybatisPlusConfig;
+import com.campusbridge.account.dto.view.VerificationDetail;
+import com.campusbridge.account.entity.CampusVerification;
+import com.campusbridge.account.entity.UserProfile;
+import com.campusbridge.account.enums.VerificationStatus;
+import com.campusbridge.account.mapper.CampusVerificationMapper;
+import com.campusbridge.account.mapper.UserMapper;
+import com.campusbridge.account.mapper.UserProfileMapper;
+import com.campusbridge.account.security.IdentityCipher;
+import com.campusbridge.account.service.impl.VerificationServiceImpl;
+import com.campusbridge.common.contentcheck.ContentChecker;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.community.dto.request.CreateReplyRequest;
+import com.campusbridge.community.dto.view.PostView;
+import com.campusbridge.community.entity.Post;
+import com.campusbridge.community.enums.PostInteractionType;
+import com.campusbridge.community.enums.PostStatus;
+import com.campusbridge.community.mapper.PostFileMapper;
+import com.campusbridge.community.mapper.PostInteractionMapper;
+import com.campusbridge.community.mapper.PostMapper;
+import com.campusbridge.community.mapper.ReplyMapper;
+import com.campusbridge.community.service.impl.InteractionServiceImpl;
+import com.campusbridge.community.service.impl.ReplyServiceImpl;
+import com.campusbridge.config.MybatisPlusConfig;
+import com.campusbridge.config.TimeFieldFillHandler;
 import com.campusbridge.dashboard.dto.view.DashboardDistributionItem;
 import com.campusbridge.dashboard.dto.view.DashboardSummary;
 import com.campusbridge.dashboard.dto.view.DashboardTodo;
 import com.campusbridge.dashboard.dto.view.DashboardTrend;
 import com.campusbridge.dashboard.enums.DashboardTodoType;
-import com.campusbridge.dashboard.service.impl.AdminDashboardServiceImpl;
-import com.campusbridge.account.entity.CampusVerification;
-import com.campusbridge.community.dto.view.PostView;
-import com.campusbridge.community.entity.Post;
-import com.campusbridge.account.entity.UserProfile;
-import com.campusbridge.community.enums.PostInteractionType;
-import com.campusbridge.community.enums.PostStatus;
-import com.campusbridge.account.enums.VerificationStatus;
 import com.campusbridge.dashboard.mapper.AdminDashboardMapper;
-import com.campusbridge.account.mapper.CampusVerificationMapper;
-import com.campusbridge.community.mapper.PostInteractionMapper;
-import com.campusbridge.community.mapper.PostMapper;
-import com.campusbridge.community.mapper.ReplyMapper;
-import com.campusbridge.account.mapper.UserMapper;
-import com.campusbridge.account.mapper.UserProfileMapper;
-import com.campusbridge.common.error.BusinessException;
-import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.contentcheck.ContentChecker;
-import com.campusbridge.account.security.IdentityCipher;
-import com.campusbridge.account.dto.view.VerificationDetail;
-import org.springframework.context.ApplicationEventPublisher;
-import com.campusbridge.community.service.impl.InteractionServiceImpl;
-import com.campusbridge.community.service.impl.ReplyServiceImpl;
-import com.campusbridge.account.service.impl.VerificationServiceImpl;
+import com.campusbridge.dashboard.service.impl.AdminDashboardServiceImpl;
+import com.campusbridge.file.service.FileService;
+import com.campusbridge.notification.dto.query.NotificationQuery;
+import com.campusbridge.notification.enums.NotificationCategory;
+import com.campusbridge.notification.mapper.NotificationMapper;
+import java.sql.Connection;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.flywaydb.core.Flyway;
@@ -51,23 +60,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.sql.Connection;
-import java.util.List;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -105,7 +104,7 @@ class ContentPersistenceIntegrationTest {
                         .setUpdateStrategy(FieldStrategy.ALWAYS)));
         factory.setPlugins(new MybatisPlusConfig().mybatisPlusInterceptor());
         sessions = factory.getObject();
-        for (String module : List.of("account", "chat", "community", "credit", "dashboard", "discovery",
+        for (String module : List.of("account", "chat", "community", "dashboard", "discovery",
                 "file", "governance", "notification", "review", "task")) {
             sessions.getConfiguration().addMappers("com.campusbridge." + module + ".mapper");
         }
@@ -162,7 +161,7 @@ class ContentPersistenceIntegrationTest {
                     List.of(today.minusDays(2).format(day), today.minusDays(1).format(day), today.format(day)),
                     List.of(1L, 0L, 1L), List.of(2L, 0L, 1L), List.of(1L, 0L, 1L)));
             assertThat(dashboard.getTaskStatusStats()).containsExactlyInAnyOrder(
-                    new DashboardDistributionItem("OPEN", 1L), new DashboardDistributionItem("IN_PROGRESS", 1L),
+                    new DashboardDistributionItem("OPEN", 1L), new DashboardDistributionItem("DISPUTED", 1L),
                     new DashboardDistributionItem("COMPLETED", 1L), new DashboardDistributionItem("CANCELLED", 1L));
             assertThat(dashboard.getReportStatusStats()).containsExactlyInAnyOrder(
                     new DashboardDistributionItem("PENDING", 2L), new DashboardDistributionItem("DISMISSED", 1L));
@@ -185,22 +184,22 @@ class ContentPersistenceIntegrationTest {
                 """, lastDay, lastDay);
         db.update("""
                 INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,deadline,
-                    reward_type,completion_standard,status,created_at)
-                VALUES (20,1,'ERRAND','DIRECT_ACCEPT','Open','Body','Campus','Gate',NOW(),'FREE','Deliver','OPEN',?),
-                    (21,1,'ERRAND','DIRECT_ACCEPT','Active','Body','Campus','Gate',NOW(),'FREE','Deliver',
-                        'IN_PROGRESS',?),
-                    (22,1,'ERRAND','DIRECT_ACCEPT','Done','Body','Campus','Gate',NOW(),'FREE','Deliver','COMPLETED',?),
-                    (23,1,'ERRAND','DIRECT_ACCEPT','Closed','Body','Campus','Gate',NOW(),'FREE','Deliver','CANCELLED',?)
+                    delivery_deadline,reward_type,completion_standard,status,created_at,
+                    provider_id,accepted_at,cancelled_at,cancellation_reason)
+                VALUES (20,1,'ERRAND','DIRECT_ACCEPT','Open','Body','Campus','Gate',NOW(),
+                    NOW()+INTERVAL 1 DAY,'FREE','Deliver','OPEN',?,NULL,NULL,NULL,NULL),
+                    (21,1,'ERRAND','DIRECT_ACCEPT','Active','Body','Campus','Gate',NOW(),
+                    NOW()+INTERVAL 1 DAY,'FREE','Deliver',
+                        'DISPUTED',?,2,NOW(),NULL,NULL),
+                    (22,1,'ERRAND','DIRECT_ACCEPT','Done','Body','Campus','Gate',NOW(),
+                    NOW()+INTERVAL 1 DAY,'FREE','Deliver','COMPLETED',?,2,NOW(),NULL,NULL),
+                    (23,1,'ERRAND','DIRECT_ACCEPT','Closed','Body','Campus','Gate',NOW(),
+                    NOW()+INTERVAL 1 DAY,'FREE','Deliver',
+                        'CANCELLED',?,NULL,NULL,NOW(),'REQUESTER_CANCELLED')
                 """, firstDay, firstDay, lastDay, firstDay.minusDays(1));
         db.update("""
-                INSERT INTO task_fulfillments(id,task_id,requester_id,provider_id,status)
-                VALUES (30,21,1,2,'DISPUTED'), (31,22,1,2,'COMPLETED')
-                """);
-        db.update("UPDATE tasks SET current_fulfillment_id=30 WHERE id=21");
-        db.update("UPDATE tasks SET current_fulfillment_id=31 WHERE id=22");
-        db.update("""
-                INSERT INTO task_disputes(fulfillment_id,task_id,initiator_id,initiator_role,reason,status)
-                VALUES (30,21,1,'REQUESTER','Test','OPEN'), (31,22,1,'REQUESTER','Test','RESOLVED')
+                INSERT INTO task_disputes(task_id,initiator_id,initiator_role,reason,status)
+                VALUES (21,1,'REQUESTER','Test','OPEN'), (22,1,'REQUESTER','Test','RESOLVED')
                 """);
         db.update("""
                 INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size)

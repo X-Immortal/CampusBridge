@@ -1,28 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.review.mapper.ReviewMapper">
-    <resultMap id="reviewSummary" type="com.campusbridge.review.dto.view.ReviewSummary">
-        <constructor>
-            <arg column="average_rating" javaType="_double"/>
-            <arg column="requester_completed" javaType="_long"/>
-            <arg column="requester_positive_rate" javaType="_double"/>
-            <arg column="provider_completed" javaType="_long"/>
-            <arg column="provider_positive_rate" javaType="_double"/>
-            <arg column="requester_review_count" javaType="_long"/>
-            <arg column="provider_review_count" javaType="_long"/>
-        </constructor>
-    </resultMap>
-
-    <resultMap id="publicReputation" type="com.campusbridge.review.dto.view.PublicReputation">
-        <constructor>
-            <idArg column="user_id" javaType="_long"/>
-            <arg column="verified" javaType="_boolean"/>
-            <arg column="level" javaType="com.campusbridge.credit.enums.CreditLevel"/>
-            <arg column="score" javaType="_int"/>
-            <arg resultMap="reviewSummary" javaType="com.campusbridge.review.dto.view.ReviewSummary"/>
-        </constructor>
-    </resultMap>
-
     <select id="publicReviews" resultType="com.campusbridge.review.dto.view.PublicReviewView$Row">
         SELECT r.id, r.task_id, t.title AS task_title, r.reviewer_id,
                COALESCE(p.nickname, '校园用户') AS reviewer_nickname,
@@ -36,9 +14,9 @@
         ORDER BY r.created_at DESC, r.id DESC
     </select>
 
-    <select id="publicReputations" resultMap="publicReputation">
+    <select id="ratings" resultType="com.campusbridge.review.mapper.ReviewMapper$UserRatings">
         WITH selected AS (
-            SELECT user_id, level, score FROM user_credits WHERE user_id IN
+            SELECT id AS user_id FROM users WHERE id IN
             <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         ), ratings AS (
             SELECT r.reviewee_id, AVG(r.rating) AS average_rating,
@@ -48,29 +26,15 @@
                    AVG(CASE WHEN r.reviewee_role = 'PROVIDER' THEN CASE WHEN r.rating >= 4 THEN 1 ELSE 0 END END) AS provider_positive_rate
               FROM reviews r JOIN selected u ON u.user_id = r.reviewee_id
              GROUP BY r.reviewee_id
-        ), requested AS (
-            SELECT f.requester_id, COUNT(*) AS completed
-              FROM task_fulfillments f JOIN selected u ON u.user_id = f.requester_id
-             WHERE f.status = 'COMPLETED'
-             GROUP BY f.requester_id
-        ), provided AS (
-            SELECT f.provider_id, COUNT(*) AS completed
-              FROM task_fulfillments f JOIN selected u ON u.user_id = f.provider_id
-             WHERE f.status = 'COMPLETED'
-             GROUP BY f.provider_id
         )
-        SELECT u.user_id, v.verified_user_id IS NOT NULL AS verified, u.level, u.score,
+        SELECT u.user_id, v.verified_user_id IS NOT NULL AS verified,
                COALESCE(r.average_rating, 0) AS average_rating,
                COALESCE(r.requester_review_count, 0) AS requester_review_count,
                COALESCE(r.provider_review_count, 0) AS provider_review_count,
-               COALESCE(q.completed, 0) AS requester_completed,
                COALESCE(r.requester_positive_rate, 0) AS requester_positive_rate,
-               COALESCE(p.completed, 0) AS provider_completed,
                COALESCE(r.provider_positive_rate, 0) AS provider_positive_rate
           FROM selected u
           LEFT JOIN campus_verifications v ON v.verified_user_id = u.user_id
           LEFT JOIN ratings r ON r.reviewee_id = u.user_id
-          LEFT JOIN requested q ON q.requester_id = u.user_id
-          LEFT JOIN provided p ON p.provider_id = u.user_id
     </select>
 </mapper>

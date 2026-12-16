@@ -1,16 +1,15 @@
 package com.campusbridge.governance.service.impl;
 
-import com.campusbridge.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.service.AccountAdminService;
+import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.event.NotificationRequested;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.common.spi.ReportTargetHandler;
-import com.campusbridge.credit.service.CreditLedger;
 import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.governance.dto.request.CreateReport;
@@ -41,19 +40,17 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     private final DecisionMapper decisions;
     private final Map<ReportTarget, ReportTargetHandler> handlers;
     private final FileService files;
-    private final CreditLedger credit;
     private final AccountAdminService accounts;
     private final ApplicationEventPublisher events;
 
     public ReportDecisionServiceImpl(ContentReportMapper reports, DecisionMapper decisions,
-                                 List<ReportTargetHandler> handlers, FileService files, CreditLedger credit,
+                                 List<ReportTargetHandler> handlers, FileService files,
                                  AccountAdminService accounts, ApplicationEventPublisher events) {
         this.reports = reports;
         this.decisions = decisions;
         this.handlers = handlers.stream().collect(Collectors.toUnmodifiableMap(ReportTargetHandler::targetType,
                 Function.identity()));
         this.files = files;
-        this.credit = credit;
         this.accounts = accounts;
         this.events = events;
     }
@@ -116,7 +113,6 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
         decision.setSeverity(severity);
         decision.setTargetUserId(report.getTargetOwnerId());
         decision.setAccountDisabled(disableAccount);
-        decision.setCreditDeducted(punish ? -severity.getCreditEvent().getDelta() : 0);
         decision.setHandledAt(LocalDateTime.now());
         if (punish) {
             handler(report.getTargetType()).punish(report.getTargetId(), admin, decisionNote);
@@ -128,16 +124,6 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
         }
         if (decisions.insert(decision) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
-        }
-        if (punish) {
-            int deducted = -credit.apply(report.getTargetOwnerId(), null, severity.getCreditEvent(),
-                    decision.getId());
-            if (deducted != decision.getCreditDeducted()) {
-                decision.setCreditDeducted(deducted);
-                if (decisions.updateById(decision) != 1) {
-                    throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
-                }
-            }
         }
         var group = reports.selectByIds(pending);
         ReportState result = punish ? ReportState.PUNISHED : ReportState.DISMISSED;

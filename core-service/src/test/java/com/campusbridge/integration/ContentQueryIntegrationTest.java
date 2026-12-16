@@ -1,8 +1,8 @@
 package com.campusbridge.integration;
 
+import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiPaths;
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.discovery.dto.query.ContentQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
 import com.campusbridge.discovery.enums.ContentItemStatus;
@@ -12,6 +12,13 @@ import com.campusbridge.discovery.mapper.ContentMapper;
 import com.campusbridge.discovery.service.impl.ContentServiceImpl;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSession;
@@ -24,14 +31,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -42,8 +41,9 @@ class ContentQueryIntegrationTest {
             """;
     private static final String INSERT_TASK = """
             INSERT INTO tasks(requester_id,title,category,matching_mode,description,status,campus,location,
-                deadline,reward_type,completion_standard,created_at,updated_at)
-            VALUES (?,?,'ERRAND','DIRECT_ACCEPT','Body',?,'North','Gate',?,'FREE','Deliver',?,?)
+                deadline,delivery_deadline,reward_type,completion_standard,created_at,updated_at,
+                provider_id,accepted_at,cancelled_at,cancellation_reason)
+            VALUES (?,?,'ERRAND','DIRECT_ACCEPT','Body',?,'North','Gate',?,?,'FREE','Deliver',?,?,?,?,?,?)
             """;
 
     private final String keyword = UUID.randomUUID().toString();
@@ -110,7 +110,8 @@ class ContentQueryIntegrationTest {
         }
         for (int i = 1; i <= 630; i++) {
             LocalDateTime time = baseTime.plusSeconds(i);
-            tasks.add(new Object[]{author, keyword, "OPEN", baseTime.plusDays(1), time, time});
+            tasks.add(new Object[]{author, keyword, "OPEN", baseTime.plusDays(1), baseTime.plusDays(2),
+                    time, time, null, null, null, null});
         }
         jdbc.batchUpdate(INSERT_POST, posts);
         jdbc.batchUpdate(INSERT_TASK, tasks);
@@ -159,7 +160,7 @@ class ContentQueryIntegrationTest {
         var future = baseTime.plusDays(1);
         long recruiting = task("OPEN", baseTime, future);
         for (String status : Set.of("PENDING_REVIEW", "REJECTED", "CANCELLED", "IN_PROGRESS", "COMPLETED",
-                "TERMINATED")) {
+                "PENDING_CONFIRMATION", "DISPUTED")) {
             task(status, baseTime, future);
         }
         task("OPEN", baseTime, baseTime);
@@ -196,13 +197,15 @@ class ContentQueryIntegrationTest {
     @Test
     void publicTaskSearchIncludesBothEndsOfTheRoute() {
         long id = task("OPEN", baseTime, baseTime.plusDays(1));
-        jdbc.update("UPDATE tasks SET delivery_location='Library' WHERE id=?", id);
-        for (var keyword : List.of("Gate", "Library")) {
+        String start = "Gate-" + keyword;
+        String end = "Library-" + keyword;
+        jdbc.update("UPDATE tasks SET location=?, delivery_location=? WHERE id=?", start, end, id);
+        for (var keyword : List.of(start, end)) {
             var filter = new ContentQuery();
             filter.setKeyword(keyword);
             assertThat(content.listContent(filter, null).items()).singleElement().satisfies(row -> {
                 assertThat(row.sourceId()).isEqualTo(id);
-                assertThat(row.deliveryLocation()).isEqualTo("Library");
+                assertThat(row.deliveryLocation()).isEqualTo(end);
                 assertThat(row.matchingMode().name()).isEqualTo("DIRECT_ACCEPT");
             });
         }
@@ -350,7 +353,13 @@ class ContentQueryIntegrationTest {
     }
 
     private long task(String status, LocalDateTime createdAt, LocalDateTime deadline) {
-        return insert(INSERT_TASK, author, keyword, status, deadline, createdAt, createdAt);
+        boolean accepted = Set.of("IN_PROGRESS", "PENDING_CONFIRMATION", "DISPUTED", "COMPLETED").contains(status);
+        boolean cancelled = status.equals("CANCELLED");
+        Long worker = accepted ? insert("INSERT INTO users(email,password_hash) VALUES (?,'unused')",
+                UUID.randomUUID() + "@example.test") : null;
+        return insert(INSERT_TASK, author, keyword, status, deadline, deadline.plusDays(1), createdAt, createdAt,
+                worker, accepted ? createdAt : null, cancelled ? createdAt : null,
+                cancelled ? "REQUESTER_CANCELLED" : null);
     }
 
     private long insertFile(String name) {
@@ -396,7 +405,9 @@ class ContentQueryIntegrationTest {
                     campus VARCHAR(50), location VARCHAR(120), delivery_location VARCHAR(120),
                     completion_standard VARCHAR(500),
                     reward_type VARCHAR(30), reward_description VARCHAR(200), reward_amount INT,
-                    deadline TIMESTAMP, created_at TIMESTAMP, updated_at TIMESTAMP)
+                    deadline TIMESTAMP, delivery_deadline TIMESTAMP, provider_id BIGINT,
+                    accepted_at TIMESTAMP, cancelled_at TIMESTAMP, cancellation_reason VARCHAR(40),
+                    created_at TIMESTAMP, updated_at TIMESTAMP)
                 """);
     }
 }

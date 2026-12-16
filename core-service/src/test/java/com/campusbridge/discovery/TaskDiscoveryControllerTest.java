@@ -2,28 +2,26 @@ package com.campusbridge.discovery;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.UserPrincipal;
-import org.junit.jupiter.api.AfterEach;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
-
-import com.campusbridge.task.enums.TaskSort;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.discovery.controller.TaskDiscoveryController;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
 import com.campusbridge.discovery.service.TaskDiscoveryService;
 import com.campusbridge.task.dto.query.TaskQuery;
-import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
+import com.campusbridge.task.enums.TaskSort;
 import com.campusbridge.task.enums.TaskStatus;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,10 +40,13 @@ class TaskDiscoveryControllerTest {
     void setUp() {
         SecurityContextHolder.clearContext();
         tasks = mock(TaskDiscoveryService.class);
-        var task = new TaskView(1L, 10L, 2L, null, null, "Provider", null, null,
-                null, null, null, "Public campus gate", null, null, null, null, null, null, null,
-                null, "Internal route", TaskStatus.OPEN, null, null, null, null);
-        var publicItem = new TaskListItemView(task.withoutPrivateDeliveryDetails(), null, null);
+        var entity = new com.campusbridge.task.entity.Task();
+        entity.setId(1L);
+        entity.setRequesterId(10L);
+        entity.setLocation("Public campus gate");
+        entity.setStatus(TaskStatus.OPEN);
+        var task = TaskView.from(entity);
+        var publicItem = new TaskListItemView(task, null, null);
         when(tasks.listTasks(any(TaskQuery.class), org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(new PagedResult<>(List.of(publicItem), 1, 20, 1L));
         when(tasks.listTasks(any(TaskQuery.class), org.mockito.ArgumentMatchers.anyLong()))
@@ -73,9 +74,9 @@ class TaskDiscoveryControllerTest {
         authenticate(1L);
         mvc.perform(get("/tasks"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].providerId").value(2L))
-                .andExpect(jsonPath("$.data.items[0].providerName").value("Provider"))
-                .andExpect(jsonPath("$.data.items[0].routeHint").value("Internal route"));
+                .andExpect(jsonPath("$.data.items[0].providerId").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].providerName").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
     }
     @Test
     void publicQueryBindsFiltersWithoutAcceptingPrivateVisibility() throws Exception {
@@ -117,7 +118,8 @@ class TaskDiscoveryControllerTest {
             query.setSortBy(sort);
             String sql = statement.getBoundSql(java.util.Map.of("query", query)).getSql().replaceAll("\\s+", " ");
             String expected = switch (sort) {
-                case CREATED_AT_DESC -> "ORDER BY t.created_at DESC";
+                case OLDEST -> "ORDER BY t.created_at, t.id";
+                case NEWEST, CREATED_AT_DESC -> "ORDER BY t.created_at DESC";
                 case DEADLINE_ASC -> "ORDER BY t.deadline ASC";
                 case DEADLINE_DESC -> "ORDER BY t.deadline DESC";
             };

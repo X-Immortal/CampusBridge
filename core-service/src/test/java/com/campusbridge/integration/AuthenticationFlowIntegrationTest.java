@@ -3,22 +3,23 @@ package com.campusbridge.integration;
 import com.campusbridge.account.channel.CodePurpose;
 import com.campusbridge.account.dto.request.CreateVerificationRequest;
 import com.campusbridge.account.dto.request.RegisterRequest;
-import com.campusbridge.account.service.AuthService;
-import com.campusbridge.account.service.UserFollowService;
-import com.campusbridge.account.service.UserProfileService;
-import com.campusbridge.account.task.AccountDisableExpiryTask;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
+import com.campusbridge.account.service.AccountAdminService;
+import com.campusbridge.account.service.AuthService;
+import com.campusbridge.account.service.EmailCodes;
+import com.campusbridge.account.service.LoginThrottle;
+import com.campusbridge.account.service.RefreshSessions;
+import com.campusbridge.account.service.UserFollowService;
+import com.campusbridge.account.service.UserProfileService;
 import com.campusbridge.account.service.VerificationService;
+import com.campusbridge.account.task.AccountDisableExpiryTask;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.event.SessionRevoked;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.campusbridge.account.service.EmailCodes;
-import com.campusbridge.account.service.AccountAdminService;
-import com.campusbridge.account.service.RefreshSessions;
-import com.campusbridge.account.service.LoginThrottle;
 import com.campusbridge.common.spi.EmailSender;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.lettuce.core.RedisCommandTimeoutException;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -26,37 +27,36 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.mock.web.MockMultipartFile;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import java.util.stream.Stream;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import io.lettuce.core.RedisCommandTimeoutException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -65,20 +65,20 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -648,11 +648,10 @@ class AuthenticationFlowIntegrationTest {
         }
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM campus_verifications WHERE id IN (?,?) "
                 + "AND status='VERIFIED'", Integer.class, firstRow, secondRow)).isOne();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM credit_records WHERE user_id IN (?,?) "
-                + "AND event_type='FIRST_VERIFIED'", Integer.class, first, second)).isOne();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM point_transactions WHERE user_id IN (?,?) "
+                + "AND type='INITIAL_VERIFICATION'", Integer.class, first, second)).isOne();
         assertThat(verification.getMyLatest(first).studentNumber()).isEqualTo(number);
     }
-
 
     @Test
     void concurrentFollowNotifiesOnceAndMutualFollowDisappearsWhenEitherSideBlocks() throws Exception {
@@ -755,7 +754,7 @@ class AuthenticationFlowIntegrationTest {
                         .param("verified", "false").header("Authorization", adminSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].email").value(email))
-                .andExpect(jsonPath("$.data.items[0].creditScore").value(70))
+                .andExpect(jsonPath("$.data.items[0].creditScore").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].disabledUntil").exists())
                 .andExpect(jsonPath("$.data.items[0].disabledReason").value("测试封禁"));
 

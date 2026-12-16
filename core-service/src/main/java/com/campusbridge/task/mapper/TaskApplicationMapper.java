@@ -9,44 +9,24 @@ import com.campusbridge.task.entity.TaskApplication;
 import com.campusbridge.task.enums.ApplicationStatus;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Update;
-
 import java.time.LocalDateTime;
 import java.util.List;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface TaskApplicationMapper extends BaseMapper<TaskApplication> {
 
-    @Update("""
-            UPDATE task_applications SET status='PENDING',message=#{message},created_at=#{now},handled_at=NULL
-            WHERE id=#{id} AND status=#{previous}
-            """)
-    int resubmit(long id, ApplicationStatus previous, String message, LocalDateTime now);
+    boolean hasCandidates(long taskId, LocalDateTime now);
 
-    default TaskApplication selectByTaskIdAndApplicantId(
-            Long taskId,
-            Long applicantId) {
-        return selectOne(Wrappers.<TaskApplication>lambdaQuery()
-                .eq(TaskApplication::getTaskId, taskId).eq(TaskApplication::getApplicantId, applicantId));
-    }
-
-    default List<TaskApplication> selectByTaskId(Long taskId) {
-        return selectList(Wrappers.<TaskApplication>lambdaQuery().eq(TaskApplication::getTaskId, taskId)
-                .orderByDesc(TaskApplication::getCreatedAt, TaskApplication::getId));
-    }
+    @Select("SELECT * FROM task_applications WHERE task_id=#{taskId} AND status='PENDING' ORDER BY id FOR UPDATE")
+    List<TaskApplication> lockPending(long taskId);
 
     Page<TaskApplicationWithTask> selectApplicationPage(
             Page<TaskApplicationWithTask> page, long applicantId, MyApplicationQuery query);
 
     List<TaskApplicationWithTask> selectMyApplications(@Param("applicantId") long applicantId);
-
-    @Update("""
-            UPDATE task_applications SET status='CANCELLED', handled_at=CURRENT_TIMESTAMP
-            WHERE task_id=#{taskId} AND status='PENDING'
-            """)
-    int cancelPending(long taskId);
 
     default int updateStatusById(Long id, ApplicationStatus fromStatus, ApplicationStatus toStatus,
             LocalDateTime handledAt) {

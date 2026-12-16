@@ -7,14 +7,13 @@ import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.event.AccountSessionsInvalidated;
 import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.service.AccountAdminService;
-import com.campusbridge.common.web.ApiPaths;
+import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.page.PagedResult;
-import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.event.NotificationRequested;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.spi.RelatedType;
-import com.campusbridge.credit.service.CreditLedger;
+import com.campusbridge.common.web.ApiPaths;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -24,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AccountAdminServiceImpl implements AccountAdminService {
     private final UserMapper users;
-    private final CreditLedger credits;
     private final ApplicationEventPublisher events;
     private final ApiPaths apiPaths;
 
@@ -34,9 +32,8 @@ public class AccountAdminServiceImpl implements AccountAdminService {
         users.restoreExpiredAccounts();
         String filter = keyword == null || keyword.isBlank() ? null : keyword.strip();
         var result = users.adminList(Page.of(page, size), filter, enabled, verified);
-        var profiles = credits.profiles(result.getRecords().stream().map(AdminUserView.Row::userId).toList());
         var items = result.getRecords().stream()
-                .map(user -> user.toView(profiles.get(user.userId()), apiPaths)).toList();
+                .map(user -> user.toView(apiPaths)).toList();
         return new PagedResult<>(items, page, size, result.getTotal());
     }
 

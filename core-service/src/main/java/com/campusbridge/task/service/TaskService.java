@@ -1,15 +1,16 @@
 package com.campusbridge.task.service;
 
 import com.campusbridge.common.page.PageQuery;
-import com.campusbridge.task.dto.view.TaskOverviewItem;
-import com.campusbridge.task.enums.TaskOverviewSection;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
-import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.task.dto.request.EditTaskRequest;
+import com.campusbridge.task.dto.view.TaskOverviewItem;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface TaskService {
@@ -29,7 +30,7 @@ public interface TaskService {
 
     long pendingCount(long userId);
 
-    PagedResult<TaskOverviewItem> overview(long userId, TaskOverviewSection section, PageQuery query);
+    PagedResult<TaskOverviewItem> pending(long userId, PageQuery query);
 
     default TaskView getTaskDetail(Long taskId) {
         return getTaskDetail(taskId, null);
@@ -37,5 +38,7 @@ public interface TaskService {
 
     TaskView getTaskDetail(Long taskId, Long currentUserId);
 
+    TaskView edit(long user, long id, EditTaskRequest form);
+    TaskView extend(long user, long id, LocalDateTime deadline);
     TaskView cancelTask(Long operatorId, Long taskId);
 }

@@ -7,7 +7,10 @@ import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 public interface TaskWorkflowMapper {
-    List<Long> due(long after, LocalDateTime now, LocalDateTime pendingBefore);
+    record Due(long id, int termsVersion, Long negotiationId, Long proofId, LocalDateTime submittedAt) {
+    }
+
+    List<Due> due(long after, LocalDateTime now);
 
     List<TaskApplicationCandidateView.Row> candidates(long taskId);
 }

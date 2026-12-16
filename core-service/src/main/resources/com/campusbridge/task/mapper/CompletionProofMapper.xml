@@ -2,10 +2,8 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.task.mapper.CompletionProofMapper">
 
-  <select id="selectForFulfillment" resultType="com.campusbridge.task.entity.CompletionProof">
-    SELECT p.*, f.task_id FROM completion_proofs p
-    JOIN task_fulfillments f ON f.id = p.fulfillment_id
-    WHERE f.id = #{fulfillmentId}
+  <select id="selectForTask" resultType="com.campusbridge.task.entity.CompletionProof">
+    SELECT p.* FROM completion_proofs p WHERE p.task_id = #{taskId}
     ORDER BY p.submitted_at DESC, p.id DESC
   </select>
 

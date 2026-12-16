@@ -1,6 +1,5 @@
 package com.campusbridge.discovery.dto.view;
 
-import com.campusbridge.review.dto.view.PublicReputation;
 import com.campusbridge.task.dto.view.TaskApplicationView;
 import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.RewardType;
@@ -13,7 +12,7 @@ public record MyTaskApplicationView(TaskApplicationView application, AppliedTask
             Long id,
             Long requesterId,
             Long providerId,
-            Long currentFulfillmentId,
+            Integer termsVersion,
             String requesterName,
             String providerName,
             TaskCategory category,
@@ -33,12 +32,12 @@ public record MyTaskApplicationView(TaskApplicationView application, AppliedTask
             TaskStatus status,
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
-            PublicReputation requesterReputation,
-            PublicReputation providerReputation) {
+            TaskReputation requesterReputation,
+            TaskReputation providerReputation) {
 
         public static AppliedTaskView from(TaskListItemView item) {
             var task = item.task();
-            return new AppliedTaskView(task.id(), task.requesterId(), task.providerId(), task.currentFulfillmentId(),
+            return new AppliedTaskView(task.id(), task.requesterId(), task.providerId(), task.termsVersion(),
                     task.requesterName(), task.providerName(), task.category(),
                     task.matchingMode(),
                     task.title(), task.description(), task.campus(), task.location(), task.deliveryLocation(),

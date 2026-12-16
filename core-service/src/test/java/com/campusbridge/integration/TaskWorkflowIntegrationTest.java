@@ -2,10 +2,10 @@ package com.campusbridge.integration;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
+import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.entity.TaskDispute;
 import com.campusbridge.task.entity.TaskDraft;
-import com.campusbridge.task.entity.TaskFulfillment;
-import com.campusbridge.task.enums.FulfillmentStatus;
+import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskDraftMapper;
 import com.campusbridge.task.service.DisputeService;
 import com.campusbridge.task.service.TaskApplicationService;
@@ -49,14 +49,17 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void directAcceptanceReturnsTheActiveFulfillment() throws Exception {
-        var row = new TaskFulfillment();
-        row.setId(72L);
-        row.setStatus(FulfillmentStatus.IN_PROGRESS);
-        when(matching.acceptDirect(51, 25)).thenReturn(row);
+    void directAcceptanceRequiresTheVersionAndReturnsTheTask() throws Exception {
+        var row = new Task();
+        row.setId(25L);
+        row.setStatus(TaskStatus.IN_PROGRESS);
+        when(matching.acceptDirect(51, 25, 1)).thenReturn(com.campusbridge.task.dto.view.TaskView.from(row));
         mvc.perform(post("/tasks/25/accept")).andExpect(status().isUnauthorized());
         mvc.perform(post("/tasks/25/accept").header("Authorization", bearer))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(72))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/tasks/25/accept").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"termsVersion\":1}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(25))
                 .andExpect(jsonPath("$.data.status").value("IN_PROGRESS"));
     }
 
@@ -88,10 +91,10 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void formalTasksHaveNoEditOrResendMapping() throws Exception {
+    void editingRequiresCompleteTermsAndRepostingUsesCreation() throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/tasks/25")
                         .header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isMethodNotAllowed());
+                .andExpect(status().isBadRequest());
         mvc.perform(post("/tasks/25/resend").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isNotFound());

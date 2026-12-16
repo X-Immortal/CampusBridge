@@ -1,6 +1,5 @@
 package com.campusbridge.account;
 
-import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.account.dto.request.UpdateUserProfileRequest;
 import com.campusbridge.account.entity.User;
 import com.campusbridge.account.entity.UserProfile;
@@ -9,11 +8,9 @@ import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.mapper.UserProfileMapper;
 import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.service.impl.UserProfileServiceImpl;
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.contentcheck.ContentChecker;
-import com.campusbridge.credit.dto.view.CreditProfile;
-import com.campusbridge.credit.enums.CreditLevel;
-import com.campusbridge.credit.service.CreditLedger;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.web.ApiPaths;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -26,9 +23,8 @@ import static org.mockito.Mockito.when;
 class UserProfileServiceTest {
     private final UserMapper users = mock(UserMapper.class);
     private final UserProfileMapper profiles = mock(UserProfileMapper.class);
-    private final CreditLedger credit = mock(CreditLedger.class);
     private final UserProfileServiceImpl service = new UserProfileServiceImpl(users, profiles,
-            credit, new ContentChecker(), new IdentityCipher("test"), null,
+            new ContentChecker(), new IdentityCipher("test"), null,
             mock(CampusVerificationMapper.class), null, new ApiPaths("/api/v1"));
 
     @Test
@@ -38,7 +34,6 @@ class UserProfileServiceTest {
         when(users.selectByIdForUpdate(7L)).thenReturn(new User());
         when(profiles.selectByUserId(7L)).thenReturn(profile);
         when(profiles.updateById(profile)).thenReturn(1);
-        when(credit.profile(7L)).thenReturn(new CreditProfile(70, CreditLevel.of(70)));
         var rejected = new UpdateUserProfileRequest("公开昵称", "加我", null, null, null, null);
         assertThatThrownBy(() -> service.updateMyProfile(7L, rejected)).isInstanceOf(BusinessException.class);
         var request = new UpdateUserProfileRequest("公开昵称", null, null, null, null, List.of("数学"));

@@ -8,10 +8,10 @@ import com.campusbridge.payment.service.PointService;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
-import java.util.stream.IntStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -160,9 +160,11 @@ class PaymentMySqlTest {
     private long task(long payer) {
         return tx.execute(status -> {
             jdbc.update("""
-                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
+                    delivery_deadline,reward_type,
                     completion_standard,title,requester_id)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE','Deliver','Fixture',?)
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),
+                    NOW()+INTERVAL 1 DAY,'FREE','Deliver','Fixture',?)
                 """, payer);
             return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
         });

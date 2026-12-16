@@ -1,13 +1,15 @@
 package com.campusbridge.integration;
 
-import com.campusbridge.notification.dto.query.NotificationQuery;
-import com.campusbridge.common.page.PagedResult;
-import com.campusbridge.common.enums.NotificationType;
-import com.campusbridge.notification.dto.view.NotificationView;
-import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.account.enums.UserRole;
-import com.campusbridge.notification.service.NotificationService;
 import com.campusbridge.account.security.JwtTokenIssuer;
+import com.campusbridge.common.enums.NotificationType;
+import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.spi.RelatedType;
+import com.campusbridge.notification.dto.query.NotificationQuery;
+import com.campusbridge.notification.dto.view.NotificationView;
+import com.campusbridge.notification.service.NotificationService;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -15,8 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import java.time.LocalDateTime;
-import java.util.List;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -51,9 +52,9 @@ class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture 
     void listBindsTypedFiltersAndReturnsIndependentRecords() throws Exception {
         String token = token();
         var first = new NotificationView(11L, NotificationType.APPLICATION_CREATED, "申请", "正文",
-                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false, null);
+                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false, null, null, null);
         var second = new NotificationView(12L, NotificationType.COMPLETION_CONFIRMED, "完成", "正文",
-                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false, null);
+                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false, null, null, null);
         when(notifications.list(eq(1L), any(NotificationQuery.class)))
                 .thenReturn(new PagedResult<>(List.of(first, second), 1, 20, 2L));
         mvc.perform(get("/notifications").header("Authorization", token)

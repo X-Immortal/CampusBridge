@@ -55,6 +55,6 @@ public class MessageReportHandler implements ReportTargetHandler {
 
     @Override
     public void punish(long targetId, long adminId, String reason) {
-        // 举报裁决保留原消息，治理模块负责信用与账号处分。
+        // 举报裁决保留原消息，治理模块负责账号处分。
     }
 }

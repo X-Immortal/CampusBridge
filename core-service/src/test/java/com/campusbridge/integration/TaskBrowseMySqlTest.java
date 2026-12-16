@@ -2,17 +2,16 @@ package com.campusbridge.integration;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.campusbridge.discovery.service.RecommendationService;
 import com.campusbridge.file.enums.FilePurpose;
+import com.campusbridge.file.service.FileService;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
-import com.campusbridge.file.service.FileService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.UUID;
-import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -20,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -66,11 +66,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         provider = user("provider");
         task(owner, "open", "OPEN", 24);
         task(owner, "expired", "OPEN", 0);
-        long active = task(owner, "active", "IN_PROGRESS", 24);
-        jdbc.update("INSERT INTO task_fulfillments(task_id, requester_id, provider_id) VALUES(?,?,?)",
-                active, owner, provider);
-        jdbc.update("UPDATE tasks SET current_fulfillment_id=(SELECT id FROM task_fulfillments WHERE task_id=?)"
-                + " WHERE id=?", active, active);
+        task(owner, "active", "IN_PROGRESS", 24);
         jdbc.update("INSERT INTO task_drafts(requester_id,title) VALUES(?,?)", owner, prefix + "draft");
     }
 
@@ -154,51 +150,32 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void fulfillmentHistoryUsesTheCounterpartyOfEachRecord() throws Exception {
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?, '发布同学'), (?, '接单同学')",
-                owner, provider);
-        mvc.perform(get("/users/me/fulfillments").header("Authorization", bearer(provider)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].myRole").value("PROVIDER"))
-                .andExpect(jsonPath("$.data.items[0].peerName").value("发布同学"));
-        mvc.perform(get("/users/me/fulfillments").header("Authorization", bearer(owner)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].myRole").value("REQUESTER"))
-                .andExpect(jsonPath("$.data.items[0].peerName").value("接单同学"));
-    }
-
-    @Test
-    void taskOverviewUsesCallerAndRejectsInvalidSectionsAndPages() throws Exception {
-        String overview = "/users/me/tasks/overview";
+    void pendingTasksUseCallerAndRejectInvalidPages() throws Exception {
+        String overview = "/users/me/tasks/pending";
         String pending = "/users/me/tasks/pending-count";
         mvc.perform(get(overview)).andExpect(status().isUnauthorized());
         mvc.perform(get("/users/me/frozen-tasks")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/users/me/credit-history")).andExpect(status().isUnauthorized());
         mvc.perform(get(pending)).andExpect(status().isUnauthorized());
-        mvc.perform(get(overview).param("section", "unknown").header("Authorization", bearer(provider)))
-                .andExpect(status().isBadRequest());
         mvc.perform(get(overview).param("size", "101").header("Authorization", bearer(provider)))
                 .andExpect(status().isBadRequest());
         mvc.perform(get(pending).header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(1));
         mvc.perform(get(overview).header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.items[0].nextAction").value("SUBMIT"))
-                .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
-        mvc.perform(get(overview).param("section", "RECENT").header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
+                .andExpect(jsonPath("$.data.items[0].nextAction").value("SUBMIT"));
+        mvc.perform(get(overview).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
 
     @Test
     void discoveryComposesThePublicProfileAndPublishedTasks() throws Exception {
         jdbc.update("INSERT INTO user_profiles(user_id,nickname,interest_tags) VALUES(?, '路人', JSON_ARRAY('看书'))",
                 owner);
-        jdbc.update("INSERT INTO user_credits(user_id) VALUES(?)", owner);
         mvc.perform(get("/users/{id}/profile", owner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.nickname").value("路人"))
                 .andExpect(jsonPath("$.data.interestTags[0]").value("看书"))
-                .andExpect(jsonPath("$.data.creditScore").value(70))
+                .andExpect(jsonPath("$.data.reviewSummary.providerBreachCount").value(0))
                 .andExpect(jsonPath("$.data.reviewSummary").isMap())
                 .andExpect(jsonPath("$.data.email").doesNotExist());
         mvc.perform(get("/users/{id}/tasks", owner))
@@ -210,16 +187,45 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     @Test
     void candidateListIncludesReputationAndCancelledApplicationOmitsTheRouteHint() throws Exception {
         long taskId = task(owner, "application", "OPEN", 12);
-        jdbc.update("INSERT INTO user_credits(user_id) VALUES (?)", provider);
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,'申请者')", provider);
+        jdbc.update("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size)"
+                + " VALUES(?,'VERIFICATION',?,'test.png','image/png',1)", provider, prefix);
+        jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
+                + "student_number_hash,school,evidence_file_id,status) SELECT ?,'test','test',?,'校区',id,'VERIFIED'"
+                + " FROM files WHERE relative_path=?", provider, prefix, prefix);
         jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'可以协助')",
                 taskId, provider);
+        long cancelled = task(owner, "breach", "CANCELLED", 12);
+        long handler = user("admin");
+        jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", handler);
+        jdbc.update("UPDATE tasks SET cancellation_reason='BREACH_REFUND' WHERE id=?", cancelled);
+        jdbc.update("INSERT INTO task_disputes(task_id,initiator_id,initiator_role,reason,"
+                + "status,ruling,ruling_note,handler_id,handled_at) "
+                + "VALUES(?,?,'REQUESTER','未交付','RESOLVED','PROVIDER_BREACH','核实未交付',?,NOW())",
+                cancelled, owner, handler);
+        mvc.perform(get("/users/{id}/profile", provider))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewSummary.providerBreachCount").value(1))
+                .andExpect(jsonPath("$.data.reviewSummary.requesterBreachCount").value(0))
+                .andExpect(jsonPath("$.data.reviewSummary.providerReviewCount").value(0))
+                .andExpect(jsonPath("$.data.reviewSummary.averageRating").value(0))
+                .andExpect(jsonPath("$..ruling").isEmpty());
+        long active = jdbc.queryForObject("SELECT id FROM tasks WHERE provider_id=? AND status='IN_PROGRESS'",
+                Long.class, provider);
+        mvc.perform(get("/tasks/{id}", active))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.providerReputation.verified").value(true))
+                .andExpect(jsonPath("$..providerBreachCount").isEmpty());
         mvc.perform(get("/tasks/{id}/applications", taskId).header("Authorization", bearer(owner)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].applicantId").value(provider))
-                .andExpect(jsonPath("$.data[0].reviewSummary").isMap());
+                .andExpect(jsonPath("$.data[0].verified").value(true))
+                .andExpect(jsonPath("$..providerBreachCount").isEmpty())
+                .andExpect(jsonPath("$.data[0].reviewCount").value(0));
         mvc.perform(get("/tasks/{id}/applications", taskId).header("Authorization", bearer(provider)))
                 .andExpect(status().isForbidden());
-        jdbc.update("UPDATE tasks SET status='CANCELLED' WHERE id=?", taskId);
+        jdbc.update("UPDATE tasks SET status='CANCELLED',cancelled_at=NOW(),"
+                + "cancellation_reason='REQUESTER_CANCELLED' WHERE id=?", taskId);
         jdbc.update("UPDATE task_applications SET status='CANCELLED',handled_at=NOW() WHERE task_id=?", taskId);
         byte[] body = mvc.perform(get("/task-applications/mine").header("Authorization", bearer(provider)))
                 .andExpect(status().isOk())
@@ -230,7 +236,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void taskPreferencesUseDirectFulfillmentWithoutAnApplication() {
+    void taskPreferencesIncludeDirectlyAcceptedTasks() {
         jdbc.update("UPDATE tasks SET matching_mode='DIRECT_ACCEPT' WHERE requester_id=? AND status='IN_PROGRESS'",
                 owner);
         var preferences = recommendations.getUserPreferences(provider);
@@ -305,7 +311,9 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get("/users/me/tasks").param("keyword", prefix)
                         .header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3));
-        mvc.perform(get("/users/me/tasks").param("keyword", prefix)
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix).header("Authorization", bearer(provider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        mvc.perform(get("/users/me/tasks").param("keyword", prefix).param("role", "PROVIDER")
                         .header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].status").value("IN_PROGRESS"))
@@ -314,7 +322,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get("/users/me/tasks").param("keyword", prefix).param("status", "IN_PROGRESS")
                         .header("Authorization", bearer(owner)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].fulfillmentStatus").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.items[0].status").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.data.items[0].candidateCount").value(0));
         mvc.perform(get("/users/me/tasks").param("keyword", prefix).param("role", "REQUESTER")
                         .header("Authorization", bearer(owner)))
@@ -333,127 +341,21 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     }
 
     @Test
-    void eachProviderRetainsOnlyTheirOwnProofsAfterReassignment() throws Exception {
-        long former = user("former");
-        long taskId = task(owner, "replacement", "IN_PROGRESS", 24);
-        long first = fulfillment(taskId, former, "WITHDRAWN");
-        long second = fulfillment(taskId, provider, "PENDING_CONFIRMATION");
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES (?,'发布同学'),(?,'前任接单者'),(?,'当前接单者')",
-                owner, former, provider);
-        jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", second, taskId);
-        jdbc.update("INSERT INTO completion_proofs(fulfillment_id,submitter_id,description) VALUES(?,?,?),(?,?,?)",
-                first, former, "first proof", second, provider, "second proof");
-        jdbc.update("INSERT INTO fulfillment_histories(fulfillment_id,event_type,to_status) VALUES "
-                + "(?,'PROVIDER_WITHDRAWN','WITHDRAWN'),(?,'PROOF_SUBMITTED','PENDING_CONFIRMATION')",
-                first, second);
-        jdbc.update("INSERT INTO completion_proofs(fulfillment_id,submitter_id,description,reject_reason,"
-                + "submitted_at,rejected_at) VALUES(?,?,?, ?,NOW() - INTERVAL 2 HOUR,NOW() - INTERVAL 1 HOUR)",
-                first, former, "earlier proof", "please add a photo");
-        String path = "/tasks/" + taskId;
-        mvc.perform(get("/users/me/tasks/overview").param("section", "RECENT")
-                        .header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
-        mvc.perform(get("/users/me/fulfillments").param("keyword", prefix + "replacement")
-                        .param("role", "REQUESTER").param("size", "1").header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
-                .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].fulfillment.id").value(second));
-        mvc.perform(get("/users/me/fulfillments").param("keyword", prefix + "replacement")
-                        .param("sortBy", "OLDEST").param("size", "1").header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].fulfillment.id").value(first));
-        mvc.perform(get("/users/me/fulfillments").param("keyword", prefix + "active")
-                        .header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
-        mvc.perform(get("/users/me/tasks").param("keyword", prefix + "replacement").param("role", "PROVIDER")
-                        .header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.items[0].id").value(taskId));
-        mvc.perform(get(path).header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(taskId))
-                .andExpect(jsonPath("$.data.routeHint").doesNotExist())
-                .andExpect(jsonPath("$.data.fulfillments").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.history").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.submissions").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.completionProof").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.attachments").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.reviews").doesNotHaveJsonPath());
-        mvc.perform(get(path).header("Authorization", bearer(provider)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"));
-
-        String firstPath = "/fulfillments/" + first;
-        mvc.perform(get(firstPath).header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.fulfillment.id").value(first))
-                .andExpect(jsonPath("$.data.fulfillment.requesterName").value("发布同学"))
-                .andExpect(jsonPath("$.data.fulfillment.providerName").value("前任接单者"))
-                .andExpect(jsonPath("$.data.task.id").value(taskId))
-                .andExpect(jsonPath("$.data.task.providerName").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.routeHint").doesNotExist())
-                .andExpect(jsonPath("$.data.history[0].toStatus").value("WITHDRAWN"))
-                .andExpect(jsonPath("$.data.submissions.length()").value(2))
-                .andExpect(jsonPath("$.data.submissions[0].proof.description").value("first proof"))
-                .andExpect(jsonPath("$.data.submissions[1].proof.rejectReason").value("please add a photo"))
-                .andExpect(jsonPath("$.data.dispute").isEmpty())
-                .andExpect(jsonPath("$.data.completionProof").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.data.attachments").doesNotHaveJsonPath());
-        mvc.perform(get(firstPath).header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"));
-        mvc.perform(get(firstPath).header("Authorization", bearer(provider))).andExpect(status().isNotFound());
-        mvc.perform(get("/fulfillments/" + second).header("Authorization", bearer(former)))
-                .andExpect(status().isNotFound());
-        mvc.perform(get("/fulfillments/" + second).header("Authorization", bearer(provider)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"))
-                .andExpect(jsonPath("$.data.submissions[0].proof.description").value("second proof"));
-
-        String listPath = path + "/fulfillments";
-        mvc.perform(get(listPath).header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data[*].id").value(
-                        contains((int) second, (int) first)));
-        mvc.perform(get(listPath).header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
-                .andExpect(jsonPath("$.data[0].id").value(first));
-        mvc.perform(get(listPath).header("Authorization", bearer(user("reader"))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
-
-        String mine = "/users/me/fulfillments";
-        mvc.perform(get(mine).param("role", "PROVIDER").header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.items[0].fulfillment.id").value(first))
-                .andExpect(jsonPath("$.data.items[0].task.id").value(taskId))
-                .andExpect(jsonPath("$.data.items[0].task.routeHint").doesNotHaveJsonPath());
-        mvc.perform(get(mine).param("role", "REQUESTER").param("status", "WITHDRAWN")
-                        .header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.items[0].fulfillment.id").value(first));
-        mvc.perform(get(mine).param("status", "DISPUTED").header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
-        mvc.perform(get(mine).param("status", "invalid").header("Authorization", bearer(former)))
-                .andExpect(status().isBadRequest());
-        mvc.perform(get(mine).param("role", "REQUESTER").header("Authorization", bearer(former)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
-        mvc.perform(get(mine).param("size", "1").param("page", "2").header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3))
-                .andExpect(jsonPath("$.data.items.length()").value(1));
-    }
-
-    @Test
     void onlyParticipantsAndTheHandlingAdminCanReadDisputedProofFilesAndReviews() throws Exception {
         long handler = user("handler");
         long otherAdmin = user("other-admin");
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id IN (?,?)", handler, otherAdmin);
         long taskId = task(owner, "disputed", "COMPLETED", 24);
-        long attempt = fulfillment(taskId, provider, "COMPLETED");
-        long former = fulfillment(taskId, user("former"), "WITHDRAWN");
-        jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", attempt, taskId);
-        jdbc.update("INSERT INTO task_disputes(fulfillment_id,task_id,initiator_id,initiator_role,reason,"
+        jdbc.update("INSERT INTO task_disputes(task_id,initiator_id,initiator_role,reason,"
                 + "status,ruling,ruling_note,handler_id,handled_at) "
-                + "VALUES(?,?,?,'PROVIDER','delivery','RESOLVED','FAVOR_PROVIDER','accepted',?,NOW())",
-                attempt, taskId, provider, handler);
-        jdbc.update("INSERT INTO reviews(fulfillment_id,task_id,reviewer_id,reviewee_id,reviewee_role,rating) "
-                + "VALUES(?,?,?,?,'PROVIDER',5)", attempt, taskId, owner, provider);
-        jdbc.update("INSERT INTO completion_proofs(fulfillment_id,submitter_id,description) VALUES(?,?,'sent')",
-                attempt, provider);
-        long proof = jdbc.queryForObject("SELECT id FROM completion_proofs WHERE fulfillment_id=?",
-                Long.class, attempt);
+                + "VALUES(?,?,'PROVIDER','delivery','RESOLVED','FAVOR_PROVIDER','accepted',?,NOW())",
+                taskId, provider, handler);
+        jdbc.update("INSERT INTO reviews(task_id,reviewer_id,reviewee_id,reviewee_role,rating) "
+                + "VALUES(?,?,?,'PROVIDER',5)", taskId, owner, provider);
+        jdbc.update("INSERT INTO completion_proofs(task_id,submitter_id,description,delivery_deadline)"
+                + " VALUES(?,?,'sent',NOW())", taskId, provider);
+        long proof = jdbc.queryForObject("SELECT id FROM completion_proofs WHERE task_id=?",
+                Long.class, taskId);
         byte[] png = Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
         long file = files.save(provider, FilePurpose.COMPLETION_PROOF,
@@ -464,7 +366,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 proof, file, proof, secondFile);
         String path = "/tasks/" + taskId;
         String image = "/completion/" + proof + "/images/" + file;
-        long dispute = jdbc.queryForObject("SELECT id FROM task_disputes WHERE fulfillment_id=?", Long.class, attempt);
+        long dispute = jdbc.queryForObject("SELECT id FROM task_disputes WHERE task_id=?", Long.class, taskId);
         long evidence = files.save(provider, FilePurpose.DISPUTE_EVIDENCE,
                 new MockMultipartFile("files", "evidence.png", "image/png", png)).getId();
         long secondEvidence = files.save(owner, FilePurpose.DISPUTE_EVIDENCE,
@@ -485,8 +387,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         }
         mvc.perform(get(path).header("Authorization", bearer(handler)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").value("private"));
-        String fulfillmentPath = "/fulfillments/" + attempt;
-        mvc.perform(get(fulfillmentPath).header("Authorization", bearer(handler)))
+        mvc.perform(get(path).header("Authorization", bearer(handler)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.dispute.id").value(dispute))
                 .andExpect(jsonPath("$.data.routeHint").value("private"))
                 .andExpect(jsonPath("$.data.submissions[0].attachments[0].fileUrl").value(publicPrefix + path + image))
@@ -499,23 +400,9 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 .andExpect(jsonPath("$.data.images[1].file.fileUrl")
                         .value(publicPrefix + disputePath + "/images/" + secondEvidence))
                 .andExpect(jsonPath("$.data.submissions[0].attachments.length()").value(2));
-        mvc.perform(get(path + "/fulfillments").header("Authorization", bearer(handler)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));
-        mvc.perform(get(fulfillmentPath).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
-        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(attempt))
-                        .header("Authorization", bearer(handler)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].rating").value(5));
-        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(attempt))
-                        .header("Authorization", bearer(otherAdmin))).andExpect(status().isForbidden());
-        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(former))
-                        .header("Authorization", bearer(owner)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
-        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(former))
-                        .header("Authorization", bearer(handler))).andExpect(status().isForbidden());
-        mvc.perform(get(path + "/reviews").param("fulfillmentId", "0")
-                        .header("Authorization", bearer(owner))).andExpect(status().isBadRequest());
-        mvc.perform(get(path + "/reviews").param("fulfillmentId", Long.toString(Long.MAX_VALUE))
-                        .header("Authorization", bearer(owner))).andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization", bearer(otherAdmin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.dispute").doesNotExist())
+                .andExpect(jsonPath("$.data.submissions").doesNotExist());
         mvc.perform(get(disputeImage).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + image).header("Authorization", bearer(otherAdmin))).andExpect(status().isNotFound());
         mvc.perform(get(path + "/reviews").header("Authorization", bearer(otherAdmin)))
@@ -527,16 +414,14 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     @Test
     void privateTaskStatesHonorPastApplicationsAndFulfillments() throws Exception {
         long pastApplicant = user("applicant");
-        long former = user("former");
+        long former = provider;
         long admin = user("admin");
         long outsider = user("outsider");
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", admin);
-        for (String state : new String[]{"CANCELLED", "TERMINATED"}) {
+        for (String state : new String[]{"CANCELLED"}) {
             long id = task(owner, state, state, 24);
-            long attempt = fulfillment(id, former, "TERMINATED");
-            jdbc.update("UPDATE tasks SET current_fulfillment_id=? WHERE id=?", attempt, id);
-            jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message,status)"
-                    + " VALUES(?,?,'fixture','WITHDRAWN')", id, pastApplicant);
+            jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message,status,handled_at)"
+                    + " VALUES(?,?,'fixture','WITHDRAWN',NOW())", id, pastApplicant);
             String path = "/tasks/" + id;
             for (long reader : new long[]{pastApplicant, former, admin}) {
                 mvc.perform(get(path).header("Authorization", bearer(reader)))
@@ -544,8 +429,8 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
             }
             mvc.perform(get(path)).andExpect(status().isNotFound());
             mvc.perform(get(path).header("Authorization", bearer(outsider))).andExpect(status().isNotFound());
-            mvc.perform(get("/fulfillments/" + attempt).header("Authorization", bearer(former)))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.routeHint").doesNotExist());
+            mvc.perform(get(path).header("Authorization", bearer(pastApplicant)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.cancellationReason").doesNotExist());
         }
         for (String state : new String[]{"PENDING_REVIEW", "REJECTED"}) {
             long id = task(owner, state, state, 24);
@@ -556,13 +441,6 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         }
     }
 
-    private long fulfillment(long taskId, long worker, String state) {
-        jdbc.update("INSERT INTO task_fulfillments(task_id,requester_id,provider_id,status) VALUES(?,?,?,?)",
-                taskId, owner, worker, state);
-        return jdbc.queryForObject("SELECT id FROM task_fulfillments WHERE task_id=? AND provider_id=?",
-                Long.class, taskId, worker);
-    }
-
     private long user(String label) {
         String email = label + prefix + "@example.test";
         jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,?)", email, "unused");
@@ -571,11 +449,15 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
 
     private long task(long author, String label, String state, int hours) {
         String title = prefix + label;
+        boolean cancelled = state.equals("CANCELLED");
+        boolean accepted = state.equals("IN_PROGRESS") || state.equals("COMPLETED") || cancelled;
         jdbc.update("INSERT INTO tasks(requester_id,title,status,category,matching_mode,reward_type,"
-                + "deadline,route_hint,description,campus,location,completion_standard)"
+                + "deadline,route_hint,description,campus,location,completion_standard,"
+                + "delivery_deadline,provider_id,accepted_at,cancelled_at,cancellation_reason)"
                 + " VALUES(?,?,?,'TUTORING','APPLICATION','OFFLINE',TIMESTAMPADD(HOUR,?,NOW()),"
-                + "'private','Description','Campus','Location','Standard')",
-                author, title, state, hours);
+                + "'private','Description','Campus','Location','Standard',NOW()+INTERVAL 3 DAY,"
+                + "?,IF(?,NOW(),NULL),IF(?,NOW(),NULL),IF(?,'MUTUAL_RELEASE',NULL))",
+                author, title, state, hours, accepted ? provider : null, accepted, cancelled, cancelled);
         return jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND title=?", Long.class, author, title);
     }
 

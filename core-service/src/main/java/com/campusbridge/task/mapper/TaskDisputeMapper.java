@@ -14,8 +14,8 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface TaskDisputeMapper extends BaseMapper<TaskDispute> {
-    @Select("SELECT * FROM task_disputes WHERE fulfillment_id=#{fulfillmentId}")
-    TaskDispute selectForFulfillment(long fulfillmentId);
+    @Select("SELECT * FROM task_disputes WHERE task_id=#{taskId}")
+    TaskDispute selectForTask(long taskId);
 
     record EvidenceFile(long fileId, long uploaderId, String note, LocalDateTime createdAt) {
     }
@@ -42,6 +42,8 @@ public interface TaskDisputeMapper extends BaseMapper<TaskDispute> {
 
     default Page<TaskDispute> listByStatus(Page<TaskDispute> page, DisputeStatus status) {
         return selectPage(page, Wrappers.<TaskDispute>lambdaQuery()
+                .select(TaskDispute::getId, TaskDispute::getTaskId, TaskDispute::getStatus,
+                        TaskDispute::getHandlerId, TaskDispute::getCreatedAt, TaskDispute::getHandledAt)
                 .eq(status != null, TaskDispute::getStatus, status).orderByDesc(TaskDispute::getId));
     }
 

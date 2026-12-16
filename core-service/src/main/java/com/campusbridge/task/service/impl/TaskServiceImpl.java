@@ -4,11 +4,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.security.CurrentCaller;
 import com.campusbridge.account.security.VerifiedAccount;
 import com.campusbridge.common.contentcheck.ContentChecker;
+import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.error.FieldValidationException;
+import com.campusbridge.common.error.RecruitmentExpiredException;
 import com.campusbridge.common.event.ContentReviewRequested;
-import com.campusbridge.common.event.ContentReviewWithdrawn;
 import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.spi.ContentTarget;
@@ -16,12 +17,14 @@ import com.campusbridge.payment.service.EscrowService;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
+import com.campusbridge.task.dto.request.EditTaskRequest;
 import com.campusbridge.task.dto.view.TaskOverviewItem;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.entity.Task;
+import com.campusbridge.task.enums.CancellationReason;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
-import com.campusbridge.task.enums.TaskOverviewSection;
+import com.campusbridge.task.enums.TaskEventType;
 import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskApplicationMapper;
 import com.campusbridge.task.mapper.TaskMapper;
@@ -35,10 +38,11 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@Transactional
+@Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = RecruitmentExpiredException.class)
 @RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
     private final TaskMapper tasks;
@@ -51,8 +55,7 @@ public class TaskServiceImpl implements TaskService {
     @Override
     @Transactional(readOnly = true)
     public PagedResult<TaskView> listTasks(TaskQuery query, Long viewer) {
-        var result = page(tasks.selectRecruiting(new Page<>(query.getPage(), query.getSize()), query));
-        return viewer == null ? result.map(TaskView::withoutPrivateDeliveryDetails) : result;
+        return page(tasks.selectRecruiting(new Page<>(query.getPage(), query.getSize()), query));
     }
 
     @Override
@@ -88,17 +91,17 @@ public class TaskServiceImpl implements TaskService {
     @Override
     @Transactional(readOnly = true)
     public long pendingCount(long userId) {
-        return tasks.countOverview(userId, TaskOverviewSection.PENDING, LocalDateTime.now());
+        return tasks.countPending(userId, LocalDateTime.now());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PagedResult<TaskOverviewItem> overview(long userId, TaskOverviewSection section, PageQuery query) {
+    public PagedResult<TaskOverviewItem> pending(long userId, PageQuery query) {
         LocalDateTime now = LocalDateTime.now();
-        long total = tasks.countOverview(userId, section, now);
+        long total = tasks.countPending(userId, now);
         long offset = (query.getPage() - 1L) * query.getSize();
         List<TaskOverviewItem> items = offset >= total ? List.of()
-                : tasks.selectOverview(userId, section, now, offset, query.getSize());
+                : tasks.selectPending(userId, now, offset, query.getSize());
         return new PagedResult<>(items, query.getPage(), query.getSize(), total);
     }
 
@@ -122,7 +125,7 @@ public class TaskServiceImpl implements TaskService {
         Task task = new Task();
         task.setRequesterId(user);
         apply(task, form);
-        return submit(task);
+        return submit(task, true, LocalDateTime.now().withNano(0));
     }
 
     @Override
@@ -131,25 +134,61 @@ public class TaskServiceImpl implements TaskService {
         TaskWorkflow.owner(operatorId, task.getRequesterId());
         TaskStatus previous = task.getStatus();
         TaskWorkflow.require(previous.isCancellable());
-        task.setStatus(TaskStatus.CANCELLED);
-        workflow.save(task, previous);
-        if (task.getRewardType() == RewardType.ONLINE) {
-            escrow.refund(taskId);
-        }
-        if (previous == TaskStatus.PENDING_REVIEW) {
-            events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, taskId, operatorId));
-        }
+        var now = LocalDateTime.now().withNano(0);
+        var reason = !task.getDeadline().isAfter(now) ? CancellationReason.RECRUITMENT_TIMEOUT
+                : previous == TaskStatus.OPEN ? CancellationReason.REQUESTER_CANCELLED
+                : CancellationReason.REVIEW_WITHDRAWN;
+        workflow.cancel(task, reason == CancellationReason.RECRUITMENT_TIMEOUT ? null : operatorId, reason, now);
         return TaskView.from(task);
     }
 
-    private TaskView submit(Task task) {
+    @Override
+    @VerifiedAccount
+    public TaskView edit(long user, long id, EditTaskRequest form) {
+        var task = workflow.lock(id);
+        TaskWorkflow.owner(user, task.getRequesterId());
+        TaskWorkflow.require(task.getStatus() == TaskStatus.OPEN && task.getTermsVersion() == form.termsVersion());
+        var pending = applications.lockPending(id);
         var now = LocalDateTime.now().withNano(0);
-        task.setCreatedAt(now);
+        workflow.recruitmentTime(task, now);
+        TaskWorkflow.require(!applications.hasCandidates(id, now));
+        TaskWorkflow.require(task.getRewardType() == form.rewardType()
+                && Objects.equals(task.getRewardAmount(), form.rewardAmount()));
+        workflow.cancelApplications(task, pending, now);
+        apply(task, form.terms());
+        task.setTermsVersion(task.getTermsVersion() + 1);
+        return submit(task, false, now);
+    }
+
+    @Override
+    public TaskView extend(long user, long id, LocalDateTime deadline) {
+        var task = workflow.lock(id);
+        TaskWorkflow.owner(user, task.getRequesterId());
+        TaskWorkflow.require(task.getStatus() == TaskStatus.IN_PROGRESS);
+        var now = LocalDateTime.now().withNano(0);
+        TaskWorkflow.requireBeforeCancellation(task, now);
+        var original = task.getDeliveryDeadline();
+        var next = toSeconds(deadline);
+        TaskWorkflow.validate(next.isAfter(original) && next.isAfter(now)
+                && !next.isAfter(task.getCreatedAt().plusDays(30)), "新期限须晚于原期限和当前时间，且在首次提交后 30 天内");
+        task.changeDeadline(next);
+        workflow.save(task, TaskStatus.IN_PROGRESS);
+        workflow.record(task, task.getStatus(), user, TaskEventType.EXTENDED, "发布者延期", now, null, original);
+        workflow.notify(task, user, task.getProviderId(), NotificationType.DELIVERY_EXTENDED, "交付期限已延长", null);
+        workflow.remindDelivery(task, now);
+        return TaskView.from(task);
+    }
+
+    private TaskView submit(Task task, boolean fresh, LocalDateTime now) {
+        if (fresh) {
+            task.setCreatedAt(now);
+        }
         if (task.getDeadline() == null || !task.getDeadline().isAfter(now)) {
             throw new FieldValidationException("deadline", "招募截止时间须晚于提交时间");
         }
         var delivery = task.getDeliveryDeadline();
-        if (delivery == null || !delivery.isAfter(task.getDeadline()) || delivery.isAfter(now.plusDays(30))) {
+        if (delivery == null || !delivery.isAfter(task.getDeadline())
+                || delivery.isAfter(task.getCreatedAt().plusDays(30))) {
             throw new FieldValidationException("deliveryDeadline", "交付截止须晚于招募截止，且在提交后 30 天内");
         }
         validateReward(task);
@@ -160,11 +199,18 @@ public class TaskServiceImpl implements TaskService {
         }
         boolean review = checked.verdict() == ContentChecker.Verdict.REVIEW;
         task.setStatus(review ? TaskStatus.PENDING_REVIEW : TaskStatus.OPEN);
-        TaskWorkflow.require(tasks.insert(task) == 1);
-        if (task.getRewardType() == RewardType.ONLINE) {
+        if (fresh) {
+            TaskWorkflow.require(tasks.insert(task) == 1);
+        } else {
+            workflow.save(task, TaskStatus.OPEN);
+        }
+        workflow.record(task, fresh ? null : TaskStatus.OPEN, task.getRequesterId(),
+                fresh ? TaskEventType.CREATED : TaskEventType.EDITED, null, now);
+        if (fresh && task.getRewardType() == RewardType.ONLINE) {
             escrow.freeze(task.getId(), task.getRequesterId(), task.getRewardAmount());
         }
         if (review) {
+            text.put("termsVersion", Integer.toString(task.getTermsVersion()));
             events.publishEvent(new ContentReviewRequested(ContentTarget.TASK, task.getId(), task.getRequesterId(),
                     new LinkedHashMap<>(text), List.of(), checked.reason()));
         }
@@ -184,7 +230,6 @@ public class TaskServiceImpl implements TaskService {
         text.values().removeIf(Objects::isNull);
         return text;
     }
-
 
     private void validateReward(Task task) {
         Integer amount = task.getRewardAmount();

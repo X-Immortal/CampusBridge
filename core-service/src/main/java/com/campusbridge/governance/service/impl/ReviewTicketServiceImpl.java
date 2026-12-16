@@ -1,13 +1,14 @@
 package com.campusbridge.governance.service.impl;
 
-import com.campusbridge.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.error.RecruitmentExpiredException;
 import com.campusbridge.common.event.ContentReviewRequested;
 import com.campusbridge.common.event.ContentReviewWithdrawn;
 import com.campusbridge.common.event.NotificationRequested;
+import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.spi.ContentReviewHandler;
 import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.common.spi.RelatedType;
@@ -69,7 +70,7 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
         }
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = RecruitmentExpiredException.class)
     @Override
     public ReviewTicket decide(long id, long admin, boolean approve, String reason) {
         var ticket = get(id);
@@ -80,7 +81,11 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
         if (handler == null) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, "缺少审核目标处理器");
         }
-        // 撤回方持有业务行锁后关闭工单。审批采用相同顺序，再以原工单状态决定整笔事务能否提交。
+        handler.lockForDecision(ticket.getTargetId(), ticket.getTextSnapshot());
+        var locked = tickets.lock(id);
+        if (locked == null || locked.getStatus() != TicketStatus.PENDING) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "工单已处理");
+        }
         if (approve) {
             handler.approve(ticket.getTargetId(), admin);
         } else {

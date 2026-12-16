@@ -6,14 +6,13 @@ import com.campusbridge.account.service.UserProfileService;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PagedResult;
-import com.campusbridge.discovery.dto.view.UserHomepageView;
 import com.campusbridge.community.dto.view.PostView;
 import com.campusbridge.community.enums.PostStatus;
 import com.campusbridge.community.service.PostService;
+import com.campusbridge.discovery.dto.view.UserHomepageView;
 import com.campusbridge.review.service.ReviewService;
 import com.campusbridge.task.dto.view.PublicTaskSummary;
 import com.campusbridge.task.service.PublicTaskSummaryService;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,11 +31,11 @@ public class UserDiscoveryService {
 
     public UserHomepageView getUserHomepage(long userId, Long viewer) {
         var profile = profiles.getPublicProfile(userId);
-        var reputation = reviews.publicReputations(Set.of(userId)).get(userId);
+        var summary = reviews.publicSummary(userId);
         var connections = follows.summary(userId, viewer);
         return new UserHomepageView(profile.userId(), profile.nickname(), profile.avatarUrl(), profile.bio(),
-                profile.campus(), profile.college(), reputation.verified(), reputation.creditLevel(),
-                reputation.creditScore(), profile.interestTags(), profile.skillTags(), reputation.reviewSummary(),
+                profile.campus(), profile.college(), accounts.verified(userId), profile.interestTags(),
+                profile.skillTags(), summary,
                 connections.followingCount(), connections.followerCount(), connections.followedByCurrentUser(),
                 connections.mutualFollow());
     }

@@ -5,9 +5,9 @@
   <select id="canRead" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM completion_proof_files pf
       JOIN completion_proofs p ON p.id = pf.proof_id
-      JOIN task_fulfillments f ON f.id = p.fulfillment_id
-      WHERE pf.file_id = #{fileId} AND p.id = #{proofId} AND f.task_id = #{taskId}
-        AND <include refid="com.campusbridge.task.mapper.TaskFulfillmentMapper.readableByViewer"/>)
+      JOIN tasks t ON t.id = p.task_id
+      WHERE pf.file_id = #{fileId} AND p.id = #{proofId} AND t.id = #{taskId}
+        AND <include refid="com.campusbridge.task.mapper.TaskMapper.readableByViewer"/>)
   </select>
 
   <select id="selectForProofs"

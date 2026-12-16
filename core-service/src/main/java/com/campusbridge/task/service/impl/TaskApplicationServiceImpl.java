@@ -2,26 +2,25 @@ package com.campusbridge.task.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.security.VerifiedAccount;
+import com.campusbridge.account.service.AccountReadService;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.error.RecruitmentExpiredException;
 import com.campusbridge.common.page.PagedResult;
-import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.task.dto.query.MyApplicationQuery;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.task.dto.view.TaskApplicationWithTask;
+import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.entity.TaskApplication;
-import com.campusbridge.task.entity.TaskFulfillment;
 import com.campusbridge.task.enums.ApplicationStatus;
-import com.campusbridge.task.enums.FulfillmentEventType;
-import com.campusbridge.task.enums.FulfillmentStatus;
 import com.campusbridge.task.enums.MatchingMode;
+import com.campusbridge.task.enums.TaskEventType;
 import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskApplicationMapper;
-import com.campusbridge.task.mapper.TaskFulfillmentMapper;
 import com.campusbridge.task.mapper.TaskMapper;
 import com.campusbridge.task.mapper.TaskWorkflowMapper;
 import com.campusbridge.task.service.TaskApplicationService;
@@ -35,72 +34,59 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(isolation = Isolation.READ_COMMITTED)
+@Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = RecruitmentExpiredException.class)
 public class TaskApplicationServiceImpl implements TaskApplicationService {
     private final TaskWorkflow workflow;
     private final TaskWorkflowMapper queries;
     private final TaskApplicationMapper applications;
-    private final TaskFulfillmentMapper fulfillments;
+    private final AccountReadService accounts;
     private final TaskMapper tasks;
     private final ApiPaths apiPaths;
 
     @Override
     @VerifiedAccount
-    public TaskFulfillment acceptDirect(long user, long id) {
-        Task task = recruiting(id, MatchingMode.DIRECT_ACCEPT);
-        TaskFulfillment fulfillment = accept(task, user, user, FulfillmentEventType.DIRECT_ACCEPTED);
-        return fulfillments.selectReadable(fulfillment.getId(), user, false);
+    public TaskView acceptDirect(long user, long id, int version) {
+        Task task = recruiting(id, MatchingMode.DIRECT_ACCEPT, version);
+        accept(task, user, user, null);
+        return TaskView.from(task);
     }
 
     @Override
     @VerifiedAccount
     public TaskApplication createApplication(Long user, Long id, CreateTaskApplicationRequest form) {
-        Task task = recruiting(id, MatchingMode.APPLICATION);
+        Task task = recruiting(id, MatchingMode.APPLICATION, form.termsVersion());
         requireOtherParticipant(task, user);
-        TaskApplication row = applications.selectByTaskIdAndApplicantId(id, user);
-        boolean fresh = row == null;
-        ApplicationStatus previous = fresh ? null : row.getStatus();
-        if (fresh) {
-            row = new TaskApplication();
-            row.setTaskId(id);
-            row.setApplicantId(user);
-        } else {
-            TaskWorkflow.require(previous.isResubmittable());
-        }
+        TaskWorkflow.require(applications.lockPending(id).stream().noneMatch(a -> user.equals(a.getApplicantId())));
+        var row = new TaskApplication();
+        row.setTaskId(id);
+        row.setApplicantId(user);
+        row.setTermsVersion(form.termsVersion());
         row.setMessage(form.message());
         row.setStatus(ApplicationStatus.PENDING);
-        row.setCreatedAt(LocalDateTime.now());
-        row.setHandledAt(null);
-        if (fresh) {
-            TaskWorkflow.require(applications.insert(row) == 1);
-        } else {
-            TaskWorkflow.require(applications.resubmit(row.getId(), previous, row.getMessage(),
-                    row.getCreatedAt()) == 1);
-        }
+        row.setCreatedAt(LocalDateTime.now().withNano(0));
+        TaskWorkflow.require(applications.insert(row) == 1);
         workflow.notify(task, user, task.getRequesterId(), NotificationType.APPLICATION_CREATED,
-                "收到新的任务申请", RelatedType.TASK, id);
+                "收到新的任务申请", row.getId());
         return row;
     }
 
     @Override
-    public TaskApplication acceptApplication(Long owner, Long id, Long applicationId) {
-        Task task = recruiting(id, MatchingMode.APPLICATION);
+    public TaskApplication acceptApplication(Long owner, Long id, Long applicationId, int version) {
+        Task task = recruiting(id, MatchingMode.APPLICATION, version);
         TaskWorkflow.owner(owner, task.getRequesterId());
-        TaskApplication row = application(applicationId);
-        TaskWorkflow.require(id.equals(row.getTaskId()) && row.getStatus() == ApplicationStatus.PENDING);
-        workflow.verified(row.getApplicantId());
-        accept(task, row.getApplicantId(), owner, FulfillmentEventType.APPLICATION_ACCEPTED);
-        for (var contender : applications.selectByTaskId(id)) {
-            if (contender.getStatus() != ApplicationStatus.PENDING) {
-                continue;
-            }
+        var pending = applications.lockPending(id);
+        var row = pending.stream().filter(a -> applicationId.equals(a.getId())).findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_STATE_CONFLICT));
+        TaskWorkflow.require(accounts.verified(row.getApplicantId()));
+        accept(task, row.getApplicantId(), owner, applicationId);
+        for (var contender : pending) {
             boolean selected = contender.getId().equals(applicationId);
             ApplicationStatus next = selected ? ApplicationStatus.ACCEPTED : ApplicationStatus.REJECTED;
             TaskWorkflow.require(applications.updateStatusById(contender.getId(), ApplicationStatus.PENDING,
-                    next, LocalDateTime.now()) == 1);
+                    next, task.getAcceptedAt()) == 1);
             if (!selected) {
                 workflow.notify(task, owner, contender.getApplicantId(), NotificationType.APPLICATION_REJECTED,
-                        "本次申请未被选中", RelatedType.TASK, id);
+                        "本次申请未被选中", contender.getId());
             }
         }
         return applications.selectById(applicationId);
@@ -109,7 +95,9 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     @Override
     public TaskApplication withdrawApplication(Long user, Long applicationId) {
         TaskApplication row = application(applicationId);
-        workflow.lock(row.getTaskId());
+        Task task = workflow.lock(row.getTaskId());
+        TaskWorkflow.require(task.getStatus() == TaskStatus.OPEN);
+        workflow.recruitmentTime(task, LocalDateTime.now());
         TaskWorkflow.owner(user, row.getApplicantId());
         TaskWorkflow.require(applications.updateStatusById(applicationId, ApplicationStatus.PENDING,
                 ApplicationStatus.WITHDRAWN, LocalDateTime.now()) == 1);
@@ -148,12 +136,11 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         return row;
     }
 
-    private Task recruiting(long id, MatchingMode mode) {
+    private Task recruiting(long id, MatchingMode mode, int version) {
         Task task = workflow.lock(id);
         TaskWorkflow.require(task.getStatus() == TaskStatus.OPEN && task.getMatchingMode() == mode);
-        if (!task.getDeadline().isAfter(LocalDateTime.now())) {
-            throw new BusinessException(ErrorCode.TASK_DEADLINE_EXPIRED);
-        }
+        workflow.recruitmentTime(task, LocalDateTime.now());
+        TaskWorkflow.require(task.getTermsVersion() == version);
         return task;
     }
 
@@ -161,24 +148,20 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         TaskWorkflow.validate(task.getRequesterId() != user, "不能承接自己发布的任务");
     }
 
-    private TaskFulfillment accept(Task task, long provider, long actor, FulfillmentEventType event) {
+    private void accept(Task task, long provider, long actor, Long applicationId) {
         requireOtherParticipant(task, provider);
-        TaskFulfillment row = new TaskFulfillment();
-        row.setTaskId(task.getId());
-        row.setProviderId(provider);
-        row.setRequesterId(task.getRequesterId());
-        row.setAcceptedAt(LocalDateTime.now().withNano(0));
-        row.startDeliveryRound(task.getDeliveryDeadline());
-        row.setUpdatedAt(row.getAcceptedAt());
-        row.setStatus(FulfillmentStatus.IN_PROGRESS);
-        TaskWorkflow.require(fulfillments.insert(row) == 1);
-        task.setCurrentFulfillmentId(row.getId());
+        var now = accounts.checkAvailablePair(task.getRequesterId(), provider);
+        workflow.recruitmentTime(task, now);
+        task.setProviderId(provider);
+        task.setAcceptedAt(now);
         task.setStatus(TaskStatus.IN_PROGRESS);
         workflow.save(task, TaskStatus.OPEN);
-        workflow.record(row.getId(), null, row.getStatus(), actor, event, null);
-        workflow.notify(task, actor, actor == provider ? task.getRequesterId() : provider, event, "任务已确定接单者",
-                RelatedType.FULFILLMENT, row.getId());
-        workflow.remindDelivery(task, row, row.getAcceptedAt());
-        return row;
+        boolean direct = applicationId == null;
+        workflow.record(task, TaskStatus.OPEN, actor, direct ? TaskEventType.DIRECT_ACCEPTED
+                : TaskEventType.APPLICATION_ACCEPTED, null, now);
+        workflow.notify(task, actor, direct ? task.getRequesterId() : provider,
+                direct ? NotificationType.DIRECT_ACCEPTED : NotificationType.APPLICATION_ACCEPTED,
+                "任务已确定接单者", applicationId);
+        workflow.remindDelivery(task, now);
     }
 }

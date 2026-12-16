@@ -1,16 +1,18 @@
 package com.campusbridge.integration;
 
-import com.campusbridge.task.dto.query.TaskQuery;
+import com.campusbridge.account.enums.UserRole;
+import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.community.service.PostService;
+import com.campusbridge.review.service.ReviewService;
+import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskStatus;
-import com.campusbridge.account.enums.UserRole;
-import com.campusbridge.community.service.PostService;
-import com.campusbridge.review.service.ReviewService;
 import com.campusbridge.task.service.TaskService;
-import com.campusbridge.account.security.JwtTokenIssuer;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -21,9 +23,6 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -65,6 +64,9 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     private TaskService taskService;
 
     @MockitoBean
+    private com.campusbridge.task.service.TaskReadService records;
+
+    @MockitoBean
     private PostService postService;
 
     @MockitoBean
@@ -77,15 +79,14 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
     private TaskView publicTask() {
         return new TaskView(TASK_ID, REQUESTER_ID, 999L, null, null, "已选帮助者", null, null,
                 "帮取快递", "从快递点取一个包裹", "仙林校区", "南门", null, null, null, RewardType.ONLINE, null, 10, null,
-                true, null, TaskStatus.OPEN, null, LocalDateTime.now(), null, null);
+                true, null, TaskStatus.OPEN, null, LocalDateTime.now(), null, null, null, null, null, null);
     }
 
     @Test
     void workspaceRequiresAnAuthenticatedUser() throws Exception {
         mockMvc.perform(get("/users/me/tasks")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/users/me/fulfillments")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/tasks/10/fulfillments")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/fulfillments/10")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/users/me/tasks/pending")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/tasks/10/reviews")).andExpect(status().isUnauthorized());
     }
 
     @Test

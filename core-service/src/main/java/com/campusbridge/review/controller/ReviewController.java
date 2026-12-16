@@ -1,28 +1,26 @@
 package com.campusbridge.review.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
+import com.campusbridge.account.security.UserPrincipal;
 import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.review.dto.request.CreateReviewRequest;
 import com.campusbridge.review.dto.view.ReviewView;
 import com.campusbridge.review.service.ReviewService;
-import com.campusbridge.account.security.UserPrincipal;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @Tag(name = "履约评价")
 @RestController
@@ -56,8 +54,7 @@ public class ReviewController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<List<ReviewView>> listReviews(
             @PathVariable @Positive Long taskId,
-            @RequestParam(required = false) @Positive Long fulfillmentId,
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        return ApiResponse.success(reviewService.listReviews(taskId, principal.getUserId(), fulfillmentId));
+        return ApiResponse.success(reviewService.listReviews(taskId, principal.getUserId()));
     }
 }

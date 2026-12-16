@@ -6,21 +6,18 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.ContentReviewRequested;
 import com.campusbridge.common.event.ContentReviewWithdrawn;
-import com.campusbridge.common.spi.ContentReviewHandler;
 import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.service.FileService;
-import com.campusbridge.governance.dto.request.PunishReportRequest;
 import com.campusbridge.governance.dto.request.CreateReport;
+import com.campusbridge.governance.dto.request.PunishReportRequest;
 import com.campusbridge.governance.dto.view.MyReport;
 import com.campusbridge.governance.enums.ReportState;
 import com.campusbridge.governance.enums.Severity;
 import com.campusbridge.governance.enums.TicketStatus;
-import com.campusbridge.governance.mapper.ReviewTicketMapper;
 import com.campusbridge.governance.service.ReportDecisionService;
 import com.campusbridge.governance.service.ReviewTicketService;
-import com.campusbridge.governance.service.impl.ReviewTicketServiceImpl;
 import com.campusbridge.integration.AuthenticatedSessionFixture;
 import com.campusbridge.integration.TestCaller;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
@@ -55,10 +52,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import static org.awaitility.Awaitility.await;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -76,7 +73,6 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     @Autowired private ObjectMapper json;
     @Autowired private ReviewTicketService tickets;
     @Autowired private ApplicationEventPublisher events;
-    @Autowired private ReviewTicketMapper ticketRows;
     @Autowired private JdbcTemplate db;
     @Autowired private FileService files;
     @Autowired private TransactionTemplate tx;
@@ -134,10 +130,6 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 () -> reports.punish(second, admin, new PunishReportRequest(Severity.MODERATE, "确认违规", false, null)));
         long decision = reports.get(first).getModerationDecisionId();
         assertThat(reports.get(second).getModerationDecisionId()).isEqualTo(decision);
-        assertThat(db.queryForObject("SELECT score FROM user_credits WHERE user_id=?", Integer.class, owner))
-                .isEqualTo(50);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM credit_records WHERE user_id=? AND source_id=?",
-                Integer.class, owner, decision)).isOne();
         assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).items()).singleElement()
                 .satisfies(row -> assertThat(row.targetSummary()).isEqualTo("Owner"));
         assertThat(reports.visibleDecision(first, reporter).getId()).isEqualTo(decision);
@@ -197,17 +189,17 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     @Test
-    void minorUserReportLeavesAccountEnabledAndRestrictsDecisionFields() throws Exception {
+    void moderateUserReportLeavesAccountEnabledAndRestrictsDecisionFields() throws Exception {
         long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "违规资料", "请核对")).id();
         String punishPath = "/admin/reports/" + id + "/punish";
         mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
-                        .contentType("application/json").content("{\"severity\":\"MINOR\"}"))
+                        .contentType("application/json").content("{\"severity\":\"MODERATE\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("decisionNote"));
         mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
                         .contentType("application/json")
                         .content("""
-                                {"severity":"MINOR","disableAccount":true,"decisionNote":"核实资料违规"}
+                                {"severity":"MODERATE","disableAccount":true,"decisionNote":"核实资料违规"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
@@ -215,12 +207,11 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
                         .contentType("application/json")
                         .content("""
-                                {"severity":"MINOR","decisionNote":"核实资料违规"}
+                                {"severity":"MODERATE","decisionNote":"核实资料违规"}
                                 """))
                 .andExpect(status().isOk());
         var result = reports.decision(reports.get(id).getModerationDecisionId());
         assertThat(result.getAccountDisabled()).isFalse();
-        assertThat(result.getCreditDeducted()).isEqualTo(10);
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         String decisionPath = "/reports/" + id + "/decision";
         for (long viewer : List.of(reporter, owner)) {
@@ -228,7 +219,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.id").value(result.getId()))
                     .andExpect(jsonPath("$.data.action").value("PUNISHED"))
-                    .andExpect(jsonPath("$.data.creditDeducted").value(10))
+                    .andExpect(jsonPath("$.data.creditDeducted").doesNotExist())
                     .andExpect(jsonPath("$.data.handlerId").doesNotHaveJsonPath());
         }
         long stranger = user("Stranger", UserRole.USER);
@@ -245,9 +236,12 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         for (String status : List.of("REJECTED", "OPEN")) {
             String title = UUID.randomUUID().toString();
             db.update("""
-                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
+                    delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE','Deliver',?,?,?)
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',
+                    NOW()+INTERVAL 1 DAY,
+                    NOW()+INTERVAL 2 DAY,'FREE','Deliver',?,?,?)
                 """, owner, title, status);
             long task = db.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
             var request = new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对");
@@ -292,7 +286,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .andExpect(status().isNotFound());
 
         String reason = "审核发现违规。".repeat(60);
-        var decision = reports.punish(report, admin, new PunishReportRequest(Severity.MINOR, reason, false, null));
+        var decision = reports.punish(report, admin, new PunishReportRequest(Severity.MODERATE, reason, false, null));
         assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
         assertThat(db.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
                 .isEqualTo("CANCELLED");
@@ -321,21 +315,17 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.action").value("DISMISSED"))
                 .andExpect(jsonPath("$.data.decisionNote").value("举报未成立"))
-                .andExpect(jsonPath("$.data.creditDeducted").value(0));
+                .andExpect(jsonPath("$.data.creditDeducted").doesNotExist());
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.DISMISSED);
         assertThatThrownBy(() -> reports.visibleDecision(id, owner)).isInstanceOf(BusinessException.class);
     }
 
     @Test
-    void penaltyRecordsRemainingCreditAndDisablesTheAccount() {
-        db.update("UPDATE user_credits SET score=6,level='POOR' WHERE user_id=?", owner);
+    void severePenaltyDisablesTheAccount() {
         var body = new CreateReport(ReportTarget.USER, owner, "严重违规", "核对账号资料");
         long id = reports.submit(reporter, body).id();
         var result = reports.punish(id, admin, new PunishReportRequest(Severity.SEVERE, "核实账号违规", true, 3));
-        assertThat(result.getCreditDeducted()).isEqualTo(6);
-        assertThat(reports.decision(result.getId()).getCreditDeducted()).isEqualTo(6);
-        assertThat(db.queryForObject("SELECT score FROM user_credits WHERE user_id=?", Integer.class, owner)).isZero();
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
         assertThat(db.queryForObject("""
                 SELECT DATEDIFF(disabled_until, NOW()) FROM users WHERE id = ?
@@ -357,14 +347,12 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                                 {"severity":"SEVERE","disableAccount":true,"disableDays":7,"decisionNote":"核实有严重违规"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.creditDeducted").value(35))
+                .andExpect(jsonPath("$.data.creditDeducted").doesNotExist())
                 .andExpect(jsonPath("$.data.accountDisabled").value(true));
 
         var report = reports.get(id);
         assertThat(report.getStatus()).isEqualTo(ReportState.PUNISHED);
         assertThat(reports.decision(report.getModerationDecisionId()).getSeverity()).isEqualTo(Severity.SEVERE);
-        assertThat(db.queryForObject("SELECT score FROM user_credits WHERE user_id=?", Integer.class, owner))
-                .isEqualTo(35);
         assertThat(db.queryForObject("SELECT disabled_reason FROM users WHERE id=?", String.class, owner))
                 .isEqualTo(reason);
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
@@ -381,9 +369,10 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         db.update("INSERT INTO replies(post_id,author_id,content) VALUES (?,?,?)", post, owner, longReply);
         long reply = db.queryForObject("SELECT id FROM replies WHERE post_id=?", Long.class, post);
         db.update("""
-                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
+                    delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','任务正文','校区','地点',NOW() + INTERVAL 1 DAY,'FREE',
+                VALUES ('ERRAND','DIRECT_ACCEPT','任务正文','校区','地点',NOW()+INTERVAL 1 DAY,NOW()+INTERVAL 2 DAY,'FREE',
                     '送达',?,'任务标题','OPEN')
                 """, owner);
         long task = db.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, owner);
@@ -416,7 +405,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     void failedPenaltyRollsBackTheAccountDecisionAndReport() {
         var body = new CreateReport(ReportTarget.USER, owner, "违规", "请核实资料");
         long id = reports.submit(reporter, body).id();
-        db.update("DELETE FROM user_credits WHERE user_id=?", owner);
+        db.update("UPDATE users SET role='ADMIN' WHERE id=?", owner);
         var request = new PunishReportRequest(Severity.SEVERE, "核实账号违规", true, null);
         assertThatThrownBy(() -> reports.punish(id, admin, request))
                 .isInstanceOf(BusinessException.class);
@@ -461,9 +450,12 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 owner, title);
         long post = db.queryForObject("SELECT id FROM posts WHERE author_id=? AND title=?", Long.class, owner, title);
         db.update("""
-                INSERT INTO tasks(category, matching_mode, description, campus, location, deadline, reward_type,
+                INSERT INTO tasks(category, matching_mode, description, campus, location, deadline,
+                    delivery_deadline, reward_type,
                     completion_standard, requester_id, title, status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE',
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',
+                    NOW()+INTERVAL 1 DAY,
+                    NOW()+INTERVAL 2 DAY,'FREE',
                         'Deliver',?,?,'PENDING_REVIEW')
                 """, owner, title);
         long task = db.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND title=?", Long.class,
@@ -471,7 +463,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         tx.executeWithoutResult(s -> {
             events.publishEvent(new ContentReviewRequested(ContentTarget.POST, post, owner, Map.of("title", title),
                     List.of(), "待审核"));
-            events.publishEvent(new ContentReviewRequested(ContentTarget.TASK, task, owner, Map.of("title", title),
+            events.publishEvent(new ContentReviewRequested(ContentTarget.TASK, task, owner,
+                Map.of("title", title, "termsVersion", 1),
                     List.of(), "待审核"));
         });
         for (var type : ContentTarget.values()) {
@@ -494,32 +487,22 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     void reviewAndWithdrawalCommitOnlyOneBusinessTransition() throws Exception {
         String title = UUID.randomUUID().toString();
         db.update("""
-                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,reward_type,
+                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
+                    delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),'FREE','Deliver',?,?,'PENDING_REVIEW')
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',
+                    NOW()+INTERVAL 1 DAY,
+                    NOW()+INTERVAL 2 DAY,'FREE','Deliver',?,?,'PENDING_REVIEW')
                 """, owner, title);
         long task = db.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
-        var requested = new ContentReviewRequested(ContentTarget.TASK, task, owner, Map.of("title", title),
+        var requested = new ContentReviewRequested(ContentTarget.TASK, task, owner,
+                Map.of("title", title, "termsVersion", 1),
                 List.of(), "签到");
         tx.executeWithoutResult(s -> events.publishEvent(requested));
         long id = db.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?",
                 Long.class, task);
         assertThat(tickets.get(id).getTextSnapshot()).containsEntry("title", title);
-        var handler = new ContentReviewHandler() {
-            public ContentTarget targetType() {
-                return ContentTarget.TASK;
-            }
-
-            public void approve(long targetId, long adminId) {
-                change(targetId, "OPEN");
-            }
-
-            public void reject(long targetId, long adminId, String reason) {
-                change(targetId, "REJECTED");
-            }
-        };
-        var service = new ReviewTicketServiceImpl(ticketRows, List.of(handler), files, events);
-        race(() -> tx.execute(s -> service.decide(id, admin, true, null)), () -> tx.execute(s -> {
+        race(() -> tickets.decide(id, admin, true, null), () -> tx.execute(s -> {
             change(task, "CANCELLED");
             events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, task, owner));
             return null;
@@ -531,7 +514,10 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     private void change(long id, String state) {
-        if (db.update("UPDATE tasks SET status=? WHERE id=? AND status='PENDING_REVIEW'", state, id) != 1) {
+        String values = state.equals("CANCELLED")
+                ? "cancelled_at=NOW(),cancellation_reason='REVIEW_WITHDRAWN'," : "";
+        if (db.update("UPDATE tasks SET " + values + "status=? WHERE id=? AND status='PENDING_REVIEW'",
+                state, id) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
     }
@@ -575,7 +561,6 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         db.update("INSERT INTO users(email,password_hash,role) VALUES(?,'unused',?)", email, role.name());
         long id = db.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
         db.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,?)", id, label);
-        db.update("INSERT INTO user_credits(user_id) VALUES(?)", id);
         return id;
     }
 

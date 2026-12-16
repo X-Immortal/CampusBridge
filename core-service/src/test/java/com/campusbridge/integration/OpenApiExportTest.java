@@ -45,8 +45,16 @@ class OpenApiExportTest {
         assertSuccessMediaTypes(contract);
         assertTokenAuthContract(contract);
         assertCommunityAndAccountContract(contract);
-        assertTrue(contract.at("/components/schemas/TaskFulfillmentView/properties")
-                .has("confirmationTimeoutRemindedAt"));
+        assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("termsVersion"));
+        assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("submissions"));
+        assertFalse(contract.path("paths").has("/users/me/credit-history"));
+        assertTrue(contract.at("/components/schemas/TaskDisputeView/properties").has("taskStatus"));
+        for (String path : List.of("/tasks/{taskId}", "/tasks/{taskId}/accept", "/tasks/{taskId}/applications",
+                "/tasks/{taskId}/applications/{applicationId}/accept")) {
+            String method = path.equals("/tasks/{taskId}") ? "put" : "post";
+            var responses = contract.path("paths").path(path).path(method).path("responses");
+            assertTrue(responses.has("409"), path);
+        }
 
         if (Boolean.getBoolean("updateOpenApi")) {
             Files.write(CONTRACT, liveYaml);
@@ -72,8 +80,8 @@ class OpenApiExportTest {
     }
 
     private void assertNewSuccessResponses(JsonNode contract) {
-        List<String> reads = List.of("/task-drafts", "/task-drafts/{draftId}", "/tasks/{taskId}/fulfillments",
-                "/users/me/fulfillments", "/fulfillments/{fulfillmentId}", "/admin/posts/{id}",
+        List<String> reads = List.of("/task-drafts", "/task-drafts/{draftId}", "/tasks/{taskId}/reviews",
+                "/users/me/tasks/pending", "/users/me/tasks/pending-count", "/admin/posts/{id}",
                 "/admin/posts/{id}/replies");
         for (String path : reads) {
             assertSuccessSchema(contract, path, "get", "200");
