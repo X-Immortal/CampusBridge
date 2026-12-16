@@ -1,6 +1,6 @@
 # 交互协议、生成式 UI、审批防重与部署详细设计
 
-**版本：** 1.2 · **更新日期：** 2026-12-16
+**版本：** 1.3 · **更新日期：** 2026-12-16
 
 **用途：** 依据 [2.0 需求规格](../srs.md) 与 [2.0 总体架构](../architecture.md)，冻结 Agent Service（`agent-service/`）对外 REST/AG-UI 1.0 线协议、统一响应与错误信封、确定性草稿直调通道、与 HarmonyOS AGenUI 对齐的 **A2UI v0.9** 载荷结构与组件目录、基于 `HumanInTheLoopMiddleware` 的审批锁定与防重机制、首阶段对话内混合主动规则，以及部署编排、Langfuse 观测与分级验证方案。
 
@@ -150,7 +150,7 @@ CampusBridge 定义扩展目录 `https://campusbridge.local/a2ui/v0_9/campus_cat
 | `TaskList` | 任务发现与推荐列表 | `items: TaskCard[]`、`matchReasons`、`total`、`hasMore`、分页与筛选快捷动作 |
 | `TaskDraftEditor` | 任务发布交互草稿表单 | `draftId`、`persisted`（是否已同步 1.0 草稿箱）、`stateVersion`、任务草稿字段、`missingRequiredFields`；点击“保存草稿”直接调确定性接口 `PUT /threads/{id}/draft`，点击“申请发布”派发 `userAction` |
 | `ApplicantComparison` | 候选申请者横向对比视图 | `taskId`、`termsVersion`、`applicants[]`（申请编号、昵称、头像、实名标记、接单完成数、好评率、评价数、申请留言）、选定申请者动作 |
-| `UserReviewSummary` | 用户合作评价 | `userId`、`nickname`、`verified`、`averageRating`、关注和互关状态、分角色完成数、好评率和评价数 |
+| `UserReviewSummary` | 用户合作评价 | `userId`、`nickname`、`verified`、`averageRating`、关注和互关状态、分角色完成数、好评率、评价数及平台认定的累计违约次数（`requesterBreachCount`、`providerBreachCount`） |
 | `TaskProgress` | 任务进度视图 | `taskId`、`status`、有效期限、自动处理时间、授权可见的 `routeHint`、最新凭证与退回原因、解除协商及可用入口 |
 | `ApprovalConfirmPanel` | 高影响写操作审批面板 | `interruptId`、`approvalId`、`stateVersion`、`actionTitle`、`summaryRows`（按动作锁定约定版本、申请编号或凭证编号等参数）、`riskNotice`（冻结、结算、退款或锁定约定等影响）、确认与取消按钮（触发 `RunAgentInput.resume`） |
 

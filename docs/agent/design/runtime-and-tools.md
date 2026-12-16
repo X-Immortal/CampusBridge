@@ -1,6 +1,6 @@
 # Agent 运行时、认证衔接与业务工具详细设计
 
-**版本：** 1.4 · **更新日期：** 2026-12-16
+**版本：** 1.5 · **更新日期：** 2026-12-16
 
 **用途：** 依据 [2.0 总体架构设计](../architecture.md) 与 [1.0 OpenAPI 契约](../../openapi.yaml)，定义 Python Agent Service（`agent-service/`）的代码组织、已验证依赖基线、1.0 原生客户端刷新认证精确契约、OpenAPI Python Client 生成与规范化规则、首阶段精选业务工具目录、Skills 渐进式披露机制以及 LangChain v1.5+ 运行时装配与上下文策略。
 
@@ -139,7 +139,7 @@ agent-service/
 | 领域 | 工具名 | 级别 | 映射的 1.0 端点 | 核心入参、输出裁剪与 1.0 对齐约束 |
 | --- | --- | --- | --- | --- |
 | **账户与总览** | `get_my_account_overview` | 只读 | `GET /users/me/profile` + `GET /points` + `GET /verifications` | 无模型入参；复合返回昵称、校区、实名状态（及待审/驳回原因）、积分可用/冻结余额与 **`checkedInToday`**（当日是否已签到），不含邮箱与原始实名材料 |
-| | `get_user_public_profile` | 只读 | `GET /users/{userId}/profile` + `/review-summary` + `/reviews?size=5` | 入参 `user_id`；复合返回目标用户公开资料、实名标记、关注/粉丝与互关标记、分角色完成数、好评率、评价数量及最近 5 条评价摘要 |
+| | `get_user_public_profile` | 只读 | `GET /users/{userId}/profile` + `/review-summary` + `/reviews?size=5` | 入参 `user_id`；复合返回目标用户公开资料、实名标记、关注/粉丝与互关标记、分角色完成次数、平台认定违约次数、好评率、评价数量及最近 5 条评价摘要。违约统计仅提供次数 |
 | | `get_my_pending_briefing` | 只读 | `GET /notifications/unread-count` + `GET /notifications?unreadOnly=true&size=10` + `GET /users/me/tasks/pending` + `GET /points` | 分列消息摘要、任务待办和签到状态。待办数取分页 `total`，按 `nextAction` 与 `dueAt` 提示用户 |
 | | `daily_check_in` | 低风险写 | `POST /points/check-ins` | 无模型入参；按北京时间每日幂等签到 `+5` 积分，已签到返回明确提示 |
 | **任务发现** | `search_open_tasks` | 只读 | `GET /tasks` | 入参 `keyword`/`category`/`campus`/`reward_type`/`requires_proof`/`sort_by`/`page`/`size`（默认 `size=10`）；仅返回未过 `deadline` 的 `OPEN` 任务并裁剪为卡片核心字段 |

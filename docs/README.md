@@ -9,7 +9,7 @@
 | [系统架构](core/architecture.md) | 模块职责、数据归属、核心流程与一致性设计 |
 | [接口使用说明](core/api-guide.md) | 公共响应、目标调用约定与文件提交方案 |
 | [开发与运行](core/development.md) | 配置、启动、数据库迁移及验证命令 |
-| [待决事项](core/open-questions.md) | 违约记录公开范围、数据安全、材料留存、词库维护、草稿管理与部署运维 |
+| [待决事项](core/open-questions.md) | 数据安全、材料留存、词库维护、草稿管理与部署运维 |
 
 ## 2.0 Agent 需求与总体架构
 
