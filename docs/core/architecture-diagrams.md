@@ -1,6 +1,6 @@
 # CampusBridge 1.0 架构图册
 
-**版本：** 2.12 · **更新日期：** 2026-12-16
+**版本：** 2.13 · **更新日期：** 2026-12-16
 
 ## 核心数据总 ER 图
 
@@ -115,13 +115,16 @@ flowchart TB
     Lock -->|不符| Reject[拒绝本次操作]
     Lock -->|编辑| Check{存在有效申请吗}
     Check -->|有| Reject
-    Check -->|无| Update[检查内容并按结果处理]
+    Check -->|无| Review{内容检查直接拦截吗}
+    Review -->|是| Reject
+    Review -->|否| Update["取消剩余待选申请<br/>保存新约定，按需送审"]
     Lock -->|申请| Save[保存待选申请与约定版本]
-    Lock -->|选人| Match{指定申请仍有效吗}
+    Lock -->|选人| Match{"指定申请仍待选<br/>且申请人已实名吗"}
     Match -->|否| Reject
-    Match -->|是| Result[标记入选和未入选的申请]
-    Result --> Start[确定接单者，开始执行]
-    Lock -->|抢单| Start
+    Match -->|是| Both{"发布者和拟接单者的<br/>账号当前均可用吗"}
+    Lock -->|抢单| Both
+    Both -->|否| Reject
+    Both -->|是| Start["确定接单者，进入执行中<br/>选人时同步记录申请结果"]
 ```
 
 ## 治理 SPI 与业务模块

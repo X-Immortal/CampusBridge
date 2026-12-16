@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.12 · **更新日期：** 2026-12-16
+**版本：** 1.13 · **更新日期：** 2026-12-16
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
@@ -83,17 +83,18 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ### 从发布到验收
 
-`GET /tasks/{taskId}` 返回任务约定、状态、约定版本 `termsVersion`、本人关系、有效期限与已确定的自动处理时间。按权限提供 `routeHint`、历次凭证 `submissions`、解除记录 `negotiations`、任务历史 `history`、争议摘要和报酬结果。`GET /task-applications/mine` 返回本人申请与可见任务摘要，发布者可用 `GET /tasks/{taskId}/applications` 查看候选人。私密材料和附件按请求时的权限读取。
+`GET /tasks/{taskId}` 返回任务约定、状态、约定版本 `termsVersion`、本人关系、有效期限与已确定的自动处理时间。按权限提供 `routeHint`、历次凭证 `submissions`、解除记录 `negotiations`、任务历史 `history`、争议摘要和报酬结果。`GET /task-applications/mine` 返回本人申请与可见任务摘要，发布者可用 `GET /tasks/{taskId}/applications` 查看候选人。候选列表和 `candidateCount` 仅统计招募期内已实名且未被封禁的待选申请人。封禁期间申请仍为 `PENDING`，解禁后若仍符合条件，原申请重新计入。私密材料和附件按请求时的权限读取。
 
 | 操作 | 请求与结果 |
 | --- | --- |
 | 个人草稿 | `GET /task-drafts`、`GET /task-drafts/{draftId}`、`POST /task-drafts`、`PUT /task-drafts/{draftId}`、`DELETE /task-drafts/{draftId}` 维护本人草稿。`POST /task-drafts/{draftId}/publish` 提交完整需求，成功后创建任务并移除草稿 |
 | 正式发布 | `POST /tasks` 提交完整需求，包含招募截止 `deadline` 和交付截止 `deliveryDeadline`。交付须晚于招募截止，最晚为首次正式提交后 30 天 |
 | 品类与报酬 | `ERRAND` 默认 `DIRECT_ACCEPT`，`AGENCY`、`TUTORING` 默认 `APPLICATION`，发布者可切换。`ONLINE` 填正整数元金额，经站内积分按 1 积分抵 1 元结算。`OFFLINE` 填报酬说明，`FREE` 表示无偿 |
-| 招募期编辑 | `PUT /tasks/{taskId}` 携带所见 `termsVersion` 和完整约定。仅发布者在 `OPEN`、招募未到期且无有效申请时可编辑。报酬类型和金额固定。重新检查内容，通过后继续招募，需要审核时另建工单，直接拦截保留原值 |
+| 招募期编辑 | `PUT /tasks/{taskId}` 携带所见 `termsVersion` 和完整约定。仅发布者在 `OPEN`、招募未到期且无有效申请时可编辑。报酬类型和金额固定。重新检查内容，通过后继续招募。保存成功时将剩余待选申请置为 `CANCELLED` 并记录 `handledAt`。需要审核时另建工单。直接拦截保留原值和申请 |
 | 冻结与退款 | 线上任务发布时冻结一次，编辑和再次送审沿用同一托管单。`POST /tasks/{taskId}/cancel` 用于待审撤回或取消招募。审核驳回或取消任务时退回冻结报酬 |
 | 驳回后另发 | 原任务保留 `REJECTED` 和审核结论。对原任务发起编辑或取消返回 409。客户端预填需求并清空两项截止时间，允许改报酬。用户确认后通过 `POST /tasks` 或草稿发布接口创建新任务 |
-| 接单与选人 | `POST /tasks/{taskId}/accept` 抢单，`POST /tasks/{taskId}/applications` 留言申请，`POST /tasks/{taskId}/applications/{applicationId}/accept` 选人，三者均携带所见 `termsVersion`。`DELETE /task-applications/{applicationId}` 撤回待选申请。申请结束时记录 `handledAt`，再次申请产生新编号 |
+| 申请与撤回 | `POST /tasks/{taskId}/applications` 携带所见 `termsVersion` 和留言，按访问令牌中的实名资格提交。`DELETE /task-applications/{applicationId}` 撤回待选申请。申请结束时记录 `handledAt`，再次申请产生新编号 |
+| 接单与选人 | `POST /tasks/{taskId}/accept` 抢单，`POST /tasks/{taskId}/applications/{applicationId}/accept` 选人，均携带所见 `termsVersion`。服务端实时核对发布者和拟接单者的账号状态。任一方被封禁时，即使令牌有效也拒绝接单或选人 |
 | 放宽交付期限 | 执行中的发布者调用 `POST /tasks/{taskId}/extend` 提交新的 `deliveryDeadline`，须晚于当前期限和操作时间，且在首次正式提交后 30 天内。成功即生效 |
 | 协商解除 | 执行中的任一方调用 `POST /tasks/{taskId}/negotiations` 提交 `reason`。通过 `POST /tasks/{taskId}/negotiations/{negotiationId}/decision` 提交 `action`，发起人可 `WITHDRAW`，接收人可 `ACCEPT` 或 `REJECT`，拒绝可附 `rejectionReason`。同意后取消退款 |
 | 交付与验收 | `POST /tasks/{taskId}/completion` 提交说明和图片。发布者向同一路径下的 `/confirm` 或 `/reject` 发送 `POST`，均须在 JSON 请求体中提交最新待验 `proofId`。退回另填 `reason`，最多两次。补交至少留足 24 小时 |
