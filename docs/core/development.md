@@ -1,6 +1,6 @@
 # 开发、配置与验证
 
-**版本：** 1.4 · **更新日期：** 2026-12-09
+**版本：** 1.5 · **更新日期：** 2026-12-16
 
 ## 本地运行
 
@@ -16,7 +16,7 @@ cp deploy/demo-files/*.png core-service/runtime/uploads/demo/
 (cd core-service && mvn spring-boot:run)
 ```
 
-后端默认监听 8080。前端开发服务器可用 `(cd frontend && npm ci && npm run dev)` 启动。接口联调按 [API 使用说明](api-guide.md) 进行。
+后端默认监听 8080。前端开发服务器可用 `(cd frontend && npm ci && npm run dev)` 启动。接口联调以当前后端导出的 [OpenAPI](../openapi.yaml) 为准，调用流程见 [接口使用说明](api-guide.md)。
 
 ## 容器演示环境
 
@@ -41,6 +41,8 @@ cp deploy/demo-files/*.png core-service/runtime/uploads/demo/
 | 梁帆 · `liangfan@campusbridge.test` | 查看旧书交付说明、展签交接的五星评价，以及教室借用回执的争议 |
 | 依然 · `yiran@campusbridge.test` | 查看待审核的校园认证，体验认证前后的权限差异 |
 | 管理员 · `admin@campusbridge.test` | 在管理后台核对两间教室的申请联和交付说明，处理内容与实名审核 |
+
+任务模型按空库重建验证，开发和演示数据可重新生成。Flyway 建表、演示数据和测试夹具须采用同一任务结构。核对接单、交付、争议、评价和积分流水时按任务编号追溯，覆盖驳回退款后重提、解除取消后另发新任务的场景。
 
 演示身份、邮箱与图片均为虚构数据。测试 Compose 只读挂载 `deploy/demo-files` 至上传卷的 `demo/` 子目录。帖子配图、交接清单和聊天签收存根与演示库配套。
 

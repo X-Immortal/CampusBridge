@@ -1,10 +1,10 @@
 # CampusBridge 1.0 架构图册
 
-**版本：** 2.10 · **更新日期：** 2026-12-13
+**版本：** 2.11 · **更新日期：** 2026-12-16
 
 ## 核心数据总 ER 图
 
-从任务沿三条线读：未发布草稿独立存放在草稿箱；正式任务发布后不可变，托管支付单随正式任务保留；交付凭证、协商记录、履约历史、争议和互评随**当次履约**留存。履约解除并恢复招募后，同一任务可以有下一次履约，同一时刻至多有一次正在执行、待确认或处于争议中的履约。
+草稿归作者私有。一条正式任务最多确定一名接单者，申请、交付凭证、解除协商、历史、争议和互评直接关联该任务。线上任务审核驳回后可重新提交，已退款的托管单按次留存，同一任务至多有一笔冻结中或已结算的托管单。
 
 绿色为任务域，蓝色为社区域，黄色为治理域，其余实体属于通用底座。连线表示业务关系。签到和流水按用户归入账户；送审、举报等按目标类型和编号关联，图中以帖子为例。字段、索引和外键见[Flyway 迁移脚本](../../core-service/src/main/resources/db/migration/)。
 
@@ -13,7 +13,7 @@
 config:
   er:
     nodeSpacing: 36
-    rankSpacing: 70
+    rankSpacing: 108
     minEntityHeight: 32
     entityPadding: 8
 ---
@@ -27,14 +27,11 @@ erDiagram
     point_check_ins["签到"]
     point_transactions["积分流水"]
     payment_orders["托管单"]
-    user_credits["信用档案"]
-    credit_records["信用流水"]
     task_drafts["任务草稿"]
     tasks["正式任务"]
     task_applications["接单申请"]
-    task_fulfillments["单次履约"]
-    fulfillment_histories["履约历史"]
-    fulfillment_negotiations["履约协商"]
+    task_histories["任务历史"]
+    task_negotiations["解除协商"]
     completion_proofs["完成凭证"]
     task_disputes["履约争议"]
     reviews["履约互评"]
@@ -62,19 +59,17 @@ erDiagram
     point_accounts ||--o{ point_check_ins : 记录
     point_accounts ||--o{ point_transactions : 记账
     payment_orders o|--o{ point_transactions : 关联
-    users ||--|| user_credits : 拥有
-    user_credits ||--o{ credit_records : 记账
 
     users ||--o{ task_drafts : 暂存
     users ||--o{ tasks : 发布
-    tasks ||--o| payment_orders : 托管支付
+    users o|--o{ tasks : 接单
+    tasks ||--o{ payment_orders : 托管支付
     tasks ||--o{ task_applications : 招募
-    tasks ||--o{ task_fulfillments : 历次接单
-    task_fulfillments ||--o{ fulfillment_negotiations : 协商
-    task_fulfillments ||--o{ fulfillment_histories : 履约事件
-    task_fulfillments ||--o{ completion_proofs : 提交
-    task_fulfillments ||--o| task_disputes : 发起
-    task_fulfillments ||--o{ reviews : 评价
+    tasks ||--o{ task_negotiations : 协商解除
+    tasks ||--o{ task_histories : 记录事件
+    tasks ||--o{ completion_proofs : 提交
+    tasks ||--o| task_disputes : 发起
+    tasks ||--o{ reviews : 评价
     completion_proofs ||--o{ completion_proof_files : 附带
     task_disputes ||--o{ task_dispute_files : 附带
 
@@ -103,7 +98,7 @@ erDiagram
     classDef task fill:#e5f2ed,stroke:#54836d,color:#173f30
     classDef governance fill:#fbefd8,stroke:#99762d,color:#493713
     classDef community fill:#e5eff9,stroke:#577c9d,color:#203d56
-    class task_drafts,tasks,task_applications,task_fulfillments,fulfillment_negotiations,completion_proofs,completion_proof_files,task_disputes,task_dispute_files,fulfillment_histories task
+    class task_drafts,tasks,task_applications,task_negotiations,completion_proofs,completion_proof_files,task_disputes,task_dispute_files,task_histories task
     class content_review_tickets,reports,moderation_decisions governance
     class posts,post_tags,replies,post_files,post_interactions community
 ```
@@ -112,13 +107,21 @@ erDiagram
 
 ```mermaid
 flowchart TB
-    Direct[先到先得] --> Claim[已实名用户抢单]
-    Apply[申请挑人] --> Pending[已实名用户提交申请]
-    Pending --> Select[发布者选定待处理申请]
-    Claim --> Lock{锁定任务并复核}
-    Select --> Lock
-    Lock -->|已到期或已被接单| Deny[拒绝本次抢单或选人]
-    Lock -->|未到期且仍在招募| Create["创建履约，任务进入执行<br/>选人时同步更新入选及其余待处理申请"]
+    Edit[发布者修改需求] --> Lock
+    Apply[提交接单申请] --> Lock
+    Claim[直接抢单] --> Lock
+    Select[发布者选人] --> Lock
+    Lock{"锁定任务并核对<br/>身份、模式、招募状态<br/>时限和约定版本"}
+    Lock -->|不符| Reject[拒绝本次操作]
+    Lock -->|编辑| Check{存在有效申请吗}
+    Check -->|有| Reject
+    Check -->|无| Update[检查内容并按结果处理]
+    Lock -->|申请| Save[保存待选申请与约定版本]
+    Lock -->|选人| Match{指定申请仍有效吗}
+    Match -->|否| Reject
+    Match -->|是| Result[标记入选和未入选的申请]
+    Result --> Start[确定接单者，开始执行]
+    Lock -->|抢单| Start
 ```
 
 ## 治理 SPI 与业务模块
@@ -157,13 +160,14 @@ sequenceDiagram
     participant A as 账号
     participant C as 私聊
     Note over T,G: 送审事务
-    T->>T: 保存为待审任务
+    T->>T: 保存待审任务和约定版本
     T->>G: ContentReviewRequested<br/>同步建单
-    G->>G: 写入工单与送审快照
-    Note over T,G: 待审状态与工单一同提交或回滚
+    G->>G: 写入工单、约定版本与送审快照
+    T->>P: 首次提交或驳回后重提时冻结
+    Note over T,P: 待审状态、工单与冻结一同提交或回滚
     Note over T,P: 审批事务
-    G->>T: 经审核接口拒绝发布
-    T->>P: 退回原托管单的冻结资金
+    G->>T: 锁任务再锁工单，复核版本与期限后驳回
+    T->>P: 退回当前托管单的冻结资金
     Note over T,P: 工单结论、任务状态与退款一起提交
     G--)N: NotificationRequested<br/>提交后异步处理
     N->>N: 独立事务写通知<br/>入库后经 SSE 推送
