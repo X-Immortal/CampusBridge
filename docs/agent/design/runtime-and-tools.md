@@ -1,6 +1,6 @@
 # Agent 运行时、认证衔接与业务工具详细设计
 
-**版本：** 1.5 · **更新日期：** 2026-12-16
+**版本：** 1.6 · **更新日期：** 2026-12-16
 
 **用途：** 依据 [2.0 总体架构设计](../architecture.md) 与 [1.0 OpenAPI 契约](../../openapi.yaml)，定义 Python Agent Service（`agent-service/`）的代码组织、已验证依赖基线、1.0 原生客户端刷新认证精确契约、OpenAPI Python Client 生成与规范化规则、首阶段精选业务工具目录、Skills 渐进式披露机制以及 LangChain v1.5+ 运行时装配与上下文策略。
 
@@ -149,7 +149,7 @@ agent-service/
 | | `sync_task_draft` | 低风险写 | `GET /task-drafts/{id}` + `POST /task-drafts` / `PUT /task-drafts/{id}` | 入参 `draft_id?` + 部分或全部草稿字段；经 `DraftSyncService` 核对远端 `updatedAt` 合并后实时同步 1.0 草稿箱并更新 `active_draft`（未实名时仅返实名提示与本地预览） |
 | | `delete_task_draft` | 高影响写 | `DELETE /task-drafts/{draftId}` | 入参 `draft_id`；删除前请求审批确认 |
 | | `publish_task` | 高影响写 | `POST /task-drafts/{draftId}/publish`（优先）或 `POST /tasks` | 入参 `draft_id?` + 完整 `CreateTaskRequest` 字段；前置校验实名、必填项与 `ONLINE` 余额；审批卡片展示锁定参数与冻结提示，明确反馈 `OPEN` / `PENDING_REVIEW` / `REJECT` |
-| | `edit_task` | 高影响写 | `PUT /tasks/{taskId}` | 提交 `task_id`、`terms_version` 与完整约定。限招募中无有效申请时编辑或驳回后重提。锁定报酬类型和金额，提示重新送审或重新冻结的条件 |
+| | `edit_task` | 高影响写 | `PUT /tasks/{taskId}` | 提交 `task_id`、`terms_version` 与完整约定。限招募未到期且无有效申请时编辑。锁定报酬类型和金额，提示可能重新送审 |
 | | `cancel_task` | 高影响写 | `POST /tasks/{taskId}/cancel` | 仅撤回待审或取消招募。提示退款及申请处理结果，撤回后预填新任务，取消招募时按 `prefill_new_draft` 决定是否预填 |
 | **招募与选人** | `accept_task_directly` | 高影响写 | `POST /tasks/{taskId}/accept` | 入参 `task_id`、`terms_version`。确认时展示交付约定、期限和报酬，接单即锁定核心约定 |
 | | `submit_task_application` | 高影响写 | `POST /tasks/{taskId}/applications` | 入参 `task_id`、`terms_version`、`message`（1～300 字）。仅限申请挑人模式 |
@@ -173,7 +173,7 @@ agent-service/
 
 | Skill 名称 | 摘要职责（`description`） | `references/` 核心参考内容 |
 | --- | --- | --- |
-| `task-publishing` | 澄清需求、同步草稿箱、发布与调整任务 | 草稿与正式提交约束、品类默认值、三档内容检查、报酬锁定、编辑与重提、取消重发 |
+| `task-publishing` | 澄清需求、同步草稿箱、发布与调整任务 | 草稿与正式提交约束、品类默认值、三档内容检查、报酬锁定、招募期编辑、驳回或取消后复制重发 |
 | `task-discovery-and-matching` | 筛选任务、撰写申请、比较候选人与选人 | 大厅可见性、实名与合作评价、两种接单方式、约定版本校验 |
 | `fulfillment-and-dispute` | 跟踪任务、交付与验收、延期与解除、争议举证与互评 | 任务状态、自动处理时点、凭证版本与退回限制、双方解除、五类裁决的结果与互评资格 |
 | `community-and-campus-guide` | 协助检索校园社区帖子与置顶/楼中楼回复、撰写带话题标签的求助帖、引导校园实名认证与每日签到 | 社区 0～5 话题标签与两级楼中楼/置顶规则、实名认证门槛与首次 `+100` 积分、隐私红线（禁止泄露联系方式与邮箱） |

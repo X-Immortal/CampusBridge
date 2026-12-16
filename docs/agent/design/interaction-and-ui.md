@@ -1,6 +1,6 @@
 # 交互协议、生成式 UI、审批防重与部署详细设计
 
-**版本：** 1.3 · **更新日期：** 2026-12-16
+**版本：** 1.4 · **更新日期：** 2026-12-16
 
 **用途：** 依据 [2.0 需求规格](../srs.md) 与 [2.0 总体架构](../architecture.md)，冻结 Agent Service（`agent-service/`）对外 REST/AG-UI 1.0 线协议、统一响应与错误信封、确定性草稿直调通道、与 HarmonyOS AGenUI 对齐的 **A2UI v0.9** 载荷结构与组件目录、基于 `HumanInTheLoopMiddleware` 的审批锁定与防重机制、首阶段对话内混合主动规则，以及部署编排、Langfuse 观测与分级验证方案。
 
@@ -236,4 +236,4 @@ flowchart TB
 | --- | --- | --- |
 | **静态检查与单元测试** | `Ruff` + `pytest tests/unit/` | JWT 本地验签与过期拒绝、OpenAPI 客户端规范化与错误转译、工具输出裁剪、草稿 `updatedAt` 冲突合并、A2UI v0.9 白名单校验、审批参数锁定与旧 `stateVersion` 拒绝 |
 | **真实双库集成测试** | `pytest tests/integration/`（真实 PostgreSQL+pgvector 与 `core-service` 测试实例） | Checkpointer 中断挂起与刷新令牌后 `RunAgentInput.resume` 恢复、`AsyncPostgresStore` 跨用户隔离与 `pgvector` 精确近邻检索、`PUT /threads/{id}/draft` 与对话双路径实时同步 `task_drafts`、`core-service` `/auth/token/*` 轮换与重放撤销、`agent_write_executions` 并发防重 |
-| **核心业务行为评测** | `pytest tests/evals/`（配合 Langfuse 评测记录） | 口语澄清→表单/对话双向修改草稿→审批发布、未实名拦截引导、招募编辑与驳回重提、撤回预填重发、历史过时余额不替代实时查询、候选人对比选人、旧约定与旧凭证冲突、延期与协商解除、提示注入防越权与隐私不泄露 |
+| **核心业务行为评测** | `pytest tests/evals/`（配合 Langfuse 评测记录） | 口语澄清→表单/对话双向修改草稿→审批发布、未实名拦截引导、招募期编辑、驳回或撤回后预填重发、历史过时余额不替代实时查询、候选人对比选人、旧约定与旧凭证冲突、延期与协商解除、提示注入防越权与隐私不泄露 |
