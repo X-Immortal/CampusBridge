@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.13 · **更新日期：** 2026-12-16
+**版本：** 1.14 · **更新日期：** 2026-12-17
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
@@ -83,7 +83,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ### 从发布到验收
 
-`GET /tasks/{taskId}` 返回任务约定、状态、约定版本 `termsVersion`、本人关系、有效期限与已确定的自动处理时间。按权限提供 `routeHint`、历次凭证 `submissions`、解除记录 `negotiations`、任务历史 `history`、争议摘要和报酬结果。`GET /task-applications/mine` 返回本人申请与可见任务摘要，发布者可用 `GET /tasks/{taskId}/applications` 查看候选人。候选列表和 `candidateCount` 仅统计招募期内已实名且未被封禁的待选申请人。封禁期间申请仍为 `PENDING`，解禁后若仍符合条件，原申请重新计入。私密材料和附件按请求时的权限读取。
+`GET /tasks/{taskId}` 返回任务约定、状态、约定版本 `termsVersion`、本人关系、有效期限与已确定的自动处理时间。按权限提供 `routeHint`、历次凭证 `submissions`、解除记录 `negotiations`、任务历史 `history`、争议摘要和报酬结果。`GET /task-applications/mine` 返回本人申请与可见任务摘要，发布者可用 `GET /tasks/{taskId}/applications` 查看候选人。候选列表和 `candidateCount` 仅统计招募期内已实名且未被封禁的待选申请人。申请人被封禁时申请保留 `PENDING`，解禁后若仍符合条件，原申请重新计入。任务详情中的用户摘要与候选人摘要提供实名标记、对应角色的完成次数、好评率和评价数。私密材料和附件按请求时的权限读取。
 
 | 操作 | 请求与结果 |
 | --- | --- |
@@ -111,7 +111,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 `POST /tasks/{taskId}/reviews` 提交 `rating` 和评语 `comment`，1～2 星必填原因。仅已完成任务的双方各可提交一次，服务端确定被评价人。`GET /tasks/{taskId}/reviews` 查询双方评价。公开摘要按角色返回完成次数、评价数和好评率（4～5 星占比，取值 0～1），平均星级按全部收到的评价计算。`requesterReviewCount` 和 `providerReviewCount` 分别为两种身份收到的评价数，作为好评率的样本数。
 
-公开主页 `GET /users/{id}/profile` 与合作统计 `GET /users/{id}/review-summary` 中的 `requesterBreachCount`、`providerBreachCount` 分别表示用户作为发布者、接单者时经平台终局裁决认定的累计违约次数。两项均为非负整数，无记录返回 0。即使没有评价或裁决结果为退款，也按[违约统计规则](srs.md#7-合作评价与信誉)计数。公开响应不附违约任务、争议编号或裁决明细。
+公开主页 `GET /users/{id}/profile` 与合作统计 `GET /users/{id}/review-summary` 中的 `requesterBreachCount`、`providerBreachCount` 分别表示用户作为发布者、接单者时经平台终局裁决认定的累计违约次数。两项均为非负整数，无记录返回 0。即使没有评价或裁决结果为退款，也按[违约统计规则](srs.md#7-合作评价与信誉)计数。这两个字段仅用于个人主页展示，公开响应不附违约任务、争议编号或裁决明细。
 
 ## 社区、审核与举报
 
