@@ -78,6 +78,8 @@ CI 仅由 `main` 的 push 触发，按改动运行对应检查。所有相关检
   6. 清空本应用独立 Redis（`redis-cli FLUSHDB`）；
   7. 重启 `core-service`，更新 Nginx 并完成最终 HTTPS 健康检查。
 
+任务与履约合并版本采用新的 Flyway 基线。已有演示库首次切换时，先确认目标库和重建范围，安排一次 `reset_demo_db=true` 的手动部署。日常发布只执行增量迁移，无法将旧迁移历史切换到新基线。完成重建后恢复日常发布。
+
 从旧版非 Flyway 数据库首次切换时，配齐下方 GitHub Secrets 后在 `main` 分支执行一次 `reset_demo_db=true` 的手动部署即可完成切换与演示数据对齐。
 
 ### GitHub Secrets 清单
