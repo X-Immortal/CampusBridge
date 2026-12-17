@@ -4,6 +4,7 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.file.entity.StoredFile;
 import com.campusbridge.file.service.FileService;
+import com.campusbridge.payment.service.EscrowService;
 import com.campusbridge.task.dto.view.CompletionSubmissionView;
 import com.campusbridge.task.entity.CompletionProof;
 import com.campusbridge.task.entity.Task;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TaskReadServiceImplTest {
+    @Mock private EscrowService escrow;
     @Mock private TaskMapper tasks;
     @Mock private TaskDisputeMapper disputes;
     @Mock private CompletionProofMapper proofs;
@@ -44,7 +46,7 @@ class TaskReadServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new TaskReadServiceImpl(tasks, disputes, proofs, proofFiles,
+        service = new TaskReadServiceImpl(tasks, escrow, disputes, proofs, proofFiles,
                 histories, negotiations, files, new ApiPaths(" /custom/api/ "));
     }
 

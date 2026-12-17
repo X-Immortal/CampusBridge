@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.campusbridge.payment.enums.EscrowStatus;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
@@ -21,7 +22,7 @@ public class PaymentOrder {
     private long payerId;
     private Long payeeId;
     private int amount;
-    private State status;
+    private EscrowStatus status;
     private Channel channel;
     private LocalDateTime settledAt;
     private LocalDateTime refundedAt;
@@ -31,6 +32,5 @@ public class PaymentOrder {
     private LocalDateTime updatedAt;
 
     public enum BizType { TASK_ESCROW }
-    public enum State { FROZEN, SETTLED, REFUNDED }
     public enum Channel { POINT }
 }

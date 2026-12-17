@@ -6,6 +6,7 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.payment.channel.PaymentChannel;
 import com.campusbridge.payment.entity.PaymentOrder;
+import com.campusbridge.payment.enums.EscrowStatus;
 import com.campusbridge.payment.mapper.PaymentOrderMapper;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,12 @@ public class EscrowServiceImpl implements EscrowService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public EscrowStatus status(long taskId) {
+        return mapper.escrowStatus(taskId);
+    }
+
+    @Override
     public void freeze(long taskId, long payerId, int amountYuan) {
         if (amountYuan <= 0) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "托管金额须为正整数元");
@@ -40,7 +47,7 @@ public class EscrowServiceImpl implements EscrowService {
         initial.setPayerId(payerId);
         initial.setAmount(amountYuan);
         initial.setChannel(PaymentOrder.Channel.POINT);
-        initial.setStatus(PaymentOrder.State.FROZEN);
+        initial.setStatus(EscrowStatus.FROZEN);
         try {
             if (mapper.insert(initial) != 1) {
                 throw new IllegalStateException("创建托管支付单失败");
@@ -80,7 +87,7 @@ public class EscrowServiceImpl implements EscrowService {
 
     private PaymentOrder frozen(long taskId) {
         PaymentOrder order = mapper.lockTaskOrder(taskId);
-        if (order == null || order.getStatus() != PaymentOrder.State.FROZEN) {
+        if (order == null || order.getStatus() != EscrowStatus.FROZEN) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "任务没有处于冻结状态的托管支付单");
         }
         return order;

@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.campusbridge.payment.entity.PaymentOrder;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.view.BreachCounts;
@@ -21,7 +20,6 @@ import java.util.Set;
 import org.apache.ibatis.annotations.MapKey;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface TaskMapper extends BaseMapper<Task> {
@@ -30,9 +28,6 @@ public interface TaskMapper extends BaseMapper<Task> {
     Map<Long, CompletionCounts> completions(Set<Long> userIds);
 
     BreachCounts breaches(long userId);
-
-    @Select("SELECT status FROM payment_orders WHERE biz_type='TASK_ESCROW' AND biz_id=#{taskId}")
-    PaymentOrder.State escrowStatus(long taskId);
 
     TaskView selectVisibleDetail(@Param("id") Long id, @Param("viewer") Long viewer, @Param("admin") boolean admin);
 

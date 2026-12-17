@@ -6,7 +6,7 @@ import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.discovery.service.TaskDiscoveryService;
 import com.campusbridge.governance.service.ReviewTicketService;
-import com.campusbridge.payment.entity.PaymentOrder;
+import com.campusbridge.payment.enums.EscrowStatus;
 import com.campusbridge.review.dto.request.CreateReviewRequest;
 import com.campusbridge.review.service.ReviewService;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
@@ -336,7 +336,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
 
         var detail = discovery.getTaskDetail(id, provider);
         assertThat(detail.item().task().status()).isEqualTo(TaskStatus.IN_PROGRESS);
-        assertThat(detail.record().escrowStatus()).isEqualTo(PaymentOrder.State.FROZEN);
+        assertThat(detail.record().escrowStatus()).isEqualTo(EscrowStatus.FROZEN);
         assertThat(detail.record().negotiations().get(0).status()).isEqualTo(NegotiationStatus.PENDING);
         assertThat(state(id)).isEqualTo("CANCELLED");
         assertThat(order(id)).isEqualTo("REFUNDED");

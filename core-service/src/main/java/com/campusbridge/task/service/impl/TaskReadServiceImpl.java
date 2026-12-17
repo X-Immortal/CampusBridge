@@ -6,6 +6,7 @@ import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.file.dto.view.FileView;
 import com.campusbridge.file.service.FileService;
+import com.campusbridge.payment.service.EscrowService;
 import com.campusbridge.task.dto.view.BreachCounts;
 import com.campusbridge.task.dto.view.CompletionCounts;
 import com.campusbridge.task.dto.view.CompletionProofView;
@@ -33,6 +34,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -40,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TaskReadServiceImpl implements TaskReadService {
     private final TaskMapper tasks;
+    private final EscrowService escrow;
     private final TaskDisputeMapper disputes;
     private final CompletionProofMapper proofs;
     private final CompletionProofFileMapper proofFiles;
@@ -79,6 +82,7 @@ public class TaskReadServiceImpl implements TaskReadService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public TaskRecordView readRecord(long taskId, long viewer) {
         var record = visibleRecord(taskId, viewer);
         if (record == null) {
@@ -88,6 +92,7 @@ public class TaskReadServiceImpl implements TaskReadService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public TaskRecordView visibleRecord(long taskId, Long viewer) {
         if (viewer == null) {
             return null;
@@ -106,7 +111,7 @@ public class TaskReadServiceImpl implements TaskReadService {
                 ? submissions.get(0).confirmationAt() : null;
         return new TaskRecordView(history, attachments(taskId, submissions), releases,
                 TaskDisputeView.from(disputes.selectForTask(taskId)), cancellation, confirm,
-                task.getRewardType() == RewardType.ONLINE ? tasks.escrowStatus(taskId) : null);
+                task.getRewardType() == RewardType.ONLINE ? escrow.status(taskId) : null);
     }
 
     private List<CompletionSubmissionView> attachments(long taskId, List<CompletionProof> submissions) {
