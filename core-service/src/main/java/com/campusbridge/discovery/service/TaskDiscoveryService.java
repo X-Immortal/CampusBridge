@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -38,6 +39,7 @@ public class TaskDiscoveryService {
         return attach(tasks.listMyTasks(userId, query));
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public TaskDetailView getTaskDetail(long taskId, Long viewer) {
         var task = tasks.getTaskDetail(taskId, viewer);
         var role = task.requesterId().equals(viewer) ? TaskRole.REQUESTER

@@ -4,7 +4,9 @@ import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.discovery.service.TaskDiscoveryService;
 import com.campusbridge.governance.service.ReviewTicketService;
+import com.campusbridge.payment.entity.PaymentOrder;
 import com.campusbridge.review.dto.request.CreateReviewRequest;
 import com.campusbridge.review.service.ReviewService;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
@@ -24,6 +26,7 @@ import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.enums.TaskNextAction;
 import com.campusbridge.task.enums.TaskStatus;
+import com.campusbridge.task.mapper.TaskMapper;
 import com.campusbridge.task.service.CompletionService;
 import com.campusbridge.task.service.DisputeService;
 import com.campusbridge.task.service.NegotiationService;
@@ -37,6 +40,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -45,16 +49,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -62,6 +71,9 @@ import static org.awaitility.Awaitility.await;
 class TaskConsistencyMySqlTest implements TestCaller {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TaskService tasks;
+    @Autowired private TaskDiscoveryService discovery;
+    @Autowired private SqlSessionTemplate sql;
+    @MockitoSpyBean private TaskMapper mapper;
     @Autowired private NegotiationService negotiations;
     @Autowired private TaskReadService records;
     @Autowired private ReviewService reviews;
@@ -299,6 +311,47 @@ class TaskConsistencyMySqlTest implements TestCaller {
             jdbc.update("UPDATE users SET enabled=1 WHERE id=?", banned);
         }
         matching.acceptApplication(owner, id, application, 1);
+    }
+
+    @Test
+    void taskDetailKeepsTheSnapshotFromBeforeConcurrentRelease() {
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        matching.acceptDirect(asVerified(provider), id, 1);
+        var release = negotiations.propose(provider, id, new ProposeNegotiationRequest("无法继续"));
+        var agree = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
+        doAnswer(call -> {
+            var task = sql.getMapper(TaskMapper.class).selectVisibleDetail(id, provider, false);
+            CompletableFuture.runAsync(() -> negotiations.handle(owner, id, release.id(), agree))
+                    .get(10, TimeUnit.SECONDS);
+            return task;
+        }).when(mapper).selectVisibleDetail(id, provider, false);
+
+        var detail = discovery.getTaskDetail(id, provider);
+        assertThat(detail.item().task().status()).isEqualTo(TaskStatus.IN_PROGRESS);
+        assertThat(detail.record().escrowStatus()).isEqualTo(PaymentOrder.State.FROZEN);
+        assertThat(detail.record().negotiations().get(0).status()).isEqualTo(NegotiationStatus.PENDING);
+        assertThat(state(id)).isEqualTo("CANCELLED");
+        assertThat(order(id)).isEqualTo("REFUNDED");
+    }
+
+    @Test
+    void pendingPageKeepsTheCountSnapshotWhenLastApplicantWithdraws() {
+        long id = recruiting();
+        long application = apply(id, provider);
+        doAnswer(call -> {
+            long total = sql.getMapper(TaskMapper.class).countPending(owner, call.getArgument(1));
+            CompletableFuture.runAsync(() -> matching.withdrawApplication(provider, application))
+                    .get(10, TimeUnit.SECONDS);
+            return total;
+        }).when(mapper).countPending(eq(owner), any());
+
+        var page = tasks.pending(owner, new PageQuery());
+        assertThat(page.total()).isOne();
+        assertThat(page.items()).singleElement().satisfies(item -> {
+            assertThat(item.taskId()).isEqualTo(id);
+            assertThat(item.candidateCount()).isOne();
+        });
+        assertThat(matching.listApplications(owner, id)).isEmpty();
     }
 
     @Test

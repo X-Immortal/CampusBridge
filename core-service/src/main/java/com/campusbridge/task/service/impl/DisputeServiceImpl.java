@@ -99,6 +99,7 @@ public class DisputeServiceImpl implements DisputeService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DisputeView read(long user, long id) {
         var row = find(id);
         var detail = details.readRecord(row.getTaskId(), user);

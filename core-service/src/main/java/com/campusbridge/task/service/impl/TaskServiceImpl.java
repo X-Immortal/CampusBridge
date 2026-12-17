@@ -95,7 +95,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<TaskOverviewItem> pending(long userId, PageQuery query) {
         LocalDateTime now = LocalDateTime.now();
         long total = tasks.countPending(userId, now);
