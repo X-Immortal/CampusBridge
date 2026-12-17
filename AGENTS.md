@@ -31,6 +31,12 @@
 
 从仓库根目录运行 `bash core-service/test-mysql.sh` 验证后端。启动、配置和其他验证命令见 `docs/core/development.md`。报告实际修改、验证结果与未解决问题，不把历史测试结果当作当前结果。
 
+## 后端工程规范
+
+- Controller 和跨模块调用方依赖 Service 接口，实现类放在 `service.impl`。表的读写由所属模块负责，跨模块聚合查询按架构约定处理。
+- 单字段、静态可确定的约束在请求 DTO 或 Controller 参数上声明，并验证 OpenAPI 导出的限制。跨字段、资源归属、持久化数据和业务状态校验由 Service 负责。
+- 普通独立查询和单条 SQL 聚合使用默认 `READ_COMMITTED`。多次查询共同表达同一业务状态，或分页总数与列表必须严格一致时，在最外层 Service 方法开启 `REPEATABLE_READ` 只读事务。写操作与实时资格校验沿用既有隔离级别和显式锁顺序。详见[事务边界](docs/core/architecture.md#6-事务边界锁顺序与并发控制)。
+
 ## Git 提交约定
 
 - 新提交使用统一格式：类型(范围): 中文说明。例如：refactor(core-service): 拆分实体与 DTO。

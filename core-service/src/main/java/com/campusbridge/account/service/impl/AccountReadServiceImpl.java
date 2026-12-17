@@ -11,6 +11,7 @@ import com.campusbridge.common.web.ApiPaths;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,6 +53,7 @@ public class AccountReadServiceImpl implements AccountReadService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<UserSearchView> search(String keyword, int page, int size) {
         String filter = keyword == null || keyword.isBlank() ? null : keyword.strip();
         var result = users.search(Page.of(page, size), filter);

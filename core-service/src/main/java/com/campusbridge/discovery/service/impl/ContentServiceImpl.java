@@ -14,12 +14,15 @@ import com.campusbridge.discovery.enums.ContentSort;
 import com.campusbridge.discovery.mapper.ContentMapper;
 import com.campusbridge.discovery.mapper.ContentMapper.Filters;
 import com.campusbridge.discovery.service.ContentService;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +39,7 @@ public class ContentServiceImpl implements ContentService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<ContentItemView> listContent(ContentQuery query, Long viewerId) {
         Set<ContentItemType> types = query.getItemTypes();
         boolean allTypes = types == null || types.isEmpty();
@@ -57,7 +61,7 @@ public class ContentServiceImpl implements ContentService {
                 normalized(query.getKeyword()), tag,
                 followingOnly, viewerId, query.getSortBy() == ContentSort.DEADLINE,
                 query.getCategory(), campus, query.getRewardType(),
-                ((long) page - 1) * size, size);
+                LocalDateTime.now(), ((long) page - 1) * size, size);
         long total = contentMapper.count(filters);
         var rows = contentMapper.selectPage(filters);
         return new PagedResult<>(toViews(rows), page, size, total);

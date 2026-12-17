@@ -151,6 +151,7 @@ public class DisputeServiceImpl implements DisputeService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<TaskDispute> list(DisputeStatus status, int page, int size) {
         var result = disputes.listByStatus(new Page<>(page, size), status);
         return new PagedResult<>(result.getRecords(), page, size, result.getTotal());

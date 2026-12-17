@@ -32,6 +32,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -178,11 +179,13 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<MyReport> mine(long userId, ReportState status, int page, int size) {
         return list(userId, status, null, null, page, size).map(MyReport::from);
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<ContentReport> list(Long reporter, ReportState status, ReportTarget type, Long targetId,
                                           int page, int size) {
         var rows = reports.pageReports(new Page<>(page, size), reporter, status, type, targetId);
@@ -190,6 +193,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<ReportGroup> groups(ReportState status, ReportTarget type, int page, int size) {
         var rows = reports.groups(new Page<>(page, size), status, type);
         var latestIds = rows.getRecords().stream().map(ReportGroup.Row::latestReportId).toList();
@@ -203,6 +207,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ModerationDecision visibleDecision(long reportId, long viewer) {
         var report = get(reportId);
         boolean responsible = report.getStatus() == ReportState.PUNISHED && report.getTargetOwnerId() == viewer;

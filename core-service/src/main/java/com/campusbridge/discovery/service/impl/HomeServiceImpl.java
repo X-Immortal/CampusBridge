@@ -14,6 +14,8 @@ import com.campusbridge.discovery.service.TaskReputations;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -26,6 +28,7 @@ public class HomeServiceImpl implements HomeService {
     private final TaskReputations reputations;
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HomeRecommendationsView getRecommendations(Long userId) {
         List<PostView> posts;
         List<TaskView> tasks;

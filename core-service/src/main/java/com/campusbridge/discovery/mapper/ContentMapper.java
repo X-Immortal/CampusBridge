@@ -8,6 +8,7 @@ import com.campusbridge.task.enums.TaskCategory;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -16,7 +17,7 @@ public interface ContentMapper {
     record Filters(boolean includePosts, boolean includeTasks, String keyword, String tag,
                    boolean followingOnly, Long viewerId, boolean orderByDeadline,
                    TaskCategory category, String campus, RewardType rewardType,
-                   long offset, int limit) {
+                   LocalDateTime now, long offset, int limit) {
     }
 
     record PostImage(Long postId, Long fileId) {

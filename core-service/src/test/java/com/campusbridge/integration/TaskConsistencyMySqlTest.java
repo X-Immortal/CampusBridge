@@ -6,8 +6,11 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.discovery.service.TaskDiscoveryService;
+import com.campusbridge.discovery.service.UserDiscoveryService;
 import com.campusbridge.governance.service.ReviewTicketService;
 import com.campusbridge.payment.enums.EscrowStatus;
+import com.campusbridge.payment.mapper.PointAccountMapper;
+import com.campusbridge.payment.service.PointService;
 import com.campusbridge.review.dto.request.CreateReviewRequest;
 import com.campusbridge.review.service.ReviewService;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
@@ -74,6 +77,9 @@ import static org.mockito.Mockito.doAnswer;
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class TaskConsistencyMySqlTest implements TestCaller {
     @Autowired private AccountAdminService accountAdmin;
+    @Autowired private PointService points;
+    @Autowired private UserDiscoveryService people;
+    @MockitoSpyBean private PointAccountMapper pointAccounts;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TaskService tasks;
     @Autowired private TaskDiscoveryService discovery;
@@ -102,6 +108,41 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
         owner = user(true, false);
         provider = user(true, false);
+    }
+
+    @Test
+    void balanceAndCalendarUseOneSnapshotWhenCheckInCommitsBetweenReads() {
+        int balance = points.account(owner).balance();
+        doAnswer(call -> {
+            var row = sql.getMapper(PointAccountMapper.class).find(owner);
+            CompletableFuture.runAsync(() -> points.checkIn(owner)).get(10, TimeUnit.SECONDS);
+            return row;
+        }).when(pointAccounts).find(owner);
+        var result = points.account(owner);
+        assertThat(result.balance()).isEqualTo(balance);
+        assertThat(result.checkedInToday()).isFalse();
+        assertThat(result.recentCheckInDates()).isEmpty();
+        assertThat(count("SELECT balance FROM point_accounts WHERE user_id=?", owner)).isEqualTo(balance + 5);
+    }
+
+    @Test
+    void homepageUsesOneSnapshotWhenCompletionAndReviewCommitBetweenReads() {
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        matching.acceptDirect(asVerified(provider), id, 1);
+        long proof = completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已完成")).getId();
+        var ids = java.util.Set.of(provider);
+        doAnswer(call -> {
+            var completed = sql.getMapper(TaskMapper.class).completions(ids);
+            CompletableFuture.runAsync(() -> {
+                completion.confirmCompletion(owner, id, proof);
+                reviews.createReview(owner, id, new CreateReviewRequest(5, "不错"));
+            }).get(10, TimeUnit.SECONDS);
+            return completed;
+        }).when(mapper).completions(ids);
+        var summary = people.getUserHomepage(provider, null).reviewSummary();
+        assertThat(summary.providerCompletedCount()).isZero();
+        assertThat(summary.providerReviewCount()).isZero();
+        assertThat(reviews.publicReviews(provider, 1, 10).total()).isOne();
     }
 
     @Test

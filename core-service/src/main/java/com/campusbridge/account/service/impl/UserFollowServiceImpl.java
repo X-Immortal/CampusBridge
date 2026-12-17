@@ -64,13 +64,13 @@ public class UserFollowServiceImpl implements UserFollowService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<UserFollowView> following(long userId, int page, int size) {
         return connections(userId, page, size, true);
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<UserFollowView> followers(long userId, int page, int size) {
         return connections(userId, page, size, false);
     }

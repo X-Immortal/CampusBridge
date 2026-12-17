@@ -111,14 +111,14 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<TaskApplicationWithTask> applicationPage(long applicantId, MyApplicationQuery query) {
         var page = applications.selectApplicationPage(new Page<>(query.getPage(), query.getSize()), applicantId, query);
         return new PagedResult<>(page.getRecords(), query.getPage(), query.getSize(), page.getTotal());
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<TaskApplicationCandidateView> listApplications(Long owner, Long taskId) {
         var task = tasks.selectById(taskId);
         if (task == null) {

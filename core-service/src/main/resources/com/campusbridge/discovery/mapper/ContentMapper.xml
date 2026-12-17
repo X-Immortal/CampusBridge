@@ -68,7 +68,7 @@
   </sql>
 
   <sql id="taskFilters">
-    t.status = 'OPEN' AND t.deadline &gt; CURRENT_TIMESTAMP
+    t.status = 'OPEN' AND t.deadline &gt; #{now}
     <if test="keyword != null">
       AND (t.title LIKE CONCAT('%', #{keyword}, '%') OR t.description LIKE CONCAT('%', #{keyword}, '%')
           OR t.location LIKE CONCAT('%', #{keyword}, '%') OR t.delivery_location LIKE CONCAT('%', #{keyword}, '%'))

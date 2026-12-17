@@ -1,6 +1,5 @@
 package com.campusbridge.account.service.impl;
 
-
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.enums.NotificationType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -34,6 +33,7 @@ import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -117,6 +117,7 @@ public class VerificationServiceImpl implements VerificationService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<VerificationDetail> listPending(int page, int size) {
         var result = campusVerificationMapper.selectPending(new Page<>(page, size));
         return new PagedResult<>(result.getRecords().stream().map(this::detail).toList(),
@@ -124,7 +125,7 @@ public class VerificationServiceImpl implements VerificationService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<VerificationDetail> list(VerificationStatus status, String keyword, int page, int size) {
         String filter = keyword == null || keyword.isBlank() ? null : keyword.strip();
         var result = campusVerificationMapper.selectHistory(Page.of(page, size), status, filter);

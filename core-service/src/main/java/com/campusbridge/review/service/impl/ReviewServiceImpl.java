@@ -31,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
@@ -85,7 +86,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<ReviewView> listReviews(long taskId, long viewer) {
         tasks.participants(taskId, viewer);
         return reviews.selectByTask(taskId).stream()
@@ -93,7 +94,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<PublicReviewView> publicReviews(long userId, int page, int size) {
         requireUser(userId);
         var result = reviews.publicReviews(new Page<>(page, size), userId);
@@ -102,7 +103,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReviewSummary publicSummary(long userId) {
         requireUser(userId);
         PublicReputation reputation = publicReputations(Set.of(userId)).get(userId);
@@ -116,7 +117,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Map<Long, PublicReputation> publicReputations(Set<Long> userIds) {
         if (userIds.isEmpty()) {
             return Map.of();

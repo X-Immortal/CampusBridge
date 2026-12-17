@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -125,6 +126,7 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<ReviewTicket> list(TicketStatus status, ContentTarget type, int page, int size) {
         var rows = tickets.pageTickets(new Page<>(page, size), status, type);
         return new PagedResult<>(rows.getRecords(), page, size, rows.getTotal());

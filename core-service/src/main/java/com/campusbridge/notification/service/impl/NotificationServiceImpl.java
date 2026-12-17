@@ -20,6 +20,7 @@ import java.util.EnumMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -31,7 +32,7 @@ public class NotificationServiceImpl implements NotificationService {
     private final ApplicationEventPublisher events;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<NotificationView> list(Long userId, NotificationQuery query) {
         var result = notificationMapper.listForReceiver(Page.of(query.getPage(), query.getSize()), userId, query);
         return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(paths)).toList(),

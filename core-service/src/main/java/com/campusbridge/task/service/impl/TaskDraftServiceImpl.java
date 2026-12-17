@@ -17,6 +17,7 @@ import com.campusbridge.task.service.TaskWorkflow;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -35,7 +36,7 @@ public class TaskDraftServiceImpl implements TaskDraftService {
 
     @Override
     @VerifiedAccount
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<TaskDraftView> page(long requesterId, TaskRecordQuery query) {
         var page = drafts.selectOwnedPage(requesterId, query);
         var items = page.getRecords().stream().map(TaskDraftView::from).toList();

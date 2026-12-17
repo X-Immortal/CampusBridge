@@ -35,7 +35,8 @@ public interface TaskMapper extends BaseMapper<Task> {
         return selectOne(Wrappers.<Task>lambdaQuery().eq(Task::getId, id).last("FOR UPDATE"));
     }
 
-    Page<TaskView> selectRecruiting(Page<TaskView> page, @Param("query") TaskQuery query);
+    Page<TaskView> selectRecruiting(Page<TaskView> page, @Param("query") TaskQuery query,
+                                    @Param("now") LocalDateTime now);
 
     Page<TaskView> selectWorkspace(Page<TaskView> page, @Param("viewer") long viewer,
                                    @Param("query") MyTaskQuery query);
@@ -45,7 +46,7 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<TaskOverviewItem> selectPending(long viewer, LocalDateTime now,
                                           long offset, int limit);
 
-    List<TaskView> selectRecommendedTasks(@Param("size") int size);
+    List<TaskView> selectRecommendedTasks(@Param("size") int size, @Param("now") LocalDateTime now);
 
     default int updateFromStatus(Task task, TaskStatus expected) {
         return update(task, Wrappers.<Task>lambdaUpdate().eq(Task::getId, task.getId()).eq(Task::getStatus, expected));

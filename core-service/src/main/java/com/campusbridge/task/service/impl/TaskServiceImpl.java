@@ -53,13 +53,13 @@ public class TaskServiceImpl implements TaskService {
     private final ApplicationEventPublisher events;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<TaskView> listTasks(TaskQuery query, Long viewer) {
-        return page(tasks.selectRecruiting(new Page<>(query.getPage(), query.getSize()), query));
+        return page(tasks.selectRecruiting(new Page<>(query.getPage(), query.getSize()), query, LocalDateTime.now()));
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<TaskView> listMyTasks(long userId, MyTaskQuery query) {
         return page(tasks.selectWorkspace(new Page<>(query.getPage(), query.getSize()), userId, query));
     }
@@ -67,7 +67,7 @@ public class TaskServiceImpl implements TaskService {
     @Override
     @Transactional(readOnly = true)
     public List<TaskView> recruitingCandidates(int limit) {
-        return tasks.selectRecommendedTasks(limit);
+        return tasks.selectRecommendedTasks(limit, LocalDateTime.now());
     }
 
     @Override

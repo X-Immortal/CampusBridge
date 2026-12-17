@@ -47,6 +47,7 @@ public class ConversationServiceImpl implements ConversationService {
     private final ApiPaths apiPaths;
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<ConversationView> listConversations(Long userId, int page, int size) {
         var result = conversations.list(new Page<>(page, size), userId);
         return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
@@ -54,7 +55,6 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public ConversationView getConversation(long userId, long id) {
         var row = conversations.view(id, userId);
         if (row == null) {

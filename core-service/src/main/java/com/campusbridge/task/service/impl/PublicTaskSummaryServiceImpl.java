@@ -7,6 +7,7 @@ import com.campusbridge.task.dto.view.PublicTaskSummary;
 import com.campusbridge.task.mapper.TaskMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -15,7 +16,7 @@ public class PublicTaskSummaryServiceImpl implements PublicTaskSummaryService {
     private final TaskMapper tasks;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<PublicTaskSummary> list(long requesterId, int page, int size) {
         var rows = tasks.selectPublicSummaries(new Page<>(page, size), requesterId);
         return new PagedResult<>(rows.getRecords(), page, size, rows.getTotal());
