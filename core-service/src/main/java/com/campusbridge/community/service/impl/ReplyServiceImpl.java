@@ -40,7 +40,7 @@ public class ReplyServiceImpl implements ReplyService {
             throw new BusinessException(ErrorCode.CONTENT_BLOCKED, check.reason());
         }
         Post post = postMapper.lock(postId);
-        if (post == null || post.getStatus() != PostStatus.PUBLISHED) {
+        if (post == null || post.getStatus() != PostStatus.PUBLISHED || post.isCommentsClosed()) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
 

@@ -167,7 +167,9 @@ class PostIntegrityTest {
 
     @Test
     void replyUsesAtomicCountAndRejectsClosedPosts() {
-        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED), post(PostStatus.CLOSED));
+        var closed = post(PostStatus.PUBLISHED);
+        closed.setCommentsClosed(true);
+        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED), closed);
         when(replies.insert(any(Reply.class))).thenAnswer(invocation -> {
             invocation.<Reply>getArgument(0).setId(20L);
             return 1;

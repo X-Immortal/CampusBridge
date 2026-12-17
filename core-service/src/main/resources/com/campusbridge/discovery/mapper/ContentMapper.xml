@@ -47,12 +47,12 @@
       SELECT 'POST' AS type, p.id, p.title FROM posts p
       WHERE p.id IN
       <foreach collection="query.postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-      AND p.status != 'DELETED' AND (p.status IN ('PUBLISHED','CLOSED') OR p.author_id = #{viewer} OR #{admin})
+      AND p.status != 'DELETED' AND (p.status = 'PUBLISHED' OR p.author_id = #{viewer} OR #{admin})
     </if>
   </select>
 
   <sql id="postFilters">
-    p.status = 'PUBLISHED'
+    p.status = 'PUBLISHED' AND NOT p.comments_closed
     <if test="tag != null">
       AND EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id = p.id AND pt.tag = #{tag})
     </if>

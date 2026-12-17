@@ -184,8 +184,8 @@ class ContentPersistenceIntegrationTest {
         db.update("UPDATE users SET created_at=? WHERE id=2", lastDay);
         db.update("UPDATE posts SET created_at=? WHERE id=10", firstDay);
         db.update("""
-                INSERT INTO posts(id,author_id,title,content,status,created_at)
-                VALUES (11,1,'Closed','Body','CLOSED',?), (12,1,'Deleted','Body','DELETED',?)
+                INSERT INTO posts(id,author_id,title,content,status,comments_closed,created_at)
+                VALUES (11,1,'Closed','Body','PUBLISHED',TRUE,?), (12,1,'Deleted','Body','DELETED',FALSE,?)
                 """, lastDay, lastDay);
         db.update("""
                 INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,deadline,
@@ -592,7 +592,7 @@ class ContentPersistenceIntegrationTest {
             assertThat(view.actor().nickname()).isEqualTo("Reader");
             assertThat(view.reply().parentContent()).isEqualTo("Original");
             assertThat(view.reply().canReply()).isTrue();
-            jdbc.update("UPDATE posts SET status='CLOSED' WHERE id=10");
+            jdbc.update("UPDATE posts SET comments_closed=TRUE WHERE id=10");
             assertThat(mapper.findForReceiver(1, view.id()).isCanReply()).isFalse();
             jdbc.update("UPDATE replies SET status='HIDDEN' WHERE id=20");
             session.clearCache();

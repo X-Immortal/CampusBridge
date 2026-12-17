@@ -32,7 +32,7 @@
            AND (prev.created_at,prev.id) &lt; (r.created_at,r.id))) AS child_offset
     FROM replies r
     JOIN replies root ON root.id=COALESCE(r.root_reply_id,r.id) AND root.post_id=r.post_id AND root.status='PUBLISHED'
-    JOIN posts p ON p.id=r.post_id AND p.status IN ('PUBLISHED','CLOSED')
+    JOIN posts p ON p.id=r.post_id AND p.status = 'PUBLISHED'
     WHERE r.id=#{replyId} AND r.post_id=#{postId} AND r.status='PUBLISHED'
   </select>
 

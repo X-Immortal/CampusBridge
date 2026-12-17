@@ -9,7 +9,7 @@
     JOIN post_tags pt ON pt.post_id = p.id
     WHERE pi.user_id = #{userId}
       AND pi.target_type = 'POST'
-      AND p.status IN ('PUBLISHED', 'CLOSED')
+      AND p.status = 'PUBLISHED'
     GROUP BY pt.tag
     ORDER BY COUNT(*) DESC, pt.tag
     LIMIT #{limit}

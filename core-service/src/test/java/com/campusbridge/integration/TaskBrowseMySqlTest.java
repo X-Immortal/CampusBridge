@@ -77,7 +77,9 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         long pending = task(owner, "pending", "PENDING_REVIEW", 5);
         jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'申请')",
                 cancelled, provider);
-        for (String state : new String[]{"CLOSED", "HIDDEN", "DELETED"}) {
+        jdbc.update("INSERT INTO posts(author_id,title,content,status,comments_closed) VALUES (?,?,?,'PUBLISHED',TRUE)",
+                owner, prefix + "CLOSED", "正文");
+        for (String state : new String[]{"HIDDEN", "DELETED"}) {
             jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES (?,?,?,?)",
                     owner, prefix + state, "正文", state);
         }

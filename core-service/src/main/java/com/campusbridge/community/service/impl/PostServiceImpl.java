@@ -307,18 +307,18 @@ public class PostServiceImpl implements PostService {
 
     @Override
     public PostView closePost(Long userId, Long postId) {
-        return changeStatus(userId, postId, PostStatus.PUBLISHED, PostStatus.CLOSED);
+        return setCommentsClosed(userId, postId, true);
     }
 
     @Override
     public PostView reopenPost(Long userId, Long postId) {
-        return changeStatus(userId, postId, PostStatus.CLOSED, PostStatus.PUBLISHED);
+        return setCommentsClosed(userId, postId, false);
     }
 
-    private PostView changeStatus(long userId, long postId, PostStatus expected, PostStatus next) {
-        Post post = ownPost(userId, postId);
-        if (post.getStatus() != expected || postMapper.transition(postId, expected, next) != 1) {
-            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能切换帖子状态");
+    private PostView setCommentsClosed(long userId, long postId, boolean closed) {
+        ownPost(userId, postId);
+        if (postMapper.setCommentsClosed(postId, closed) != 1) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能切换评论开关");
         }
         return findPost(postId);
     }

@@ -155,7 +155,8 @@ class ContentQueryIntegrationTest {
     @Test
     void feedOnlyListsPublishedPostsAndRecruitingTasks() {
         long published = post("PUBLISHED", baseTime);
-        for (String status : Set.of("CLOSED", "HIDDEN", "DELETED", "PENDING_REVIEW", "REJECTED")) {
+        jdbc.update("UPDATE posts SET comments_closed=TRUE WHERE id=?", post("PUBLISHED", baseTime));
+        for (String status : Set.of("HIDDEN", "DELETED", "PENDING_REVIEW", "REJECTED")) {
             post(status, baseTime);
         }
         var future = baseTime.plusDays(1);
@@ -387,7 +388,7 @@ class ContentQueryIntegrationTest {
         jdbc.execute("""
                 CREATE TABLE posts (
                     id BIGINT AUTO_INCREMENT PRIMARY KEY, author_id BIGINT,
-                    title VARCHAR(100), content TEXT, status VARCHAR(30),
+                    title VARCHAR(100), content TEXT, status VARCHAR(30), comments_closed BOOLEAN DEFAULT FALSE,
                     reply_count INT, like_count INT,
                     created_at TIMESTAMP, updated_at TIMESTAMP)
                 """);

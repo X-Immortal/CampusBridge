@@ -33,6 +33,12 @@ public interface PostMapper extends BaseMapper<Post> {
     int transition(long id, PostStatus expected, PostStatus next);
 
     @Update("""
+            UPDATE posts SET comments_closed = #{closed}
+            WHERE id = #{id} AND status = 'PUBLISHED' AND comments_closed <> #{closed}
+            """)
+    int setCommentsClosed(long id, boolean closed);
+
+    @Update("""
             UPDATE posts SET reply_count=reply_count-#{visibleCount},
               pinned_reply_id=CASE WHEN pinned_reply_id=#{replyId} THEN NULL ELSE pinned_reply_id END
             WHERE id=#{id} AND reply_count >= #{visibleCount}
@@ -70,7 +76,8 @@ public interface PostMapper extends BaseMapper<Post> {
         return update(null, Wrappers.<Post>lambdaUpdate()
                 .setIncrBy(Post::getReplyCount, 1)
                 .eq(Post::getId, id)
-                .eq(Post::getStatus, PostStatus.PUBLISHED));
+                .eq(Post::getStatus, PostStatus.PUBLISHED)
+                .eq(Post::isCommentsClosed, false));
     }
 
     int adjustInteractionCount(@Param("id") Long id, @Param("type") PostInteractionType type,
@@ -80,7 +87,7 @@ public interface PostMapper extends BaseMapper<Post> {
         return update(null, Wrappers.<Post>lambdaUpdate()
                 .set(Post::getPinnedReplyId, replyId)
                 .eq(Post::getId, id)
-                .in(Post::getStatus, PostStatus.PUBLISHED, PostStatus.CLOSED));
+                .eq(Post::getStatus, PostStatus.PUBLISHED));
     }
 
     default int markDeletedById(Long id) {

@@ -18,7 +18,7 @@
            COALESCE(t.title,p.title) AS subject_title,
            n.application_id, n.proof_id, n.negotiation_id, n.reply_id, root.id AS root_id, IF(root.id IS NULL,NULL,r.content) AS reply_content,
            r.parent_reply_id AS parent_id, parent.content AS parent_content, image.file_id AS thumbnail_id,
-           p.status='PUBLISHED' AND root.id IS NOT NULL AND r.author_id&lt;&gt;n.receiver_id AS can_reply,
+           p.status='PUBLISHED' AND NOT p.comments_closed AND root.id IS NOT NULL AND r.author_id&lt;&gt;n.receiver_id AS can_reply,
            (n.type IN ('POST_REPLY','REPLY_PINNED') AND p.id IS NULL)
              OR (n.related_type IN ('TASK','DISPUTE') AND t.id IS NULL)
              OR (n.type='USER_FOLLOWED' AND u.id IS NULL) AS target_unavailable
@@ -36,7 +36,7 @@
         OR (t.status='CANCELLED' AND EXISTS (SELECT 1 FROM task_applications ta
             WHERE ta.task_id=t.id AND ta.applicant_id=n.receiver_id)))
     LEFT JOIN posts p ON n.related_type='POST' AND p.id=n.related_id
-      AND (p.status IN ('PUBLISHED','CLOSED') OR
+      AND (p.status = 'PUBLISHED' OR
            (n.type='CONTENT_REVIEWED' AND p.author_id=n.receiver_id AND p.status&lt;&gt;'DELETED'))
     LEFT JOIN replies r ON r.id=n.reply_id AND r.post_id=p.id AND r.status='PUBLISHED'
     LEFT JOIN replies root ON root.id=COALESCE(r.root_reply_id,r.id) AND root.post_id=p.id AND root.status='PUBLISHED'

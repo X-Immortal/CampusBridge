@@ -122,6 +122,28 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     }
 
     @Test
+    void closedCommentsSurviveApprovalAndResubmissionAfterRejection() {
+        long id = posts.createPost(owner, new CreatePostRequest("资料", "课程信息", List.of())).id();
+        posts.closePost(owner, id);
+        var edit = new UpdatePostRequest("报名", "活动签到", List.of(), null);
+        assertThat(posts.updatePost(owner, id, edit).status()).isEqualTo(PostStatus.PENDING_REVIEW);
+        tickets.decide(pendingTicket(id), admin, true, null);
+        assertThat(posts.detail(id, null, false).post().status()).isEqualTo(PostStatus.CLOSED);
+        assertThat(posts.listByAuthor(owner, null, true, null, null, PostStatus.CLOSED, 1, 10).total()).isOne();
+        assertThat(posts.listByAuthor(owner, null, true, null, null, PostStatus.PUBLISHED, 1, 10).total()).isZero();
+        var reply = new CreateReplyRequest(null, "收到");
+        assertThatThrownBy(() -> replies.createReply(peer, id, reply)).isInstanceOf(BusinessException.class);
+
+        posts.updatePost(owner, id, edit);
+        tickets.decide(pendingTicket(id), admin, false, "请修改");
+        var revised = posts.updatePost(owner, id, new UpdatePostRequest("资料", "已更新", List.of(), null));
+        assertThat(revised.status()).isEqualTo(PostStatus.CLOSED);
+        assertThatThrownBy(() -> replies.createReply(peer, id, reply)).isInstanceOf(BusinessException.class);
+        posts.reopenPost(owner, id);
+        assertThat(replies.createReply(peer, id, reply).id()).isPositive();
+    }
+
+    @Test
     void reviewSnapshotPrecedesApprovalAndRejectedPostsCanBeResubmitted() {
         var pending = posts.createPost(owner, new CreatePostRequest("操作", "活动安排", List.of(" 签到 ")));
         assertThat(pending.status()).isEqualTo(PostStatus.PENDING_REVIEW);

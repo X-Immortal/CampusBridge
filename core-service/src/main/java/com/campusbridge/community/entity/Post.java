@@ -23,6 +23,7 @@ public class Post {
     private String title;
     private String content;
     private PostStatus status;
+    private boolean commentsClosed;
     private Integer replyCount;
     private Integer likeCount;
     private Integer markCount;

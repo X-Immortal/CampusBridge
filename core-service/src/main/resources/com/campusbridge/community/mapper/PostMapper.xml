@@ -41,7 +41,8 @@
     p.id, p.author_id, up.nickname AS author_name,
     up.avatar_file_id,
     (SELECT JSON_ARRAYAGG(pt.tag) FROM post_tags pt WHERE pt.post_id = p.id) AS tags,
-    p.title, p.content, p.status,
+    p.title, p.content,
+    CASE WHEN p.status = 'PUBLISHED' AND p.comments_closed THEN 'CLOSED' ELSE p.status END AS status,
     p.reply_count, p.like_count, p.mark_count,
     (SELECT r.id FROM replies r WHERE r.id = p.pinned_reply_id AND r.post_id = p.id
       AND r.root_reply_id IS NULL AND r.status = 'PUBLISHED') AS pinned_reply_id,
@@ -60,7 +61,11 @@
   <sql id="postFilters">
     <include refid="tagFilter"/>
     <if test="status != null">
-      AND p.status = #{status}
+      <choose>
+        <when test="status.name() == 'CLOSED'">AND p.status = 'PUBLISHED' AND p.comments_closed</when>
+        <when test="status.name() == 'PUBLISHED'">AND p.status = 'PUBLISHED' AND NOT p.comments_closed</when>
+        <otherwise>AND p.status = #{status}</otherwise>
+      </choose>
     </if>
     <if test="keyword != null and keyword != ''">
       AND (p.title LIKE CONCAT('%', #{keyword}, '%') OR p.content LIKE CONCAT('%', #{keyword}, '%'))
@@ -90,7 +95,7 @@
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     <where>
-      AND p.status IN ('PUBLISHED', 'CLOSED')
+      AND p.status = 'PUBLISHED'
       <include refid="postFilters"/>
     </where>
     ORDER BY p.created_at DESC, p.id DESC
@@ -102,7 +107,7 @@
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     WHERE p.author_id = #{userId}
     <choose>
-      <when test="publicOnly">AND p.status IN ('PUBLISHED', 'CLOSED')</when>
+      <when test="publicOnly">AND p.status = 'PUBLISHED'</when>
       <otherwise>AND p.status != 'DELETED'</otherwise>
     </choose>
     <include refid="postFilters"/>
@@ -114,7 +119,7 @@
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     <where>
-      AND p.status IN ('PUBLISHED', 'CLOSED')
+      AND p.status = 'PUBLISHED'
       <include refid="postFilters"/>
       <include refid="repliedByUserFilter"/>
     </where>
@@ -132,7 +137,7 @@
     SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
-    WHERE p.status = 'PUBLISHED'
+    WHERE p.status = 'PUBLISHED' AND NOT p.comments_closed
     ORDER BY (COALESCE(p.reply_count, 0) + COALESCE(p.like_count, 0) + COALESCE(p.mark_count, 0) + 1)
       / GREATEST(TIMESTAMPDIFF(HOUR, p.created_at, NOW()) + 2, 2) DESC,
       p.created_at DESC
@@ -145,7 +150,7 @@
     JOIN posts p ON p.id = pi.target_id
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     WHERE pi.user_id = #{viewer} AND pi.target_type = 'POST' AND pi.type = 'MARK'
-      AND p.status IN ('PUBLISHED', 'CLOSED')
+      AND p.status = 'PUBLISHED'
     <include refid="tagFilter"/>
     ORDER BY p.created_at DESC
   </select>
@@ -154,7 +159,7 @@
     SELECT <include refid="viewColumns"/>
     FROM posts p
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
-    WHERE p.status = 'PUBLISHED'
+    WHERE p.status = 'PUBLISHED' AND NOT p.comments_closed
     ORDER BY p.created_at DESC, p.id DESC
     LIMIT #{limit}
   </select>
@@ -167,7 +172,7 @@
         <otherwise>mark_count = GREATEST(0, mark_count + #{delta})</otherwise>
       </choose>
     </set>
-    WHERE id = #{id} AND status IN ('PUBLISHED', 'CLOSED')
+    WHERE id = #{id} AND status = 'PUBLISHED'
   </update>
 
 </mapper>

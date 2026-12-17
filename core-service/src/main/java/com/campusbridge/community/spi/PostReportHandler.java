@@ -37,7 +37,8 @@ public class PostReportHandler implements ReportTargetHandler {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return new Evidence(post.getAuthorId(), Map.of("title", post.getTitle(), "content", post.getContent(),
-                "tags", tags.selectByPostId(targetId), "status", post.getStatus()), images.selectFileIds(targetId));
+                "tags", tags.selectByPostId(targetId), "status", post.isCommentsClosed() ? PostStatus.CLOSED
+                        : post.getStatus()), images.selectFileIds(targetId));
     }
 
     @Override

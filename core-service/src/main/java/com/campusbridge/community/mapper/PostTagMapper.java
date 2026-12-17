@@ -19,7 +19,7 @@ public interface PostTagMapper {
 
     @Select("""
             SELECT pt.tag FROM post_tags pt JOIN posts p ON p.id = pt.post_id
-            WHERE p.status = 'PUBLISHED'
+            WHERE p.status = 'PUBLISHED' AND NOT p.comments_closed
             GROUP BY pt.tag ORDER BY COUNT(*) DESC, pt.tag LIMIT #{limit}
             """)
     List<String> selectPopularTags(int limit);

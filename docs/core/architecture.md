@@ -195,7 +195,7 @@ flowchart TB
 | `users`、`user_profiles` & `user_follows` | `users.email` 全局唯一且严格私有；`password_hash` 存 BCrypt；`enabled`、`disabled_until`（可空，非空表示限时封禁到期时间）与 `disabled_reason` 记录账号启用与封禁信息；`user_profiles` 维护昵称、简介、日常活动校区、院系、头像与标签，不存手机号或公开联系方式；`user_follows` 以 `(follower_id, followee_id)` 联合主键防重并约束 `follower_id <> followee_id`，归属 `account` 模块，支持 `chat` 拉黑时单向调用同步双向解除关注 |
 | `campus_verifications` | 生成列 `verified_student_number_hash` 与 `verified_user_id` 分别建唯一索引，确保已认证学号全局唯一且每人仅一次有效认证 |
 | `point_accounts` 与 `payment_orders` | 可用与冻结余额均非负。支付单号唯一，`(biz_type, biz_id)` 联合唯一，确保每条任务至多一笔托管单。已结算或已退款的单据保留原业务编号 |
-| `posts`、`post_tags`、`replies` & `post_interactions` | `posts` 维护 `pinned_reply_id`（每帖至多置顶一条已发布一级回复）与可见回复计数；`post_tags` 独立存储每帖 0～5 个去重话题标签并参与三档文本检查与筛选；`replies` 通过 `root_reply_id`（一级回复为 `NULL`）与 `parent_reply_id` 表达两级楼中楼并维护 `like_count`；`post_interactions` 的 `target_type` 覆盖 `POST`（`LIKE` / `MARK`）与 `REPLY`（仅 `LIKE`） |
+| `posts`、`post_tags`、`replies` & `post_interactions` | `posts.status` 记录发布、审核、隐藏与删除状态。`comments_closed` 独立保存评论开关。仅 `PUBLISHED` 且评论开放时允许新增回复。公开帖子关闭评论时，列表、筛选和详情使用 `CLOSED` 表示。`posts` 维护 `pinned_reply_id`（每帖至多置顶一条已发布一级回复）与可见回复计数；`post_tags` 独立存储每帖 0～5 个去重话题标签并参与三档文本检查与筛选；`replies` 通过 `root_reply_id`（一级回复为 `NULL`）与 `parent_reply_id` 表达两级楼中楼并维护 `like_count`；`post_interactions` 的 `target_type` 覆盖 `POST`（`LIKE` / `MARK`）与 `REPLY`（仅 `LIKE`） |
 | `point_check_ins` | `(user_id, check_in_date)` 联合主键保证同一北京时间自然日仅签到一次 |
 | `task_drafts` 与 `tasks` | 草稿字段可空。正式任务保存发布者、首次提交时间、约定版本、接单者、接单时间、状态、两项截止时间及取消原因。执行、验收、争议和完成均须已有接单者，双方不能为同一用户，取消原因只在取消时必填 |
 | `task_applications` | 同一任务、同一申请人最多一条待选记录，撤回后再申请使用新记录。仅待选记录参加唯一约束，申请标明提交时的约定版本 |

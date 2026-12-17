@@ -197,8 +197,9 @@ UPDATE campus_verifications SET created_at=IF(status='PENDING',@seed_time - INTE
 UPDATE user_profiles p JOIN users u ON u.id=p.user_id SET p.created_at=u.created_at,p.updated_at=u.created_at;
 UPDATE files SET created_at=@seed_time - INTERVAL 30 DAY WHERE purpose='VERIFICATION';
 
+INSERT INTO posts(id, author_id, title, content, status, comments_closed, created_at, updated_at) VALUES
+  (1, 2, '校医院西门的取号机搬到哪儿了？', '上次陪室友去还是进门靠右，这次走西门只看见一排取药窗口。手里有预约单，想少绕一点路。附了我画的大厅草图，去过的同学能帮忙指一下吗？', 'PUBLISHED', TRUE, @seed_time - INTERVAL 196 HOUR, @seed_time - INTERVAL 196 HOUR);
 INSERT INTO posts(id, author_id, title, content, status, created_at, updated_at) VALUES
-  (1, 2, '校医院西门的取号机搬到哪儿了？', '上次陪室友去还是进门靠右，这次走西门只看见一排取药窗口。手里有预约单，想少绕一点路。附了我画的大厅草图，去过的同学能帮忙指一下吗？', 'CLOSED', @seed_time - INTERVAL 196 HOUR, @seed_time - INTERVAL 196 HOUR),
   (2, 10, '出一本摊得很平的《现代汉语》，介意笔记的先看描述', '上册的语音部分用铅笔做过标调，下册基本空白。两本合起来十二块，想留给下学期真的要上这门课的人。午饭后我会在四组团门口坐一会儿，可以先翻再决定。', 'PUBLISHED', @seed_time - INTERVAL 8 HOUR, @seed_time - INTERVAL 8 HOUR),
   (3, 17, '数模队里缺一个愿意追问数据从哪来的人', '我和队友拿食堂排队做了个小题，模型跑出来说只开一个窗口最快，查了半天才发现漏记了离队的人。想再找一位一起做现场观察，每周抽一顿饭碰头，第一次只带纸笔就行。
 
@@ -620,7 +621,7 @@ INSERT INTO reports(reporter_id,target_type,target_id,target_owner_id,reason,des
                     evidence_file_ids,status,moderation_decision_id,handled_at)
 SELECT 5,'POST',p.id,p.author_id,'配图位置待核实','草图上的西门和走廊方向看着与我熟悉的入口不同，请核对是否会让第一次来的人走错。',
        JSON_OBJECT('title',p.title,'content',p.content,'tags',
-                   (SELECT JSON_ARRAYAGG(tag) FROM post_tags WHERE post_id=p.id),'status',p.status),
+                   (SELECT JSON_ARRAYAGG(tag) FROM post_tags WHERE post_id=p.id),'status',IF(p.comments_closed, 'CLOSED', p.status)),
        JSON_ARRAY(29),'DISMISSED',1,NOW()
 FROM posts p WHERE p.id=1;
 INSERT INTO reports(reporter_id,target_type,target_id,target_owner_id,reason,description,evidence_snapshot,
