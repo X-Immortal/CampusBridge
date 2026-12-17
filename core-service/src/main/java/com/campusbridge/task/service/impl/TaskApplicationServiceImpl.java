@@ -150,13 +150,20 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
 
     private void accept(Task task, long provider, long actor, Long applicationId) {
         requireOtherParticipant(task, provider);
-        var now = accounts.checkAvailablePair(task.getRequesterId(), provider);
+        boolean direct = applicationId == null;
+        var pair = accounts.lockPairAvailability(actor, direct ? task.getRequesterId() : provider);
+        if (!pair.actorAvailable() || (direct && !pair.peerAvailable())) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "双方账号均须处于可用状态");
+        }
+        if (!pair.peerAvailable()) {
+            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "该申请已失效，请刷新候选人列表");
+        }
+        var now = pair.checkedAt();
         workflow.recruitmentTime(task, now);
         task.setProviderId(provider);
         task.setAcceptedAt(now);
         task.setStatus(TaskStatus.IN_PROGRESS);
         workflow.save(task, TaskStatus.OPEN);
-        boolean direct = applicationId == null;
         workflow.record(task, TaskStatus.OPEN, actor, direct ? TaskEventType.DIRECT_ACCEPTED
                 : TaskEventType.APPLICATION_ACCEPTED, null, now);
         workflow.notify(task, actor, direct ? task.getRequesterId() : provider,

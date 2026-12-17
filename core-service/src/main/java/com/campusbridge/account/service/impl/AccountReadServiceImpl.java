@@ -6,8 +6,6 @@ import com.campusbridge.account.entity.User;
 import com.campusbridge.account.mapper.CampusVerificationMapper;
 import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.service.AccountReadService;
-import com.campusbridge.common.error.BusinessException;
-import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiPaths;
 import java.time.LocalDateTime;
@@ -25,14 +23,13 @@ public class AccountReadServiceImpl implements AccountReadService {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public LocalDateTime checkAvailablePair(long firstId, long secondId) {
-        var first = users.lockAvailability(Math.min(firstId, secondId));
-        var second = users.lockAvailability(Math.max(firstId, secondId));
+    public PairAvailability lockPairAvailability(long actorId, long peerId) {
+        var first = users.lockAvailability(Math.min(actorId, peerId));
+        var second = users.lockAvailability(Math.max(actorId, peerId));
         var now = LocalDateTime.now().withNano(0);
-        if (!available(first, now) || !available(second, now)) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED, "双方账号均须处于可用状态");
-        }
-        return now;
+        return actorId < peerId
+                ? new PairAvailability(now, available(first, now), available(second, now))
+                : new PairAvailability(now, available(second, now), available(first, now));
     }
 
     private boolean available(User user, LocalDateTime now) {

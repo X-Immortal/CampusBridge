@@ -304,8 +304,13 @@ class TaskConsistencyMySqlTest implements TestCaller {
         for (long banned : List.of(owner, provider)) {
             jdbc.update("UPDATE users SET enabled=0 WHERE id=?", banned);
             assertThat(tasks.pendingCount(owner)).isEqualTo(banned == owner ? 1 : 0);
-            denied(() -> matching.acceptDirect(asVerified(provider), direct, 1));
-            denied(() -> matching.acceptApplication(owner, id, application, 1));
+            assertThatThrownBy(() -> matching.acceptDirect(asVerified(provider), direct, 1))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+            var expected = banned == owner ? ErrorCode.ACCESS_DENIED : ErrorCode.TASK_STATE_CONFLICT;
+            assertThatThrownBy(() -> matching.acceptApplication(owner, id, application, 1))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo(expected));
             assertThat(state(id)).isEqualTo("OPEN");
             assertThat(order(direct)).isEqualTo("FROZEN");
             jdbc.update("UPDATE users SET enabled=1 WHERE id=?", banned);

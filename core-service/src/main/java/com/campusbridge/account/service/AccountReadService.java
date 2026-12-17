@@ -2,9 +2,13 @@ package com.campusbridge.account.service;
 
 import com.campusbridge.account.dto.view.UserSearchView;
 import com.campusbridge.common.page.PagedResult;
+import java.time.LocalDateTime;
 
 public interface AccountReadService {
-    java.time.LocalDateTime checkAvailablePair(long firstId, long secondId);
+    record PairAvailability(LocalDateTime checkedAt, boolean actorAvailable, boolean peerAvailable) {
+    }
+
+    PairAvailability lockPairAvailability(long actorId, long peerId);
     boolean exists(long userId);
     boolean enabled(long userId);
     boolean verified(long userId);
