@@ -191,14 +191,14 @@ class ContentPersistenceIntegrationTest {
                 INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,deadline,
                     delivery_deadline,reward_type,completion_standard,status,created_at,
                     provider_id,accepted_at,cancelled_at,cancellation_reason)
-                VALUES (20,1,'ERRAND','DIRECT_ACCEPT','Open','Body','Campus','Gate',NOW(),
+                VALUES (20,1,'ERRAND','DIRECT_ACCEPT','Open','Body','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver','OPEN',?,NULL,NULL,NULL,NULL),
-                    (21,1,'ERRAND','DIRECT_ACCEPT','Active','Body','Campus','Gate',NOW(),
+                    (21,1,'ERRAND','DIRECT_ACCEPT','Active','Body','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver',
                         'DISPUTED',?,2,NOW(),NULL,NULL),
-                    (22,1,'ERRAND','DIRECT_ACCEPT','Done','Body','Campus','Gate',NOW(),
+                    (22,1,'ERRAND','DIRECT_ACCEPT','Done','Body','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver','COMPLETED',?,2,NOW(),NULL,NULL),
-                    (23,1,'ERRAND','DIRECT_ACCEPT','Closed','Body','Campus','Gate',NOW(),
+                    (23,1,'ERRAND','DIRECT_ACCEPT','Closed','Body','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver',
                         'CANCELLED',?,NULL,NULL,NOW(),'REQUESTER_CANCELLED')
                 """, firstDay, firstDay, lastDay, firstDay.minusDays(1));

@@ -1,5 +1,6 @@
 package com.campusbridge.task.dto.request;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
@@ -18,7 +19,7 @@ public record CreateTaskRequest(
         @Schema(description = "省略时沿用品类默认模式") MatchingMode matchingMode,
         @NotBlank @Size(min = 1, max = 100) String title,
         @NotBlank @Size(min = 1, max = 2000) String description,
-        @NotBlank @Size(min = 1, max = 50) String campus,
+        @NotNull Campus campus,
         @NotBlank @Size(min = 1, max = 120) String location,
         @Size(max = 120) String deliveryLocation,
         @NotNull @Future LocalDateTime deadline,

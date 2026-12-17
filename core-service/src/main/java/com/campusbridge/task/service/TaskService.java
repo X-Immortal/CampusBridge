@@ -1,5 +1,6 @@
 package com.campusbridge.task.service;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.task.dto.query.MyTaskQuery;
@@ -24,7 +25,7 @@ public interface TaskService {
 
     List<RewardType> preferredRewards(long userId, int limit);
 
-    List<String> preferredCampuses(long userId, int limit);
+    List<Campus> preferredCampuses(long userId, int limit);
 
     PagedResult<TaskView> listMyTasks(long userId, MyTaskQuery query);
 

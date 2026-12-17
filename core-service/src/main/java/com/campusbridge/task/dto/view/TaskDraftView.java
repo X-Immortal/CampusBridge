@@ -1,6 +1,7 @@
 package com.campusbridge.task.dto.view;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.entity.TaskDraft;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.MatchingMode;
@@ -16,7 +17,7 @@ public record TaskDraftView(
         MatchingMode matchingMode,
         String title,
         String description,
-        String campus,
+        Campus campus,
         String location,
         String deliveryLocation,
         LocalDateTime deadline,

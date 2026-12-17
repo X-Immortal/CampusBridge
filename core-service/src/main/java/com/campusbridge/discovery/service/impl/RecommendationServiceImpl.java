@@ -1,6 +1,7 @@
 package com.campusbridge.discovery.service.impl;
 
 import com.campusbridge.discovery.dto.UserPreferences;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.community.dto.view.PostView;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.enums.RewardType;
@@ -37,7 +38,7 @@ public class RecommendationServiceImpl implements RecommendationService {
         List<TaskCategory> preferredTaskCategories = taskService.preferredCategories(userId, 3);
 
         // 2. 统计用户最活跃的校区（前2）
-        List<String> preferredCampuses = taskService.preferredCampuses(userId, 2);
+        List<Campus> preferredCampuses = taskService.preferredCampuses(userId, 2);
 
         // 3. 统计用户偏好的报酬类型（前2）
         List<RewardType> preferredRewardTypes = taskService.preferredRewards(userId, 2);
@@ -56,7 +57,7 @@ public class RecommendationServiceImpl implements RecommendationService {
         }
 
         List<TaskCategory> preferredCategories = preferences.preferredTaskCategories();
-        List<String> preferredCampuses = preferences.preferredCampuses();
+        List<Campus> preferredCampuses = preferences.preferredCampuses();
         List<RewardType> preferredRewards = preferences.preferredRewardTypes();
 
         List<TaskView> candidates = taskService.recruitingCandidates(CANDIDATE_LIMIT);
@@ -100,7 +101,7 @@ public class RecommendationServiceImpl implements RecommendationService {
     }
 
     private int calculateTaskScore(TaskView task, List<TaskCategory> preferredCategories,
-                                    List<String> preferredCampuses, List<RewardType> preferredRewards) {
+                                    List<Campus> preferredCampuses, List<RewardType> preferredRewards) {
         int score = 0;
 
         // 1. 分类匹配 (0-5分)

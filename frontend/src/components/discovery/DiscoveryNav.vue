@@ -44,7 +44,7 @@ function choose(key: 'category' | 'campus' | 'rewardType', value?: string, curre
 }
 
 const category = computed(() => typeof route.query.category === 'string' ? route.query.category : undefined)
-const campus = computed(() => typeof route.query.campus === 'string' ? route.query.campus : undefined)
+const campus = computed(() => campusPresets.find(item => item === route.query.campus))
 const rewardType = computed(() => typeof route.query.rewardType === 'string' ? route.query.rewardType : undefined)
 </script>
 

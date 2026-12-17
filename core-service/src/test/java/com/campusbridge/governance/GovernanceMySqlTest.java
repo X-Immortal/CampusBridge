@@ -2,6 +2,7 @@ package com.campusbridge.governance;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.ContentReviewRequested;
@@ -246,7 +247,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',
                     NOW()+INTERVAL 1 DAY,
                     NOW()+INTERVAL 2 DAY,'FREE','Deliver',?,?,?)
                 """, owner, title, status);
@@ -274,7 +275,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         var deadline = LocalDateTime.now().plusDays(2);
         String privateText = "取物要签到后走侧门";
         var creation = new CreateTaskRequest(TaskCategory.ERRAND, null, "取物", "领取寄存物",
-                "测试校区", "一号楼", null, deadline, deadline.plusDays(1),
+                Campus.仙林, "一号楼", null, deadline, deadline.plusDays(1),
                 RewardType.ONLINE, null, "送达", false, privateText, 20);
         long task = tasks.createTask(asVerified(owner), creation).id();
         long report = reports.submit(asCaller(admin, UserRole.ADMIN, false),
@@ -379,7 +380,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','任务正文','校区','地点',NOW()+INTERVAL 1 DAY,NOW()+INTERVAL 2 DAY,'FREE',
+                VALUES ('ERRAND','DIRECT_ACCEPT','任务正文','仙林','地点',NOW()+INTERVAL 1 DAY,NOW()+INTERVAL 2 DAY,'FREE',
                     '送达',?,'任务标题','OPEN')
                 """, owner);
         long task = db.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, owner);
@@ -466,7 +467,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 INSERT INTO tasks(category, matching_mode, description, campus, location, deadline,
                     delivery_deadline, reward_type,
                     completion_standard, requester_id, title, status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',
                     NOW()+INTERVAL 1 DAY,
                     NOW()+INTERVAL 2 DAY,'FREE',
                         'Deliver',?,?,'PENDING_REVIEW')
@@ -503,7 +504,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',
                     NOW()+INTERVAL 1 DAY,
                     NOW()+INTERVAL 2 DAY,'FREE','Deliver',?,?,'PENDING_REVIEW')
                 """, owner, title);

@@ -1,5 +1,6 @@
 package com.campusbridge.discovery.dto.view;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.web.ApiPaths;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -28,7 +29,7 @@ public record ContentItemView(
         LocalDateTime createdAt,
         LocalDateTime sortTime,
         @Schema(description = "任务截止时间，仅任务条目返回") LocalDateTime deadline,
-        @Schema(description = "任务所在校区，仅任务条目返回") String campus,
+        @Schema(description = "任务所在校区，仅任务条目返回") Campus campus,
         @Schema(description = "任务地点，仅任务条目返回") String location,
         String deliveryLocation,
         MatchingMode matchingMode,
@@ -51,7 +52,7 @@ public record ContentItemView(
                       Long authorId, String authorName, Long avatarFileId, TaskCategory category,
                       List<String> tags, ContentItemStatus status,
                       LocalDateTime createdAt, LocalDateTime sortTime,
-                      LocalDateTime deadline, String campus, String location,
+                      LocalDateTime deadline, Campus campus, String location,
                       String deliveryLocation, MatchingMode matchingMode,
                       RewardType rewardType, Integer rewardAmount, String rewardDescription,
                       Integer replyCount, Integer likeCount, Boolean viewerLiked, Boolean viewerMarked) {

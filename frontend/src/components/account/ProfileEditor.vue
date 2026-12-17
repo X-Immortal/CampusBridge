@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { campusPresets } from '@/constants/campus'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
-import { computed, reactive, ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import type { FormInstance } from 'element-plus'
 import { getMyProfile, updateMyProfile, uploadAvatar } from '@/api/account'
 import type { Schema } from '@/api/types'
@@ -16,18 +17,11 @@ const form = ref<FormInstance>()
 const files = ref<File[]>([])
 const avatarUrl = ref<string>()
 const picker = ref<InstanceType<typeof ImagePicker>>()
-const defaultCampuses = ['仙林', '鼓楼', '浦口', '苏州']
-const values = reactive<Schema<'UpdateUserProfileRequest'>>({ nickname: '', bio: '', campus: '', college: '', interestTags: [], skillTags: [] })
+const values = reactive<Schema<'UpdateUserProfileRequest'>>({ nickname: '', bio: '', college: '', interestTags: [], skillTags: [] })
 const { data: profile, loading, error, load } = useRequest<Schema<'UserProfileView'>>()
 const { busy, run } = useAction()
 const reload = () => load(getMyProfile)
 void reload()
-
-const campusOptions = computed(() => {
-  const current = values.campus?.trim()
-  if (current && !defaultCampuses.includes(current)) return [...defaultCampuses, current]
-  return defaultCampuses
-})
 
 const clean = ref('')
 useUnsavedChanges(() => !!clean.value && (JSON.stringify(values) !== clean.value || files.value.length > 0), () => busy.value)
@@ -38,7 +32,7 @@ watch(profile, (current) => {
   Object.assign(values, {
     nickname: current.nickname ?? '',
     bio: current.bio ?? '',
-    campus: current.campus ?? '',
+    campus: current.campus ?? undefined,
     college: current.college ?? '',
     interestTags: current.interestTags ?? [],
     skillTags: current.skillTags ?? []
@@ -94,7 +88,7 @@ async function saveAvatar() {
         <el-form-item label="常驻校区" prop="campus">
           <div class="campus-choices" role="radiogroup" aria-label="常驻校区">
             <button
-              v-for="option in campusOptions"
+              v-for="option in campusPresets"
               :key="option"
               type="button"
               role="radio"

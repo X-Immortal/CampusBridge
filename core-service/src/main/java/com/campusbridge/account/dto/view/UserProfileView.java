@@ -1,12 +1,13 @@
 package com.campusbridge.account.dto.view;
 
+import com.campusbridge.common.enums.Campus;
 import java.util.List;
 
 public record UserProfileView(
         Long userId,
         String nickname,
         String bio,
-        String campus,
+        Campus campus,
         String college,
         String avatarUrl,
         String maskedStudentNumber,

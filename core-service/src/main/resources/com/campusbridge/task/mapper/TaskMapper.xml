@@ -14,7 +14,7 @@
       <arg column="matching_mode" javaType="com.campusbridge.task.enums.MatchingMode"/>
       <arg column="title" javaType="java.lang.String"/>
       <arg column="description" javaType="java.lang.String"/>
-      <arg column="campus" javaType="java.lang.String"/>
+      <arg column="campus" javaType="com.campusbridge.common.enums.Campus"/>
       <arg column="location" javaType="java.lang.String"/>
       <arg column="delivery_location" javaType="java.lang.String"/>
       <arg column="deadline" javaType="java.time.LocalDateTime"/>
@@ -102,7 +102,7 @@
       <if test="query.category != null">
         AND t.category = #{query.category}
       </if>
-      <if test="query.campus != null and query.campus != ''">
+      <if test="query.campus != null">
         AND t.campus = #{query.campus}
       </if>
       <if test="query.rewardType != null">
@@ -169,7 +169,7 @@
     ORDER BY t.created_at DESC, t.id DESC LIMIT #{size}
   </select>
 
-  <select id="selectPreferredCampuses" resultType="java.lang.String">
+  <select id="selectPreferredCampuses" resultType="com.campusbridge.common.enums.Campus">
     SELECT campus FROM tasks WHERE #{userId} IN (requester_id,provider_id)
     GROUP BY campus ORDER BY COUNT(*) DESC, campus LIMIT #{limit}
   </select>

@@ -42,10 +42,14 @@ class TaskSchemaConstraintsTest {
         jdbc.update("""
                 INSERT INTO tasks(requester_id,category,matching_mode,title,description,campus,location,deadline,
                     delivery_deadline,reward_type,reward_amount,completion_standard)
-                VALUES(?,'ERRAND','DIRECT_ACCEPT','Fixture','Fixture','Campus','Gate',NOW(),
+                VALUES(?,'ERRAND','DIRECT_ACCEPT','Fixture','Fixture','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'ONLINE',10,'Deliver')
                 """, user);
         long task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, user);
+        assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET campus='未知' WHERE id=?", task))
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("ck_tasks_campus");
+        assertThatThrownBy(() -> jdbc.update("UPDATE task_drafts SET campus='未知' WHERE requester_id=?", user))
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("ck_task_drafts_campus");
         assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET reward_amount=NULL WHERE id=?", task))
                 .isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET reward_amount=0 WHERE id=?", task))

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { campusPresets } from '@/constants/campus'
 import { computed, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { Schema } from '@/api/types'
@@ -17,13 +18,6 @@ const emit = defineEmits<{
 }>()
 const formRef = ref<FormInstance>()
 
-const defaultCampuses = ['仙林', '鼓楼', '浦口', '苏州']
-const campusOptions = computed(() => {
-  const current = form.value.campus?.trim()
-  if (current && !defaultCampuses.includes(current)) return [...defaultCampuses, current]
-  return defaultCampuses
-})
-
 const insufficientPoints = computed(() => (
   form.value.rewardType === 'ONLINE'
   && props.availablePoints !== undefined
@@ -35,7 +29,7 @@ const rules = computed<FormRules<Draft>>(() => ({
   category: [{ required: true, message: '请选择任务品类' }],
   title: [requiredText('请填写标题')],
   description: [requiredText('请填写任务说明')],
-  campus: [requiredText('请填写校区')],
+  campus: [requiredText('请选择校区')],
   location: [requiredText('请填写地点')],
   completionStandard: [requiredText('请填写交付标准')],
   deadline: [{
@@ -150,7 +144,7 @@ function confirmPublish() {
       <el-form-item prop="campus" label="所在校区">
         <div class="campus-presets" role="radiogroup" aria-label="所在校区">
           <button
-            v-for="preset in campusOptions"
+            v-for="preset in campusPresets"
             :key="preset"
             type="button"
             role="radio"

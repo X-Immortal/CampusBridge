@@ -1,5 +1,6 @@
 package com.campusbridge.integration;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiPaths;
@@ -43,7 +44,7 @@ class ContentQueryIntegrationTest {
             INSERT INTO tasks(requester_id,title,category,matching_mode,description,status,campus,location,
                 deadline,delivery_deadline,reward_type,completion_standard,created_at,updated_at,
                 provider_id,accepted_at,cancelled_at,cancellation_reason)
-            VALUES (?,?,'ERRAND','DIRECT_ACCEPT','Body',?,'North','Gate',?,?,'FREE','Deliver',?,?,?,?,?,?)
+            VALUES (?,?,'ERRAND','DIRECT_ACCEPT','Body',?,'浦口','Gate',?,?,'FREE','Deliver',?,?,?,?,?,?)
             """;
 
     private final String keyword = UUID.randomUUID().toString();
@@ -298,7 +299,7 @@ class ContentQueryIntegrationTest {
 
         var campus = new ContentQuery();
         campus.setKeyword(keyword);
-        campus.setCampus("鼓楼");
+        campus.setCampus(Campus.鼓楼);
         assertThat(content.listContent(campus, null).items())
                 .extracting(ContentItemView::sourceId).containsExactly(tutoring);
 
@@ -310,13 +311,13 @@ class ContentQueryIntegrationTest {
 
         var combined = new ContentQuery();
         combined.setKeyword(keyword);
-        combined.setCampus("鼓楼");
+        combined.setCampus(Campus.鼓楼);
         combined.setRewardType(RewardType.FREE);
         assertThat(content.listContent(combined, null).total()).isZero();
 
         var unknownCampus = new ContentQuery();
         unknownCampus.setKeyword(keyword);
-        unknownCampus.setCampus("仙林");
+        unknownCampus.setCampus(Campus.仙林);
         assertThat(content.listContent(unknownCampus, null).total()).isZero();
     }
 

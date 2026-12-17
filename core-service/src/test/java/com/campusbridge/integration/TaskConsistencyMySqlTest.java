@@ -2,6 +2,7 @@ package com.campusbridge.integration;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.service.AccountAdminService;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PageQuery;
@@ -251,7 +252,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
             assertThat(view.application().status()).isEqualTo(ApplicationStatus.CANCELLED);
             assertThat(view.application().handledAt()).isNotNull();
             assertThat(view.task().status()).isEqualTo(status);
-            assertThat(view.task().campus()).isEqualTo("东校区");
+            assertThat(view.task().campus()).isEqualTo(Campus.仙林);
             assertThat(view.task().rewardAmount()).isEqualTo(12);
             assertThat(view.task().routeHint()).isNull();
         });
@@ -264,7 +265,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
 
     private EditTaskRequest edit(String title, int version, int amount) {
         return new EditTaskRequest(version, TaskCategory.ERRAND, MatchingMode.APPLICATION, title, "调整地点",
-                "东校区", "南门", null, LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(2),
+                Campus.仙林, "南门", null, LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(2),
                 RewardType.ONLINE, null, "送到", false, null, amount);
     }
 
@@ -803,7 +804,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
     void invalidDeliveryDeadlinesCannotFreezeFunds() {
         var recruitment = LocalDateTime.now().plusDays(1);
         for (var deadline : List.of(recruitment, recruitment.minusMinutes(1), recruitment.plusDays(30))) {
-            var request = new CreateTaskRequest(TaskCategory.ERRAND, null, "取书", "图书馆取书", "东校区", "一楼",
+            var request = new CreateTaskRequest(TaskCategory.ERRAND, null, "取书", "图书馆取书", Campus.仙林, "一楼",
                     null, recruitment, deadline, RewardType.ONLINE, null, "送到服务台", false, null, 12);
             assertThatThrownBy(() -> tasks.createTask(asVerified(owner), request))
                     .isInstanceOfSatisfying(BusinessException.class,
@@ -871,7 +872,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     private CreateTaskRequest form(String title, MatchingMode mode) {
-        return new CreateTaskRequest(TaskCategory.ERRAND, mode, title, "从图书馆取书", "东校区", "图书馆",
+        return new CreateTaskRequest(TaskCategory.ERRAND, mode, title, "从图书馆取书", Campus.仙林, "图书馆",
                 null, LocalDateTime.now().plusDays(2), LocalDateTime.now().plusDays(3),
                 RewardType.ONLINE, null, "送到服务台", false,
                 "到门口领取", 12);

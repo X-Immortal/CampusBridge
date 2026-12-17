@@ -1,5 +1,6 @@
 package com.campusbridge.task.dto.view;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.enums.CancellationReason;
 import com.campusbridge.task.enums.MatchingMode;
@@ -21,7 +22,7 @@ public record TaskView(
         MatchingMode matchingMode,
         String title,
         String description,
-        String campus,
+        Campus campus,
         String location,
         String deliveryLocation,
         LocalDateTime deadline,

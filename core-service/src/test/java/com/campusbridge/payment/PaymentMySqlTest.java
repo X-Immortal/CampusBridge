@@ -161,7 +161,7 @@ class PaymentMySqlTest {
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,title,requester_id)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver','Fixture',?)
                 """, payer);
             return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);

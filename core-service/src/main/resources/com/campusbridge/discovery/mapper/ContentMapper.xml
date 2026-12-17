@@ -17,7 +17,7 @@
       <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
       <arg name="sortTime" column="sort_time" javaType="java.time.LocalDateTime"/>
       <arg name="deadline" column="deadline" javaType="java.time.LocalDateTime"/>
-      <arg name="campus" column="campus" javaType="java.lang.String"/>
+      <arg name="campus" column="campus" javaType="com.campusbridge.common.enums.Campus"/>
       <arg name="location" column="location" javaType="java.lang.String"/>
       <arg name="deliveryLocation" column="delivery_location" javaType="java.lang.String"/>
       <arg name="matchingMode" column="matching_mode" javaType="com.campusbridge.task.enums.MatchingMode"/>

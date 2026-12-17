@@ -2,6 +2,7 @@ package com.campusbridge.discovery;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.UserPrincipal;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.discovery.controller.TaskDiscoveryController;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
@@ -83,7 +84,7 @@ class TaskDiscoveryControllerTest {
         mvc.perform(get("/tasks")
                         .param("keyword", "parcel")
                         .param("category", "ERRAND")
-                        .param("campus", "Test Campus")
+                        .param("campus", "仙林")
                         .param("rewardType", "ONLINE")
                         .param("sortBy", "DEADLINE_ASC")
                         .param("page", "2")
@@ -95,7 +96,7 @@ class TaskDiscoveryControllerTest {
         verify(tasks).listTasks(query.capture(), org.mockito.ArgumentMatchers.isNull());
         assertThat(query.getValue()).extracting(TaskQuery::getKeyword, TaskQuery::getCategory, TaskQuery::getCampus,
                 TaskQuery::getRewardType, TaskQuery::getSortBy, TaskQuery::getPage, TaskQuery::getSize)
-                .containsExactly("parcel", TaskCategory.ERRAND, "Test Campus", RewardType.ONLINE,
+                .containsExactly("parcel", TaskCategory.ERRAND, Campus.仙林, RewardType.ONLINE,
                         TaskSort.DEADLINE_ASC, 2, 5);
     }
 

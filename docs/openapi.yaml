@@ -2210,8 +2210,11 @@ paths:
         schema:
           type: string
           description: 按任务所在校区筛选；设置后只返回任务条目
-          maxLength: 50
-          minLength: 0
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
       - description: 按任务报酬方式筛选；设置后只返回任务条目
         in: query
         name: rewardType
@@ -4782,8 +4785,11 @@ paths:
         required: false
         schema:
           type: string
-          maxLength: 50
-          minLength: 0
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
       - in: query
         name: rewardType
         required: false
@@ -6130,8 +6136,11 @@ paths:
         required: false
         schema:
           type: string
-          maxLength: 50
-          minLength: 0
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
       - in: query
         name: rewardType
         required: false
@@ -7934,6 +7943,11 @@ components:
       properties:
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         category:
           type: string
           description: 任务品类
@@ -8131,6 +8145,11 @@ components:
         campus:
           type: string
           description: 任务所在校区，仅任务条目返回
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         category:
           type: string
           description: 任务品类，仅任务条目返回
@@ -8390,8 +8409,11 @@ components:
       properties:
         campus:
           type: string
-          maxLength: 50
-          minLength: 1
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         category:
           type: string
           description: 任务品类
@@ -8622,8 +8644,11 @@ components:
       properties:
         campus:
           type: string
-          maxLength: 50
-          minLength: 1
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         category:
           type: string
           description: 任务品类
@@ -8904,6 +8929,11 @@ components:
       properties:
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         category:
           type: string
           description: 任务品类
@@ -9944,6 +9974,11 @@ components:
       properties:
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         category:
           type: string
           description: 任务品类
@@ -10448,8 +10483,11 @@ components:
       properties:
         campus:
           type: string
-          maxLength: 50
-          minLength: 0
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         category:
           type: string
           description: 任务品类
@@ -10584,6 +10622,11 @@ components:
           type: string
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         college:
           type: string
         completedCount:
@@ -10623,6 +10666,11 @@ components:
           format: date-time
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         cancellationAt:
           type: string
           format: date-time
@@ -10818,6 +10866,11 @@ components:
       properties:
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         category:
           type: string
           description: 任务品类
@@ -10965,6 +11018,11 @@ components:
           format: date-time
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         cancellationReason:
           type: string
           enum:
@@ -11201,6 +11259,11 @@ components:
           format: date-time
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         cancellationReason:
           type: string
           enum:
@@ -11402,8 +11465,11 @@ components:
           minLength: 0
         campus:
           type: string
-          maxLength: 100
-          minLength: 0
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         college:
           type: string
           maxLength: 100
@@ -11476,6 +11542,11 @@ components:
           type: string
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         college:
           type: string
         followedByCurrentUser:
@@ -11514,6 +11585,11 @@ components:
           type: string
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         college:
           type: string
         interestTags:
@@ -11540,6 +11616,11 @@ components:
           type: string
         campus:
           type: string
+          enum:
+          - 仙林
+          - 鼓楼
+          - 浦口
+          - 苏州
         nickname:
           type: string
         userId:

@@ -267,6 +267,15 @@ class RequestValidationIntegrationTest {
     }
 
     @Test
+    void unknownCampusCannotBeSavedToAProfileOrDraft() throws Exception {
+        mvc.perform(put("/users/me/profile").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nickname\":\"校园同学\",\"campus\":\"未知\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/task-drafts").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"campus\":\"未知\"}")).andExpect(status().isBadRequest());
+        verifyNoInteractions(profiles, drafts);
+    }
+
+    @Test
     void disputeEvidenceUsesTextOrAtLeastOneImage() throws Exception {
         String path = "/disputes/8/evidence";
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{\"note\":\" \"}"))

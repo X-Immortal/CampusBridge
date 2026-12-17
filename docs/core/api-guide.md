@@ -13,6 +13,8 @@ HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务�
 5. 实名申请使用 `POST /verifications`，以 multipart 的 `data` JSON 部分提交姓名、学号、学校和可选院系，`file` 提交一张证明图。本人通过 `GET /verifications` 查状态和材料，或用 `DELETE /verifications/current` 撤回待审申请。管理员通过 `GET /admin/verifications` 按状态（`PENDING` / `VERIFIED` / `REJECTED`）及关键词分页查询实名审核记录（保留待审查询入口），并在 `/admin/verifications/{id}/approve`、`/reject` 下审批。审核通过后，客户端可立即续期取得带有新实名资格的访问令牌。学号首次核准授予 100 积分。
 6. 管理端通过 `GET /admin/users` 按关键词（邮箱/昵称）、账号状态与实名状态分页检索用户，通过 `POST /admin/users/{userId}/disable`（支持可选封禁天数与原因，留空为永久封禁，禁止封禁管理员账号）与 `POST /admin/users/{userId}/enable` 手动封禁和解禁账号。封禁同步撤销全部刷新会话并关闭 SSE/WebSocket；封禁与解禁均向目标用户发送站内通知。
 
+资料、任务、草稿及筛选条件中的 `campus` 取仙林、鼓楼、浦口、苏州之一。正式任务必填，可选字段未选择时省略。
+
 本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号的公开基础信息（用于发起私聊等场景），通过 `POST /users/{id}/follow` 与 `DELETE /users/{id}/follow` 关注或取消关注其他已启用用户（首次关注向对方发送关联关注者主页的站内通知）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、分角色任务完成次数、违约次数、合作评价、关注数、粉丝数、当前用户关注态与互关标记；其 `/following`、`/followers`、`/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供关注列表、粉丝列表（含昵称、可空头像、实名标记与互关标记）、公开发帖、公开发单记录（`PublicTaskSummary` 含报酬方式、线上金额、报酬说明、校区与地点、截止时间）、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭评论的帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
 
 ## 原生客户端认证
@@ -63,7 +65,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 `GET /content` 和 `GET /tasks` 只列出招募截止前的 `OPEN` 任务。关键词可匹配标题、描述、公开地点和目的地。内容流中的任务提供 `matchingMode` 和 `deliveryLocation`。公开主页也展示进行中和已完成的公开发单记录。
 
-任务列表、个人任务和内容流的 `campus` 筛选值最多 50 个字符。内容流使用 `keyword`、`tag`、`itemTypes`、`sortBy`、`page` 和 `size` 查询，`followingOnly=true` 时只返回当前用户已关注作者发布的内容，未登录调用返回 401。`category`、`campus`、`rewardType` 三个任务条件设置后内容流只返回任务条目；`tag` 设置后只返回帖子条目，两类条件不能同时生效。每条 `ContentItemView` 附带作者头像 `authorAvatarUrl`、帖子配图地址 `images` 与 `imageCount`、`replyCount`、`likeCount`，以及当前请求用户的 `viewerLiked`、`viewerMarked`；帖子状态为 `PUBLISHED`，任务状态为 `OPEN`。任务条目另带任务品类 `category` 和 `deadline`，配图为空。
+内容流使用 `keyword`、`tag`、`itemTypes`、`sortBy`、`page` 和 `size` 查询，`followingOnly=true` 时只返回当前用户已关注作者发布的内容，未登录调用返回 401。`category`、`campus`、`rewardType` 三个任务条件设置后内容流只返回任务条目；`tag` 设置后只返回帖子条目，两类条件不能同时生效。每条 `ContentItemView` 附带作者头像 `authorAvatarUrl`、帖子配图地址 `images` 与 `imageCount`、`replyCount`、`likeCount`，以及当前请求用户的 `viewerLiked`、`viewerMarked`；帖子状态为 `PUBLISHED`，任务状态为 `OPEN`。任务条目另带任务品类 `category` 和 `deadline`，配图为空。
 
 积分账户、每日签到和积分流水分别使用 `GET /points`（含 `checkedInToday` 与 `recentCheckInDates`，后者按北京时间倒序列出含今日在内近七天的签到日期，数组长度即签到天数）、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
 

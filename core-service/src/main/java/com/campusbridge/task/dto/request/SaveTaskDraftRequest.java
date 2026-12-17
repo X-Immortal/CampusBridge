@@ -1,6 +1,7 @@
 package com.campusbridge.task.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
@@ -15,7 +16,7 @@ public record SaveTaskDraftRequest(
         @Schema(description = "省略时沿用品类默认模式") MatchingMode matchingMode,
         @Size(max = 100) String title,
         @Size(max = 2000) String description,
-        @Size(max = 50) String campus,
+        Campus campus,
         @Size(max = 120) String location,
         @Size(max = 120) String deliveryLocation,
         LocalDateTime deadline,

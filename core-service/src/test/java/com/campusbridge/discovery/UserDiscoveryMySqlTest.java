@@ -1,5 +1,6 @@
 package com.campusbridge.discovery;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.discovery.dto.view.UserHomepageView;
 import com.campusbridge.discovery.service.UserDiscoveryService;
 import com.campusbridge.task.dto.view.PublicTaskSummary;
@@ -80,9 +81,9 @@ class UserDiscoveryMySqlTest {
                         PublicTaskSummary::rewardDescription, PublicTaskSummary::campus,
                         PublicTaskSummary::location, PublicTaskSummary::status)
                 .containsExactly(
-                        tuple("陪练一次英文口语", null, "请一杯咖啡", "鼓楼", "外院共享桌",
+                        tuple("陪练一次英文口语", null, "请一杯咖啡", Campus.鼓楼, "外院共享桌",
                                 com.campusbridge.task.enums.TaskStatus.COMPLETED),
-                        tuple("送一份打印稿到文科楼", 12, null, "仙林", "文学院一层前台",
+                        tuple("送一份打印稿到文科楼", 12, null, Campus.仙林, "文学院一层前台",
                                 com.campusbridge.task.enums.TaskStatus.OPEN));
     }
 

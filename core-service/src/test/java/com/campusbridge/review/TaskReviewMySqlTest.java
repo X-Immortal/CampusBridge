@@ -52,7 +52,7 @@ class TaskReviewMySqlTest {
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status,route_hint,provider_id,accepted_at)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver',?,
                     '校内协作','COMPLETED','私密位置',?,NOW())
                 """,
@@ -146,7 +146,7 @@ class TaskReviewMySqlTest {
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status,provider_id,accepted_at)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','Campus','Gate',NOW(),
+                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver',?,?,'COMPLETED',?,NOW())
                 """, publisher, title, worker);
         long id = jdbc.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);

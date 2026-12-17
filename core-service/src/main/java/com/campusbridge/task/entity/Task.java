@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.enums.CancellationReason;
 import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.RewardType;
@@ -34,7 +35,7 @@ public class Task {
     private TaskCategory category;
     private String title;
     private String description;
-    private String campus;
+    private Campus campus;
     private String location;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String deliveryLocation;

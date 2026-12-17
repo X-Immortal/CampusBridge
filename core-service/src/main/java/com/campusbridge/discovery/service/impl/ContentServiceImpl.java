@@ -1,6 +1,7 @@
 package com.campusbridge.discovery.service.impl;
 
 import com.campusbridge.account.security.CurrentCaller;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PagedResult;
@@ -50,7 +51,7 @@ public class ContentServiceImpl implements ContentService {
         if (followingOnly && viewerId == null) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
-        String campus = normalized(query.getCampus());
+        Campus campus = query.getCampus();
         boolean taskOnly = query.getCategory() != null || campus != null || query.getRewardType() != null;
         boolean includePosts = !taskOnly && (allTypes || types.contains(ContentItemType.POST));
         boolean includeTasks = tag == null && (allTypes || types.contains(ContentItemType.TASK));

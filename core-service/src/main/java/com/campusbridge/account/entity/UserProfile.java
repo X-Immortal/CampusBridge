@@ -3,6 +3,7 @@ package com.campusbridge.account.entity;
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.campusbridge.common.enums.Campus;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -24,7 +25,7 @@ public class UserProfile {
     private Long userId;
     private String nickname;
     private String bio;
-    private String campus;
+    private Campus campus;
     private String college;
     @JsonIgnore
     private Long avatarFileId;

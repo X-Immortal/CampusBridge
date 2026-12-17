@@ -3090,7 +3090,8 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         AppliedTaskView: {
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类
              * @enum {string}
@@ -3204,8 +3205,11 @@ export interface components {
             /** Format: int64 */
             authorId?: number;
             authorName?: string;
-            /** @description 任务所在校区，仅任务条目返回 */
-            campus?: string;
+            /**
+             * @description 任务所在校区，仅任务条目返回
+             * @enum {string}
+             */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类，仅任务条目返回
              * @enum {string}
@@ -3341,7 +3345,8 @@ export interface components {
         };
         /** @description 任务发布字段 */
         CreateTaskRequest: {
-            campus: string;
+            /** @enum {string} */
+            campus: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类
              * @enum {string}
@@ -3577,7 +3582,8 @@ export interface components {
             latestTasks?: components["schemas"]["HomeTaskView"][];
         };
         HomeTaskView: {
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类
              * @enum {string}
@@ -4205,7 +4211,8 @@ export interface components {
         };
         /** @description 公开主页上的任务摘要 */
         PublicTaskSummary: {
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类
              * @enum {string}
@@ -4464,7 +4471,8 @@ export interface components {
         };
         /** @description 可分次填写的任务草稿 */
         SaveTaskDraftRequest: {
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类
              * @enum {string}
@@ -4529,7 +4537,8 @@ export interface components {
             applicationId?: number;
             avatarUrl?: string;
             bio?: string;
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             college?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -4575,7 +4584,8 @@ export interface components {
             taskId?: number;
         };
         TaskDraftView: {
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类
              * @enum {string}
@@ -4651,7 +4661,8 @@ export interface components {
         };
         /** @description 任务摘要、当前履约及参与者画像 */
         TaskListItemView: {
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * Format: int32
              * @description 仅本人发布列表返回的有效待选人数
@@ -4770,7 +4781,8 @@ export interface components {
         };
         /** @description 任务摘要及当前履约信息 */
         TaskView: {
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * Format: int32
              * @description 仅本人发布列表返回的有效待选人数
@@ -4872,7 +4884,8 @@ export interface components {
         };
         UpdateUserProfileRequest: {
             bio?: string;
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             college?: string;
             interestTags?: string[];
             nickname: string;
@@ -4903,7 +4916,8 @@ export interface components {
         UserHomepageView: {
             avatarUrl?: string;
             bio?: string;
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             college?: string;
             /**
              * @description 由信用分确定的信用档位
@@ -4929,7 +4943,8 @@ export interface components {
         UserProfileView: {
             avatarUrl?: string;
             bio?: string;
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             college?: string;
             /**
              * @description 由信用分确定的信用档位
@@ -4948,7 +4963,8 @@ export interface components {
         };
         UserSearchView: {
             avatarUrl?: string;
-            campus?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             nickname?: string;
             /** Format: int64 */
             userId?: number;
@@ -7394,7 +7410,7 @@ export interface operations {
                 /** @description 按任务品类筛选；设置后只返回任务条目 */
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
                 /** @description 按任务所在校区筛选；设置后只返回任务条目 */
-                campus?: string;
+                campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
                 /** @description 按任务报酬方式筛选；设置后只返回任务条目 */
                 rewardType?: "FREE" | "ONLINE" | "OFFLINE";
                 sortBy?: "CREATED_AT" | "DEADLINE";
@@ -9954,7 +9970,7 @@ export interface operations {
             query?: {
                 keyword?: string;
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
-                campus?: string;
+                campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
                 rewardType?: "FREE" | "ONLINE" | "OFFLINE";
                 sortBy?: "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
                 /** @description 页码，从 1 开始 */
@@ -11134,7 +11150,7 @@ export interface operations {
                 role?: "REQUESTER" | "PROVIDER";
                 keyword?: string;
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
-                campus?: string;
+                campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
                 rewardType?: "FREE" | "ONLINE" | "OFFLINE";
                 sortBy?: "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
                 /** @description 页码，从 1 开始 */

@@ -1,5 +1,6 @@
 package com.campusbridge.task.dto.view;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.entity.Task;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
@@ -16,7 +17,7 @@ public record PublicTaskSummary(
         RewardType rewardType,
         @Schema(description = "线上支付报酬金额（元）") Integer rewardAmount,
         String rewardDescription,
-        String campus,
+        Campus campus,
         String location,
         LocalDateTime deadline,
         LocalDateTime deliveryDeadline,

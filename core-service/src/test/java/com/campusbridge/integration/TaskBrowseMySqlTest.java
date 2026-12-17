@@ -455,7 +455,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 + "deadline,route_hint,description,campus,location,completion_standard,"
                 + "delivery_deadline,provider_id,accepted_at,cancelled_at,cancellation_reason)"
                 + " VALUES(?,?,?,'TUTORING','APPLICATION','OFFLINE',TIMESTAMPADD(HOUR,?,NOW()),"
-                + "'private','Description','Campus','Location','Standard',NOW()+INTERVAL 3 DAY,"
+                + "'private','Description','仙林','Location','Standard',NOW()+INTERVAL 3 DAY,"
                 + "?,IF(?,NOW(),NULL),IF(?,NOW(),NULL),IF(?,'MUTUAL_RELEASE',NULL))",
                 author, title, state, hours, accepted ? provider : null, accepted, cancelled, cancelled);
         return jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND title=?", Long.class, author, title);

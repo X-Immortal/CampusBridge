@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.dto.view.BreachCounts;
@@ -64,7 +65,7 @@ public interface TaskMapper extends BaseMapper<Task> {
         return rows.convert(PublicTaskSummary::from);
     }
 
-    List<String> selectPreferredCampuses(
+    List<Campus> selectPreferredCampuses(
             @Param("userId") Long userId,
             @Param("limit") int limit);
 

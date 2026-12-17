@@ -1,5 +1,6 @@
 package com.campusbridge.discovery.mapper;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.discovery.dto.query.ContentTitleQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
 import com.campusbridge.discovery.dto.view.ContentTitleView;
@@ -16,7 +17,7 @@ import java.util.List;
 public interface ContentMapper {
     record Filters(boolean includePosts, boolean includeTasks, String keyword, String tag,
                    boolean followingOnly, Long viewerId, boolean orderByDeadline,
-                   TaskCategory category, String campus, RewardType rewardType,
+                   TaskCategory category, Campus campus, RewardType rewardType,
                    LocalDateTime now, long offset, int limit) {
     }
 

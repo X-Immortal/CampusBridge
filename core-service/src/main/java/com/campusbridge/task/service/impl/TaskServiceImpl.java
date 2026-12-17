@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.security.CurrentCaller;
 import com.campusbridge.account.security.VerifiedAccount;
 import com.campusbridge.common.contentcheck.ContentChecker;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
@@ -84,7 +85,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<String> preferredCampuses(long userId, int limit) {
+    public List<Campus> preferredCampuses(long userId, int limit) {
         return tasks.selectPreferredCampuses(userId, limit);
     }
 
@@ -221,7 +222,7 @@ public class TaskServiceImpl implements TaskService {
         Map<String, String> text = new LinkedHashMap<>();
         text.put("title", task.getTitle());
         text.put("description", task.getDescription());
-        text.put("campus", task.getCampus());
+        text.put("campus", task.getCampus().name());
         text.put("location", task.getLocation());
         text.put("deliveryLocation", task.getDeliveryLocation());
         text.put("rewardDescription", task.getRewardDescription());

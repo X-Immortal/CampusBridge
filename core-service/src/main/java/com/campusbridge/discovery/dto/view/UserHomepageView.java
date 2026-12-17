@@ -1,5 +1,6 @@
 package com.campusbridge.discovery.dto.view;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.review.dto.view.ReviewSummary;
 import java.util.List;
 
@@ -8,7 +9,7 @@ public record UserHomepageView(
         String nickname,
         String avatarUrl,
         String bio,
-        String campus,
+        Campus campus,
         String college,
         Boolean verified,
         List<String> interestTags,

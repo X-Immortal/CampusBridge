@@ -1,5 +1,6 @@
 package com.campusbridge.discovery.dto.view;
 
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.dto.view.TaskApplicationView;
 import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.RewardType;
@@ -19,7 +20,7 @@ public record MyTaskApplicationView(TaskApplicationView application, AppliedTask
             MatchingMode matchingMode,
             String title,
             String description,
-            String campus,
+            Campus campus,
             String location,
             String deliveryLocation,
             LocalDateTime deadline,

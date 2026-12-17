@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { X } from '@lucide/vue'
 import { listContent } from '@/api/discovery'
 import type { Query, Schema } from '@/api/types'
+import { campusPresets } from '@/constants/campus'
 import { contentSorts } from '@/constants/community'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import { useSessionStore } from '@/stores/session'
@@ -39,7 +40,7 @@ const sortValues = ['DEADLINE', 'CREATED_AT'] as const
 
 const category = computed(() => taskScoped.value ? readValue<typeof taskCategoryValues[number]>('category', taskCategoryValues) : undefined)
 const rewardType = computed(() => taskScoped.value ? readValue<typeof rewardTypeValues[number]>('rewardType', rewardTypeValues) : undefined)
-const campus = computed(() => taskScoped.value && typeof route.query.campus === 'string' ? route.query.campus : undefined)
+const campus = computed(() => taskScoped.value ? readValue('campus', campusPresets) : undefined)
 const sortBy = computed<ContentSort>(() => taskScoped.value
   ? readValue<ContentSort>('sort', sortValues) ?? 'DEADLINE'
   : 'CREATED_AT')

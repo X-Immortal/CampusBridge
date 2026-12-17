@@ -2,6 +2,7 @@ package com.campusbridge.integration;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.community.service.PostService;
 import com.campusbridge.review.service.ReviewService;
@@ -78,7 +79,7 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
 
     private TaskView publicTask() {
         return new TaskView(TASK_ID, REQUESTER_ID, 999L, null, null, "已选帮助者", null, null,
-                "帮取快递", "从快递点取一个包裹", "仙林校区", "南门", null, null, null, RewardType.ONLINE, null, 10, null,
+                "帮取快递", "从快递点取一个包裹", Campus.仙林, "南门", null, null, null, RewardType.ONLINE, null, 10, null,
                 true, null, TaskStatus.OPEN, null, LocalDateTime.now(), null, null, null, null, null, null);
     }
 
