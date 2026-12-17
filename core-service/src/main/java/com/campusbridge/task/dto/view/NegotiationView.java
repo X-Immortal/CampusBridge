@@ -10,11 +10,18 @@ public record NegotiationView(long id, long initiatorId, String reason,
         LocalDateTime expiresAt, NegotiationStatus status, Long handlerId, LocalDateTime handledAt,
         String rejectionReason, NegotiationExpiry expiryReason) {
     public static NegotiationView from(TaskNegotiation row, LocalDateTime now) {
-        boolean expired = row.expiredAt(now);
+        return from(row, now, null);
+    }
+
+    public static NegotiationView from(TaskNegotiation row, LocalDateTime now, LocalDateTime cancellationAt) {
+        boolean cancelledFirst = cancellationAt != null && cancellationAt.isBefore(row.getExpiresAt());
+        var deadline = cancelledFirst ? cancellationAt : row.getExpiresAt();
+        boolean expired = row.getStatus() == NegotiationStatus.PENDING && !deadline.isAfter(now);
+        var reason = cancelledFirst ? NegotiationExpiry.CANCELLED : NegotiationExpiry.TIMEOUT;
         return new NegotiationView(row.getId(), row.getInitiatorId(), row.getReason(),
                 row.getCreatedAt(), row.getExpiresAt(),
                 expired ? NegotiationStatus.EXPIRED : row.getStatus(), row.getHandlerId(),
-                expired ? row.getExpiresAt() : row.getHandledAt(), row.getRejectionReason(),
-                expired ? NegotiationExpiry.TIMEOUT : row.getExpiryReason());
+                expired ? deadline : row.getHandledAt(), row.getRejectionReason(),
+                expired ? reason : row.getExpiryReason());
     }
 }

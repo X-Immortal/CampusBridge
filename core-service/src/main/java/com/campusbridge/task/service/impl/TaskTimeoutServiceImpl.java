@@ -74,7 +74,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
             return false;
         }
         if (!task.cancellationAt().isAfter(now)) {
-            workflow.cancel(task, null, CancellationReason.DELIVERY_TIMEOUT, now);
+            workflow.cancel(task, null, CancellationReason.DELIVERY_TIMEOUT, task.cancellationAt());
             return true;
         }
         boolean expired = candidate.negotiationId() != null && workflow.expireNegotiation(task,

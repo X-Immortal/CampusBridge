@@ -99,8 +99,9 @@ public class TaskReadServiceImpl implements TaskReadService {
         var history = histories.selectForTask(taskId).stream().map(TaskHistoryView::from).toList();
         var submissions = proofs.selectForTask(taskId);
         var now = LocalDateTime.now();
-        var releases = negotiations.listForTask(taskId).stream().map(n -> NegotiationView.from(n, now)).toList();
         var cancellation = task.getStatus() == TaskStatus.IN_PROGRESS ? task.cancellationAt() : null;
+        var releases = negotiations.listForTask(taskId).stream()
+                .map(n -> NegotiationView.from(n, now, cancellation)).toList();
         var confirm = task.getStatus() == TaskStatus.PENDING_CONFIRMATION && !submissions.isEmpty()
                 ? submissions.get(0).confirmationAt() : null;
         return new TaskRecordView(history, attachments(taskId, submissions), releases,

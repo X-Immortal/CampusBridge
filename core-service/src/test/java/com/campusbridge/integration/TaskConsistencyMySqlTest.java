@@ -655,6 +655,29 @@ class TaskConsistencyMySqlTest implements TestCaller {
         });
     }
 
+    @ParameterizedTest
+    @CsvSource({"-1,CANCELLED", "0,TIMEOUT", "1,TIMEOUT"})
+    void delayedScanPreservesTheFirstExpiry(int offsetHours, NegotiationExpiry reason) {
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        matching.acceptDirect(asVerified(provider), id, 1);
+        var release = negotiations.propose(provider, id, new ProposeNegotiationRequest("无法继续"));
+        var now = LocalDateTime.now().withNano(0);
+        var expires = now.minusHours(2);
+        var cancellation = expires.plusHours(offsetHours);
+        jdbc.update("UPDATE tasks SET delivery_deadline=? WHERE id=?", cancellation.minusHours(24), id);
+        jdbc.update("UPDATE task_negotiations SET created_at=?,expires_at=? WHERE id=?",
+                expires.minusHours(24), expires, release.id());
+
+        var beforeScan = records.readRecord(id, owner).negotiations().get(0);
+        assertThat(beforeScan.status()).isEqualTo(NegotiationStatus.EXPIRED);
+        assertThat(beforeScan.expiryReason()).isEqualTo(reason);
+        assertThat(beforeScan.handledAt()).isEqualTo(offsetHours < 0 ? cancellation : expires);
+        timeouts.processTimeouts(now);
+        assertThat(state(id)).isEqualTo("CANCELLED");
+        assertThat(order(id)).isEqualTo("REFUNDED");
+        assertThat(records.readRecord(id, owner).negotiations()).containsExactly(beforeScan);
+    }
+
     @Test
     void delayedScanCannotAllowActionsAfterTheCancellationDeadline() {
         var task = tasks.createTask(asVerified(owner), form());
