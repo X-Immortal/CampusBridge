@@ -28,13 +28,12 @@ public class AccountReadServiceImpl implements AccountReadService {
         var second = users.lockAvailability(Math.max(actorId, peerId));
         var now = LocalDateTime.now().withNano(0);
         return actorId < peerId
-                ? new PairAvailability(now, available(first, now), available(second, now))
-                : new PairAvailability(now, available(second, now), available(first, now));
+                ? new PairAvailability(now, available(first), available(second))
+                : new PairAvailability(now, available(second), available(first));
     }
 
-    private boolean available(User user, LocalDateTime now) {
-        return user != null && (user.getEnabled() == 1
-                || user.getDisabledUntil() != null && !user.getDisabledUntil().isAfter(now));
+    private boolean available(User user) {
+        return user != null && Integer.valueOf(1).equals(user.getEnabled());
     }
 
     @Override
@@ -44,8 +43,7 @@ public class AccountReadServiceImpl implements AccountReadService {
 
     @Override
     public boolean enabled(long userId) {
-        var user = users.selectSessionIdentity(userId);
-        return user != null && Integer.valueOf(1).equals(user.getEnabled());
+        return available(users.selectSessionIdentity(userId));
     }
 
     @Override

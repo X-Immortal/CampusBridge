@@ -60,7 +60,7 @@
     t.status='OPEN' AND t.matching_mode='APPLICATION' AND t.deadline &gt; ${time}
     AND a.task_id=t.id AND a.status='PENDING'
     AND EXISTS (SELECT 1 FROM users u JOIN campus_verifications v ON v.verified_user_id=u.id
-                WHERE u.id=a.applicant_id AND (u.enabled=1 OR u.disabled_until &lt;= ${time}))
+                WHERE u.id=a.applicant_id AND u.enabled=1)
   </sql>
 
   <sql id="candidateCount">

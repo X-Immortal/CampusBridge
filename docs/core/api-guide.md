@@ -94,7 +94,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | 冻结与退款 | 线上任务发布时冻结一次，编辑和再次送审沿用同一托管单。`POST /tasks/{taskId}/cancel` 用于待审撤回或取消招募。审核驳回或取消任务时退回冻结报酬 |
 | 驳回后另发 | 原任务保留 `REJECTED` 和审核结论。对原任务发起编辑或取消返回 409。客户端预填需求并清空两项截止时间，允许改报酬。用户确认后通过 `POST /tasks` 或草稿发布接口创建新任务 |
 | 申请与撤回 | `POST /tasks/{taskId}/applications` 携带所见 `termsVersion` 和留言，按访问令牌中的实名资格提交。`DELETE /task-applications/{applicationId}` 撤回待选申请。申请结束时记录 `handledAt`，再次申请产生新编号 |
-| 接单与选人 | `POST /tasks/{taskId}/accept` 抢单，`POST /tasks/{taskId}/applications/{applicationId}/accept` 选人，均携带所见 `termsVersion`。服务端实时核对发布者和拟接单者的账号状态。任一方被封禁时，即使令牌有效也拒绝接单或选人 |
+| 接单与选人 | `POST /tasks/{taskId}/accept` 抢单，`POST /tasks/{taskId}/applications/{applicationId}/accept` 选人，均携带所见 `termsVersion`。服务端实时核对发布者和拟接单者的账号状态。任一方账号尚未恢复启用时，即使令牌有效也拒绝接单或选人 |
 | 放宽交付期限 | 执行中的发布者调用 `POST /tasks/{taskId}/extend` 提交新的 `deliveryDeadline`，须晚于当前期限和操作时间，且在首次正式提交后 30 天内。成功即生效 |
 | 协商解除 | 执行中的任一方调用 `POST /tasks/{taskId}/negotiations` 提交 `reason`。通过 `POST /tasks/{taskId}/negotiations/{negotiationId}/decision` 提交 `action`，发起人可 `WITHDRAW`，接收人可 `ACCEPT` 或 `REJECT`，拒绝可附 `rejectionReason`。同意后取消退款 |
 | 交付与验收 | `POST /tasks/{taskId}/completion` 提交说明和图片。发布者向同一路径下的 `/confirm` 或 `/reject` 发送 `POST`，均须在 JSON 请求体中提交最新待验 `proofId`。退回另填 `reason`，最多两次。补交至少留足 24 小时 |

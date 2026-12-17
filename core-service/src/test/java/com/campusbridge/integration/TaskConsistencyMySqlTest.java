@@ -1,6 +1,7 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.account.enums.UserRole;
+import com.campusbridge.account.service.AccountAdminService;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PageQuery;
@@ -72,6 +73,7 @@ import static org.mockito.Mockito.doAnswer;
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class TaskConsistencyMySqlTest implements TestCaller {
+    @Autowired private AccountAdminService accountAdmin;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TaskService tasks;
     @Autowired private TaskDiscoveryService discovery;
@@ -281,11 +283,15 @@ class TaskConsistencyMySqlTest implements TestCaller {
         denied(() -> matching.acceptApplication(owner, id, second, 1));
         denied(() -> tasks.edit(asVerified(owner), id, edit("13900001111", 1, 12)));
         jdbc.update("UPDATE users SET disabled_until=NOW() WHERE id=?", provider);
+        assertThat(tasks.pendingCount(owner)).isZero();
+        assertThat(matching.listApplications(owner, id)).isEmpty();
+        denied(() -> matching.acceptApplication(owner, id, second, 1));
+        accountAdmin.restoreExpiredAccounts();
         assertThat(tasks.pendingCount(owner)).isOne();
         assertThat(matching.listApplications(owner, id)).singleElement()
                 .satisfies(a -> assertThat(a.applicationId()).isEqualTo(second));
         denied(() -> tasks.edit(asVerified(owner), id, edit("修改", 1, 12)));
-        jdbc.update("UPDATE users SET disabled_until=NULL WHERE id=?", provider);
+        jdbc.update("UPDATE users SET enabled=0, disabled_until=NULL WHERE id=?", provider);
         tasks.edit(asVerified(owner), id, edit("签到路线", 1, 12));
         jdbc.update("UPDATE users SET enabled=1 WHERE id=?", provider);
         var rows = matching.listMyApplications(provider);

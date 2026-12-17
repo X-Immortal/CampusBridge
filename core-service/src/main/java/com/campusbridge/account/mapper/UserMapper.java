@@ -13,7 +13,7 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface UserMapper extends BaseMapper<User> {
-    @org.apache.ibatis.annotations.Select("SELECT id, enabled, disabled_until FROM users WHERE id=#{id} FOR SHARE")
+    @org.apache.ibatis.annotations.Select("SELECT id, enabled FROM users WHERE id=#{id} FOR SHARE")
     User lockAvailability(long id);
 
     default User selectSessionIdentity(Long id) {
