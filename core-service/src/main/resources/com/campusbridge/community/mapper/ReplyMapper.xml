@@ -86,7 +86,7 @@
     SELECT <include refid="viewColumns"/>
     FROM replies r
     <include refid="viewJoins"/>
-    WHERE r.post_id = #{postId} AND r.id = #{replyId}
+    WHERE r.post_id = #{postId} AND r.id = #{replyId} AND r.status = 'PUBLISHED'
   </select>
 
   <select id="selectByAuthorAndPostIds" resultType="com.campusbridge.community.dto.view.ReplyView$Row">

@@ -39,6 +39,7 @@ import com.campusbridge.community.mapper.PostFileMapper;
 import org.springframework.web.multipart.MultipartFile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -122,6 +123,7 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<PostView> listPosts(
             String keyword, String tag, PostStatus status, int page, int size) {
         var result = postMapper.selectWithFilters(
@@ -131,7 +133,7 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<PostView> listByAuthor(long authorId, Long viewer, boolean publicOnly,
             String keyword, String tag, PostStatus status, int page, int size) {
         var result = postMapper.selectByAuthor(Page.of(page, size), authorId, viewer, publicOnly,
@@ -141,6 +143,7 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<MyReplyPostView> listPostsRepliedByUser(
             Long userId, String keyword, String tag, PostStatus status, int page, int size) {
         if (userId == null) {
@@ -188,7 +191,7 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<ReplyView> listReplies(long postId, Long currentUserId, int page, int size, boolean archive) {
         requireReadablePost(postId, currentUserId, archive);
         if (archive) {
@@ -213,7 +216,7 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<ReplyView> listChildren(long postId, long rootId, Long viewer, int page, int size) {
         requireReadablePost(postId, viewer, false);
         var root = replyMapper.selectById(rootId);
@@ -240,7 +243,7 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PostDetailView detail(long postId, Long currentUserId, boolean archive) {
         var post = requireReadablePost(postId, currentUserId, archive);
         var pinned = post.pinnedReplyId() == null
@@ -260,7 +263,7 @@ public class PostServiceImpl implements PostService {
         var images = fileIds.stream()
                 .map(id -> FileView.from(metadata.get(id), apiPaths.postImage(postId, id))).toList();
         return new PostDetailView(post, likedByCurrentUser, markedByCurrentUser,
-                post.pinnedReplyId(), pinned == null ? null : pinned.toView(apiPaths), images);
+                pinned == null ? null : pinned.id(), pinned == null ? null : pinned.toView(apiPaths), images);
     }
 
     @Override

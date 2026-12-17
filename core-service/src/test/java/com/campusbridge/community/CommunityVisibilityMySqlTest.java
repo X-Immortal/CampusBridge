@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -75,6 +76,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     @Autowired private ReplyReportHandler replyReport;
     @Autowired private ApplicationEvents events;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private SqlSessionTemplate sql;
     @Autowired private MockMvc mvc;
     @Autowired private JwtTokenIssuer tokens;
     private long owner;
@@ -411,6 +413,25 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(51))
                 .andExpect(jsonPath("$.data.items.length()").value(1))
                 .andExpect(jsonPath("$.data.items[0].content").value("回复 51"));
+    }
+
+    @Test
+    void guestCannotReadHiddenOrNestedReplyThroughAStalePin() {
+        long post = posts.createPost(owner, new CreatePostRequest("课程求助", "课程资料", List.of())).id();
+        var root = replies.createReply(peer, post, new CreateReplyRequest(null, "课程参考书"));
+        var child = replies.createReply(owner, post, new CreateReplyRequest(root.id(), "谢谢"));
+        interactions.pinReply(owner, post, root.id());
+        assertThat(posts.detail(post, null, false).pinnedReply()).isNotNull();
+        jdbc.update("UPDATE replies SET status='HIDDEN' WHERE id=?", root.id());
+        sql.clearCache();
+        var detail = posts.detail(post, null, false);
+        assertThat(detail.pinnedReply()).isNull();
+        assertThat(detail.post().pinnedReplyId()).isNull();
+        jdbc.update("UPDATE posts SET pinned_reply_id=? WHERE id=?", child.id(), post);
+        sql.clearCache();
+        detail = posts.detail(post, null, false);
+        assertThat(detail.pinnedReply()).isNull();
+        assertThat(detail.post().pinnedReplyId()).isNull();
     }
 
     @Test

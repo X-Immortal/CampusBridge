@@ -42,7 +42,10 @@
     up.avatar_file_id,
     (SELECT JSON_ARRAYAGG(pt.tag) FROM post_tags pt WHERE pt.post_id = p.id) AS tags,
     p.title, p.content, p.status,
-    p.reply_count, p.like_count, p.mark_count, p.pinned_reply_id, p.created_at, p.updated_at,
+    p.reply_count, p.like_count, p.mark_count,
+    (SELECT r.id FROM replies r WHERE r.id = p.pinned_reply_id AND r.post_id = p.id
+      AND r.root_reply_id IS NULL AND r.status = 'PUBLISHED') AS pinned_reply_id,
+    p.created_at, p.updated_at,
     (SELECT pf.file_id FROM post_files pf WHERE pf.post_id = p.id ORDER BY pf.sort_order LIMIT 1) AS cover_file_id,
     (SELECT COUNT(*) FROM post_files pf WHERE pf.post_id = p.id) AS image_count
   </sql>
