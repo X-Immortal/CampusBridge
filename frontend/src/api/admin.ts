@@ -22,11 +22,11 @@ export function rejectContentReview(id: number, data: Schema<'ReviewReason'>) {
 }
 
 export function dashboardReportStatus() {
-  return request<NonNullable<Schema<'ApiResponseListDashboardDistributionItem'>['data']>>({ method: 'GET', url: '/admin/dashboard/report-status' })
+  return request<NonNullable<Schema<'ApiResponseListReportStatusCount'>['data']>>({ method: 'GET', url: '/admin/dashboard/report-status' })
 }
 
 export function dashboardReportTargetType() {
-  return request<NonNullable<Schema<'ApiResponseListDashboardDistributionItem'>['data']>>({ method: 'GET', url: '/admin/dashboard/report-target-type' })
+  return request<NonNullable<Schema<'ApiResponseListReportTargetCount'>['data']>>({ method: 'GET', url: '/admin/dashboard/report-target-type' })
 }
 
 export function dashboardSummary() {
@@ -34,7 +34,7 @@ export function dashboardSummary() {
 }
 
 export function dashboardTaskStatus() {
-  return request<NonNullable<Schema<'ApiResponseListDashboardDistributionItem'>['data']>>({ method: 'GET', url: '/admin/dashboard/task-status' })
+  return request<NonNullable<Schema<'ApiResponseListTaskStatusCount'>['data']>>({ method: 'GET', url: '/admin/dashboard/task-status' })
 }
 
 export function dashboardTodos() {

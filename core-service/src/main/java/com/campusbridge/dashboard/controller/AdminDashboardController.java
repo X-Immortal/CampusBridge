@@ -4,10 +4,12 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.common.web.ApiResponse;
-import com.campusbridge.dashboard.dto.view.DashboardDistributionItem;
 import com.campusbridge.dashboard.dto.view.DashboardSummary;
 import com.campusbridge.dashboard.dto.view.DashboardTodo;
 import com.campusbridge.dashboard.dto.view.DashboardTrend;
+import com.campusbridge.dashboard.dto.view.ReportStatusCount;
+import com.campusbridge.dashboard.dto.view.ReportTargetCount;
+import com.campusbridge.dashboard.dto.view.TaskStatusCount;
 import com.campusbridge.dashboard.service.AdminDashboardService;
 import lombok.RequiredArgsConstructor;
 import jakarta.validation.constraints.Min;
@@ -44,19 +46,19 @@ public class AdminDashboardController {
 
     @GetMapping("/task-status")
     @Operation(summary = "查询任务状态分布")
-    public ApiResponse<List<DashboardDistributionItem>> taskStatus() {
+    public ApiResponse<List<TaskStatusCount>> taskStatus() {
         return ApiResponse.success(adminDashboardService.getTaskStatusStats());
     }
 
     @GetMapping("/report-status")
     @Operation(summary = "查询举报状态分布")
-    public ApiResponse<List<DashboardDistributionItem>> reportStatus() {
+    public ApiResponse<List<ReportStatusCount>> reportStatus() {
         return ApiResponse.success(adminDashboardService.getReportStatusStats());
     }
 
     @GetMapping("/report-target-type")
     @Operation(summary = "查询举报目标分布")
-    public ApiResponse<List<DashboardDistributionItem>> reportTargetType() {
+    public ApiResponse<List<ReportTargetCount>> reportTargetType() {
         return ApiResponse.success(adminDashboardService.getReportTargetTypeStats());
     }
 

@@ -1,7 +1,9 @@
 package com.campusbridge.dashboard.mapper;
 
-import com.campusbridge.dashboard.dto.view.CategoryCount;
 import com.campusbridge.dashboard.dto.view.DailyCount;
+import com.campusbridge.dashboard.dto.view.ReportStatusCount;
+import com.campusbridge.dashboard.dto.view.ReportTargetCount;
+import com.campusbridge.dashboard.dto.view.TaskStatusCount;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -37,9 +39,9 @@ public interface AdminDashboardMapper {
 
     List<DailyCount> countNewPostsByDay(@Param("from") LocalDateTime from);
 
-    List<CategoryCount> countTasksByStatus();
+    List<TaskStatusCount> countTasksByStatus();
 
-    List<CategoryCount> countReportsByStatus();
+    List<ReportStatusCount> countReportsByStatus();
 
-    List<CategoryCount> countReportsByTargetType();
+    List<ReportTargetCount> countReportsByTargetType();
 }

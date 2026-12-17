@@ -2571,13 +2571,6 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
-        ApiResponseListDashboardDistributionItem: {
-            code?: string;
-            data?: components["schemas"]["DashboardDistributionItem"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
-        };
-        /** @description 接口成功响应 */
         ApiResponseListDashboardTodo: {
             code?: string;
             data?: components["schemas"]["DashboardTodo"][];
@@ -3405,11 +3398,6 @@ export interface components {
             sourceId?: number;
             /** @enum {string} */
             sourceType?: "VERIFICATION" | "FULFILLMENT" | "REVIEW" | "DISPUTE" | "MODERATION_DECISION";
-        };
-        DashboardDistributionItem: {
-            code?: string;
-            /** Format: int64 */
-            count?: number;
         };
         DashboardSummary: {
             /** Format: int64 */
@@ -5040,6 +5028,51 @@ export interface components {
             /** Format: int64 */
             userId?: number;
         };
+        ReportStatusCount: {
+            /**
+             * @description 举报的处理状态
+             * @enum {string}
+             */
+            code?: "PENDING" | "DISMISSED" | "PUNISHED";
+            /** Format: int64 */
+            count?: number;
+        };
+        TaskStatusCount: {
+            /**
+             * @description 任务状态
+             * @enum {string}
+             */
+            code?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            /** Format: int64 */
+            count?: number;
+        };
+        ReportTargetCount: {
+            /** @enum {string} */
+            code?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
+            /** Format: int64 */
+            count?: number;
+        };
+        /** @description 接口成功响应 */
+        ApiResponseListReportStatusCount: {
+            code?: string;
+            data?: components["schemas"]["ReportStatusCount"][];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponseListTaskStatusCount: {
+            code?: string;
+            data?: components["schemas"]["TaskStatusCount"][];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponseListReportTargetCount: {
+            code?: string;
+            data?: components["schemas"]["ReportTargetCount"][];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
     };
     responses: never;
     parameters: never;
@@ -5429,7 +5462,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseListDashboardDistributionItem"];
+                    "application/json": components["schemas"]["ApiResponseListReportStatusCount"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5467,7 +5500,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseListDashboardDistributionItem"];
+                    "application/json": components["schemas"]["ApiResponseListReportTargetCount"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -5543,7 +5576,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseListDashboardDistributionItem"];
+                    "application/json": components["schemas"]["ApiResponseListTaskStatusCount"];
                 };
             };
             /** @description 未认证或访问令牌无效 */

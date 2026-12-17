@@ -364,7 +364,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseListDashboardDistributionItem"
+                $ref: "#/components/schemas/ApiResponseListReportStatusCount"
           description: OK
         "401":
           content:
@@ -392,7 +392,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseListDashboardDistributionItem"
+                $ref: "#/components/schemas/ApiResponseListReportTargetCount"
           description: OK
         "401":
           content:
@@ -448,7 +448,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseListDashboardDistributionItem"
+                $ref: "#/components/schemas/ApiResponseListTaskStatusCount"
           description: OK
         "401":
           content:
@@ -7025,20 +7025,6 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    ApiResponseListDashboardDistributionItem:
-      type: object
-      description: 接口成功响应
-      properties:
-        code:
-          type: string
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/DashboardDistributionItem"
-        message:
-          type: string
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
     ApiResponseListDashboardTodo:
       type: object
       description: 接口成功响应
@@ -7077,6 +7063,34 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PostView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseListReportStatusCount:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportStatusCount"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseListReportTargetCount:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportTargetCount"
         message:
           type: string
         meta:
@@ -7133,6 +7147,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaskDraftView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ApiResponseListTaskStatusCount:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskStatusCount"
         message:
           type: string
         meta:
@@ -8460,14 +8488,6 @@ components:
       - realName
       - school
       - studentNumber
-    DashboardDistributionItem:
-      type: object
-      properties:
-        code:
-          type: string
-        count:
-          type: integer
-          format: int64
     DashboardSummary:
       type: object
       properties:
@@ -10181,6 +10201,33 @@ components:
           - TASK
           - USER
           - MESSAGE
+    ReportStatusCount:
+      type: object
+      properties:
+        code:
+          type: string
+          description: 举报的处理状态
+          enum:
+          - PENDING
+          - DISMISSED
+          - PUNISHED
+        count:
+          type: integer
+          format: int64
+    ReportTargetCount:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - POST
+          - REPLY
+          - TASK
+          - USER
+          - MESSAGE
+        count:
+          type: integer
+          format: int64
     ReportView:
       type: object
       properties:
@@ -11116,6 +11163,24 @@ components:
           format: int64
         verified:
           type: boolean
+    TaskStatusCount:
+      type: object
+      properties:
+        code:
+          type: string
+          description: 任务状态
+          enum:
+          - PENDING_REVIEW
+          - OPEN
+          - IN_PROGRESS
+          - PENDING_CONFIRMATION
+          - DISPUTED
+          - COMPLETED
+          - CANCELLED
+          - REJECTED
+        count:
+          type: integer
+          format: int64
     TaskVersionRequest:
       type: object
       properties:

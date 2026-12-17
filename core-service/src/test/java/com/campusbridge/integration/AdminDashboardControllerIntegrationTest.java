@@ -1,13 +1,18 @@
 package com.campusbridge.integration;
 
+import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.dashboard.enums.DashboardTodoType;
-import com.campusbridge.dashboard.dto.view.DashboardDistributionItem;
 import com.campusbridge.dashboard.dto.view.DashboardSummary;
 import com.campusbridge.dashboard.dto.view.DashboardTodo;
 import com.campusbridge.dashboard.dto.view.DashboardTrend;
+import com.campusbridge.dashboard.dto.view.ReportStatusCount;
+import com.campusbridge.dashboard.dto.view.ReportTargetCount;
+import com.campusbridge.dashboard.dto.view.TaskStatusCount;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.dashboard.service.AdminDashboardService;
 import com.campusbridge.account.security.JwtTokenIssuer;
+import com.campusbridge.governance.enums.ReportState;
+import com.campusbridge.task.enums.TaskStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -116,9 +121,9 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
 
     @Test
     void taskStatusStatsReturnsDistributionList() throws Exception {
-        List<DashboardDistributionItem> stats = List.of(
-                new DashboardDistributionItem("OPEN", 48L),
-                new DashboardDistributionItem("COMPLETED", 210L));
+        List<TaskStatusCount> stats = List.of(
+                new TaskStatusCount(TaskStatus.OPEN, 48L),
+                new TaskStatusCount(TaskStatus.COMPLETED, 210L));
         when(adminDashboardService.getTaskStatusStats()).thenReturn(stats);
 
         mockMvc.perform(get("/admin/dashboard/task-status")
@@ -133,9 +138,9 @@ class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixtur
     @Test
     void reportStatusAndTargetTypeEndpointsReturnLists() throws Exception {
         when(adminDashboardService.getReportStatusStats()).thenReturn(List.of(
-                new DashboardDistributionItem("PENDING", 4L)));
+                new ReportStatusCount(ReportState.PENDING, 4L)));
         when(adminDashboardService.getReportTargetTypeStats()).thenReturn(List.of(
-                new DashboardDistributionItem("TASK", 12L)));
+                new ReportTargetCount(ReportTarget.TASK, 12L)));
 
         mockMvc.perform(get("/admin/dashboard/report-status")
                         .header("Authorization", adminAuthHeader))

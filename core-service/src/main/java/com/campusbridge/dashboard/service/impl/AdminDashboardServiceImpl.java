@@ -1,16 +1,18 @@
 package com.campusbridge.dashboard.service.impl;
 
 import com.campusbridge.dashboard.enums.DashboardTodoType;
-import com.campusbridge.dashboard.dto.view.CategoryCount;
 import com.campusbridge.dashboard.dto.view.DailyCount;
-import com.campusbridge.dashboard.dto.view.DashboardDistributionItem;
 import com.campusbridge.dashboard.dto.view.DashboardSummary;
 import com.campusbridge.dashboard.dto.view.DashboardTodo;
 import com.campusbridge.dashboard.dto.view.DashboardTrend;
+import com.campusbridge.dashboard.dto.view.ReportStatusCount;
+import com.campusbridge.dashboard.dto.view.ReportTargetCount;
+import com.campusbridge.dashboard.dto.view.TaskStatusCount;
 import com.campusbridge.dashboard.mapper.AdminDashboardMapper;
 import com.campusbridge.dashboard.service.AdminDashboardService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -31,6 +33,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     private final AdminDashboardMapper adminDashboardMapper;
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DashboardSummary getSummary() {
         return new DashboardSummary(
                 safeCount(adminDashboardMapper.countAllUsers()),
@@ -47,6 +50,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DashboardTrend getTrends(int days) {
         LocalDate today = LocalDate.now();
         LocalDate startDate = today.minusDays(days - 1L);
@@ -73,21 +77,22 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     }
 
     @Override
-    public List<DashboardDistributionItem> getTaskStatusStats() {
-        return toDistribution(adminDashboardMapper.countTasksByStatus());
+    public List<TaskStatusCount> getTaskStatusStats() {
+        return adminDashboardMapper.countTasksByStatus();
     }
 
     @Override
-    public List<DashboardDistributionItem> getReportStatusStats() {
-        return toDistribution(adminDashboardMapper.countReportsByStatus());
+    public List<ReportStatusCount> getReportStatusStats() {
+        return adminDashboardMapper.countReportsByStatus();
     }
 
     @Override
-    public List<DashboardDistributionItem> getReportTargetTypeStats() {
-        return toDistribution(adminDashboardMapper.countReportsByTargetType());
+    public List<ReportTargetCount> getReportTargetTypeStats() {
+        return adminDashboardMapper.countReportsByTargetType();
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<DashboardTodo> getTodos() {
         long pendingVerifications = safeCount(adminDashboardMapper.countPendingVerifications());
         long pendingReports = safeCount(adminDashboardMapper.countPendingReports());
@@ -124,11 +129,5 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
             result.put(row.day(), row.count());
         }
         return result;
-    }
-
-    private List<DashboardDistributionItem> toDistribution(List<CategoryCount> rows) {
-        return rows.stream()
-                .map(row -> new DashboardDistributionItem(row.category(), row.count()))
-                .toList();
     }
 }

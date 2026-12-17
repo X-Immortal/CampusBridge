@@ -4,14 +4,16 @@ import type { Schema } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
 import LoadState from '@/components/shared/LoadState.vue'
 
+type Distribution = Schema<'TaskStatusCount'> | Schema<'ReportStatusCount'> | Schema<'ReportTargetCount'>
+
 const props = defineProps<{
   header: string
   labels: Record<string, string>
-  fetchData: () => Promise<Schema<'DashboardDistributionItem'>[]>
+  fetchData: () => Promise<Distribution[]>
 }>()
 
-const { data, loading, error, load } = useRequest<Schema<'DashboardDistributionItem'>[]>()
-const counts = computed(() => new Map(data.value?.map(item => [item.code, item.count])))
+const { data, loading, error, load } = useRequest<Distribution[]>()
+const counts = computed(() => new Map<string, number>(data.value?.map(item => [item.code ?? '', item.count ?? 0])))
 const total = computed(() => data.value?.reduce((sum, item) => sum + (item.count ?? 0), 0) ?? 0)
 const entries = computed(() => {
   const merged = {

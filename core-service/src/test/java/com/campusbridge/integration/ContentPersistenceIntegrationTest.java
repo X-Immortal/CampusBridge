@@ -17,6 +17,7 @@ import com.campusbridge.account.service.impl.VerificationServiceImpl;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.community.dto.request.CreateReplyRequest;
 import com.campusbridge.community.dto.view.PostView;
@@ -31,17 +32,21 @@ import com.campusbridge.community.service.impl.InteractionServiceImpl;
 import com.campusbridge.community.service.impl.ReplyServiceImpl;
 import com.campusbridge.config.MybatisPlusConfig;
 import com.campusbridge.config.TimeFieldFillHandler;
-import com.campusbridge.dashboard.dto.view.DashboardDistributionItem;
 import com.campusbridge.dashboard.dto.view.DashboardSummary;
 import com.campusbridge.dashboard.dto.view.DashboardTodo;
 import com.campusbridge.dashboard.dto.view.DashboardTrend;
+import com.campusbridge.dashboard.dto.view.ReportStatusCount;
+import com.campusbridge.dashboard.dto.view.ReportTargetCount;
+import com.campusbridge.dashboard.dto.view.TaskStatusCount;
 import com.campusbridge.dashboard.enums.DashboardTodoType;
 import com.campusbridge.dashboard.mapper.AdminDashboardMapper;
 import com.campusbridge.dashboard.service.impl.AdminDashboardServiceImpl;
 import com.campusbridge.file.service.FileService;
+import com.campusbridge.governance.enums.ReportState;
 import com.campusbridge.notification.dto.query.NotificationQuery;
 import com.campusbridge.notification.enums.NotificationCategory;
 import com.campusbridge.notification.mapper.NotificationMapper;
+import com.campusbridge.task.enums.TaskStatus;
 import java.sql.Connection;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -161,12 +166,12 @@ class ContentPersistenceIntegrationTest {
                     List.of(today.minusDays(2).format(day), today.minusDays(1).format(day), today.format(day)),
                     List.of(1L, 0L, 1L), List.of(2L, 0L, 1L), List.of(1L, 0L, 1L)));
             assertThat(dashboard.getTaskStatusStats()).containsExactlyInAnyOrder(
-                    new DashboardDistributionItem("OPEN", 1L), new DashboardDistributionItem("DISPUTED", 1L),
-                    new DashboardDistributionItem("COMPLETED", 1L), new DashboardDistributionItem("CANCELLED", 1L));
+                    new TaskStatusCount(TaskStatus.OPEN, 1L), new TaskStatusCount(TaskStatus.DISPUTED, 1L),
+                    new TaskStatusCount(TaskStatus.COMPLETED, 1L), new TaskStatusCount(TaskStatus.CANCELLED, 1L));
             assertThat(dashboard.getReportStatusStats()).containsExactlyInAnyOrder(
-                    new DashboardDistributionItem("PENDING", 2L), new DashboardDistributionItem("DISMISSED", 1L));
+                    new ReportStatusCount(ReportState.PENDING, 2L), new ReportStatusCount(ReportState.DISMISSED, 1L));
             assertThat(dashboard.getReportTargetTypeStats()).containsExactlyInAnyOrder(
-                    new DashboardDistributionItem("POST", 1L), new DashboardDistributionItem("TASK", 2L));
+                    new ReportTargetCount(ReportTarget.POST, 1L), new ReportTargetCount(ReportTarget.TASK, 2L));
             assertThat(dashboard.getTodos()).extracting(DashboardTodo::type, DashboardTodo::count)
                     .containsExactlyInAnyOrder(
                             tuple(DashboardTodoType.VERIFICATION, 1L), tuple(DashboardTodoType.REPORT, 2L),

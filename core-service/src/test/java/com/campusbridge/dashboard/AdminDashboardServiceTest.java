@@ -1,14 +1,18 @@
 package com.campusbridge.dashboard;
 
+import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.dashboard.enums.DashboardTodoType;
-import com.campusbridge.dashboard.dto.view.CategoryCount;
 import com.campusbridge.dashboard.dto.view.DailyCount;
-import com.campusbridge.dashboard.dto.view.DashboardDistributionItem;
 import com.campusbridge.dashboard.dto.view.DashboardSummary;
 import com.campusbridge.dashboard.dto.view.DashboardTodo;
 import com.campusbridge.dashboard.dto.view.DashboardTrend;
+import com.campusbridge.dashboard.dto.view.ReportStatusCount;
+import com.campusbridge.dashboard.dto.view.ReportTargetCount;
+import com.campusbridge.dashboard.dto.view.TaskStatusCount;
 import com.campusbridge.dashboard.mapper.AdminDashboardMapper;
 import com.campusbridge.dashboard.service.impl.AdminDashboardServiceImpl;
+import com.campusbridge.governance.enums.ReportState;
+import com.campusbridge.task.enums.TaskStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -121,13 +125,15 @@ class AdminDashboardServiceTest {
 
     @Test
     void distributionsReturnRawCodesAndCountsForEachDomain() {
-        when(adminDashboardMapper.countTasksByStatus()).thenReturn(List.of(row("OPEN", 48L)));
-        when(adminDashboardMapper.countReportsByStatus()).thenReturn(List.of(row("REJECTED", 2L)));
-        when(adminDashboardMapper.countReportsByTargetType()).thenReturn(List.of(row("TASK", 12L)));
+        when(adminDashboardMapper.countTasksByStatus()).thenReturn(List.of(new TaskStatusCount(TaskStatus.OPEN, 48L)));
+        when(adminDashboardMapper.countReportsByStatus())
+                .thenReturn(List.of(new ReportStatusCount(ReportState.DISMISSED, 2L)));
+        when(adminDashboardMapper.countReportsByTargetType())
+                .thenReturn(List.of(new ReportTargetCount(ReportTarget.TASK, 12L)));
 
-        assertThat(service.getTaskStatusStats()).containsExactly(new DashboardDistributionItem("OPEN", 48L));
-        assertThat(service.getReportStatusStats()).containsExactly(new DashboardDistributionItem("REJECTED", 2L));
-        assertThat(service.getReportTargetTypeStats()).containsExactly(new DashboardDistributionItem("TASK", 12L));
+        assertThat(service.getTaskStatusStats()).containsExactly(new TaskStatusCount(TaskStatus.OPEN, 48L));
+        assertThat(service.getReportStatusStats()).containsExactly(new ReportStatusCount(ReportState.DISMISSED, 2L));
+        assertThat(service.getReportTargetTypeStats()).containsExactly(new ReportTargetCount(ReportTarget.TASK, 12L));
     }
 
     @Test
@@ -165,10 +171,6 @@ class AdminDashboardServiceTest {
 
         assertThat(todos).hasSize(4);
         assertThat(todos).allMatch((item) -> item.count() == 0L);
-    }
-
-    private CategoryCount row(String status, long count) {
-        return new CategoryCount(status, count);
     }
 
     private DailyCount row(LocalDate day, long count) {
