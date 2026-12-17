@@ -158,12 +158,10 @@ class PostIntegrityTest {
 
     @Test
     void imageReadRechecksVisibilityAndPostAssociation() {
-        when(posts.selectById(10L)).thenReturn(post(PostStatus.HIDDEN));
+        when(posts.selectImageOwner(10L, 3L)).thenReturn(post(PostStatus.HIDDEN));
         assertThatThrownBy(() -> service.readImage(10L, 3L, 2L)).isInstanceOf(BusinessException.class);
         verify(files, never()).read(any());
-        when(posts.selectById(10L)).thenReturn(post(PostStatus.PUBLISHED));
-        when(postFiles.selectFileIds(10L)).thenReturn(List.of(4L));
-        assertThatThrownBy(() -> service.readImage(10L, 3L, null)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.readImage(10L, 4L, null)).isInstanceOf(BusinessException.class);
         verify(files, never()).read(any());
     }
 

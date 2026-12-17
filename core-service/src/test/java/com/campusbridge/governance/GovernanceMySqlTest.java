@@ -9,6 +9,8 @@ import com.campusbridge.common.event.ContentReviewRequested;
 import com.campusbridge.common.event.ContentReviewWithdrawn;
 import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.common.spi.ReportTarget;
+import com.campusbridge.community.dto.request.CreatePostRequest;
+import com.campusbridge.community.service.PostService;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.governance.dto.request.CreateReport;
@@ -34,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -71,6 +74,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     @TempDir static Path uploads;
     @Autowired private ReportDecisionService reports;
     @Autowired private TaskService tasks;
+    @Autowired private PostService posts;
     @Autowired private ObjectMapper json;
     @Autowired private ReviewTicketService tickets;
     @Autowired private ApplicationEventPublisher events;
@@ -427,6 +431,31 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         assertThat(db.queryForObject("SELECT COUNT(*) FROM moderation_decisions WHERE target_type='USER'"
                 + " AND target_id=?", Integer.class, owner)).isZero();
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+    }
+
+    @Test
+    void approvalWaitsForPostBeforeLockingTheTicketDuringDeletion() throws Exception {
+        long post = posts.createPost(owner, new CreatePostRequest("课程提醒", "活动签到", List.of())).id();
+        long ticket = db.queryForObject(
+                "SELECT id FROM content_review_tickets WHERE target_type='POST' AND target_id=?",
+                Long.class, post);
+        var approval = tx.execute(status -> {
+            db.queryForObject("SELECT id FROM posts WHERE id=? FOR UPDATE", Long.class, post);
+            var pending = CompletableFuture.runAsync(() ->
+                    assertThatThrownBy(() -> tickets.decide(ticket, admin, true, null))
+                            .isInstanceOfSatisfying(BusinessException.class,
+                                    ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_CONFLICT)));
+            await().atMost(Duration.ofSeconds(5)).until(() -> db.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM performance_schema.data_locks
+                      WHERE OBJECT_SCHEMA=DATABASE() AND OBJECT_NAME='posts' AND INDEX_NAME='PRIMARY'
+                        AND LOCK_DATA=? AND LOCK_STATUS='WAITING')
+                    """, Boolean.class, Long.toString(post)));
+            posts.deletePost(owner, post);
+            return pending;
+        });
+        approval.get(5, TimeUnit.SECONDS);
+        assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
+        assertThat(db.queryForObject("SELECT status FROM posts WHERE id=?", String.class, post)).isEqualTo("DELETED");
     }
 
     @Test

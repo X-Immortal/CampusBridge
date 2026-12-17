@@ -286,6 +286,24 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     }
 
     @Test
+    void imageRequiresBothCurrentAttachmentAndPostVisibility() {
+        long id = posts.createPost(owner, new CreatePostRequest("配图", "课程信息", List.of()),
+                List.of(postImage())).id();
+        long other = posts.createPost(owner, new CreatePostRequest("其他帖子", "资料", List.of())).id();
+        long image = posts.detail(id, null, false).images().get(0).id();
+        assertThat(posts.readImage(id, image, null)).isNotNull();
+        assertThatThrownBy(() -> posts.readImage(other, image, owner)).isInstanceOf(BusinessException.class);
+        posts.updatePost(owner, id, new UpdatePostRequest("报名", "活动签到", List.of(), null));
+        assertThatThrownBy(() -> posts.readImage(id, image, null)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> posts.readImage(id, image, peer)).isInstanceOf(BusinessException.class);
+        assertThat(posts.readImage(id, image, owner)).isNotNull();
+        assertThat(posts.readImage(id, image, asCaller(admin, UserRole.ADMIN, false))).isNotNull();
+        tickets.decide(pendingTicket(id), admin, true, null);
+        posts.updatePost(owner, id, new UpdatePostRequest("报名", "公开信息", List.of(), List.of()));
+        assertThatThrownBy(() -> posts.readImage(id, image, owner)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
     void listedPostsExposeCoverImageAndImageCount() {
         long illustrated = posts.createPost(owner, new CreatePostRequest("求图", "两张图", List.of()),
                 List.of(postImage(), postImage())).id();

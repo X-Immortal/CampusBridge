@@ -6,6 +6,7 @@ import com.campusbridge.common.spi.ContentReviewHandler;
 import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.community.enums.PostStatus;
 import com.campusbridge.community.mapper.PostMapper;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,14 @@ public class PostReviewHandler implements ContentReviewHandler {
     @Override
     public ContentTarget targetType() {
         return ContentTarget.POST;
+    }
+
+    @Override
+    public void lockForDecision(long targetId, Map<String, Object> snapshot) {
+        var post = posts.lock(targetId);
+        if (post == null || post.getStatus() != PostStatus.PENDING_REVIEW) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "帖子已不在待审状态");
+        }
     }
 
     @Override

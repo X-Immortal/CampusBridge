@@ -335,12 +335,10 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public FileContent readImage(Long postId, Long fileId, Long currentUserId) {
-        Post post = postMapper.selectById(postId);
+        Post post = postMapper.selectImageOwner(postId, fileId);
         if (post == null || !readable(post.getStatus(), post.getAuthorId(), currentUserId, true)) {
-            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
-        }
-        if (postFileMapper.countByPostIdAndFileId(postId, fileId) == 0) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         return fileService.read(fileId);

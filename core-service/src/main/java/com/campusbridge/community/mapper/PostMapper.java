@@ -19,6 +19,13 @@ public interface PostMapper extends BaseMapper<Post> {
 
     PostView.Row selectDetailById(Long id);
 
+    @Select("""
+            SELECT p.author_id, p.status FROM posts p
+            JOIN post_files f ON f.post_id = p.id
+            WHERE p.id = #{postId} AND f.file_id = #{fileId}
+            """)
+    Post selectImageOwner(long postId, long fileId);
+
     @Select("SELECT * FROM posts WHERE id=#{id} FOR UPDATE")
     Post lock(long id);
 
