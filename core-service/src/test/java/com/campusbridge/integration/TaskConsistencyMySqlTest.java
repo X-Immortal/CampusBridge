@@ -24,6 +24,7 @@ import com.campusbridge.task.enums.NegotiationExpiry;
 import com.campusbridge.task.enums.NegotiationStatus;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
+import com.campusbridge.task.enums.TaskEventType;
 import com.campusbridge.task.enums.TaskNextAction;
 import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskMapper;
@@ -38,6 +39,7 @@ import com.campusbridge.task.service.TaskTimeoutService;
 import com.campusbridge.task.spi.TaskReportHandler;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -53,6 +55,7 @@ import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -462,7 +465,9 @@ class TaskConsistencyMySqlTest implements TestCaller {
         long id = tasks.createTask(asVerified(owner), form()).id();
         matching.acceptDirect(asVerified(provider), id, 1);
         completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已交付"));
-        long d = disputes.open(owner, id, "交付不符", List.of()).getId();
+        var opened = disputes.open(owner, id, "交付不符", List.of());
+        assertThat(opened.getCreatedAt().getNano()).isZero();
+        long d = opened.getId();
         jdbc.update("UPDATE completion_proofs SET submitted_at=NOW()-INTERVAL 3 DAY WHERE task_id=?", id);
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(state(id)).isEqualTo("DISPUTED");
@@ -480,7 +485,16 @@ class TaskConsistencyMySqlTest implements TestCaller {
         denied(() -> disputes.resolve(other, d, ruling, "其他管理员"));
         race(() -> disputes.resolve(admin, d, ruling, "已核对"), () -> disputes.resolve(admin, d, ruling, "重复裁决"));
         assertThat(state(id)).isEqualTo(end);
-        var result = records.readRecord(id, provider).dispute();
+        var detail = records.readRecord(id, provider);
+        var result = detail.dispute();
+        assertThat(result.createdAt()).isEqualTo(opened.getCreatedAt()).isBeforeOrEqualTo(result.handledAt());
+        assertThat(detail.history()).filteredOn(h -> h.eventType() == TaskEventType.DISPUTE_OPENED)
+                .singleElement().satisfies(h -> assertThat(h.createdAt()).isEqualTo(result.createdAt()));
+        assertThat(detail.history()).filteredOn(h -> h.eventType() == TaskEventType.DISPUTE_EVIDENCE_ADDED)
+                .hasSize(2)
+                .allSatisfy(h -> assertThat(h.createdAt()).isBetween(result.createdAt(), result.handledAt()));
+        assertThat(detail.history()).filteredOn(h -> h.eventType() == TaskEventType.DISPUTE_RESOLVED)
+                .singleElement().satisfies(h -> assertThat(h.createdAt()).isEqualTo(result.handledAt()));
         assertThat(result.taskStatus().name()).isEqualTo(end);
         assertThat(result.ruling()).isEqualTo(ruling);
         assertThat(records.visibleRecord(id, other)).isNull();
@@ -698,6 +712,24 @@ class TaskConsistencyMySqlTest implements TestCaller {
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(state(id)).isEqualTo("CANCELLED");
         assertThat(order(id)).isEqualTo("REFUNDED");
+    }
+
+    @Test
+    void disputeImagesShareTheTimeOfTheirHistoryEvent() {
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        matching.acceptDirect(asVerified(provider), id, 1);
+        byte[] png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
+        var image = new MockMultipartFile("files", "evidence.png", "image/png", png);
+        var dispute = disputes.open(owner, id, "无法继续", List.of(image));
+        disputes.supplement(provider, dispute.getId(), "已完成部分", List.of(image));
+
+        var detail = disputes.read(owner, dispute.getId());
+        assertThat(detail.images()).hasSize(2);
+        assertThat(detail.images().get(0).createdAt()).isEqualTo(dispute.getCreatedAt());
+        assertThat(detail.history()).filteredOn(h -> h.eventType() == TaskEventType.DISPUTE_EVIDENCE_ADDED)
+                .singleElement()
+                .satisfies(h -> assertThat(h.createdAt()).isEqualTo(detail.images().get(1).createdAt()));
     }
 
     @Test

@@ -24,10 +24,10 @@ public interface TaskDisputeMapper extends BaseMapper<TaskDispute> {
     TaskDispute lock(long taskId, long id);
 
     @Insert("""
-            INSERT INTO task_dispute_files(dispute_id,uploader_id,file_id,note)
-            VALUES(#{id},#{user},#{file},#{note})
+            INSERT INTO task_dispute_files(dispute_id,uploader_id,file_id,note,created_at)
+            VALUES(#{id},#{user},#{file},#{note},#{now})
             """)
-    int addFile(long id, long user, long file, String note);
+    int addFile(long id, long user, long file, String note, LocalDateTime now);
 
     @Select("SELECT file_id,uploader_id,note,created_at FROM task_dispute_files"
             + " WHERE dispute_id=#{id} ORDER BY file_id")

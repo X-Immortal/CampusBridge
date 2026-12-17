@@ -57,12 +57,11 @@ public class DisputeServiceImpl implements DisputeService {
             throw new BusinessException(ErrorCode.DISPUTE_ALREADY_EXISTS);
         }
         TaskWorkflow.require(previous == TaskStatus.IN_PROGRESS || previous == TaskStatus.PENDING_CONFIRMATION);
+        var pending = previous == TaskStatus.PENDING_CONFIRMATION ? proofs.lockPending(taskId) : null;
+        var now = LocalDateTime.now().withNano(0);
         if (previous == TaskStatus.PENDING_CONFIRMATION) {
-            var pending = proofs.lockPending(taskId);
-            TaskWorkflow.require(pending != null && LocalDateTime.now().isBefore(pending.confirmationAt()));
-        }
-        if (previous == TaskStatus.IN_PROGRESS) {
-            var now = LocalDateTime.now().withNano(0);
+            TaskWorkflow.require(pending != null && now.isBefore(pending.confirmationAt()));
+        } else {
             TaskWorkflow.requireBeforeCancellation(task, now);
             workflow.expireNegotiation(task, NegotiationExpiry.DISPUTED, now, user, null);
         }
@@ -72,11 +71,12 @@ public class DisputeServiceImpl implements DisputeService {
         dispute.setInitiatorRole(user == task.getRequesterId() ? TaskRole.REQUESTER : TaskRole.PROVIDER);
         dispute.setReason(reason);
         dispute.setStatus(DisputeStatus.OPEN);
+        dispute.setCreatedAt(now);
         TaskWorkflow.require(disputes.insert(dispute) == 1);
-        attach(dispute.getId(), user, null, images);
+        attach(dispute.getId(), user, null, images, now);
         task.setStatus(TaskStatus.DISPUTED);
         workflow.save(task, previous);
-        workflow.record(task, previous, user, TaskEventType.DISPUTE_OPENED, reason, LocalDateTime.now());
+        workflow.record(task, previous, user, TaskEventType.DISPUTE_OPENED, reason, now);
         long peer = user == task.getRequesterId() ? task.getProviderId() : task.getRequesterId();
         workflow.disputeNotice(task, user, peer, NotificationType.DISPUTE_OPENED, "履约争议已提交", dispute.getId());
         return dispute;
@@ -86,9 +86,10 @@ public class DisputeServiceImpl implements DisputeService {
     public void supplement(long user, long id, String note, List<MultipartFile> images) {
         Locked locked = lockOpen(id);
         requireParticipant(locked.task(), user);
-        attach(id, user, note, images);
+        var now = LocalDateTime.now().withNano(0);
+        attach(id, user, note, images, now);
         workflow.record(locked.task(), TaskStatus.DISPUTED, user, TaskEventType.DISPUTE_EVIDENCE_ADDED,
-                note, LocalDateTime.now());
+                note, now);
     }
 
     @Override
@@ -164,11 +165,11 @@ public class DisputeServiceImpl implements DisputeService {
         }
     }
 
-    private void attach(long id, long user, String note, List<MultipartFile> images) {
+    private void attach(long id, long user, String note, List<MultipartFile> images, LocalDateTime now) {
         TaskWorkflow.validate(images.size() <= 9, "单次举证最多 9 张图片");
         for (MultipartFile image : images) {
             var file = files.save(user, FilePurpose.DISPUTE_EVIDENCE, image);
-            TaskWorkflow.require(disputes.addFile(id, user, file.getId(), note) == 1);
+            TaskWorkflow.require(disputes.addFile(id, user, file.getId(), note, now) == 1);
         }
     }
 
