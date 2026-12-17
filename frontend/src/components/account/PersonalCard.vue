@@ -107,7 +107,7 @@ onUnmounted(() => {
       </div>
       <el-button v-if="error" @click="load(getPointAccount)">重新加载积分</el-button>
       <el-button v-else type="primary" plain :disabled="!data || data.checkedInToday" :loading="busy" @click="signIn">
-        {{ data?.checkedInToday ? '今日已签到 · 连续 ' + data.streakDays + ' 天' : '签到领 5 积分' }}
+        {{ data?.checkedInToday ? '今日已签到 · 近七天 ' + (data.recentCheckInDates?.length ?? 0) + ' 天' : '签到领 5 积分' }}
       </el-button>
       <router-link class="entry" :to="{ name: 'account' }" @click="setOpen(false)"><Settings :size="16" />个人中心</router-link>
       <button class="entry" type="button" :disabled="busy" @click="logout"><LogOut :size="16" />退出登录</button>

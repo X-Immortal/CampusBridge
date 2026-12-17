@@ -41,6 +41,9 @@ class OpenApiExportTest {
         assertFalse(contract.path("paths").propertyStream()
                 .anyMatch(entry -> entry.getKey().startsWith("/api/v1/")));
         assertUploadErrors(contract);
+        var account = contract.at("/components/schemas/PointAccountView/properties");
+        assertTrue(account.has("recentCheckInDates"));
+        assertFalse(account.has("streakDays"));
         assertNewSuccessResponses(contract);
         assertSuccessMediaTypes(contract);
         assertTokenAuthContract(contract);

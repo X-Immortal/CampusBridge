@@ -11,11 +11,10 @@ public record PointAccountView(
         int balance,
         int frozenBalance,
         boolean checkedInToday,
-        @Schema(description = "截至今日的连续签到天数") int streakDays,
         @Schema(description = "最近 7 天内已签到的日期，倒序") List<LocalDate> recentCheckInDates) {
     public static PointAccountView from(PointAccount account, boolean checkedInToday,
-                                        int streakDays, List<LocalDate> recentCheckInDates) {
+                                        List<LocalDate> recentCheckInDates) {
         return new PointAccountView(account.userId(), account.balance(), account.frozenBalance(),
-                checkedInToday, streakDays, recentCheckInDates);
+                checkedInToday, recentCheckInDates);
     }
 }

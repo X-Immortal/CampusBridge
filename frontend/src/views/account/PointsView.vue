@@ -4,7 +4,7 @@ import { CalendarCheck, CheckCircle2, Coins, Lock } from '@lucide/vue'
 import { checkIn, frozenTasks, getPointAccount, listTransactions } from '@/api/account'
 import type { Result } from '@/api/types'
 import { pointTransactionTypes } from '@/constants/account'
-import { formatDateTime } from '@/composables/presentation'
+import { checkInCalendar, formatDateTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import LoadState from '@/components/shared/LoadState.vue'
 import RecordRow from '@/components/shared/RecordRow.vue'
@@ -27,6 +27,7 @@ const { busy, run } = useAction()
 const reloadAccount = () => loadAccount(getPointAccount)
 const reloadTransactions = () => load(() => listTransactions({ before: before.value, size: 20 }))
 const checkedInToday = computed(() => Boolean(account.value?.checkedInToday))
+const calendar = computed(() => checkInCalendar(account.value?.recentCheckInDates))
 const next = computed(() => {
   const items = transactions.value?.items ?? []
   return (transactions.value?.total ?? 0) > items.length ? items.at(-1)?.id : undefined
@@ -83,10 +84,16 @@ function formatDelta(delta?: number | null) {
       </el-button>
     </section>
 
-    <p v-if="account" class="muted tabular">
-      连续签到 {{ account.streakDays }} 天 · 近七天签到 {{ account.recentCheckInDates?.length ?? 0 }} 次
-      <span v-if="account.recentCheckInDates?.length">（{{ account.recentCheckInDates.map(day => day.slice(5)).join('、') }}）</span>
-    </p>
+    <section v-if="account" class="check-in tabular" aria-label="签到日历">
+      <strong>近七天已签到 {{ account.recentCheckInDates?.length ?? 0 }} 天</strong>
+      <ol>
+        <li v-for="day in calendar" :key="day.date" :class="{ checked: day.checked }">
+          <time :datetime="day.date">{{ day.date.slice(5).replace('-', '/') }}</time>
+          <CheckCircle2 v-if="day.checked" :size="16" aria-label="已签到" />
+          <span v-else aria-label="未签到">—</span>
+        </li>
+      </ol>
+    </section>
     <div class="mine-tabs">
       <button class="mine-tab" :class="{ 'is-active': panel === 'transactions' }" @click="panel = 'transactions'">积分流水</button>
       <button class="mine-tab" :class="{ 'is-active': panel === 'frozen' }" @click="panel = 'frozen'">冻结中的任务</button>
@@ -153,6 +160,30 @@ function formatDelta(delta?: number | null) {
 </template>
 
 <style scoped>
+.check-in {
+  margin-block: 16px;
+  font-size: var(--font-size-sm);
+}
+.check-in ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.check-in li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding-block: 8px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+.check-in .checked {
+  color: var(--el-color-success-dark-2);
+  background: var(--el-color-success-light-9);
+  border-radius: 8px;
+}
 button.wallet-bar__frozen { border: none; background: transparent; color: inherit; text-align: left; }
 .wallet-bar {
   display: flex;

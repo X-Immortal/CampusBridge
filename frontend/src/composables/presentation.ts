@@ -77,6 +77,14 @@ const clock = new Intl.DateTimeFormat('zh-CN', {
 const dayStamp = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Shanghai',
 })
+export function checkInCalendar(dates: readonly string[] = [], today = Date.now()) {
+  const checked = new Set(dates)
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = dayStamp.format(today - (6 - index) * dayMs)
+    return { date, checked: checked.has(date) }
+  })
+}
+
 const monthDay = new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric', day: 'numeric', timeZone: 'Asia/Shanghai',
 })

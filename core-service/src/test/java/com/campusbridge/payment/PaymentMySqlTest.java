@@ -86,7 +86,7 @@ class PaymentMySqlTest {
     }
 
     @Test
-    void streakContinuesFromYesterdayAcrossYearsAndStopsAtFirstGap() {
+    void checkInCalendarIncludesOnlyTheLastSevenDatesEvenWithGaps() {
         long id = user();
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Shanghai"));
         jdbc.batchUpdate("INSERT INTO point_check_ins(user_id,check_in_date,reward_amount) VALUES(?,?,?)",
@@ -94,17 +94,15 @@ class PaymentMySqlTest {
 
         var before = points.account(id);
         assertThat(before.checkedInToday()).isFalse();
-        assertThat(before.streakDays()).isEqualTo(399);
         assertThat(before.recentCheckInDates()).hasSize(6);
         var after = points.checkIn(id);
-        assertThat(after.streakDays()).isEqualTo(400);
+        assertThat(after.checkedInToday()).isTrue();
         assertThat(after.recentCheckInDates()).containsExactlyElementsOf(
                 IntStream.range(0, 7).mapToObj(today::minusDays).toList());
         assertThat(points.account(id)).isEqualTo(after);
 
         jdbc.update("DELETE FROM point_check_ins WHERE user_id=? AND check_in_date=?", id, today.minusDays(3));
         var withGap = points.account(id);
-        assertThat(withGap.streakDays()).isEqualTo(3);
         assertThat(withGap.recentCheckInDates()).hasSize(6).contains(today.minusDays(6));
     }
 

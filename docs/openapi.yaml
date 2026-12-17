@@ -9737,10 +9737,6 @@ components:
           items:
             type: string
             format: date
-        streakDays:
-          type: integer
-          format: int32
-          description: 截至今日的连续签到天数
         userId:
           type: integer
           format: int64

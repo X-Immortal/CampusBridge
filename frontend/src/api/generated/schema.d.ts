@@ -4074,11 +4074,6 @@ export interface components {
             frozenBalance?: number;
             /** @description 最近 7 天内已签到的日期，倒序 */
             recentCheckInDates?: string[];
-            /**
-             * Format: int32
-             * @description 截至今日的连续签到天数
-             */
-            streakDays?: number;
             /** Format: int64 */
             userId?: number;
         };

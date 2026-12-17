@@ -19,11 +19,11 @@ import com.campusbridge.payment.mapper.PointCheckInMapper;
 import com.campusbridge.payment.mapper.PointTransactionMapper;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,7 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PointServiceImpl implements PointService {
     private static final int CHECK_IN_POINTS = 5;
-    private static final int CHECK_IN_BATCH_SIZE = 64;
     private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
     private final PointAccountMapper accounts;
     private final PointCheckInMapper checkIns;
@@ -76,7 +75,7 @@ public class PointServiceImpl implements PointService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PointAccountView account(long userId) {
         PointAccount account = accounts.find(userId);
         if (account == null) {
@@ -86,32 +85,12 @@ public class PointServiceImpl implements PointService {
     }
 
     private PointAccountView view(PointAccount account, LocalDate today) {
-        var dates = checkIns.selectDates(account.userId(), today, CHECK_IN_BATCH_SIZE);
-        boolean checkedInToday = !dates.isEmpty() && dates.get(0).equals(today);
-        LocalDate firstDay = today.minusDays(6);
-        var recent = dates.stream().takeWhile(date -> !date.isBefore(firstDay)).toList();
-        LocalDate expected = checkedInToday ? today : today.minusDays(1);
-        return PointAccountView.from(account, checkedInToday, streak(account.userId(), expected, dates), recent);
-    }
-
-    private int streak(long userId, LocalDate expected, List<LocalDate> dates) {
-        int days = 0;
-        while (true) {
-            for (LocalDate date : dates) {
-                if (!date.equals(expected)) {
-                    return days;
-                }
-                days++;
-                expected = expected.minusDays(1);
-            }
-            if (dates.size() < CHECK_IN_BATCH_SIZE) {
-                return days;
-            }
-            dates = checkIns.selectDates(userId, expected, CHECK_IN_BATCH_SIZE);
-        }
+        var dates = checkIns.selectDates(account.userId(), today.minusDays(6), today);
+        return PointAccountView.from(account, dates.contains(today), dates);
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<PointTransactionView> transactions(long userId, Long before, int page, int size) {
         var rows = transactions.transactions(new Page<>(page, size), userId, before);
         return new PagedResult<>(rows.getRecords().stream().map(PointTransactionView::from).toList(),

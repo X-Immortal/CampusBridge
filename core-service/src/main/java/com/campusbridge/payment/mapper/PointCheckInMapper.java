@@ -13,8 +13,8 @@ public interface PointCheckInMapper {
 
     @Select("""
             SELECT check_in_date FROM point_check_ins
-            WHERE user_id = #{userId} AND check_in_date <= #{until}
-            ORDER BY check_in_date DESC LIMIT #{limit}
+            WHERE user_id = #{userId} AND check_in_date BETWEEN #{start} AND #{until}
+            ORDER BY check_in_date DESC
             """)
-    List<LocalDate> selectDates(long userId, LocalDate until, int limit);
+    List<LocalDate> selectDates(long userId, LocalDate start, LocalDate until);
 }
