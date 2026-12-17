@@ -97,9 +97,6 @@ public class PostServiceImpl implements PostService {
 
     @Override
     public PostView createPost(Long userId, CreatePostRequest request, List<MultipartFile> files) {
-        if (files.size() > MAX_ATTACHMENT_COUNT) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "最多提交 9 张图片");
-        }
         var tags = normalizeTags(request.tags());
         var check = check(request.title(), request.content(), tags);
 

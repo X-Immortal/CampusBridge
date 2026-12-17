@@ -44,7 +44,6 @@ public class CompletionServiceImpl implements CompletionService {
         Task task = workflow.lock(id);
         TaskWorkflow.require(task.getStatus() == TaskStatus.IN_PROGRESS);
         TaskWorkflow.owner(user, task.getProviderId());
-        TaskWorkflow.validate(attachments.size() <= 9, "完成凭证最多 9 张图片");
         var proof = new CompletionProof();
         proof.setTaskId(id);
         proof.setSubmitterId(user);

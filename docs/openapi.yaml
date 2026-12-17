@@ -2817,6 +2817,8 @@ paths:
                   items:
                     type: string
                     format: binary
+                  maxItems: 9
+                  minItems: 1
                 note:
                   type: string
                   maxLength: 300
@@ -3410,6 +3412,7 @@ paths:
                   items:
                     type: string
                     format: binary
+                  maxItems: 9
               required:
               - data
         required: true
@@ -3617,6 +3620,7 @@ paths:
                   items:
                     type: string
                     format: binary
+                  maxItems: 9
               required:
               - data
         required: true
@@ -5285,6 +5289,7 @@ paths:
                   items:
                     type: string
                     format: binary
+                  maxItems: 9
               required:
               - data
         required: true
@@ -5501,6 +5506,7 @@ paths:
                   items:
                     type: string
                     format: binary
+                  maxItems: 9
               required:
               - data
         required: true

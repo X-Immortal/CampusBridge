@@ -53,7 +53,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | 使用 `PagedResult` 的任务、积分流水、帖子、通知、会话、评价及治理列表 | `data.items`、`data.page`、`data.size`、`data.total` |
 | `GET /conversations/{id}/messages` | `items`、`hasMore`；`beforeId` 向前翻页，`afterId` 补拉更新，两者互斥 |
 
-带图内容通过业务接口随业务记录提交。multipart 中的 `data` 使用 `application/json`，多张图片使用同名 `files` 部分。头像、实名证明和私聊单图使用 `file`。单张图片上限 5 MB。读取使用响应给出的业务 URL；实名、履约、争议、治理证据和私信图片分别校验读取者与所属记录的关系。
+带图内容通过业务接口随业务记录提交。multipart 中的 `data` 使用 `application/json`，多张图片使用同名 `files` 部分。发帖、编辑帖子、提交完成凭证及发起争议每次最多上传 9 张。编辑后保留和新增的图片合计最多 9 张。图片补证每次提交 1～9 张。头像、实名证明和私聊单图使用 `file`。单张图片上限 5 MB。读取使用响应给出的业务 URL；实名、履约、争议、治理证据和私信图片分别校验读取者与所属记录的关系。
 
 ## 任务与积分
 

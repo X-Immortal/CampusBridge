@@ -20,6 +20,7 @@ import com.campusbridge.community.service.ReplyService;
 import com.campusbridge.account.security.UserPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -64,7 +65,7 @@ public class PostController {
     public ApiResponse<PostView> createPostWithImages(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestPart("data") CreatePostRequest request,
-            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+            @RequestPart(value = "files", required = false) @Size(max = 9) List<MultipartFile> files) {
         return ApiResponse.success(postService.createPost(
                 principal.getUserId(), request, files == null ? List.of() : files));
     }
@@ -128,7 +129,7 @@ public class PostController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long postId,
             @Valid @RequestPart("data") UpdatePostRequest request,
-            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+            @RequestPart(value = "files", required = false) @Size(max = 9) List<MultipartFile> files) {
         return ApiResponse.success(postService.updatePost(principal.getUserId(), postId, request, files));
     }
 

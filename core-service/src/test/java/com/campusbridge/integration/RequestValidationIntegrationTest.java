@@ -50,6 +50,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
@@ -240,6 +241,29 @@ class RequestValidationIntegrationTest {
         mvc.perform(multipart(path).file(image)).andExpect(status().isUnsupportedMediaType());
         verify(conversations).sendMessage(7L, 8L, new SendMessageRequest("约在校门口", context));
         verify(conversations).sendImageMessage(7L, 8L, image, context);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/posts", "/posts/1", "/tasks/1/completion", "/tasks/1/disputes",
+            "/disputes/1/evidence/images"})
+    void tenImagesAreRejectedBeforeCallingTheService(String path) throws Exception {
+        var request = multipart(path.equals("/posts/1") ? HttpMethod.PUT : HttpMethod.POST, path);
+        var body = switch (path) {
+            case "/posts", "/posts/1" -> "{\"title\":\"求助\",\"content\":\"课程资料\",\"tags\":[]}";
+            case "/tasks/1/completion" -> "{\"description\":\"已交付\"}";
+            case "/tasks/1/disputes" -> "{\"reason\":\"缺少材料\"}";
+            default -> null;
+        };
+        if (body != null) {
+            request.file(new MockMultipartFile("data", "", "application/json",
+                    body.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        }
+        for (int i = 0; i < 10; i++) {
+            request.file(new MockMultipartFile("files", i + ".png", "image/png", new byte[]{1}));
+        }
+        mvc.perform(request).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("files")));
+        verifyNoInteractions(posts, completions, disputes);
     }
 
     @Test

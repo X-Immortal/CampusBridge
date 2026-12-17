@@ -52,7 +52,8 @@ public class DisputeController {
     public ApiResponse<TaskDisputeView> openWithImages(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long taskId,
-            @Valid @RequestPart OpenDisputeRequest data, @RequestPart(required = false) List<MultipartFile> files) {
+            @Valid @RequestPart OpenDisputeRequest data,
+            @RequestPart(value = "files", required = false) @Size(max = 9) List<MultipartFile> files) {
         return ApiResponse.success(TaskDisputeView.from(service.open(user.getUserId(), taskId, data.reason(),
                 files == null ? List.of() : files)));
     }
@@ -87,8 +88,8 @@ public class DisputeController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<Void> evidenceWithImages(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id,
-            @RequestPart @Size(min = 1, max = 9) List<MultipartFile> files,
-            @RequestPart(required = false) @Size(max = 300) String note) {
+            @RequestPart("files") @Size(min = 1, max = 9) List<MultipartFile> files,
+            @RequestPart(value = "note", required = false) @Size(max = 300) String note) {
         service.supplement(user.getUserId(), id, note, files);
         return ApiResponse.success();
     }

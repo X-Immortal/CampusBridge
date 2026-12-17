@@ -18,9 +18,11 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Set;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.customizers.OperationCustomizer;
 import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,6 +30,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.RequestPart;
 
 import static org.springframework.http.MediaType.ALL_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
@@ -60,6 +63,37 @@ public class OpenApiConfig {
                         .description("由 Controller 与 DTO 生成。业务规则见 docs/core/srs.md。"))
                 .servers(List.of(new Server().url(apiPaths.serverUrl())))
                 .components(components);
+    }
+
+    @Bean
+    OperationCustomizer multipartArrayBounds() {
+        return (operation, handler) -> {
+            var body = operation.getRequestBody();
+            if (body == null || body.getContent() == null) {
+                return operation;
+            }
+            var multipart = body.getContent().get("multipart/form-data");
+            if (multipart == null || multipart.getSchema() == null
+                    || multipart.getSchema().getProperties() == null) {
+                return operation;
+            }
+            for (var parameter : handler.getMethodParameters()) {
+                var part = parameter.getParameterAnnotation(RequestPart.class);
+                var size = parameter.getParameterAnnotation(Size.class);
+                if (part == null || size == null) {
+                    continue;
+                }
+                var name = part.name().isEmpty() ? parameter.getParameter().getName() : part.name();
+                Schema<?> field = (Schema<?>) multipart.getSchema().getProperties().get(name);
+                if (field != null && field.getItems() != null) {
+                    field.setMaxItems(size.max());
+                    if (size.min() > 0) {
+                        field.setMinItems(size.min());
+                    }
+                }
+            }
+            return operation;
+        };
     }
 
     @Bean

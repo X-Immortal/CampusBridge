@@ -41,6 +41,14 @@ class OpenApiExportTest {
         assertFalse(contract.path("paths").propertyStream()
                 .anyMatch(entry -> entry.getKey().startsWith("/api/v1/")));
         assertUploadErrors(contract);
+        for (var operation : java.util.List.of("~1posts/post", "~1posts~1{postId}/put",
+                "~1tasks~1{taskId}~1completion/post", "~1tasks~1{taskId}~1disputes/post",
+                "~1disputes~1{id}~1evidence~1images/post")) {
+            var files = contract.at("/paths/" + operation
+                    + "/requestBody/content/multipart~1form-data/schema/properties/files");
+            assertEquals(9, files.path("maxItems").asInt(), operation);
+            assertEquals(operation.contains("evidence") ? 1 : 0, files.path("minItems").asInt(), operation);
+        }
         var account = contract.at("/components/schemas/PointAccountView/properties");
         assertTrue(account.has("recentCheckInDates"));
         assertFalse(account.has("streakDays"));

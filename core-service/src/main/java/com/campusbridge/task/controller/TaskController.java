@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -137,7 +138,7 @@ public class TaskController {
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,
             @Valid @RequestPart("data") SubmitCompletionRequest request,
-            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+            @RequestPart(value = "files", required = false) @Size(max = 9) List<MultipartFile> files) {
         return ApiResponse.success(CompletionProofView.from(completionService.submitCompletionProof(
                 principal.getUserId(), taskId, request, files == null ? List.of() : files)));
     }

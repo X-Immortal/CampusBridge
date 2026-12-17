@@ -166,7 +166,6 @@ public class DisputeServiceImpl implements DisputeService {
     }
 
     private void attach(long id, long user, String note, List<MultipartFile> images, LocalDateTime now) {
-        TaskWorkflow.validate(images.size() <= 9, "单次举证最多 9 张图片");
         for (MultipartFile image : images) {
             var file = files.save(user, FilePurpose.DISPUTE_EVIDENCE, image);
             TaskWorkflow.require(disputes.addFile(id, user, file.getId(), note, now) == 1);
