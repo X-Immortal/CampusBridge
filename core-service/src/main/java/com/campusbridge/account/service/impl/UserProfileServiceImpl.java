@@ -21,6 +21,7 @@ import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.event.AvatarReplaced;
 import com.campusbridge.file.service.FileService;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -61,7 +62,15 @@ public class UserProfileServiceImpl implements UserProfileService {
         requireUserForUpdate(currentUserId);
 
         UserProfile profile = requireProfile(currentUserId);
-        if (checker.check(ContentChecker.Mode.IMMEDIATE, request.nickname(), request.bio())
+        var interests = tagsOrEmpty(request.interestTags());
+        var skills = tagsOrEmpty(request.skillTags());
+        var fields = new ArrayList<String>();
+        fields.add(request.nickname());
+        fields.add(request.bio());
+        fields.add(request.college());
+        fields.addAll(interests);
+        fields.addAll(skills);
+        if (checker.check(ContentChecker.Mode.IMMEDIATE, fields.toArray(String[]::new))
                 .verdict() == ContentChecker.Verdict.REJECT) {
             throw new BusinessException(ErrorCode.CONTENT_BLOCKED);
         }
@@ -69,8 +78,8 @@ public class UserProfileServiceImpl implements UserProfileService {
         profile.setBio(request.bio());
         profile.setCampus(request.campus());
         profile.setCollege(request.college());
-        profile.setInterestTags(tagsOrEmpty(request.interestTags()));
-        profile.setSkillTags(tagsOrEmpty(request.skillTags()));
+        profile.setInterestTags(interests);
+        profile.setSkillTags(skills);
 
         int affectedRows = userProfileMapper.updateById(profile);
         if (affectedRows != 1) {

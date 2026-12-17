@@ -59,6 +59,9 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     @Override
     public MyReport submit(long userId, CreateReport body) {
         var evidence = handler(body.targetType()).snapshot(body.targetId(), userId);
+        if (evidence.ownerId() == userId) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "不能举报本人或本人发布的内容");
+        }
         files.lockEvidenceFiles(evidence.fileIds());
         var row = new ContentReport();
         row.setReporterId(userId);

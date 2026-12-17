@@ -117,12 +117,19 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
         long image = tx.execute(s -> files.save(owner, FilePurpose.AVATAR,
                 new MockMultipartFile("file", "avatar.png", "image/png", png)).getId());
-        db.update("UPDATE user_profiles SET avatar_file_id=? WHERE user_id=?", image, owner);
+        db.update("""
+                UPDATE user_profiles SET avatar_file_id=?, campus='仙林', college='软件学院',
+                    interest_tags=JSON_ARRAY('围棋'), skill_tags=JSON_ARRAY('数学') WHERE user_id=?
+                """, image, owner);
         var input = new CreateReport(ReportTarget.USER, owner, "违规资料", "核对头像");
         long secondReporter = user("Reader", UserRole.USER);
         long first = reports.submit(reporter, input).id();
         long second = reports.submit(secondReporter, input).id();
-        db.update("UPDATE user_profiles SET avatar_file_id=NULL,nickname='Renamed' WHERE user_id=?", owner);
+        db.update("UPDATE user_profiles SET avatar_file_id=NULL,nickname='Renamed',college=NULL WHERE user_id=?",
+                owner);
+        assertThat(reports.get(first).getEvidenceSnapshot()).containsEntry("campus", "仙林")
+                .containsEntry("college", "软件学院").containsEntry("interestTags", List.of("围棋"))
+                .containsEntry("skillTags", List.of("数学"));
         assertThat(reports.get(first).getEvidenceSnapshot()).containsEntry("nickname", "Owner");
         assertThat(reports.groups(ReportState.PENDING, ReportTarget.USER, 1, 100).items())
                 .anyMatch(group -> group.targetId() == owner && group.reportCount() == 2);
@@ -381,11 +388,17 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 conversation, owner, "第一行\n第二行");
         long message = db.queryForObject("SELECT id FROM messages WHERE conversation_id=?", Long.class, conversation);
 
-        reports.submit(reporter, new CreateReport(ReportTarget.POST, post, "举报", "请核对"));
-        reports.submit(reporter, new CreateReport(ReportTarget.REPLY, reply, "举报", "请核对"));
-        reports.submit(reporter, new CreateReport(ReportTarget.TASK, task, "举报", "请核对"));
-        reports.submit(reporter, new CreateReport(ReportTarget.MESSAGE, message, "举报", "请核对"));
-        reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "举报", "请核对"));
+        for (var report : List.of(
+                new CreateReport(ReportTarget.POST, post, "举报", "请核对"),
+                new CreateReport(ReportTarget.REPLY, reply, "举报", "请核对"),
+                new CreateReport(ReportTarget.TASK, task, "举报", "请核对"),
+                new CreateReport(ReportTarget.MESSAGE, message, "举报", "请核对"),
+                new CreateReport(ReportTarget.USER, owner, "举报", "请核对"))) {
+            assertThatThrownBy(() -> reports.submit(owner, report))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("不能举报本人");
+            reports.submit(reporter, report);
+        }
+        assertThat(reports.mine(owner, null, 1, 20).items()).isEmpty();
 
         db.update("UPDATE posts SET title='新帖子标题' WHERE id=?", post);
         db.update("UPDATE messages SET content='消息已修改' WHERE id=?", message);

@@ -34,9 +34,6 @@ public class TaskReportHandler implements ReportTargetHandler {
         if (task == null || !task.status().isReportable()) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
-        if (task.requesterId() == reporterId) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED, "不能举报自己发布的任务");
-        }
         var fields = new LinkedHashMap<String, Object>();
         fields.put("taskId", targetId);
         fields.put("status", task.status());

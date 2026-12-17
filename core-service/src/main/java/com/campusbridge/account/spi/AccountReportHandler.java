@@ -5,8 +5,8 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.common.spi.ReportTargetHandler;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -26,8 +26,15 @@ public class AccountReportHandler implements ReportTargetHandler {
         if (profile == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
-        return new Evidence(targetId, Map.of("nickname", profile.getNickname(),
-                "bio", profile.getBio() == null ? "" : profile.getBio()),
+        var fields = new LinkedHashMap<String, Object>();
+        fields.put("nickname", profile.getNickname());
+        fields.put("bio", profile.getBio());
+        fields.put("campus", profile.getCampus());
+        fields.put("college", profile.getCollege());
+        fields.put("interestTags", profile.getInterestTags());
+        fields.put("skillTags", profile.getSkillTags());
+        fields.values().removeIf(java.util.Objects::isNull);
+        return new Evidence(targetId, fields,
                 profile.getAvatarFileId() == null ? List.of() : List.of(profile.getAvatarFileId()));
     }
 

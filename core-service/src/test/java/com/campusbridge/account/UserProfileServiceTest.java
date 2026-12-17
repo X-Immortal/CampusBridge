@@ -34,8 +34,13 @@ class UserProfileServiceTest {
         when(users.selectByIdForUpdate(7L)).thenReturn(new User());
         when(profiles.selectByUserId(7L)).thenReturn(profile);
         when(profiles.updateById(profile)).thenReturn(1);
-        var rejected = new UpdateUserProfileRequest("公开昵称", "加我", null, null, null, null);
-        assertThatThrownBy(() -> service.updateMyProfile(7L, rejected)).isInstanceOf(BusinessException.class);
+        for (var rejected : List.of(
+                new UpdateUserProfileRequest("公开昵称", "加我", null, null, null, null),
+                new UpdateUserProfileRequest("公开昵称", null, null, "13900001111", null, null),
+                new UpdateUserProfileRequest("公开昵称", null, null, null, List.of("加我"), null),
+                new UpdateUserProfileRequest("公开昵称", null, null, null, null, List.of("加我")))) {
+            assertThatThrownBy(() -> service.updateMyProfile(7L, rejected)).isInstanceOf(BusinessException.class);
+        }
         var request = new UpdateUserProfileRequest("公开昵称", null, null, null, null, List.of("数学"));
         assertThat(service.updateMyProfile(7L, request).skillTags()).containsExactly("数学");
         verify(profiles).updateById(profile);
