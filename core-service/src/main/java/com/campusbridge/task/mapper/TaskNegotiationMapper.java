@@ -13,8 +13,10 @@ public interface TaskNegotiationMapper extends BaseMapper<TaskNegotiation> {
     @Select("SELECT * FROM task_negotiations WHERE pending_task_id=#{id} FOR UPDATE")
     TaskNegotiation lockPending(long id);
 
-    @Select("SELECT * FROM task_negotiations WHERE task_id=#{id} ORDER BY id DESC")
-    List<TaskNegotiation> listForTask(long id);
+    default List<TaskNegotiation> listForTask(long id) {
+        return selectList(Wrappers.<TaskNegotiation>lambdaQuery()
+                .eq(TaskNegotiation::getTaskId, id).orderByDesc(TaskNegotiation::getId));
+    }
 
     default int resolve(TaskNegotiation row) {
         return update(row, Wrappers.<TaskNegotiation>lambdaUpdate()

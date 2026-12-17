@@ -14,8 +14,9 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface TaskDisputeMapper extends BaseMapper<TaskDispute> {
-    @Select("SELECT * FROM task_disputes WHERE task_id=#{taskId}")
-    TaskDispute selectForTask(long taskId);
+    default TaskDispute selectForTask(long taskId) {
+        return selectOne(Wrappers.<TaskDispute>lambdaQuery().eq(TaskDispute::getTaskId, taskId));
+    }
 
     record EvidenceFile(long fileId, long uploaderId, String note, LocalDateTime createdAt) {
     }

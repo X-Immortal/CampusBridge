@@ -12,6 +12,9 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.type.filter.AnnotationTypeFilter;
+import org.springframework.stereotype.Service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -42,6 +45,20 @@ class PackageBoundaryTest {
             Set.of("common"), Set.of("file"), Set.of("account"),
             Set.of("payment", "chat", "community", "notification", "governance"),
             Set.of("task"), Set.of("review"), Set.of("discovery", "dashboard"));
+
+    @Test
+    void servicesImplementPublicContracts() throws ClassNotFoundException {
+        var scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new AnnotationTypeFilter(Service.class));
+        var services = scanner.findCandidateComponents("com.campusbridge");
+        assertThat(services).isNotEmpty();
+        for (var service : services) {
+            var type = Class.forName(service.getBeanClassName(), false, getClass().getClassLoader());
+            assertThat(type.getPackageName()).endsWith(".service.impl");
+            assertThat(type.getInterfaces()).as(type.getName()).anyMatch(contract ->
+                    (contract.getPackageName() + ".impl").equals(type.getPackageName()));
+        }
+    }
 
     @Test
     void topLevelPackagesAreRegistered() throws Exception {
