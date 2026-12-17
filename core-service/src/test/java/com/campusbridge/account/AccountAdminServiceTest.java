@@ -57,11 +57,11 @@ class AccountAdminServiceTest {
             assertThat(factory.getValidator().validate(request)).isEmpty();
         }
         stubTarget(UserRole.USER);
-        when(users.disable(USER_ID, days, "reason")).thenReturn(1);
+        when(users.disableOrExtend(USER_ID, days, "reason")).thenReturn(1);
 
         service.disable(USER_ID, days, "reason");
 
-        verify(users).disable(USER_ID, days, "reason");
+        verify(users).disableOrExtend(USER_ID, days, "reason");
         verify(events).publishEvent(new AccountSessionsInvalidated(USER_ID, null));
     }
 
@@ -73,6 +73,16 @@ class AccountAdminServiceTest {
                     .singleElement().satisfies(violation ->
                             assertThat(violation.getPropertyPath().toString()).isEqualTo("days"));
         }
+    }
+
+    @Test
+    void weakerSanctionDoesNotRevokeSessionsOrSendAnotherBanNotice() {
+        stubTarget(UserRole.USER);
+        when(users.disableOrExtend(USER_ID, 1, "reason")).thenReturn(0);
+
+        service.disable(USER_ID, 1, "reason");
+
+        verifyNoInteractions(events);
     }
 
     @Test

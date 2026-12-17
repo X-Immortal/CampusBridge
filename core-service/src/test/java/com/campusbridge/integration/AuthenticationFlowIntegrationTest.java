@@ -778,9 +778,11 @@ class AuthenticationFlowIntegrationTest {
         assertThat(auth.refresh(existing.cookie())).isNotNull();
         assertEnabledAndSanctionCleared(owner);
         expire(owner);
-        mvc.perform(get("/admin/users").param("keyword", " " + email + " ").param("enabled", "true")
+        mvc.perform(get("/admin/users").param("keyword", " " + email + " ").param("enabled", "false")
                         .header("Authorization", adminSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].disabledReason").value("到期测试"));
+        expiry.restoreExpiredAccounts();
         assertEnabledAndSanctionCleared(owner);
         mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\" 　\"}"))
@@ -794,6 +796,28 @@ class AuthenticationFlowIntegrationTest {
         assertEnabledAndSanctionCleared(owner);
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
                 assertThat(notices(owner, "ACCOUNT_ENABLED")).isOne());
+    }
+
+    @Test
+    @Transactional
+    void sanctionsOnlyExtendTheCurrentBanUntilExplicitlyLifted() {
+        long id = register(UUID.randomUUID() + "@example.test");
+        String state = "SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?";
+        accounts.disable(id, 7, "首次封禁");
+        var initial = jdbc.queryForMap(state, id);
+        accounts.disable(id, 1, "较短处分");
+        assertThat(jdbc.queryForMap(state, id)).isEqualTo(initial);
+        accounts.disable(id, 14, "延长封禁");
+        assertThat(jdbc.queryForObject("""
+                SELECT disabled_until > NOW() + INTERVAL 13 DAY AND disabled_reason = '延长封禁'
+                FROM users WHERE id = ?
+                """, Boolean.class, id)).isTrue();
+        accounts.disable(id, null, "永久封禁");
+        accounts.disable(id, 30, "限时封禁");
+        assertThat(jdbc.queryForMap(state, id)).containsEntry("disabled_until", null)
+                .containsEntry("disabled_reason", "永久封禁");
+        accounts.enable(id);
+        assertEnabledAndSanctionCleared(id);
     }
 
     @Test

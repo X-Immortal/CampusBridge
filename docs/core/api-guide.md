@@ -11,7 +11,7 @@ HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务�
 3. 受保护资源使用 `Authorization: Bearer <accessToken>`。访问令牌过期时，以同样的 CSRF 头和 Cookie 调用 `POST /auth/refresh`。一次只发起一次刷新，所有等待请求复用刷新结果。刷新凭据每次轮换，已消费的凭据被再次使用会撤销该设备会话。刷新期限从登录算起为七天。普通 HTTP 请求按访问令牌中签发时的角色和实名资格授权。账号封禁后，新登录和续期均被拒绝，当前访问令牌按原定时间到期；若为限时封禁且已到达 `disabled_until`，登录或续期时自动恢复账号启用状态并清空到期时间与封禁原因。
 4. `POST /auth/logout` 使用刷新 Cookie 和 CSRF 凭据，撤销本设备会话并清除刷新和 CSRF Cookie。刷新 Cookie 缺失、无效或过期时仍返回 200。原刷新会话关联的 SSE 与 WebSocket 随撤销断开。已签发的访问令牌仍可用于普通 HTTP 请求直至到期。改密用 `PUT /account/password`；忘密使用 `POST /auth/password/send-code`、`POST /auth/password/reset`；换绑邮箱使用 `PUT /account/email`、`PUT /account/email/confirm`。验证码只通过配置的邮件通道投递。
 5. 实名申请使用 `POST /verifications`，以 multipart 的 `data` JSON 部分提交姓名、学号、学校和可选院系，`file` 提交一张证明图。本人通过 `GET /verifications` 查状态和材料，或用 `DELETE /verifications/current` 撤回待审申请。管理员通过 `GET /admin/verifications` 按状态（`PENDING` / `VERIFIED` / `REJECTED`）及关键词分页查询实名审核记录（保留待审查询入口），并在 `/admin/verifications/{id}/approve`、`/reject` 下审批。审核通过后，客户端可立即续期取得带有新实名资格的访问令牌。学号首次核准授予 100 积分。
-6. 管理端通过 `GET /admin/users` 按关键词（邮箱/昵称）、账号状态与实名状态分页检索用户，通过 `POST /admin/users/{userId}/disable`（支持可选封禁天数与原因，留空为永久封禁，禁止封禁管理员账号）与 `POST /admin/users/{userId}/enable` 手动封禁和解禁账号。封禁同步撤销全部刷新会话并关闭 SSE/WebSocket；封禁与解禁均向目标用户发送站内通知。
+6. 管理端通过 `GET /admin/users` 按关键词（邮箱/昵称）、账号状态与实名状态分页检索用户，通过 `POST /admin/users/{userId}/disable`（支持可选封禁天数与原因，留空为永久封禁，禁止封禁管理员账号）与 `POST /admin/users/{userId}/enable` 手动封禁和解禁账号。后台封禁与举报封禁均取较严的处罚，永久封禁优先，限时封禁取较晚的到期时间。已有处罚更严或期限相同时返回成功，保留原原因。新增或延长封禁同步撤销全部刷新会话并关闭 SSE/WebSocket，通知目标用户。手动解禁后通知目标用户。
 
 资料、任务、草稿及筛选条件中的 `campus` 取仙林、鼓楼、浦口、苏州之一。正式任务必填，可选字段未选择时省略。
 

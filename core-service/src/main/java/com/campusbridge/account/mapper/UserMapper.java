@@ -48,8 +48,10 @@ public interface UserMapper extends BaseMapper<User> {
             UPDATE users
             SET enabled = 0, disabled_until = TIMESTAMPADD(DAY, #{days}, NOW()), disabled_reason = #{reason}
             WHERE id = #{id} AND role <> 'ADMIN'
+              AND (enabled = 1 OR (disabled_until IS NOT NULL
+                   AND (#{days} IS NULL OR disabled_until < TIMESTAMPADD(DAY, #{days}, NOW()))))
             """)
-    int disable(long id, Integer days, String reason);
+    int disableOrExtend(long id, Integer days, String reason);
 
     @Update("""
             UPDATE users SET enabled = 1, disabled_until = NULL, disabled_reason = NULL

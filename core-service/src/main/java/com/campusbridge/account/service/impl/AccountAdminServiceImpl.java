@@ -17,6 +17,7 @@ import com.campusbridge.common.web.ApiPaths;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -27,9 +28,8 @@ public class AccountAdminServiceImpl implements AccountAdminService {
     private final ApiPaths apiPaths;
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<AdminUserView> list(String keyword, Boolean enabled, Boolean verified, int page, int size) {
-        users.restoreExpiredAccounts();
         String filter = keyword == null || keyword.isBlank() ? null : keyword.strip();
         var result = users.adminList(Page.of(page, size), filter, enabled, verified);
         var items = result.getRecords().stream()
@@ -45,8 +45,8 @@ public class AccountAdminServiceImpl implements AccountAdminService {
             throw new BusinessException(ErrorCode.ACCESS_DENIED, "不能封禁管理员账号");
         }
         String detail = reason == null || reason.isBlank() ? null : reason.strip();
-        if (users.disable(userId, days, detail) != 1) {
-            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
+        if (users.disableOrExtend(userId, days, detail) == 0) {
+            return;
         }
         events.publishEvent(new AccountSessionsInvalidated(userId, null));
         String duration = days == null ? "你的账号已被永久封禁。" : "你的账号已被封禁 " + days + " 天。";
