@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
-import { BadgeCheck, Star } from '@lucide/vue'
+import { BadgeCheck } from '@lucide/vue'
 import type { Schema } from '@/api/types'
-import { creditLevels } from '@/constants/account'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const route = useRoute()
-defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputation?: Schema<'PublicReputation'> }>()
+defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputation?: Schema<'TaskReputation'> }>()
 </script>
 
 <template>
@@ -22,28 +20,11 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
           <BadgeCheck :size="13" aria-hidden="true" />
           已实名
         </span>
-        <DisplayLabel :value="reputation?.creditLevel" :labels="creditLevels" :dot="false" />
-        <span v-if="reputation?.creditScore !== undefined" class="credit-num tabular">
-          信用 {{ reputation.creditScore }} 分
-        </span>
       </div>
-      <div v-if="reputation?.reviewSummary" class="participant-card__stats tabular">
-        <span class="star-stat">
-          <Star :size="12" aria-hidden="true" />
-          {{ reputation.reviewSummary.averageRating ? reputation.reviewSummary.averageRating.toFixed(1) + ' 分' : '暂无评价' }}
-        </span>
-        <span>
-          完成发单 {{ reputation.reviewSummary.requesterCompletedCount ?? 0 }} 次
-          <template v-if="reputation.reviewSummary.requesterReviewCount">
-            · {{ Math.round((reputation.reviewSummary.requesterPositiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewSummary.requesterReviewCount }} 条）
-          </template>
-        </span>
-        <span>
-          完成接单 {{ reputation.reviewSummary.providerCompletedCount ?? 0 }} 次
-          <template v-if="reputation.reviewSummary.providerReviewCount">
-            · {{ Math.round((reputation.reviewSummary.providerPositiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewSummary.providerReviewCount }} 条）
-          </template>
-        </span>
+      <div v-if="reputation" class="participant-card__stats tabular">
+        <span v-if="reputation.completedCount != null">完成 {{ reputation.completedCount }} 次</span>
+        <span v-if="reputation.reviewCount">{{ Math.round((reputation.positiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewCount }} 条评价）</span>
+        <span v-else-if="reputation.reviewCount === 0">暂无评价</span>
       </div>
     </div>
   </div>
@@ -79,12 +60,6 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
   color: var(--color-success-text);
 }
 
-.credit-num {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  font-weight: 500;
-}
-
 .participant-card__stats {
   display: flex;
   flex-wrap: wrap;
@@ -94,11 +69,4 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
   color: var(--color-text-muted);
 }
 
-.star-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--color-gold);
-  font-weight: 600;
-}
 </style>

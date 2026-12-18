@@ -103,7 +103,7 @@ onUnmounted(() => {
       </div>
       <div class="assets tabular">
         <router-link :to="{ name: 'points' }"><b>{{ data?.balance ?? '—' }}</b>可用积分</router-link>
-        <router-link :to="{ name: 'account', query: { section: 'credit' } }"><b>{{ inbox.profile?.creditScore ?? '—' }}</b>信用分</router-link>
+        <router-link :to="{ name: 'points' }"><b>{{ data?.frozenBalance ?? '—' }}</b>冻结积分</router-link>
       </div>
       <el-button v-if="error" @click="load(getPointAccount)">重新加载积分</el-button>
       <el-button v-else type="primary" plain :disabled="!data || data.checkedInToday" :loading="busy" @click="signIn">

@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import ProfileEditor from '@/components/account/ProfileEditor.vue'
 import VerificationPanel from '@/components/account/VerificationPanel.vue'
 import SecuritySettings from '@/components/account/SecuritySettings.vue'
-import CreditHistory from '@/components/account/CreditHistory.vue'
 import BlockList from '@/components/chat/BlockList.vue'
 import MyShell from '@/components/account/MyShell.vue'
 
@@ -15,7 +14,6 @@ const section = computed(() => {
     case 'email':
     case 'password':
     case 'security': return { title: '账号安全', component: SecuritySettings }
-    case 'credit': return { title: '信用记录', component: CreditHistory }
     case 'blocks': return { title: '黑名单', component: BlockList }
     default: return { title: '个人资料', component: ProfileEditor }
   }

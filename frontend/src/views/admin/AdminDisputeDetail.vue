@@ -8,7 +8,7 @@ import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
 import { disputeRulings, disputeStatuses } from '@/constants/governance'
-import { fulfillmentRoles } from '@/constants/task'
+import { taskRoles } from '@/constants/task'
 import { useSessionStore } from '@/stores/session'
 import CompletionSubmissions from '@/components/task/CompletionSubmissions.vue'
 import DisputeEvidence from '@/components/task/DisputeEvidence.vue'
@@ -81,7 +81,7 @@ watch(id, () => {
               </el-descriptions-item>
               <el-descriptions-item label="发起人">
                 <div class="actions">
-                  <DisplayLabel :value="dispute.initiatorRole" :labels="fulfillmentRoles" :dot="false" />
+                  <DisplayLabel :value="dispute.initiatorRole" :labels="taskRoles" :dot="false" />
                   <router-link v-if="dispute.initiatorId" class="action-link" :to="{ name: 'admin-user', params: { userId: dispute.initiatorId } }">
                     {{ userNames[dispute.initiatorId] || `用户 #${dispute.initiatorId}` }}
                   </router-link>
@@ -107,7 +107,7 @@ watch(id, () => {
         </div>
         <DisputeEvidence :images="data.images" :user-names="userNames" />
         <CompletionSubmissions :submissions="data.submissions" show-authors :user-names="userNames" />
-        <FulfillmentHistory :history="data.history" show-authors :user-names="userNames" />
+        <FulfillmentHistory :negotiations="data.task.negotiations" :history="data.history" show-authors :user-names="userNames" />
         <div v-if="dispute.status === 'OPEN' && dispute.handlerId === session.identity?.id" class="admin-decision-bar">
           <DisputeRulingDialog :id="id" :latest-evidence-id="data.latestEvidenceId" :initial-note="retainedNote"
             :reward-type="data.task.rewardType" @decided="returnToQueue" @conflict="reviewEvidence" />

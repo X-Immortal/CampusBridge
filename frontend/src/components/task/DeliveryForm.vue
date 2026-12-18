@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { ApiError } from '@/api/http'
 import { submitCompletion } from '@/api/task'
 import { useAction } from '@/composables/useRequest'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import ImagePicker from '@/components/shared/ImagePicker.vue'
 
 const props = defineProps<{ taskId: number; revision: boolean; pending: boolean; expired: boolean; requiresProof?: boolean }>()
-const emit = defineEmits<{ cancel: []; submitted: [] }>()
+const emit = defineEmits<{ cancel: []; updated: [] }>()
 const description = ref('')
 const files = ref<File[]>([])
 const editor = ref<HTMLFormElement>()
@@ -21,9 +22,18 @@ onMounted(() => {
 async function submit() {
   const text = description.value.trim()
   if (!text || props.expired) return
-  if (await run(() => submitCompletion(props.taskId, { description: text }, files.value), '交付已提交，等待对方验收')) {
-    emit('submitted')
-  }
+  await run(async () => {
+    try {
+      await submitCompletion(props.taskId, { description: text }, files.value)
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 409) {
+        emit('updated')
+        throw new Error('任务状态已变化，请核对最新交付记录。')
+      }
+      throw cause
+    }
+    emit('updated')
+  }, '交付已提交，等待对方验收')
 }
 
 async function cancel() {

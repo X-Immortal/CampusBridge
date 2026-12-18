@@ -13,7 +13,6 @@ const props = defineProps<{
   targetId?: number
   label?: string
   hideTrigger?: boolean
-  fulfillmentId?: number
 }>()
 
 const quickReasons = ['广告引流 / 联系方式违规', '虚假或误导信息', '言语骚扰 / 人身攻击', '其他违规内容']
@@ -71,7 +70,6 @@ defineExpose({ open })
 <template>
   <el-button v-if="targetId && !hideTrigger" link @click="open">{{ label || '举报' }}</el-button>
   <el-dialog v-model="visible" append-to-body title="提交举报" width="min(92vw, 540px)" :close-on-click-modal="false" :before-close="close" :show-close="!busy" :close-on-press-escape="!busy">
-    <p v-if="fulfillmentId" class="dialog-consequence">交付或报酬有分歧？<router-link class="action-link" :to="{ name: 'fulfillment-detail', params: { fulfillmentId } }">前往任务进展申请争议处理</router-link></p>
     <el-form ref="form" :model="data" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <div class="reason-presets" role="group" aria-label="常见举报原因">
         <button

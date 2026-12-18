@@ -17,10 +17,6 @@ export function image(id: number, fileId: number) {
   return getBusinessImage(`/api/v1/disputes/${id}/images/${fileId}`)
 }
 
-export function getFulfillmentDetail(fulfillmentId: number) {
-  return request<NonNullable<Schema<'ApiResponseFulfillmentDetailView'>['data']>>({ method: 'GET', url: `/fulfillments/${fulfillmentId}` })
-}
-
 export function pageMyApplications(params: Query<'pageMyApplications'>) {
   return request<Result<'pageMyApplications'>>({ method: 'GET', url: '/task-applications/mine/page', params })
 }
@@ -62,11 +58,15 @@ export function createTask(data: Schema<'CreateTaskRequest'>) {
 }
 
 export function getTaskDetail(taskId: number) {
-  return request<NonNullable<Schema<'ApiResponseTaskListItemView'>['data']>>({ method: 'GET', url: `/tasks/${taskId}` })
+  return request<Result<'getTaskDetail'>>({ method: 'GET', url: `/tasks/${taskId}` })
 }
 
-export function acceptDirect(taskId: number) {
-  return request<NonNullable<Schema<'ApiResponseTaskFulfillmentView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/accept` })
+export function editTask(taskId: number, data: Schema<'EditTaskRequest'>) {
+  return request<Result<'editTask'>>({ method: 'PUT', url: `/tasks/${taskId}`, data })
+}
+
+export function acceptDirect(taskId: number, data: Schema<'TaskVersionRequest'>) {
+  return request<Result<'acceptDirect'>>({ method: 'POST', url: `/tasks/${taskId}/accept`, data })
 }
 
 export function listApplications(taskId: number) {
@@ -77,8 +77,8 @@ export function createApplication(taskId: number, data: Schema<'CreateTaskApplic
   return request<NonNullable<Schema<'ApiResponseTaskApplicationView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/applications`, data })
 }
 
-export function acceptApplication(taskId: number, applicationId: number) {
-  return request<NonNullable<Schema<'ApiResponseTaskApplicationView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/applications/${applicationId}/accept` })
+export function acceptApplication(taskId: number, applicationId: number, data: Schema<'TaskVersionRequest'>) {
+  return request<NonNullable<Schema<'ApiResponseTaskApplicationView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/applications/${applicationId}/accept`, data })
 }
 
 export function cancelTask(taskId: number) {
@@ -105,24 +105,22 @@ export function openDispute(taskId: number, data: Schema<'OpenDisputeRequest'>, 
   return request<NonNullable<Schema<'ApiResponseTaskDisputeView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/disputes`, data: files.length ? multipart({ data: jsonPart(data), files }) : data })
 }
 
-export function listTaskFulfillments(taskId: number) {
-  return request<NonNullable<Schema<'ApiResponseListFulfillmentView'>['data']>>({ method: 'GET', url: `/tasks/${taskId}/fulfillments` })
+export function extendTask(taskId: number, data: Schema<'ExtendTaskRequest'>) {
+  return request<Result<'extendTask'>>({ method: 'POST', url: `/tasks/${taskId}/extend`, data })
 }
 
-export function proposeNegotiation(taskId: number, fulfillmentId: number, data: Schema<'ProposeNegotiationRequest'>) {
-  return request<Schema<'NegotiationView'>>({
-    method: 'POST', url: '/tasks/' + taskId + '/fulfillments/' + fulfillmentId + '/negotiations', data
+export function proposeNegotiation(taskId: number, data: Schema<'ProposeNegotiationRequest'>) {
+  return request<Result<'proposeNegotiation'>>({ method: 'POST', url: `/tasks/${taskId}/negotiations`, data })
+}
+
+export function handleNegotiation(taskId: number, id: number, data: Schema<'HandleNegotiationRequest'>) {
+  return request<Result<'handleNegotiation'>>({
+    method: 'POST', url: `/tasks/${taskId}/negotiations/${id}/decision`, data
   })
 }
 
-export function handleNegotiation(taskId: number, fulfillmentId: number, id: number, data: Schema<'HandleNegotiationRequest'>) {
-  return request<Schema<'NegotiationView'>>({
-    method: 'POST', url: '/tasks/' + taskId + '/fulfillments/' + fulfillmentId + '/negotiations/' + id + '/decision', data
-  })
-}
-
-export function listReviews(taskId: number, params?: Query<'listReviews'>) {
-  return request<NonNullable<Schema<'ApiResponseListReviewView'>['data']>>({ method: 'GET', url: `/tasks/${taskId}/reviews`, params })
+export function listReviews(taskId: number) {
+  return request<Result<'listReviews'>>({ method: 'GET', url: `/tasks/${taskId}/reviews` })
 }
 
 export function createReview(taskId: number, data: Schema<'CreateReviewRequest'>) {

@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useRequest } from '@/composables/useRequest'
+import { getTaskDetail } from '@/api/task'
+import type { Schema } from '@/api/types'
+import { useTaskOverviewStore } from '@/stores/task-overview'
+import LoadState from '@/components/shared/LoadState.vue'
 import TaskRowHeader, { type TaskRowProps } from './TaskRowHeader.vue'
 import FulfillmentPanel from './FulfillmentPanel.vue'
 
@@ -8,21 +13,39 @@ const props = defineProps<TaskRowProps>()
 const route = useRoute()
 const id = computed(() => {
   const to = props.to
-  if (to && typeof to === 'object' && 'name' in to && to.name === 'fulfillment-detail') return Number(to.params?.fulfillmentId)
+  if (props.expandable && to && typeof to === 'object' && 'name' in to && to.name === 'task-detail') return Number(to.params?.taskId)
   return undefined
 })
-const expanded = computed(() => !!id.value && route.query.collaboration === String(id.value))
+const expanded = computed(() => !!id.value && route.query.expandedTask === String(id.value))
+
+const overview = useTaskOverviewStore()
+const { data, loading, error, load } = useRequest<Schema<'TaskDetailView'>>()
+function reload() {
+  const taskId = id.value
+  if (expanded.value && taskId) void load(() => getTaskDetail(taskId))
+}
+watch([expanded, id], () => {
+  data.value = undefined
+  reload()
+}, { immediate: true })
+watch(() => overview.revision, reload)
 
 const article = ref<HTMLElement>()
 watch(expanded, open => {
-  if (!open && route.query.collaboration) return
+  if (!open && route.query.expandedTask) return
   article.value?.querySelector<HTMLElement>('.card-link')?.focus({ preventScroll: true })
 }, { flush: 'post' })
 </script>
 
 <template>
   <article ref="article" class="work-row" :class="{ open: expanded }">
-    <FulfillmentPanel v-if="expanded && id" :key="id" :id="id" :row="props" />
+    <template v-if="expanded && id">
+      <TaskRowHeader v-if="!data || error" v-bind="props" :toggle-id="id" expanded />
+      <LoadState :loading="loading && !data" :error="error" @retry="reload">
+        <FulfillmentPanel v-if="data?.myRole && data.providerId" :key="id" :task="data" :row="props" @updated="overview.refresh" />
+        <router-link v-else :to="{ name: 'task-detail', params: { taskId: id } }">查看最新任务</router-link>
+      </LoadState>
+    </template>
     <TaskRowHeader v-else v-bind="props" :toggle-id="id">
       <template #icon><slot name="icon" /></template>
       <slot />

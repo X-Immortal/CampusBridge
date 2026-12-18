@@ -8,6 +8,7 @@ const icons = { pending: CircleDot, waiting: Clock3, done: CheckCircle2, warning
 export interface TaskRowProps {
   to?: RouteLocationRaw
   applicants?: number
+  expandable?: boolean
   title?: string
   peerName?: string
   peerId?: number
@@ -25,7 +26,7 @@ function toggleRow(event: MouseEvent) {
   if (!props.toggleId || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return
   if (!props.expanded && !canExpandCollaboration()) return
   event.preventDefault()
-  void router.replace({ query: { ...route.query, collaboration: props.expanded ? undefined : String(props.toggleId) } })
+  void router.replace({ query: { ...route.query, expandedTask: props.expanded ? undefined : String(props.toggleId) } })
 }
 </script>
 

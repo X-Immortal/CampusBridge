@@ -11,7 +11,7 @@ import { defaultMatchingMode, toCreateTaskRequest, toDraftRequest } from '@/comp
 type Draft = Schema<'SaveTaskDraftRequest'>
 
 const form = defineModel<Draft>({ required: true })
-const props = defineProps<{ busy?: boolean; availablePoints?: number }>()
+const props = defineProps<{ busy?: boolean; availablePoints?: number; original?: Schema<'TaskDetailView'>; conflict?: boolean }>()
 const emit = defineEmits<{
   save: [body: Draft]
   publish: [body: Schema<'CreateTaskRequest'>]
@@ -19,7 +19,7 @@ const emit = defineEmits<{
 const formRef = ref<FormInstance>()
 
 const insufficientPoints = computed(() => (
-  form.value.rewardType === 'ONLINE'
+  !props.original && form.value.rewardType === 'ONLINE'
   && props.availablePoints !== undefined
   && (form.value.rewardAmount ?? 0) > props.availablePoints
 ))
@@ -41,7 +41,7 @@ const rules = computed<FormRules<Draft>>(() => ({
   deliveryDeadline: [{
     required: true,
     validator: (_rule, value: string, callback) => {
-      const message = deliveryTimeError(value, form.value.deadline)
+      const message = deliveryTimeError(value, form.value.deadline, props.original?.createdAt)
       callback(message ? new Error(message) : undefined)
     }
   }],
@@ -78,7 +78,7 @@ function setDeadlineHours(hours: number) {
 
 function disableDeliveryDate(date: Date) {
   const start = campusTimestamp(formatBeijingLocal(date).slice(0, 10) + 'T00:00:00')
-  return start > deliveryLimit() || start + 86_400_000 <= Math.max(Date.now(), campusTimestamp(form.value.deadline) || 0)
+  return start > deliveryLimit(props.original?.createdAt) || start + 86_400_000 <= Math.max(Date.now(), campusTimestamp(form.value.deadline) || 0)
 }
 
 const preview = ref(false)
@@ -223,7 +223,7 @@ function confirmPublish() {
     <fieldset class="form-group">
       <legend class="form-group__title">任务报酬</legend>
       <el-form-item prop="rewardType" label="报酬方式">
-        <el-radio-group v-model="form.rewardType">
+        <el-radio-group v-model="form.rewardType" :disabled="!!original">
           <el-radio-button v-for="(label, value) in rewardTypes" :key="value" :value="value">{{ label }}</el-radio-button>
         </el-radio-group>
       </el-form-item>
@@ -231,14 +231,15 @@ function confirmPublish() {
       <div v-if="form.rewardType === 'ONLINE'" class="points-row">
         <el-form-item prop="rewardAmount" label="线上报酬金额（元）">
           <div>
-            <el-input-number v-model="form.rewardAmount" :min="1" :max="2147483647" :precision="0" controls-position="right" />
+            <el-input-number v-model="form.rewardAmount" :disabled="!!original" :min="1" :max="2147483647" :precision="0" controls-position="right" />
 
           </div>
         </el-form-item>
         <div class="payment-channel">
           <span>支付方式</span><strong>站内积分</strong>
-          <span class="tabular">当前可用 {{ availablePoints ?? '—' }} 积分</span>
-          <span v-if="availablePoints !== undefined && form.rewardAmount && !insufficientPoints" class="tabular">
+          <span v-if="original">沿用已冻结的 {{ form.rewardAmount }} 积分。</span>
+          <span v-else class="tabular">当前可用 {{ availablePoints ?? '—' }} 积分</span>
+          <span v-if="!original && availablePoints !== undefined && form.rewardAmount && !insufficientPoints" class="tabular">
             发布后冻结 {{ form.rewardAmount }} 积分，还可用 {{ availablePoints - form.rewardAmount }} 积分
           </span>
           <span class="muted">1 积分 = ¥1，发布时托管，验收后结算。</span>
@@ -268,9 +269,9 @@ function confirmPublish() {
     </fieldset>
 
     <div class="editor-footer">
-      <span class="publish-consequence">草稿不送审、不冻结。正式发布后无法修改。</span>
-      <el-button :disabled="busy" @click="emit('save', toDraftRequest(form))">保存到草稿箱</el-button>
-      <el-button type="primary" native-type="submit" :loading="busy" :disabled="insufficientPoints">核对并发布</el-button>
+      <span class="publish-consequence">{{ original ? '报酬类型与金额已锁定。' : '草稿不送审、不冻结。发布后报酬类型与金额锁定。' }}</span>
+      <el-button v-if="!original" :disabled="busy" @click="emit('save', toDraftRequest(form))">保存到草稿箱</el-button>
+      <el-button type="primary" native-type="submit" :loading="busy" :disabled="insufficientPoints || conflict">{{ original ? '核对修改' : '核对并发布' }}</el-button>
     </div>
   </el-form>
   <el-dialog v-model="preview" title="核对任务" width="min(520px, 94vw)" append-to-body>
@@ -285,14 +286,16 @@ function confirmPublish() {
         <span>招募截止 {{ form.deadline?.replace('T', ' ') }}</span>
         <span>交付截止 {{ form.deliveryDeadline?.replace('T', ' ') }}</span>
       </div>
-      <p v-if="form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }} · 发布时冻结 {{ form.rewardAmount }} 积分<span v-if="availablePoints !== undefined && form.rewardAmount">，剩余可用 {{ availablePoints - form.rewardAmount }} 积分</span></p>
+      <p v-if="original && form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }} · 沿用已冻结的 {{ form.rewardAmount }} 积分</p>
+      <p v-else-if="form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }} · 发布时冻结 {{ form.rewardAmount }} 积分<span v-if="!original && availablePoints !== undefined && form.rewardAmount">，剩余可用 {{ availablePoints - form.rewardAmount }} 积分</span></p>
       <p v-else>{{ form.rewardType === 'OFFLINE' ? '线下协商' : '无偿' }} · 不冻结积分</p>
       <p v-if="form.rewardDescription">{{ form.rewardDescription }}</p>
-      <strong>正式发布后无法修改。</strong>
+      <strong v-if="original">保存将取消剩余待选申请，任务可能需要重新审核。</strong>
+      <strong v-else>发布后报酬类型与金额锁定。</strong>
     </div>
     <template #footer>
       <el-button @click="preview = false">继续修改</el-button>
-      <el-button type="primary" :loading="busy" :disabled="insufficientPoints" @click="confirmPublish">确认发布任务</el-button>
+      <el-button type="primary" :loading="busy" :disabled="insufficientPoints || conflict" @click="confirmPublish">{{ original ? '确认保存修改' : '确认发布任务' }}</el-button>
     </template>
   </el-dialog>
 </template>

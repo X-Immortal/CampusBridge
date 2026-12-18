@@ -3,13 +3,13 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { formatDateTime, noticeTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
-import { fulfillmentEvents, fulfillmentStatuses } from '@/constants/task'
+import { taskEvents, taskStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import NegotiationSummary from './NegotiationSummary.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{
-  history?: Schema<'FulfillmentHistoryView'>[]
+  history?: Schema<'TaskHistoryView'>[]
   negotiations?: Schema<'NegotiationView'>[]
   showAuthors?: boolean
   userNames?: Record<number, string>
@@ -17,18 +17,7 @@ const props = defineProps<{
 
 const route = useRoute()
 const requests = computed(() => new Map(props.negotiations?.map(item => [item.id, item])))
-function eventLabel(event: Schema<'FulfillmentHistoryView'>) {
-  const item = event.negotiationId && requests.value.get(event.negotiationId)
-  if (item) {
-    const kind = item.kind === 'EXTEND' ? '延期' : '解除合作'
-    switch (event.eventType) {
-      case 'NEGOTIATION_REQUESTED': return '申请' + kind
-      case 'NEGOTIATION_ACCEPTED': return '同意' + kind
-      case 'NEGOTIATION_REJECTED': return '拒绝' + kind
-      case 'NEGOTIATION_WITHDRAWN': return '撤回' + kind + '申请'
-      case 'NEGOTIATION_EXPIRED': return kind + '申请失效'
-    }
-  }
+function eventLabel(event: Schema<'TaskHistoryView'>) {
   if (!route.meta.admin) {
     switch (event.eventType) {
       case 'COMPLETION_CONFIRMED': return '验收通过'
@@ -38,7 +27,7 @@ function eventLabel(event: Schema<'FulfillmentHistoryView'>) {
       case 'DISPUTE_RESOLVED': return '平台已作出裁决'
     }
   }
-  return fulfillmentEvents[event.eventType]
+  return taskEvents[event.eventType]
 }
 
 const expanded = ref(false)
@@ -71,9 +60,9 @@ function operatorLabel(userId?: number) {
           <div class="history-row">
             <div v-if="route.meta.admin" class="actions">
               <strong>{{ eventLabel(event) }}</strong>
-              <DisplayLabel v-if="event.fromStatus && event.fromStatus !== event.toStatus" :value="event.fromStatus" :labels="fulfillmentStatuses" />
+              <DisplayLabel v-if="event.fromStatus && event.fromStatus !== event.toStatus" :value="event.fromStatus" :labels="taskStatuses" />
               <span v-if="event.fromStatus && event.fromStatus !== event.toStatus" class="muted" aria-label="变更为">→</span>
-              <DisplayLabel v-if="event.fromStatus !== event.toStatus" :value="event.toStatus" :labels="fulfillmentStatuses" />
+              <DisplayLabel v-if="event.fromStatus !== event.toStatus" :value="event.toStatus" :labels="taskStatuses" />
               <template v-if="showAuthors && event.operatorId">
                 <router-link
                   class="crumb-link"
@@ -95,6 +84,9 @@ function operatorLabel(userId?: number) {
             </div>
             <NegotiationSummary v-if="event.negotiationId && requests.has(event.negotiationId) && event.eventType !== 'NEGOTIATION_REQUESTED'"
               history :item="requests.get(event.negotiationId)!" />
+            <p v-if="event.originalDeadline && event.newDeadline" class="history-note">
+              交付截止由 {{ formatDateTime(event.originalDeadline) }} 改为 {{ formatDateTime(event.newDeadline) }}
+            </p>
             <p v-if="event.note" class="preserve-lines history-note">{{ event.note }}</p>
           </div>
         </el-timeline-item>

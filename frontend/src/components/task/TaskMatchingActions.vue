@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import type { Result, Schema } from '@/api/types'
 import { acceptDirect, createApplication, pageMyApplications, withdrawApplication } from '@/api/task'
-import { useTaskOverviewStore } from '@/stores/task-overview'
+import { ApiError } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
@@ -11,18 +11,16 @@ import { applicationStatuses } from '@/constants/task'
 import { formatDateTime } from '@/composables/presentation'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 
-const props = defineProps<{ task: Schema<'TaskListItemView'>; recruiting: boolean }>()
+const props = defineProps<{ task: Schema<'TaskDetailView'>; recruiting: boolean }>()
 const emit = defineEmits<{ updated: [] }>()
-const router = useRouter()
 const route = useRoute()
 const session = useSessionStore()
-const overview = useTaskOverviewStore()
 const { busy, run } = useAction()
 const { data, loading, error, load } = useRequest<Result<'pageMyApplications'>>()
 const applying = ref(false)
-const applyMessage = ref('')
+const applyMessage = defineModel<string>('message', { required: true })
 const applyError = ref('')
-const { confirmDiscard } = useUnsavedChanges(() => applying.value && !!applyMessage.value.trim(), () => busy.value && applying.value)
+const { confirmDiscard } = useUnsavedChanges(() => !!applyMessage.value.trim(), () => busy.value && applying.value)
 
 const ownApplication = computed(() => {
   const item = data.value?.items?.[0]
@@ -39,23 +37,23 @@ function reloadApplications() {
   }
 }
 
+function refreshOnConflict(error: unknown): never {
+  if (error instanceof ApiError && (error.status === 403 || error.status === 409)) {
+    emit('updated')
+    void reloadApplications()
+    if (error.status === 409) throw new Error('任务或申请已变化，请重新核对任务约定。')
+  }
+  throw error
+}
+
 async function take() {
-  const id = props.task.id
-  if (!id) return
-  await run(async () => {
-    const fulfillment = await acceptDirect(id)
-    if (fulfillment.id) {
-      void overview.refresh()
-      await router.push({ name: 'fulfillment-detail', params: { fulfillmentId: fulfillment.id } })
-    } else {
-      emit('updated')
-    }
-  }, '已接单')
+  const { id, termsVersion } = props.task
+  if (!id || !termsVersion || !props.recruiting) return
+  if (await run(() => acceptDirect(id, { termsVersion }).catch(refreshOnConflict), '已接单')) emit('updated')
 }
 
 function startApply() {
   applying.value = true
-  applyMessage.value = ''
   applyError.value = ''
 }
 
@@ -67,15 +65,15 @@ async function cancelApply() {
 }
 
 async function submitApply() {
-  const id = props.task.id
-  if (!id) return
+  const { id, termsVersion } = props.task
+  if (!id || !termsVersion || !props.recruiting) return
   const message = applyMessage.value.trim()
   if (!message || message.length > 300) {
     applyError.value = '请输入 1～300 字申请留言'
     return
   }
   applyError.value = ''
-  if (await run(() => createApplication(id, { message }), '申请已提交')) {
+  if (await run(() => createApplication(id, { message, termsVersion }).catch(refreshOnConflict), '申请已提交')) {
     applying.value = false
     applyMessage.value = ''
     await reloadApplications()
@@ -85,17 +83,18 @@ async function submitApply() {
 async function withdraw() {
   const id = ownApplication.value?.id
   if (!id) return
-  if (await run(() => withdrawApplication(id), '申请已撤回')) await reloadApplications()
+  if (await run(() => withdrawApplication(id).catch(refreshOnConflict), '申请已撤回')) await reloadApplications()
 }
 
-watch(() => [props.task.id, session.identity?.id], () => {
-  applying.value = false
+watch([() => props.task.id, () => props.task.matchingMode, () => session.identity?.id], () => {
+  data.value = undefined
+  applying.value = !!applyMessage.value && props.task.matchingMode === 'APPLICATION'
   void reloadApplications()
 }, { immediate: true })
 </script>
 
 <template>
-  <div v-if="recruiting || ownApplication || error" class="matching-actions">
+  <div v-if="recruiting || ownApplication || error || applyMessage" class="matching-actions">
     <template v-if="recruiting">
       <router-link
         v-if="!session.identity"
@@ -154,7 +153,12 @@ watch(() => [props.task.id, session.identity?.id], () => {
       </template>
     </template>
 
-    <div v-if="session.identity && ownApplication && !applying" class="application-card">
+    <div v-if="applyMessage && (!recruiting || task.matchingMode !== 'APPLICATION' || !mayApply)" class="application-note">
+      <p>未提交的申请留言</p>
+      <p class="preserve-lines">{{ applyMessage }}</p>
+      <el-button link @click="cancelApply">放弃留言</el-button>
+    </div>
+    <div v-if="session.identity && ownApplication && (!applying || !mayApply)" class="application-card">
       <div class="application-state">
         <span class="application-state__label">我的申请</span>
         <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />

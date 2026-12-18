@@ -16,7 +16,7 @@ const actor = computed(() => props.notice.actor)
 const reply = computed(() => props.notice.reply)
 const isFollow = computed(() => props.notice.type === 'USER_FOLLOWED')
 const automatic = computed(() => props.notice.type === 'CONFIRMATION_TIMEOUT_COMPLETED')
-const isTask = computed(() => ['TASK', 'FULFILLMENT', 'DISPUTE'].includes(props.notice.relatedType ?? ''))
+const isTask = computed(() => ['TASK', 'DISPUTE'].includes(props.notice.relatedType ?? ''))
 const icon = computed(() => automatic.value ? CircleCheckBig : isTask.value ? ClipboardList : Bell)
 
 function hasSelection() {
@@ -33,7 +33,7 @@ const activity: Partial<Record<NonNullable<Notice['type']>, string>> = {
   PROOF_SUBMITTED: '提交了完成凭证，请验收',
   COMPLETION_CONFIRMED: '确认了你的交付',
   COMPLETION_REJECTED: '退回了你的交付',
-  PROVIDER_WITHDRAWN: '退出了这次协作',
+  DELIVERY_EXTENDED: '延长了交付期限',
   DISPUTE_OPENED: '发起了争议',
   REVIEW_RECEIVED: '评价了这次协作'
 }
@@ -50,7 +50,7 @@ const title = computed(() => automatic.value && props.notice.subjectTitle
   : props.notice.title)
 const body = computed(() => {
   const { type, subjectTitle, content, title } = props.notice
-  if (automatic.value) return '发布者未在提醒后 24 小时内确认交付。'
+  if (automatic.value) return '提交满 48 小时，系统已自动验收。'
   if (reply.value) return reply.value.content
   if (isFollow.value && actor.value) return ''
   if (isTask.value && type !== 'CONTENT_REVIEWED' && type !== 'REVIEW_RECEIVED' && subjectTitle) return subjectTitle
@@ -66,7 +66,6 @@ const linkLabel = computed(() => {
   switch (props.notice.relatedType) {
     case 'POST': return '查看讨论'
     case 'TASK': return props.notice.type === 'APPLICATION_CREATED' ? '查看申请人' : '查看任务'
-    case 'FULFILLMENT': return props.notice.negotiationId ? '查看协商' : '查看进展'
     case 'DISPUTE': return '查看争议'
     case 'VERIFICATION': return '查看审核结果'
     case 'REPORT': return '查看处理结果'

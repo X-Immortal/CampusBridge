@@ -5,7 +5,7 @@ import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { Search } from '@lucide/vue'
 import { disableAdminUser, enableAdminUser, listAdminUsers } from '@/api/admin'
 import type { Schema } from '@/api/types'
-import { accountRoles, creditLevels } from '@/constants/account'
+import { accountRoles } from '@/constants/account'
 import { formatDateTime } from '@/composables/presentation'
 import { useAdminPage } from '@/composables/useAdminPage'
 import { useAction } from '@/composables/useRequest'
@@ -133,15 +133,6 @@ async function unban(user: AdminUser) {
                 <DisplayLabel :value="row.role" :labels="accountRoles" :dot="false" />
                 <span v-if="row.verified" class="cb-badge cb-badge--success">已实名</span>
                 <span v-else class="cb-badge cb-badge--neutral">未实名</span>
-              </div>
-            </template>
-          </el-table-column>
-
-          <el-table-column label="信用" width="120">
-            <template #default="{ row }">
-              <div class="actions tabular">
-                <strong>{{ row.creditScore ?? '—' }}</strong>
-                <DisplayLabel :value="row.creditLevel" :labels="creditLevels" :dot="false" />
               </div>
             </template>
           </el-table-column>

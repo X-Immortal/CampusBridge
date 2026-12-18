@@ -12,7 +12,7 @@ import TaskExcerpt from './TaskExcerpt.vue'
 const props = defineProps<{
   dispute: Schema<'TaskDisputeView'>
   author: (user?: number) => string
-  evidence?: Schema<'FulfillmentHistoryView'>
+  evidence?: Schema<'TaskHistoryView'>
 }>()
 
 const { data, load } = useRequest<Schema<'Evidence'>[]>()

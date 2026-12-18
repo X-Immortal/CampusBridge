@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { BadgeCheck, Coins, Flag, Lock, Shield, ShieldBan, UserRound } from '@lucide/vue'
+import { BadgeCheck, Coins, Flag, Lock, ShieldBan, UserRound } from '@lucide/vue'
 
 const items = [
   { name: 'account', section: 'profile', label: '个人资料', icon: UserRound },
   { name: 'account', section: 'verification', label: '校园实名', icon: BadgeCheck },
   { name: 'points', section: 'points', label: '积分账户', icon: Coins },
-  { name: 'account', section: 'credit', label: '信用记录', icon: Shield },
   { name: 'account', section: 'email', label: '账号安全', icon: Lock },
   { name: 'account', section: 'blocks', label: '黑名单', icon: ShieldBan },
   { name: 'reports', section: 'reports', label: '我的举报', icon: Flag }

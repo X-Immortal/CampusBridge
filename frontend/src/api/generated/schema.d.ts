@@ -1160,23 +1160,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/fulfillments/{fulfillmentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 读取单次履约详情 */
-        get: operations["getFulfillmentDetail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/home/recommendations": {
         parameters: {
             query?: never;
@@ -1817,7 +1800,8 @@ export interface paths {
         };
         /** 读取任务详情 */
         get: operations["getTaskDetail"];
-        put?: never;
+        /** 修改招募中的任务约定 */
+        put: operations["editTask"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1979,24 +1963,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tasks/{taskId}/fulfillments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查询有权查看的任务履约 */
-        get: operations["listTaskFulfillments"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations": {
+    "/tasks/{taskId}/extend": {
         parameters: {
             query?: never;
             header?: never;
@@ -2005,7 +1972,24 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 申请延期交付或解除合作 */
+        /** 延长交付期限 */
+        post: operations["extendTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{taskId}/negotiations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 申请解除合作 */
         post: operations["proposeNegotiation"];
         delete?: never;
         options?: never;
@@ -2013,7 +1997,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tasks/{taskId}/fulfillments/{fulfillmentId}/negotiations/{negotiationId}/decision": {
+    "/tasks/{taskId}/negotiations/{negotiationId}/decision": {
         parameters: {
             query?: never;
             header?: never;
@@ -2099,23 +2083,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/me/credit-history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查询本人信用变动与关联记录 */
-        get: operations["creditHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/users/me/frozen-tasks": {
         parameters: {
             query?: never;
@@ -2125,23 +2092,6 @@ export interface paths {
         };
         /** 查询本人仍在冻结积分的任务 */
         get: operations["frozenTasks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/me/fulfillments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查询本人参与的履约 */
-        get: operations["listMyFulfillments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2202,14 +2152,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/me/tasks/overview": {
+    "/users/me/tasks/pending": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 分页查看本人待处理任务或最近进展 */
+        /** 分页查看本人待处理任务 */
         get: operations["taskOverview"];
         put?: never;
         post?: never;
@@ -2435,7 +2385,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** 撤回本人待审材料 */
+        /** 撤回本人指定的待审实名申请 */
         delete: operations["cancelCurrentVerification"];
         options?: never;
         head?: never;
@@ -2467,13 +2417,6 @@ export interface components {
             avatarUrl?: string;
             /** Format: date-time */
             createdAt?: string;
-            /**
-             * @description 由信用分确定的信用档位
-             * @enum {string}
-             */
-            creditLevel?: "EXCELLENT" | "GREAT" | "GOOD" | "FAIR" | "POOR";
-            /** Format: int32 */
-            creditScore?: number;
             disabledReason?: string;
             /** Format: date-time */
             disabledUntil?: string;
@@ -2550,13 +2493,6 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
-        ApiResponseFulfillmentDetailView: {
-            code?: string;
-            data?: components["schemas"]["FulfillmentDetailView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
-        };
-        /** @description 接口成功响应 */
         ApiResponseHomeRecommendationsView: {
             code?: string;
             data?: components["schemas"]["HomeRecommendationsView"];
@@ -2578,13 +2514,6 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
-        ApiResponseListFulfillmentView: {
-            code?: string;
-            data?: components["schemas"]["FulfillmentView"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
-        };
-        /** @description 接口成功响应 */
         ApiResponseListMyTaskApplicationView: {
             code?: string;
             data?: components["schemas"]["MyTaskApplicationView"][];
@@ -2595,6 +2524,20 @@ export interface components {
         ApiResponseListPostView: {
             code?: string;
             data?: components["schemas"]["PostView"][];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponseListReportStatusCount: {
+            code?: string;
+            data?: components["schemas"]["ReportStatusCount"][];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponseListReportTargetCount: {
+            code?: string;
+            data?: components["schemas"]["ReportTargetCount"][];
             message?: string;
             meta?: components["schemas"]["ResponseMeta"];
         };
@@ -2623,6 +2566,13 @@ export interface components {
         ApiResponseListTaskDraftView: {
             code?: string;
             data?: components["schemas"]["TaskDraftView"][];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
+        ApiResponseListTaskStatusCount: {
+            code?: string;
+            data?: components["schemas"]["TaskStatusCount"][];
             message?: string;
             meta?: components["schemas"]["ResponseMeta"];
         };
@@ -2719,23 +2669,9 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
-        ApiResponsePagedResultCreditHistoryView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultCreditHistoryView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
-        };
-        /** @description 接口成功响应 */
         ApiResponsePagedResultFrozenTaskView: {
             code?: string;
             data?: components["schemas"]["PagedResultFrozenTaskView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
-        };
-        /** @description 接口成功响应 */
-        ApiResponsePagedResultMyFulfillmentView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultMyFulfillmentView"];
             message?: string;
             meta?: components["schemas"]["ResponseMeta"];
         };
@@ -2985,6 +2921,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponseTaskDetailView: {
+            code?: string;
+            data?: components["schemas"]["TaskDetailView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponseTaskDisputeView: {
             code?: string;
             data?: components["schemas"]["TaskDisputeView"];
@@ -2995,20 +2938,6 @@ export interface components {
         ApiResponseTaskDraftView: {
             code?: string;
             data?: components["schemas"]["TaskDraftView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
-        };
-        /** @description 接口成功响应 */
-        ApiResponseTaskFulfillmentView: {
-            code?: string;
-            data?: components["schemas"]["TaskFulfillmentView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
-        };
-        /** @description 接口成功响应 */
-        ApiResponseTaskListItemView: {
-            code?: string;
-            data?: components["schemas"]["TaskListItemView"];
             message?: string;
             meta?: components["schemas"]["ResponseMeta"];
         };
@@ -3100,8 +3029,6 @@ export interface components {
             completionStandard?: string;
             /** Format: date-time */
             createdAt?: string;
-            /** Format: int64 */
-            currentFulfillmentId?: number;
             /** Format: date-time */
             deadline?: string;
             /** Format: date-time */
@@ -3119,11 +3046,11 @@ export interface components {
             /** Format: int64 */
             providerId?: number;
             providerName?: string;
-            providerReputation?: components["schemas"]["PublicReputation"];
+            providerReputation?: components["schemas"]["TaskReputation"];
             /** Format: int64 */
             requesterId?: number;
             requesterName?: string;
-            requesterReputation?: components["schemas"]["PublicReputation"];
+            requesterReputation?: components["schemas"]["TaskReputation"];
             requiresProof?: boolean;
             /** Format: int32 */
             rewardAmount?: number;
@@ -3134,10 +3061,12 @@ export interface components {
              */
             rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             /**
-             * @description 任务发布与招募状态
+             * @description 任务状态
              * @enum {string}
              */
-            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "TERMINATED" | "REJECTED";
+            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            /** Format: int32 */
+            termsVersion?: number;
             title?: string;
             /** Format: date-time */
             updatedAt?: string;
@@ -3168,8 +3097,6 @@ export interface components {
             deliveryDeadline?: string;
             description?: string;
             /** Format: int64 */
-            fulfillmentId?: number;
-            /** Format: int64 */
             id?: number;
             rejectReason?: string;
             /** Format: date-time */
@@ -3183,8 +3110,6 @@ export interface components {
         };
         CompletionReasonRequest: {
             /** Format: int64 */
-            fulfillmentId: number;
-            /** Format: int64 */
             proofId: number;
             reason: string;
         };
@@ -3193,8 +3118,6 @@ export interface components {
             proof?: components["schemas"]["CompletionProofView"];
         };
         ConfirmCompletionRequest: {
-            /** Format: int64 */
-            fulfillmentId: number;
             /** Format: int64 */
             proofId: number;
         };
@@ -3334,14 +3257,14 @@ export interface components {
         /** @description 已完成履约的评价字段 */
         CreateReviewRequest: {
             comment?: string;
-            /** Format: int64 */
-            fulfillmentId?: number;
             /** Format: int32 */
             rating: number;
         };
         /** @description 接单申请字段 */
         CreateTaskApplicationRequest: {
             message: string;
+            /** Format: int32 */
+            termsVersion: number;
         };
         /** @description 任务发布字段 */
         CreateTaskRequest: {
@@ -3386,23 +3309,6 @@ export interface components {
             realName: string;
             school: string;
             studentNumber: string;
-        };
-        CreditHistoryView: {
-            /** Format: int32 */
-            changeValue?: number;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: int64 */
-            fulfillmentId?: number;
-            /** Format: int64 */
-            id?: number;
-            reason?: string;
-            /** Format: int32 */
-            scoreAfter?: number;
-            /** Format: int64 */
-            sourceId?: number;
-            /** @enum {string} */
-            sourceType?: "VERIFICATION" | "FULFILLMENT" | "REVIEW" | "DISPUTE" | "MODERATION_DECISION";
         };
         DashboardSummary: {
             /** Format: int64 */
@@ -3458,7 +3364,7 @@ export interface components {
         };
         DisputeView: {
             dispute?: components["schemas"]["TaskDisputeView"];
-            history?: components["schemas"]["FulfillmentHistoryView"][];
+            history?: components["schemas"]["TaskHistoryView"][];
             images?: components["schemas"]["Evidence"][];
             /**
              * Format: int64
@@ -3466,6 +3372,46 @@ export interface components {
              */
             latestEvidenceId: number;
             submissions?: components["schemas"]["CompletionSubmissionView"][];
+        };
+        /** @description 招募期编辑字段 */
+        EditTaskRequest: {
+            /** @enum {string} */
+            campus: "仙林" | "鼓楼" | "浦口" | "苏州";
+            /**
+             * @description 任务品类
+             * @enum {string}
+             */
+            category: "ERRAND" | "AGENCY" | "TUTORING";
+            completionStandard: string;
+            /** Format: date-time */
+            deadline: string;
+            /** Format: date-time */
+            deliveryDeadline: string;
+            deliveryLocation?: string;
+            description: string;
+            location: string;
+            /**
+             * @description 省略时沿用品类默认模式
+             * @enum {string}
+             */
+            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            requiresProof: boolean;
+            /**
+             * Format: int32
+             * @description 线上支付任务正式提交时须填正整数金额（元）
+             */
+            rewardAmount?: number | null;
+            /** @description 线下报酬正式提交时须填写说明，其他类型可留空 */
+            rewardDescription?: string | null;
+            /**
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
+             * @enum {string}
+             */
+            rewardType: "FREE" | "ONLINE" | "OFFLINE";
+            routeHint?: string;
+            /** Format: int32 */
+            termsVersion: number;
+            title: string;
         };
         EmailCodeRequest: {
             code: string;
@@ -3492,6 +3438,10 @@ export interface components {
             /** Format: int64 */
             uploaderId?: number;
         };
+        ExtendTaskRequest: {
+            /** Format: date-time */
+            deliveryDeadline: string;
+        };
         FileView: {
             contentType?: string;
             fileName?: string;
@@ -3509,58 +3459,6 @@ export interface components {
             /** Format: int64 */
             taskId?: number;
             title?: string;
-        };
-        FulfillmentDetailView: {
-            /** @description 无关联争议时为空 */
-            dispute?: components["schemas"]["TaskDisputeView"];
-            fulfillment?: components["schemas"]["TaskFulfillmentView"];
-            history?: components["schemas"]["FulfillmentHistoryView"][];
-            negotiations?: components["schemas"]["NegotiationView"][];
-            /** @description 按本次履约参与关系和状态展示 */
-            routeHint?: string | null;
-            submissions?: components["schemas"]["CompletionSubmissionView"][];
-            task?: components["schemas"]["PublicTaskSummary"];
-        };
-        /** @description 单次履约的状态流转记录 */
-        FulfillmentHistoryView: {
-            /** Format: date-time */
-            createdAt?: string;
-            /** @enum {string} */
-            eventType: "DIRECT_ACCEPTED" | "APPLICATION_ACCEPTED" | "PROOF_SUBMITTED" | "COMPLETION_REJECTED" | "COMPLETION_CONFIRMED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "PROVIDER_WITHDRAWN" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DISPUTE_OPENED" | "DISPUTE_EVIDENCE_ADDED" | "DISPUTE_RESOLVED";
-            /**
-             * @description 首次接单时为空
-             * @enum {string}
-             */
-            fromStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
-            /** Format: int64 */
-            fulfillmentId?: number;
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            negotiationId?: number;
-            note?: string | null;
-            /** Format: int64 */
-            operatorId?: number;
-            /**
-             * @description 单次履约状态
-             * @enum {string}
-             */
-            toStatus: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
-        };
-        FulfillmentView: {
-            /** Format: date-time */
-            acceptedAt?: string;
-            /** Format: date-time */
-            deliveryDeadline?: string;
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            providerId?: number;
-            /**
-             * @description 单次履约状态
-             * @enum {string}
-             */
-            status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
         };
         HandleNegotiationRequest: {
             /** @enum {string} */
@@ -3611,7 +3509,7 @@ export interface components {
             matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
             /** Format: int64 */
             requesterId?: number;
-            requesterReputation?: components["schemas"]["PublicReputation"];
+            requesterReputation?: components["schemas"]["TaskReputation"];
             /** Format: int32 */
             rewardAmount?: number;
             rewardDescription?: string;
@@ -3669,8 +3567,6 @@ export interface components {
             accountDisabled?: boolean;
             /** @enum {string} */
             action?: "DISMISSED" | "PUNISHED";
-            /** Format: int32 */
-            creditDeducted?: number;
             decisionNote?: string;
             /** Format: date-time */
             handledAt?: string;
@@ -3682,24 +3578,13 @@ export interface components {
              * @description 举报处罚等级
              * @enum {string}
              */
-            severity?: "MINOR" | "MODERATE" | "SEVERE";
+            severity?: "MODERATE" | "SEVERE";
             /** Format: int64 */
             targetId?: number;
             /** @enum {string} */
             targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
             /** Format: int64 */
             targetUserId?: number;
-        };
-        MyFulfillmentView: {
-            /** Format: date-time */
-            confirmationTimeoutRemindedAt?: string;
-            fulfillment?: components["schemas"]["FulfillmentView"];
-            /** @enum {string} */
-            myRole?: "REQUESTER" | "PROVIDER";
-            peerName?: string;
-            /** Format: date-time */
-            submittedAt?: string;
-            task?: components["schemas"]["PublicTaskSummary"];
         };
         MyReplyPostView: {
             /** Format: date-time */
@@ -3750,12 +3635,6 @@ export interface components {
             id?: number;
             /** Format: int64 */
             initiatorId?: number;
-            /** @enum {string} */
-            kind?: "EXTEND" | "RELEASE";
-            /** Format: date-time */
-            originalDeadline?: string;
-            /** Format: date-time */
-            proposedDeadline?: string;
             reason?: string;
             rejectionReason?: string;
             /** @enum {string} */
@@ -3795,6 +3674,8 @@ export interface components {
         /** @description 站内通知 */
         NotificationView: {
             actor?: components["schemas"]["NotificationActor"];
+            /** Format: int64 */
+            applicationId?: number;
             content?: string;
             /** Format: date-time */
             createdAt?: string;
@@ -3802,12 +3683,14 @@ export interface components {
             id?: number;
             /** Format: int64 */
             negotiationId?: number;
+            /** Format: int64 */
+            proofId?: number;
             /** Format: date-time */
             readAt?: string | null;
             /** Format: int64 */
             relatedId?: number;
             /** @enum {string} */
-            relatedType?: "USER" | "VERIFICATION" | "POST" | "TASK" | "FULFILLMENT" | "DISPUTE" | "REVIEW" | "REPORT" | "CONTENT_REVIEW";
+            relatedType?: "USER" | "VERIFICATION" | "POST" | "TASK" | "DISPUTE" | "REVIEW" | "REPORT" | "CONTENT_REVIEW";
             reply?: components["schemas"]["NotificationReply"];
             subjectTitle?: string;
             targetUnavailable?: boolean;
@@ -3816,7 +3699,7 @@ export interface components {
              * @description 站内通知的业务类型
              * @enum {string}
              */
-            type?: "ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DELIVERY_REMINDER" | "DELIVERY_OVERDUE" | "DELIVERY_CANCELLATION_REMINDER" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME";
+            type?: "ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DELIVERY_REMINDER" | "DELIVERY_OVERDUE" | "DELIVERY_EXTENDED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "OPEN_TIMEOUT_CANCELLED" | "TASK_CANCELLED" | "POST_REPLY" | "PROOF_SUBMITTED" | "APPLICATION_CANCELLED" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME";
         };
         /** @description 发起履约争议的原因 */
         OpenDisputeRequest: {
@@ -3853,28 +3736,8 @@ export interface components {
             total?: number;
         };
         /** @description 按页返回的查询结果 */
-        PagedResultCreditHistoryView: {
-            items?: components["schemas"]["CreditHistoryView"][];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            total?: number;
-        };
-        /** @description 按页返回的查询结果 */
         PagedResultFrozenTaskView: {
             items?: components["schemas"]["FrozenTaskView"][];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            total?: number;
-        };
-        /** @description 按页返回的查询结果 */
-        PagedResultMyFulfillmentView: {
-            items?: components["schemas"]["MyFulfillmentView"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -4177,24 +4040,7 @@ export interface components {
             viewerMarked?: boolean;
         };
         ProposeNegotiationRequest: {
-            /** @enum {string} */
-            kind: "EXTEND" | "RELEASE";
-            /** Format: date-time */
-            proposedDeadline?: string;
             reason: string;
-        };
-        PublicReputation: {
-            /**
-             * @description 由信用分确定的信用档位
-             * @enum {string}
-             */
-            creditLevel?: "EXCELLENT" | "GREAT" | "GOOD" | "FAIR" | "POOR";
-            /** Format: int32 */
-            creditScore?: number;
-            reviewSummary?: components["schemas"]["ReviewSummary"];
-            /** Format: int64 */
-            userId?: number;
-            verified?: boolean;
         };
         PublicReviewView: {
             comment?: string;
@@ -4245,10 +4091,10 @@ export interface components {
              */
             rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             /**
-             * @description 任务发布与招募状态
+             * @description 任务状态
              * @enum {string}
              */
-            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "TERMINATED" | "REJECTED";
+            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
             title?: string;
         };
         /** @description 举报裁决的处罚等级及说明 */
@@ -4330,8 +4176,6 @@ export interface components {
             accountDisabled?: boolean;
             /** @enum {string} */
             action?: "DISMISSED" | "PUNISHED";
-            /** Format: int32 */
-            creditDeducted?: number;
             decisionNote?: string;
             /** Format: date-time */
             handledAt?: string;
@@ -4341,7 +4185,7 @@ export interface components {
              * @description 举报处罚等级
              * @enum {string}
              */
-            severity?: "MINOR" | "MODERATE" | "SEVERE";
+            severity?: "MODERATE" | "SEVERE";
             /** Format: int64 */
             targetId?: number;
             /** @enum {string} */
@@ -4370,6 +4214,21 @@ export interface components {
             latestReportId: number;
             /** Format: int64 */
             reportCount: number;
+        };
+        ReportStatusCount: {
+            /**
+             * @description 举报的处理状态
+             * @enum {string}
+             */
+            code?: "PENDING" | "DISMISSED" | "PUNISHED";
+            /** Format: int64 */
+            count?: number;
+        };
+        ReportTargetCount: {
+            /** @enum {string} */
+            code?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
+            /** Format: int64 */
+            count?: number;
         };
         ReportView: {
             /** Format: date-time */
@@ -4430,11 +4289,15 @@ export interface components {
             /** Format: double */
             averageRating?: number;
             /** Format: int64 */
+            providerBreachCount?: number;
+            /** Format: int64 */
             providerCompletedCount?: number;
             /** Format: double */
             providerPositiveRate?: number;
             /** Format: int64 */
             providerReviewCount?: number;
+            /** Format: int64 */
+            requesterBreachCount?: number;
             /** Format: int64 */
             requesterCompletedCount?: number;
             /** Format: double */
@@ -4466,13 +4329,11 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** @description 单次履约评价 */
+        /** @description 任务评价 */
         ReviewView: {
             comment?: string;
             /** Format: date-time */
             createdAt?: string;
-            /** Format: int64 */
-            fulfillmentId?: number;
             /** Format: int64 */
             id?: number;
             /** Format: int32 */
@@ -4546,6 +4407,8 @@ export interface components {
             status?: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
             /** Format: int64 */
             taskId?: number;
+            /** Format: int32 */
+            termsVersion?: number;
         };
         TaskCandidateView: {
             /** Format: int64 */
@@ -4557,27 +4420,103 @@ export interface components {
             /** @enum {string} */
             campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             college?: string;
+            /** Format: int64 */
+            completedCount?: number;
             /** Format: date-time */
             createdAt?: string;
-            /**
-             * @description 由信用分确定的信用档位
-             * @enum {string}
-             */
-            creditLevel?: "EXCELLENT" | "GREAT" | "GOOD" | "FAIR" | "POOR";
-            /** Format: int32 */
-            creditScore?: number;
             message?: string;
             nickname?: string;
-            reviewSummary?: components["schemas"]["ReviewSummary"];
+            /** Format: double */
+            positiveRate?: number;
+            /** Format: int64 */
+            reviewCount?: number;
             /** @enum {string} */
             status?: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
             verified?: boolean;
         };
+        TaskDetailView: {
+            /** Format: date-time */
+            acceptedAt?: string;
+            /** Format: date-time */
+            autoConfirmAt?: string;
+            /** @enum {string} */
+            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
+            /** Format: date-time */
+            cancellationAt?: string;
+            /** @enum {string} */
+            cancellationReason?: "REQUESTER_CANCELLED" | "REVIEW_WITHDRAWN" | "RECRUITMENT_TIMEOUT" | "DELIVERY_TIMEOUT" | "MUTUAL_RELEASE" | "NO_FAULT_RELEASE" | "BREACH_REFUND" | "REPORT";
+            /** Format: date-time */
+            cancelledAt?: string;
+            /** Format: int32 */
+            candidateCount?: number;
+            /**
+             * @description 任务品类
+             * @enum {string}
+             */
+            category?: "ERRAND" | "AGENCY" | "TUTORING";
+            /** Format: date-time */
+            completedAt?: string;
+            completionStandard?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            deadline?: string;
+            /** Format: date-time */
+            deliveryDeadline?: string;
+            deliveryLocation?: string;
+            description?: string;
+            dispute?: components["schemas"]["TaskDisputeView"];
+            /** @enum {string} */
+            escrowStatus?: "FROZEN" | "SETTLED" | "REFUNDED";
+            history?: components["schemas"]["TaskHistoryView"][];
+            /** Format: int64 */
+            id?: number;
+            location?: string;
+            /**
+             * @description 接单模式
+             * @enum {string}
+             */
+            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            /** @enum {string} */
+            myRole?: "REQUESTER" | "PROVIDER";
+            negotiations?: components["schemas"]["NegotiationView"][];
+            /** Format: int64 */
+            providerId?: number;
+            providerName?: string;
+            providerReputation?: components["schemas"]["TaskReputation"];
+            rejectionReason?: string;
+            /** Format: int64 */
+            requesterId?: number;
+            requesterName?: string;
+            requesterReputation?: components["schemas"]["TaskReputation"];
+            requiresProof?: boolean;
+            /**
+             * Format: int32
+             * @description 线上支付报酬金额（元）
+             */
+            rewardAmount?: number;
+            rewardDescription?: string;
+            /**
+             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
+             * @enum {string}
+             */
+            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
+            routeHint?: string;
+            /**
+             * @description 任务状态
+             * @enum {string}
+             */
+            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            submissions?: components["schemas"]["CompletionSubmissionView"][];
+            /** Format: int32 */
+            termsVersion?: number;
+            title?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         TaskDisputeView: {
             /** Format: date-time */
             createdAt?: string;
-            /** Format: int64 */
-            fulfillmentId?: number;
             /** Format: date-time */
             handledAt?: string;
             /** Format: int64 */
@@ -4599,6 +4538,11 @@ export interface components {
             status?: "OPEN" | "RESOLVED";
             /** Format: int64 */
             taskId?: number;
+            /**
+             * @description 任务状态
+             * @enum {string}
+             */
+            taskStatus?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
         };
         TaskDraftView: {
             /** @enum {string} */
@@ -4646,68 +4590,64 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        TaskFulfillmentView: {
+        /** @description 任务的状态流转记录 */
+        TaskHistoryView: {
             /** Format: date-time */
-            acceptedAt?: string;
-            /** Format: date-time */
-            closedAt?: string;
-            /** Format: date-time */
-            completedAt?: string;
-            /** Format: date-time */
-            confirmationTimeoutRemindedAt?: string;
-            /** Format: date-time */
-            deliveryDeadline?: string;
+            createdAt?: string;
+            /** @enum {string} */
+            eventType: "CREATED" | "EDITED" | "APPROVED" | "REJECTED" | "CANCELLED" | "DIRECT_ACCEPTED" | "APPLICATION_ACCEPTED" | "PROOF_SUBMITTED" | "COMPLETION_REJECTED" | "COMPLETION_CONFIRMED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "DISPUTE_OPENED" | "DISPUTE_EVIDENCE_ADDED" | "DISPUTE_RESOLVED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "EXTENDED";
+            /**
+             * @description 首次发布时为空
+             * @enum {string}
+             */
+            fromStatus?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
             /** Format: int64 */
             id?: number;
             /** Format: int64 */
-            providerId?: number;
-            providerName?: string;
-            /** Format: int64 */
-            requesterId?: number;
-            requesterName?: string;
-            /**
-             * @description 单次履约状态
-             * @enum {string}
-             */
-            status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
+            negotiationId?: number;
             /** Format: date-time */
-            submittedAt?: string;
+            newDeadline?: string;
+            note?: string | null;
+            /** Format: int64 */
+            operatorId?: number;
+            /** Format: date-time */
+            originalDeadline?: string;
             /** Format: int64 */
             taskId?: number;
-            /** Format: date-time */
-            updatedAt?: string;
-            withdrawReason?: string;
+            /**
+             * @description 任务状态
+             * @enum {string}
+             */
+            toStatus: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
         };
-        /** @description 任务摘要、当前履约及参与者画像 */
+        /** @description 任务摘要和双方合作统计 */
         TaskListItemView: {
+            /** Format: date-time */
+            acceptedAt?: string;
             /** @enum {string} */
             campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            /**
-             * Format: int32
-             * @description 仅本人发布列表返回的有效待选人数
-             */
+            /** @enum {string} */
+            cancellationReason?: "REQUESTER_CANCELLED" | "REVIEW_WITHDRAWN" | "RECRUITMENT_TIMEOUT" | "DELIVERY_TIMEOUT" | "MUTUAL_RELEASE" | "NO_FAULT_RELEASE" | "BREACH_REFUND" | "REPORT";
+            /** Format: date-time */
+            cancelledAt?: string;
+            /** Format: int32 */
             candidateCount?: number;
             /**
              * @description 任务品类
              * @enum {string}
              */
             category?: "ERRAND" | "AGENCY" | "TUTORING";
+            /** Format: date-time */
+            completedAt?: string;
             completionStandard?: string;
             /** Format: date-time */
             createdAt?: string;
-            /** Format: int64 */
-            currentFulfillmentId?: number;
             /** Format: date-time */
             deadline?: string;
             /** Format: date-time */
             deliveryDeadline?: string;
             deliveryLocation?: string;
             description?: string;
-            /**
-             * @description 仅本人发布列表返回的当前履约状态
-             * @enum {string}
-             */
-            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
             /** Format: int64 */
             id?: number;
             location?: string;
@@ -4719,11 +4659,12 @@ export interface components {
             /** Format: int64 */
             providerId?: number;
             providerName?: string;
-            providerReputation?: components["schemas"]["PublicReputation"];
+            providerReputation?: components["schemas"]["TaskReputation"];
+            rejectionReason?: string;
             /** Format: int64 */
             requesterId?: number;
             requesterName?: string;
-            requesterReputation?: components["schemas"]["PublicReputation"];
+            requesterReputation?: components["schemas"]["TaskReputation"];
             requiresProof?: boolean;
             /**
              * Format: int32
@@ -4738,45 +4679,38 @@ export interface components {
             rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             routeHint?: string;
             /**
-             * @description 任务发布与招募状态
+             * @description 任务状态
              * @enum {string}
              */
-            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "TERMINATED" | "REJECTED";
+            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            /** Format: int32 */
+            termsVersion?: number;
             title?: string;
             /** Format: date-time */
             updatedAt?: string;
         };
-        /** @description 当前账号参与的任务及下一步操作 */
         TaskOverviewItem: {
+            /** Format: date-time */
+            cancellationAt?: string;
             /** Format: int32 */
             candidateCount?: number;
-            /** Format: date-time */
-            confirmationTimeoutRemindedAt?: string;
             /** Format: date-time */
             deadline?: string;
             /** Format: date-time */
             deliveryDeadline?: string;
-            /** Format: int64 */
-            disputeId?: number;
-            /**
-             * Format: date-time
-             * @description 选人、答复、交付或自动验收时间
-             */
+            /** Format: date-time */
             dueAt?: string;
-            /** Format: int64 */
-            fulfillmentId?: number;
-            /**
-             * @description 单次履约状态
-             * @enum {string}
-             */
-            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
             /** @enum {string} */
-            myRole?: "REQUESTER" | "PROVIDER" | "APPLICANT";
+            myRole?: "REQUESTER" | "PROVIDER";
+            /** Format: int64 */
+            negotiationId?: number;
             /** @enum {string} */
             nextAction?: "SELECT_PROVIDER" | "SUBMIT" | "RESUBMIT" | "RESPOND" | "CONFIRM";
             /** Format: int64 */
             peerId?: number;
             peerName?: string;
+            /** Format: int64 */
+            proofId?: number;
             /** Format: int32 */
             rewardAmount?: number;
             rewardDescription?: string;
@@ -4790,44 +4724,66 @@ export interface components {
             /** Format: int64 */
             taskId?: number;
             /**
-             * @description 任务发布与招募状态
+             * @description 任务状态
              * @enum {string}
              */
-            taskStatus?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "TERMINATED" | "REJECTED";
+            taskStatus?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
             title?: string;
             /** Format: date-time */
             updatedAt?: string;
         };
-        /** @description 任务摘要及当前履约信息 */
+        TaskReputation: {
+            /** Format: int64 */
+            completedCount?: number;
+            /** Format: double */
+            positiveRate?: number;
+            /** Format: int64 */
+            reviewCount?: number;
+            /** Format: int64 */
+            userId?: number;
+            verified?: boolean;
+        };
+        TaskStatusCount: {
+            /**
+             * @description 任务状态
+             * @enum {string}
+             */
+            code?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            /** Format: int64 */
+            count?: number;
+        };
+        TaskVersionRequest: {
+            /** Format: int32 */
+            termsVersion: number;
+        };
+        /** @description 任务约定与进度 */
         TaskView: {
+            /** Format: date-time */
+            acceptedAt?: string;
             /** @enum {string} */
             campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            /**
-             * Format: int32
-             * @description 仅本人发布列表返回的有效待选人数
-             */
+            /** @enum {string} */
+            cancellationReason?: "REQUESTER_CANCELLED" | "REVIEW_WITHDRAWN" | "RECRUITMENT_TIMEOUT" | "DELIVERY_TIMEOUT" | "MUTUAL_RELEASE" | "NO_FAULT_RELEASE" | "BREACH_REFUND" | "REPORT";
+            /** Format: date-time */
+            cancelledAt?: string;
+            /** Format: int32 */
             candidateCount?: number;
             /**
              * @description 任务品类
              * @enum {string}
              */
             category?: "ERRAND" | "AGENCY" | "TUTORING";
+            /** Format: date-time */
+            completedAt?: string;
             completionStandard?: string;
             /** Format: date-time */
             createdAt?: string;
-            /** Format: int64 */
-            currentFulfillmentId?: number;
             /** Format: date-time */
             deadline?: string;
             /** Format: date-time */
             deliveryDeadline?: string;
             deliveryLocation?: string;
             description?: string;
-            /**
-             * @description 仅本人发布列表返回的当前履约状态
-             * @enum {string}
-             */
-            fulfillmentStatus?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
             /** Format: int64 */
             id?: number;
             location?: string;
@@ -4839,6 +4795,7 @@ export interface components {
             /** Format: int64 */
             providerId?: number;
             providerName?: string;
+            rejectionReason?: string;
             /** Format: int64 */
             requesterId?: number;
             requesterName?: string;
@@ -4856,10 +4813,12 @@ export interface components {
             rewardType?: "FREE" | "ONLINE" | "OFFLINE";
             routeHint?: string;
             /**
-             * @description 任务发布与招募状态
+             * @description 任务状态
              * @enum {string}
              */
-            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "TERMINATED" | "REJECTED";
+            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            /** Format: int32 */
+            termsVersion?: number;
             title?: string;
             /** Format: date-time */
             updatedAt?: string;
@@ -4938,13 +4897,6 @@ export interface components {
             /** @enum {string} */
             campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             college?: string;
-            /**
-             * @description 由信用分确定的信用档位
-             * @enum {string}
-             */
-            creditLevel?: "EXCELLENT" | "GREAT" | "GOOD" | "FAIR" | "POOR";
-            /** Format: int32 */
-            creditScore?: number;
             followedByCurrentUser?: boolean;
             /** Format: int64 */
             followerCount?: number;
@@ -4965,13 +4917,6 @@ export interface components {
             /** @enum {string} */
             campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             college?: string;
-            /**
-             * @description 由信用分确定的信用档位
-             * @enum {string}
-             */
-            creditLevel?: "EXCELLENT" | "GREAT" | "GOOD" | "FAIR" | "POOR";
-            /** Format: int32 */
-            creditScore?: number;
             interestTags?: string[];
             maskedStudentNumber?: string;
             nickname?: string;
@@ -5057,51 +5002,6 @@ export interface components {
             status?: "PENDING" | "VERIFIED" | "REJECTED";
             /** Format: int64 */
             userId?: number;
-        };
-        ReportStatusCount: {
-            /**
-             * @description 举报的处理状态
-             * @enum {string}
-             */
-            code?: "PENDING" | "DISMISSED" | "PUNISHED";
-            /** Format: int64 */
-            count?: number;
-        };
-        TaskStatusCount: {
-            /**
-             * @description 任务状态
-             * @enum {string}
-             */
-            code?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
-            /** Format: int64 */
-            count?: number;
-        };
-        ReportTargetCount: {
-            /** @enum {string} */
-            code?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
-            /** Format: int64 */
-            count?: number;
-        };
-        /** @description 接口成功响应 */
-        ApiResponseListReportStatusCount: {
-            code?: string;
-            data?: components["schemas"]["ReportStatusCount"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
-        };
-        /** @description 接口成功响应 */
-        ApiResponseListTaskStatusCount: {
-            code?: string;
-            data?: components["schemas"]["TaskStatusCount"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
-        };
-        /** @description 接口成功响应 */
-        ApiResponseListReportTargetCount: {
-            code?: string;
-            data?: components["schemas"]["ReportTargetCount"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
         };
     };
     responses: never;
@@ -8149,55 +8049,6 @@ export interface operations {
             };
         };
     };
-    getFulfillmentDetail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                fulfillmentId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseFulfillmentDetailView"];
-                };
-            };
-            /** @description 请求参数错误 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 未认证或访问令牌无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 请求的资源不存在 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     getRecommendations: {
         parameters: {
             query?: never;
@@ -8223,7 +8074,7 @@ export interface operations {
             query?: {
                 unreadOnly?: boolean;
                 category?: "TASK" | "SOCIAL" | "SYSTEM";
-                types?: ("ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DELIVERY_REMINDER" | "DELIVERY_OVERDUE" | "DELIVERY_CANCELLATION_REMINDER" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "FULFILLMENT_COMPLETED" | "OPEN_TIMEOUT_CANCELLED" | "OPEN_TIMEOUT_REMINDER" | "POST_REPLY" | "PROOF_SUBMITTED" | "PROVIDER_WITHDRAWN" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME")[];
+                types?: ("ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DELIVERY_REMINDER" | "DELIVERY_OVERDUE" | "DELIVERY_EXTENDED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "OPEN_TIMEOUT_CANCELLED" | "TASK_CANCELLED" | "POST_REPLY" | "PROOF_SUBMITTED" | "APPLICATION_CANCELLED" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME")[];
                 keyword?: string;
                 /** @description 页码，从 1 开始 */
                 page?: number;
@@ -10033,7 +9884,7 @@ export interface operations {
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
                 campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
                 rewardType?: "FREE" | "ONLINE" | "OFFLINE";
-                sortBy?: "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
+                sortBy?: "NEWEST" | "OLDEST" | "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
                 /** @description 页码，从 1 开始 */
                 page?: number;
                 /** @description 每页条数 */
@@ -10142,7 +9993,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseTaskListItemView"];
+                    "application/json": components["schemas"]["ApiResponseTaskDetailView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -10165,6 +10016,86 @@ export interface operations {
             };
         };
     };
+    editTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseTaskView"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未认证或访问令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权执行此操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 内容命中平台规则，已拦截 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     acceptDirect: {
         parameters: {
             query?: never;
@@ -10174,7 +10105,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskVersionRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -10182,11 +10117,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseTaskFulfillmentView"];
+                    "application/json": components["schemas"]["ApiResponseTaskView"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权执行此操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10278,8 +10249,44 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseTaskApplicationView"];
                 };
             };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权执行此操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10299,7 +10306,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskVersionRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -10310,8 +10321,44 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseTaskApplicationView"];
                 };
             };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权执行此操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10414,8 +10461,44 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseCompletionProofView"];
                 };
             };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权执行此操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10621,7 +10704,7 @@ export interface operations {
             };
         };
     };
-    listTaskFulfillments: {
+    extendTask: {
         parameters: {
             query?: never;
             header?: never;
@@ -10630,7 +10713,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtendTaskRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -10638,7 +10725,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseListFulfillmentView"];
+                    "application/json": components["schemas"]["ApiResponseTaskView"];
                 };
             };
             /** @description 请求参数错误 */
@@ -10659,8 +10746,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 无权执行此操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 请求的资源不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10676,7 +10781,6 @@ export interface operations {
             header?: never;
             path: {
                 taskId: number;
-                fulfillmentId: number;
             };
             cookie?: never;
         };
@@ -10695,8 +10799,44 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseNegotiationView"];
                 };
             };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权执行此操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10712,7 +10852,6 @@ export interface operations {
             header?: never;
             path: {
                 taskId: number;
-                fulfillmentId: number;
                 negotiationId: number;
             };
             cookie?: never;
@@ -10732,8 +10871,44 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseNegotiationView"];
                 };
             };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 未认证或访问令牌无效 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权执行此操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10745,9 +10920,7 @@ export interface operations {
     };
     listReviews: {
         parameters: {
-            query?: {
-                fulfillmentId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 taskId: number;
@@ -10989,40 +11162,6 @@ export interface operations {
             };
         };
     };
-    creditHistory: {
-        parameters: {
-            query?: {
-                /** @description 页码，从 1 开始 */
-                page?: number;
-                /** @description 每页条数 */
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponsePagedResultCreditHistoryView"];
-                };
-            };
-            /** @description 未认证或访问令牌无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     frozenTasks: {
         parameters: {
             query?: {
@@ -11044,53 +11183,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponsePagedResultFrozenTaskView"];
-                };
-            };
-            /** @description 未认证或访问令牌无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    listMyFulfillments: {
-        parameters: {
-            query?: {
-                role?: "REQUESTER" | "PROVIDER";
-                status?: "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "WITHDRAWN" | "TERMINATED";
-                keyword?: string;
-                sortBy?: "NEWEST" | "OLDEST";
-                /** @description 页码，从 1 开始 */
-                page?: number;
-                /** @description 每页条数 */
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponsePagedResultMyFulfillmentView"];
-                };
-            };
-            /** @description 请求参数错误 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 未认证或访问令牌无效 */
@@ -11207,13 +11299,13 @@ export interface operations {
     listMyTasks: {
         parameters: {
             query?: {
-                status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "TERMINATED" | "REJECTED";
+                status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
                 role?: "REQUESTER" | "PROVIDER";
                 keyword?: string;
                 category?: "ERRAND" | "AGENCY" | "TUTORING";
                 campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
                 rewardType?: "FREE" | "ONLINE" | "OFFLINE";
-                sortBy?: "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
+                sortBy?: "NEWEST" | "OLDEST" | "CREATED_AT_DESC" | "DEADLINE_ASC" | "DEADLINE_DESC";
                 /** @description 页码，从 1 开始 */
                 page?: number;
                 /** @description 每页条数 */
@@ -11257,7 +11349,6 @@ export interface operations {
     taskOverview: {
         parameters: {
             query?: {
-                section?: "PENDING" | "ACTIVE" | "ENDED" | "RECENT";
                 /** @description 页码，从 1 开始 */
                 page?: number;
                 /** @description 每页条数 */
@@ -11794,7 +11885,9 @@ export interface operations {
     };
     cancelCurrentVerification: {
         parameters: {
-            query?: never;
+            query: {
+                verificationId: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11821,15 +11914,6 @@ export interface operations {
             };
             /** @description 未认证或访问令牌无效 */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 请求的资源不存在 */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

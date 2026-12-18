@@ -2,12 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { FormInstance, FormRules } from 'element-plus'
-import { createReview, getFulfillmentDetail, listReviews } from '@/api/task'
+import { createReview, getTaskDetail, listReviews } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { fulfillmentActions, fulfillmentPeer } from '@/composables/task/taskState'
+import { taskActions, collaborationPeer } from '@/composables/task/taskState'
 import { isCollaborationLocation } from '@/composables/task/taskOverview'
 import TaskPage from '@/components/task/TaskPage.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -16,13 +16,13 @@ import TaskByline from '@/components/task/TaskByline.vue'
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
-const id = computed(() => Number(route.params.fulfillmentId))
-const order = computed(() => ({ name: 'fulfillment-detail', params: { fulfillmentId: id.value } }))
+const id = computed(() => Number(route.params.taskId))
+const taskLink = computed(() => ({ name: 'task-detail', params: { taskId: id.value } }))
 const { data, loading, error, load } = useRequest<{
-  detail: Schema<'FulfillmentDetailView'>
+  detail: Schema<'TaskDetailView'>
   reviewed: boolean
 }>()
-const peer = computed(() => data.value?.detail.fulfillment && fulfillmentPeer(data.value.detail.fulfillment, undefined, session.identity?.id))
+const peer = computed(() => data.value && collaborationPeer(data.value.detail))
 const { busy, run } = useAction()
 const formRef = ref<FormInstance>()
 const form = ref<Pick<Schema<'CreateReviewRequest'>, 'rating' | 'comment'>>({ rating: 0, comment: '' })
@@ -33,31 +33,30 @@ const rules = computed<FormRules>(() => ({
 useUnsavedChanges(() => !!form.value.rating || !!form.value.comment?.trim(), () => busy.value)
 
 function reload() {
-  const fulfillmentId = id.value
+  const taskId = id.value
   return load(async () => {
-    const detail = await getFulfillmentDetail(fulfillmentId)
-    const record = detail.fulfillment
-    if (!record?.taskId || !fulfillmentActions(record, session.identity?.id).review) {
+    const detail = await getTaskDetail(taskId)
+    if (!taskActions(detail).review) {
       throw new Error('协作完成后，双方才可以互相评价。')
     }
-    const reviews = await listReviews(record.taskId, { fulfillmentId })
+    const reviews = await listReviews(taskId)
     return { detail, reviewed: reviews.some(review => review.reviewerId === session.identity?.id) }
   })
 }
 
-function returnToOrder() {
+function returnToTask() {
   const back = router.options.history.state.back
   if (typeof back === 'string' && isCollaborationLocation(router.resolve(back), id.value)) router.back()
-  else void router.replace(order.value)
+  else void router.replace(taskLink.value)
 }
 
 async function submit() {
-  const taskId = data.value?.detail.fulfillment?.taskId
+  const taskId = data.value?.detail.id
   if (!taskId || data.value?.reviewed || !await formRef.value?.validate().catch(() => false)) return
-  const body = { rating: form.value.rating, comment: form.value.comment?.trim() || undefined, fulfillmentId: id.value }
+  const body = { rating: form.value.rating, comment: form.value.comment?.trim() || undefined }
   if (await run(() => createReview(taskId, body), '评价已提交')) {
     form.value = { rating: 0, comment: '' }
-    returnToOrder()
+    returnToTask()
   }
 }
 
@@ -68,12 +67,12 @@ watch([id, () => session.identity?.id], () => {
 </script>
 
 <template>
-  <TaskPage title="评价" :fallback="order" back-label="本次协作">
+  <TaskPage title="评价" :fallback="taskLink" back-label="本次协作">
     <LoadState :loading="loading" :error="error" @retry="reload">
       <article v-if="data" class="task-article">
-        <h1>{{ data.detail.task?.title }}</h1>
-        <TaskByline v-if="peer" :role="peer.role" :name="peer.name" :user-id="peer.id" />
-        <p v-if="data.reviewed">你已评价过本次协作。<router-link class="action-link" :to="order">查看评价</router-link></p>
+        <h1>{{ data.detail.title }}</h1>
+        <TaskByline v-if="peer" :role="peer.role" :name="peer.name" :user-id="peer.id" :reputation="peer.reputation" />
+        <p v-if="data.reviewed">你已评价过本次协作。<router-link class="action-link" :to="taskLink">查看评价</router-link></p>
         <el-form v-else ref="formRef" :model="form" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
           <el-form-item label="这次合作怎么样？" prop="rating">
             <el-rate v-model="form.rating" size="large" show-text :texts="['很不满意', '不满意', '一般', '满意', '很满意']" />
@@ -83,7 +82,7 @@ watch([id, () => session.identity?.id], () => {
           </el-form-item>
           <p class="muted">评价提交后不能修改，请勿留下联系方式。</p>
           <div class="actions">
-            <el-button :disabled="busy" @click="returnToOrder">取消</el-button>
+            <el-button :disabled="busy" @click="returnToTask">取消</el-button>
             <el-button type="primary" native-type="submit" :loading="busy">提交评价</el-button>
           </div>
         </el-form>

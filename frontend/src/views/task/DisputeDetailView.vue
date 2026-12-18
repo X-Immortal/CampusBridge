@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getDispute, getFulfillmentDetail, getTaskDetail } from '@/api/task'
+import { getDispute, getTaskDetail } from '@/api/task'
 import type { Schema } from '@/api/types'
-import { campusTimestamp, formatDateTime } from '@/composables/presentation'
+import { formatDateTime } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
-import { fulfillmentPeer, releaseEffect, settlementNote } from '@/composables/task/taskState'
+import { collaborationPeer, settlementNote } from '@/composables/task/taskState'
 import { disputeRulings } from '@/constants/governance'
-import { fulfillmentRoles } from '@/constants/task'
+import { taskRoles } from '@/constants/task'
 import { isCollaborationLocation } from '@/composables/task/taskOverview'
 import TaskPage from '@/components/task/TaskPage.vue'
 import TaskOptions from '@/components/task/TaskOptions.vue'
@@ -23,18 +23,15 @@ const router = useRouter()
 const session = useSessionStore()
 const id = computed(() => Number(route.params.disputeId))
 const { data, loading, error, load } = useRequest<Schema<'DisputeView'>>()
-const { data: fulfillmentData, error: fulfillmentError, load: loadFulfillment } = useRequest<Schema<'FulfillmentDetailView'>>()
-const { data: taskDetail, error: taskError, load: loadTaskDetail } = useRequest<Schema<'TaskListItemView'>>()
+const { data: taskDetail, error: taskError, load: loadTaskDetail } = useRequest<Schema<'TaskDetailView'>>()
 const dispute = computed(() => data.value?.dispute)
-const fulfillment = computed(() => fulfillmentData.value?.fulfillment?.id === dispute.value?.fulfillmentId ? fulfillmentData.value?.fulfillment : undefined)
-const taskSummary = computed(() => fulfillment.value ? fulfillmentData.value?.task : undefined)
 const task = computed(() => taskDetail.value?.id === dispute.value?.taskId ? taskDetail.value : undefined)
 
-const isRequester = computed(() => !!session.identity && fulfillment.value?.requesterId === session.identity.id)
-const peer = computed(() => fulfillment.value && fulfillmentPeer(fulfillment.value, task.value, session.identity?.id))
+const isRequester = computed(() => task.value?.myRole === 'REQUESTER')
+const peer = computed(() => task.value && collaborationPeer(task.value))
 const fromOrder = computed(() => {
   const back = router.options.history.state.back
-  return typeof back === 'string' && isCollaborationLocation(router.resolve(back), dispute.value?.fulfillmentId)
+  return typeof back === 'string' && isCollaborationLocation(router.resolve(back), dispute.value?.taskId)
 })
 const open = computed(() => dispute.value?.status === 'OPEN')
 const evidence = computed(() => data.value?.history?.filter(item => item.eventType === 'DISPUTE_EVIDENCE_ADDED' && item.note))
@@ -44,11 +41,11 @@ const images = computed(() => data.value?.images?.map(image => evidence.value?.s
 
 const userNames = computed<Record<number, string>>(() => {
   const map: Record<number, string> = {}
-  if (fulfillment.value?.requesterId && fulfillment.value.requesterName) {
-    map[fulfillment.value.requesterId] = fulfillment.value.requesterName
+  if (task.value?.requesterId && task.value.requesterName) {
+    map[task.value.requesterId] = task.value.requesterName
   }
-  if (fulfillment.value?.providerId && fulfillment.value.providerName) {
-    map[fulfillment.value.providerId] = fulfillment.value.providerName
+  if (task.value?.providerId && task.value.providerName) {
+    map[task.value.providerId] = task.value.providerName
   }
   return map
 })
@@ -58,20 +55,17 @@ function reload() {
 }
 
 watch([id, () => session.identity?.id], reload, { immediate: true })
-watch(() => dispute.value?.fulfillmentId, fulfillmentId => {
-  fulfillmentData.value = undefined
-  if (fulfillmentId) void loadFulfillment(() => getFulfillmentDetail(fulfillmentId))
-}, { immediate: true })
-watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
+watch(data, value => {
+  const taskId = value?.dispute?.taskId
+  taskDetail.value = undefined
   if (taskId) void loadTaskDetail(() => getTaskDetail(taskId))
-  else taskDetail.value = undefined
-}, { immediate: true })
+})
 </script>
 
 <template>
   <TaskPage title="争议详情"
-    :fallback="dispute?.fulfillmentId ? { name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } } : { name: 'my-tasks' }"
-    :back-label="dispute?.fulfillmentId ? '本次协作' : '我的任务'">
+    :fallback="dispute?.taskId ? { name: 'task-detail', params: { taskId: dispute.taskId } } : { name: 'my-tasks' }"
+    :back-label="dispute?.taskId ? '本次协作' : '我的任务'">
     <template #tools>
       <TaskOptions v-if="peer?.id && !loading && !error" label="更多争议操作" :user-id="peer.id" :task-id="!isRequester ? dispute?.taskId : undefined" />
     </template>
@@ -86,25 +80,23 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
           <template v-else>
             <p v-if="dispute.rulingNote" class="preserve-lines">{{ dispute.rulingNote }}</p>
             <p v-if="dispute.handledAt" class="muted">{{ formatDateTime(dispute.handledAt) }} 裁决</p>
-            <p v-if="fulfillment">
-              <span v-if="fulfillment.status === 'WITHDRAWN' && taskSummary">裁决时{{ releaseEffect(taskSummary, campusTimestamp(dispute.handledAt)) }}，双方信用不变。</span>
-              {{ settlementNote(taskSummary, fulfillment.status) }}
-              <span v-if="fulfillment.status !== 'COMPLETED'">本次协作不能互评。</span>
+            <p v-if="task">
+              {{ settlementNote(task) }}
+              <span>{{ dispute.taskStatus === 'COMPLETED' ? '任务已完成，双方可互评。' : '任务已取消，双方不能互评。' }}</span>
             </p>
           </template>
-          <p v-if="fromOrder" class="muted">{{ taskSummary?.title }}</p>
-          <router-link v-else-if="dispute.fulfillmentId" class="action-link" :to="{ name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } }">
-            {{ taskSummary?.title || '查看本次协作' }} ↗
+          <p v-if="fromOrder" class="muted">{{ task?.title }}</p>
+          <router-link v-else-if="dispute.taskId" class="action-link" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
+            {{ task?.title || '查看本次协作' }} ↗
           </router-link>
         </header>
-        <el-alert v-if="fulfillmentError || taskError" type="error" :title="fulfillmentError || taskError" :closable="false">
-          <el-button v-if="fulfillmentError && dispute.fulfillmentId" link @click="loadFulfillment(() => getFulfillmentDetail(dispute!.fulfillmentId!))">重试加载协作</el-button>
+        <el-alert v-if="taskError" type="error" :title="taskError" :closable="false">
           <el-button v-if="taskError && dispute.taskId" link @click="loadTaskDetail(() => getTaskDetail(dispute!.taskId!))">重试加载任务</el-button>
         </el-alert>
         <section>
           <div class="section-head">
             <h2>争议原因</h2>
-            <span v-if="dispute.initiatorRole" class="muted">{{ dispute.initiatorId && userNames[dispute.initiatorId] || fulfillmentRoles[dispute.initiatorRole] }} 发起</span>
+            <span v-if="dispute.initiatorRole" class="muted">{{ dispute.initiatorId && userNames[dispute.initiatorId] || taskRoles[dispute.initiatorRole] }} 发起</span>
           </div>
           <p class="preserve-lines">{{ dispute.reason }}</p>
         </section>
@@ -127,7 +119,7 @@ watch(() => dispute.value?.taskId ?? taskSummary.value?.id, taskId => {
         </details>
         <details>
           <summary>进度记录</summary>
-          <FulfillmentHistory :negotiations="fulfillmentData?.negotiations" :history="data?.history" show-authors :user-names="userNames" />
+          <FulfillmentHistory :negotiations="task?.negotiations" :history="data?.history" show-authors :user-names="userNames" />
         </details>
       </article>
     </LoadState>

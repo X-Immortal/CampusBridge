@@ -4,9 +4,7 @@ import type { Schema } from '@/api/types'
 import TaskExcerpt from './TaskExcerpt.vue'
 
 defineProps<{
-  task?: Schema<'TaskListItemView'>
-  summary: Schema<'PublicTaskSummary'>
-  hint?: string | null
+  task: Schema<'TaskDetailView'>
   folded: boolean
 }>()
 </script>
@@ -15,14 +13,14 @@ defineProps<{
   <component :is="folded ? 'details' : 'section'" class="terms">
     <summary v-if="folded">查看交付约定</summary>
     <h2 v-else>交付约定</h2>
-    <TaskExcerpt v-if="task?.completionStandard" :text="task.completionStandard" label="验收要求" />
-    <p v-if="summary.location || task?.deliveryLocation">
-      <MapPin :size="15" /> {{ [summary.campus, summary.location].filter(Boolean).join(' · ') }}
-      <template v-if="task?.deliveryLocation"> → {{ task.deliveryLocation }}</template>
+    <TaskExcerpt v-if="task.completionStandard" :text="task.completionStandard" label="验收要求" />
+    <p v-if="task.location || task.deliveryLocation">
+      <MapPin :size="15" /> {{ [task.campus, task.location].filter(Boolean).join(' · ') }}
+      <template v-if="task.deliveryLocation"> → {{ task.deliveryLocation }}</template>
     </p>
-    <details v-if="hint" class="hint">
+    <details v-if="task.routeHint" class="hint">
       <summary><Lock :size="14" /> 私密交付提示</summary>
-      <p class="preserve-lines">{{ hint }}</p>
+      <p class="preserve-lines">{{ task.routeHint }}</p>
     </details>
   </component>
 </template>

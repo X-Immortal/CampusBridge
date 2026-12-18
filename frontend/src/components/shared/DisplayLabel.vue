@@ -43,7 +43,6 @@ const statusToneMap: Record<string, BadgeTone> = {
 
   DISPUTED: 'danger',
   REJECTED: 'danger',
-  TERMINATED: 'danger',
   PROVIDER_BREACH: 'danger',
   REQUESTER_BREACH_REFUNDED: 'danger',
   POOR: 'danger',

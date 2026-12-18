@@ -6,7 +6,7 @@ import { listUserReviews } from '@/api/account'
 import type { Result } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
 import { formatDateTime } from '@/composables/presentation'
-import { fulfillmentRoles } from '@/constants/task'
+import { taskRoles } from '@/constants/task'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -49,7 +49,7 @@ watch([() => props.userId, page], reload, { immediate: true })
               {{ item.taskTitle }}
             </router-link>
             <span v-else>{{ item.taskTitle }}</span>
-            <span v-if="item.revieweeRole" class="muted"> · 作为{{ fulfillmentRoles[item.revieweeRole] }}</span>
+            <span v-if="item.revieweeRole" class="muted"> · 作为{{ taskRoles[item.revieweeRole] }}</span>
           </p>
 
           <p v-if="item.comment" class="preserve-lines review-row__comment">{{ item.comment }}</p>

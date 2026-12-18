@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Schema } from '@/api/types'
-import { campusTimestamp } from '@/composables/presentation'
+import { campusTimestamp, formatDateTime } from '@/composables/presentation'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import TaskExcerpt from './TaskExcerpt.vue'
 import CompletionSubmissions from './CompletionSubmissions.vue'
@@ -15,13 +15,14 @@ const showingHistory = ref(props.expanded)
 <template>
   <details v-if="compact" :open="expanded" @toggle="showingHistory = ($event.target as HTMLDetailsElement).open">
     <summary>交付记录 · {{ submissions.length }} 次提交</summary>
-    <CompletionSubmissions v-if="showingHistory" :submissions="submissions" />
+    <CompletionSubmissions v-if="showingHistory || expanded" :submissions="submissions" />
   </details>
   <section v-else-if="latest" class="receipt">
     <header>
       <h2>{{ submissions.length > 1 ? '补交说明' : '交付说明' }}</h2>
       <span v-if="latest.deliveryDeadline && campusTimestamp(latest.submittedAt) > campusTimestamp(latest.deliveryDeadline)" class="late">逾期提交</span>
     </header>
+    <span class="muted tabular">提交于 {{ formatDateTime(latest.submittedAt) }}</span>
     <TaskExcerpt v-if="latest.description" :text="latest.description" label="交付说明" :lines="5" />
     <div v-if="submissions[0]?.attachments?.length" class="photos">
       <BusinessImage v-for="image in submissions[0].attachments" :key="image.id" :src="image.fileUrl" :alt="image.fileName || '交付图片'" fit="contain" />

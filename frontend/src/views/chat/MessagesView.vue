@@ -7,7 +7,6 @@ import {
   MessageSquare, MessageSquarePlus, Search, ShieldBan
 } from '@lucide/vue'
 import { ElMessageBox } from 'element-plus'
-import { getDispute } from '@/api/task'
 import { taskNoticeDestination } from '@/composables/task/taskOverview'
 import { followUser, searchUsers } from '@/api/account'
 import { createConversation, listConversations, markAllConversationsRead } from '@/api/chat'
@@ -186,7 +185,7 @@ async function readConversations() {
 
 async function readNotice(notice: Notification, reply = false) {
   if (!notice.id || busy.value) return
-  let target = destination(notice, reply)
+  const target = destination(notice, reply)
   const origin = route.fullPath
   const ok = await run(async () => {
     if (visit.needsRead(notice)) {
@@ -194,10 +193,6 @@ async function readNotice(notice: Notification, reply = false) {
       notifications.synchronize()
     }
     visit.dismiss(notice.id!)
-    if (target && notice.relatedType === 'DISPUTE' && notice.relatedId) {
-      const { dispute } = await getDispute(notice.relatedId)
-      if (dispute?.fulfillmentId) target = { name: 'fulfillment-detail', params: { fulfillmentId: dispute.fulfillmentId } }
-    }
   })
   if (ok && target && route.fullPath === origin) {
     visit.rememberList(Number(router.options.history.state.position), noticeScroll.value?.scrollTop ?? 0)
@@ -233,7 +228,7 @@ function destination(notice: Notification, reply = false): RouteLocationRaw | un
   const id = notice.relatedId
   const type = notice.relatedType
   if (!id || !type || type === 'REVIEW' || type === 'CONTENT_REVIEW') return undefined
-  if (type === 'TASK' || type === 'FULFILLMENT') return taskNoticeDestination(notice)
+  if (type === 'TASK') return taskNoticeDestination(notice)
   const targets = {
     USER: { name: 'user-profile', params: { userId: id } },
     VERIFICATION: { name: 'account', query: { section: 'verification' } },

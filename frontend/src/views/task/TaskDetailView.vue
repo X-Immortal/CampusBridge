@@ -9,8 +9,7 @@ import {
   Clock3,
   Lock,
   MapPin,
-  ShieldCheck,
-  Star
+  ShieldCheck
 } from '@lucide/vue'
 import { cancelTask, getTaskDetail, listApplications } from '@/api/task'
 import type { Schema } from '@/api/types'
@@ -24,15 +23,14 @@ import {
   formatDeadlineStatus,
   formatRelativeTime
 } from '@/composables/presentation'
-import { canExpandCollaboration, isCollaborationLocation } from '@/composables/task/taskOverview'
-import { taskCategories, taskStatuses } from '@/constants/task'
+import { canEditTask, settlementNote } from '@/composables/task/taskState'
+import { cancellationReasons, taskCategories, taskStatuses } from '@/constants/task'
 import BackLink from '@/components/shared/BackLink.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import ReviewReason from '@/components/shared/ReviewReason.vue'
+import FulfillmentPanel from '@/components/task/FulfillmentPanel.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import TaskCandidates from '@/components/task/TaskCandidates.vue'
-import TaskFulfillmentLinks from '@/components/task/TaskFulfillmentLinks.vue'
 import TaskMatchingActions from '@/components/task/TaskMatchingActions.vue'
 import TaskOptions from '@/components/task/TaskOptions.vue'
 import TaskPage from '@/components/task/TaskPage.vue'
@@ -43,18 +41,19 @@ const router = useRouter()
 const candidatesPage = computed(() => route.name === 'task-candidates')
 const session = useSessionStore()
 const id = computed(() => Number(route.params.taskId))
-const { data: task, loading, error, load } = useRequest<Schema<'TaskListItemView'>>()
-const owner = computed(() => !!session.identity && task.value?.requesterId === session.identity.id)
-const participant = computed(() => owner.value || (!!session.identity && task.value?.providerId === session.identity.id))
+const { data: task, loading, error, load } = useRequest<Schema<'TaskDetailView'>>()
+const owner = computed(() => task.value?.myRole === 'REQUESTER')
+const collaborating = computed(() => !!task.value?.myRole && !!task.value.providerId)
+const canRepost = computed(() => owner.value && ['REJECTED', 'CANCELLED', 'COMPLETED'].includes(task.value?.status ?? ''))
+const applicationMessage = ref('')
 const { data: candidates, loading: looking, error: candidateError, load: loadCandidates } = useRequest<Schema<'TaskCandidateView'>[]>()
 const canSeeCandidates = computed(() => owner.value && task.value?.matchingMode === 'APPLICATION')
-const count = computed(() => candidates.value?.filter(item => item.status === 'PENDING' && item.verified).length ?? 0)
+const count = computed(() => task.value?.candidateCount ?? 0)
 const previousRoute = computed(() => {
   void route.fullPath
   const back = router.options.history.state.back
   return typeof back === 'string' ? router.resolve(back) : undefined
 })
-const fromOrder = computed(() => previousRoute.value && isCollaborationLocation(previousRoute.value, task.value?.currentFulfillmentId))
 const showOriginal = computed(() => candidatesPage.value && canSeeCandidates.value
   && previousRoute.value && previousRoute.value.path !== '/tasks/' + id.value)
 
@@ -63,7 +62,8 @@ const timer = setInterval(() => { now.value = Date.now() }, 1000)
 onScopeDispose(() => clearInterval(timer))
 
 const recruiting = computed(() => task.value?.status === 'OPEN' && campusTimestamp(task.value.deadline) > now.value)
-const choosing = computed(() => candidatesPage.value && canSeeCandidates.value)
+const choosing = computed(() => candidatesPage.value && canSeeCandidates.value && recruiting.value)
+const editable = computed(() => task.value && canEditTask(task.value, now.value))
 
 const stateBadge = computed<{ label: string; tone: 'brand' | 'info' | 'success' | 'warning' | 'danger' | 'muted' } | undefined>(() => {
   const status = task.value?.status
@@ -79,7 +79,8 @@ const stateBadge = computed<{ label: string; tone: 'brand' | 'info' | 'success' 
     case 'PENDING_REVIEW': return { label: '待审核', tone: 'warning' }
     case 'REJECTED': return { label: '未通过审核', tone: 'danger' }
     case 'CANCELLED': return { label: '已取消', tone: 'muted' }
-    case 'TERMINATED': return { label: '已终止', tone: 'muted' }
+    case 'PENDING_CONFIRMATION': return { label: '待验收', tone: 'info' }
+    case 'DISPUTED': return { label: '争议中', tone: 'warning' }
     default: return { label: taskStatuses[status], tone: 'muted' }
   }
 })
@@ -90,52 +91,30 @@ const hasTerms = computed(() => hasLocation.value || Boolean(task.value?.deliver
 const recruitCountdown = computed(() => task.value?.deadline ? formatDeadlineStatus(task.value.deadline, now.value) : undefined)
 
 const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: string } | undefined>(() => {
-  const online = owner.value && task.value?.rewardType === 'ONLINE'
-  const frozen = online ? `托管的 ${task.value?.rewardAmount} 积分仍在冻结中。` : ''
-  const refund = online ? '托管积分已退回可用余额。' : ''
-  switch (task.value?.status) {
-    case 'OPEN':
-      if (recruiting.value) return undefined
-      return {
-        tone: 'warning',
-        text: '招募已截止。' + (owner.value
-          ? `${frozen}系统发出提醒满 24 小时后，仍未接单的任务将自动取消。${online ? '取消时退回积分。' : ''}`
-          : '')
-      }
-    case 'PENDING_REVIEW':
-      return { tone: 'warning', text: `任务已提交审核，暂未公开。可在“我的任务 · 我发布的”查看结果。${frozen}` }
-    case 'REJECTED':
-      return { tone: 'danger', text: `任务未通过审核。${refund}可用“再发一个类似任务”修改后重新提交。` }
-    case 'CANCELLED':
-      return { tone: 'info', text: `任务已取消。${refund}` }
-    case 'TERMINATED':
-      return { tone: 'info', text: '该任务已终止，不再继续履约或招募。' }
-    default:
-      return undefined
+  const current = task.value
+  if (!current) return undefined
+  if ((current.status === 'OPEN' || current.status === 'PENDING_REVIEW') && campusTimestamp(current.deadline) <= now.value) {
+    return { tone: 'warning', text: '招募已截止，系统将自动取消未接单的任务。' }
   }
+  switch (current.status) {
+    case 'PENDING_REVIEW':
+      return { tone: 'warning', text: '任务已提交审核，暂未公开。可在“我的任务 · 我发布的”查看结果。' }
+    case 'REJECTED':
+      return { tone: 'danger', text: current.rejectionReason || '任务未通过审核。' }
+    case 'CANCELLED':
+      if (!collaborating.value) return { tone: 'info', text: current.cancellationReason ? cancellationReasons[current.cancellationReason] : '任务已取消。' }
+  }
+  return undefined
 })
 
 const rewardNote = computed(() => {
   const current = task.value
   if (!current) return ''
   if (current.rewardType === 'ONLINE') {
-    if (owner.value && (current.status === 'OPEN' || current.status === 'PENDING_REVIEW')) {
-      return current.rewardAmount != null ? `站内积分托管 · 已冻结 ${current.rewardAmount} 积分` : '站内积分托管'
-    }
-    return '站内积分托管，验收后结算'
+    return settlementNote(current) ?? '站内积分托管'
   }
   if (current.rewardType === 'OFFLINE') return '线下协商结清，无平台托管'
   return '校园无偿互助，无需结算报酬'
-})
-
-const collaborationHint = computed(() => {
-  const status = task.value?.status
-  if (status === 'IN_PROGRESS') {
-    return owner.value
-      ? '查看交付进展、协商期限或确认验收'
-      : '查看私密交付提示与约定，完成后提交凭证'
-  }
-  return '查看交付记录、结算结果与双方评价'
 })
 
 const unavailableText = computed(() => {
@@ -143,7 +122,6 @@ const unavailableText = computed(() => {
     case 'IN_PROGRESS': return '该任务已有同学接单，正在进行中。'
     case 'COMPLETED': return '该任务已完成。'
     case 'CANCELLED': return '该任务已取消，不再接受接单。'
-    case 'TERMINATED': return '该任务已终止。'
     case 'OPEN': return '招募时间已截止，当前不可接单。'
     default: return '当前状态不可接单。'
   }
@@ -153,29 +131,21 @@ const counterpart = computed(() => {
   const current = task.value
   if (!current) return undefined
   if (!owner.value && current.requesterId) {
-    const summary = current.requesterReputation?.reviewSummary
     return {
       roleLabel: '发布者',
       userId: current.requesterId,
       name: current.requesterName || `用户 ${current.requesterId}`,
       reputation: current.requesterReputation,
-      completed: summary?.requesterCompletedCount ?? 0,
-      completedLabel: '发单',
-      ratings: summary?.requesterReviewCount ?? 0,
-      positiveRate: summary?.requesterPositiveRate
+      completedLabel: '发单'
     }
   }
   if (owner.value && current.providerId) {
-    const summary = current.providerReputation?.reviewSummary
     return {
       roleLabel: '接单者',
       userId: current.providerId,
       name: current.providerName || `用户 ${current.providerId}`,
       reputation: current.providerReputation,
-      completed: summary?.providerCompletedCount ?? 0,
-      completedLabel: '接单',
-      ratings: summary?.providerReviewCount ?? 0,
-      positiveRate: summary?.providerPositiveRate
+      completedLabel: '接单'
     }
   }
   return undefined
@@ -191,21 +161,27 @@ const ownerWaitingNote = computed(() => {
 const overview = useTaskOverviewStore()
 const { busy, run } = useAction()
 
-async function cancel() {
-  const taskId = task.value?.id
-  if (!taskId || !task.value || !owner.value) return
+async function cancel(rewrite = false) {
+  const current = task.value
+  if (!current?.id || !owner.value) return
+  const taskId = current.id
+  const withdraw = current.status === 'PENDING_REVIEW'
+  const refund = current.escrowStatus === 'FROZEN' ? `托管的 ${current.rewardAmount} 积分将退回。` : ''
   try {
     await ElMessageBox.confirm(
-      task.value.rewardType === 'ONLINE'
-        ? `取消后退回托管的 ${task.value.rewardAmount} 积分，不扣信用分。`
-        : '取消后将停止招募或审核，不扣信用分。',
-      task.value.status === 'PENDING_REVIEW' ? '撤回待审任务' : '取消任务',
-      { type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '保留任务' }
+      '原任务将取消。' + refund + (rewrite ? '接下来将预填新任务，退出编辑也不会恢复原任务。' : ''),
+      withdraw ? '撤回待审任务' : '取消招募',
+      { type: 'warning', confirmButtonText: rewrite ? '撤回并修改' : '确认取消', cancelButtonText: '保留任务' }
     )
   } catch {
     return
   }
-  if (await run(() => cancelTask(taskId), '任务已取消')) afterUpdate()
+  const ok = await run(() => cancelTask(taskId), '任务已取消')
+  if (id.value !== taskId) return
+  if (ok && rewrite) {
+    void overview.refresh()
+    await router.push({ name: 'task-repost', params: { taskId } })
+  } else afterUpdate()
 }
 
 function afterUpdate() {
@@ -218,27 +194,25 @@ function reloadCandidates() {
 }
 
 function reload() {
-  task.value = undefined
-  candidates.value = undefined
   return load(() => getTaskDetail(id.value))
 }
 
 async function selected() {
-  const original = id.value
   void overview.refresh()
   await reload()
-  const fulfillmentId = task.value?.currentFulfillmentId
-  if (id.value === original && fulfillmentId && candidatesPage.value) {
-    const fromList = previousRoute.value?.name === 'my-tasks'
-    await router.replace(fromList && canExpandCollaboration()
-      ? { name: 'my-tasks', query: { collaboration: String(fulfillmentId) } }
-      : { name: 'fulfillment-detail', params: { fulfillmentId } })
-  }
+  if (!candidatesPage.value) return
+  if (previousRoute.value?.path === '/tasks/' + id.value) router.back()
+  else await router.replace({ name: 'task-detail', params: { taskId: id.value } })
 }
 
-watch([id, () => session.identity?.id], reload, { immediate: true })
-watch([task, candidatesPage], ([current, viewingList]) => {
-  if (current && canSeeCandidates.value && (viewingList || recruiting.value)) void reloadCandidates()
+watch([id, () => session.identity?.id], () => {
+  task.value = undefined
+  candidates.value = undefined
+  applicationMessage.value = ''
+  void reload()
+}, { immediate: true })
+watch([task, choosing], ([current, viewingList]) => {
+  if (current && viewingList) void reloadCandidates()
 })
 </script>
 
@@ -253,7 +227,7 @@ watch([task, candidatesPage], ([current, viewingList]) => {
     <template #tools>
       <router-link v-if="showOriginal" class="action-link" :to="{ name: 'task-detail', params: { taskId: id } }">原任务</router-link>
     </template>
-    <LoadState :loading="loading" :error="error" @retry="reload">
+    <LoadState :loading="loading && !task" :error="error" @retry="reload">
       <article v-if="task" :key="id" class="task-article candidates-view">
         <header class="task-heading">
           <h1>{{ task.title }}</h1>
@@ -264,15 +238,8 @@ watch([task, candidatesPage], ([current, viewingList]) => {
           <span v-if="task.deliveryDeadline">{{ formatDeadlineMoment(task.deliveryDeadline) }} 前交付</span>
         </div>
         <LoadState :loading="looking" :error="candidateError" @retry="reloadCandidates">
-          <TaskCandidates :task-id="id" :recruiting="recruiting" :items="candidates ?? []" @selected="selected" @refresh="afterUpdate" />
+          <TaskCandidates :task-id="id" :terms-version="task.termsVersion" :recruiting="recruiting" :items="candidates ?? []" @selected="selected" @refresh="afterUpdate" />
         </LoadState>
-        <router-link
-          v-if="task.currentFulfillmentId"
-          class="action-link"
-          :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
-        >
-          查看本次协作 <ArrowRight :size="15" />
-        </router-link>
       </article>
     </LoadState>
   </TaskPage>
@@ -280,32 +247,21 @@ watch([task, candidatesPage], ([current, viewingList]) => {
   <!-- 任务详情页：回归全站统一纸面，左栏读任务、右栏做决定与对接 -->
   <section v-else class="task-detail-page">
     <nav class="detail-bar" aria-label="任务导航">
-      <BackLink :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />
+      <BackLink v-if="task?.myRole" :fallback="{ name: 'my-tasks' }" label="我的任务" />
+      <BackLink v-else :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />
       <div class="detail-bar__tools">
-        <TaskOptions v-if="task" label="更多任务操作" :task-id="owner ? undefined : id">
-          <template v-if="owner">
-            <el-dropdown-item
-              v-if="canSeeCandidates && !recruiting"
-              @click="router.push({ name: 'task-candidates', params: { taskId: id } })"
-            >
-              查看申请记录
-            </el-dropdown-item>
-            <el-dropdown-item @click="router.push({ name: 'task-repost', params: { taskId: id } })">
-              再发一个类似任务
-            </el-dropdown-item>
-            <el-dropdown-item
-              v-if="task.status === 'OPEN' || task.status === 'PENDING_REVIEW'"
-              :disabled="busy"
-              @click="cancel"
-            >
-              {{ task.status === 'PENDING_REVIEW' ? '撤回待审任务' : '取消招募' }}
-            </el-dropdown-item>
-          </template>
+        <TaskOptions v-if="task && (!owner || canRepost || recruiting || task.status === 'PENDING_REVIEW')" label="更多任务操作" :task-id="owner ? undefined : id">
+          <el-dropdown-item v-if="canRepost" @click="router.push({ name: 'task-repost', params: { taskId: id } })">
+            再发类似任务
+          </el-dropdown-item>
+          <el-dropdown-item v-if="owner && (recruiting || task.status === 'PENDING_REVIEW')" :disabled="busy" @click="cancel()">
+            {{ task.status === 'PENDING_REVIEW' ? '撤回待审任务' : '取消招募' }}
+          </el-dropdown-item>
         </TaskOptions>
       </div>
     </nav>
 
-    <LoadState :loading="loading" :error="error" @retry="reload">
+    <LoadState :loading="loading && !task" :error="error" @retry="reload">
       <div v-if="task" :key="id" class="task-layout">
         <!-- 左栏：任务本身 -->
         <article class="task-main">
@@ -331,7 +287,6 @@ watch([task, candidatesPage], ([current, viewingList]) => {
           <div v-if="statusNotice" class="status-banner" :class="`status-banner--${statusNotice.tone}`">
             <div>
               {{ statusNotice.text }}
-              <ReviewReason v-if="owner && task.status === 'REJECTED'" type="TASK" :id="id" />
             </div>
           </div>
 
@@ -353,7 +308,7 @@ watch([task, candidatesPage], ([current, viewingList]) => {
             <div v-if="task.deliveryDeadline" class="term-item">
               <dt>
                 <Clock3 :size="15" aria-hidden="true" />
-                <span>{{ task.currentFulfillmentId ? '原定交付' : '交付截止' }}</span>
+                <span>交付截止</span>
               </dt>
               <dd class="tabular" :title="formatDateTime(task.deliveryDeadline)">
                 {{ formatDeadlineMoment(task.deliveryDeadline) }} 前
@@ -377,18 +332,16 @@ watch([task, candidatesPage], ([current, viewingList]) => {
             <p v-else class="acceptance-box__fallback">交付时需提交完成说明，建议附上现场或成果图片。</p>
           </section>
 
-          <!-- 仅发布者可见的私密提示 -->
-          <details v-if="owner && task.routeHint" class="private-hint">
+          <details v-if="task.myRole && task.routeHint" class="private-hint">
             <summary>
               <Lock :size="14" aria-hidden="true" />
               <span>私密交付提示</span>
-              <span class="private-hint__scope">仅发布者与接单者可见</span>
+              <span class="private-hint__scope">请勿公开转发</span>
             </summary>
             <p class="preserve-lines">{{ task.routeHint }}</p>
           </details>
 
-          <!-- 过往协作记录 -->
-          <TaskFulfillmentLinks v-if="session.identity" :task-id="id" :active-id="task.currentFulfillmentId" />
+          <FulfillmentPanel v-if="collaborating" id="collaboration" :task="task" @updated="afterUpdate" />
         </article>
 
         <!-- 右栏：统一的报酬、行动与人物决策面板 -->
@@ -419,26 +372,9 @@ watch([task, candidatesPage], ([current, viewingList]) => {
 
             <!-- 2. 主行动与招募时限 -->
             <section class="panel-block panel-action">
-              <!-- 已有本次协作（发布者或接单者） -->
-              <template v-if="participant && task.currentFulfillmentId">
-                <button
-                  v-if="fromOrder"
-                  type="button"
-                  class="primary-cta"
-                  @click="router.back()"
-                >
-                  <span>返回本次协作</span>
-                  <ArrowRight :size="16" aria-hidden="true" />
-                </button>
-                <router-link
-                  v-else
-                  class="primary-cta"
-                  :to="{ name: 'fulfillment-detail', params: { fulfillmentId: task.currentFulfillmentId } }"
-                >
-                  <span>{{ task.status === 'IN_PROGRESS' ? '进入本次协作' : '查看本次协作' }}</span>
-                  <ArrowRight :size="16" aria-hidden="true" />
-                </router-link>
-                <p class="action-hint">{{ collaborationHint }}</p>
+              <template v-if="collaborating">
+                <router-link class="primary-cta" :to="{ path: route.path, query: route.query, hash: '#collaboration' }" replace>查看协作进展 <ArrowRight :size="16" /></router-link>
+                <router-link v-if="task.escrowStatus" class="action-link" :to="{ name: 'points' }">查看积分明细</router-link>
               </template>
 
               <!-- 招募中：发布者视角 -->
@@ -456,6 +392,8 @@ watch([task, candidatesPage], ([current, viewingList]) => {
                   <strong>等待同学直接接单</strong>
                   <span>有人接单后将立即开始协作</span>
                 </div>
+                <router-link v-if="editable" class="secondary-cta" :to="{ name: 'task-edit', params: { taskId: id } }">编辑任务</router-link>
+                <p v-else-if="count" class="action-hint">已有有效申请。修改约定需先取消任务再另发。</p>
                 <p v-if="task.deadline" class="recruit-meta tabular">
                   <span>{{ formatDeadlineMoment(task.deadline) }} 停止招募</span>
                   <span v-if="recruitCountdown && !recruitCountdown.expired" :class="{ 'is-urgent': recruitCountdown.urgent }">
@@ -466,7 +404,7 @@ watch([task, candidatesPage], ([current, viewingList]) => {
 
               <!-- 招募中：其他同学 / 游客视角 -->
               <template v-else-if="recruiting">
-                <TaskMatchingActions :task="task" :recruiting="recruiting" @updated="afterUpdate" />
+                <TaskMatchingActions v-model:message="applicationMessage" :task="task" :recruiting="recruiting" @updated="afterUpdate" />
                 <div class="recruit-guide tabular">
                   <span>{{ task.matchingMode === 'DIRECT_ACCEPT' ? '直接接单，接单即开始' : '需发布者选人确认' }}</span>
                   <span v-if="task.deadline">
@@ -478,16 +416,11 @@ watch([task, candidatesPage], ([current, viewingList]) => {
               <!-- 非招募中且无当前协作：发布者直接给下一步 -->
               <template v-else-if="owner">
                 <div class="owner-fallback-actions">
-                  <router-link class="secondary-cta" :to="{ name: 'task-repost', params: { taskId: id } }">
-                    再发一个类似任务
+                  <router-link v-if="canRepost" class="secondary-cta" :to="{ name: 'task-repost', params: { taskId: id } }">
+                    {{ task.status === 'REJECTED' ? '修改后重新发布' : '再发类似任务' }}
                   </router-link>
-                  <el-button
-                    v-if="task.status === 'OPEN' || task.status === 'PENDING_REVIEW'"
-                    class="full-secondary-btn"
-                    :loading="busy"
-                    @click="cancel"
-                  >
-                    {{ task.status === 'PENDING_REVIEW' ? '撤回待审任务' : '取消招募' }}
+                  <el-button v-if="task.status === 'PENDING_REVIEW'" class="full-secondary-btn" :loading="busy" @click="cancel(true)">
+                    撤回并修改
                   </el-button>
                 </div>
               </template>
@@ -495,7 +428,7 @@ watch([task, candidatesPage], ([current, viewingList]) => {
               <!-- 非招募中且非参与者 -->
               <template v-else>
                 <p class="unavailable-note">{{ unavailableText }}</p>
-                <TaskMatchingActions :task="task" :recruiting="false" @updated="afterUpdate" />
+                <TaskMatchingActions v-model:message="applicationMessage" :task="task" :recruiting="false" @updated="afterUpdate" />
               </template>
             </section>
 
@@ -518,19 +451,11 @@ watch([task, candidatesPage], ([current, viewingList]) => {
                         <span class="person-role">{{ counterpart.roleLabel }}</span>
                       </div>
                       <div v-if="counterpart.reputation" class="person-stats tabular">
-                        <span v-if="counterpart.reputation.creditScore != null">
-                          信用 {{ counterpart.reputation.creditScore }} 分
+                        <span>{{ counterpart.completedLabel }}完成 {{ counterpart.reputation.completedCount ?? 0 }} 次</span>
+                        <span v-if="counterpart.reputation.reviewCount">
+                          {{ Math.round((counterpart.reputation.positiveRate ?? 0) * 100) }}% 好评（{{ counterpart.reputation.reviewCount }} 条评价）
                         </span>
-                        <span v-if="counterpart.completed > 0">
-                          {{ counterpart.completedLabel }} {{ counterpart.completed }} 次
-                        </span>
-                        <span v-if="counterpart.ratings > 0 && counterpart.positiveRate != null">
-                          {{ Math.round(counterpart.positiveRate * 100) }}% 好评
-                        </span>
-                        <span v-else-if="counterpart.reputation.reviewSummary?.averageRating" class="person-rating">
-                          <Star :size="12" aria-hidden="true" />
-                          {{ counterpart.reputation.reviewSummary.averageRating.toFixed(1) }}
-                        </span>
+                        <span v-else>暂无评价</span>
                       </div>
                     </div>
                   </router-link>
@@ -1105,14 +1030,6 @@ watch([task, candidatesPage], ([current, viewingList]) => {
   gap: 4px 10px;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
-}
-
-.person-rating {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--color-gold);
-  font-weight: 600;
 }
 
 .person-chat-btn {

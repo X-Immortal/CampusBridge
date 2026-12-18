@@ -127,10 +127,6 @@ function toggleExpand(row: MyReport) {
               <dt>处分程度</dt>
               <dd><DisplayLabel :value="routeDecision?.data.severity" :labels="reportSeverities" /></dd>
             </div>
-            <div v-if="routeDecision?.data.creditDeducted">
-              <dt>扣减信用</dt>
-              <dd class="tabular">-{{ routeDecision?.data.creditDeducted }} 分</dd>
-            </div>
             <div v-if="routeDecision?.data.handledAt">
               <dt>处理时间</dt>
               <dd class="tabular">{{ formatDateTime(routeDecision?.data.handledAt) }}</dd>
@@ -197,10 +193,6 @@ function toggleExpand(row: MyReport) {
                       <div v-if="decisions[row.id].data!.severity">
                         <dt>程度</dt>
                         <dd><DisplayLabel :value="decisions[row.id].data!.severity" :labels="reportSeverities" /></dd>
-                      </div>
-                      <div v-if="decisions[row.id].data!.creditDeducted">
-                        <dt>扣减信用</dt>
-                        <dd class="tabular">-{{ decisions[row.id].data!.creditDeducted }} 分</dd>
                       </div>
                       <div v-if="decisions[row.id].data!.accountDisabled">
                         <dt>账号</dt>

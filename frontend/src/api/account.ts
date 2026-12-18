@@ -17,10 +17,6 @@ export function frozenTasks(params: Query<'frozenTasks'>) {
   return request<Result<'frozenTasks'>>({ method: 'GET', url: '/users/me/frozen-tasks', params })
 }
 
-export function creditHistory(params: Query<'creditHistory'>) {
-  return request<Result<'creditHistory'>>({ method: 'GET', url: '/users/me/credit-history', params })
-}
-
 export function getPointAccount() {
   return request<NonNullable<Schema<'ApiResponsePointAccountView'>['data']>>({ method: 'GET', url: '/points' })
 }
@@ -41,10 +37,6 @@ export function uploadAvatar(file: File) {
   return request<NonNullable<Schema<'ApiResponseAvatarView'>['data']>>({ method: 'POST', url: '/users/me/avatar', data: multipart({ file }) })
 }
 
-export function listMyFulfillments(params?: Query<'listMyFulfillments'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultMyFulfillmentView'>['data']>>({ method: 'GET', url: '/users/me/fulfillments', params })
-}
-
 export function getMyProfile() {
   return request<NonNullable<Schema<'ApiResponseUserProfileView'>['data']>>({ method: 'GET', url: '/users/me/profile' })
 }
@@ -53,8 +45,8 @@ export function updateMyProfile(data: Schema<'UpdateUserProfileRequest'>) {
   return request<NonNullable<Schema<'ApiResponseUserProfileView'>['data']>>({ method: 'PUT', url: '/users/me/profile', data })
 }
 
-export function getTaskOverview(params: Query<'taskOverview'>) {
-  return request<Result<'taskOverview'>>({ method: 'GET', url: '/users/me/tasks/overview', params })
+export function listPendingTasks(params: Query<'taskOverview'>) {
+  return request<Result<'taskOverview'>>({ method: 'GET', url: '/users/me/tasks/pending', params })
 }
 
 export function pendingTaskCount() {

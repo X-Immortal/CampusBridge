@@ -4,9 +4,6 @@ export const accountRoles = { USER: '用户', ADMIN: '管理员' } satisfies Rec
 export const verificationStatuses = {
   PENDING: '待审核', VERIFIED: '已认证', REJECTED: '已驳回'
 } satisfies Record<NonNullable<Schema<'VerificationDetail'>['status']>, string>
-export const creditLevels = {
-  EXCELLENT: '极好', GREAT: '优秀', GOOD: '良好', FAIR: '一般', POOR: '较差'
-} satisfies Record<NonNullable<Schema<'PublicReputation'>['creditLevel']>, string>
 export const pointTransactionTypes = {
   INITIAL_VERIFICATION: '首次实名', DAILY_CHECK_IN: '每日签到', ESCROW_FREEZE: '冻结任务报酬',
   ESCROW_SETTLE: '任务结算', ESCROW_REFUND: '任务退回'

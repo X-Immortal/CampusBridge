@@ -5,62 +5,63 @@ import type { Schema } from '@/api/types'
 import { confirmCompletion, openDispute, rejectCompletion } from '@/api/task'
 import { ApiError } from '@/api/http'
 import { useAction } from '@/composables/useRequest'
-import { fulfillmentActions, resubmissionDeadline } from '@/composables/task/taskState'
+import { taskActions, resubmissionDeadline } from '@/composables/task/taskState'
 import { formatDateTime } from '@/composables/presentation'
-import { useSessionStore } from '@/stores/session'
 import TextAndImagesDialog from './TextAndImagesDialog.vue'
 
 const props = defineProps<{
-  fulfillment: Schema<'TaskFulfillmentView'>
+  task: Schema<'TaskDetailView'>
+  now: number
   remainingReturns: number
   negotiating: boolean
   proof?: Schema<'CompletionProofView'>
-  rewardType?: Schema<'TaskView'>['rewardType']
 }>()
 const emit = defineEmits<{ updated: []; compose: [] }>()
-const session = useSessionStore()
 const { busy, run } = useAction()
-const actions = computed(() => fulfillmentActions(props.fulfillment, session.identity?.id))
+const actions = computed(() => taskActions(props.task, props.now))
 const dispute = ref(false)
 let rejectReason = ''
 
 const pendingProof = computed<Schema<'ConfirmCompletionRequest'> | undefined>(() => {
-  const { proof, fulfillment } = props
-  if (!fulfillment.id || !proof?.id || proof.fulfillmentId !== fulfillment.id || proof.rejectedAt) return
-  return { fulfillmentId: fulfillment.id, proofId: proof.id }
+  const { proof, task } = props
+  if (!task.id || !proof?.id || proof.taskId !== task.id || proof.rejectedAt) return
+  return { proofId: proof.id }
 })
 
-async function review(request: () => Promise<void>) {
+async function submitAction(request: () => Promise<unknown>) {
   try {
     await request()
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'TASK_STATE_CONFLICT') {
+    if (error instanceof ApiError && error.status === 409) {
+      const message = dispute.value ? '任务状态已变化，请核对最新进度。' : '任务或凭证已变化，请核对最新交付。'
+      dispute.value = false
       rejectReason = ''
       emit('updated')
+      throw new Error(message)
     }
     throw error
   }
 }
 
 async function confirm() {
-  const taskId = props.fulfillment.taskId
+  const taskId = props.task.id
   const target = pendingProof.value
   if (!taskId || !target) return
   try {
-    await ElMessageBox.confirm(props.rewardType === 'ONLINE' ? '确认后任务完成，托管报酬将结算给接单者。' : '确认后任务完成，双方可互相评价。', '确认交付', {
+    await ElMessageBox.confirm(props.task.rewardType === 'ONLINE' ? '确认后任务完成，托管报酬将结算给接单者。' : '确认后任务完成，双方可互相评价。', '确认交付', {
       type: 'info', confirmButtonText: '确认验收', cancelButtonText: '取消'
     })
   } catch {
     return
   }
-  if (await run(() => review(() => confirmCompletion(taskId, target)), props.rewardType === 'ONLINE' ? '已验收并结算报酬' : '任务已验收完成')) emit('updated')
+  if (await run(() => submitAction(() => confirmCompletion(taskId, target)), props.task.rewardType === 'ONLINE' ? '已验收并结算报酬' : '任务已验收完成')) emit('updated')
 }
 
 async function reject() {
-  const taskId = props.fulfillment.taskId
+  const taskId = props.task.id
   const target = pendingProof.value
   if (!taskId || !target || !props.remainingReturns) return
-  const due = formatDateTime(resubmissionDeadline(props.fulfillment.deliveryDeadline))
+  const due = formatDateTime(resubmissionDeadline(props.task.deliveryDeadline))
   try {
     const result = await ElMessageBox.prompt(
       '还可退回 ' + props.remainingReturns + ' 次。现在退回，补交截止约为 ' + due + '。请说明需要补交的内容。',
@@ -75,7 +76,7 @@ async function reject() {
   } catch {
     return
   }
-  const request = () => review(() => rejectCompletion(taskId, { ...target, reason: rejectReason }))
+  const request = () => submitAction(() => rejectCompletion(taskId, { ...target, reason: rejectReason }))
   if (await run(request, '已退回交付，等待接单者补交')) {
     rejectReason = ''
     emit('updated')
@@ -83,10 +84,10 @@ async function reject() {
 }
 
 async function startDispute(reason: string, files: File[]) {
-  const taskId = props.fulfillment.taskId
+  const taskId = props.task.id
   if (!taskId) return
   await run(async () => {
-    await openDispute(taskId, { reason }, files)
+    await submitAction(() => openDispute(taskId, { reason }, files))
     dispute.value = false
     emit('updated')
   }, '已发起履约争议')

@@ -4,18 +4,16 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import {
   ArrowLeftRight, Bookmark, MessageSquare, BadgeCheck, ClipboardList, FileText, Flag, MapPin, MoreHorizontal,
-  ChevronDown, Shield, ShieldBan, Star, UserCheck, UserPlus, Users
+  ChevronDown, ShieldBan, Star, UserCheck, UserPlus, Users
 } from '@lucide/vue'
 import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
 import { blockUser, checkBlock, unblockUser } from '@/api/chat'
 import type { Result } from '@/api/types'
-import { creditLevels } from '@/constants/account'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
 import MyPostsView from '@/views/community/MyPostsView.vue'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import PublicPostList from '@/components/account/PublicPostList.vue'
@@ -153,7 +151,6 @@ watch([() => props.userId, () => session.identity?.id], () => {
                     <BadgeCheck :size="12" aria-hidden="true" />
                     已实名
                   </span>
-                  <DisplayLabel :value="profile.creditLevel" :labels="creditLevels" :dot="false" />
                   <span v-if="blocked" class="cb-badge cb-badge--danger">已拉黑</span>
                 </div>
 
@@ -227,19 +224,12 @@ watch([() => props.userId, () => session.identity?.id], () => {
 
         <aside class="browse-rail browse-rail--trailing profile-side-rail" :class="{ expanded }" aria-label="信誉与标签">
           <button class="profile-summary" type="button" :aria-expanded="expanded" @click="expanded = !expanded">
-            <span>信用 {{ profile.creditScore ?? '—' }} 分 · {{ profile.reviewSummary?.averageRating ? '评分 ' + profile.reviewSummary.averageRating.toFixed(1) : '暂无评价' }}</span>
+            <span>{{ profile.reviewSummary?.averageRating ? '评分 ' + profile.reviewSummary.averageRating.toFixed(1) : '暂无评价' }}</span>
             <span>{{ expanded ? '收起' : '履约与技能' }} <ChevronDown :size="14" aria-hidden="true" /></span>
           </button>
           <section class="paper-surface side-card tabular">
-            <h2 class="side-card__title">信誉与履约</h2>
+            <h2 class="side-card__title">合作记录</h2>
             <div class="stat-rows">
-              <div v-if="profile.creditScore !== undefined" class="stat-row">
-                <span class="stat-row__label">
-                  <Shield :size="14" aria-hidden="true" />
-                  信用分
-                </span>
-                <strong class="stat-row__val">{{ profile.creditScore }} <span class="muted">/ 100</span></strong>
-              </div>
               <div v-if="profile.reviewSummary" class="stat-row">
                 <span class="stat-row__label">
                   <Star :size="14" aria-hidden="true" />
@@ -254,7 +244,8 @@ watch([() => props.userId, () => session.identity?.id], () => {
                   <small v-if="profile.reviewSummary.requesterReviewCount">
                     · {{ Math.round((profile.reviewSummary.requesterPositiveRate ?? 0) * 100) }}% 好评（{{ profile.reviewSummary.requesterReviewCount }} 条）
                   </small>
-                  <small v-else> · 0 条评价</small>
+                  <small v-else> · 暂无评价</small>
+                  <small class="breach">平台认定违约 {{ profile.reviewSummary.requesterBreachCount ?? 0 }} 次</small>
                 </span>
               </div>
               <div v-if="profile.reviewSummary" class="stat-row">
@@ -264,10 +255,12 @@ watch([() => props.userId, () => session.identity?.id], () => {
                   <small v-if="profile.reviewSummary.providerReviewCount">
                     · {{ Math.round((profile.reviewSummary.providerPositiveRate ?? 0) * 100) }}% 好评（{{ profile.reviewSummary.providerReviewCount }} 条）
                   </small>
-                  <small v-else> · 0 条评价</small>
+                  <small v-else> · 暂无评价</small>
+                  <small class="breach">平台认定违约 {{ profile.reviewSummary.providerBreachCount ?? 0 }} 次</small>
                 </span>
               </div>
             </div>
+            <p v-if="profile.reviewSummary" class="muted breach-note">仅统计经平台终局裁决认定该用户违约的任务。</p>
           </section>
 
           <section v-if="hasTags" class="paper-surface side-card">
@@ -284,6 +277,8 @@ watch([() => props.userId, () => session.identity?.id], () => {
 </template>
 
 <style scoped>
+.breach { display: block; }
+.breach-note { font-size: var(--font-size-xs); margin: 10px 0 0; }
 .profile-grid-shell {
   display: grid;
   align-items: start;
