@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.15 · **更新日期：** 2026-12-17
+**版本：** 1.16 · **更新日期：** 2026-12-18
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
@@ -12,8 +12,6 @@ HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务�
 4. `POST /auth/logout` 使用刷新 Cookie 和 CSRF 凭据，撤销本设备会话并清除刷新和 CSRF Cookie。刷新 Cookie 缺失、无效或过期时仍返回 200。原刷新会话关联的 SSE 与 WebSocket 随撤销断开。已签发的访问令牌仍可用于普通 HTTP 请求直至到期。改密用 `PUT /account/password`；忘密使用 `POST /auth/password/send-code`、`POST /auth/password/reset`；换绑邮箱使用 `PUT /account/email`、`PUT /account/email/confirm`。验证码只通过配置的邮件通道投递。
 5. 实名申请使用 `POST /verifications`，以 multipart 的 `data` JSON 部分提交姓名、学号、学校和可选院系，`file` 提交一张证明图。本人通过 `GET /verifications` 查状态和材料。调用 `DELETE /verifications/current` 撤回时，须将页面所示待审申请的 `id` 作为查询参数 `verificationId` 传入。若该编号不对应本人的待审申请，接口返回 409，客户端应重新查询实名状态。管理员通过 `GET /admin/verifications` 按状态（`PENDING` / `VERIFIED` / `REJECTED`）及关键词分页查询实名审核记录（保留待审查询入口），并在 `/admin/verifications/{id}/approve`、`/reject` 下审批。审核通过后，客户端可立即续期取得带有新实名资格的访问令牌。学号首次核准授予 100 积分。
 6. 管理端通过 `GET /admin/users` 按关键词（邮箱/昵称）、账号状态与实名状态分页检索用户，通过 `POST /admin/users/{userId}/disable`（支持可选封禁天数与原因，留空为永久封禁，禁止封禁管理员账号）与 `POST /admin/users/{userId}/enable` 手动封禁和解禁账号。后台封禁与举报封禁均取较严的处罚，永久封禁优先，限时封禁取较晚的到期时间。已有处罚更严或期限相同时返回成功，保留原原因。新增或延长封禁同步撤销全部刷新会话并关闭 SSE/WebSocket，通知目标用户。手动解禁后通知目标用户。
-
-资料、任务、草稿及筛选条件中的 `campus` 取仙林、鼓楼、浦口、苏州之一。正式任务必填，可选字段未选择时省略。
 
 本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号的公开基础信息（用于发起私聊等场景），通过 `POST /users/{id}/follow` 与 `DELETE /users/{id}/follow` 关注或取消关注其他已启用用户（首次关注向对方发送关联关注者主页的站内通知）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、分角色任务完成次数、违约次数、合作评价、关注数、粉丝数、当前用户关注态与互关标记；其 `/following`、`/followers`、`/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供关注列表、粉丝列表（含昵称、可空头像、实名标记与互关标记）、公开发帖、公开发单记录（`PublicTaskSummary` 含报酬方式、线上金额、报酬说明、校区与地点、截止时间）、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭评论的帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
 
@@ -37,7 +35,7 @@ HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务�
 
 普通成功响应使用 `application/json`，含 `code`、`message`、`data` 和 `meta`，成功码为 `SUCCESS`。错误响应含 `code`、`message`、`errors` 和 `meta`。`meta.requestId` 与响应头 `X-Trace-Id` 相同。HTTP 204 无响应体，图片接口返回媒体字节，事件流使用 `text/event-stream`。
 
-JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用名称字符串。小数传给整数字段或用数字表示枚举时返回 HTTP 400。
+JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用名称字符串。小数传给整数字段或用数字表示枚举时返回 HTTP 400。资料、任务、草稿及筛选条件中的 `campus` 取 `仙林`、`鼓楼`、`浦口`、`苏州` 之一，正式任务必填，可选字段未选择时省略。
 
 | HTTP 状态 | 典型错误码与调用处理 |
 | --- | --- |
@@ -117,7 +115,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 ## 社区、审核与举报
 
-`PostView` 额外提供 `coverUrl`（按图片顺序的第一张，无配图时为空）与 `imageCount`，供列表展示封面与配图数量，由列表查询统一带出。个人主页的发帖列表和本人的收藏列表按当前查看者返回 `viewerLiked` 与 `viewerMarked`。帖子支持 JSON 或图文 multipart 发布，附带 0～5 个去重话题标签 `tags`（每项 1～20 字），不设固定单选分类；列表接口与统一内容流支持按标签筛选，且 `PostView` 与 `ReplyView` 均含可空作者头像地址。编辑使用 `PUT /posts/{id}`，支持 JSON 提交标题、正文与 `tags`，并支持 `multipart/form-data`（`data` + `files`）维护配图（总数 0～9 张）。`keepFileIds` 缺省或为 `null` 时保留原图和原顺序，新图追加在末尾。传入数组时按数组顺序保留指定原图，传 `[]` 时清空原图。作者通过 `POST /posts/{id}/close` 和 `POST /posts/{id}/reopen` 切换评论开关。公开帖子按开关返回并筛选 `status`，关闭时为 `CLOSED`，开放时为 `PUBLISHED`。重新审核保留原设置。帖子（含标签）与任务采用直接拦截、送审、通过三种结果；回复、昵称、简介和评价评语即时检查。回复支持作者删除（`DELETE /posts/{id}/replies/{replyId}`，不支持编辑回复）与点赞（`POST /posts/{id}/replies/{replyId}/like`、`DELETE /posts/{id}/replies/{replyId}/like`）。作者置顶使用 `POST /posts/{id}/replies/{replyId}/pin`（仅限本帖已发布一级回复，每帖限一条，重复置顶自动替换）与 `DELETE /posts/{id}/pin`（取消置顶）；被置顶的一级回复被删除或隐藏时自动清空置顶。非公开帖子上的作者删除回复请求返回 `404 POST_NOT_FOUND`。待审、隐藏与删除内容按身份限制访问。
+`PostView` 额外提供 `coverUrl`（按图片顺序的第一张，无配图时为空）与 `imageCount`，供列表展示封面与配图数量，由列表查询统一带出。个人主页的发帖列表和本人的收藏列表按当前查看者返回 `viewerLiked` 与 `viewerMarked`。帖子支持 JSON 或图文 multipart 发布，附带 0～5 个去重话题标签 `tags`（每项 1～20 字），不设固定单选分类；列表接口与统一内容流支持按标签筛选，且 `PostView` 与 `ReplyView` 均含可空作者头像地址。编辑使用 `PUT /posts/{id}`，支持 JSON 提交标题、正文与 `tags`，并支持 `multipart/form-data`（`data` + `files`）维护配图（总数 0～9 张）。`keepFileIds` 缺省或为 `null` 时保留原图和原顺序，新图追加在末尾。传入数组时按数组顺序保留指定原图，传 `[]` 时清空原图。作者可在帖子公开期间通过 `POST /posts/{id}/close` 和 `POST /posts/{id}/reopen` 切换评论开关。公开帖子按开关返回并筛选 `status`，关闭时为 `CLOSED`，开放时为 `PUBLISHED`。重新审核保留原设置。帖子（含标签）与任务采用直接拦截、送审、通过三种结果；回复、用户公开资料（昵称、简介、院系、兴趣和技能标签）和评价评语即时检查。回复支持作者删除（`DELETE /posts/{id}/replies/{replyId}`，不支持编辑回复）与点赞（`POST /posts/{id}/replies/{replyId}/like`、`DELETE /posts/{id}/replies/{replyId}/like`）。作者置顶使用 `POST /posts/{id}/replies/{replyId}/pin`（仅限本帖已发布一级回复，每帖限一条，重复置顶自动替换）与 `DELETE /posts/{id}/pin`（取消置顶）；被置顶的一级回复被删除或隐藏时自动清空置顶。非公开帖子上的作者删除回复请求返回 `404 POST_NOT_FOUND`。待审、隐藏与删除内容按身份限制访问。
 
 普通端与管理端对帖子详情与回复列表保持拆分：`GET /posts/{id}` 与 `GET /admin/posts/{id}` 仅返回帖子本体、附件、点赞收藏态及当前置顶回复 `pinnedReply`（不含回复列表）。公开回复采用两级楼中楼分页：`GET /posts/{id}/replies` 按已发布一级回复（`root_reply_id IS NULL`）时间与编号升序分页，每条一级回复附带子回复总数 `childCount` 及前 2～3 条子回复预览；展开某一级回复下的全部楼中楼使用 `GET /posts/{id}/replies/{rootReplyId}/children` 分页查询。回复视图附带 `parentAuthorName` 与 `likedByCurrentUser`。一级回复被删除或隐藏后，公开端整楼不再展示；管理端 `GET /admin/posts/{id}/replies` 保留留档读取能力。
 
