@@ -426,7 +426,7 @@ class ContentPersistenceIntegrationTest {
             assertThat(updated.getSchool()).isEqualTo("Updated campus");
             assertThat(updated.getDepartment()).isNull();
             assertThat(updated.getRejectReason()).isNull();
-            assertThat(mapper.deletePendingById(1L)).isEqualTo(1);
+            assertThat(mapper.deletePending(1L, 1L)).isEqualTo(1);
             assertThat(mapper.selectById(1L)).isNull();
         }
     }
@@ -443,7 +443,7 @@ class ContentPersistenceIntegrationTest {
             jdbc.update("UPDATE campus_verifications SET status='VERIFIED' WHERE id=1");
             earlier.setStatus(VerificationStatus.REJECTED);
             assertThat(mapper.updatePending(earlier)).isZero();
-            assertThat(mapper.deletePendingById(1L)).isZero();
+            assertThat(mapper.deletePending(1L, 1L)).isZero();
             assertThat(jdbc.queryForObject(
                     "SELECT status FROM campus_verifications WHERE id=1", String.class))
                     .isEqualTo("VERIFIED");

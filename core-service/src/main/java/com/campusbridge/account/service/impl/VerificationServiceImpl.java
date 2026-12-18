@@ -89,25 +89,11 @@ public class VerificationServiceImpl implements VerificationService {
 
     @Override
     @Transactional
-    public VerificationCancelledView cancelLatestPending(Long userId) {
-        if (userId == null) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST);
-        }
-
-        CampusVerification latest = campusVerificationMapper.selectLatestByUserId(userId);
-        if (latest == null) {
-            throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND);
-        }
-        if (latest.getStatus() != VerificationStatus.PENDING) {
+    public VerificationCancelledView cancelPending(long userId, long verificationId) {
+        if (campusVerificationMapper.deletePending(userId, verificationId) != 1) {
             throw new BusinessException(ErrorCode.VERIFICATION_CANCELLATION_NOT_ALLOWED);
         }
-
-        int affected = campusVerificationMapper.deletePendingById(latest.getId());
-        if (affected <= 0) {
-            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
-        }
-
-        return new VerificationCancelledView(true, latest.getId());
+        return new VerificationCancelledView(true, verificationId);
     }
 
     @Override

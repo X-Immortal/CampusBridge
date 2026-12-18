@@ -167,6 +167,11 @@ class OpenApiExportTest {
             assertFalse(paths.path(path).path("get").has("security"), path);
         }
         assertTrue(paths.path("/users/search").path("get").has("security"));
+        var cancel = paths.path("/verifications/current").path("delete");
+        assertTrue(cancel.path("responses").has("409"));
+        assertTrue(cancel.path("parameters").valueStream().anyMatch(param ->
+                param.path("name").asText().equals("verificationId") && param.path("in").asText().equals("query")
+                        && param.path("required").asBoolean() && param.at("/schema/exclusiveMinimum").asInt(-1) == 0));
         var update = paths.path("/posts/{postId}").path("put");
         assertEquals("updatePost", update.path("operationId").asText());
         assertTrue(update.at("/requestBody/content").has("application/json"));

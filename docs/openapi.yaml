@@ -6849,6 +6849,14 @@ paths:
   /verifications/current:
     delete:
       operationId: cancelCurrentVerification
+      parameters:
+      - in: query
+        name: verificationId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
       responses:
         "200":
           content:
@@ -6868,12 +6876,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求的资源不存在
         "409":
           content:
             application/json:
@@ -6888,7 +6890,7 @@ paths:
           description: 服务器内部错误
       security:
       - bearerAuth: []
-      summary: 撤回本人待审材料
+      summary: 撤回本人指定的待审实名申请
       tags:
       - 校园实名认证
   /verifications/{verificationId}/image:

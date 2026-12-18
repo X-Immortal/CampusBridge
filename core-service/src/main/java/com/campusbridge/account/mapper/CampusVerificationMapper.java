@@ -36,9 +36,10 @@ public interface CampusVerificationMapper extends BaseMapper<CampusVerification>
                 .eq(CampusVerification::getStatus, VerificationStatus.PENDING));
     }
 
-    default int deletePendingById(Long id) {
+    default int deletePending(long userId, long verificationId) {
         return delete(Wrappers.<CampusVerification>lambdaQuery()
-                .eq(CampusVerification::getId, id)
+                .eq(CampusVerification::getId, verificationId)
+                .eq(CampusVerification::getUserId, userId)
                 .eq(CampusVerification::getStatus, VerificationStatus.PENDING));
     }
 

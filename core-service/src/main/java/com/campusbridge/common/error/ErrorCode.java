@@ -49,7 +49,7 @@ public enum ErrorCode {
     TASK_NOT_FOUND(HttpStatus.NOT_FOUND, "任务不存在"),
     TASK_STATE_CONFLICT(HttpStatus.CONFLICT, "任务状态流转不合法"),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "用户不存在"),
-    VERIFICATION_CANCELLATION_NOT_ALLOWED(HttpStatus.CONFLICT, "仅可撤回待审的认证申请"),
+    VERIFICATION_CANCELLATION_NOT_ALLOWED(HttpStatus.CONFLICT, "无法撤回该申请，请刷新后核对实名状态"),
     VERIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "认证记录不存在"),
     VERIFICATION_REQUIRED(HttpStatus.FORBIDDEN, "用户未完成校内认证"),
     VERIFICATION_SAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "认证申请保存失败"),

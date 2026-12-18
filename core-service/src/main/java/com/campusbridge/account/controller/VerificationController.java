@@ -21,6 +21,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -60,16 +61,15 @@ public class VerificationController {
     }
 
     @DeleteMapping("/current")
-    @Operation(summary = "撤回本人待审材料")
+    @Operation(summary = "撤回本人指定的待审实名申请")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
     public ApiResponse<VerificationCancelledView> cancelCurrentVerification(
-            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        Long userId = principal.getUserId();
-        return ApiResponse.success(verificationService.cancelLatestPending(userId));
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam @Positive long verificationId) {
+        return ApiResponse.success(verificationService.cancelPending(principal.getUserId(), verificationId));
     }
 
     @GetMapping

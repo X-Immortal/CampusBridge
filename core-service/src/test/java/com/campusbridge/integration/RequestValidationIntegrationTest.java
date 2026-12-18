@@ -68,6 +68,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -206,6 +207,14 @@ class RequestValidationIntegrationTest {
                         "data", "", "application/json", body.getBytes(java.nio.charset.StandardCharsets.UTF_8))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        verifyNoInteractions(verifications);
+    }
+
+    @Test
+    void verificationCancellationRequiresAPositiveId() throws Exception {
+        mvc.perform(delete("/verifications/current")).andExpect(status().isBadRequest());
+        mvc.perform(delete("/verifications/current").param("verificationId", "0"))
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(verifications);
     }
 

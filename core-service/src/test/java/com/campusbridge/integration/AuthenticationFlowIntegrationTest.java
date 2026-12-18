@@ -623,6 +623,36 @@ class AuthenticationFlowIntegrationTest {
     }
 
     @Test
+    void cancellationOnlyRemovesThePendingVerificationSeenByItsOwner() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long student = register(email);
+        String session = authorization(email);
+        var request = new CreateVerificationRequest("测试同学", "12345678", "演示学校", null);
+        long first = verification.submitImage(student, request, testImage()).id();
+        String route = "/verifications/current";
+        mvc.perform(delete(route).param("verificationId", Long.toString(first)).header("Authorization", session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.cancelled").value(true))
+                .andExpect(jsonPath("$.data.id").value(first));
+        assertThat(verification.getMyLatest(student)).isNull();
+
+        long replacement = verification.submitImage(student, request, testImage()).id();
+        mvc.perform(delete(route).param("verificationId", Long.toString(first)).header("Authorization", session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("VERIFICATION_CANCELLATION_NOT_ALLOWED"));
+
+        String other = UUID.randomUUID() + "@example.test";
+        register(other);
+        mvc.perform(delete(route).param("verificationId", Long.toString(replacement))
+                        .header("Authorization", authorization(other)))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/verifications").header("Authorization", session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(replacement))
+                .andExpect(jsonPath("$.data.status").value("PENDING"));
+    }
+
+    @Test
     void concurrentApprovalOfTheSameStudentNumberAwardsOnlyOneAccount() throws Exception {
         String number = String.valueOf(System.currentTimeMillis());
         long first = register(UUID.randomUUID() + "@example.test");

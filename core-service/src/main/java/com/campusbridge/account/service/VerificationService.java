@@ -14,7 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 public interface VerificationService {
     VerificationSubmissionView submitImage(Long userId, CreateVerificationRequest request, MultipartFile file);
     FileContent readImage(Long userId, UserRole role, Long verificationId);
-    VerificationCancelledView cancelLatestPending(Long userId);
+    VerificationCancelledView cancelPending(long userId, long verificationId);
     VerificationDetail getMyLatest(Long userId);
     PagedResult<VerificationDetail> listPending(int page, int size);
     PagedResult<VerificationDetail> list(VerificationStatus status, String keyword, int page, int size);
