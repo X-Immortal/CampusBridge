@@ -4579,6 +4579,13 @@ paths:
           type: integer
           format: int64
           exclusiveMinimum: 0
+      - in: query
+        name: draftVersion
+        required: true
+        schema:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
       responses:
         "204":
           description: No Content
@@ -4606,6 +4613,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 删除本人任务草稿
@@ -4667,6 +4680,13 @@ paths:
           type: integer
           format: int64
           exclusiveMinimum: 0
+      - in: query
+        name: draftVersion
+        required: true
+        schema:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
       requestBody:
         content:
           application/json:
@@ -4704,6 +4724,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 请求的资源不存在
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 更新本人任务草稿
@@ -4719,6 +4745,13 @@ paths:
         schema:
           type: integer
           format: int64
+          exclusiveMinimum: 0
+      - in: query
+        name: draftVersion
+        required: true
+        schema:
+          type: integer
+          format: int32
           exclusiveMinimum: 0
       requestBody:
         content:
@@ -10941,6 +10974,10 @@ components:
           type: string
         description:
           type: string
+        draftVersion:
+          type: integer
+          format: int32
+          minimum: 1
         id:
           type: integer
           format: int64
@@ -10977,6 +11014,8 @@ components:
         updatedAt:
           type: string
           format: date-time
+      required:
+      - draftVersion
     TaskHistoryView:
       type: object
       description: 任务的状态流转记录

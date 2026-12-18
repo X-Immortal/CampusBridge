@@ -89,7 +89,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 | 操作 | 请求与结果 |
 | --- | --- |
-| 个人草稿 | `GET /task-drafts`、`GET /task-drafts/{draftId}`、`POST /task-drafts`、`PUT /task-drafts/{draftId}`、`DELETE /task-drafts/{draftId}` 维护本人草稿。`POST /task-drafts/{draftId}/publish` 提交完整需求，成功后创建任务并移除草稿 |
+| 个人草稿 | `GET /task-drafts`、`GET /task-drafts/{draftId}`、`POST /task-drafts`、`PUT /task-drafts/{draftId}`、`DELETE /task-drafts/{draftId}` 维护本人草稿。`POST /task-drafts/{draftId}/publish` 提交完整需求，成功后创建任务并移除草稿。更新、删除和发布均须携带查询参数 `draftVersion`，取读取或保存时返回的版本。版本过期返回 409，核对新稿后再操作 |
 | 正式发布 | `POST /tasks` 提交完整需求，包含招募截止 `deadline` 和交付截止 `deliveryDeadline`。交付须晚于招募截止，最晚为首次正式提交后 30 天 |
 | 品类与报酬 | `ERRAND` 默认 `DIRECT_ACCEPT`，`AGENCY`、`TUTORING` 默认 `APPLICATION`，发布者可切换。`ONLINE` 填正整数元金额，经站内积分按 1 积分抵 1 元结算。`OFFLINE` 填报酬说明，`FREE` 表示无偿 |
 | 招募期编辑 | `PUT /tasks/{taskId}` 携带所见 `termsVersion` 和完整约定。仅发布者在 `OPEN`、招募未到期且无有效申请时可编辑。报酬类型和金额固定。重新检查内容，通过后继续招募。保存成功时将剩余待选申请置为 `CANCELLED` 并记录 `handledAt`。需要审核时另建工单。直接拦截保留原值和申请 |

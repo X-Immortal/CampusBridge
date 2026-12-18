@@ -4617,6 +4617,8 @@ export interface components {
             deliveryDeadline?: string;
             deliveryLocation?: string;
             description?: string;
+            /** Format: int32 */
+            draftVersion: number;
             /** Format: int64 */
             id?: number;
             location?: string;
@@ -9804,7 +9806,9 @@ export interface operations {
     };
     updateTaskDraft: {
         parameters: {
-            query?: never;
+            query: {
+                draftVersion: number;
+            };
             header?: never;
             path: {
                 draftId: number;
@@ -9862,11 +9866,22 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 资源状态冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteTaskDraft: {
         parameters: {
-            query?: never;
+            query: {
+                draftVersion: number;
+            };
             header?: never;
             path: {
                 draftId: number;
@@ -9918,11 +9933,22 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 资源状态冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     publishTaskDraft: {
         parameters: {
-            query?: never;
+            query: {
+                draftVersion: number;
+            };
             header?: never;
             path: {
                 draftId: number;

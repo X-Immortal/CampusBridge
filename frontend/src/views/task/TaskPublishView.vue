@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
+import { ElMessageBox } from 'element-plus'
+import { ApiError } from '@/api/http'
 import BackLink from '@/components/shared/BackLink.vue'
 import { FileWarning, Save, ShieldCheck } from '@lucide/vue'
 import {
@@ -25,6 +27,8 @@ const draftId = computed(() => Number(route.params.draftId) || undefined)
 const previousTaskId = computed(() => Number(route.params.taskId) || undefined)
 const verified = computed(() => session.identity?.verified)
 
+const editing = ref<{ id: number; version: number }>()
+const conflict = ref(false)
 const savedSnapshot = ref('')
 const leaveDialogOpen = ref(false)
 const pendingTarget = ref<RouteLocationNormalized | null>(null)
@@ -41,6 +45,8 @@ function markClean() {
 const isDirty = computed(() => Boolean(verified.value) && savedSnapshot.value !== '' && serializeForm() !== savedSnapshot.value)
 
 async function reload() {
+  editing.value = undefined
+  conflict.value = false
   form.value = draftFields()
   savedSnapshot.value = ''
   if (!verified.value) return
@@ -50,6 +56,9 @@ async function reload() {
   await load(async () => {
     const source = draft ? await getTaskDraft(draft) : previous ? await getTaskDetail(previous) : undefined
     if (draftId.value === draft && previousTaskId.value === previous) {
+      if (draft && source && 'draftVersion' in source) {
+        editing.value = { id: draft, version: source.draftVersion }
+      }
       form.value = draftFields(source, Boolean(previous))
       markClean()
     }
@@ -57,10 +66,31 @@ async function reload() {
   })
 }
 
+function handleConflict(cause: unknown): never {
+  if (cause instanceof ApiError && cause.status === 409 && cause.code === 'RESOURCE_CONFLICT') {
+    conflict.value = true
+    cancelLeave()
+  }
+  throw cause
+}
+
+async function loadLatest() {
+  try {
+    await ElMessageBox.confirm('加载后会替换本页的编辑内容。', '加载最新草稿', { confirmButtonText: '替换并加载' })
+  } catch {
+    return
+  }
+  await reload()
+}
+
 async function persistDraft(body: Schema<'SaveTaskDraftRequest'>, navigateToEdit = true) {
-  let savedId = draftId.value
+  const current = editing.value
+  let savedId = current?.id
   const ok = await run(async () => {
-    const draft = draftId.value ? await updateTaskDraft(draftId.value, body) : await createTaskDraft(body)
+    const draft = current
+      ? await updateTaskDraft(current.id, current.version, body).catch(handleConflict)
+      : await createTaskDraft(body)
+    if (current) current.version = draft.draftVersion
     savedId = draft.id ?? savedId
   }, '草稿已保存')
   if (!ok) return false
@@ -72,13 +102,25 @@ async function persistDraft(body: Schema<'SaveTaskDraftRequest'>, navigateToEdit
   return true
 }
 
+async function saveCopy() {
+  await run(async () => {
+    const draft = await createTaskDraft(toDraftRequest(form.value))
+    markClean()
+    bypassGuard.value = true
+    await router.replace({ name: 'task-draft-edit', params: { draftId: draft.id } })
+  }, '已另存为新草稿')
+}
+
 async function save(body: Schema<'SaveTaskDraftRequest'>) {
   await persistDraft(body, true)
 }
 
 async function publish(body: Schema<'CreateTaskRequest'>) {
   await run(async () => {
-    const task = draftId.value ? await publishTaskDraft(draftId.value, body) : await createTask(body)
+    const current = editing.value
+    const task = current
+      ? await publishTaskDraft(current.id, current.version, body).catch(handleConflict)
+      : await createTask(body)
     markClean()
     bypassGuard.value = true
     await router.replace(task.id ? { name: 'task-detail', params: { taskId: task.id } } : { name: 'my-tasks' })
@@ -160,6 +202,12 @@ watch([draftId, previousTaskId, verified], reload, { immediate: true })
             <span v-if="isDirty" class="cb-badge cb-badge--warning">有未保存的更改</span>
           </header>
           <div class="publish-card__body">
+            <el-alert v-if="conflict" type="warning" :closable="false" title="其他页面已保存新版本，本页内容已保留">
+              <div class="actions">
+                <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
+                <el-button :disabled="busy" @click="loadLatest">加载最新草稿</el-button>
+              </div>
+            </el-alert>
             <TaskEditor
               v-model="form"
               :busy="busy"

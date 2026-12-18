@@ -17,9 +17,9 @@ public interface TaskDraftService {
 
     TaskDraftView create(long requesterId, SaveTaskDraftRequest request);
 
-    TaskDraftView update(long requesterId, long draftId, SaveTaskDraftRequest request);
+    TaskDraftView update(long requesterId, long draftId, int draftVersion, SaveTaskDraftRequest request);
 
-    void delete(long requesterId, long draftId);
+    void delete(long requesterId, long draftId, int draftVersion);
 
-    TaskView publish(long requesterId, long draftId, CreateTaskRequest request);
+    TaskView publish(long requesterId, long draftId, int draftVersion, CreateTaskRequest request);
 }

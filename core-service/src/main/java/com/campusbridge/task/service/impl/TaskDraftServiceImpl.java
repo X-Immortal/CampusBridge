@@ -62,27 +62,36 @@ public class TaskDraftServiceImpl implements TaskDraftService {
 
     @Override
     @VerifiedAccount
-    public TaskDraftView update(long requesterId, long draftId, SaveTaskDraftRequest request) {
-        var draft = owned(requesterId, draftId, true);
+    public TaskDraftView update(long requesterId, long draftId, int draftVersion, SaveTaskDraftRequest request) {
+        var draft = lockDraft(requesterId, draftId, draftVersion);
         apply(draft, request);
+        draft.setDraftVersion(draftVersion + 1);
         TaskWorkflow.require(drafts.updateById(draft) == 1);
         return TaskDraftView.from(draft);
     }
 
     @Override
     @VerifiedAccount
-    public void delete(long requesterId, long draftId) {
-        owned(requesterId, draftId, true);
+    public void delete(long requesterId, long draftId, int draftVersion) {
+        lockDraft(requesterId, draftId, draftVersion);
         TaskWorkflow.require(drafts.deleteById(draftId) == 1);
     }
 
     @Override
     @VerifiedAccount
-    public TaskView publish(long requesterId, long draftId, CreateTaskRequest request) {
-        owned(requesterId, draftId, true);
+    public TaskView publish(long requesterId, long draftId, int draftVersion, CreateTaskRequest request) {
+        lockDraft(requesterId, draftId, draftVersion);
         var task = tasks.createTask(requesterId, request);
         TaskWorkflow.require(drafts.deleteById(draftId) == 1);
         return task;
+    }
+
+    private TaskDraft lockDraft(long requesterId, long draftId, int draftVersion) {
+        var draft = owned(requesterId, draftId, true);
+        if (draft.getDraftVersion() != draftVersion) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "草稿已更新，请核对最新版本后再操作");
+        }
+        return draft;
     }
 
     private TaskDraft owned(long requesterId, long draftId, boolean lock) {

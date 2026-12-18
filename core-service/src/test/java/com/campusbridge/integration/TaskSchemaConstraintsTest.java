@@ -35,6 +35,8 @@ class TaskSchemaConstraintsTest {
         jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'fixture')", email);
         long user = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
         jdbc.update("INSERT INTO task_drafts(requester_id) VALUES(?)", user);
+        assertThat(jdbc.queryForObject("SELECT draft_version FROM task_drafts WHERE requester_id=?",
+                Integer.class, user)).isOne();
         assertThat(jdbc.queryForObject("SELECT title FROM task_drafts WHERE requester_id=?", String.class, user))
                 .isNull();
         assertThatThrownBy(() -> jdbc.update("INSERT INTO tasks(requester_id) VALUES(?)", user))

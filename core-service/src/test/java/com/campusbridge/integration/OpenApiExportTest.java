@@ -52,6 +52,13 @@ class OpenApiExportTest {
         var account = contract.at("/components/schemas/PointAccountView/properties");
         assertTrue(account.has("recentCheckInDates"));
         assertFalse(account.has("streakDays"));
+        for (var operation : List.of("~1task-drafts~1{draftId}/put", "~1task-drafts~1{draftId}/delete",
+                "~1task-drafts~1{draftId}~1publish/post")) {
+            var endpoint = contract.at("/paths/" + operation);
+            assertTrue(endpoint.path("responses").has("409"), operation);
+            assertTrue(endpoint.path("parameters").valueStream().anyMatch(param ->
+                    param.path("name").asText().equals("draftVersion") && param.path("required").asBoolean()));
+        }
         assertNewSuccessResponses(contract);
         assertSuccessMediaTypes(contract);
         assertTokenAuthContract(contract);

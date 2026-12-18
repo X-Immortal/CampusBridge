@@ -156,21 +156,24 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(drafts.get(asVerified(owner), first.id()).rewardType()).isEqualTo(RewardType.ONLINE);
         var cleared = new SaveTaskDraftRequest(null, null, "新标题", null, null, null, null, null,
                 null, null, null, null, null, null, null);
-        assertThat(drafts.update(asVerified(owner), first.id(), cleared).rewardType()).isNull();
+        assertThat(first.draftVersion()).isOne();
+        var saved = drafts.update(asVerified(owner), first.id(), first.draftVersion(), cleared);
+        assertThat(saved.rewardType()).isNull();
+        assertThat(saved.draftVersion()).isEqualTo(2);
         assertThat(drafts.get(asVerified(owner), first.id()).title()).isEqualTo("新标题");
 
         for (Runnable denied : List.<Runnable>of(
                 () -> drafts.get(asVerified(provider), first.id()),
-                () -> drafts.update(asVerified(provider), first.id(), cleared),
-                () -> drafts.delete(asVerified(provider), first.id()),
-                () -> drafts.publish(asVerified(provider), first.id(), form()))) {
+                () -> drafts.update(asVerified(provider), first.id(), 1, cleared),
+                () -> drafts.delete(asVerified(provider), first.id(), 1),
+                () -> drafts.publish(asVerified(provider), first.id(), 1, form()))) {
             assertThatThrownBy(denied::run).isInstanceOfSatisfying(BusinessException.class,
                     ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TASK_NOT_FOUND));
         }
-        drafts.delete(asVerified(owner), second.id());
+        drafts.delete(asVerified(owner), second.id(), second.draftVersion());
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isZero();
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isZero();
-        var task = drafts.publish(asVerified(owner), first.id(), form());
+        var task = drafts.publish(asVerified(owner), first.id(), saved.draftVersion(), form());
         assertThat(task.title()).isEqualTo(form().title());
         assertThat(task.status()).isEqualTo(TaskStatus.OPEN);
         assertThat(order(task.id())).isEqualTo("FROZEN");
@@ -178,10 +181,30 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     @Test
+    void staleDraftCannotOverwriteDeleteOrPublishANewerSave() {
+        var seen = drafts.create(asVerified(owner), draftForm());
+        var revised = new SaveTaskDraftRequest(null, null, "新版需求", null, null, null, null, null,
+                null, null, null, null, null, null, null);
+        var saved = drafts.update(asVerified(owner), seen.id(), seen.draftVersion(), revised);
+        for (Runnable stale : List.<Runnable>of(
+                () -> drafts.update(asVerified(owner), seen.id(), seen.draftVersion(), draftForm()),
+                () -> drafts.delete(asVerified(owner), seen.id(), seen.draftVersion()),
+                () -> drafts.publish(asVerified(owner), seen.id(), seen.draftVersion(), form()))) {
+            assertThatThrownBy(stale::run).isInstanceOfSatisfying(BusinessException.class,
+                    ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_CONFLICT));
+        }
+        var current = drafts.get(asVerified(owner), seen.id());
+        assertThat(current.title()).isEqualTo("新版需求");
+        assertThat(current.draftVersion()).isEqualTo(saved.draftVersion());
+        assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isZero();
+    }
+
+    @Test
     void publishingTheSameDraftConcurrentlyCreatesOneTask() throws Exception {
         long draft = drafts.create(asVerified(owner), draftForm()).id();
-        race(() -> drafts.publish(asVerified(owner), draft, form()),
-                () -> drafts.publish(asVerified(owner), draft, form()));
+        race(() -> drafts.publish(asVerified(owner), draft, 1, form()),
+                () -> drafts.publish(asVerified(owner), draft, 1, form()));
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isOne();
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isOne();
         assertThat(drafts.list(asVerified(owner))).isEmpty();
@@ -191,13 +214,13 @@ class TaskConsistencyMySqlTest implements TestCaller {
     void reviewDecisionsAndWithdrawalKeepOneEscrowOrderPerTask() {
         long admin = user(false, true);
         long draft = drafts.create(asVerified(owner), draftForm()).id();
-        assertThatThrownBy(() -> drafts.publish(asVerified(owner), draft,
+        assertThatThrownBy(() -> drafts.publish(asVerified(owner), draft, 1,
                 form("13900001111", MatchingMode.DIRECT_ACCEPT)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONTENT_BLOCKED));
         assertThat(drafts.get(asVerified(owner), draft)).isNotNull();
         var pending = form("签到", MatchingMode.DIRECT_ACCEPT);
-        long approval = drafts.publish(asVerified(owner), draft, pending).id();
+        long approval = drafts.publish(asVerified(owner), draft, 1, pending).id();
         assertThat(drafts.list(asVerified(owner))).isEmpty();
         assertThat(order(approval)).isEqualTo("FROZEN");
         tickets.decide(pendingTicket(approval), admin, true, null);
@@ -224,7 +247,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VERIFICATION_REQUIRED));
         long draft = drafts.create(asVerified(owner), draftForm()).id();
         jdbc.update("UPDATE point_accounts SET balance=0 WHERE user_id=?", owner);
-        assertThatThrownBy(() -> drafts.publish(asVerified(owner), draft, form()))
+        assertThatThrownBy(() -> drafts.publish(asVerified(owner), draft, 1, form()))
                 .isInstanceOf(BusinessException.class);
         assertThat(drafts.get(asVerified(owner), draft)).isNotNull();
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isZero();

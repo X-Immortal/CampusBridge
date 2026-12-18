@@ -73,7 +73,7 @@ class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
         mvc.perform(post("/task-drafts").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.data.id").value(25));
-        mvc.perform(post("/task-drafts/25/publish").header("Authorization", bearer)
+        mvc.perform(post("/task-drafts/25/publish").param("draftVersion", "1").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
     }

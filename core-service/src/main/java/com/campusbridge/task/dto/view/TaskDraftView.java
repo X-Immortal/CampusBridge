@@ -1,6 +1,5 @@
 package com.campusbridge.task.dto.view;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.entity.TaskDraft;
 import com.campusbridge.task.enums.RewardType;
@@ -13,6 +12,7 @@ import java.time.LocalDateTime;
 public record TaskDraftView(
         Long id,
         Long requesterId,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "1") int draftVersion,
         TaskCategory category,
         MatchingMode matchingMode,
         String title,
@@ -32,7 +32,8 @@ public record TaskDraftView(
         LocalDateTime updatedAt) {
 
     public static TaskDraftView from(TaskDraft draft) {
-        return new TaskDraftView(draft.getId(), draft.getRequesterId(), draft.getCategory(), draft.getMatchingMode(),
+        return new TaskDraftView(draft.getId(), draft.getRequesterId(), draft.getDraftVersion(),
+                draft.getCategory(), draft.getMatchingMode(),
                 draft.getTitle(), draft.getDescription(), draft.getCampus(), draft.getLocation(),
                 draft.getDeliveryLocation(), draft.getDeadline(), draft.getDeliveryDeadline(),
                 draft.getRewardType(), draft.getRewardDescription(),

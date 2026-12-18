@@ -85,7 +85,8 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
     return
   }
   const id = draft.id
-  if (await run(() => deleteTaskDraft(id), '草稿已删除')) await reload()
+  await run(() => deleteTaskDraft(id, draft.draftVersion), '草稿已删除')
+  await reload()
 }
 </script>
 

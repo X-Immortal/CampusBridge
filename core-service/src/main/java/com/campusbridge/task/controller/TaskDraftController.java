@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -83,11 +84,13 @@ public class TaskDraftController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<TaskDraftView> updateTaskDraft(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive long draftId,
+            @RequestParam @Positive int draftVersion,
             @Valid @RequestBody SaveTaskDraftRequest request) {
-        return ApiResponse.success(drafts.update(principal.getUserId(), draftId, request));
+        return ApiResponse.success(drafts.update(principal.getUserId(), draftId, draftVersion, request));
     }
 
     @DeleteMapping("/{draftId}")
@@ -96,9 +99,10 @@ public class TaskDraftController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public void deleteTaskDraft(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-                       @PathVariable @Positive long draftId) {
-        drafts.delete(principal.getUserId(), draftId);
+            @PathVariable @Positive long draftId, @RequestParam @Positive int draftVersion) {
+        drafts.delete(principal.getUserId(), draftId, draftVersion);
     }
 
     @PostMapping(value = "/{draftId}/publish", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -111,7 +115,8 @@ public class TaskDraftController {
     public ApiResponse<TaskView> publishTaskDraft(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive long draftId,
+            @RequestParam @Positive int draftVersion,
             @Valid @RequestBody CreateTaskRequest request) {
-        return ApiResponse.success(drafts.publish(principal.getUserId(), draftId, request));
+        return ApiResponse.success(drafts.publish(principal.getUserId(), draftId, draftVersion, request));
     }
 }

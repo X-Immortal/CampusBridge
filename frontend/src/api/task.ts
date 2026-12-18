@@ -37,20 +37,20 @@ export function createTaskDraft(data: Schema<'SaveTaskDraftRequest'>) {
   return request<NonNullable<Schema<'ApiResponseTaskDraftView'>['data']>>({ method: 'POST', url: '/task-drafts', data })
 }
 
-export function deleteTaskDraft(draftId: number) {
-  return request<void>({ method: 'DELETE', url: `/task-drafts/${draftId}` })
+export function deleteTaskDraft(draftId: number, draftVersion: number) {
+  return request<void>({ method: 'DELETE', url: `/task-drafts/${draftId}`, params: { draftVersion } })
 }
 
 export function getTaskDraft(draftId: number) {
   return request<NonNullable<Schema<'ApiResponseTaskDraftView'>['data']>>({ method: 'GET', url: `/task-drafts/${draftId}` })
 }
 
-export function updateTaskDraft(draftId: number, data: Schema<'SaveTaskDraftRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseTaskDraftView'>['data']>>({ method: 'PUT', url: `/task-drafts/${draftId}`, data })
+export function updateTaskDraft(draftId: number, draftVersion: number, data: Schema<'SaveTaskDraftRequest'>) {
+  return request<NonNullable<Schema<'ApiResponseTaskDraftView'>['data']>>({ method: 'PUT', url: `/task-drafts/${draftId}`, params: { draftVersion }, data })
 }
 
-export function publishTaskDraft(draftId: number, data: Schema<'CreateTaskRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseTaskView'>['data']>>({ method: 'POST', url: `/task-drafts/${draftId}/publish`, data })
+export function publishTaskDraft(draftId: number, draftVersion: number, data: Schema<'CreateTaskRequest'>) {
+  return request<NonNullable<Schema<'ApiResponseTaskView'>['data']>>({ method: 'POST', url: `/task-drafts/${draftId}/publish`, params: { draftVersion }, data })
 }
 
 export function listTasks(params?: Query<'listTasks'>) {

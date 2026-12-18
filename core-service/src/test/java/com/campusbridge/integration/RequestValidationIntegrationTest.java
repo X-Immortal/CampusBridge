@@ -125,10 +125,17 @@ class RequestValidationIntegrationTest {
     @Test
     void draftUpdateAllowsMissingPublicationFieldsButRejectsOverlongValues() throws Exception {
         mvc.perform(put("/task-drafts/11").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/task-drafts/11").param("draftVersion", "0")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(drafts);
+        mvc.perform(put("/task-drafts/11").param("draftVersion", "1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isOk());
-        verify(drafts).update(eq(7L), eq(11L), any(SaveTaskDraftRequest.class));
+        verify(drafts).update(eq(7L), eq(11L), eq(1), any(SaveTaskDraftRequest.class));
         org.mockito.Mockito.clearInvocations(drafts);
-        mvc.perform(put("/task-drafts/11").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/task-drafts/11").param("draftVersion", "1").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("location", "x".repeat(121)))))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(tasks, drafts);
@@ -364,7 +371,11 @@ class RequestValidationIntegrationTest {
         var body = (ObjectNode) json.readTree(submissionBody("2099-01-01T00:00:00"));
         body.remove(field);
         for (String path : List.of("/tasks", "/task-drafts/1/publish")) {
-            mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+            var request = post(path);
+            if (path.endsWith("/publish")) {
+                request.param("draftVersion", "1");
+            }
+            mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors[*].field", hasItem(field)));
         }

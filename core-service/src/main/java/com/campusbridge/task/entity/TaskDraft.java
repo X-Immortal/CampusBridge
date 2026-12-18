@@ -20,6 +20,7 @@ public class TaskDraft {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long requesterId;
+    private int draftVersion = 1;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private MatchingMode matchingMode;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
