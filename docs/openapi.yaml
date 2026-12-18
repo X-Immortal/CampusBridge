@@ -658,6 +658,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseTaskDisputeView"
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
@@ -670,6 +676,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 账号无管理权限
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 裁决履约争议
@@ -8634,10 +8646,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Evidence"
+        latestEvidenceId:
+          type: integer
+          format: int64
+          description: 最新补证的任务历史编号，无补证为 0
         submissions:
           type: array
           items:
             $ref: "#/components/schemas/CompletionSubmissionView"
+      required:
+      - latestEvidenceId
     EditTaskRequest:
       type: object
       description: 招募期编辑字段
@@ -10340,6 +10358,10 @@ components:
       type: object
       description: 履约争议的裁决与理由
       properties:
+        latestEvidenceId:
+          type: integer
+          format: int64
+          minimum: 0
         note:
           type: string
           maxLength: 500
@@ -10354,6 +10376,7 @@ components:
           - REQUESTER_BREACH_REFUNDED
           - NO_FAULT_RELEASE
       required:
+      - latestEvidenceId
       - note
       - ruling
     ResponseMeta:

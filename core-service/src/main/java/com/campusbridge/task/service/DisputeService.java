@@ -20,7 +20,7 @@ public interface DisputeService {
 
     FileContent image(long user, long id, long fileId);
 
-    TaskDispute resolve(long admin, long id, DisputeRuling ruling, String note);
+    TaskDispute resolve(long admin, long id, DisputeRuling ruling, String note, long latestEvidenceId);
 
     PagedResult<TaskDispute> list(DisputeStatus status, int page, int size);
 }

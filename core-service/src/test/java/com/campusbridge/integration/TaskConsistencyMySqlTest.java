@@ -524,14 +524,18 @@ class TaskConsistencyMySqlTest implements TestCaller {
         disputes.supplement(owner, d, "补充说明", List.of());
         disputes.supplement(provider, d, "补充凭证", List.of());
         assertThat(eventCount(id, "DISPUTE_EVIDENCE_ADDED")).isEqualTo(2);
-        denied(() -> disputes.resolve(admin, d, ruling, "未认领"));
+        denied(() -> disputes.resolve(admin, d, ruling, "未认领", 0));
         denied(() -> disputes.read(asCaller(admin, UserRole.ADMIN, false), d));
         disputes.claim(admin, d);
-        assertThat(disputes.read(admin, d).history()).isNotEmpty();
+        var evidence = disputes.read(admin, d);
+        assertThat(evidence.history()).isNotEmpty();
+        long latest = evidence.latestEvidenceId();
+        assertThat(latest).isPositive();
         long other = user(false, true);
         denied(() -> disputes.read(asCaller(other, UserRole.ADMIN, false), d));
-        denied(() -> disputes.resolve(other, d, ruling, "其他管理员"));
-        race(() -> disputes.resolve(admin, d, ruling, "已核对"), () -> disputes.resolve(admin, d, ruling, "重复裁决"));
+        denied(() -> disputes.resolve(other, d, ruling, "其他管理员", latest));
+        race(() -> disputes.resolve(admin, d, ruling, "已核对", latest),
+                () -> disputes.resolve(admin, d, ruling, "重复裁决", latest));
         assertThat(state(id)).isEqualTo(end);
         var detail = records.readRecord(id, provider);
         var result = detail.dispute();
@@ -763,6 +767,29 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     @Test
+    void rulingRequiresTheLatestSupplementEvenWhenItContainsOnlyText() {
+        long id = tasks.createTask(asVerified(owner), form()).id();
+        matching.acceptDirect(asVerified(provider), id, 1);
+        long dispute = disputes.open(owner, id, "交付不符", List.of()).getId();
+        long admin = user(false, true);
+        disputes.claim(admin, dispute);
+        long seen = disputes.read(asCaller(admin, UserRole.ADMIN, false), dispute).latestEvidenceId();
+        assertThat(seen).isZero();
+        disputes.supplement(provider, dispute, "已按要求交付", List.of());
+        assertThatThrownBy(() -> disputes.resolve(admin, dispute, DisputeRuling.PROVIDER_BREACH, "未见补证", seen))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_CONFLICT));
+        assertThat(state(id)).isEqualTo("DISPUTED");
+        assertThat(order(id)).isEqualTo("FROZEN");
+        assertThat(eventCount(id, "DISPUTE_RESOLVED")).isZero();
+        assertThat(reviews.publicSummary(provider).providerBreachCount()).isZero();
+        long latest = disputes.read(asCaller(admin, UserRole.ADMIN, false), dispute).latestEvidenceId();
+        assertThat(latest).isGreaterThan(seen);
+        disputes.resolve(admin, dispute, DisputeRuling.FAVOR_PROVIDER, "已核对补证", latest);
+        assertThat(order(id)).isEqualTo("SETTLED");
+    }
+
+    @Test
     void disputeImagesShareTheTimeOfTheirHistoryEvent() {
         long id = tasks.createTask(asVerified(owner), form()).id();
         matching.acceptDirect(asVerified(provider), id, 1);
@@ -774,6 +801,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
 
         var detail = disputes.read(owner, dispute.getId());
         assertThat(detail.images()).hasSize(2);
+        assertThat(detail.latestEvidenceId()).isPositive();
         assertThat(detail.images().get(0).createdAt()).isEqualTo(dispute.getCreatedAt());
         assertThat(detail.history()).filteredOn(h -> h.eventType() == TaskEventType.DISPUTE_EVIDENCE_ADDED)
                 .singleElement()
@@ -795,7 +823,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
         assertThat(detail.negotiations().get(0).expiryReason()).isEqualTo(NegotiationExpiry.DISPUTED);
         long admin = user(false, true);
         disputes.claim(admin, dispute.getId());
-        disputes.resolve(admin, dispute.getId(), DisputeRuling.NO_FAULT_RELEASE, "双方均无过错");
+        disputes.resolve(admin, dispute.getId(), DisputeRuling.NO_FAULT_RELEASE, "双方均无过错", 0);
         assertThat(order(id)).isEqualTo("REFUNDED");
         assertThat(state(id)).isEqualTo("CANCELLED");
     }

@@ -6,12 +6,11 @@ import { ApiError } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
-import { releaseEffect } from '@/composables/task/taskState'
 import { disputeRulings } from '@/constants/governance'
 
 type Ruling = Schema<'ResolveDisputeRequest'>
-const props = defineProps<{ id: number; disabled?: boolean; task?: Schema<'PublicTaskSummary'> }>()
-const emit = defineEmits<{ decided: []; conflict: [] }>()
+const props = defineProps<{ id: number; latestEvidenceId: number; initialNote: string; rewardType?: Schema<'TaskView'>['rewardType'] }>()
+const emit = defineEmits<{ decided: []; conflict: [note: string] }>()
 const visible = ref(false)
 const form = ref<FormInstance>()
 const model = reactive<Partial<Ruling>>({ note: '' })
@@ -25,16 +24,15 @@ const rules: FormRules<Ruling> = {
 const { busy, run } = useAction()
 
 const outcomes = {
-  NO_FAULT_RELEASE: '双方信用不变，不开放互评。请先核实双方均无过错、无需结算且实物已妥善交接。',
-  FAVOR_PROVIDER: '任务完成，双方按正常完成加分，可互评。',
-  PROVIDER_BREACH: '任务终止，接单者扣 15 信用分，不开放互评。',
-  REQUESTER_BREACH_SETTLED: '任务完成，发布者扣 15 信用分，接单者按正常完成加分，可互评。',
-  REQUESTER_BREACH_REFUNDED: '任务终止，发布者扣 15 信用分，不开放互评。'
+  NO_FAULT_RELEASE: '任务取消，不开放互评。请先核实双方均无过错、无需结算且实物已妥善交接。',
+  FAVOR_PROVIDER: '任务完成，可互评。',
+  PROVIDER_BREACH: '任务取消，记录接单者违约，不开放互评。',
+  REQUESTER_BREACH_SETTLED: '任务完成，记录发布者违约，可互评。',
+  REQUESTER_BREACH_REFUNDED: '任务取消，记录发布者违约，不开放互评。'
 } satisfies Record<Ruling['ruling'], string>
 const outcome = computed(() => {
   if (!model.ruling) return ''
-  if (model.ruling === 'NO_FAULT_RELEASE') return (props.task ? '现在裁决将' + releaseEffect(props.task) + '。' : '') + outcomes[model.ruling]
-  const settlement = props.task?.rewardType === 'ONLINE'
+  const settlement = props.rewardType === 'ONLINE'
     ? (['FAVOR_PROVIDER', 'REQUESTER_BREACH_SETTLED'].includes(model.ruling) ? '托管报酬结算给接单者。' : '托管报酬退回发布者。') : ''
   return settlement + outcomes[model.ruling]
 })
@@ -43,19 +41,19 @@ async function close(done?: () => void) { if (await confirmDiscard()) { visible.
 
 function open() {
   model.ruling = undefined
-  model.note = ''
+  model.note = props.initialNote
   visible.value = true
 }
 
 async function submit() {
   const id = props.id
-  if (props.disabled || !await form.value?.validate().catch(() => false)) return
+  if (!await form.value?.validate().catch(() => false)) return
   const { ruling, note } = model
   if (!ruling || !note?.trim()) return
-  if (await run(() => ruleDispute(id, { ruling, note: note.trim() }).catch(error => {
+  if (await run(() => ruleDispute(id, { ruling, note: note.trim(), latestEvidenceId: props.latestEvidenceId }).catch(error => {
     if (error instanceof ApiError && error.status === 409) {
       visible.value = false
-      emit('conflict')
+      emit('conflict', note)
     }
     throw error
   }), '已提交争议裁决')) {
@@ -66,7 +64,7 @@ async function submit() {
 </script>
 
 <template>
-  <el-button type="primary" :disabled="disabled" @click="open">提交裁决</el-button>
+  <el-button type="primary"  @click="open">提交裁决</el-button>
   <el-dialog
     v-model="visible" append-to-body title="裁决履约争议" width="min(94vw, 560px)"
     destroy-on-close :close-on-click-modal="false" :before-close="close" :show-close="!busy" :close-on-press-escape="!busy"

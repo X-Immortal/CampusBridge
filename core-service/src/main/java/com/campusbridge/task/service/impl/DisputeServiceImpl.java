@@ -26,6 +26,7 @@ import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.CompletionProofMapper;
 import com.campusbridge.task.mapper.TaskDisputeMapper.EvidenceFile;
 import com.campusbridge.task.mapper.TaskDisputeMapper;
+import com.campusbridge.task.mapper.TaskHistoryMapper;
 import com.campusbridge.task.service.DisputeService;
 import com.campusbridge.task.service.TaskReadService;
 import com.campusbridge.task.service.TaskWorkflow;
@@ -44,6 +45,7 @@ public class DisputeServiceImpl implements DisputeService {
     private final TaskWorkflow workflow;
     private final TaskDisputeMapper disputes;
     private final TaskReadService details;
+    private final TaskHistoryMapper histories;
     private final FileService files;
     private final CompletionProofMapper proofs;
     private final ApiPaths apiPaths;
@@ -109,7 +111,11 @@ public class DisputeServiceImpl implements DisputeService {
         var images = evidence.stream().map(file -> new DisputeView.Evidence(file.uploaderId(), file.note(),
                 file.createdAt(), FileView.from(metadata.get(file.fileId()),
                         apiPaths.disputeImage(id, file.fileId())))).toList();
-        return new DisputeView(TaskDisputeView.from(row), images, detail.history(), detail.submissions());
+        long latestEvidenceId = detail.history().stream()
+                .filter(event -> event.eventType() == TaskEventType.DISPUTE_EVIDENCE_ADDED)
+                .mapToLong(event -> event.id()).max().orElse(0);
+        return new DisputeView(TaskDisputeView.from(row), images, detail.history(), detail.submissions(),
+                latestEvidenceId);
     }
 
     @Override
@@ -121,12 +127,15 @@ public class DisputeServiceImpl implements DisputeService {
     }
 
     @Override
-    public TaskDispute resolve(long admin, long id, DisputeRuling ruling, String note) {
+    public TaskDispute resolve(long admin, long id, DisputeRuling ruling, String note, long latestEvidenceId) {
         var locked = lockOpen(id);
         var row = locked.dispute();
         var task = locked.task();
         TaskWorkflow.require(row.getHandlerId() != null);
         TaskWorkflow.owner(admin, row.getHandlerId());
+        if (histories.latestEvidenceId(task.getId()) != latestEvidenceId) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "举证材料已更新，请核对后重新裁决");
+        }
         row.setRuling(ruling);
         row.setRulingNote(note);
         row.setStatus(DisputeStatus.RESOLVED);

@@ -120,9 +120,13 @@ public class DisputeController {
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/admin/disputes/{id}/ruling")
     @Operation(summary = "裁决履约争议")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<TaskDisputeView> resolve(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
             @PathVariable @Positive long id, @Valid @RequestBody ResolveDisputeRequest decision) {
         return ApiResponse.success(TaskDisputeView.from(
-                service.resolve(user.getUserId(), id, decision.ruling(), decision.note())));
+                service.resolve(user.getUserId(), id, decision.ruling(), decision.note(),
+                        decision.latestEvidenceId())));
     }
 }

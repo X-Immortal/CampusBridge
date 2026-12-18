@@ -109,7 +109,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 双方在执行中或待验收时可调用 `POST /tasks/{taskId}/disputes` 发起争议。争议期间暂停自动处理与结算。以 `GET /disputes/{id}` 查看详情，`POST /disputes/{id}/evidence` 提交文字 `note`，`POST /disputes/{id}/evidence/images` 上传 1～9 个 `files` 并可附 `note`。争议通知以 `relatedType=DISPUTE` 和争议编号定位。
 
-管理员从 `GET /admin/disputes` 查找案件，通过 `POST /admin/disputes/{id}/claim` 认领后查阅材料，向 `POST /admin/disputes/{id}/ruling` 提交结论与说明。裁决结算返回 `COMPLETED`，裁决退款或无责解除返回 `CANCELLED`。责任认定读取 `ruling`。
+管理员从 `GET /admin/disputes` 查找案件，通过 `POST /admin/disputes/{id}/claim` 认领后查阅材料，向 `POST /admin/disputes/{id}/ruling` 提交结论、说明及争议详情返回的 `latestEvidenceId`（无补证为 0）。如有新增补证，返回 409，重新读取详情核对后再提交。裁决结算返回 `COMPLETED`，裁决退款或无责解除返回 `CANCELLED`。责任认定读取 `ruling`。
 
 `POST /tasks/{taskId}/reviews` 提交 `rating` 和评语 `comment`，1～2 星必填原因。仅已完成任务的双方各可提交一次，服务端确定被评价人。`GET /tasks/{taskId}/reviews` 查询双方评价。公开摘要按角色返回完成次数、评价数和好评率（4～5 星占比，取值 0～1），平均星级按全部收到的评价计算。`requesterReviewCount` 和 `providerReviewCount` 分别为两种身份收到的评价数，作为好评率的样本数。
 

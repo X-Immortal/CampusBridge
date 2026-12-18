@@ -3459,6 +3459,11 @@ export interface components {
             dispute?: components["schemas"]["TaskDisputeView"];
             history?: components["schemas"]["FulfillmentHistoryView"][];
             images?: components["schemas"]["Evidence"][];
+            /**
+             * Format: int64
+             * @description 最新补证的任务历史编号，无补证为 0
+             */
+            latestEvidenceId: number;
             submissions?: components["schemas"]["CompletionSubmissionView"][];
         };
         EmailCodeRequest: {
@@ -4394,6 +4399,8 @@ export interface components {
         };
         /** @description 履约争议的裁决与理由 */
         ResolveDisputeRequest: {
+            /** Format: int64 */
+            latestEvidenceId: number;
             note: string;
             /**
              * @description 履约争议裁决结果
@@ -5805,6 +5812,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiResponseTaskDisputeView"];
                 };
             };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 未认证或访问令牌无效 */
             401: {
                 headers: {
@@ -5816,6 +5832,15 @@ export interface operations {
             };
             /** @description 账号无管理权限 */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资源状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
