@@ -4,6 +4,7 @@ import { AxiosError } from 'axios'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { ApiError, configureSession, http, jsonPart, multipart, request } from '@/api/http'
+import { cancelCurrentVerification } from '@/api/account'
 import { useSessionStore } from '@/stores/session'
 
 const token = (nonce: string) => `header.${btoa(JSON.stringify({
@@ -143,6 +144,16 @@ describe('HTTP 会话续期', () => {
 })
 
 describe('请求边界', () => {
+  it('撤回实名申请时携带页面所示申请的编号', async () => {
+    configureStore()
+    http.defaults.adapter = async config => {
+      assert.equal(config.method, 'delete')
+      assert.equal(http.getUri(config), '/api/v1/verifications/current?verificationId=47')
+      return success(config, {})
+    }
+    await cancelCurrentVerification(47)
+  })
+
   it('multipart JSON 带有媒体类型，图片使用重复的 files 键', async () => {
     const data = { title: '校园求助' }
     const files = [new File(['x'], 'one.png'), new File(['y'], 'two.png')]

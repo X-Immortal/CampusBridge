@@ -23,7 +23,7 @@ function resume() {
   const path = route.query.resume
   if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return
   const target = router.resolve(path)
-  if (['task-publish', 'task-detail', 'task-repost', 'task-draft-edit', 'my-tasks'].includes(String(target.name))) {
+  if (['task-publish', 'task-detail', 'task-repost', 'task-edit', 'task-draft-edit', 'my-tasks'].includes(String(target.name))) {
     void router.replace(target.fullPath)
   }
 }
@@ -63,10 +63,25 @@ async function submit() {
 }
 
 async function withdraw() {
-  const confirm = await ElMessageBox.confirm('撤回后可重新填写并提交实名材料。', '撤回实名申请', {
+  const current = verification.value
+  if (current?.status !== 'PENDING' || !current.id) return
+  const verificationId = current.id
+  const confirm = await ElMessageBox.confirm(`确认撤回 ${current.school} 的本次实名申请？撤回后可重新提交材料。`, '撤回实名申请', {
     type: 'warning', confirmButtonText: '确认撤回', cancelButtonText: '取消'
   }).then(() => true, () => false)
-  if (confirm && await run(cancelCurrentVerification, '申请已撤回')) await reload()
+  if (!confirm) return
+  const withdrawn = await run(async () => {
+    try {
+      await cancelCurrentVerification(verificationId)
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 409) {
+        await reload()
+        throw new Error('实名申请已变化，请核对最新状态。')
+      }
+      throw cause
+    }
+  }, '申请已撤回')
+  if (withdrawn) await reload()
 }
 
 async function refreshQualification() {

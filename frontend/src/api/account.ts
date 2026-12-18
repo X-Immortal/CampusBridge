@@ -121,8 +121,8 @@ export function submitVerification(data: Schema<'CreateVerificationRequest'>, fi
   return request<NonNullable<Schema<'ApiResponseVerificationSubmissionView'>['data']>>({ method: 'POST', url: '/verifications', data: multipart({ data: jsonPart(data), file }) })
 }
 
-export function cancelCurrentVerification() {
-  return request<NonNullable<Schema<'ApiResponseVerificationCancelledView'>['data']>>({ method: 'DELETE', url: '/verifications/current' })
+export function cancelCurrentVerification(verificationId: number) {
+  return request<NonNullable<Schema<'ApiResponseVerificationCancelledView'>['data']>>({ method: 'DELETE', url: '/verifications/current', params: { verificationId } })
 }
 
 export function readImage(verificationId: number) {
