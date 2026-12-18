@@ -1042,6 +1042,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/DismissReportRequest"
+        required: true
       responses:
         "200":
           content:
@@ -8617,12 +8618,16 @@ components:
           minLength: 0
     DismissReportRequest:
       type: object
-      description: 驳回举报的可选说明
+      description: 驳回举报的范围与可选说明
       properties:
         decisionNote:
           type: string
           maxLength: 500
           minLength: 0
+        scope:
+          $ref: "#/components/schemas/ReportScope"
+      required:
+      - scope
     DisputeEvidenceRequest:
       type: object
       description: 补充举证的文字说明
@@ -10060,6 +10065,8 @@ components:
           format: int32
           maximum: 3650
           minimum: 1
+        scope:
+          $ref: "#/components/schemas/ReportScope"
         severity:
           type: string
           description: 举报处罚等级
@@ -10068,6 +10075,7 @@ components:
           - SEVERE
       required:
       - decisionNote
+      - scope
       - severity
     ReadAllConversationsView:
       type: object
@@ -10256,6 +10264,21 @@ components:
           - TASK
           - USER
           - MESSAGE
+    ReportScope:
+      type: object
+      description: 同一目标下待处理举报的数量和最大编号
+      properties:
+        latestReportId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        reportCount:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      required:
+      - latestReportId
+      - reportCount
     ReportStatusCount:
       type: object
       properties:
@@ -10313,6 +10336,8 @@ components:
         reporterId:
           type: integer
           format: int64
+        scope:
+          $ref: "#/components/schemas/ReportScope"
         status:
           type: string
           description: 举报的处理状态

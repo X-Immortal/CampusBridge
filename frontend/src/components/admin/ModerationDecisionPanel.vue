@@ -28,9 +28,6 @@ watch(() => props.id, reload, { immediate: true })
         <el-descriptions-item v-if="data.severity" label="处分等级">
           <DisplayLabel :value="data.severity" :labels="reportSeverities" />
         </el-descriptions-item>
-        <el-descriptions-item v-if="data.action === 'PUNISHED'" label="扣减信用分">
-          <span class="tabular">-{{ data.creditDeducted ?? 0 }} 分</span>
-        </el-descriptions-item>
         <el-descriptions-item v-if="data.action === 'PUNISHED'" label="账号禁用">
           <span :class="data.accountDisabled ? 'cb-badge cb-badge--danger' : 'muted'">
             {{ data.accountDisabled ? '已禁用' : '未禁用' }}

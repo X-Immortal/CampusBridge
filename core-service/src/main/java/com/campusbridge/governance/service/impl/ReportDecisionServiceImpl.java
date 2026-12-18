@@ -12,10 +12,13 @@ import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.common.spi.ReportTargetHandler;
 import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.file.service.FileService;
+import com.campusbridge.governance.dto.ReportScope;
 import com.campusbridge.governance.dto.request.CreateReport;
+import com.campusbridge.governance.dto.request.DismissReportRequest;
 import com.campusbridge.governance.dto.request.PunishReportRequest;
 import com.campusbridge.governance.dto.view.MyReport;
 import com.campusbridge.governance.dto.view.ReportGroup;
+import com.campusbridge.governance.dto.view.ReportView;
 import com.campusbridge.governance.entity.ContentReport;
 import com.campusbridge.governance.entity.ModerationDecision;
 import com.campusbridge.governance.enums.DecisionAction;
@@ -82,9 +85,10 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
 
     @Transactional
     @Override
-    public ModerationDecision dismiss(long reportId, long admin, String decisionNote) {
+    public ModerationDecision dismiss(long reportId, long admin, DismissReportRequest request) {
+        String decisionNote = request.decisionNote();
         String note = decisionNote == null || decisionNote.isBlank() ? "举报未成立" : decisionNote;
-        return resolve(reportId, admin, DecisionAction.DISMISSED, null, note, false, null);
+        return resolve(reportId, admin, request.scope(), DecisionAction.DISMISSED, null, note, false, null);
     }
 
     @Transactional
@@ -96,16 +100,21 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
         if (request.disableDays() != null && !request.disableAccount()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "指定封禁天数时须同时封禁账号");
         }
-        return resolve(reportId, admin, DecisionAction.PUNISHED, request.severity(), request.decisionNote(),
-                request.disableAccount(), request.disableDays());
+        return resolve(reportId, admin, request.scope(), DecisionAction.PUNISHED, request.severity(),
+                request.decisionNote(), request.disableAccount(), request.disableDays());
     }
 
-    private ModerationDecision resolve(long reportId, long admin, DecisionAction action, Severity severity,
+    private ModerationDecision resolve(long reportId, long admin, ReportScope scope, DecisionAction action,
+                                       Severity severity,
                                        String decisionNote, boolean disableAccount, Integer disableDays) {
         var report = get(reportId);
         List<Long> pending = reports.lockPending(report.getTargetType(), report.getTargetId());
         if (!pending.contains(reportId)) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "举报已经结案");
+        }
+        if (pending.size() != scope.reportCount()
+                || !pending.get(pending.size() - 1).equals(scope.latestReportId())) {
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "待处理举报已变化，请重新核对举报范围与证据");
         }
         boolean punish = action == DecisionAction.PUNISHED;
         var decision = new ModerationDecision();
@@ -158,6 +167,15 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "不支持的举报对象");
         }
         return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ReportView detail(long id) {
+        var row = get(id);
+        var scope = row.getStatus() == ReportState.PENDING
+                ? reports.pendingScope(row.getTargetType(), row.getTargetId()) : null;
+        return ReportView.from(row, scope);
     }
 
     @Override

@@ -125,7 +125,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | --- | --- |
 | 事前审核 | 作者用 `GET /users/me/content-reviews/{targetType}/{targetId}` 查询本人任务或帖子的最新审核状态、处理时间和对外说明，`targetType` 取 `TASK` 或 `POST`。`GET /admin/content-reviews` 查看待审队列；在 `/{id}` 下读取快照或图片，通过 `POST …/approve` 或 `POST …/reject` 回写业务对象。驳回须填原因。审核结论通知（`CONTENT_REVIEWED`）的 `relatedType` 与 `relatedId` 直接指向对应 `POST` 或 `TASK` 及其编号 |
 | 用户举报 | `POST /reports` 提交 `targetType`、`targetId`、`reason`、`description`。目标可为他人的帖子、回复、任务、账号或本人会话中对方发送的消息。本人用 `GET /reports` 查记录（含单行 `targetSummary`，不返回完整证据快照），用 `GET /reports/{id}/decision` 查已结案决定。处理人编号仅通过管理端接口返回；管理端举报聚合 `GET /admin/reports/targets` 按目标分组，并在 `targetSummary` 里给出最近一次举报的目标摘要，处理列表可直接辨认对象 |
-| 合并处分 | 管理员使用 `POST /admin/reports/{id}/dismiss` 驳回（说明可选），或用 `POST /admin/reports/{id}/punish` 处分，填写 `decisionNote` 和 `severity`。一般违规取 `MODERATE`，严重违规取 `SEVERE`。仅严重违规可同时设置 `disableAccount`，可指定封禁天数，留空永久封禁。同一目标的待处理举报共用一次裁决，私聊证据通过治理快照读取 |
+| 合并处分 | 待处理举报详情 `GET /admin/reports/{id}` 返回 `scope`（`reportCount` 和 `latestReportId`）。两种结案请求均须回传该对象。若范围变化，返回 409，须重新核对举报证据。管理员使用 `POST /admin/reports/{id}/dismiss` 驳回（说明可选），或用 `POST /admin/reports/{id}/punish` 处分，填写 `decisionNote` 和 `severity`。一般违规取 `MODERATE`，严重违规取 `SEVERE`。仅严重违规可同时设置 `disableAccount`，可指定封禁天数，留空永久封禁。同一目标的待处理举报共用一次裁决，私聊证据通过治理快照读取 |
 | 运营待办 | `GET /admin/dashboard/todos` 返回实名审核、内容审核、举报与履约争议四类待办；汇总、趋势和状态分布见同前缀的独立查询。`GET /admin/dashboard/trends` 的 `days` 默认为 7，可填 1～30 |
 
 ## 私聊与通知

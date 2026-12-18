@@ -3447,9 +3447,10 @@ export interface components {
             days?: number;
             reason?: string;
         };
-        /** @description 驳回举报的可选说明 */
+        /** @description 驳回举报的范围与可选说明 */
         DismissReportRequest: {
             decisionNote?: string;
+            scope: components["schemas"]["ReportScope"];
         };
         /** @description 补充举证的文字说明 */
         DisputeEvidenceRequest: {
@@ -4256,11 +4257,12 @@ export interface components {
             disableAccount?: boolean;
             /** Format: int32 */
             disableDays?: number;
+            scope: components["schemas"]["ReportScope"];
             /**
              * @description 举报处罚等级
              * @enum {string}
              */
-            severity: "MINOR" | "MODERATE" | "SEVERE";
+            severity: "MODERATE" | "SEVERE";
         };
         ReadAllConversationsView: {
             /** Format: int64 */
@@ -4362,6 +4364,13 @@ export interface components {
             /** @enum {string} */
             targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };
+        /** @description 同一目标下待处理举报的数量和最大编号 */
+        ReportScope: {
+            /** Format: int64 */
+            latestReportId: number;
+            /** Format: int64 */
+            reportCount: number;
+        };
         ReportView: {
             /** Format: date-time */
             createdAt?: string;
@@ -4379,6 +4388,7 @@ export interface components {
             reason?: string;
             /** Format: int64 */
             reporterId?: number;
+            scope?: components["schemas"]["ReportScope"];
             /**
              * @description 举报的处理状态
              * @enum {string}
@@ -6151,7 +6161,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["DismissReportRequest"];
             };

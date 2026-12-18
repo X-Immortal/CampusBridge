@@ -8,18 +8,17 @@ import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
 import { reportSeverities } from '@/constants/governance'
 
-const props = defineProps<{ id: number; targetLabel?: string; targetType?: string; ownerId?: number; pendingCount?: number }>()
+const props = defineProps<{ id: number; targetLabel?: string; targetType?: string; ownerId?: number; scope: Schema<'ReportScope'> }>()
 const emit = defineEmits<{ decided: []; conflict: [] }>()
-type Decision = Schema<'PunishReportRequest'>
+type Decision = Omit<Schema<'PunishReportRequest'>, 'scope'>
 
 const form = ref<FormInstance>()
 const mode = ref<'dismiss' | 'punish'>()
 const banDuration = ref<'temporary' | 'permanent'>('temporary')
 const visible = computed({ get: () => Boolean(mode.value), set: open => { if (!open) mode.value = undefined } })
-const fields = reactive<Decision>({ decisionNote: '', severity: 'MINOR', disableAccount: false, disableDays: undefined })
+const fields = reactive<Decision>({ decisionNote: '', severity: 'MODERATE', disableAccount: false, disableDays: undefined })
 const { busy, run } = useAction()
 
-const deductions = { MINOR: 10, MODERATE: 20, SEVERE: 35 } satisfies Record<Decision['severity'], number>
 const rules = computed<FormRules<Decision>>(() => ({
   decisionNote: [
     { required: mode.value === 'punish', whitespace: true, message: '请填写处分说明', trigger: 'blur' },
@@ -39,7 +38,7 @@ watch(() => fields.disableAccount, enabled => {
 })
 
 function open(action: NonNullable<typeof mode.value>) {
-  Object.assign(fields, { decisionNote: '', severity: 'MINOR', disableAccount: false, disableDays: undefined })
+  Object.assign(fields, { decisionNote: '', severity: 'MODERATE', disableAccount: false, disableDays: undefined })
   banDuration.value = 'temporary'
   fields.disableDays = 7
   mode.value = action
@@ -57,12 +56,13 @@ async function submit() {
   if (disableAccount && banDuration.value === 'temporary' && !fields.disableDays) return
   const success = await run(() => (action === 'punish'
     ? punishReport(id, {
+      scope: props.scope,
       severity: fields.severity,
       decisionNote,
       disableAccount,
       disableDays: disableAccount && banDuration.value === 'temporary' ? fields.disableDays : undefined
     })
-    : dismissReport(id, { decisionNote: decisionNote || undefined })).catch(error => {
+    : dismissReport(id, { scope: props.scope, decisionNote: decisionNote || undefined })).catch(error => {
       if (error instanceof ApiError && error.status === 409) {
         mode.value = undefined
         emit('conflict')
@@ -86,14 +86,14 @@ async function submit() {
     v-model="visible" append-to-body :title="mode === 'punish' ? '合并处分' : '合并驳回'" width="min(94vw, 560px)"
     destroy-on-close :show-close="!busy" :close-on-click-modal="false" :before-close="close" :close-on-press-escape="!busy"
   >
-    <p>处理针对 <strong>{{ targetLabel || `目标 #${id}` }}</strong> 的全部待处理举报<span v-if="pendingCount">（当前 {{ pendingCount }} 条）</span>。{{ mode === 'punish' ? '同一目标只扣一次信用分。' : '' }}</p>
+    <p>处理针对 <strong>{{ targetLabel || `目标 #${id}` }}</strong> 的全部待处理举报（共 {{ scope.reportCount }} 条）。</p>
     <p v-if="mode === 'punish' && targetType === 'TASK'">处置任务内容；进行中的交付与报酬纠纷仍通过争议处理。</p>
     <el-form ref="form" :model="fields" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item v-if="mode === 'punish'" label="处分等级" prop="severity">
         <el-select v-model="fields.severity" style="width: 100%">
           <el-option
             v-for="(label, value) in reportSeverities" :key="value" :value="value"
-            :label="`${label}（扣 ${deductions[value]} 信用分）`"
+            :label="label"
           />
         </el-select>
       </el-form-item>

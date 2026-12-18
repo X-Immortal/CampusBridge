@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.common.spi.ReportTarget;
+import com.campusbridge.governance.dto.ReportScope;
 import com.campusbridge.governance.dto.view.ReportGroup;
 import com.campusbridge.governance.entity.ContentReport;
 import com.campusbridge.governance.enums.ReportState;
@@ -15,6 +16,12 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface ContentReportMapper extends BaseMapper<ContentReport> {
+    @Select("""
+            SELECT COUNT(*) AS report_count, MAX(id) AS latest_report_id
+            FROM reports WHERE target_type=#{type} AND target_id=#{targetId} AND status='PENDING'
+            """)
+    ReportScope pendingScope(ReportTarget type, long targetId);
+
     @Select("""
             SELECT id FROM reports WHERE target_type=#{type} AND target_id=#{targetId} AND status='PENDING'
              ORDER BY id FOR UPDATE

@@ -59,7 +59,7 @@ public class GovernanceAdminController {
     @GetMapping("/reports/{id}")
     @Operation(summary = "读取举报及证据快照")
     public ApiResponse<ReportView> report(@PathVariable @Positive long id) {
-        return ApiResponse.success(ReportView.from(reports.get(id)));
+        return ApiResponse.success(reports.detail(id));
     }
 
     @GetMapping("/reports/{id}/images/{fileId}")
@@ -77,9 +77,8 @@ public class GovernanceAdminController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<ModerationDecisionView> dismiss(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal admin,
-            @PathVariable @Positive long id, @Valid @RequestBody(required = false) DismissReportRequest request) {
-        String note = request == null ? null : request.decisionNote();
-        return ApiResponse.success(ModerationDecisionView.from(reports.dismiss(id, admin.getUserId(), note)));
+            @PathVariable @Positive long id, @Valid @RequestBody DismissReportRequest request) {
+        return ApiResponse.success(ModerationDecisionView.from(reports.dismiss(id, admin.getUserId(), request)));
     }
 
     @PostMapping("/reports/{id}/punish")

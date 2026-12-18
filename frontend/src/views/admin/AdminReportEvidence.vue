@@ -3,7 +3,7 @@ import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAdminQueue, useCaseColumns } from '@/composables/useAdminPage'
 import BackLink from '@/components/shared/BackLink.vue'
-import { getReport, listReports } from '@/api/admin'
+import { getReport } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
@@ -21,16 +21,7 @@ const columns = useCaseColumns()
 const returnToQueue = useAdminQueue('admin-reports')
 const id = computed(() => Number(route.params.id))
 const { data, error, loading, load } = useRequest<Schema<'ReportView'>>()
-const counts = useRequest<number>()
 const reload = () => load(() => getReport(id.value))
-watch(data, report => {
-  counts.data.value = undefined
-  if (report?.status === 'PENDING' && report.targetType && report.targetId) {
-    void counts.load(async () => (await listReports({
-      status: 'PENDING', targetType: report.targetType, targetId: report.targetId, page: 1, size: 1
-    })).total ?? 0)
-  }
-})
 const targetLabel = computed(() => {
   const snapshot = data.value?.evidenceSnapshot
   const text = snapshot?.title ?? snapshot?.nickname ?? snapshot?.postTitle
@@ -115,8 +106,14 @@ watch(id, reload, { immediate: true })
           </div>
         </section>
 
-        <div v-if="data.status === 'PENDING'" class="admin-decision-bar">
-          <ReportDecisionDialog :id="id" :target-label="targetLabel" :target-type="data.targetType" :owner-id="data.targetOwnerId" :pending-count="counts.data.value" @decided="returnToQueue" @conflict="reload" />
+        <div v-if="data.status === 'PENDING' && data.scope" class="admin-decision-bar">
+          <router-link
+            class="action-link"
+            :to="{ name: 'admin-report-target', params: { targetType: data.targetType, targetId: data.targetId }, query: { status: 'PENDING' } }"
+          >
+            核对全部 {{ data.scope.reportCount }} 条待处理举报
+          </router-link>
+          <ReportDecisionDialog :id="id" :target-label="targetLabel" :target-type="data.targetType" :owner-id="data.targetOwnerId" :scope="data.scope" @decided="returnToQueue" @conflict="reload" />
         </div>
         <ModerationDecisionPanel v-if="data.moderationDecisionId" :id="data.moderationDecisionId" />
       </div>

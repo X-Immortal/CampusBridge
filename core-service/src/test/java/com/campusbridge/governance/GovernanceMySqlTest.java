@@ -13,6 +13,7 @@ import com.campusbridge.community.dto.request.CreatePostRequest;
 import com.campusbridge.community.service.PostService;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.service.FileService;
+import com.campusbridge.governance.dto.ReportScope;
 import com.campusbridge.governance.dto.request.CreateReport;
 import com.campusbridge.governance.dto.request.PunishReportRequest;
 import com.campusbridge.governance.dto.view.MyReport;
@@ -138,8 +139,10 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         assertThat(reports.get(first).getEvidenceSnapshot()).containsEntry("nickname", "Owner");
         assertThat(reports.groups(ReportState.PENDING, ReportTarget.USER, 1, 100).items())
                 .anyMatch(group -> group.targetId() == owner && group.reportCount() == 2);
-        race(() -> reports.punish(first, admin, new PunishReportRequest(Severity.MODERATE, "确认违规", false, null)),
-                () -> reports.punish(second, admin, new PunishReportRequest(Severity.MODERATE, "确认违规", false, null)));
+        var seen = reports.detail(first).scope();
+        assertThat(seen).isEqualTo(new ReportScope(2L, second));
+        var request = new PunishReportRequest(seen, Severity.MODERATE, "确认违规", false, null);
+        race(() -> reports.punish(first, admin, request), () -> reports.punish(second, admin, request));
         long decision = reports.get(first).getModerationDecisionId();
         assertThat(reports.get(second).getModerationDecisionId()).isEqualTo(decision);
         assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).items()).singleElement()
@@ -201,26 +204,62 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     @Test
+    void newReportRequiresReviewBeforeDismissalOrPunishment() throws Exception {
+        var body = new CreateReport(ReportTarget.USER, owner, "资料疑问", "核对资料");
+        long first = reports.submit(reporter, body).id();
+        String base = "/admin/reports/" + first;
+        String token = bearer(admin, UserRole.ADMIN);
+        mvc.perform(get(base).header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.scope.reportCount").value(1))
+                .andExpect(jsonPath("$.data.scope.latestReportId").value(first));
+        db.update("UPDATE user_profiles SET nickname='Changed' WHERE user_id=?", owner);
+        long second = reports.submit(user("Another", UserRole.USER), body).id();
+        for (String action : List.of("/dismiss", "/punish")) {
+            String payload = action.equals("/dismiss") ? decisionBody(first, Map.of())
+                    : decisionBody(first, Map.of("severity", "SEVERE", "disableAccount", true, "decisionNote", "违规"));
+            mvc.perform(post(base + action).header("Authorization", token)
+                            .contentType("application/json").content(payload))
+                    .andExpect(status().isConflict());
+        }
+        assertThat(reports.get(first).getStatus()).isEqualTo(ReportState.PENDING);
+        assertThat(reports.get(second).getStatus()).isEqualTo(ReportState.PENDING);
+        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+        assertThat(reports.detail(first).scope()).isEqualTo(new ReportScope(2L, second));
+        mvc.perform(post(base + "/dismiss").header("Authorization", token).contentType("application/json")
+                        .content("""
+                                {"scope":{"reportCount":2,"latestReportId":%d}}
+                                """.formatted(second)))
+                .andExpect(status().isOk());
+        assertThat(reports.get(first).getModerationDecisionId()).isNotNull()
+                .isEqualTo(reports.get(second).getModerationDecisionId());
+    }
+
+    private String decisionBody(long id, Map<String, Object> fields) throws Exception {
+        var body = json.createObjectNode();
+        fields.forEach((name, value) -> body.set(name, json.valueToTree(value)));
+        body.putObject("scope").put("reportCount", 1).put("latestReportId", id);
+        return json.writeValueAsString(body);
+    }
+
+    @Test
     void moderateUserReportLeavesAccountEnabledAndRestrictsDecisionFields() throws Exception {
         long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "违规资料", "请核对")).id();
         String punishPath = "/admin/reports/" + id + "/punish";
         mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
-                        .contentType("application/json").content("{\"severity\":\"MODERATE\"}"))
+                        .contentType("application/json").content(decisionBody(id, Map.of("severity", "MODERATE"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("decisionNote"));
         mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
                         .contentType("application/json")
-                        .content("""
-                                {"severity":"MODERATE","disableAccount":true,"decisionNote":"核实资料违规"}
-                                """))
+                        .content(decisionBody(id, Map.of("severity", "MODERATE", "disableAccount", true,
+                                "decisionNote", "核实资料违规"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.PENDING);
         mvc.perform(post(punishPath).header("Authorization", bearer(admin, UserRole.ADMIN))
                         .contentType("application/json")
-                        .content("""
-                                {"severity":"MODERATE","decisionNote":"核实资料违规"}
-                                """))
+                        .content(decisionBody(id, Map.of("severity", "MODERATE",
+                                "decisionNote", "核实资料违规"))))
                 .andExpect(status().isOk());
         var result = reports.decision(reports.get(id).getModerationDecisionId());
         assertThat(result.getAccountDisabled()).isFalse();
@@ -298,7 +337,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .andExpect(status().isNotFound());
 
         String reason = "审核发现违规。".repeat(60);
-        var decision = reports.punish(report, admin, new PunishReportRequest(Severity.MODERATE, reason, false, null));
+        var decision = reports.punish(report, admin, new PunishReportRequest(
+                reports.detail(report).scope(), Severity.MODERATE, reason, false, null));
         assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
         assertThat(db.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
                 .isEqualTo("CANCELLED");
@@ -323,7 +363,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         var body = new CreateReport(ReportTarget.USER, owner, "资料疑问", "请核对资料");
         long id = reports.submit(reporter, body).id();
         mvc.perform(post("/admin/reports/" + id + "/dismiss")
-                        .header("Authorization", bearer(admin, UserRole.ADMIN)))
+                        .header("Authorization", bearer(admin, UserRole.ADMIN))
+                        .contentType("application/json").content(decisionBody(id, Map.of())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.action").value("DISMISSED"))
                 .andExpect(jsonPath("$.data.decisionNote").value("举报未成立"))
@@ -337,7 +378,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     void severePenaltyDisablesTheAccount() {
         var body = new CreateReport(ReportTarget.USER, owner, "严重违规", "核对账号资料");
         long id = reports.submit(reporter, body).id();
-        var result = reports.punish(id, admin, new PunishReportRequest(Severity.SEVERE, "核实账号违规", true, 3));
+        var result = reports.punish(id, admin, new PunishReportRequest(
+                reports.detail(id).scope(), Severity.SEVERE, "核实账号违规", true, 3));
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
         assertThat(db.queryForObject("""
                 SELECT DATEDIFF(disabled_until, NOW()) FROM users WHERE id = ?
@@ -355,9 +397,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         mvc.perform(post("/admin/reports/" + id + "/punish")
                         .header("Authorization", bearer(admin, UserRole.ADMIN))
                         .contentType("application/json")
-                        .content("""
-                                {"severity":"SEVERE","disableAccount":true,"disableDays":7,"decisionNote":"核实有严重违规"}
-                                """))
+                        .content(decisionBody(id, Map.of("severity", "SEVERE", "disableAccount", true, "disableDays", 7,
+                                "decisionNote", "核实有严重违规"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.creditDeducted").doesNotExist())
                 .andExpect(jsonPath("$.data.accountDisabled").value(true));
@@ -424,7 +465,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         var body = new CreateReport(ReportTarget.USER, owner, "违规", "请核实资料");
         long id = reports.submit(reporter, body).id();
         db.update("UPDATE users SET role='ADMIN' WHERE id=?", owner);
-        var request = new PunishReportRequest(Severity.SEVERE, "核实账号违规", true, null);
+        var request = new PunishReportRequest(
+                reports.detail(id).scope(), Severity.SEVERE, "核实账号违规", true, null);
         assertThatThrownBy(() -> reports.punish(id, admin, request))
                 .isInstanceOf(BusinessException.class);
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.PENDING);
