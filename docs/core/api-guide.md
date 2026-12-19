@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.16 · **更新日期：** 2026-12-18
+**版本：** 1.17 · **更新日期：** 2026-12-20
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
@@ -13,7 +13,7 @@ HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务�
 5. 实名申请使用 `POST /verifications`，以 multipart 的 `data` JSON 部分提交姓名、学号、学校和可选院系，`file` 提交一张证明图。本人通过 `GET /verifications` 查状态和材料。调用 `DELETE /verifications/current` 撤回时，须将页面所示待审申请的 `id` 作为查询参数 `verificationId` 传入。若该编号不对应本人的待审申请，接口返回 409，客户端应重新查询实名状态。管理员通过 `GET /admin/verifications` 按状态（`PENDING` / `VERIFIED` / `REJECTED`）及关键词分页查询实名审核记录（保留待审查询入口），并在 `/admin/verifications/{id}/approve`、`/reject` 下审批。审核通过后，客户端可立即续期取得带有新实名资格的访问令牌。学号首次核准授予 100 积分。
 6. 管理端通过 `GET /admin/users` 按关键词（邮箱/昵称）、账号状态与实名状态分页检索用户，通过 `POST /admin/users/{userId}/disable`（支持可选封禁天数与原因，留空为永久封禁，禁止封禁管理员账号）与 `POST /admin/users/{userId}/enable` 手动封禁和解禁账号。后台封禁与举报封禁均取较严的处罚，永久封禁优先，限时封禁取较晚的到期时间。已有处罚更严或期限相同时返回成功，保留原原因。新增或延长封禁同步撤销全部刷新会话并关闭 SSE/WebSocket，通知目标用户。手动解禁后通知目标用户。
 
-本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号的公开基础信息，完整匹配优先，组内按昵称和用户编号升序分页，通过 `POST /users/{id}/follow` 与 `DELETE /users/{id}/follow` 关注或取消关注其他已启用用户（首次关注向对方发送关联关注者主页的站内通知）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、分角色任务完成次数、违约次数、合作评价、关注数、粉丝数、当前用户关注态与互关标记；其 `/following`、`/followers`、`/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供关注列表、粉丝列表（含昵称、可空头像、实名标记与互关标记）、公开发帖、公开发单记录（`PublicTaskSummary` 含报酬方式、线上金额、报酬说明、校区与地点、截止时间）、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭评论的帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
+本人账号和资料分别使用 `GET /users/me` 和 `GET /users/me/profile` 查询，后者提供昵称和头像。登录用户可通过 `GET /users/search` 按昵称检索已启用账号。结果包含用户编号、昵称、头像、校区、院系 `college`、简介 `bio`、实名标记和当前用户的关注状态 `followedByCurrentUser`。完整匹配优先，组内按昵称和用户编号升序分页。通过 `POST /users/{id}/follow` 与 `DELETE /users/{id}/follow` 关注或取消关注其他已启用用户（首次关注向对方发送关联关注者主页的站内通知）。公开主页 `GET /users/{id}/profile` 展示昵称、头像、实名标记、分角色任务完成次数、违约次数、合作评价、关注数、粉丝数、当前用户关注态与互关标记；其 `/following`、`/followers`、`/posts`、`/tasks`、`/reviews`、`/review-summary` 子资源分别提供关注列表、粉丝列表（含昵称、可空头像、实名标记与互关标记）、公开发帖、公开发单记录（`PublicTaskSummary` 含报酬方式、线上金额、报酬说明、校区与地点、截止时间）、收到的评价及角色统计，本人发帖列表通过 `GET /users/me/posts` 查询（含待审、驳回与已关闭评论的帖子）。登录邮箱和原始实名材料属于私有数据。目标用户不存在时，公开评价列表和摘要返回 404。任务评价列表对缺失任务返回 404，对无权查看的登录用户返回 403。
 
 ## 原生客户端认证
 

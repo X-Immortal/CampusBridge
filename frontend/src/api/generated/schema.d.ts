@@ -4927,8 +4927,11 @@ export interface components {
         };
         UserSearchView: {
             avatarUrl?: string;
+            bio?: string;
             /** @enum {string} */
             campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
+            college?: string;
+            followedByCurrentUser?: boolean;
             nickname?: string;
             /** Format: int64 */
             userId?: number;

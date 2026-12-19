@@ -759,14 +759,27 @@ class AuthenticationFlowIntegrationTest {
         long partial = register(email);
         long exact = register(UUID.randomUUID() + "@example.test");
         jdbc.update("UPDATE user_profiles SET nickname = 'A校园书友' WHERE user_id = ?", partial);
-        jdbc.update("UPDATE user_profiles SET nickname = '校园书友' WHERE user_id = ?", exact);
+        jdbc.update("UPDATE user_profiles SET nickname = '校园书友', college = '文学院', bio = '一起读小说' "
+                + "WHERE user_id = ?", exact);
         String token = authorization(email);
 
+        mvc.perform(post("/users/" + exact + "/follow").header("Authorization", token)).andExpect(status().isOk());
         mvc.perform(get("/users/search").param("keyword", " 校园书友 ").param("size", "1")
                         .header("Authorization", token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(2))
-                .andExpect(jsonPath("$.data.items[0].userId").value(exact));
+                .andExpect(jsonPath("$.data.items[0].userId").value(exact))
+                .andExpect(jsonPath("$.data.items[0].college").value("文学院"))
+                .andExpect(jsonPath("$.data.items[0].bio").value("一起读小说"))
+                .andExpect(jsonPath("$.data.items[0].followedByCurrentUser").value(true));
+        mvc.perform(get("/users/search").param("keyword", "一起读小说").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(delete("/users/" + exact + "/follow").header("Authorization", token))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/users/search").param("keyword", "校园书友").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].followedByCurrentUser").value(false));
         mvc.perform(get("/users/search").param("keyword", "校园书友").param("size", "1").param("page", "2")
                         .header("Authorization", token))
                 .andExpect(status().isOk())

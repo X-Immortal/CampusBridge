@@ -23,7 +23,9 @@
 
   <select id="search" resultType="com.campusbridge.account.dto.view.UserSearchView$Row">
     SELECT u.id AS user_id, p.nickname, p.avatar_file_id,
-           p.campus, <include refid="verified"/> AS verified
+           p.campus, <include refid="verified"/> AS verified, p.college, p.bio,
+           EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id = #{viewer} AND f.followee_id = u.id)
+             AS followed_by_current_user
     FROM users u
     JOIN user_profiles p ON p.user_id = u.id
     WHERE u.enabled = 1

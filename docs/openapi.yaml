@@ -11703,6 +11703,8 @@ components:
       properties:
         avatarUrl:
           type: string
+        bio:
+          type: string
         campus:
           type: string
           enum:
@@ -11710,6 +11712,10 @@ components:
           - 鼓楼
           - 浦口
           - 苏州
+        college:
+          type: string
+        followedByCurrentUser:
+          type: boolean
         nickname:
           type: string
         userId:

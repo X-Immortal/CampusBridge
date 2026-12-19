@@ -54,9 +54,9 @@ public class AccountReadServiceImpl implements AccountReadService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<UserSearchView> search(String keyword, int page, int size) {
+    public PagedResult<UserSearchView> search(long viewer, String keyword, int page, int size) {
         String filter = keyword == null || keyword.isBlank() ? null : keyword.strip();
-        var result = users.search(Page.of(page, size), filter);
+        var result = users.search(Page.of(page, size), viewer, filter);
         return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
                 page, size, result.getTotal());
     }

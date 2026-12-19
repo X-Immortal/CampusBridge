@@ -13,5 +13,5 @@ public interface AccountReadService {
     boolean enabled(long userId);
     boolean verified(long userId);
 
-    PagedResult<UserSearchView> search(String keyword, int page, int size);
+    PagedResult<UserSearchView> search(long viewer, String keyword, int page, int size);
 }

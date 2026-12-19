@@ -73,5 +73,5 @@ public interface UserMapper extends BaseMapper<User> {
 
     Page<AdminUserView.Row> adminList(Page<AdminUserView.Row> page, String keyword, Boolean enabled, Boolean verified);
 
-    Page<UserSearchView.Row> search(Page<UserSearchView.Row> page, String keyword);
+    Page<UserSearchView.Row> search(Page<UserSearchView.Row> page, long viewer, String keyword);
 }
