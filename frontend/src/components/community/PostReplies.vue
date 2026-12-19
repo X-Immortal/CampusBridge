@@ -258,7 +258,7 @@ async function removeReply(row: Reply) {
 </script>
 
 <template>
-  <section id="post-replies" class="paper-surface replies" aria-labelledby="replies-heading">
+  <section id="post-replies" class="replies" aria-labelledby="replies-heading">
     <header class="replies-head">
       <h2 id="replies-heading">评论</h2>
       <span class="muted tabular">{{ post.replyCount ?? data?.total ?? 0 }}</span>
@@ -327,6 +327,7 @@ async function removeReply(row: Reply) {
 
 <style scoped>
 .replies {
+  min-width: 0;
   padding: 22px var(--reading-pad, 28px) 18px;
   scroll-margin-top: calc(var(--header-offset) + 16px);
 }
