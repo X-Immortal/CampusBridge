@@ -45,6 +45,19 @@ const active = computed(() => {
 
 <style scoped>
 h2 { font-size: 1.12rem; margin: 0 0 14px 10px; }
+
+@media (min-width: 861px) {
+  h2 { font-size: 1.22rem; margin: 0 0 8px 12px; }
+  .side-nav__section { gap: 4px; }
+  .side-nav__item {
+    gap: 10px;
+    padding: 10px 12px;
+    font-size: var(--font-size-base);
+    min-height: 46px;
+  }
+  .side-nav__item svg { width: 18px; height: 18px; }
+}
+
 @media (max-width: 860px) {
   .my-rail .side-nav {
     display: block;
