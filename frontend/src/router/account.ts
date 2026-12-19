@@ -24,7 +24,7 @@ export const authRoutes: RouteRecordRaw[] = [
 
 export default [
   { path: 'workspace/profile', alias: '/account', name: 'account', component: () => import('@/views/account/AccountView.vue'), meta: { auth: true } },
-  { path: 'workspace/settings', redirect: { name: 'account', query: { section: 'email' } } },
+  { path: 'workspace/settings', redirect: { name: 'account', query: { section: 'security' } } },
   { path: 'workspace/points', name: 'points', component: () => import('@/views/account/PointsView.vue'), meta: { auth: true } },
   { path: 'users/:userId(\\d+)', name: 'user-profile', component: () => import('@/views/account/PublicProfileView.vue'), props: route => ({ userId: Number(route.params.userId) }) }
 ] satisfies RouteRecordRaw[]

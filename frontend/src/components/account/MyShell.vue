@@ -3,7 +3,7 @@ import MyNav from '@/components/account/MyNav.vue'
 </script>
 
 <template>
-  <section class="page-detail workspace-layout">
+  <section class="workspace-layout">
     <MyNav />
     <div class="my-content stack">
       <slot />

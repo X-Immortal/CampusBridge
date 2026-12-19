@@ -22,6 +22,13 @@ export function formatShortDateTime(value?: string | null) {
   return Number.isNaN(instant) ? '—' : shortDateTime.format(instant)
 }
 
+export function formatRecordTime(value?: string | null, now = Date.now()) {
+  const instant = campusTimestamp(value)
+  if (Number.isNaN(instant)) return '—'
+  const year = dayStamp.format(instant).slice(0, 4)
+  return (dayStamp.format(now).startsWith(year) ? '' : year + '/') + shortDateTime.format(instant)
+}
+
 const dayFormat = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'long' })
 const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'Asia/Shanghai' })
 const dayMs = 86_400_000

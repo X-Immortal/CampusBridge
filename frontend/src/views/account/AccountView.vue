@@ -8,23 +8,33 @@ import BlockList from '@/components/chat/BlockList.vue'
 import MyShell from '@/components/account/MyShell.vue'
 
 const route = useRoute()
-const section = computed(() => {
-  switch (route.query.section) {
-    case 'verification': return { title: '校园实名', component: VerificationPanel }
-    case 'email':
-    case 'password':
-    case 'security': return { title: '账号安全', component: SecuritySettings }
-    case 'blocks': return { title: '黑名单', component: BlockList }
-    default: return { title: '个人资料', component: ProfileEditor }
-  }
-})
+const section = computed(() => route.query.section)
 </script>
+
 <template>
   <MyShell>
-    <h1 class="mine-head__title">{{ section.title }}</h1>
-    <article class="paper-surface settings-card"><component :is="section.component" /></article>
+    <VerificationPanel v-if="section === 'verification'" />
+    <template v-else-if="section === 'email' || section === 'password' || section === 'security'">
+      <h1 class="mine-head__title">账号安全</h1>
+      <SecuritySettings />
+    </template>
+    <BlockList v-else-if="section === 'blocks'">
+      <template #heading="{ count }">
+        <h1 class="mine-head__title">黑名单 <span v-if="count" class="block-count">{{ count }} 人</span></h1>
+      </template>
+    </BlockList>
+    <template v-else>
+      <h1 class="mine-head__title">个人资料</h1>
+      <ProfileEditor />
+    </template>
   </MyShell>
 </template>
+
 <style scoped>
-.settings-card { padding: 24px clamp(16px, 3vw, 28px) 28px; }
+.block-count {
+  margin-left: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
 </style>

@@ -7,7 +7,7 @@ const items = [
   { name: 'account', section: 'profile', label: '个人资料', icon: UserRound },
   { name: 'account', section: 'verification', label: '校园实名', icon: BadgeCheck },
   { name: 'points', section: 'points', label: '积分账户', icon: Coins },
-  { name: 'account', section: 'email', label: '账号安全', icon: Lock },
+  { name: 'account', section: 'security', label: '账号安全', icon: Lock },
   { name: 'account', section: 'blocks', label: '黑名单', icon: ShieldBan },
   { name: 'reports', section: 'reports', label: '我的举报', icon: Flag }
 ] as const
@@ -16,7 +16,7 @@ const route = useRoute()
 const active = computed(() => {
   if (route.name === 'report-decision') return 'reports'
   if (route.name !== 'account') return route.name
-  if (route.query.section === 'password' || route.query.section === 'security') return 'email'
+  if (route.query.section === 'password' || route.query.section === 'email') return 'security'
   return items.find(item => item.name === 'account' && item.section === route.query.section)?.section ?? 'profile'
 })
 </script>
@@ -45,25 +45,28 @@ const active = computed(() => {
 
 <style scoped>
 h2 { font-size: 1.12rem; margin: 0 0 14px 10px; }
-/* 窄屏时导航收成一行可换行的选项片，不占五行高度，也不把末项挤出屏幕。 */
 @media (max-width: 860px) {
   .my-rail .side-nav {
     display: block;
   }
 
   .my-rail .side-nav__section {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 6px;
   }
 
   .my-rail .side-nav__item {
-    width: auto;
-    flex-shrink: 0;
+    justify-content: center;
     white-space: nowrap;
-    padding: 6px 12px;
+    padding: 7px 2px;
+    gap: 5px;
     border-color: var(--color-border-soft);
     font-size: var(--font-size-sm);
   }
+}
+
+@media (max-width: 700px) {
+  .my-rail .side-nav__section { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 </style>

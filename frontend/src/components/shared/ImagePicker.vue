@@ -31,6 +31,6 @@ defineExpose({ clear: () => { entries.value = []; files.value = [] } })
     :on-remove="update"
     :on-exceed="() => ElMessage.warning(`最多选择 ${props.limit} 张图片`)"
   >
-    <el-button :disabled="props.disabled">选择图片</el-button>
+    <el-button :disabled="props.disabled"><slot>选择图片</slot></el-button>
   </el-upload>
 </template>

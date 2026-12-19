@@ -17,6 +17,11 @@
 }
 
 @media (min-width: 901px) {
+  .app-main:has(> .workspace-layout) {
+    max-width: 1080px;
+    margin-block: 16px;
+  }
+
   .app-main:has(> .discovery-page) {
     margin-bottom: 16px;
     padding-bottom: 16px;
@@ -100,17 +105,13 @@
   }
 }
 
-/*
- * 左导航 + 右内容（我的、通知）。与浏览页同宽、同列起点，
- * 左栏只占自身内容高度，不撑满屏；栏内导航不带底面色块。
- */
+/* 个人中心各栏目共用同一侧栏和内容起点。 */
 .workspace-layout {
   display: grid;
   align-items: start;
   column-gap: 32px;
   row-gap: 16px;
-  grid-template-columns: 200px minmax(0, 1fr);
-  max-width: 1268px;
+  grid-template-columns: 176px minmax(0, 1fr);
   margin-inline: auto;
 }
 
@@ -900,5 +901,3 @@
 .decision-outcome, .dialog-consequence { padding: 12px 16px; margin: 0 0 18px; background: var(--color-surface-subtle); color: var(--color-text); line-height: 1.6; border-radius: var(--radius-control); }
 .detail-reading, .detail-follow > .paper-surface { border: 0; }
 .detail-columns > .browse-rail > .paper-surface { border: 0; background: transparent; }
-
-.settings-card.paper-surface { border: 0; }

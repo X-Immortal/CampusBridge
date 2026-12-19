@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
 import { reactive, ref, watch } from 'vue'
+import { BadgeCheck, Clock, CircleX } from '@lucide/vue'
 import { ElMessageBox } from 'element-plus'
 import type { FormInstance } from 'element-plus'
 import { cancelCurrentVerification, getMyVerification, submitVerification } from '@/api/account'
@@ -10,9 +11,7 @@ import { useSessionStore } from '@/stores/session'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { verificationStatuses } from '@/constants/account'
-import { formatDateTime } from '@/composables/presentation'
-import BusinessImage from '@/components/shared/BusinessImage.vue'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
+import VerificationDetails from './VerificationDetails.vue'
 import ImagePicker from '@/components/shared/ImagePicker.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
@@ -90,61 +89,32 @@ async function refreshQualification() {
 </script>
 
 <template>
+  <header class="verification-heading">
+    <h1 class="mine-head__title">校园实名</h1>
+    <span v-if="verification?.status && !loading && !error" :class="verification.status.toLowerCase()">
+      <BadgeCheck v-if="verification.status === 'VERIFIED'" :size="17" aria-hidden="true" />
+      <Clock v-else-if="verification.status === 'PENDING'" :size="16" aria-hidden="true" />
+      <CircleX v-else :size="16" aria-hidden="true" />
+      {{ verificationStatuses[verification.status] }}
+    </span>
+  </header>
   <LoadState :loading="loading" :error="error" @retry="reload">
     <div class="stack">
-      <el-alert
-        v-if="verification?.status === 'VERIFIED'"
-        type="success"
-        show-icon
-        :closable="false"
-        title="已完成校园实名认证"
-      />
-      <el-alert
-        v-else-if="verification?.status === 'PENDING'"
-        type="warning"
-        show-icon
-        :closable="false"
-        title="实名认证审核中"
-      />
-      <el-alert
-        v-else-if="verification?.status === 'REJECTED'"
-        type="error"
-        show-icon
-        :closable="false"
-        :title="`认证被驳回：${verification.rejectReason || '请核对材料后重新提交'}`"
-      />
-      <el-alert
-        v-else
-        type="info"
-        show-icon
-        :closable="false"
-        title="完成实名认证后可发布或接单，首次认证获 100 积分"
-      />
-
-      <el-descriptions v-if="verification?.status" :column="1" border>
-        <el-descriptions-item label="审核状态">
-          <DisplayLabel :value="verification.status" :labels="verificationStatuses" />
-        </el-descriptions-item>
-        <el-descriptions-item label="申请时间"><span class="tabular">{{ formatDateTime(verification.createdAt) }}</span></el-descriptions-item>
-        <el-descriptions-item v-if="verification.realName" label="姓名">{{ verification.realName }}</el-descriptions-item>
-        <el-descriptions-item v-if="verification.studentNumber" label="学号"><span class="mono">{{ verification.studentNumber }}</span></el-descriptions-item>
-        <el-descriptions-item v-if="verification.school" label="学校">{{ verification.school }}</el-descriptions-item>
-        <el-descriptions-item v-if="verification.department" label="院系">{{ verification.department }}</el-descriptions-item>
-        <el-descriptions-item v-if="verification.rejectReason" label="驳回原因">{{ verification.rejectReason }}</el-descriptions-item>
-        <el-descriptions-item v-if="verification.evidenceUrl" label="证明材料">
-          <BusinessImage :src="verification.evidenceUrl" class="business-thumbnail" alt="实名证明材料" />
-        </el-descriptions-item>
-      </el-descriptions>
+      <p v-if="verification?.status === 'REJECTED'" class="reject-reason">
+        {{ verification.rejectReason || '请核对材料后重新提交' }}
+      </p>
+      <p v-else-if="!verification?.status" class="muted">完成实名后可发布或接单，首次认证获 100 积分。</p>
+      <VerificationDetails v-if="verification" :verification="verification" />
 
       <div v-if="verification?.status === 'PENDING'" class="actions">
         <el-button :loading="busy" @click="reload">刷新审核状态</el-button>
         <el-button type="danger" plain :loading="busy" @click="withdraw">撤回待审申请</el-button>
       </div>
-      <div v-else-if="verification?.status === 'VERIFIED'" class="actions">
+      <template v-else-if="verification?.status === 'VERIFIED'">
         <el-button v-if="!session.identity?.verified" type="primary" :loading="busy" @click="refreshQualification">
           重新同步认证状态
         </el-button>
-      </div>
+      </template>
       <el-form v-else ref="detailForm" :model="form" :disabled="busy" label-position="top" @submit.prevent="submit">
         <div class="verify-grid">
           <el-form-item label="真实姓名" prop="realName" :rules="[{ required: true, min: 2, max: 20, message: '请输入 2 至 20 字的真实姓名' }]">
@@ -163,7 +133,7 @@ async function refreshQualification() {
           </el-form-item>
         </div>
         <el-form-item label="校园实名证明照片（校园卡 / 学生证）" required>
-          <ImagePicker v-model="files" />
+          <ImagePicker v-model="files" :disabled="busy" />
         </el-form-item>
         <el-button type="primary" native-type="submit" :loading="busy" :disabled="!files.length">提交实名审核</el-button>
       </el-form>
@@ -172,6 +142,13 @@ async function refreshQualification() {
 </template>
 
 <style scoped>
+.verification-heading, .verification-heading span { display: flex; align-items: center; gap: 12px; }
+.verification-heading span { gap: 5px; font-size: var(--font-size-sm); font-weight: 600; }
+.verified { color: var(--color-success-text); }
+.pending { color: var(--color-warning-text); }
+.rejected, .reject-reason { color: var(--color-danger-text); }
+p { margin: 0; overflow-wrap: anywhere; }
+
 .verify-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

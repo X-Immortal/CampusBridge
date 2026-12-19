@@ -16,7 +16,12 @@ const inbox = useInboxStore()
 const form = ref<FormInstance>()
 const files = ref<File[]>([])
 const avatarUrl = ref<string>()
-const picker = ref<InstanceType<typeof ImagePicker>>()
+const previewUrl = ref('')
+watch(files, ([file], _, cleanup) => {
+  const url = file ? URL.createObjectURL(file) : ''
+  previewUrl.value = url
+  if (url) cleanup(() => URL.revokeObjectURL(url))
+})
 const values = reactive<Schema<'UpdateUserProfileRequest'>>({ nickname: '', bio: '', college: '', interestTags: [], skillTags: [] })
 const { data: profile, loading, error, load } = useRequest<Schema<'UserProfileView'>>()
 const { busy, run } = useAction()
@@ -41,6 +46,7 @@ watch(profile, (current) => {
 })
 
 async function saveProfile() {
+  if (files.value.length) return
   if (!(await form.value?.validate().catch(() => false))) return
   await run(async () => {
     profile.value = await updateMyProfile(values)
@@ -52,11 +58,10 @@ async function saveAvatar() {
   const file = files.value[0]
   if (!file) return
   if (await run(async () => {
-    await uploadAvatar(file)
-    const updated = await getMyProfile()
-    avatarUrl.value = updated.avatarUrl
+    const result = await uploadAvatar(file)
+    avatarUrl.value = result.avatarUrl
     void inbox.refreshProfile()
-  }, '头像已更新')) picker.value?.clear()
+  }, '头像已更新')) files.value = []
 }
 </script>
 
@@ -64,17 +69,15 @@ async function saveAvatar() {
   <LoadState :loading="loading" :error="error" @retry="reload">
     <div class="profile-editor">
       <div class="avatar-row">
-        <div class="avatar-row__identity">
-          <UserAvatar :src="avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />
-          <strong>个人头像</strong>
-        </div>
-        <div class="actions">
-          <ImagePicker ref="picker" v-model="files" :disabled="busy" />
-          <el-button v-if="files.length" type="primary" size="small" :loading="busy" @click="saveAvatar">确认上传</el-button>
-        </div>
+        <UserAvatar :src="previewUrl || avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />
+        <ImagePicker v-if="!files.length" v-model="files" :disabled="busy">更换头像</ImagePicker>
+        <template v-else>
+          <el-button type="primary" :loading="busy" @click="saveAvatar">确认更换头像</el-button>
+          <el-button text :disabled="busy" @click="files = []">取消</el-button>
+        </template>
       </div>
 
-      <p class="muted">昵称和简介会公开展示，请通过站内私信联系，勿填写联系方式。</p>
+      <p class="muted">资料会公开展示，请用站内私信联系，勿留联系方式。</p>
       <el-form ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="saveProfile">
         <div class="profile-grid">
           <el-form-item label="昵称" prop="nickname" :rules="[{ required: true, message: '请输入昵称' }, ...nicknameRules]">
@@ -106,7 +109,7 @@ async function saveAvatar() {
           <el-input
             v-model="values.bio"
             type="textarea"
-            :rows="3"
+            :autosize="{ minRows: 2, maxRows: 6 }"
             maxlength="500"
             show-word-limit
             placeholder="介绍一下自己或常出没的校园地点"
@@ -123,7 +126,7 @@ async function saveAvatar() {
         </div>
 
         <div class="profile-submit">
-          <el-button type="primary" native-type="submit" :loading="busy">保存个人资料</el-button>
+          <el-button type="primary" native-type="submit" :disabled="!!files.length" :loading="busy && !files.length">保存个人资料</el-button>
         </div>
       </el-form>
     </div>
@@ -133,30 +136,24 @@ async function saveAvatar() {
 <style scoped>
 .profile-editor {
   display: grid;
-  gap: 20px;
+  gap: 16px;
+  min-width: 0;
 }
 
 .avatar-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px 20px;
-  padding: 14px 18px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-control);
-}
-
-.avatar-row__identity {
-  display: flex;
-  align-items: center;
   gap: 14px;
 }
 
-.avatar-row__identity strong {
-  font-size: var(--font-size-base);
-  color: var(--color-text);
+.avatar-row :deep(.el-upload-list:empty) { display: none; }
+.avatar-row .el-button + .el-button { margin-left: 0; }
+.profile-editor p { margin: 0; }
+.profile-grid :deep(.el-tag) {
+  --el-tag-bg-color: var(--color-brand-soft);
+  --el-tag-text-color: var(--color-brand);
+  --el-tag-border-color: transparent;
 }
 
 .profile-grid {
