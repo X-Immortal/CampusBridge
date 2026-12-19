@@ -7,16 +7,15 @@ import { listMyPosts } from '@/api/account'
 import { getMarkedPosts, listMyRepliedPosts } from '@/api/community'
 import type { Query, Schema } from '@/api/types'
 import { postStatuses } from '@/constants/community'
-import { formatRelativeTime } from '@/composables/presentation'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
+import ReplyHistoryItem from '@/components/community/ReplyHistoryItem.vue'
 import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import RecordRow from '@/components/shared/RecordRow.vue'
 
 type Board = 'mine' | 'replied' | 'marked'
 type MyPostStatus = NonNullable<Query<'listMyPosts'>['status']>
-type PostFeedRow = Pick<Schema<'MyReplyPostView'>, 'post' | 'replies' | 'replyTotal' | 'lastReplyAt'>
+type PostFeedRow = Schema<'MyReplyPostView'>
 
 const myStatusOrder: MyPostStatus[] = ['PUBLISHED', 'PENDING_REVIEW', 'REJECTED', 'CLOSED', 'HIDDEN']
 
@@ -69,10 +68,10 @@ const feed = useInfiniteFeed<PostFeedRow>({
 })
 
 const placeholder = computed(() => ({
-  marked: '搜索收藏的帖子', replied: '搜索回复过的帖子', mine: '搜索我的帖子'
+  marked: '搜索收藏的帖子', replied: '搜索回复或原帖', mine: '搜索我的帖子'
 })[board.value])
 const emptyText = computed(() => {
-  if (keyword.value || tag.value || myStatus.value) return '没有符合条件的帖子'
+  if (keyword.value || tag.value || myStatus.value) return board.value === 'replied' ? '没有找到相关回复' : '没有符合条件的帖子'
   return { marked: '还没有收藏帖子', replied: '还没有回复帖子', mine: '还没有发布帖子' }[board.value]
 })
 
@@ -124,17 +123,7 @@ useProfileScroll(feed.loading)
         <button v-if="keyword || tag || myStatus" type="button" class="quiet-control" @click="clearFilters">清除筛选</button>
       </template>
       <div v-if="board === 'replied'">
-        <RecordRow
-          v-for="item in feed.items.value"
-          :key="item.post?.id"
-          :title="item.replies?.[0]?.content || '回复已删除'"
-          :meta="[
-            item.post?.title ? `回复《${item.post.title}》` : undefined,
-            item.replies?.[0]?.createdAt ? formatRelativeTime(item.replies[0].createdAt) : undefined,
-            (item.replyTotal ?? 1) > 1 ? `另有 ${(item.replyTotal ?? 1) - 1} 条回复` : undefined
-          ]"
-          :to="item.post?.id ? { name: 'post-detail', params: { postId: item.post.id }, query: { reply: item.replies?.[0]?.id }, hash: '#post-replies' } : undefined"
-        />
+        <ReplyHistoryItem v-for="item in feed.items.value" :key="item.post?.id" :item="item" :keyword="keyword" />
       </div>
 
       <div v-else>

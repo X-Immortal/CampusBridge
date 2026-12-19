@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.18 · **更新日期：** 2026-12-20
+**版本：** 1.19 · **更新日期：** 2026-12-20
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
@@ -114,6 +114,8 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 公开主页 `GET /users/{id}/profile` 与合作统计 `GET /users/{id}/review-summary` 中的 `requesterBreachCount`、`providerBreachCount` 分别表示用户作为发布者、接单者时经平台终局裁决认定的累计违约次数。两项均为非负整数，无记录返回 0。即使没有评价或裁决结果为退款，也按[违约统计规则](srs.md#7-合作评价与信誉)计数。这两个字段仅用于个人主页展示，公开响应不附违约任务、争议编号或裁决明细。
 
 ## 社区、审核与举报
+
+`GET /posts/replied` 按原帖分页返回本人参与的公开讨论。`keyword` 匹配原帖标题、正文或本人仍可见的回复。每项的 `post` 提供原帖及首图，`replies` 按时间和编号倒序列出本人在该帖下的全部可见回复。直接回复的评论仍可见时，`parentAuthorName` 与 `parentContentPreview` 提供其作者与正文前 160 字。直接回复帖子或原评论不可见时省略摘要。
 
 `PostView` 额外提供 `coverUrl`（按图片顺序的第一张，无配图时为空）与 `imageCount`，供列表展示封面与配图数量，由列表查询统一带出。个人主页的发帖列表和本人的收藏列表按当前查看者返回 `viewerLiked` 与 `viewerMarked`。帖子支持 JSON 或图文 multipart 发布，附带 0～5 个去重话题标签 `tags`（每项 1～20 字），不设固定单选分类；列表接口与统一内容流支持按标签筛选，且 `PostView` 与 `ReplyView` 均含可空作者头像地址。编辑使用 `PUT /posts/{id}`，支持 JSON 提交标题、正文与 `tags`，并支持 `multipart/form-data`（`data` + `files`）维护配图（总数 0～9 张）。`keepFileIds` 缺省或为 `null` 时保留原图和原顺序，新图追加在末尾。传入数组时按数组顺序保留指定原图，传 `[]` 时清空原图。作者可在帖子公开期间通过 `POST /posts/{id}/close` 和 `POST /posts/{id}/reopen` 切换评论开关。公开帖子按开关返回并筛选 `status`，关闭时为 `CLOSED`，开放时为 `PUBLISHED`。重新审核保留原设置。帖子（含标签）与任务采用直接拦截、送审、通过三种结果；回复、用户公开资料（昵称、简介、院系、兴趣和技能标签）和评价评语即时检查。回复支持作者删除（`DELETE /posts/{id}/replies/{replyId}`，不支持编辑回复）与点赞（`POST /posts/{id}/replies/{replyId}/like`、`DELETE /posts/{id}/replies/{replyId}/like`）。作者置顶使用 `POST /posts/{id}/replies/{replyId}/pin`（仅限本帖已发布一级回复，每帖限一条，重复置顶自动替换）与 `DELETE /posts/{id}/pin`（取消置顶）；被置顶的一级回复被删除或隐藏时自动清空置顶。非公开帖子上的作者删除回复请求返回 `404 POST_NOT_FOUND`。待审、隐藏与删除内容按身份限制访问。
 

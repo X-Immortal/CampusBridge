@@ -58,7 +58,7 @@
     </if>
   </sql>
 
-  <sql id="postFilters">
+  <sql id="tagAndStatusFilters">
     <include refid="tagFilter"/>
     <if test="status != null">
       <choose>
@@ -67,8 +67,16 @@
         <otherwise>AND p.status = #{status}</otherwise>
       </choose>
     </if>
+  </sql>
+
+  <sql id="postMatchesKeyword">
+    p.title LIKE CONCAT('%', #{keyword}, '%') OR p.content LIKE CONCAT('%', #{keyword}, '%')
+  </sql>
+
+  <sql id="postFilters">
+    <include refid="tagAndStatusFilters"/>
     <if test="keyword != null and keyword != ''">
-      AND (p.title LIKE CONCAT('%', #{keyword}, '%') OR p.content LIKE CONCAT('%', #{keyword}, '%'))
+      AND (<include refid="postMatchesKeyword"/>)
     </if>
   </sql>
 
@@ -76,10 +84,13 @@
     AND EXISTS (
       SELECT 1
       FROM replies r
-      LEFT JOIN replies root ON root.id = r.root_reply_id
+      LEFT JOIN replies root ON root.id = r.root_reply_id AND root.post_id = r.post_id
       WHERE (r.root_reply_id IS NULL OR root.status = 'PUBLISHED') AND r.post_id = p.id
         AND r.author_id = #{userId}
         AND r.status = 'PUBLISHED'
+        <if test="keyword != null and keyword != ''">
+          AND (<include refid="postMatchesKeyword"/> OR r.content LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
     )
   </sql>
 
@@ -120,13 +131,13 @@
     LEFT JOIN user_profiles up ON up.user_id = p.author_id
     <where>
       AND p.status = 'PUBLISHED'
-      <include refid="postFilters"/>
+      <include refid="tagAndStatusFilters"/>
       <include refid="repliedByUserFilter"/>
     </where>
     ORDER BY (
       SELECT MAX(r2.created_at)
       FROM replies r2
-      LEFT JOIN replies root ON root.id = r2.root_reply_id
+      LEFT JOIN replies root ON root.id = r2.root_reply_id AND root.post_id = r2.post_id
       WHERE (r2.root_reply_id IS NULL OR root.status = 'PUBLISHED') AND r2.post_id = p.id
         AND r2.author_id = #{userId}
         AND r2.status = 'PUBLISHED'

@@ -4168,6 +4168,8 @@ export interface components {
             likeCount?: number;
             likedByCurrentUser?: boolean;
             parentAuthorName?: string;
+            /** @description 我的回复中直接引用的可见评论摘要 */
+            parentContentPreview?: string;
             /** Format: int64 */
             parentReplyId?: number;
             /** Format: int64 */

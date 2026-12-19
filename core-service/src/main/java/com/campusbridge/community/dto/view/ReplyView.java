@@ -2,6 +2,7 @@ package com.campusbridge.community.dto.view;
 
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.community.enums.ReplyStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
@@ -11,17 +12,21 @@ import java.util.List;
 public record ReplyView(Long id, Long postId, Long authorId, Long rootReplyId, Long parentReplyId,
                         String content, ReplyStatus status, Integer likeCount, LocalDateTime createdAt,
                         String authorName, String authorAvatarUrl, String parentAuthorName,
-                        boolean likedByCurrentUser, long childCount, List<ReplyView> childPreview) {
+                        boolean likedByCurrentUser, long childCount, List<ReplyView> childPreview,
+                        @JsonInclude(JsonInclude.Include.NON_NULL)
+                        @Schema(description = "我的回复中直接引用的可见评论摘要", maxLength = 160)
+                        String parentContentPreview) {
     public ReplyView(Long id, Long postId, Long authorId, Long rootReplyId, Long parentReplyId,
                      String content, ReplyStatus status, Integer likeCount, LocalDateTime createdAt,
                      String authorName, String authorAvatarUrl, String parentAuthorName, boolean likedByCurrentUser) {
         this(id, postId, authorId, rootReplyId, parentReplyId, content, status, likeCount, createdAt,
-                authorName, authorAvatarUrl, parentAuthorName, likedByCurrentUser, 0, List.of());
+                authorName, authorAvatarUrl, parentAuthorName, likedByCurrentUser, 0, List.of(), null);
     }
 
     public record Row(Long id, Long postId, Long authorId, Long rootReplyId, Long parentReplyId,
                       String content, ReplyStatus status, Integer likeCount, LocalDateTime createdAt,
-                      String authorName, Long avatarFileId, String parentAuthorName, boolean likedByCurrentUser) {
+                      String authorName, Long avatarFileId, String parentAuthorName, boolean likedByCurrentUser,
+                      String parentContentPreview) {
         public ReplyView toView(ApiPaths apiPaths) {
             return toView(apiPaths, 0, List.of());
         }
@@ -29,7 +34,7 @@ public record ReplyView(Long id, Long postId, Long authorId, Long rootReplyId, L
         public ReplyView toView(ApiPaths apiPaths, long childCount, List<ReplyView> childPreview) {
             return new ReplyView(id, postId, authorId, rootReplyId, parentReplyId, content, status, likeCount,
                     createdAt, authorName, apiPaths.avatar(authorId, avatarFileId), parentAuthorName,
-                    likedByCurrentUser, childCount, childPreview);
+                    likedByCurrentUser, childCount, childPreview, parentContentPreview);
         }
     }
 }

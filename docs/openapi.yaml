@@ -10223,6 +10223,10 @@ components:
           type: boolean
         parentAuthorName:
           type: string
+        parentContentPreview:
+          type: string
+          description: 我的回复中直接引用的可见评论摘要
+          maxLength: 160
         parentReplyId:
           type: integer
           format: int64

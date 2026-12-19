@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.community.mapper.ReplyMapper">
-  <sql id="viewColumns">
+  <sql id="replyColumns">
     r.id, r.post_id, r.author_id, r.root_reply_id, r.parent_reply_id, r.content, r.status,
     r.like_count, r.created_at, author.nickname AS author_name,
     author.avatar_file_id,
@@ -9,12 +9,20 @@
     liked.user_id IS NOT NULL AS liked_by_current_user
   </sql>
 
-  <sql id="viewJoins">
+  <sql id="viewColumns">
+    <include refid="replyColumns"/>, NULL AS parent_content_preview
+  </sql>
+
+  <sql id="authorAndLikeJoins">
     LEFT JOIN user_profiles author ON author.user_id = r.author_id
-    LEFT JOIN replies parent ON parent.id = r.parent_reply_id
     LEFT JOIN user_profiles parent_author ON parent_author.user_id = parent.author_id
     LEFT JOIN post_interactions liked ON liked.target_type = 'REPLY' AND liked.target_id = r.id
       AND liked.type = 'LIKE' AND liked.user_id = #{viewer,jdbcType=BIGINT}
+  </sql>
+
+  <sql id="viewJoins">
+    LEFT JOIN replies parent ON parent.id = r.parent_reply_id
+    <include refid="authorAndLikeJoins"/>
   </sql>
 
   <sql id="rootIds">
@@ -91,10 +99,12 @@
 
   <select id="selectByAuthorAndPostIds" resultType="com.campusbridge.community.dto.view.ReplyView$Row">
     <bind name="viewer" value="authorId"/>
-    SELECT <include refid="viewColumns"/>
+    SELECT <include refid="replyColumns"/>, LEFT(parent.content, 160) AS parent_content_preview
     FROM replies r
-    <include refid="viewJoins"/>
-    LEFT JOIN replies root ON root.id = r.root_reply_id
+    LEFT JOIN replies parent ON parent.id = r.parent_reply_id AND parent.post_id = r.post_id
+      AND parent.status = 'PUBLISHED' AND COALESCE(parent.root_reply_id, parent.id) = r.root_reply_id
+    <include refid="authorAndLikeJoins"/>
+    LEFT JOIN replies root ON root.id = r.root_reply_id AND root.post_id = r.post_id
     WHERE r.author_id = #{authorId} AND r.status = 'PUBLISHED'
       AND (r.root_reply_id IS NULL OR root.status = 'PUBLISHED')
       AND r.post_id IN
