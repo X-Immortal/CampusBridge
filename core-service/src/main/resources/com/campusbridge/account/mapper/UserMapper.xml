@@ -30,6 +30,6 @@
     <if test="keyword != null and !keyword.isBlank()">
       AND LOCATE(#{keyword}, p.nickname) > 0
     </if>
-    ORDER BY p.nickname, u.id
+    ORDER BY (CAST(p.nickname AS BINARY) = CAST(#{keyword} AS BINARY)) DESC, p.nickname, u.id
   </select>
 </mapper>

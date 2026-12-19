@@ -754,6 +754,26 @@ class AuthenticationFlowIntegrationTest {
     }
 
     @Test
+    void nicknameSearchRanksExactMatchesBeforePaginating() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long partial = register(email);
+        long exact = register(UUID.randomUUID() + "@example.test");
+        jdbc.update("UPDATE user_profiles SET nickname = 'A校园书友' WHERE user_id = ?", partial);
+        jdbc.update("UPDATE user_profiles SET nickname = '校园书友' WHERE user_id = ?", exact);
+        String token = authorization(email);
+
+        mvc.perform(get("/users/search").param("keyword", " 校园书友 ").param("size", "1")
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].userId").value(exact));
+        mvc.perform(get("/users/search").param("keyword", "校园书友").param("size", "1").param("page", "2")
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].userId").value(partial));
+    }
+
+    @Test
     void adminAccountFiltersAndTimedDisableRestoreStateWithoutRestoringRevokedSessions() throws Exception {
         String email = UUID.randomUUID() + "@example.test";
         long owner = register(email);
