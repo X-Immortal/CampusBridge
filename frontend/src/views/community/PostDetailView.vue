@@ -326,7 +326,7 @@ async function remove() {
       </div>
 
       <aside class="focus-rail" aria-label="社区热议">
-        <RecommendationsPanel posts-only :exclude-post-id="id" />
+        <RecommendationsPanel :exclude="[id]" />
       </aside>
     </div>
 

@@ -16,6 +16,13 @@
   background-clip: padding-box;
 }
 
+@media (min-width: 901px) {
+  .app-main:has(> .discovery-page) {
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+  }
+}
+
 @media (max-width: 900px) {
   .app-main {
     width: 100%;

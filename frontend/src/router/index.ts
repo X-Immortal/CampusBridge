@@ -41,6 +41,10 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
     ],
     scrollBehavior: (to, from, saved) => {
       if (saved) return saved
+      if (to.name === 'home' && !to.hash) {
+        const returning = from.name === 'home' && from.query.q && !to.query.q
+        return { top: returning ? Number(router.options.history.state.discoveryTop) || 0 : 0 }
+      }
       if (to.hash && document.getElementById(to.hash.slice(1))) {
         const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-offset')) || 60
         return { el: to.hash, top: header + 16 }

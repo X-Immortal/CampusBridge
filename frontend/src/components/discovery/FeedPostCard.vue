@@ -17,7 +17,7 @@ export type ProfileTaskCard = Omit<Schema<'ContentItemView'>, 'itemType' | 'stat
   status: Schema<'PublicTaskSummary'>['status']
 }
 
-const props = defineProps<{ item: Schema<'ContentItemView'> | ProfileTaskCard; activeTag?: string }>()
+const props = defineProps<{ item: Schema<'ContentItemView'> | ProfileTaskCard; activeTag?: string; compact?: boolean }>()
 const emit = defineEmits<{ topic: [tag: string]; unmarked: [] }>()
 
 const session = useSessionStore()
@@ -91,7 +91,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
 </script>
 
 <template>
-  <article class="feed-card">
+  <article class="feed-card" :class="{ 'feed-card--compact': compact }">
     <header class="feed-card__head">
       <router-link
         v-if="item.authorId"
@@ -130,7 +130,8 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       <template v-else>{{ title }}</template>
     </h3>
 
-    <p v-if="body" class="feed-card__body">{{ body }}</p>
+    <router-link v-if="compact && body && destination" class="feed-card__body" :to="destination">{{ body }}</router-link>
+    <p v-else-if="body" class="feed-card__body">{{ body }}</p>
 
     <div v-if="images.length" class="feed-card__media" :class="`feed-card__media--${share}`">
       <BusinessImage
@@ -149,7 +150,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
     <p v-if="isTask" class="feed-card__task-meta">
       <span class="feed-card__meta-item" :class="{ 'is-urgent': deadline.urgent }">
         <Clock :size="13" aria-hidden="true" />
-        {{ deadline.text }}
+        {{ compact && item.deadline ? '招募' : '' }}{{ deadline.text }}
       </span>
       <span v-if="place" class="feed-card__meta-item">
         <MapPin :size="13" aria-hidden="true" />
@@ -159,7 +160,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       <span v-if="item.rewardDescription" class="feed-card__meta-note">{{ item.rewardDescription }}</span>
     </p>
 
-    <footer class="feed-card__foot">
+    <footer v-if="!isTask || !compact" class="feed-card__foot">
       <template v-if="isTask">
         <router-link v-if="destination" class="feed-card__detail-link" :to="destination">
           查看任务 <ArrowRight :size="14" aria-hidden="true" />
@@ -212,7 +213,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           #{{ tag }}
         </button>
 
-        <router-link v-if="destination" class="feed-card__detail-link" :to="destination">
+        <router-link v-if="destination && !compact" class="feed-card__detail-link" :to="destination">
           查看帖子 <ArrowRight :size="14" aria-hidden="true" />
         </router-link>
       </template>
@@ -487,4 +488,19 @@ a.feed-card__name:hover {
     font-size: 1rem;
   }
 }
+.feed-card--compact .feed-card__body {
+  -webkit-line-clamp: 2;
+}
+.feed-card--compact .feed-card__body:hover { color: var(--color-text); }
+.feed-card--compact .feed-card__img--single { aspect-ratio: 12 / 7; }
+.feed-card--compact .feed-card__task-meta {
+  grid-row: 3;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+.feed-card--compact .feed-card__meta-item:first-child {
+  color: var(--color-warning-text);
+  font-weight: 500;
+}
+.feed-card--compact .feed-card__meta-item svg { flex-shrink: 0; }
 </style>

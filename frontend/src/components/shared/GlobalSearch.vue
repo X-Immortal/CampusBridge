@@ -1,61 +1,101 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { Search, X } from '@lucide/vue'
-
-import { discoveryQuery, feedView, followingOnly } from '@/composables/discovery'
+import { useRoute } from 'vue-router'
+import { Search, Users, X } from '@lucide/vue'
+import { followingOnly, type FeedView } from '@/composables/discovery'
+import { useDiscoverySearch } from '@/stores/discoverySearch'
+import { useSessionStore } from '@/stores/session'
+import RecentSearches from '@/components/discovery/RecentSearches.vue'
 
 const route = useRoute()
-const router = useRouter()
-const query = ref('')
-const current = computed(() => route.name === 'home' ? route.query : {})
-const view = computed(() => feedView(current.value))
-const placeholder = computed(() => {
-  if (view.value === 'people') return '按昵称找人'
-  const scope = followingOnly(current.value) ? '关注的人 · ' : ''
-  if (view.value === 'tasks') return scope + '搜任务或地点'
-  if (view.value === 'posts') return scope + '搜帖子'
-  return scope + '搜任务和帖子'
+const session = useSessionStore()
+const search = useDiscoverySearch()
+const input = ref<HTMLInputElement>()
+const menu = ref<HTMLElement>()
+const open = ref(false)
+const keyword = computed(() => search.text.trim())
+const visible = computed(() => open.value && (keyword.value ? !!session.identity : search.recent.length > 0))
+const scope = computed(() => route.name === 'home' && followingOnly(route.query) ? '关注的人 · ' : '')
+const contentLabel = computed(() => {
+  if (search.view === 'tasks') return '搜任务'
+  if (search.view === 'posts') return '搜帖子'
+  return '搜全部内容'
 })
-watch(() => route.fullPath, () => {
-  const raw = current.value.q
-  query.value = typeof raw === 'string' ? raw : ''
-}, { immediate: true })
+const placeholder = computed(() => {
+  if (search.view === 'people') return '按昵称找同学'
+  if (search.view === 'tasks') return scope.value + '搜任务或地点'
+  if (search.view === 'posts') return scope.value + '搜帖子'
+  return scope.value + (session.identity && !scope.value ? '搜任务、帖子或同学' : '搜任务和帖子')
+})
 
-function search() {
-  const base = discoveryQuery(current.value, view.value)
-  void router.push({ name: 'home', query: { ...base, q: query.value.trim() || undefined } })
+watch(() => route.fullPath, () => { open.value = false })
+
+function submit(view: FeedView = search.view) {
+  open.value = false
+  input.value?.blur()
+  search.submit(view)
 }
 
-function clear() {
-  query.value = ''
-  if (current.value.q) search()
+function blur(event: FocusEvent) {
+  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) open.value = false
+}
+
+function navigate(event: KeyboardEvent) {
+  if (event.isComposing || !menu.value) return
+  if (event.key === 'Escape') {
+    input.value?.focus()
+    open.value = false
+    return
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  const options = Array.from(menu.value.querySelectorAll<HTMLButtonElement>('[data-search-option]'))
+  const current = options.findIndex(option => option === event.target)
+  event.preventDefault()
+  const next = event.key === 'ArrowDown' ? current + 1 : current - 1
+  if (next < 0) input.value?.focus()
+  else options[next]?.focus()
 }
 </script>
 
 <template>
-  <form class="global-search" role="search" @submit.prevent="search()">
+  <form class="global-search" role="search" @submit.prevent="submit()" @focusout="blur" @keydown="navigate">
     <input
-      v-model="query"
+      ref="input"
+      v-model="search.text"
       type="search"
       class="global-search__input"
+      autocomplete="off"
+      maxlength="200"
       :placeholder="placeholder"
       :aria-label="placeholder"
       enterkeyhint="search"
+      @focus="open = true"
+      @click="open = true"
+      @input="open = true"
     />
-
-    <button v-if="query" type="button" class="global-search__icon-btn" aria-label="清除搜索" @click="clear">
+    <button v-if="search.text || search.keyword" type="button" class="global-search__icon-btn" aria-label="清除搜索" @click="open = false; search.leave()">
       <X :size="15" aria-hidden="true" />
     </button>
-
-    <button type="submit" class="global-search__icon-btn global-search__submit" aria-label="执行搜索">
+    <button type="submit" class="global-search__icon-btn" aria-label="执行搜索">
       <Search :size="16" aria-hidden="true" />
     </button>
+    <div v-if="visible" ref="menu" class="global-search__menu" @mousedown.prevent>
+      <template v-if="keyword">
+        <button type="button" data-search-option :aria-pressed="search.view !== 'people'" @click="submit(search.view === 'people' ? 'latest' : search.view)">
+          <Search :size="15" />{{ scope + contentLabel }}「{{ keyword }}」
+        </button>
+        <button type="button" data-search-option :aria-pressed="search.view === 'people'" @click="submit('people')">
+          <Users :size="15" />按昵称找「{{ keyword }}」
+        </button>
+      </template>
+      <RecentSearches v-else compact @select="open = false" />
+    </div>
   </form>
 </template>
 
 <style scoped>
 .global-search {
+  position: relative;
   display: flex;
   align-items: center;
   width: 100%;
@@ -86,13 +126,8 @@ function clear() {
   font-size: var(--font-size-sm);
 }
 
-.global-search__input::placeholder {
-  color: var(--color-text-placeholder);
-}
-
-.global-search__input::-webkit-search-cancel-button {
-  display: none;
-}
+.global-search__input::placeholder { color: var(--color-text-placeholder); text-overflow: ellipsis; }
+.global-search__input::-webkit-search-cancel-button { display: none; }
 
 .global-search__icon-btn {
   flex: 0 0 28px;
@@ -103,16 +138,46 @@ function clear() {
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-muted);
-  outline: none;
-  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.global-search__icon-btn:hover {
+.global-search__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 100%;
+  min-width: min(250px, 72vw);
+  max-height: 55dvh;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--sheet-shadow);
+}
+
+.global-search__menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 0;
+}
+
+.global-search__menu svg { flex-shrink: 0; }
+.global-search__menu button[aria-pressed='true'] { color: var(--color-brand); background: var(--color-brand-soft); }
+.global-search__icon-btn:hover, .global-search__menu button:hover {
   color: var(--color-brand);
   background: var(--color-surface-hover);
 }
-
-.global-search__submit {
-  color: var(--color-text-secondary);
+@media (max-width: 380px) {
+  .global-search__input:placeholder-shown ~ button[type='submit'] { display: none; }
+  .global-search__input::placeholder { font-size: var(--font-size-xs); }
 }
 </style>
