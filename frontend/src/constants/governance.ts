@@ -6,6 +6,9 @@ export const reportTargets = {
 export const reportStatuses = {
   PENDING: '待处理', DISMISSED: '举报驳回', PUNISHED: '已处分'
 } satisfies Record<NonNullable<Schema<'ReportView'>['status']>, string>
+export const myReportStatuses = {
+  PENDING: '待处理', PUNISHED: '举报成立', DISMISSED: '已驳回'
+} satisfies Record<NonNullable<Schema<'MyReport'>['status']>, string>
 export const reportSeverities = {
   MODERATE: '一般', SEVERE: '严重'
 } satisfies Record<Schema<'PunishReportRequest'>['severity'], string>

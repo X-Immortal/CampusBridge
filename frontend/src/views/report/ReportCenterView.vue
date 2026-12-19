@@ -1,302 +1,220 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { ChevronDown, ChevronUp } from '@lucide/vue'
-import { getReportDecision, listMyReports } from '@/api/report'
-import type { Query, Schema } from '@/api/types'
-import { formatDateTime } from '@/composables/presentation'
-import DisplayLabel from '@/components/shared/DisplayLabel.vue'
-import LoadState from '@/components/shared/LoadState.vue'
+import { computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ArrowUpRight, ChevronDown, ClipboardList, FileText, Mail, MessageSquare, UserRound } from '@lucide/vue'
+import { listMyReports } from '@/api/report'
+import type { Schema } from '@/api/types'
 import MyShell from '@/components/account/MyShell.vue'
+import ReportResult from '@/components/report/ReportResult.vue'
+import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
-import RecordRow from '@/components/shared/RecordRow.vue'
+import { formatRecordTime } from '@/composables/presentation'
+import { useQueryChoice } from '@/composables/useQueryChoice'
 import { useRequest } from '@/composables/useRequest'
-import { moderationActions, reportSeverities, reportStatuses, reportTargets } from '@/constants/governance'
+import { myReportStatuses, reportTargets } from '@/constants/governance'
 
 type MyReport = Schema<'MyReport'>
-type DecisionResult = Awaited<ReturnType<typeof getReportDecision>>
+type Status = keyof typeof myReportStatuses
 
-const page = ref(1)
-const status = ref<Query<'mine'>['status']>()
+const icons = { POST: FileText, TASK: ClipboardList, USER: UserRound, REPLY: MessageSquare, MESSAGE: Mail }
 const route = useRoute()
 const router = useRouter()
-const routeReportId = computed(() => Number(route.params.reportId) || 0)
-const expandedId = ref<number | null>(null)
-const decisions = reactive<Record<number, { loading: boolean; error: string; data?: DecisionResult }>>({})
+const status = useQueryChoice('status', Object.keys(myReportStatuses) as Status[])
+const page = computed(() => {
+  const value = Number(route.query.page)
+  return Number.isSafeInteger(value) && value > 0 ? value : 1
+})
+const notificationId = computed(() => Number(route.params.reportId) || 0)
+const expandedId = computed(() => notificationId.value || Number(route.query.expanded) || 0)
 
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listMyReports>>>()
-const routeDecision = computed(() => decisions[routeReportId.value])
 const reload = () => load(() => listMyReports({ status: status.value, page: page.value }))
+watch([status, page], reload, { immediate: true })
 
-async function ensureDecision(id: number) {
-  if (decisions[id]?.data || decisions[id]?.loading) return
-  decisions[id] = { loading: true, error: '' }
-  try {
-    decisions[id] = { loading: false, error: '', data: await getReportDecision(id) }
-  } catch (cause) {
-    decisions[id] = { loading: false, error: cause instanceof Error ? cause.message : '加载失败' }
+function sourceLink({ targetType, targetId, status }: MyReport) {
+  if (!targetId) return
+  if (targetType === 'POST' && status !== 'PUNISHED') {
+    return { label: '查看原帖', to: { name: 'post-detail', params: { postId: targetId } } }
   }
+  if (targetType === 'TASK') return { label: '查看任务', to: { name: 'task-detail', params: { taskId: targetId } } }
+  if (targetType === 'USER') return { label: '查看主页', to: { name: 'user-profile', params: { userId: targetId } } }
 }
 
-watch(page, reload, { immediate: true })
-watch(routeReportId, (id) => {
-  if (id > 0) {
-    expandedId.value = id
-    void ensureDecision(id)
-  }
-}, { immediate: true })
+const reports = computed(() => (data.value?.items ?? []).map(row => {
+  const source = sourceLink(row)
+  const expandable = Boolean(row.id && (row.status !== 'PENDING' || row.description || source))
+  return { ...row, source, expandable }
+}))
 
-const routeReportInList = computed(() =>
-  routeReportId.value > 0 && Boolean(data.value?.items?.some(item => item.id === routeReportId.value))
-)
+// 通知也会发送给被处分人，处理结果可能不在当前用户的举报列表中。
+const standalone = computed(() => notificationId.value > 0 && !loading.value &&
+  (Boolean(error.value) || !reports.value.some(row => row.id === notificationId.value)))
 
-function selectStatus(next?: Query<'mine'>['status']) {
-  if (status.value === next) return
-  status.value = next
-  expandedId.value = null
-  if (page.value === 1) void reload()
-  else page.value = 1
+function showList(filter?: Status, current = 1, expanded?: number) {
+  void router.replace({ name: 'reports', query: { status: filter, page: current > 1 ? current : undefined, expanded } })
 }
 
-function targetLink(targetType?: string, targetId?: number): RouteLocationRaw | undefined {
-  if (!targetType || !targetId) return undefined
-  if (targetType === 'POST' && router.hasRoute('post-detail')) return { name: 'post-detail', params: { postId: targetId } }
-  if (targetType === 'TASK' && router.hasRoute('task-detail')) return { name: 'task-detail', params: { taskId: targetId } }
-  if (targetType === 'USER' && router.hasRoute('user-profile')) return { name: 'user-profile', params: { userId: targetId } }
-  return undefined
-}
-
-function toggleExpand(row: MyReport) {
-  if (!row.id) return
-  if (expandedId.value === row.id) {
-    expandedId.value = null
-    return
-  }
-  expandedId.value = row.id
-  if (row.status !== 'PENDING') {
-    void ensureDecision(row.id)
-  }
-}
+watch([notificationId, loading], ([id, pending]) => {
+  if (id && !pending) document.getElementById('report-' + id)?.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
 </script>
 
 <template>
   <MyShell>
     <h1 class="mine-head__title">我的举报</h1>
-
     <div class="mine-chips" role="group" aria-label="按举报状态筛选">
-      <button
-        type="button"
-        class="filter-chip"
-        :class="{ 'is-active': !status }"
-        :aria-pressed="!status"
-        @click="selectStatus(undefined)"
-      >
-        全部举报
+      <button type="button" class="filter-chip" :class="{ 'is-active': !status }" :aria-pressed="!status" @click="showList()">
+        全部
       </button>
       <button
-        v-for="(label, value) in reportStatuses"
+        v-for="(label, value) in myReportStatuses"
         :key="value"
         type="button"
         class="filter-chip"
         :class="{ 'is-active': status === value }"
         :aria-pressed="status === value"
-        @click="selectStatus(value as Query<'mine'>['status'])"
+        @click="showList(value)"
       >
         {{ label }}
       </button>
     </div>
-
-    <div class="stack reports-main">
-      <section v-if="routeReportId > 0 && !routeReportInList" class="paper-surface route-decision-card">
-        <header class="route-decision-card__head">
-          <strong>举报 #{{ routeReportId }} 处理结果</strong>
-          <router-link class="crumb-link" :to="{ name: 'reports' }">收起</router-link>
+    <section class="reports" aria-label="举报记录">
+      <div v-if="standalone" class="report-detail report-detail--standalone">
+        <header>
+          <strong>处理结果</strong>
+          <button type="button" class="action-link" @click="showList(status, page)">收起</button>
         </header>
-        <LoadState
-          :loading="routeDecision?.loading"
-          :error="routeDecision?.error"
-          :empty="!routeDecision?.data"
-          @retry="ensureDecision(routeReportId)"
-        >
-          <dl v-if="routeDecision?.data" class="decision-grid">
-            <div>
-              <dt>处理结果</dt>
-              <dd><DisplayLabel :value="routeDecision?.data.action" :labels="moderationActions" /></dd>
-            </div>
-            <div v-if="routeDecision?.data.severity">
-              <dt>处分程度</dt>
-              <dd><DisplayLabel :value="routeDecision?.data.severity" :labels="reportSeverities" /></dd>
-            </div>
-            <div v-if="routeDecision?.data.handledAt">
-              <dt>处理时间</dt>
-              <dd class="tabular">{{ formatDateTime(routeDecision?.data.handledAt) }}</dd>
-            </div>
-            <div v-if="routeDecision?.data.decisionNote" class="decision-grid__full">
-              <dt>处理说明</dt>
-              <dd class="preserve-lines">{{ routeDecision?.data.decisionNote }}</dd>
-            </div>
-          </dl>
-        </LoadState>
-      </section>
-
-      <section class="reports-list">
-        <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无举报记录" @retry="reload">
-          <RecordRow
-            v-for="row in data?.items ?? []"
-            :key="row.id"
-            :title="row.reason || '违规举报'"
-            :description="row.targetSummary || row.description"
-            :meta="[
-              row.targetType ? reportTargets[row.targetType as keyof typeof reportTargets] : undefined,
-              row.createdAt ? formatDateTime(row.createdAt) : undefined
-            ]"
+        <ReportResult :report-id="notificationId" standalone />
+      </div>
+      <LoadState
+        :loading="loading" :error="error" :empty="!reports.length && !standalone"
+        :empty-text="status ? '暂无符合条件的举报' : '暂无举报记录'" @retry="reload"
+      >
+        <article v-for="row in reports" :id="'report-' + row.id" :key="row.id" class="report">
+          <button
+            type="button"
+            class="report-summary"
+            :disabled="!row.expandable"
+            :aria-expanded="row.expandable ? expandedId === row.id : undefined"
+            @click="showList(status, page, expandedId === row.id ? undefined : row.id)"
           >
-            <template #status>
-              <DisplayLabel :value="row.status" :labels="reportStatuses" />
-            </template>
-            <template #amount>
-              <router-link
-                v-if="targetLink(row.targetType, row.targetId)"
-                class="action-link"
-                :to="targetLink(row.targetType, row.targetId)!"
-              >
-                查看{{ row.targetType === 'USER' ? '主页' : row.targetType === 'TASK' ? '任务' : '帖子' }}
-              </router-link>
-            </template>
-            <template #action>
-              <button type="button" class="quiet-control report-toggle" @click="toggleExpand(row)">
-                <span>{{ expandedId === row.id ? '收起' : row.status === 'PENDING' ? '展开说明' : '处理决定' }}</span>
-                <ChevronUp v-if="expandedId === row.id" :size="14" aria-hidden="true" />
-                <ChevronDown v-else :size="14" aria-hidden="true" />
-              </button>
-            </template>
-            <template #detail>
-              <div v-if="expandedId === row.id" class="report-inline-detail">
-                <div v-if="row.description" class="report-inline-block">
-                  <span class="report-inline-block__label">补充说明</span>
-                  <p class="preserve-lines report-inline-block__text">{{ row.description }}</p>
-                </div>
-
-                <div v-if="row.status !== 'PENDING' && row.id" class="report-inline-block">
-                  <span class="report-inline-block__label">处理决定</span>
-                  <LoadState
-                    :loading="Boolean(decisions[row.id]?.loading)"
-                    :error="decisions[row.id]?.error"
-                    :empty="!decisions[row.id]?.data"
-                    @retry="ensureDecision(row.id)"
-                  >
-                    <dl v-if="decisions[row.id]?.data" class="decision-grid">
-                      <div>
-                        <dt>结果</dt>
-                        <dd><DisplayLabel :value="decisions[row.id].data!.action" :labels="moderationActions" /></dd>
-                      </div>
-                      <div v-if="decisions[row.id].data!.severity">
-                        <dt>程度</dt>
-                        <dd><DisplayLabel :value="decisions[row.id].data!.severity" :labels="reportSeverities" /></dd>
-                      </div>
-                      <div v-if="decisions[row.id].data!.accountDisabled">
-                        <dt>账号</dt>
-                        <dd><span class="cb-badge cb-badge--danger">已禁用</span></dd>
-                      </div>
-                      <div v-if="decisions[row.id].data!.handledAt">
-                        <dt>处理时间</dt>
-                        <dd class="tabular">{{ formatDateTime(decisions[row.id].data!.handledAt) }}</dd>
-                      </div>
-                      <div v-if="decisions[row.id].data!.decisionNote" class="decision-grid__full">
-                        <dt>说明</dt>
-                        <dd class="preserve-lines">{{ decisions[row.id].data!.decisionNote }}</dd>
-                      </div>
-                    </dl>
-                  </LoadState>
-                </div>
-              </div>
-            </template>
-          </RecordRow>
-        </LoadState>
-      </section>
-
-      <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
-    </div>
+            <span class="report-meta">
+              <span v-if="row.targetType">
+                <component :is="icons[row.targetType]" :size="15" aria-hidden="true" />
+                {{ reportTargets[row.targetType] }}
+              </span>
+              <time v-if="row.createdAt" class="tabular" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
+            </span>
+            <span class="report-state">
+              <span v-if="row.status" :data-status="row.status">{{ myReportStatuses[row.status] }}</span>
+              <ChevronDown v-if="row.expandable" :size="16" aria-hidden="true" />
+            </span>
+            <strong>{{ row.targetSummary || (row.targetType ? reportTargets[row.targetType] : '内容') + '举报' }}</strong>
+            <span v-if="row.reason" class="report-reason"><span>举报原因</span>{{ row.reason }}</span>
+          </button>
+          <div v-if="row.expandable && row.id && expandedId === row.id" class="report-detail">
+            <ReportResult v-if="row.status !== 'PENDING'" :report-id="row.id" />
+            <div v-if="row.description || row.source">
+              <header>
+                <strong v-if="row.description">我的说明</strong>
+                <router-link v-if="row.source" class="action-link" :to="row.source.to">
+                  {{ row.source.label }}<ArrowUpRight :size="14" aria-hidden="true" />
+                </router-link>
+              </header>
+              <p v-if="row.description" class="preserve-lines">{{ row.description }}</p>
+            </div>
+          </div>
+        </article>
+        <PagePagination
+          :model-value="page" :total="data?.total" :size="data?.size" :pager-count="5"
+          @update:model-value="showList(status, $event)"
+        />
+      </LoadState>
+    </section>
   </MyShell>
 </template>
 
 <style scoped>
-.reports-main {
-  min-width: 0;
-}
+.filter-chip { border-radius: var(--radius-pill); padding: 5px 13px; font-size: 0.8125rem; }
+.reports, .report + .report { border-top: 1px solid var(--color-border-soft); }
+.report { scroll-margin-top: calc(var(--header-offset, 60px) + 12px); overflow-wrap: anywhere; }
 
-.route-decision-card {
+.report-summary {
   display: grid;
-  gap: 12px;
-  padding: 16px 20px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 16px;
+  width: 100%;
+  padding: 18px 2px;
+  text-align: left;
+  color: var(--color-text);
+  border: 0;
+  background: transparent;
 }
-
-.route-decision-card__head {
+.report-summary:disabled { cursor: default; }
+.report-summary strong {
+  grid-column: 1 / -1;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.report-summary:enabled:is(:hover, :focus-visible) strong { color: var(--color-brand); }
+.report-meta, .report-meta span, .report-state, .report-reason, .report-detail header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
 }
-
-.report-toggle {
-  min-height: 30px;
-  padding: 4px 10px;
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
-}
-
-.report-inline-detail {
-  display: grid;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border-soft);
-}
-
-.report-inline-block {
-  display: grid;
-  gap: 6px;
-}
-
-.report-inline-block__label {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
+.report-meta, .report-state {
+  font-size: 0.8125rem;
+  line-height: 22px;
   color: var(--color-text-muted);
 }
+.report-meta { flex-wrap: wrap; row-gap: 2px; }
+.report-meta span { gap: 6px; }
+.report-state span { font-weight: 500; color: var(--color-text-secondary); }
+.report-state [data-status="PENDING"] { color: var(--color-warning-text); }
+.report-state [data-status="PUNISHED"] { color: var(--color-success-text); }
+.report-summary[aria-expanded="true"] .report-state svg { transform: rotate(180deg); }
 
-.report-inline-block__text {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  line-height: 1.6;
-}
-
-.decision-grid {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px 18px;
-}
-
-.decision-grid > div {
-  display: grid;
-  gap: 3px;
-}
-
-.decision-grid__full {
+.report-reason {
   grid-column: 1 / -1;
-}
-
-.decision-grid dt {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.decision-grid dd {
-  margin: 0;
+  align-items: baseline;
+  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-  color: var(--color-text);
+}
+.report-reason span { flex-shrink: 0; color: var(--color-text-muted); font-size: 0.8125rem; }
+
+.report-detail {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 15px 18px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+}
+.report-detail--standalone { margin-top: 16px; }
+.report-detail header { flex-wrap: wrap; font-size: 0.8125rem; }
+.report-detail p { margin: 4px 0 0; }
+.report-detail .action-link {
+  margin-left: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+  font-weight: 500;
+}
+.el-pagination { margin-top: 16px; }
+
+@media (max-width: 540px) {
+  .mine-chips { gap: 5px; }
+  .filter-chip { font-size: var(--font-size-xs); padding-inline: clamp(5px, 5vw - 10px, 10px); }
+  .report-summary { column-gap: 8px; padding-inline: 0; }
+  .report-summary strong { font-size: var(--font-size-base); }
+  .report-meta, .report-state { font-size: var(--font-size-xs); column-gap: 8px; }
+  .report-detail { padding: 12px; gap: 11px; }
+  .report-reason { gap: 9px; }
 }
 </style>
