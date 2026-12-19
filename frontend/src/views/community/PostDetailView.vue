@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import ReviewReason from '@/components/shared/ReviewReason.vue'
 import BackLink from '@/components/shared/BackLink.vue'
-import { computed, nextTick, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { BadgeCheck, MessageSquare, MoreHorizontal, Pin, PinOff, Star, ThumbsUp } from '@lucide/vue'
-import { cancelInteraction, closePost, createInteraction, deletePost, getPostDetail, reopenPost, unpinReply } from '@/api/community'
+import { BadgeCheck, MessageSquare, MoreHorizontal, Star, ThumbsUp } from '@lucide/vue'
+import { cancelInteraction, closePost, createInteraction, deletePost, getPostDetail, reopenPost } from '@/api/community'
 import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
@@ -74,7 +74,7 @@ const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: strin
     case 'REJECTED':
       return { tone: 'danger', text: '帖子未通过审核，可修改后重新提交。' }
     case 'CLOSED':
-      return { tone: 'info', text: '作者已关闭评论，内容仍可浏览，暂不接受新回复。' }
+      return { tone: 'info', text: '作者已关闭评论。' }
     default:
       return undefined
   }
@@ -93,13 +93,16 @@ watch([authorId, () => session.sessionVersion], ([current]) => {
   void loadAuthor(() => getUserHomepage(current))
 }, { immediate: true })
 
-watch([() => post.value?.id, () => route.hash], async () => {
-  if (!post.value?.id || !route.hash) return
-  await nextTick()
-  document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: 'start' })
-})
-
+const gallery = ref<HTMLElement>()
 const chatContext = computed<Schema<'MessageContext'>>(() => ({ type: 'POST', id: id.value }))
+
+async function locateComment(replyId?: number) {
+  const target = document.getElementById(replyId ? `reply-${replyId}` : 'post-replies')
+  // 单图的实际高度在图片载入后才确定。
+  const image = gallery.value?.querySelector('img')
+  if (data.value?.images?.length === 1 && image && !image.complete) await image.decode().catch(() => {})
+  target?.scrollIntoView({ block: replyId ? 'center' : 'start' })
+}
 
 async function toggle(type: Schema<'CreatePostInteractionRequest'>['type']) {
   if (!session.identity) {
@@ -120,13 +123,6 @@ async function changeOpenStatus() {
     else await closePost(id.value)
     await reload()
   })
-}
-
-async function cancelPin() {
-  await run(async () => {
-    await unpinReply(id.value)
-    await reload()
-  }, '已取消置顶')
 }
 
 async function remove() {
@@ -213,7 +209,7 @@ async function remove() {
 
               <div class="post-article__body">
                 <div class="preserve-lines post-article__text">{{ post.content }}</div>
-                <div v-if="data?.images?.length" class="post-gallery" :class="{ 'post-gallery--single': data.images.length === 1 }">
+                <div v-if="data?.images?.length" ref="gallery" class="post-gallery" :class="{ 'post-gallery--single': data.images.length === 1 }">
                   <BusinessImage
                     v-for="image in data.images"
                     :key="image.id"
@@ -221,6 +217,7 @@ async function remove() {
                     :alt="image.fileName || '帖子图片'"
                     :fit="data.images.length === 1 ? 'contain' : 'cover'"
                     direct
+                    :lazy="!route.query.reply && route.hash !== '#post-replies'"
                     class="post-gallery__img"
                     :class="{ 'post-gallery__img--single': data.images.length === 1 }"
                   />
@@ -260,10 +257,13 @@ async function remove() {
                       <span class="tabular">{{ post.markCount ?? 0 }}</span>
                     </button>
                     <router-link v-if="data?.markedByCurrentUser" class="action-link" :to="{ name: 'marked-posts' }">我的收藏</router-link>
-                    <a class="post-foot-action" href="#post-replies" :aria-label="`回复，当前 ${post.replyCount ?? 0}`" title="查看回复">
+                    <button
+                      type="button" class="post-foot-action" :aria-label="`评论，当前 ${post.replyCount ?? 0}`"
+                      title="查看评论" @click="locateComment()"
+                    >
                       <MessageSquare :size="16" aria-hidden="true" />
                       <span class="tabular">{{ post.replyCount ?? 0 }}</span>
-                    </a>
+                    </button>
                   </template>
 
                   <ReportButton v-if="!owner && publicPost" target-type="POST" :target-id="post.id" label="举报" />
@@ -288,39 +288,11 @@ async function remove() {
               </footer>
             </article>
 
-            <div class="detail-follow">
-              <section v-if="data?.pinnedReply" class="paper-surface pinned-box">
-                <header class="pinned-box__head">
-                  <h3><Pin :size="15" aria-hidden="true" /> 作者置顶回复</h3>
-                  <div class="actions">
-                    <UserAvatar :src="data.pinnedReply.authorAvatarUrl" :name="data.pinnedReply.authorName" size="xs" />
-                    <router-link
-                      v-if="data.pinnedReply.authorId"
-                      class="link-title"
-                      :to="{ name: 'user-profile', params: { userId: data.pinnedReply.authorId } }"
-                    >
-                      {{ data.pinnedReply.authorName || '同学' }}
-                    </router-link>
-                    <strong v-else>{{ data.pinnedReply.authorName || '同学' }}</strong>
-                    <time v-if="data.pinnedReply.createdAt" :datetime="data.pinnedReply.createdAt" class="muted tabular">
-                      {{ formatDateTime(data.pinnedReply.createdAt) }}
-                    </time>
-                    <el-button v-if="owner && publicPost" link size="small" :loading="busy" @click="cancelPin">
-                      <PinOff :size="13" style="margin-right: 3px" aria-hidden="true" />
-                      取消置顶
-                    </el-button>
-                    <ReportButton
-                      v-if="publicPost && session.identity?.id !== data.pinnedReply.authorId"
-                      target-type="REPLY"
-                      :target-id="data.pinnedReply.id"
-                    />
-                  </div>
-                </header>
-                <div class="preserve-lines prose-text">{{ data.pinnedReply.content }}</div>
-              </section>
-
-              <PostReplies v-if="post.id && (publicPost || post.replyCount)" :key="post.id" :post="post" :pinned-reply-id="data?.pinnedReplyId" @changed="reload" />
-            </div>
+            <PostReplies
+              v-if="post.id && (publicPost || post.replyCount)"
+              :key="post.id" :post="post" :pinned-reply="data?.pinnedReply"
+              @changed="reload" @locate="locateComment"
+            />
           </div>
         </LoadState>
       </div>
@@ -334,7 +306,7 @@ async function remove() {
 </template>
 
 <style scoped>
-/* 正文、配图、话题、操作条与回复区共用同一内边距，阅读列只保留一个左边界 */
+/* 正文、配图、话题、操作条与评论区共用同一内边距，阅读列只保留一个左边界 */
 .detail-stack {
   --reading-pad: 28px;
 }
@@ -566,40 +538,6 @@ a.post-byline__name:hover {
   font-weight: 600;
 }
 
-.detail-follow {
-  display: grid;
-  gap: 16px;
-}
-
-.pinned-box {
-  display: grid;
-  gap: 10px;
-  padding: 14px 28px 16px;
-  border-color: var(--color-brand-border);
-}
-
-.pinned-box__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-}
-
-.pinned-box h3 {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--font-size-sm);
-  color: var(--color-brand);
-}
-
-.pinned-box .prose-text {
-  max-width: none;
-  font-size: var(--font-size-sm);
-}
-
 @media (max-width: 900px) {
   .detail-stack {
     --reading-pad: 16px;
@@ -619,10 +557,6 @@ a.post-byline__name:hover {
   .post-byline__actions {
     grid-column: 1 / -1;
     margin-top: 2px;
-  }
-
-  .pinned-box {
-    padding-inline: 16px;
   }
 }
 </style>

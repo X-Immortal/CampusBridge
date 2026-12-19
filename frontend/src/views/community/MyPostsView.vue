@@ -68,11 +68,11 @@ const feed = useInfiniteFeed<PostFeedRow>({
 })
 
 const placeholder = computed(() => ({
-  marked: '搜索收藏的帖子', replied: '搜索回复或原帖', mine: '搜索我的帖子'
+  marked: '搜索收藏的帖子', replied: '搜索评论或原帖', mine: '搜索我的帖子'
 })[board.value])
 const emptyText = computed(() => {
-  if (keyword.value || tag.value || myStatus.value) return board.value === 'replied' ? '没有找到相关回复' : '没有符合条件的帖子'
-  return { marked: '还没有收藏帖子', replied: '还没有回复帖子', mine: '还没有发布帖子' }[board.value]
+  if (keyword.value || tag.value || myStatus.value) return board.value === 'replied' ? '没有找到相关评论' : '没有符合条件的帖子'
+  return { marked: '还没有收藏帖子', replied: '还没有发表过评论', mine: '还没有发布帖子' }[board.value]
 })
 
 const posts = computed(() => feed.items.value.flatMap(({ post }) => {

@@ -198,7 +198,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           v-if="destination"
           class="feed-card__action"
           :to="{ ...destination, hash: '#post-replies' }"
-          :aria-label="`查看 ${replyCount} 条回复`"
+          :aria-label="`查看 ${replyCount} 条评论`"
           title="查看讨论"
         >
           <MessageSquare :size="15" aria-hidden="true" />

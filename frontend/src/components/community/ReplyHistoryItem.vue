@@ -57,7 +57,7 @@ function excerpt(content?: string) {
     </router-link>
 
     <button v-if="replies.length > 1" type="button" class="toggle" :aria-expanded="expanded" @click="expanded = !expanded">
-      {{ expanded ? '收起' : `展开另外 ${replies.length - 1} 条回复` }}
+      {{ expanded ? '收起' : `展开另外 ${replies.length - 1} 条评论` }}
       <ChevronDown :size="14" aria-hidden="true" />
     </button>
   </article>

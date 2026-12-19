@@ -21,7 +21,7 @@ const tabs = [
   { key: 'reviews', label: '合作评价' }
 ] as const
 const privateTabs = [
-  { key: 'replied', label: '回复', icon: MessageSquare },
+  { key: 'replied', label: '评论', icon: MessageSquare },
   { key: 'marked', label: '收藏', icon: Bookmark }
 ] as const
 type ProfileTab = (typeof tabs | typeof privateTabs)[number]['key']

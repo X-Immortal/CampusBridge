@@ -25,7 +25,7 @@ function hasSelection() {
 
 const activity: Partial<Record<NonNullable<Notice['type']>, string>> = {
   USER_FOLLOWED: '关注了你',
-  REPLY_PINNED: '置顶了你的回复',
+  REPLY_PINNED: '置顶了你的评论',
   APPLICATION_CREATED: '申请了你的任务',
   APPLICATION_ACCEPTED: '选中了你的申请',
   APPLICATION_REJECTED: '这次没有选中你的申请',
@@ -41,7 +41,7 @@ const action = computed(() => {
   if (props.notice.negotiationId) return props.notice.title
   if (props.notice.type === 'POST_REPLY') {
     if (!reply.value) return
-    return reply.value.parentId ? '回复了你的评论' : '回复了你的帖子'
+    return reply.value.parentId ? '回复了你的评论' : '评论了你的帖子'
   }
   return props.notice.type && activity[props.notice.type]
 })
