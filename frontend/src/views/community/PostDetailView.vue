@@ -31,20 +31,10 @@ const publicPost = computed(() => post.value?.status === 'PUBLISHED' || post.val
 const canEdit = computed(() => owner.value && (publicPost.value || post.value?.status === 'REJECTED'))
 const reload = () => load(() => getPostDetail(id.value))
 
-// 作者卡片补充简介、学院与关注关系；帖子本身只带姓名和头像
 const authorId = computed(() => post.value?.authorId)
-const { data: authorProfile, load: loadAuthor } = useRequest<Awaited<ReturnType<typeof getUserHomepage>>>()
+const { data: authorProfile, loading: loadingAuthor, load: loadAuthor } = useRequest<Awaited<ReturnType<typeof getUserHomepage>>>()
 const { busy: followBusy, run: runFollow } = useAction()
 const authorRoute = computed(() => (authorId.value ? { name: 'user-profile', params: { userId: authorId.value } } : undefined))
-const authorNote = computed(() => {
-  const profile = authorProfile.value
-  if (!profile) return ''
-  return profile.bio?.trim() || [profile.college, profile.campus].filter(Boolean).join(' · ')
-})
-const followerLabel = computed(() => {
-  const count = authorProfile.value?.followerCount
-  return count ? `${count} 关注者` : ''
-})
 
 async function toggleFollow() {
   if (!session.identity) {
@@ -58,7 +48,7 @@ async function toggleFollow() {
     if (following) await unfollowUser(target)
     else await followUser(target)
   }, following ? '已取消关注' : '已关注该同学')
-  if (ok) await loadAuthor(() => getUserHomepage(target))
+  if (ok && target === authorId.value) await loadAuthor(() => getUserHomepage(target))
 }
 
 async function handlePostCommand(command: string) {
@@ -156,8 +146,6 @@ async function remove() {
 
             <article class="post-article">
               <header class="post-article__head">
-                <h2 class="post-article__title">{{ post.title }}</h2>
-
                 <div class="post-byline">
                   <router-link
                     v-if="authorRoute"
@@ -171,33 +159,26 @@ async function remove() {
 
                   <div class="post-byline__identity">
                     <p class="post-byline__line">
-                      <router-link v-if="authorRoute" class="post-byline__name" :to="authorRoute">{{ post.authorName || '同学' }}</router-link>
-                      <strong v-else>{{ post.authorName || '同学' }}</strong>
+                      <router-link v-if="authorRoute" class="post-byline__name" :to="authorRoute" :title="post.authorName">{{ post.authorName || '同学' }}</router-link>
+                      <strong v-else :title="post.authorName">{{ post.authorName || '同学' }}</strong>
                       <BadgeCheck
                         v-if="authorProfile?.verified"
-                        :size="14"
+                        :size="16"
                         class="post-byline__verified"
                         role="img"
                         aria-label="已认证"
                       />
-                      <template v-if="post.createdAt">
-                        <span class="post-byline__dot" aria-hidden="true">·</span>
-                        <time :datetime="post.createdAt" :title="formatDateTime(post.createdAt)" class="tabular">
-                          {{ formatRelativeTime(post.createdAt) }}
-                        </time>
-                      </template>
-                      <template v-if="followerLabel">
-                        <span class="post-byline__dot" aria-hidden="true">·</span>
-                        <span class="tabular">{{ followerLabel }}</span>
-                      </template>
                     </p>
-                    <p v-if="authorNote" class="post-byline__note">{{ authorNote }}</p>
+                    <time v-if="post.createdAt" :datetime="post.createdAt" :title="formatDateTime(post.createdAt)" class="tabular">
+                      {{ formatRelativeTime(post.createdAt) }}
+                    </time>
                   </div>
 
-                  <div v-if="!owner" class="post-byline__actions">
+                  <div v-if="authorId && !owner" class="post-byline__actions">
                     <el-button
                       :type="authorProfile?.followedByCurrentUser ? 'default' : 'primary'"
                       :loading="followBusy"
+                      :disabled="loadingAuthor"
                       @click="toggleFollow"
                     >
                       {{ authorProfile?.mutualFollow ? '互相关注' : authorProfile?.followedByCurrentUser ? '已关注' : '关注' }}
@@ -205,6 +186,7 @@ async function remove() {
                     <ChatStartButton :peer-id="post.authorId" :context="chatContext" size="default" />
                   </div>
                 </div>
+                <h2 class="post-article__title">{{ post.title }}</h2>
               </header>
 
               <div class="post-article__body">
@@ -311,10 +293,6 @@ async function remove() {
   --reading-pad: 28px;
 }
 
-/*
- * 两栏：正文与右栏社区热议。左栏取消后正文左边界与面包屑对齐，
- * 作者信息回落为标题下的署名，窄屏隐藏右栏时不会丢失。
- */
 @media (min-width: 901px) {
   .focus-shell {
     grid-template-columns: minmax(0, 760px) minmax(0, 260px);
@@ -325,7 +303,8 @@ async function remove() {
   .detail-crumb {
     grid-column: 1;
     grid-row: 1;
-    margin-bottom: 10px;
+    padding-inline-start: 18px;
+    margin-bottom: 2px;
   }
 
   .focus-main {
@@ -352,7 +331,7 @@ async function remove() {
 
 .post-article__head {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   padding: 20px var(--reading-pad) 0;
 }
 
@@ -365,7 +344,6 @@ async function remove() {
   overflow-wrap: anywhere;
 }
 
-/* 署名：头像与姓名都能进主页，简介与关注关系随页面一起出现 */
 .post-byline {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -373,9 +351,15 @@ async function remove() {
   gap: 10px 12px;
 }
 
+.post-byline .user-avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 1.1875rem;
+}
+
 .post-byline__avatar {
   display: inline-flex;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-avatar);
   transition: opacity var(--transition-fast);
 }
 
@@ -385,24 +369,26 @@ async function remove() {
 
 .post-byline__identity {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
 .post-byline__line {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 6px;
+  gap: 6px;
   margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
+  min-width: 0;
 }
 
 .post-byline__name,
 .post-byline__line strong {
-  font-size: var(--font-size-sm);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-lg);
   font-weight: 650;
+  line-height: 24px;
   color: var(--color-text);
 }
 
@@ -415,20 +401,10 @@ a.post-byline__name:hover {
   flex-shrink: 0;
 }
 
-.post-byline__dot {
-  color: var(--color-border-strong, var(--color-text-muted));
-}
-
-.post-byline__note {
-  margin: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: var(--font-size-xs);
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-  overflow-wrap: anywhere;
+.post-byline time {
+  font-size: 0.8125rem;
+  line-height: 19px;
+  color: var(--color-text-muted);
 }
 
 .post-byline__actions {
@@ -547,16 +523,24 @@ a.post-byline__name:hover {
     padding-top: 14px;
   }
 
-  /* 署名改为两行：头像与姓名占一行，关注与私聊落到下一行 */
+  .detail-crumb { padding-inline-start: 6px; }
+}
+
+@media (max-width: 480px) {
+  .post-byline { column-gap: 8px; }
+  .post-byline__actions :deep(.el-button) {
+    margin: 0;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 374px) {
   .post-byline {
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-    gap: 10px;
   }
 
   .post-byline__actions {
-    grid-column: 1 / -1;
-    margin-top: 2px;
+    grid-column: 2;
   }
 }
 </style>

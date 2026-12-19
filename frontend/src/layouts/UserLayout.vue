@@ -115,6 +115,7 @@ function handlePublish(command: string) {
     'user-shell--tasks': taskPage,
     'user-shell--search': !!search.keyword,
     'user-shell--profile': route.name === 'user-profile',
+    'user-shell--post': route.name === 'post-detail',
     'user-shell--detail': taskDetail,
     'user-shell--desk': route.name === 'my-tasks',
     'user-shell--messages': messageRoutes.includes(String(route.name)),
@@ -211,6 +212,10 @@ function handlePublish(command: string) {
   display: flex;
   flex-direction: column;
   width: min(calc(100% - 32px), 856px);
+}
+.user-shell--post .app-main { max-width: 1120px; }
+@media (min-width: 901px) and (max-width: 1180px) {
+  .user-shell--post .app-main { max-width: 820px; }
 }
 @media (max-width: 700px) {
   :is(.user-shell--search, .user-shell--profile) .app-main { width: 100%; margin: 8px 0 0; border-radius: 0; }
