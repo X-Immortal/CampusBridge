@@ -28,7 +28,7 @@ const ownApplication = computed(() => {
     ? item?.application : undefined
 })
 const pending = computed(() => ownApplication.value?.status === 'PENDING')
-const mayApply = computed(() => !loading.value && !error.value && !pending.value && ownApplication.value?.status !== 'ACCEPTED')
+const mayApply = computed(() => (!loading.value || !!data.value) && !error.value && !pending.value && ownApplication.value?.status !== 'ACCEPTED')
 
 function reloadApplications() {
   const taskId = props.task.id
@@ -40,7 +40,6 @@ function reloadApplications() {
 function refreshOnConflict(error: unknown): never {
   if (error instanceof ApiError && (error.status === 403 || error.status === 409)) {
     emit('updated')
-    void reloadApplications()
     if (error.status === 409) throw new Error('任务或申请已变化，请重新核对任务约定。')
   }
   throw error
@@ -76,19 +75,21 @@ async function submitApply() {
   if (await run(() => createApplication(id, { message, termsVersion }).catch(refreshOnConflict), '申请已提交')) {
     applying.value = false
     applyMessage.value = ''
-    await reloadApplications()
+    emit('updated')
   }
 }
 
 async function withdraw() {
   const id = ownApplication.value?.id
   if (!id) return
-  if (await run(() => withdrawApplication(id).catch(refreshOnConflict), '申请已撤回')) await reloadApplications()
+  if (await run(() => withdrawApplication(id).catch(refreshOnConflict), '申请已撤回')) emit('updated')
 }
 
-watch([() => props.task.id, () => props.task.matchingMode, () => session.identity?.id], () => {
-  data.value = undefined
-  applying.value = !!applyMessage.value && props.task.matchingMode === 'APPLICATION'
+watch(() => props.task, (current, previous) => {
+  if (previous?.matchingMode !== current.matchingMode) {
+    data.value = undefined
+    applying.value = !!applyMessage.value && current.matchingMode === 'APPLICATION'
+  }
   void reloadApplications()
 }, { immediate: true })
 </script>
@@ -160,7 +161,7 @@ watch([() => props.task.id, () => props.task.matchingMode, () => session.identit
     </div>
     <div v-if="session.identity && ownApplication && (!applying || !mayApply)" class="application-card">
       <div class="application-state">
-        <span class="application-state__label">我的申请</span>
+        <span class="application-state__label">{{ route.name === 'my-tasks' ? '最近一次申请' : '我的申请' }}</span>
         <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />
       </div>
       <details v-if="ownApplication.message" class="application-note">

@@ -12,6 +12,7 @@ import { getPointAccount } from '@/api/account'
 import type { Result, Schema } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
+import { isCollaborationLocation } from '@/composables/task/taskOverview'
 import { canEditTask } from '@/composables/task/taskState'
 import { draftFields, toDraftRequest } from '@/composables/task/taskForm'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -164,7 +165,7 @@ async function publish(body: Schema<'CreateTaskRequest'>) {
     markClean()
     bypassGuard.value = true
     const back = router.options.history.state.back
-    if (editingTask.value && typeof back === 'string' && router.resolve(back).path === '/tasks/' + task.id) {
+    if (editingTask.value && typeof back === 'string' && isCollaborationLocation(router.resolve(back), task.id)) {
       router.back()
     } else {
       await router.replace(task.id ? { name: 'task-detail', params: { taskId: task.id } } : { name: 'my-tasks' })

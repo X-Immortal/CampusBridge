@@ -83,7 +83,8 @@ const primaryLinks = computed(() => [
 const messageRoutes = ['messages', 'message-thread', 'message-notifications']
 const collaborationRoutes = ['dispute-detail', 'task-candidates', 'task-review', 'task-edit']
 const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', ...collaborationRoutes]
-const taskPage = computed(() => ['my-tasks', ...collaborationRoutes].includes(String(route.name)))
+const taskDetail = computed(() => route.name === 'task-detail' || route.name === 'task-candidates')
+const taskPage = computed(() => !taskDetail.value && ['my-tasks', ...collaborationRoutes].includes(String(route.name)))
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
@@ -110,6 +111,8 @@ function handlePublish(command: string) {
 <template>
   <div class="user-shell" :class="{
     'user-shell--tasks': taskPage,
+    'user-shell--detail': taskDetail,
+    'user-shell--desk': route.name === 'my-tasks',
     'user-shell--messages': messageRoutes.includes(String(route.name)),
     'user-shell--thread': route.name === 'message-thread'
   }">
@@ -206,9 +209,30 @@ function handlePublish(command: string) {
   box-shadow: 0 6px 24px rgb(32 46 81 / 7%);
 }
 .user-shell--tasks .app-main:not(.task-main--list) { max-width: 920px; }
-.user-shell--tasks .task-main--list { display: flex; flex-direction: column; flex: 1 0 auto; }
+.user-shell--tasks .task-main--list { display: flex; flex-direction: column; }
+.user-shell--detail .app-main { flex: none; }
+@media (min-width: 881px) {
+  .user-shell--detail .app-main {
+    width: min(888px, 100% - 32px);
+    padding: 20px 40px 32px;
+    margin: 16px auto;
+  }
+  .user-shell--desk .task-main--list {
+    height: min(816px, max(360px, 100dvh - var(--header-offset, 60px) - 32px));
+  }
+  :is(.user-shell--detail, .user-shell--desk) { min-height: 100dvh; }
+  :is(.user-shell--detail, .user-shell--desk) .site-header { order: -1; }
+  :is(.user-shell--detail, .user-shell--desk)::before,
+  :is(.user-shell--detail, .user-shell--desk)::after {
+    content: '';
+    flex: 1 0 0px;
+  }
+  :is(.user-shell--detail, .user-shell--desk)::before { flex-grow: .81; }
+}
 @media (max-width: 880px) {
   .user-shell--tasks .app-main { --task-gutter: 16px; margin-block: 10px; }
+  .user-shell--desk .task-main--list { min-height: calc(100dvh - var(--header-offset, 60px) - 20px); }
+  .user-shell--detail .app-main { min-height: calc(100dvh - var(--header-offset, 60px) - 10px); }
 }
 @media (max-width: 720px) {
   .user-shell--tasks .app-main { width: calc(100% - 16px); }

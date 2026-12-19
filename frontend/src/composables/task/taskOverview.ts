@@ -1,4 +1,4 @@
-import type { RouteLocationResolved } from 'vue-router'
+import type { LocationQuery, RouteLocationResolved } from 'vue-router'
 import type { Schema } from '@/api/types'
 import { taskStatuses } from '@/constants/task'
 import { campusTimestamp, formatDeadlineMoment, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
@@ -62,14 +62,35 @@ export function taskRecordTime(time?: string, event = '更新') {
   if (time) return formatRelativeTime(time) + ' ' + event
 }
 
-export function canExpandCollaboration() {
-  return !window.matchMedia('(max-width: 580px)').matches
+export interface TaskRecord {
+  item: Item
+  application?: Schema<'TaskApplicationView'>
+  time?: string
+  category?: Schema<'TaskListItemView'>['category']
+  campus?: string
+}
+
+export function recordSelection(query: LocationQuery) {
+  const value = query.expandedTask
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) return
+  return Number(value)
+}
+
+export function taskRecordQuery(query: LocationQuery, record?: TaskRecord) {
+  return { ...query, expandedTask: record?.item.taskId, application: record?.application?.id }
+}
+
+export function selectedRecord(records: TaskRecord[], query: LocationQuery) {
+  const taskId = recordSelection(query)
+  if (!taskId) return
+  return records.find(row => row.item.taskId === taskId &&
+    (!query.application || String(row.application?.id) === query.application))
 }
 
 export function isCollaborationLocation(route: Pick<RouteLocationResolved, 'name' | 'params' | 'query'>, id?: number) {
   if (!id) return false
   if (route.name === 'my-tasks') return route.query.expandedTask === String(id)
-  return route.name === 'task-detail' && route.params.taskId === String(id)
+  return (route.name === 'task-detail' || route.name === 'task-candidates') && route.params.taskId === String(id)
 }
 
 export function taskDestination(taskId?: number) {
@@ -98,5 +119,12 @@ export function recordItem(task: Schema<'TaskListItemView'>, role: NonNullable<I
     peerId: owner ? task.providerId : task.requesterId, peerName: owner ? task.providerName : task.requesterName,
     rewardType: task.rewardType, rewardAmount: task.rewardAmount, rewardDescription: task.rewardDescription,
     candidateCount: task.candidateCount, deadline: task.deadline, deliveryDeadline: task.deliveryDeadline, updatedAt: task.updatedAt
+  }
+}
+
+export function roleRecord(task: Schema<'TaskListItemView'>, role: NonNullable<Item['myRole']>): TaskRecord {
+  return {
+    item: recordItem(task, role), category: task.category, campus: task.campus,
+    time: role === 'REQUESTER' ? taskRecordTime(task.createdAt, '发布') : taskRecordTime(task.acceptedAt, '接单')
   }
 }

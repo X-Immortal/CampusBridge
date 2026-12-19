@@ -6,7 +6,10 @@ import {
   canEditTask, collaborationPeer, collaborationStage, collaborationTiming, deadlineInFuture, deliveryTimeError,
   pendingRelease, releaseEffect, resubmissionDeadline, settlementNote, taskActions
 } from '@/composables/task/taskState'
-import { isCollaborationLocation, taskDestination, taskNoticeDestination, recordItem, taskPeer, taskProgress, taskSchedule } from '@/composables/task/taskOverview'
+import {
+  isCollaborationLocation, recordItem, recordSelection, roleRecord, selectedRecord, taskDestination,
+  taskNoticeDestination, taskPeer, taskProgress, taskRecordQuery, taskSchedule
+} from '@/composables/task/taskOverview'
 import { acceptApplication, acceptDirect, confirmCompletion, createApplication, createReview, editTask, extendTask,
   getTaskDetail, handleNegotiation, listReviews, proposeNegotiation, rejectCompletion, submitCompletion, openDispute } from '@/api/task'
 import { listMyTasks, listPendingTasks } from '@/api/account'
@@ -87,6 +90,49 @@ describe('1.0 任务契约', () => {
     assert.ok(!canEditTask({ ...open, status: 'REJECTED' }))
     assert.ok(!canEditTask({ ...open, candidateCount: 1 }))
     assert.ok(!canEditTask(open, Date.parse('2098-08-24T13:35:00Z')))
+  })
+})
+
+describe('我的任务列表与详情', () => {
+  it('按任务编号恢复选择，刷新待办或改变顺序时不会误选下一项', () => {
+    const first = { item: { taskId: 12 } }
+    const other = { item: { taskId: 21 } }
+    const query = { page: '2', expandedTask: '12' }
+    assert.equal(selectedRecord([other, first], query), first)
+    assert.equal(selectedRecord([other], query), undefined)
+    assert.equal(recordSelection(query), 12)
+    assert.deepEqual(taskRecordQuery(query, other), { page: '2', expandedTask: 21, application: undefined })
+    for (const expandedTask of ['0', '-1', '3.5', '1e2', '9007199254740992', ['12', '21'], null]) {
+      assert.equal(recordSelection({ expandedTask }), undefined)
+    }
+  })
+
+  it('同一任务的不同申请分别选中，清除选中项时保留列表条件', () => {
+    const item = { taskId: 8 }
+    const recent = { item, application: { id: 41 } }
+    const previous = { item, application: { id: 40 } }
+    const filters = { board: 'applications', q: '版面', sort: 'OLDEST', page: '2' }
+    const query = { ...filters, expandedTask: '8', application: '40' }
+    assert.equal(selectedRecord([recent, previous], query), previous)
+    assert.equal(selectedRecord([recent], query), undefined)
+    assert.deepEqual(taskRecordQuery(query, recent), { ...filters, expandedTask: 8, application: 41 })
+    assert.deepEqual(taskRecordQuery(query), { ...filters, expandedTask: undefined, application: undefined })
+  })
+
+  it('最近的接单与发布显示各自的对方和时间，不推导待办动作', () => {
+    const task = {
+      id: 10, requesterName: '陈月', providerName: '梁帆', status: 'PENDING_CONFIRMATION',
+      createdAt: '2026-12-18T08:00:00', acceptedAt: '2026-12-18T09:00:00'
+    } as const
+    const accepted = roleRecord(task, 'PROVIDER')
+    const published = roleRecord(task, 'REQUESTER')
+    assert.equal(accepted.item.peerName, '陈月')
+    assert.match(accepted.time ?? '', /接单$/)
+    assert.equal(published.item.peerName, '梁帆')
+    assert.match(published.time ?? '', /发布$/)
+    assert.equal(taskProgress(accepted.item), '待验收')
+    assert.equal(taskProgress(published.item), '待验收')
+    assert.equal(accepted.item.nextAction, undefined)
   })
 })
 
@@ -182,7 +228,7 @@ describe('任务进展与时限', () => {
   it('列表、评价与通知使用任务编号，按申请、凭证或解除申请定位', () => {
     const inline = { name: 'my-tasks', query: { board: 'accepted', page: '2', expandedTask: '12' }, params: {} }
     const page = { name: 'task-detail', query: {}, params: { taskId: '12' } }
-    for (const route of [inline, page]) {
+    for (const route of [inline, page, { ...page, name: 'task-candidates' }]) {
       assert.ok(isCollaborationLocation(route, 12))
       assert.ok(!isCollaborationLocation(route, 7))
       assert.ok(!isCollaborationLocation(route, undefined))

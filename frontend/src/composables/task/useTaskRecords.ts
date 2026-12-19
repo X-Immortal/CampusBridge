@@ -5,6 +5,7 @@ import { pageMyApplications, pageTaskDrafts } from '@/api/task'
 import type { Query } from '@/api/types'
 import { applicationStatuses, taskSorts, taskStatuses } from '@/constants/task'
 import { useRequest } from '@/composables/useRequest'
+import { recordItem, roleRecord, taskRecordQuery, taskRecordTime, type TaskRecord } from './taskOverview'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 
@@ -53,12 +54,12 @@ export function useTaskRecords(board: ComputedRef<TaskBoard>) {
   function filter(key: 'q' | 'sort' | 'status', value: string) {
     const reset = key === 'sort' && (value === 'CREATED_AT_DESC' || value === 'NEWEST')
     const next = reset ? undefined : value.trim() || undefined
-    void router.replace({ query: { ...route.query, expandedTask: undefined, board: board.value, [key]: next, page: undefined } })
+    void router.replace({ query: { ...taskRecordQuery(route.query), board: board.value, [key]: next, page: undefined } })
   }
 
   const page = computed({
     get: () => Math.max(1, Math.floor(Number(route.query.page) || 1)),
-    set: value => { void router.replace({ query: { ...route.query, expandedTask: undefined, page: value > 1 ? value : undefined } }) }
+    set: value => { void router.replace({ query: { ...taskRecordQuery(route.query), page: value > 1 ? value : undefined } }) }
   })
 
   async function fetchRecords() {
@@ -84,8 +85,10 @@ export function useTaskRecords(board: ComputedRef<TaskBoard>) {
     const current = page.value
     await load(fetchRecords)
     const result = records.value?.result
-    if (loading.value || error.value || current !== page.value || !result || result.items?.length || current === 1) return
-    page.value = Math.max(1, Math.ceil((result.total ?? 0) / pageSize))
+    if (route.name !== 'my-tasks' || loading.value || error.value || current !== page.value) return
+    if (!result || result.items?.length || current === 1) return
+    const lastPage = Math.max(1, Math.ceil((result.total ?? 0) / pageSize))
+    void router.replace({ query: { ...route.query, page: lastPage > 1 ? lastPage : undefined } })
   }
   const overview = useTaskOverviewStore()
   watch(() => overview.revision, () => {
@@ -96,5 +99,21 @@ export function useTaskRecords(board: ComputedRef<TaskBoard>) {
     void reload()
   }, { immediate: true })
 
-  return { records, loading, error, reload, page, filter, filtered, searchText, statuses, status, sorts, sort, needsVerification }
+  const rows = computed<TaskRecord[]>(() => {
+    const data = records.value
+    switch (data?.kind) {
+      case 'overview':
+        return (data.result.items ?? []).map(item => ({ item }))
+      case 'published':
+      case 'accepted':
+        return (data.result.items ?? []).map(task => roleRecord(task, data.kind === 'published' ? 'REQUESTER' : 'PROVIDER'))
+      case 'applications':
+        return (data.result.items ?? []).map(({ task, application }) => ({
+          item: recordItem(task ?? { id: application?.taskId }, 'PROVIDER'),
+          application, time: taskRecordTime(application?.createdAt, '申请')
+        }))
+      default: return []
+    }
+  })
+  return { records, rows, loading, error, reload, page, filter, filtered, searchText, statuses, status, sorts, sort, needsVerification }
 }
