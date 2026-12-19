@@ -3160,6 +3160,11 @@ export interface components {
             /** @description 任务地点，仅任务条目返回 */
             location?: string;
             /**
+             * Format: int32
+             * @description 帖子收藏总数，任务条目为 0
+             */
+            markCount?: number;
+            /**
              * @description 接单模式
              * @enum {string}
              */

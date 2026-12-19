@@ -5,6 +5,8 @@ import { ArrowRight, Clock, MapPin, MessageSquare, Star, ThumbsUp } from '@lucid
 import { cancelInteraction, createInteraction, getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
+import type { ProfilePost } from '@/composables/profile'
+import { postStatuses } from '@/constants/community'
 import { searchExcerpt } from '@/composables/discovery'
 import { useAction } from '@/composables/useRequest'
 import { taskCategories, matchingModes } from '@/constants/task'
@@ -15,7 +17,7 @@ import SearchText from './SearchText.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
 
 const props = defineProps<{
-  item: Schema<'ContentItemView'>
+  item: Schema<'ContentItemView'> | ProfilePost
   activeTag?: string
   keyword?: string
   compact?: boolean
@@ -29,6 +31,8 @@ const route = useRoute()
 const { busy: reacting, run: runReact } = useAction()
 
 const isTask = computed(() => props.item.itemType === 'TASK')
+const postStatus = computed(() => props.item.itemType === 'POST' && props.item.status !== 'OPEN' ? props.item.status : undefined)
+const canInteract = computed(() => postStatus.value === 'PUBLISHED' || postStatus.value === 'CLOSED')
 const postId = computed(() => (isTask.value ? undefined : props.item.sourceId ?? undefined))
 const destination = computed(() => props.item.sourceId
   ? isTask.value
@@ -56,13 +60,14 @@ const place = computed(() => [props.item.campus, props.item.location].filter(Boo
 const liked = ref<boolean>()
 const marked = ref<boolean>()
 const likeCount = ref(0)
-const replyCount = ref(0)
+const markCount = ref(0)
+const replyCount = computed(() => props.item.replyCount ?? 0)
 
 watch(() => props.item, item => {
   liked.value = item.viewerLiked
   marked.value = item.viewerMarked
   likeCount.value = item.likeCount ?? 0
-  replyCount.value = item.replyCount ?? 0
+  markCount.value = item.markCount ?? 0
 }, { immediate: true, deep: false })
 
 function requireLogin() {
@@ -73,23 +78,26 @@ function requireLogin() {
 
 async function toggle(kind: 'LIKE' | 'MARK') {
   const target = postId.value
-  if (!target || !requireLogin() || reacting.value) return
+  if (!target || !canInteract.value || !requireLogin() || reacting.value) return
   const active = kind === 'LIKE' ? liked : marked
+  const count = kind === 'LIKE' ? likeCount : markCount
   await runReact(async () => {
     if (active.value === undefined) {
       const detail = await getPostDetail(target)
       liked.value = !!detail.likedByCurrentUser
       marked.value = !!detail.markedByCurrentUser
+      likeCount.value = detail.post?.likeCount ?? 0
+      markCount.value = detail.post?.markCount ?? 0
     }
     if (active.value) {
       await cancelInteraction(target, { type: kind })
       active.value = false
+      count.value = Math.max(0, count.value - 1)
       if (kind === 'MARK') emit('unmarked')
-      if (kind === 'LIKE') likeCount.value = Math.max(0, likeCount.value - 1)
     } else {
       await createInteraction(target, { type: kind })
       active.value = true
-      if (kind === 'LIKE') likeCount.value += 1
+      count.value += 1
     }
   })
 }
@@ -170,23 +178,23 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       <span v-if="item.rewardDescription" class="feed-card__meta-note">{{ item.rewardDescription }}</span>
     </p>
 
-    <slot v-if="$slots.footer" name="footer" />
-    <footer v-else-if="!isTask || !compact" class="feed-card__foot">
+    <footer v-if="!isTask || !compact" class="feed-card__foot">
       <template v-if="isTask">
         <router-link v-if="destination" class="feed-card__detail-link" :to="destination">
           查看任务 <ArrowRight :size="14" aria-hidden="true" />
         </router-link>
       </template>
 
-      <template v-else>
+      <template v-else-if="canInteract">
         <router-link
           v-if="destination"
           class="feed-card__action"
           :to="{ ...destination, hash: '#post-replies' }"
           :aria-label="`查看 ${replyCount} 条回复`"
+          title="查看讨论"
         >
           <MessageSquare :size="15" aria-hidden="true" />
-          <span class="tabular">{{ replyCount || '回复' }}</span>
+          <span class="tabular">{{ replyCount }}</span>
         </router-link>
 
         <button
@@ -194,11 +202,13 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           class="feed-card__action"
           :class="{ 'is-active': liked }"
           :aria-pressed="liked"
+          :aria-label="`点赞，当前 ${likeCount}`"
+          :title="liked ? '取消点赞' : '点赞'"
           :disabled="reacting"
           @click="toggle('LIKE')"
         >
           <ThumbsUp :size="15" :fill="liked ? 'currentColor' : 'none'" aria-hidden="true" />
-          <span class="tabular">{{ likeCount || '赞' }}</span>
+          <span class="tabular">{{ likeCount }}</span>
         </button>
 
         <button
@@ -206,11 +216,13 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           class="feed-card__action"
           :class="{ 'is-active': marked }"
           :aria-pressed="marked"
+          :aria-label="`收藏，当前 ${markCount}`"
+          :title="marked ? '取消收藏' : '收藏'"
           :disabled="reacting"
           @click="toggle('MARK')"
         >
           <Star :size="15" :fill="marked ? 'currentColor' : 'none'" aria-hidden="true" />
-          <span>{{ marked ? '已收藏' : '收藏' }}</span>
+          <span class="tabular">{{ markCount }}</span>
         </button>
 
         <button
@@ -228,6 +240,9 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           查看帖子 <ArrowRight :size="14" aria-hidden="true" />
         </router-link>
       </template>
+      <span v-if="postStatus && postStatus !== 'PUBLISHED'" class="cb-badge cb-badge--neutral">
+        {{ postStatuses[postStatus] }}
+      </span>
     </footer>
   </article>
 </template>

@@ -19,15 +19,18 @@ it('有评价且没有好评时显示 0%，与暂无评价区分', () => {
   assert.equal(rows[1].positive, '—')
 })
 
-it('关闭评论的公开帖子保留配图、讨论数和当前用户的互动状态', () => {
+it('关闭评论的公开帖子保留配图、互动计数和当前用户的互动状态', () => {
   const card = profilePost({
     id: 7, title: '工具借用', content: '已经归还', tags: ['维修'], status: 'CLOSED',
-    coverUrl: '/cover.png', viewerLiked: false, viewerMarked: true, replyCount: 3
+    coverUrl: '/cover.png', viewerLiked: false, viewerMarked: true, replyCount: 3, likeCount: 2, markCount: 10
   })
   assert.equal(card.sourceId, 7)
   assert.equal(card.summary, '已经归还')
   assert.deepEqual(card.images, ['/cover.png'])
+  assert.equal(card.status, 'CLOSED')
   assert.equal(card.replyCount, 3)
+  assert.equal(card.likeCount, 2)
+  assert.equal(card.markCount, 10)
   assert.equal(card.viewerLiked, false)
   assert.equal(card.viewerMarked, true)
 })

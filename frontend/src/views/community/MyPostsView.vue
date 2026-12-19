@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { MessageSquare, Search } from '@lucide/vue'
+import { Search } from '@lucide/vue'
 import { profilePost, useProfileScroll } from '@/composables/profile'
 import { listMyPosts } from '@/api/account'
 import { getMarkedPosts, listMyRepliedPosts } from '@/api/community'
@@ -79,12 +79,15 @@ const emptyText = computed(() => {
 const posts = computed(() => feed.items.value.flatMap(({ post }) => {
   if (!post) return []
   const card = profilePost(post)
-  if (board.value === 'mine') card.images = []
-  else if (board.value === 'marked') card.viewerMarked ??= true
-  return [{ post, card }]
+  if (board.value === 'marked') card.viewerMarked ??= true
+  return [card]
 }))
 
 function topic(next?: string) {
+  if (board.value === 'mine' && next) {
+    void router.push({ name: 'home', query: { view: 'posts', tag: next } })
+    return
+  }
   void router.replace({ query: { ...route.query, tag: next === tag.value ? undefined : next } })
 }
 
@@ -120,28 +123,7 @@ useProfileScroll(feed.loading)
       <template #empty>
         <button v-if="keyword || tag || myStatus" type="button" class="quiet-control" @click="clearFilters">清除筛选</button>
       </template>
-      <div v-if="board === 'mine'">
-        <FeedPostCard
-          v-for="{ post, card } in posts" :key="post.id" :item="card" compact hide-author
-        >
-          <template #footer>
-            <div class="post-meta">
-              <router-link
-                v-if="post.id && (post.status === 'PUBLISHED' || post.status === 'CLOSED')" :to="{ name: 'post-detail', params: { postId: post.id }, hash: '#post-replies' }"
-              >
-                <MessageSquare :size="15" aria-hidden="true" />
-                {{ post.replyCount ? post.replyCount + ' 条回复' : '查看讨论' }}
-              </router-link>
-              <span v-if="post.status && post.status !== 'PUBLISHED'" class="cb-badge cb-badge--neutral">
-                {{ postStatuses[post.status] }}
-              </span>
-            </div>
-          </template>
-        </FeedPostCard>
-      </div>
-
-      <!-- 我回复的：以我说过的话为主体，帖子标题只作上下文 -->
-      <div v-else-if="board === 'replied'">
+      <div v-if="board === 'replied'">
         <RecordRow
           v-for="item in feed.items.value"
           :key="item.post?.id"
@@ -155,14 +137,14 @@ useProfileScroll(feed.loading)
         />
       </div>
 
-      <!-- 我收藏的：还原成浏览卡片 -->
       <div v-else>
         <FeedPostCard
-          v-for="{ card } in posts" :key="card.sourceId" :item="card"
+          v-for="card in posts" :key="card.sourceId" :item="card"
           compact
+          :hide-author="board === 'mine'"
           :active-tag="tag"
           @topic="topic"
-          @unmarked="feed.reload"
+          @unmarked="board === 'marked' && feed.reload()"
         />
       </div>
 
@@ -195,14 +177,5 @@ useProfileScroll(feed.loading)
   background: none;
   cursor: pointer;
 }
-.post-meta {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  font-size: 13px;
-  color: var(--color-text-muted);
-  padding-top: 4px;
-}
-.post-meta a { display: inline-flex; align-items: center; gap: 5px; }
-.search-submit:hover, .post-meta a:hover { color: var(--color-brand); }
+.search-submit:hover { color: var(--color-brand); }
 </style>

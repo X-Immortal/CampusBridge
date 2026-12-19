@@ -8234,6 +8234,10 @@ components:
         location:
           type: string
           description: 任务地点，仅任务条目返回
+        markCount:
+          type: integer
+          format: int32
+          description: 帖子收藏总数，任务条目为 0
         matchingMode:
           type: string
           description: 接单模式

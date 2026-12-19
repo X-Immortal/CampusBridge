@@ -26,6 +26,7 @@
       <arg name="rewardDescription" column="reward_description" javaType="java.lang.String"/>
       <arg name="replyCount" column="reply_count" javaType="java.lang.Integer"/>
       <arg name="likeCount" column="like_count" javaType="java.lang.Integer"/>
+      <arg name="markCount" column="mark_count" javaType="java.lang.Integer"/>
       <arg name="viewerLiked" column="viewer_liked" javaType="java.lang.Boolean"/>
       <arg name="viewerMarked" column="viewer_marked" javaType="java.lang.Boolean"/>
     </constructor>
@@ -102,7 +103,8 @@
           <otherwise>p.created_at AS sort_time,</otherwise>
         </choose>
         NULL AS reward_type, NULL AS reward_amount, NULL AS reward_description, NULL AS deadline,
-        NULL AS campus, NULL AS location, NULL AS delivery_location, NULL AS matching_mode, p.reply_count, p.like_count
+        NULL AS campus, NULL AS location, NULL AS delivery_location, NULL AS matching_mode,
+        p.reply_count, p.like_count, p.mark_count
       FROM posts p WHERE <include refid="postFilters"/>
     </if>
     <if test="includePosts and includeTasks">UNION ALL</if>
@@ -117,7 +119,8 @@
           <otherwise>t.created_at AS sort_time,</otherwise>
         </choose>
         t.reward_type, t.reward_amount, t.reward_description,
-        t.deadline, t.campus, t.location, t.delivery_location, t.matching_mode, 0 AS reply_count, 0 AS like_count
+        t.deadline, t.campus, t.location, t.delivery_location, t.matching_mode,
+        0 AS reply_count, 0 AS like_count, 0 AS mark_count
       FROM tasks t WHERE <include refid="taskFilters"/>
     </if>
   </sql>
@@ -135,7 +138,7 @@
       </choose>
       status, content.created_at, sort_time, content.deadline, content.campus, content.location,
       content.delivery_location, content.matching_mode,
-      reward_type, reward_amount, reward_description, content.reply_count, content.like_count,
+      reward_type, reward_amount, reward_description, content.reply_count, content.like_count, content.mark_count,
       (likes.target_id IS NOT NULL) AS viewer_liked,
       (marks.target_id IS NOT NULL) AS viewer_marked
     FROM (<include refid="contentRows"/>) content

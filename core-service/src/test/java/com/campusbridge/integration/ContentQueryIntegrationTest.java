@@ -230,9 +230,11 @@ class ContentQueryIntegrationTest {
         long postId = post("PUBLISHED", baseTime);
         jdbc.update("INSERT INTO post_files(post_id,file_id,sort_order) VALUES (?,?,0),(?,?,1)",
                 postId, firstFileId, postId, secondFileId);
-        jdbc.update("UPDATE posts SET reply_count=3, like_count=7 WHERE id=?", postId);
+        jdbc.update("UPDATE posts SET reply_count=3, like_count=7, mark_count=1 WHERE id=?", postId);
         jdbc.update("INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES (?, 'POST', ?, 'LIKE')",
                 author, postId);
+        jdbc.update("INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES (?, 'POST', ?, 'MARK')",
+                follower, postId);
 
         var anonymous = query(Set.of(ContentItemType.POST), null, 1, 20).items().get(0);
         assertThat(anonymous.images()).hasSize(2)
@@ -240,20 +242,27 @@ class ContentQueryIntegrationTest {
         assertThat(anonymous.imageCount()).isEqualTo(2);
         assertThat(anonymous.replyCount()).isEqualTo(3);
         assertThat(anonymous.likeCount()).isEqualTo(7);
+        assertThat(anonymous.markCount()).isOne();
         assertThat(anonymous.viewerLiked()).isFalse();
         assertThat(anonymous.viewerMarked()).isFalse();
 
         var viewer = query(Set.of(ContentItemType.POST), null, 1, 20, author).items().get(0);
         assertThat(viewer.viewerLiked()).isTrue();
         assertThat(viewer.viewerMarked()).isFalse();
+        assertThat(viewer.markCount()).isOne();
+
+        var collector = query(Set.of(ContentItemType.POST), null, 1, 20, follower).items().get(0);
+        assertThat(collector.viewerLiked()).isFalse();
+        assertThat(collector.viewerMarked()).isTrue();
+        assertThat(collector.markCount()).isOne();
     }
 
     @Test
-    void mixedFeedDoesNotAttachPostImagesToTaskWithSameId() {
+    void mixedFeedKeepsPostImagesAndMarksSeparateFromTaskWithSameId() {
         long postId = post("PUBLISHED", baseTime);
         long taskId = task("OPEN", baseTime, baseTime.plusDays(1));
         long id = Math.max(postId, taskId);
-        jdbc.update("UPDATE posts SET id=? WHERE id=?", id, postId);
+        jdbc.update("UPDATE posts SET id=?, mark_count=2 WHERE id=?", id, postId);
         jdbc.update("UPDATE tasks SET id=? WHERE id=?", id, taskId);
         jdbc.update("INSERT INTO post_files(post_id,file_id,sort_order) VALUES (?,?,0)", id, firstFileId);
 
@@ -262,6 +271,7 @@ class ContentQueryIntegrationTest {
             int expected = item.itemType() == ContentItemType.POST ? 1 : 0;
             assertThat(item.images()).hasSize(expected);
             assertThat(item.imageCount()).isEqualTo(expected);
+            assertThat(item.markCount()).isEqualTo(item.itemType() == ContentItemType.POST ? 2 : 0);
         });
     }
 
@@ -389,7 +399,7 @@ class ContentQueryIntegrationTest {
                 CREATE TABLE posts (
                     id BIGINT AUTO_INCREMENT PRIMARY KEY, author_id BIGINT,
                     title VARCHAR(100), content TEXT, status VARCHAR(30), comments_closed BOOLEAN DEFAULT FALSE,
-                    reply_count INT, like_count INT,
+                    reply_count INT, like_count INT, mark_count INT,
                     created_at TIMESTAMP, updated_at TIMESTAMP)
                 """);
         jdbc.execute("CREATE TABLE post_tags(post_id BIGINT, tag VARCHAR(20), slot INT)");

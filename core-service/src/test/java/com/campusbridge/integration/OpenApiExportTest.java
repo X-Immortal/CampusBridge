@@ -167,6 +167,11 @@ class OpenApiExportTest {
             assertFalse(paths.path(path).path("get").has("security"), path);
         }
         assertTrue(paths.path("/users/search").path("get").has("security"));
+        for (String view : List.of("ContentItemView", "PostView")) {
+            var fields = contract.at("/components/schemas/" + view + "/properties");
+            assertEquals("integer", fields.at("/markCount/type").asText(), view);
+            assertEquals("boolean", fields.at("/viewerMarked/type").asText(), view);
+        }
         var cancel = paths.path("/verifications/current").path("delete");
         assertTrue(cancel.path("responses").has("409"));
         assertTrue(cancel.path("parameters").valueStream().anyMatch(param ->

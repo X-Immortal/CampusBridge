@@ -2,10 +2,16 @@ import { onMounted, watch, type Ref } from 'vue'
 import type { Schema } from '@/api/types'
 import { taskRoles } from '@/constants/task'
 
-export function profilePost(post: Schema<'PostView'>): Schema<'ContentItemView'> {
+export type ProfilePost = Omit<Schema<'ContentItemView'>, 'itemType' | 'status'> & {
+  itemType: 'POST'
+  status: Schema<'PostView'>['status']
+}
+
+export function profilePost(post: Schema<'PostView'>): ProfilePost {
   return {
     itemType: 'POST',
     sourceId: post.id,
+    status: post.status,
     title: post.title,
     summary: post.content,
     tags: post.tags ?? [],
@@ -16,6 +22,7 @@ export function profilePost(post: Schema<'PostView'>): Schema<'ContentItemView'>
     viewerLiked: post.viewerLiked,
     viewerMarked: post.viewerMarked,
     likeCount: post.likeCount,
+    markCount: post.markCount,
     replyCount: post.replyCount,
     imageCount: post.imageCount,
     images: post.coverUrl ? [post.coverUrl] : []
