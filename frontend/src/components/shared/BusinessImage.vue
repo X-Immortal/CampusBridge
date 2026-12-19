@@ -58,6 +58,7 @@ function onError() {
     :alt="props.alt"
     :preview-src-list="props.preview ? [(viaBlob ? objectUrl : props.src) || ''].filter(Boolean) : []"
     :preview-teleported="true"
+    hide-on-click-modal
     :fit="props.fit"
     :lazy="props.direct && !fallback && props.lazy"
     @error="onError"
