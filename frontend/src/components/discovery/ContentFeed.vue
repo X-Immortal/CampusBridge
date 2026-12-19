@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { X } from '@lucide/vue'
 import { listContent } from '@/api/discovery'
 import type { Query, Schema } from '@/api/types'
-import { contentSorts } from '@/constants/community'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import { useSessionStore } from '@/stores/session'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
@@ -16,7 +15,6 @@ import { taskCategories, rewardTypes } from '@/constants/task'
 const props = defineProps<{ filters: Query<'listContent'>; hasPeople?: boolean }>()
 const emit = defineEmits<{ topic: [tag: string] }>()
 const route = useRoute()
-const router = useRouter()
 const session = useSessionStore()
 const search = useDiscoverySearch()
 const taskScoped = computed(() => search.view === 'tasks')
@@ -55,35 +53,23 @@ const emptyText = computed(() => {
   return search.view === 'posts' ? '没有符合条件的帖子' : '没有找到相关内容'
 })
 const onlyPeople = computed(() => props.hasPeople && feed.empty.value)
-const sortOptions = Object.entries(contentSorts) as [keyof typeof contentSorts, string][]
-
-function chooseSort(next: keyof typeof contentSorts) {
-  void router.replace({ query: { ...route.query, sort: next === 'DEADLINE' ? undefined : next } })
-}
+const itemLabel = computed(() => taskScoped.value ? '项任务' : search.view === 'posts' ? '条帖子' : '条动态')
 </script>
 
 <template>
-  <div v-if="!search.keyword && (filters.tag || taskScoped || filters.followingOnly)" class="feed-tools" aria-label="当前筛选">
-    <div class="feed-tools__tokens">
-      <button v-if="filters.tag" type="button" class="filter-token" :aria-label="'移除话题 ' + filters.tag" @click="emit('topic', filters.tag)">
-        #{{ filters.tag }} <X :size="13" aria-hidden="true" />
-      </button>
-      <router-link v-for="token in tokens" :key="token.key" class="filter-token"
-        :to="{ name: 'home', query: { ...route.query, view: search.view, [token.key]: undefined } }">
-        {{ token.label }} <X :size="13" />
-      </router-link>
-      <router-link v-if="tokens.length > 1" class="action-link"
-        :to="{ name: 'home', query: { q: search.keyword || undefined, view: search.view, sort: route.query.sort } }">重置筛选</router-link>
-      <span v-if="feed.total.value !== undefined" class="muted tabular feed-tools__count">
-        共 {{ feed.total.value }} 条
-      </span>
-    </div>
-    <div v-if="taskScoped" class="feed-tools__sorts" role="group" aria-label="排序方式">
-      <button v-for="[value, label] in sortOptions" :key="value" type="button" class="filter-chip"
-        :class="{ 'is-active': filters.sortBy === value }" :aria-pressed="filters.sortBy === value" @click="chooseSort(value)">
-        {{ label }}
-      </button>
-    </div>
+  <div v-if="!search.keyword && (filters.tag || tokens.length)" class="feed-tools" role="group" aria-label="当前筛选">
+    <button v-if="filters.tag" type="button" class="filter-token" :aria-label="'移除话题 ' + filters.tag" @click="emit('topic', filters.tag)">
+      #{{ filters.tag }} <X :size="13" aria-hidden="true" />
+    </button>
+    <router-link v-for="token in tokens" :key="token.key" class="filter-token" :aria-label="'移除筛选 ' + token.label"
+      :to="{ name: 'home', query: { ...route.query, view: search.view, [token.key]: undefined } }">
+      {{ token.label }} <X :size="13" aria-hidden="true" />
+    </router-link>
+    <router-link v-if="tokens.length > 1 || (filters.tag && tokens.length)" class="action-link"
+      :to="{ name: 'home', query: { view: search.view, sort: route.query.sort } }">重置筛选</router-link>
+    <span v-if="feed.total.value !== undefined" class="muted tabular feed-tools__count" role="status">
+      {{ feed.total.value }} {{ itemLabel }}
+    </span>
   </div>
 
   <LoadState v-if="!guestBlocked && !onlyPeople" :loading="feed.loading.value" :error="feed.error.value"
@@ -95,7 +81,7 @@ function chooseSort(next: keyof typeof contentSorts) {
     </div>
     <InfiniteFeedFooter :count="feed.items.value.length" :total="feed.total.value" :has-more="feed.hasMore.value"
       :loading="feed.loading.value" :loading-more="feed.loadingMore.value" :error="feed.loadMoreError.value"
-      item-label="条动态" @load-more="feed.loadMore" />
+      :item-label="itemLabel" @load-more="feed.loadMore" />
   </LoadState>
   <router-link v-else-if="guestBlocked" class="action-link" :to="{ name: 'login', query: { redirect: route.fullPath } }">
     登录后查看关注的人
@@ -107,11 +93,11 @@ function chooseSort(next: keyof typeof contentSorts) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 0 var(--feed-inset) 4px;
+  gap: 6px;
+  margin: 0 var(--feed-inset) 5px;
+  padding: 4px 0 10px;
+  border-bottom: 1px solid var(--color-border-soft);
 }
-.feed-tools__tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.feed-tools__count { font-size: var(--font-size-xs); }
-.feed-tools__sorts { display: flex; gap: 6px; margin-left: auto; }
+.feed-tools__count { margin-left: 4px; font-size: 0.8125rem; }
 .feed-list { display: grid; }
 </style>

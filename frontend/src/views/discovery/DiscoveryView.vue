@@ -27,7 +27,7 @@ function toggleTopic(topic: string) {
 <template>
   <SearchResults v-if="search.keyword" :filters="filters" @topic="toggleTopic" />
   <section v-else class="discovery-page focus-shell">
-    <DiscoveryNav @topic="toggleTopic" />
+    <DiscoveryNav :filters="filters" @topic="toggleTopic" />
     <div class="focus-main">
       <header v-if="mixed" class="discovery-hero">
         <img :src="banner" alt="" width="1000" height="206" />

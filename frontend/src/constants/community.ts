@@ -13,5 +13,5 @@ export const postInteractions = {
   LIKE: '点赞', MARK: '收藏'
 } satisfies Record<Schema<'CreatePostInteractionRequest'>['type'], string>
 export const contentSorts = {
-  CREATED_AT: '最新发布', DEADLINE: '截止时间'
+  DEADLINE: '最早截止', CREATED_AT: '最新发布'
 } satisfies Record<NonNullable<Query<'listContent'>['sortBy']>, string>
