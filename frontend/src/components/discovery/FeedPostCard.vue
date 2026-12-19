@@ -194,17 +194,6 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       </template>
 
       <template v-else-if="canInteract">
-        <router-link
-          v-if="destination"
-          class="feed-card__action"
-          :to="{ ...destination, hash: '#post-replies' }"
-          :aria-label="`查看 ${replyCount} 条评论`"
-          title="查看讨论"
-        >
-          <MessageSquare :size="15" aria-hidden="true" />
-          <span class="tabular">{{ replyCount }}</span>
-        </router-link>
-
         <button
           type="button"
           class="feed-card__action"
@@ -232,6 +221,17 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           <Star :size="15" :fill="marked ? 'currentColor' : 'none'" aria-hidden="true" />
           <span class="tabular">{{ markCount }}</span>
         </button>
+
+        <router-link
+          v-if="destination"
+          class="feed-card__action"
+          :to="{ ...destination, hash: '#post-replies' }"
+          :aria-label="`查看 ${replyCount} 条评论`"
+          title="查看评论"
+        >
+          <MessageSquare :size="15" aria-hidden="true" />
+          <span class="tabular">{{ replyCount }}</span>
+        </router-link>
 
         <button
           v-for="tag in tags"

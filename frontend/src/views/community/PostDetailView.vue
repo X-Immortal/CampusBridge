@@ -256,7 +256,6 @@ async function remove() {
                       <Star :size="16" :fill="data?.markedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
                       <span class="tabular">{{ post.markCount ?? 0 }}</span>
                     </button>
-                    <router-link v-if="data?.markedByCurrentUser" class="action-link" :to="{ name: 'marked-posts' }">我的收藏</router-link>
                     <button
                       type="button" class="post-foot-action" :aria-label="`评论，当前 ${post.replyCount ?? 0}`"
                       title="查看评论" @click="locateComment()"
@@ -264,6 +263,7 @@ async function remove() {
                       <MessageSquare :size="16" aria-hidden="true" />
                       <span class="tabular">{{ post.replyCount ?? 0 }}</span>
                     </button>
+                    <router-link v-if="data?.markedByCurrentUser" class="action-link" :to="{ name: 'marked-posts' }">我的收藏</router-link>
                   </template>
 
                   <ReportButton v-if="!owner && publicPost" target-type="POST" :target-id="post.id" label="举报" />
