@@ -16,7 +16,7 @@ import FollowListPanel from '@/components/account/FollowListPanel.vue'
 
 const tabs = [
   { key: 'posts', label: '帖子' },
-  { key: 'tasks', label: '公开任务' },
+  { key: 'tasks', label: '任务' },
   { key: 'reviews', label: '合作评价' }
 ] as const
 const privateTabs = [

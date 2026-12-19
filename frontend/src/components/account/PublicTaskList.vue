@@ -22,7 +22,7 @@ useProfileScroll(loading)
 
 <template>
   <div class="profile-list">
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="还没有发布公开任务" @retry="reload">
+    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无任务" @retry="reload">
       <router-link
         v-for="task in data?.items" :key="task.id" :to="{ name: 'task-detail', params: { taskId: task.id } }"
         class="task-row"
