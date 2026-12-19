@@ -59,7 +59,7 @@ const stateBadge = computed<{ label: string; tone: 'brand' | 'info' | 'success' 
   switch (status) {
     case 'IN_PROGRESS': return { label: '进行中', tone: 'info' }
     case 'COMPLETED': return { label: '已完成', tone: 'success' }
-    case 'PENDING_REVIEW': return { label: '待审核', tone: 'warning' }
+    case 'PENDING_REVIEW': return { label: '待审核，暂未公开', tone: 'warning' }
     case 'REJECTED': return { label: '未通过审核', tone: 'danger' }
     case 'CANCELLED': return { label: '已取消', tone: 'muted' }
     case 'PENDING_CONFIRMATION': return { label: '待验收', tone: 'info' }
@@ -70,19 +70,14 @@ const stateBadge = computed<{ label: string; tone: 'brand' | 'info' | 'success' 
 
 const recruitCountdown = computed(() => task.value?.deadline ? formatDeadlineStatus(task.value.deadline, now.value) : undefined)
 
-const statusNotice = computed<{ tone: 'warning' | 'error' | 'info'; text: string } | undefined>(() => {
+const statusNotice = computed<{ tone: 'warning' | 'error'; text: string } | undefined>(() => {
   const current = task.value
   if (!current) return undefined
   if ((current.status === 'OPEN' || current.status === 'PENDING_REVIEW') && campusTimestamp(current.deadline) <= now.value) {
     return { tone: 'warning', text: '招募已截止，系统将自动取消未接单的任务。' }
   }
-  switch (current.status) {
-    case 'PENDING_REVIEW':
-      return { tone: 'warning', text: '任务已提交审核，暂未公开。可在“我的任务 · 我发布的”查看结果。' }
-    case 'REJECTED':
-      return { tone: 'error', text: current.rejectionReason || '任务未通过审核。' }
-    case 'CANCELLED':
-      if (!collaborating.value) return { tone: 'info', text: current.cancellationReason ? cancellationReasons[current.cancellationReason] : '任务已取消。' }
+  if (current.status === 'REJECTED' && current.rejectionReason) {
+    return { tone: 'error', text: current.rejectionReason }
   }
   return undefined
 })
@@ -91,10 +86,10 @@ const rewardNote = computed(() => {
   const current = task.value
   if (!current) return ''
   if (current.rewardType === 'ONLINE') {
-    return settlementNote(current) ?? '站内积分托管'
+    return settlementNote(current) ?? '站内积分支付'
   }
-  if (current.rewardType === 'OFFLINE') return '线下协商结清，无平台托管'
-  return '校园无偿互助，无需结算报酬'
+  if (current.rewardType === 'OFFLINE') return '平台不托管'
+  return ''
 })
 
 const overview = useTaskOverviewStore()
@@ -161,6 +156,7 @@ watch(candidates, () => emit('loaded'))
                 <span class="state-pill__dot" aria-hidden="true" />
                 {{ stateBadge.label }}
               </span>
+              <span v-if="task.status === 'CANCELLED' && task.cancellationReason">{{ cancellationReasons[task.cancellationReason] }}</span>
               <span v-if="task.category" class="category-chip">{{ taskCategories[task.category] }}</span>
               <time
                 v-if="task.createdAt"
@@ -175,14 +171,14 @@ watch(candidates, () => emit('loaded'))
           <div class="reward">
             <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />
             <router-link v-if="task.escrowStatus && owner" class="action-link" :to="{ name: 'points' }" title="查看积分明细">{{ rewardNote }}</router-link>
-            <span v-else>{{ rewardNote }}</span>
+            <span v-else-if="rewardNote">{{ rewardNote }}</span>
           </div>
         </header>
         <el-alert v-if="statusNotice" :type="statusNotice.tone" :title="statusNotice.text" :closable="false" />
         <p v-if="task.rewardDescription" class="preserve-lines">报酬约定 · {{ task.rewardDescription }}</p>
         <div v-if="recruiting || owner && (canRepost || task.status === 'PENDING_REVIEW')" class="recruit">
           <div v-if="recruiting" class="dates tabular">
-            <span>{{ task.matchingMode === 'DIRECT_ACCEPT' ? '直接接单' : '申请后由发布者选人' }}</span>
+            <span>{{ task.matchingMode === 'DIRECT_ACCEPT' ? '直接接单' : '申请选人' }}</span>
             <span v-if="task.deadline">{{ formatDeadlineMoment(task.deadline) }} 停止招募</span>
             <span v-if="recruitCountdown?.urgent && !recruitCountdown.expired" class="urgent">{{ recruitCountdown.text }}</span>
           </div>
@@ -202,9 +198,10 @@ watch(candidates, () => emit('loaded'))
         <LoadState v-if="choosing" :loading="looking && !candidates" :error="candidateError" @retry="reloadCandidates">
           <TaskCandidates :task-id="id" :terms-version="task.termsVersion" :recruiting="recruiting"
             :items="candidates ?? []" @selected="afterUpdate" @refresh="afterUpdate" />
-          <p v-if="count" class="muted">已有有效申请，修改约定需先取消任务再另发。</p>
         </LoadState>
-        <TaskAgreement :task="task" :folded="choosing && !!count" />
+        <TaskAgreement :task="task" :folded="choosing && !!count">
+          <p v-if="choosing && count" class="muted">已有待选申请，修改约定需先取消任务再发布。</p>
+        </TaskAgreement>
         <template v-if="!owner">
           <TaskByline class="requester" role="REQUESTER" public-task :user-id="task.requesterId"
             :name="task.requesterName" :reputation="task.requesterReputation">

@@ -148,7 +148,6 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
             </template>
             <strong>{{ settlement || '线下报酬约定' }}</strong>
             <p v-if="task.rewardDescription" class="preserve-lines">{{ task.rewardDescription }}</p>
-            <p v-else-if="!ended">完成后结算给接单者。发起争议后，结算暂停至平台裁决。</p>
             <router-link v-if="settlement" class="action-link" :to="{ name: 'points' }">查看积分明细</router-link>
           </el-popover>
           <TaskReward v-else :type="task.rewardType" :amount="task.rewardAmount" />
@@ -156,7 +155,11 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
       </div>
       <div class="progress">
         <strong><CircleDot :size="14" />{{ stage }}</strong>
-        <span v-if="timing.deadline || timing.time" class="tabular">{{ timing.deadline || timing.time }}</span>
+        <span v-if="timing.deadline || timing.time" class="tabular"
+          :title="timing.time ? formatDateTime(latest?.submittedAt) : undefined">{{ timing.deadline || timing.time }}</span>
+        <time v-else-if="mayReview && task.completedAt" :datetime="task.completedAt" :title="formatDateTime(task.completedAt)">
+          {{ noticeTime(task.completedAt) }}{{ dispute?.ruling ? ' 裁决完成' : '' }}
+        </time>
       </div>
     </header>
     <div class="content">
@@ -195,7 +198,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
             <span v-if="latest?.deliveryDeadline" class="muted">约定 {{ formatDeadlineMoment(latest.deliveryDeadline) }} 前交付</span>
           </div>
         </section>
-        <p v-if="checking && isRequester && !remainingReturns" class="muted">已退回两次，可验收或发起争议。</p>
+        <p v-if="checking && isRequester && !remainingReturns" class="muted">已用完两次退回机会。</p>
         <div class="decision">
           <details v-if="checking">
             <summary>{{ task.autoConfirmAt ? formatDateTime(task.autoConfirmAt) + ' 自动验收' : '自动验收规则' }}</summary>
@@ -215,22 +218,14 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
       </div>
       <section v-if="ended" class="outcome">
         <template v-if="!dispute && !mayReview">
-          <h2>{{ task.cancellationReason ? cancellationReasons[task.cancellationReason] : '任务已取消' }}</h2>
+          <h2 v-if="task.cancellationReason">{{ cancellationReasons[task.cancellationReason] }}</h2>
           <TaskExcerpt v-if="release?.reason && !previous" :text="release.reason" label="解除原因" />
           <p v-if="task.cancelledAt" class="muted">{{ formatDateTime(task.cancelledAt) }} 结束</p>
         </template>
-        <div class="decision">
-          <div class="actions muted">
-            <time v-if="mayReview" :datetime="task.completedAt">
-              {{ noticeTime(task.completedAt) }} {{ dispute?.ruling ? '裁决完成' : '完成协作' }}
-            </time>
-            <span v-if="settlement">{{ settlement }}</span>
-            <span v-if="!mayReview">本次协作不能互评。</span>
-          </div>
-          <el-alert v-if="reviewError" type="error" :title="reviewError" :closable="false">
-            <el-button link @click="reloadReviews">重试加载评价</el-button>
-          </el-alert>
-        </div>
+        <p v-if="settlement && (!mayReview || dispute)">{{ settlement }}</p>
+        <el-alert v-if="reviewError" type="error" :title="reviewError" :closable="false">
+          <el-button link @click="reloadReviews">重试加载评价</el-button>
+        </el-alert>
         <TaskReviewForm v-if="id && mayReview && !reviewed && reviews && !reviewError" :task-id="id" @updated="afterUpdate" />
         <FulfillmentReviews v-if="mayReview && reviews?.length" :items="reviews" :data-notice-target="route.query.focus === 'reviews' || undefined" />
       </section>
@@ -303,7 +298,7 @@ p { line-height: 1.75; }
 .payment, footer button { padding: 0; background: none; border: 0; font: inherit; color: inherit; }
 .overdue, .revision h2 { color: var(--color-warning-text); }
 .decision { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
-.decision > .actions:not(.muted):last-child { margin-left: auto; justify-content: flex-end; }
+.decision > .actions:last-child { margin-left: auto; justify-content: flex-end; }
 .decision > .muted { flex: 1 1 260px; }
 .decision > :deep(.el-button), .decision .actions :deep(.el-button) { height: 34px; margin-left: 0; }
 .outcome { gap: 16px; }

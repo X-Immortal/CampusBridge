@@ -38,13 +38,13 @@ const emptyLabels: Record<TaskBoard, string> = {
   published: '还没有发布过任务',
   applications: '还没有申请过任务',
   accepted: '还没有接过任务',
-  drafts: '还没有草稿，写不完的需求可以先存起来',
+  drafts: '还没有草稿',
   overview: '暂无待处理任务'
 }
 const emptyText = computed(() => filtered.value ? '没有符合条件的记录' : emptyLabels[board.value])
 const searchHint = computed(() => {
   if (board.value === 'applications') return '搜索任务或申请留言'
-  return board.value === 'drafts' ? '搜索草稿标题或描述' : '搜索任务标题或描述'
+  return board.value === 'drafts' ? '搜索草稿' : '搜索任务'
 })
 
 const desktop = window.matchMedia('(min-width: 881px)')
@@ -198,8 +198,8 @@ watch(draft, restoreDetail, { flush: 'post' })
           <LoadState :loading="loading && !records" :error="error" :empty="empty && (!split || !!selection || !!draft)" :empty-text="emptyText" @retry="reload">
             <template #empty>
               <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
-              <router-link v-else-if="board === 'drafts' || board === 'published'" class="action-link" :to="{ name: 'task-publish' }">去发布任务</router-link>
-              <router-link v-else-if="!selection" class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去发现找任务</router-link>
+              <router-link v-else-if="board === 'drafts' || board === 'published'" class="action-link" :to="{ name: 'task-publish' }">发布任务</router-link>
+              <router-link v-else-if="!selection" class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去找任务</router-link>
             </template>
             <template v-if="drafts">
               <TaskDraftRow v-for="item in drafts" :key="item.id" :draft="item" :wide="wide" :selected="item === draft" />
@@ -219,10 +219,10 @@ watch(draft, restoreDetail, { flush: 'post' })
         <Inbox :size="30" aria-hidden="true" />
         <p>{{ emptyText }}</p>
         <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
-        <router-link v-else-if="board === 'published' || board === 'drafts'" class="action-link" :to="{ name: 'task-publish' }">去发布任务</router-link>
+        <router-link v-else-if="board === 'published' || board === 'drafts'" class="action-link" :to="{ name: 'task-publish' }">发布任务</router-link>
         <div v-else class="actions">
           <router-link v-if="board === 'accepted'" class="action-link" replace :to="{ query: { board: 'applications' } }">查看申请记录</router-link>
-          <router-link class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去发现找任务</router-link>
+          <router-link class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去找任务</router-link>
         </div>
       </div>
       <div v-if="draft" :key="draft.id" ref="detail" class="draft-pane" role="region" aria-label="编辑草稿">

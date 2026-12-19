@@ -13,6 +13,7 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
 <template>
   <component :is="folded ? 'details' : 'section'" class="agreement" :class="{ working }">
     <summary v-if="folded">查看任务约定</summary>
+    <slot />
     <dl v-if="hasLocation || (!working && task.deliveryDeadline)" class="terms-strip">
       <div v-if="hasLocation" class="term-item">
         <dt>
@@ -51,14 +52,13 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
       </div>
       <TaskExcerpt v-if="working && task.completionStandard" :text="task.completionStandard" label="验收要求" />
       <p v-else-if="task.completionStandard" class="preserve-lines">{{ task.completionStandard }}</p>
-      <p v-else class="acceptance-box__fallback">交付时需提交完成说明，建议附上现场或成果图片。</p>
+      <p v-else class="acceptance-box__fallback">交付时请填写完成说明。</p>
     </section>
 
     <details v-if="task.myRole && task.routeHint" class="private-hint">
       <summary>
         <Lock :size="14" aria-hidden="true" />
         <span>私密交付提示</span>
-        <span class="private-hint__scope">请勿公开转发</span>
       </summary>
       <p class="preserve-lines">{{ task.routeHint }}</p>
     </details>
@@ -199,13 +199,6 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
 }
 
 .private-hint summary svg {
-  color: var(--color-text-muted);
-}
-
-.private-hint__scope {
-  margin-left: auto;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
   color: var(--color-text-muted);
 }
 

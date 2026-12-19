@@ -47,9 +47,9 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
 
 <template>
   <section class="candidates">
-    <h2>待选申请 <span>{{ items.length }}</span></h2>
-    <p v-if="!items.length" class="muted">暂无有效申请</p>
-    <p v-else-if="focusId && !items.some(item => item.applicationId === focusId)" class="muted">这条申请已不在待选列表中。</p>
+    <h2 v-if="items.length">待选申请 <span>{{ items.length }}</span></h2>
+    <p v-else class="muted">暂无待选申请</p>
+    <p v-if="items.length && focusId && !items.some(item => item.applicationId === focusId)" class="muted">这条申请已不在待选列表中。</p>
     <article v-for="candidate in waiting" :key="candidate.applicationId" class="candidate" :class="{ focused: candidate.applicationId === focusId }">
       <TaskByline role="APPLICANT" :user-id="candidate.applicantId" :name="candidate.nickname" :avatar-url="candidate.avatarUrl" :reputation="candidate"
         :note="formatRelativeTime(candidate.createdAt) + ' 申请'">
@@ -71,7 +71,7 @@ h2 span { margin-left: 6px; color: var(--color-brand); }
 .candidate { display: grid; gap: 8px; padding: 20px 0; }
 .candidate + .candidate { border-top: 1px solid var(--color-divider); }
 .candidate.focused { margin-inline: -12px; padding-inline: 12px; background: var(--color-surface-hover); border-radius: var(--radius-control); }
-.candidate :deep(.actions) { gap: 8px; margin-right: -6px; }
+.candidate :deep(.actions) { gap: 8px; }
 .reply { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-left: 54px; }
 .reply p { line-height: 1.75; margin: 0; }
 .reply > :last-child { flex: none; }

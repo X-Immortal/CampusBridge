@@ -40,7 +40,7 @@ const tone = computed(() => {
     <div class="subject">
       <strong class="title">{{ item.title || '任务暂不可用' }}</strong>
       <div class="meta">
-        <span>{{ application && !item.peerName ? '我的申请' : taskPeer(item) }}</span>
+        <span v-if="item.peerName || recent">{{ taskPeer(item) }}</span>
         <TaskReward :type="item.rewardType" :amount="item.rewardAmount" :description="item.rewardDescription" />
         <span v-if="application && item.taskStatus && progress !== '任务已取消'">{{ taskProgress(item) }}</span>
         <span v-if="!item.nextAction && item.candidateCount && item.taskStatus === 'OPEN'">{{ item.candidateCount }} 人待选</span>
@@ -75,7 +75,7 @@ const tone = computed(() => {
 .title { font-size: 1rem; font-weight: 650; color: var(--color-text); line-height: 1.55; }
 .meta, .state, .progress { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .meta :deep(.reward-text), .meta :deep(.reward-text strong) { color: inherit; font-size: inherit; font-weight: inherit; }
-.meta :deep(.reward-text)::before { content: ''; border-left: 1px solid var(--color-border); height: 11px; margin-right: 10px; }
+.meta :deep(.reward-text:not(:first-child))::before { content: ''; border-left: 1px solid var(--color-border); height: 11px; margin-right: 10px; }
 .state { justify-content: space-between; font-size: .8125rem; }
 .progress { gap: 6px; }
 .pending { color: var(--color-brand); font-weight: 650; }

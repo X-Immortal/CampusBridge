@@ -246,7 +246,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
         <header class="publish-card__head">
           <h1 class="section-title">{{ editingTask ? '编辑招募中的任务' : draftId ? '编辑草稿' : previousTaskId ? '再来一单' : '发布互助任务' }}</h1>
           <span v-if="isDirty" class="unsaved">未保存</span>
-          <span v-else-if="editing">{{ taskRecordTime(editing.updatedAt, '编辑') }}</span>
+          <span v-else-if="editing && !draft">{{ taskRecordTime(editing.updatedAt, '编辑') }}</span>
           <TaskOptions v-if="editing" label="更多草稿操作">
             <el-dropdown-item :icon="Trash2" :disabled="busy || refreshing || conflict" @click="removeDraft">删除草稿</el-dropdown-item>
           </TaskOptions>
@@ -288,14 +288,13 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
     <el-dialog
       v-model="leaveDialogOpen"
       append-to-body
-      title="离开前是否保存草稿？"
+      title="离开前保存草稿？"
       width="min(92vw, 440px)"
       :close-on-click-modal="false"
       :close-on-press-escape="!busy"
       :show-close="!busy"
       @close="finishLeave(false)"
     >
-      <span>离开后将丢失未保存的修改。</span>
       <template #footer>
         <div class="actions leave-actions">
           <el-button :disabled="busy" @click="finishLeave(false)">继续编辑</el-button>
