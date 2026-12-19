@@ -69,7 +69,7 @@ const tone = computed(() => {
   font-size: var(--font-size-sm);
 }
 .work-row:hover { background: var(--color-surface-hover); }
-.work-row.selected { background: #f2e9f6; }
+.work-row.selected { background: var(--task-selection); }
 .work-row:focus-visible { outline-offset: -2px; }
 .subject { display: grid; gap: 4px; min-width: 0; }
 .title { font-size: 1rem; font-weight: 650; color: var(--color-text); line-height: 1.55; }

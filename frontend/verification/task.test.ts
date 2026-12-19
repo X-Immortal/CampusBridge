@@ -7,11 +7,12 @@ import {
   pendingRelease, releaseEffect, resubmissionDeadline, settlementNote, taskActions
 } from '@/composables/task/taskState'
 import {
-  isCollaborationLocation, recordItem, recordSelection, roleRecord, selectedRecord, taskDestination,
+  draftRecordQuery, isCollaborationLocation, recordItem, recordSelection, roleRecord, selectedRecord, taskDestination,
   taskNoticeDestination, taskPeer, taskProgress, taskRecordQuery, taskSchedule
 } from '@/composables/task/taskOverview'
 import { acceptApplication, acceptDirect, confirmCompletion, createApplication, createReview, editTask, extendTask,
-  getTaskDetail, handleNegotiation, listReviews, proposeNegotiation, rejectCompletion, submitCompletion, openDispute } from '@/api/task'
+  getTaskDetail, handleNegotiation, listReviews, proposeNegotiation, rejectCompletion, submitCompletion, openDispute,
+  deleteTaskDraft, pageTaskDrafts, publishTaskDraft, updateTaskDraft } from '@/api/task'
 import { listMyTasks, listPendingTasks } from '@/api/account'
 import { http } from '@/api/http'
 import { formatDateTime } from '@/composables/presentation'
@@ -94,6 +95,17 @@ describe('1.0 任务契约', () => {
 })
 
 describe('我的任务列表与详情', () => {
+  it('草稿独立选中，保留搜索和分页，重新查询时清除选择', () => {
+    const filters = { board: 'drafts', q: '旧书', page: '2', sort: 'OLDEST' }
+    const query = { ...filters, draft: '7' }
+    assert.equal(recordSelection(query, 'draft'), 7)
+    assert.equal(recordSelection(query), undefined)
+    assert.equal(recordSelection({ draft: ['7', '8'] }, 'draft'), undefined)
+    assert.deepEqual(draftRecordQuery({ ...filters, expandedTask: '7', application: '9' }, 8),
+      { ...filters, draft: 8, expandedTask: undefined, application: undefined })
+    assert.deepEqual(taskRecordQuery(query), { ...filters, expandedTask: undefined, application: undefined })
+  })
+
   it('按任务编号恢复选择，刷新待办或改变顺序时不会误选下一项', () => {
     const first = { item: { taskId: 12 } }
     const other = { item: { taskId: 21 } }
@@ -251,6 +263,26 @@ describe('任务进展与时限', () => {
 })
 
 describe('任务 HTTP 请求', () => {
+  it('草稿分页按编辑时间查询，保存、发布和删除使用用户所见的版本', async context => {
+    const requests: unknown[] = []
+    const adapter = http.defaults.adapter
+    context.after(() => { http.defaults.adapter = adapter })
+    http.defaults.adapter = async config => {
+      requests.push([config.method, http.getUri(config)])
+      return { config, data: { code: 'SUCCESS', data: { id: 7, draftVersion: 4 } }, status: 200, statusText: '200', headers: {} }
+    }
+    await pageTaskDrafts({ page: 2, size: 12, sortBy: 'OLDEST' })
+    const saved = await updateTaskDraft(7, 3, toDraftRequest(baseDraft))
+    await publishTaskDraft(7, saved.draftVersion, toCreateTaskRequest(baseDraft)!)
+    await deleteTaskDraft(9, 2)
+    assert.deepEqual(requests, [
+      ['get', '/api/v1/task-drafts/page?page=2&size=12&sortBy=OLDEST'],
+      ['put', '/api/v1/task-drafts/7?draftVersion=3'],
+      ['post', '/api/v1/task-drafts/7/publish?draftVersion=4'],
+      ['delete', '/api/v1/task-drafts/9?draftVersion=2']
+    ])
+  })
+
   it('按任务编号读取和写入，发送所见的约定版本与凭证编号', async context => {
     const requests: unknown[] = []
     const adapter = http.defaults.adapter

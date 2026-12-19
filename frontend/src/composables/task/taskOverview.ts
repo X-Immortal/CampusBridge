@@ -70,14 +70,20 @@ export interface TaskRecord {
   campus?: string
 }
 
-export function recordSelection(query: LocationQuery) {
-  const value = query.expandedTask
+export function recordSelection(query: LocationQuery, key: 'expandedTask' | 'draft' = 'expandedTask') {
+  const value = query[key]
   if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) return
   return Number(value)
 }
 
 export function taskRecordQuery(query: LocationQuery, record?: TaskRecord) {
-  return { ...query, expandedTask: record?.item.taskId, application: record?.application?.id }
+  const next = { ...query }
+  delete next.draft
+  return { ...next, expandedTask: record?.item.taskId, application: record?.application?.id }
+}
+
+export function draftRecordQuery(query: LocationQuery, id: number) {
+  return { ...taskRecordQuery(query), board: 'drafts', draft: id }
 }
 
 export function selectedRecord(records: TaskRecord[], query: LocationQuery) {

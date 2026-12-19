@@ -51,10 +51,12 @@ export function useTaskRecords(board: ComputedRef<TaskBoard>) {
   const statuses = computed(() => scope.value.statuses)
   const filtered = computed(() => !!keyword.value || !!status.value)
 
-  function filter(key: 'q' | 'sort' | 'status', value: string) {
+  async function filter(key: 'q' | 'sort' | 'status', value: string) {
     const reset = key === 'sort' && (value === 'CREATED_AT_DESC' || value === 'NEWEST')
     const next = reset ? undefined : value.trim() || undefined
-    void router.replace({ query: { ...taskRecordQuery(route.query), board: board.value, [key]: next, page: undefined } })
+    if (key === 'q' && next === keyword.value && page.value === 1) return
+    const failure = await router.replace({ query: { ...taskRecordQuery(route.query), board: board.value, [key]: next, page: undefined } })
+    if (key === 'q' && failure) searchText.value = keyword.value ?? ''
   }
 
   const page = computed({

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { campusPresets } from '@/constants/campus'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { matchingModes, rewardTypes, taskCategories } from '@/constants/task'
@@ -11,7 +11,7 @@ import { defaultMatchingMode, toCreateTaskRequest, toDraftRequest } from '@/comp
 type Draft = Schema<'SaveTaskDraftRequest'>
 
 const form = defineModel<Draft>({ required: true })
-const props = defineProps<{ busy?: boolean; availablePoints?: number; original?: Schema<'TaskDetailView'>; conflict?: boolean }>()
+const props = defineProps<{ embedded?: boolean; busy?: boolean; availablePoints?: number; original?: Schema<'TaskDetailView'>; conflict?: boolean }>()
 const emit = defineEmits<{
   save: [body: Draft]
   publish: [body: Schema<'CreateTaskRequest'>]
@@ -82,10 +82,27 @@ function disableDeliveryDate(date: Date) {
 }
 
 const preview = ref(false)
+const payment = ref<HTMLDetailsElement>()
+watch(insufficientPoints, insufficient => {
+  if (insufficient && payment.value) payment.value.open = true
+}, { flush: 'post' })
 
 async function publish() {
-  if (!await formRef.value?.validate().catch(() => false)) return
-  preview.value = true
+  const editor = formRef.value
+  if (!editor || props.busy || props.conflict) return
+  if (await editor.validate().catch(() => false) && !insufficientPoints.value) {
+    preview.value = true
+    return
+  }
+
+  await nextTick()
+  const root: HTMLElement = editor.$el
+  const errors = root.querySelectorAll<HTMLElement>('.el-form-item.is-error, .el-alert')
+  for (const field of errors) {
+    const section = field.closest('details')
+    if (section) section.open = true
+  }
+  errors[0]?.scrollIntoView({ block: 'center' })
 }
 
 function confirmPublish() {
@@ -104,29 +121,30 @@ function confirmPublish() {
     :validate-on-rule-change="false"
     :disabled="busy"
     class="task-editor-form"
+    :class="{ compact: embedded }"
     @submit.prevent="publish"
   >
     <fieldset class="form-group">
-      <legend class="form-group__title">任务要求</legend>
-      <div class="form-row-2">
+      <legend :class="embedded ? 'sr-only' : 'form-group__title'">任务要求</legend>
+      <div class="form-row-2 subject-fields">
         <el-form-item prop="category" label="任务品类">
           <el-select v-model="form.category" clearable placeholder="选择任务品类" style="width: 100%" @change="selectCategory">
             <el-option v-for="(label, value) in taskCategories" :key="value" :label="label" :value="value" />
           </el-select>
         </el-form-item>
+        <el-form-item prop="title" label="任务标题">
+          <el-input v-model="form.title" maxlength="100" show-word-limit placeholder="一句话说明需要帮忙的事情，例如：仙林菜鸟驿站代取快递至 9 栋" />
+        </el-form-item>
       </div>
       <p class="muted">请通过站内私信联系，不要在公开内容填写联系方式。</p>
-      <el-form-item prop="title" label="任务标题">
-        <el-input v-model="form.title" maxlength="100" show-word-limit placeholder="一句话说明需要帮忙的事情，例如：仙林菜鸟驿站代取快递至 9 栋" />
-      </el-form-item>
       <el-form-item prop="description" label="任务说明">
-        <el-input v-model="form.description" type="textarea" :rows="4" maxlength="2000" show-word-limit :placeholder="form.category === 'TUTORING' ? '写明学习主题、目前的困难和期望完成时间' : form.category === 'AGENCY' ? '写明办理事项、材料和需要带回的回执' : '说明工作量、取送要求和期望完成时间'" />
+        <el-input v-model="form.description" type="textarea" :rows="embedded ? 2 : 4" maxlength="2000" show-word-limit :placeholder="form.category === 'TUTORING' ? '写明学习主题、目前的困难和期望完成时间' : form.category === 'AGENCY' ? '写明办理事项、材料和需要带回的回执' : '说明工作量、取送要求和期望完成时间'" />
       </el-form-item>
       <el-form-item prop="completionStandard" label="交付验收标准">
         <el-input
           v-model="form.completionStandard"
           type="textarea"
-          :rows="3"
+          :rows="embedded ? 2 : 3"
           maxlength="500"
           show-word-limit
           placeholder="明确怎样算完成任务，减少双方沟通误差"
@@ -138,139 +156,145 @@ function confirmPublish() {
       </el-form-item>
     </fieldset>
 
-    <fieldset class="form-group">
-      <legend class="form-group__title">地点与交付提示</legend>
-      <p class="muted">校区、任务地点和送达地点会公开展示。具体门牌和取件码请填在私密提示里。</p>
-      <el-form-item prop="campus" label="所在校区">
-        <div class="campus-presets" role="radiogroup" aria-label="所在校区">
-          <button
-            v-for="preset in campusPresets"
-            :key="preset"
-            type="button"
-            role="radio"
-            class="campus-choice"
-            :class="{ 'is-active': form.campus === preset }"
-            :aria-checked="form.campus === preset"
-            @click="form.campus = preset"
-          >
-            {{ preset }}
-          </button>
-        </div>
-      </el-form-item>
-
-      <div class="form-row-2">
-        <el-form-item prop="location" :label="form.category === 'ERRAND' ? '取件地点' : '任务地点'">
-          <el-input v-model="form.location" maxlength="120" placeholder="例如：菜鸟驿站 / 图书馆二楼" />
+    <details class="form-section" :open="!embedded">
+      <summary class="form-group__title">地点与交付提示</summary>
+      <div class="form-group">
+        <p class="muted">校区、任务地点和送达地点会公开展示。具体门牌和取件码请填在私密提示里。</p>
+        <el-form-item prop="campus" label="所在校区">
+          <div class="campus-presets" role="radiogroup" aria-label="所在校区">
+            <button
+              v-for="preset in campusPresets"
+              :key="preset"
+              type="button"
+              role="radio"
+              :disabled="busy"
+              class="campus-choice"
+              :class="{ 'is-active': form.campus === preset }"
+              :aria-checked="form.campus === preset"
+              @click="form.campus = preset"
+            >
+              {{ preset }}
+            </button>
+          </div>
         </el-form-item>
-        <el-form-item prop="deliveryLocation" label="送达地点（选填）">
-          <el-input v-model="form.deliveryLocation" maxlength="120" placeholder="跑腿任务建议填写具体楼栋" />
+
+        <div class="form-row-2">
+          <el-form-item prop="location" :label="form.category === 'ERRAND' ? '取件地点' : '任务地点'">
+            <el-input v-model="form.location" maxlength="120" placeholder="例如：菜鸟驿站 / 图书馆二楼" />
+          </el-form-item>
+          <el-form-item prop="deliveryLocation" label="送达地点（选填）">
+            <el-input v-model="form.deliveryLocation" maxlength="120" placeholder="跑腿任务建议填写具体楼栋" />
+          </el-form-item>
+        </div>
+
+        <el-form-item prop="routeHint" label="路线与交付提示（私密，选填）">
+          <el-input
+            v-model="form.routeHint"
+            type="textarea"
+            :rows="2"
+            maxlength="300"
+            show-word-limit
+            placeholder="取件码、门牌等；接单后向对方显示"
+          />
         </el-form-item>
       </div>
+    </details>
 
-      <el-form-item prop="routeHint" label="路线与交付提示（私密，选填）">
-        <el-input
-          v-model="form.routeHint"
-          type="textarea"
-          :rows="2"
-          maxlength="300"
-          show-word-limit
-          placeholder="取件码、门牌等；接单后向对方显示"
-        />
-      </el-form-item>
-    </fieldset>
-
-    <fieldset class="form-group">
-      <legend class="form-group__title">招募方式</legend>
+    <details class="form-section" :open="!embedded">
+      <summary class="form-group__title">招募方式</summary>
+      <div class="form-group">
         <el-form-item prop="matchingMode" label="如何确定接单者">
           <el-select v-model="form.matchingMode" clearable placeholder="选择接单方式" style="width: 100%">
             <el-option v-for="(label, value) in matchingModes" :key="value" :label="label" :value="value" />
           </el-select>
         </el-form-item>
-      <p v-if="form.matchingMode" class="muted">
-        {{ form.matchingMode === 'APPLICATION' ? '申请人先留言，你需要在截止前选定一人，选中即开始。' : '第一位接单的同学直接开始任务。' }}
-      </p>
-      <el-form-item prop="deadline" label="招募截止时间（北京时间）">
-        <div class="deadline-field">
+        <p v-if="form.matchingMode" class="muted">
+          {{ form.matchingMode === 'APPLICATION' ? '申请人先留言，你需要在截止前选定一人，选中即开始。' : '第一位接单的同学直接开始任务。' }}
+        </p>
+        <el-form-item prop="deadline" label="招募截止时间（北京时间）">
+          <div class="deadline-field">
+            <el-date-picker
+              v-model="form.deadline"
+              type="datetime"
+              format="YYYY-MM-DD HH:mm"
+              value-format="YYYY-MM-DDTHH:mm:ss"
+              placeholder="请选择招募截止时间"
+            />
+            <div class="deadline-presets">
+              <button type="button" class="filter-chip" :disabled="busy" @click="setDeadlineHours(3)">3 小时后</button>
+              <button type="button" class="filter-chip" :disabled="busy" @click="setDeadlineHours(12)">12 小时后</button>
+              <button type="button" class="filter-chip" :disabled="busy" @click="setDeadlineHours(24)">明天此时</button>
+              <button type="button" class="filter-chip" :disabled="busy" @click="setDeadlineHours(72)">3 天后</button>
+            </div>
+          </div>
+        </el-form-item>
+
+        <el-form-item prop="deliveryDeadline" label="交付截止时间（北京时间）">
           <el-date-picker
-            v-model="form.deadline"
+            v-model="form.deliveryDeadline"
             type="datetime"
             format="YYYY-MM-DD HH:mm"
             value-format="YYYY-MM-DDTHH:mm:ss"
-            placeholder="请选择招募截止时间"
+            :disabled-date="disableDeliveryDate"
+            placeholder="请选择交付截止时间"
           />
-          <div class="deadline-presets">
-            <button type="button" class="filter-chip" @click="setDeadlineHours(3)">3 小时后</button>
-            <button type="button" class="filter-chip" @click="setDeadlineHours(12)">12 小时后</button>
-            <button type="button" class="filter-chip" @click="setDeadlineHours(24)">明天此时</button>
-            <button type="button" class="filter-chip" @click="setDeadlineHours(72)">3 天后</button>
-          </div>
-        </div>
-      </el-form-item>
-
-      <el-form-item prop="deliveryDeadline" label="交付截止时间（北京时间）">
-        <el-date-picker
-          v-model="form.deliveryDeadline"
-          type="datetime"
-          format="YYYY-MM-DD HH:mm"
-          value-format="YYYY-MM-DDTHH:mm:ss"
-          :disabled-date="disableDeliveryDate"
-          placeholder="请选择交付截止时间"
-        />
-      </el-form-item>
-      <p class="muted">招募截止后不能接单、申请或选人。交付截止须晚于招募截止，最晚为发单后 30 天。</p>
-    </fieldset>
-
-    <fieldset class="form-group">
-      <legend class="form-group__title">任务报酬</legend>
-      <el-form-item prop="rewardType" label="报酬方式">
-        <el-radio-group v-model="form.rewardType" :disabled="!!original">
-          <el-radio-button v-for="(label, value) in rewardTypes" :key="value" :value="value">{{ label }}</el-radio-button>
-        </el-radio-group>
-      </el-form-item>
-
-      <div v-if="form.rewardType === 'ONLINE'" class="points-row">
-        <el-form-item prop="rewardAmount" label="线上报酬金额（元）">
-          <div>
-            <el-input-number v-model="form.rewardAmount" :disabled="!!original" :min="1" :max="2147483647" :precision="0" controls-position="right" />
-
-          </div>
         </el-form-item>
-        <div class="payment-channel">
-          <span>支付方式</span><strong>站内积分</strong>
-          <span v-if="original">沿用已冻结的 {{ form.rewardAmount }} 积分。</span>
-          <span v-else class="tabular">当前可用 {{ availablePoints ?? '—' }} 积分</span>
-          <span v-if="!original && availablePoints !== undefined && form.rewardAmount && !insufficientPoints" class="tabular">
-            发布后冻结 {{ form.rewardAmount }} 积分，还可用 {{ availablePoints - form.rewardAmount }} 积分
-          </span>
-          <span class="muted">1 积分 = ¥1，发布时托管，验收后结算。</span>
-        </div>
-        <el-alert
-          v-if="insufficientPoints"
-          type="warning"
-          show-icon
-          :closable="false"
-          :title="`当前可用积分 ${availablePoints} 不足，请降低金额，或签到后再发布`"
-        />
+        <p class="muted">招募截止后不能接单、申请或选人。交付截止须晚于招募截止，最晚为发单后 30 天。</p>
       </div>
+    </details>
 
-      <p v-else-if="form.rewardType" class="muted">平台不托管报酬，也不会冻结积分。</p>
-      <el-form-item
-        prop="rewardDescription"
-        :label="form.rewardType === 'OFFLINE' ? '线下报酬说明' : '补充说明（选填）'"
-      >
-        <el-input
-          v-model="form.rewardDescription"
-          maxlength="200"
-          show-word-limit
-          :placeholder="form.rewardType === 'OFFLINE' ? '例如：请喝一杯奶茶 / 现场面议' : '可选填额外致谢或说明'"
-        />
-      </el-form-item>
+    <details ref="payment" class="form-section" :open="!embedded">
+      <summary class="form-group__title">任务报酬<span v-if="insufficientPoints" class="points-warning">可用积分不足</span></summary>
+      <div class="form-group">
+        <el-form-item prop="rewardType" label="报酬方式">
+          <el-radio-group v-model="form.rewardType" :disabled="!!original">
+            <el-radio-button v-for="(label, value) in rewardTypes" :key="value" :value="value">{{ label }}</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
 
-    </fieldset>
+        <div v-if="form.rewardType === 'ONLINE'" class="points-row">
+          <el-form-item prop="rewardAmount" label="线上报酬金额（元）">
+            <div>
+              <el-input-number v-model="form.rewardAmount" :disabled="!!original" :min="1" :max="2147483647" :precision="0" controls-position="right" />
+
+            </div>
+          </el-form-item>
+          <div class="payment-channel">
+            <span>支付方式</span><strong>站内积分</strong>
+            <span v-if="original">沿用已冻结的 {{ form.rewardAmount }} 积分。</span>
+            <span v-else class="tabular">当前可用 {{ availablePoints ?? '—' }} 积分</span>
+            <span v-if="!original && availablePoints !== undefined && form.rewardAmount && !insufficientPoints" class="tabular">
+              发布后冻结 {{ form.rewardAmount }} 积分，还可用 {{ availablePoints - form.rewardAmount }} 积分
+            </span>
+            <span class="muted">1 积分 = ¥1，发布时托管，验收后结算。</span>
+          </div>
+          <el-alert
+            v-if="insufficientPoints"
+            type="warning"
+            show-icon
+            :closable="false"
+            :title="`当前可用积分 ${availablePoints} 不足，请降低金额，或签到后再发布`"
+          />
+        </div>
+
+        <p v-else-if="form.rewardType" class="muted">平台不托管报酬，也不会冻结积分。</p>
+        <el-form-item
+          prop="rewardDescription"
+          :label="form.rewardType === 'OFFLINE' ? '线下报酬说明' : '补充说明（选填）'"
+        >
+          <el-input
+            v-model="form.rewardDescription"
+            maxlength="200"
+            show-word-limit
+            :placeholder="form.rewardType === 'OFFLINE' ? '例如：请喝一杯奶茶 / 现场面议' : '可选填额外致谢或说明'"
+          />
+        </el-form-item>
+      </div>
+    </details>
 
     <div class="editor-footer">
       <span class="publish-consequence">{{ original ? '报酬类型与金额已锁定。' : '草稿不送审、不冻结。发布后报酬类型与金额锁定。' }}</span>
-      <el-button v-if="!original" :disabled="busy" @click="emit('save', toDraftRequest(form))">保存到草稿箱</el-button>
+      <el-button v-if="!original" :disabled="busy || conflict" @click="emit('save', toDraftRequest(form))">保存到草稿箱</el-button>
       <el-button type="primary" native-type="submit" :loading="busy" :disabled="insufficientPoints || conflict">{{ original ? '核对修改' : '核对并发布' }}</el-button>
     </div>
   </el-form>
@@ -308,7 +332,7 @@ function confirmPublish() {
 .payment-channel { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 14px 16px; background: var(--color-surface-subtle); border-radius: var(--radius-control); margin-bottom: 12px; }
 .publish-consequence { margin-right: auto; align-self: center; color: var(--color-text-secondary); }
 
-.reward-hint { margin: 6px 0 0; color: var(--color-text-secondary); line-height: 1.55; }
+.points-warning { margin-left: 10px; color: var(--color-warning-text); }
 .task-editor-form {
   display: grid;
   gap: 24px;
@@ -322,10 +346,10 @@ function confirmPublish() {
   gap: 4px;
 }
 
-.form-group + .form-group {
-  padding-top: 20px;
-
-}
+.form-section { padding-top: 20px; }
+.form-section > summary { cursor: pointer; }
+.form-section > summary:hover { color: var(--color-brand); }
+.form-section > summary::marker { font-size: var(--font-size-xs); color: var(--color-text-muted); }
 
 .form-group__title {
   font-size: var(--font-size-base);
@@ -341,7 +365,8 @@ function confirmPublish() {
   gap: 0 16px;
 }
 
-.campus-field,
+.subject-fields { grid-template-columns: min(30%, 154px) minmax(0, 1fr); }
+
 .deadline-field {
   display: grid;
   gap: 8px;
@@ -391,7 +416,45 @@ function confirmPublish() {
   justify-content: flex-end;
   gap: 10px;
   padding-top: 16px;
-
+}
+.editor-footer .el-button + .el-button { margin-left: 0; }
+.task-editor-form.compact {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 0;
+}
+.compact .form-group { padding-bottom: 6px; }
+.compact .form-section { border-top: 1px solid var(--color-divider); padding: 0; }
+.compact .form-group__title {
+  padding-block: 7px;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.compact .form-section[open] .form-group__title { margin-bottom: 6px; color: var(--color-text); }
+.compact .muted { margin: 0 0 10px; }
+.compact :deep(.el-form-item) { margin-bottom: 10px; }
+.compact :deep(.el-form-item.is-error) { margin-bottom: 18px; }
+.compact :deep(.el-form-item__label) { margin-bottom: 4px; }
+.compact :deep(.el-textarea__inner) { height: 60px; }
+.compact .editor-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--color-surface);
+  margin-top: auto;
+  padding: 13px 0;
+  border-top: 1px solid var(--color-divider);
+}
+.compact .publish-consequence { flex: 1 1 170px; font-size: var(--font-size-xs); }
+@media (min-width: 881px) and (min-height: 860px) {
+  .compact > fieldset :deep(.el-textarea__inner) { height: 96px; }
+  .compact .form-group__title { padding-block: 11px; }
+}
+@media (max-width: 880px) {
+  .compact .editor-footer { position: static; }
 }
 
 @media (max-width: 640px) {

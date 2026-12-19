@@ -1,19 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
-import { ArrowLeft, Maximize2, Search } from '@lucide/vue'
-import { useTaskRecords, type TaskBoard } from '@/composables/task/useTaskRecords'
-import { deleteTaskDraft } from '@/api/task'
+import { ArrowLeft, Inbox, Maximize2, Search } from '@lucide/vue'
 import type { Schema } from '@/api/types'
-import { useAction } from '@/composables/useRequest'
+import { useTaskRecords, type TaskBoard } from '@/composables/task/useTaskRecords'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskEmptyOverview from '@/components/task/TaskEmptyOverview.vue'
 import TaskDetail from '@/components/task/TaskDetail.vue'
+import TaskPublisher from '@/components/task/TaskPublisher.vue'
 import TaskDraftRow from '@/components/task/TaskDraftRow.vue'
 import TaskWorkRow from '@/components/task/TaskWorkRow.vue'
-import { recordSelection, selectedRecord, taskRecordQuery, type TaskRecord } from '@/composables/task/taskOverview'
+import { draftRecordQuery, recordSelection, selectedRecord, taskRecordQuery, type TaskRecord } from '@/composables/task/taskOverview'
 
 const boards = [
   { key: 'overview', label: '待我处理' },
@@ -24,7 +22,6 @@ const boards = [
 
 const route = useRoute()
 const router = useRouter()
-const { busy, run } = useAction()
 
 const overview = useTaskOverviewStore()
 const board = computed<TaskBoard>(() => {
@@ -58,8 +55,14 @@ onScopeDispose(() => desktop.removeEventListener('change', resize))
 
 const selection = computed(() => board.value === 'drafts' ? undefined : recordSelection(route.query))
 const current = computed(() => selectedRecord(rows.value, route.query))
-const split = computed(() => wide.value && board.value !== 'drafts' &&
-  !!(selection.value || rows.value.length || filtered.value || (!records.value && loading.value)))
+const drafts = computed(() => records.value?.kind === 'drafts' ? records.value.result.items : undefined)
+const draftId = computed(() => board.value === 'drafts' ? recordSelection(route.query, 'draft') : undefined)
+const savedDraft = shallowRef<Schema<'TaskDraftView'>>()
+const listedDraft = computed(() => drafts.value?.find(item => item.id && item.id === draftId.value))
+// 保存可能改变排序或让标题不再命中搜索，编辑区仍停留在刚保存的草稿上。
+const draft = computed(() => listedDraft.value ?? (draftId.value && savedDraft.value?.id === draftId.value ? savedDraft.value : undefined))
+const split = computed(() => wide.value && !needsVerification.value)
+const empty = computed(() => records.value && !records.value.result.items?.length)
 const emptyOverview = computed(() => board.value === 'overview' && records.value && !error.value &&
   !records.value.result.total && !rows.value.length && !selection.value)
 
@@ -76,10 +79,39 @@ watch([rows, wide, selection], ([items, desktopView, taskId]) => {
   }
 }, { flush: 'post' })
 
+watch([drafts, wide, draftId], ([items, desktopView, id]) => {
+  if (id !== savedDraft.value?.id) savedDraft.value = undefined
+  if (!items || route.name !== 'my-tasks' || draft.value || (!items.length && page.value > 1)) return
+  const first = items[0]?.id
+  if (desktopView && first) void router.replace({ query: draftRecordQuery(route.query, first) })
+  else if (id) void router.replace({ query: taskRecordQuery(route.query) })
+}, { flush: 'post' })
+
+function refreshDrafts(saved?: Schema<'TaskDraftView'>) {
+  savedDraft.value = saved
+  void reload()
+}
+
+async function openCopy(copy: Schema<'TaskDraftView'>) {
+  if (!copy.id) return
+  const sameList = !filtered.value && page.value === 1 && sort.value === 'NEWEST'
+  savedDraft.value = copy
+  await router.replace({ query: draftRecordQuery({}, copy.id) })
+  if (sameList) await reload()
+}
+
 const list = ref<HTMLElement>()
 const detail = ref<HTMLElement>()
 let savedList = router.options.history.state.taskListTop
 let savedDetail = router.options.history.state.taskDetailTop
+
+// 保存会按编辑时间重新排序，左栏跟随当前草稿，右栏保留编辑位置。
+watch(listedDraft, item => {
+  if (!item || !wide.value || !list.value || savedList !== undefined) return
+  if (item === drafts.value?.[0]) list.value.scrollTop = 0
+  else list.value.querySelector('.selected')?.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
+
 onBeforeRouteLeave(() => {
   if (window.history.state?.current !== route.fullPath) return
   window.history.replaceState({
@@ -110,19 +142,7 @@ function selectBoard(next: TaskBoard) {
   void router.replace({ query: { board: next === 'overview' ? undefined : next } })
 }
 
-async function removeDraft(draft: Schema<'TaskDraftView'>) {
-  if (!draft.id) return
-  try {
-    await ElMessageBox.confirm('删除后无法恢复这份草稿。', '删除草稿', {
-      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消'
-    })
-  } catch {
-    return
-  }
-  const id = draft.id
-  await run(() => deleteTaskDraft(id, draft.draftVersion), '草稿已删除')
-  await reload()
-}
+watch(draft, restoreDetail, { flush: 'post' })
 </script>
 
 <template>
@@ -144,14 +164,9 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
 
     <TaskEmptyOverview v-if="emptyOverview" />
     <div v-else class="workspace-body" :class="{ split }">
-      <div v-show="wide || !selection" ref="list" class="work-list" role="region" aria-label="任务列表">
+      <div v-show="wide || (!selection && !draft)" ref="list" class="work-list" role="region" aria-label="任务列表">
         <header v-if="board !== 'overview' && !needsVerification" class="work-head">
-          <el-radio-group v-if="board === 'accepted' || board === 'applications'" :model-value="board" aria-label="参与记录"
-            @change="selectBoard($event === 'accepted' ? 'accepted' : 'applications')">
-            <el-radio-button value="accepted">接单记录</el-radio-button>
-            <el-radio-button value="applications">申请记录</el-radio-button>
-          </el-radio-group>
-          <form v-if="filtered || records?.result.total || !records" class="work-filters" role="search" @submit.prevent="filter('q', searchText)">
+          <form class="work-filters" role="search" @submit.prevent="filter('q', searchText)">
             <el-input v-model="searchText" clearable :placeholder="searchHint" :aria-label="searchHint" @clear="filter('q', '')">
               <template #prefix><button type="submit" aria-label="搜索"><Search :size="16" /></button></template>
             </el-input>
@@ -159,10 +174,17 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
               <el-option label="全部状态" value="" />
               <el-option v-for="(label, value) in statuses" :key="value" :label="label" :value="value" />
             </el-select>
-            <el-select :model-value="sort" aria-label="排序方式" @change="filter('sort', $event)">
+            <span v-else class="draft-count">{{ records ? records.result.total + ' 份草稿' : '' }}</span>
+            <el-select class="sort" :model-value="sort" aria-label="排序方式" @change="filter('sort', $event)">
               <el-option v-for="(label, value) in sorts" :key="value" :label="label" :value="value" />
             </el-select>
           </form>
+          <div v-if="board === 'accepted' || board === 'applications'" class="segment-group" role="group" aria-label="参与记录">
+            <button type="button" class="segment-btn" :class="{ 'is-active': board === 'accepted' }"
+              :aria-pressed="board === 'accepted'" @click="selectBoard('accepted')">接单记录</button>
+            <button type="button" class="segment-btn" :class="{ 'is-active': board === 'applications' }"
+              :aria-pressed="board === 'applications'" @click="selectBoard('applications')">申请记录</button>
+          </div>
         </header>
 
         <section v-if="needsVerification" class="verify-prompt">
@@ -173,14 +195,14 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
         </section>
 
         <template v-else>
-          <LoadState :loading="loading && !records" :error="error" :empty="!records?.result.items?.length && (!split || !!selection)" :empty-text="emptyText" @retry="reload">
+          <LoadState :loading="loading && !records" :error="error" :empty="empty && (!split || !!selection || !!draft)" :empty-text="emptyText" @retry="reload">
             <template #empty>
               <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
-              <router-link v-else-if="board === 'drafts'" class="action-link" :to="{ name: 'task-publish' }">去发布任务</router-link>
+              <router-link v-else-if="board === 'drafts' || board === 'published'" class="action-link" :to="{ name: 'task-publish' }">去发布任务</router-link>
               <router-link v-else-if="!selection" class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去发现找任务</router-link>
             </template>
-            <template v-if="records?.kind === 'drafts'">
-              <TaskDraftRow v-for="draft in records.result.items" :key="draft.id" :draft="draft" :busy="busy" @remove="removeDraft(draft)" />
+            <template v-if="drafts">
+              <TaskDraftRow v-for="item in drafts" :key="item.id" :draft="item" :wide="wide" :selected="item === draft" />
             </template>
             <template v-else>
               <TaskWorkRow v-for="row in rows" :key="row.application?.id ?? row.item.taskId"
@@ -193,11 +215,27 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
         </template>
       </div>
 
-      <div v-if="split && records && !rows.length && !selection && !error" class="no-results">
+      <div v-if="split && empty && !selection && !draft && !error" class="no-results">
+        <Inbox :size="30" aria-hidden="true" />
         <p>{{ emptyText }}</p>
-        <router-link class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
+        <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
+        <router-link v-else-if="board === 'published' || board === 'drafts'" class="action-link" :to="{ name: 'task-publish' }">去发布任务</router-link>
+        <div v-else class="actions">
+          <router-link v-if="board === 'accepted'" class="action-link" replace :to="{ query: { board: 'applications' } }">查看申请记录</router-link>
+          <router-link class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去发现找任务</router-link>
+        </div>
       </div>
-      <div v-if="selection" :key="selection" ref="detail" class="detail-pane" role="region" aria-label="任务详情">
+      <div v-if="draft" :key="draft.id" ref="detail" class="draft-pane" role="region" aria-label="编辑草稿">
+        <router-link v-if="!wide" class="crumb-back" replace :to="{ query: taskRecordQuery(route.query) }">
+          <ArrowLeft :size="15" />返回列表
+        </router-link>
+        <div v-if="wide && !listedDraft && !loading && !error" class="retained">
+          <span>这份草稿已不在当前列表中</span>
+          <router-link class="action-link" replace :to="{ query: taskRecordQuery(route.query) }">返回列表</router-link>
+        </div>
+        <TaskPublisher :draft="draft" :refreshing="loading" @changed="refreshDrafts" @copied="openCopy" />
+      </div>
+      <div v-else-if="selection" :key="selection" ref="detail" class="detail-pane" role="region" aria-label="任务详情">
         <router-link v-if="!wide" class="crumb-back" replace :to="{ query: taskRecordQuery(route.query) }">
           <ArrowLeft :size="15" />返回列表
         </router-link>
@@ -215,6 +253,7 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
 
 <style scoped>
 .task-workspace {
+  --task-selection: #f2e9f6;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   flex: 1;
@@ -244,13 +283,17 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
 .task-menu button:hover, .separate:hover { color: var(--color-brand); }
 .task-menu button[aria-current] { border-bottom-color: var(--color-brand); color: var(--color-brand); font-weight: 650; }
 .separate { margin-left: auto; color: var(--color-text-muted); font-size: var(--font-size-sm); }
-.workspace-body, .work-list, .detail-pane { min-height: 0; min-width: 0; }
+.workspace-body, .work-list, .detail-pane, .draft-pane { min-height: 0; min-width: 0; }
 .workspace-body { display: grid; grid-template-rows: minmax(0, 1fr); }
 .split { grid-template-columns: 317px minmax(0, 1fr); }
-.detail-pane, .work-list { overflow: auto; overscroll-behavior: contain; }
+.draft-pane, .detail-pane, .work-list { overflow: auto; overscroll-behavior: contain; }
 .detail-pane { padding: 28px 24px 28px 32px; scrollbar-gutter: stable; }
-.work-list { padding: 22px var(--task-gutter); container-type: inline-size; }
+.draft-pane { display: flex; flex-direction: column; padding: 22px 24px 0 32px; scrollbar-gutter: stable; scroll-padding-block: 16px 86px; }
+.work-list { padding: 22px var(--task-gutter); }
 .no-results, .workspace-body:not(.split) .verify-prompt { margin: auto; text-align: center; color: var(--color-text-secondary); }
+.no-results { display: grid; justify-items: center; gap: 10px; }
+.no-results svg { color: var(--color-text-muted); }
+.no-results p { margin: 0; }
 .workspace-body:not(.split) .work-list { display: flex; flex-direction: column; }
 .workspace-body:not(.split) .work-list :deep(.load-empty) { margin: auto; padding-bottom: 10%; }
 .work-list :deep(.empty-state__text) { color: var(--color-text-secondary); font-size: var(--font-size-base); }
@@ -261,31 +304,31 @@ async function removeDraft(draft: Schema<'TaskDraftView'>) {
 .split .work-list :deep(.load-empty) { background: transparent; }
 .split .work-list :deep(.work-row + .work-row) { margin-top: 6px; }
 .work-list :deep(.el-pagination) { justify-content: center; }
-.work-head, .work-filters, .verify-prompt, .retained { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.work-head, .verify-prompt, .retained { justify-content: space-between; }
-.work-head { margin-bottom: 16px; }
-.work-head:empty { display: none; }
-.work-filters { flex: 1; justify-content: end; }
-.work-filters .el-input { width: min(100%, 280px); }
-.work-filters button { border: none; display: flex; background: none; padding: 0; color: inherit; }
-.work-filters .el-select { width: 136px; }
+.verify-prompt, .retained { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .retained { margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--color-divider); color: var(--color-text-muted); font-size: var(--font-size-sm); }
-@container (max-width: 800px) {
-  .work-head { display: grid; grid-template-columns: minmax(0,1fr); margin: 4px 4px 12px; }
-  .work-filters { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
-  .work-filters .el-input { grid-column: 1/-1; width: 100%; }
-  .work-filters .el-select { width: 100%; }
-  .work-head :deep(.el-radio-button) { flex: 1; }
-  .work-head :deep(.el-radio-button__inner) { width: 100%; }
-}
+.work-head { display: grid; gap: 8px; margin: 4px 4px 12px; }
+.work-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; align-items: center; }
+.work-filters button { display: flex; padding: 0; border: 0; background: none; color: inherit; }
+.work-filters .el-input { grid-column: 1 / -1; }
+.work-filters :deep(.el-input__wrapper) { min-height: 34px; background-color: var(--color-surface-muted); }
+.work-filters :deep(.el-input__wrapper:not(.is-focus)), .work-filters :deep(.el-select__wrapper:not(.is-focused)) { box-shadow: none; }
+.work-filters :deep(.el-select__wrapper) { background: transparent; min-height: 25px; padding: 2px 5px; font-size: .8125rem; }
+.work-filters :deep(.el-select__wrapper:hover) { background: var(--color-surface-muted); }
+.sort :deep(.el-select__placeholder) { text-align: right; }
+.draft-count { padding-left: 5px; color: var(--color-text-muted); font-size: .8125rem; }
+.work-head .segment-group { border-color: transparent; }
+.work-head .segment-btn { flex: 1; font-size: .8125rem; }
+.work-head .segment-btn:not(.is-active) { font-weight: 400; }
 @media (max-width: 880px) {
   .task-workspace { display: flex; flex-direction: column; flex: 1 0 auto; }
   .workspace-body { display: flex; flex-direction: column; flex: 1; }
   .work-list, .empty-overview { flex: 1; }
   .task-menu { min-height: 50px; padding: 0 14px; gap: clamp(10px, 4vw, 24px); }
   .task-menu button { padding-inline: 0; font-size: var(--font-size-sm); gap: 3px; }
-  .work-list, .detail-pane { padding: 12px 14px 20px; overflow: visible; scrollbar-gutter: auto; }
-  .detail-pane .crumb-back { margin-bottom: 14px; }
+  .work-list, .detail-pane, .draft-pane { padding: 12px 14px 20px; overflow: visible; scrollbar-gutter: auto; }
+  .detail-pane .crumb-back, .draft-pane .crumb-back { margin-bottom: 14px; }
+  .work-filters :deep(.el-select__wrapper), .work-head .segment-group { min-height: 36px; }
+  .work-head .segment-btn { height: 100%; }
 }
 @media (max-width: 400px) {
   .task-menu { gap: 6px; justify-content: space-between; padding-inline: 12px; }
