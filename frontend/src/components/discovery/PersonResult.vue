@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { BadgeCheck, Check, Plus } from '@lucide/vue'
-import { followUser, unfollowUser } from '@/api/account'
 import type { Schema } from '@/api/types'
-import { useAction } from '@/composables/useRequest'
+import { discoveryFollowsKey } from '@/composables/useDiscoveryFollows'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
@@ -11,19 +10,10 @@ import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import SearchText from './SearchText.vue'
 
 const props = defineProps<{ person: Schema<'UserSearchView'>; featured: boolean }>()
-const emit = defineEmits<{ follow: [person: Schema<'UserSearchView'>] }>()
 const session = useSessionStore()
 const search = useDiscoverySearch()
-const { busy, run } = useAction()
-const following = computed(() => !!props.person.followedByCurrentUser)
-
-async function toggleFollow() {
-  const id = props.person.userId
-  if (!id || id === session.identity?.id) return
-  const action = following.value ? unfollowUser : followUser
-  const updated = { ...props.person, followedByCurrentUser: !following.value }
-  if (await run(() => action(id))) emit('follow', updated)
-}
+const follows = inject(discoveryFollowsKey)!
+const following = computed(() => !!props.person.userId && !!follows.following(props.person.userId, props.person.followedByCurrentUser))
 </script>
 
 <template>
@@ -39,7 +29,7 @@ async function toggleFollow() {
     </router-link>
     <div v-if="person.userId !== session.identity?.id" class="actions">
       <el-button :type="following ? 'info' : 'primary'" :plain="!following" :text="following" :bg="following"
-        :loading="busy" :aria-pressed="following" @click="toggleFollow">
+        :loading="follows.pending.has(person.userId)" :aria-pressed="following" @click="follows.setFollowing(person.userId, !following)">
         <Check v-if="following" :size="14" /><Plus v-else :size="14" />
         {{ following ? '已关注' : '关注' }}
       </el-button>

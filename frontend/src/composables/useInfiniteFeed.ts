@@ -28,15 +28,16 @@ export function useInfiniteFeed<T>(options: {
   const loadMoreError = ref('')
   const hasMore = ref(false)
   let requestSeq = 0
+  let listRevision = feedRevision()
 
   async function runFetch(nextPage: number, append: boolean) {
     const seq = ++requestSeq
     const key = cacheKey()
-    const revision = feedRevision()
     if (append) {
       loadingMore.value = true
       loadMoreError.value = ''
     } else {
+      listRevision = feedRevision()
       loading.value = true
       loadingMore.value = false
       error.value = ''
@@ -67,7 +68,8 @@ export function useInfiniteFeed<T>(options: {
       } else {
         hasMore.value = incoming.length >= pageSize
       }
-      if (key && revision === feedRevision()) saveFeedSnapshot(key, { items: items.value, total: total.value, page: page.value, hasMore: hasMore.value })
+      // 追加新页时，不能把操作前已经失效的前几页重新写回缓存。
+      if (key && listRevision === feedRevision()) saveFeedSnapshot(key, { items: items.value, total: total.value, page: page.value, hasMore: hasMore.value })
     } catch (err) {
       if (seq !== requestSeq) return
       const message = errorMessage(err)
@@ -94,6 +96,7 @@ export function useInfiniteFeed<T>(options: {
     const snapshot = key ? getFeedSnapshot<T>(key) : undefined
     if (!snapshot) return reload()
     requestSeq++
+    listRevision = feedRevision()
     items.value = snapshot.items
     total.value = snapshot.total
     page.value = snapshot.page

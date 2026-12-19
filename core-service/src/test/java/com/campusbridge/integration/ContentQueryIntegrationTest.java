@@ -276,6 +276,21 @@ class ContentQueryIntegrationTest {
     }
 
     @Test
+    void feedShowsWhetherTheViewerFollowsEachPostAndTaskAuthor() {
+        post("PUBLISHED", baseTime);
+        insert(INSERT_POST, follower, keyword, "PUBLISHED", baseTime.minusSeconds(1), baseTime);
+        task("OPEN", baseTime.minusSeconds(2), baseTime.plusDays(2));
+        jdbc.update("INSERT INTO user_follows(follower_id,followee_id) VALUES (?,?)", follower, author);
+
+        assertThat(query(null, null, 1, 20, follower).items())
+                .extracting(ContentItemView::viewerFollowsAuthor).containsExactly(true, false, true);
+        assertThat(query(null, null, 1, 20, author).items())
+                .extracting(ContentItemView::viewerFollowsAuthor).containsExactly(false, false, false);
+        assertThat(query(null, null, 1, 20).items())
+                .extracting(ContentItemView::viewerFollowsAuthor).containsExactly(false, false, false);
+    }
+
+    @Test
     void followingOnlyKeepsFollowedAuthorsAndRequiresLogin() {
         post("PUBLISHED", baseTime);
         task("OPEN", baseTime.minusSeconds(2), baseTime.plusDays(2));
@@ -289,6 +304,7 @@ class ContentQueryIntegrationTest {
 
         var page = content.listContent(following, follower);
         assertThat(page.total()).isEqualTo(2L);
+        assertThat(page.items()).allMatch(ContentItemView::viewerFollowsAuthor);
 
         var stranger = content.listContent(following, author);
         assertThat(stranger.total()).isZero();

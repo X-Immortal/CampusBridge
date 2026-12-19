@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, provide, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import banner from '@/assets/illustrations/campus-banner.svg'
 import { contentFilters, discoveryQuery } from '@/composables/discovery'
+import { discoveryFollowsKey, useDiscoveryFollows } from '@/composables/useDiscoveryFollows'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
 import ContentFeed from '@/components/discovery/ContentFeed.vue'
@@ -17,6 +18,7 @@ const search = useDiscoverySearch()
 const feed = useTemplateRef('feed')
 const filters = computed(() => contentFilters(route.query))
 const mixed = computed(() => search.view === 'latest' && !filters.value.followingOnly)
+provide(discoveryFollowsKey, useDiscoveryFollows())
 
 function toggleTopic(topic: string) {
   const tag = topic === route.query.tag ? undefined : topic

@@ -8280,6 +8280,9 @@ components:
             type: string
         title:
           type: string
+        viewerFollowsAuthor:
+          type: boolean
+          description: 当前请求用户是否已关注作者，未登录时为 false
         viewerLiked:
           type: boolean
           description: 当前请求用户是否已点赞

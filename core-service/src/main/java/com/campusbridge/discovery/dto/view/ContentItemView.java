@@ -42,7 +42,8 @@ public record ContentItemView(
         int likeCount,
         @Schema(description = "帖子收藏总数，任务条目为 0") int markCount,
         @Schema(description = "当前请求用户是否已点赞") boolean viewerLiked,
-        @Schema(description = "当前请求用户是否已收藏") boolean viewerMarked) {
+        @Schema(description = "当前请求用户是否已收藏") boolean viewerMarked,
+        @Schema(description = "当前请求用户是否已关注作者，未登录时为 false") boolean viewerFollowsAuthor) {
     public ContentItemView {
         tags = tags == null ? List.of() : tags.stream().sorted().toList();
         images = images == null ? List.of() : images;
@@ -57,7 +58,7 @@ public record ContentItemView(
                       String deliveryLocation, MatchingMode matchingMode,
                       RewardType rewardType, Integer rewardAmount, String rewardDescription,
                       Integer replyCount, Integer likeCount, Integer markCount,
-                      Boolean viewerLiked, Boolean viewerMarked) {
+                      Boolean viewerLiked, Boolean viewerMarked, Boolean viewerFollowsAuthor) {
         public ContentItemView toView(ApiPaths apiPaths, List<Long> imageFileIds) {
             List<String> images = imageFileIds == null ? List.of()
                     : imageFileIds.stream().map(fileId -> apiPaths.postImage(sourceId, fileId)).toList();
@@ -69,7 +70,8 @@ public record ContentItemView(
                     replyCount == null ? 0 : replyCount,
                     likeCount == null ? 0 : likeCount,
                     markCount == null ? 0 : markCount,
-                    Boolean.TRUE.equals(viewerLiked), Boolean.TRUE.equals(viewerMarked));
+                    Boolean.TRUE.equals(viewerLiked), Boolean.TRUE.equals(viewerMarked),
+                    Boolean.TRUE.equals(viewerFollowsAuthor));
         }
     }
 }

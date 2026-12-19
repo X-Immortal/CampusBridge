@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, Clock, MapPin, MessageSquare, Star, ThumbsUp } from '@lucide/vue'
+import { ArrowRight, Clock, MapPin, MessageSquare, Plus, Star, ThumbsUp } from '@lucide/vue'
 import { cancelInteraction, createInteraction, getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
 import type { ProfileItem } from '@/composables/profile'
 import { postStatuses } from '@/constants/community'
 import { searchExcerpt } from '@/composables/discovery'
+import { discoveryFollowsKey } from '@/composables/useDiscoveryFollows'
 import { useAction } from '@/composables/useRequest'
 import { taskCategories, matchingModes, taskStatuses } from '@/constants/task'
 import { useSessionStore } from '@/stores/session'
@@ -26,6 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{ topic: [tag: string]; unmarked: [] }>()
 
 const session = useSessionStore()
+const follows = inject(discoveryFollowsKey, null)
 const router = useRouter()
 const route = useRoute()
 const { busy: reacting, run: runReact } = useAction()
@@ -126,12 +128,24 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           <router-link
             v-if="!hideAuthor && item.authorId"
             class="feed-card__name"
+            :title="item.authorName"
             :to="{ name: 'user-profile', params: { userId: item.authorId } }"
           >
             {{ item.authorName || '同学' }}
           </router-link>
           <strong v-else-if="!hideAuthor" class="feed-card__name">{{ item.authorName || '同学' }}</strong>
           <span v-if="isTask" class="feed-card__kind">{{ categoryLabel }}</span>
+          <button
+            v-if="follows && item.authorId && item.authorId !== session.identity?.id &&
+              follows.following(item.authorId, item.viewerFollowsAuthor) === false"
+            type="button"
+            class="feed-card__follow"
+            :aria-label="`关注${item.authorName || '这位同学'}`"
+            :disabled="follows.pending.has(item.authorId)"
+            @click="requireLogin() && follows.setFollowing(item.authorId, true, '已关注')"
+          >
+            <Plus :size="14" aria-hidden="true" />关注
+          </button>
           <span v-if="taskStatus" class="feed-card__status" :class="{ 'is-open': taskStatus === 'OPEN' }">
             {{ taskStatuses[taskStatus] }}
           </span>
@@ -336,6 +350,29 @@ async function toggle(kind: 'LIKE' | 'MARK') {
 a.feed-card__name:hover {
   color: var(--color-brand);
 }
+
+.feed-card__follow {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  margin-block: -3px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-brand);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 20px;
+  transition: background-color var(--transition-fast);
+}
+
+.feed-card__follow:hover:not(:disabled) {
+  background: var(--color-brand-soft);
+}
+
+.feed-card__follow:disabled { opacity: 0.6; }
 
 .feed-card__kind {
   flex-shrink: 0;
@@ -554,6 +591,13 @@ a.feed-card__name:hover {
     font-size: 1rem;
   }
 }
+
+@media (max-width: 360px) {
+  .feed-card__head { gap: 8px; }
+  .feed-card__name-row { gap: 5px; }
+  .feed-card__follow { padding-inline: 2px; }
+}
+
 .feed-card--compact .feed-card__body {
   -webkit-line-clamp: 2;
 }

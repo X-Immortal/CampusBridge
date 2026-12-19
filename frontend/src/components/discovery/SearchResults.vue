@@ -2,7 +2,7 @@
 import { computed, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchUsers } from '@/api/account'
-import type { Query, Result, Schema } from '@/api/types'
+import type { Query, Result } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
@@ -31,12 +31,6 @@ const showMatches = computed(() => showPeople.value && (peopleOnly.value || !!pe
 const filtered = computed(() => props.filters.followingOnly || props.filters.tag ||
   props.filters.category || props.filters.campus || props.filters.rewardType)
 
-function updateFollow(person: Schema<'UserSearchView'>) {
-  const result = people.value
-  if (!result?.items) return
-  people.value = { ...result, items: result.items.map(item => item.userId === person.userId ? person : item) }
-}
-
 function reloadPeople() {
   people.value = undefined
   if (showPeople.value) void load(() => searchUsers({ keyword: search.keyword, page: page.value, size: 12 }))
@@ -55,7 +49,7 @@ watch([showPeople, () => search.keyword, page, () => session.identity?.id], relo
         <template #empty>
           <router-link class="action-link" :to="{ query: { q: search.keyword } }">查看相关内容</router-link>
         </template>
-        <PeopleResults v-if="people" :results="people" :preview="!peopleOnly" :empty-feed="feed?.empty" @follow="updateFollow" />
+        <PeopleResults v-if="people" :results="people" :preview="!peopleOnly" :empty-feed="feed?.empty" />
         <PagePagination v-if="peopleOnly" v-model="page" :size="people?.size" :total="people?.total" />
       </LoadState>
       <ContentFeed v-if="!peopleOnly" ref="feed" :filters="filters"

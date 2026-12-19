@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.20 · **更新日期：** 2026-12-20
+**版本：** 1.21 · **更新日期：** 2026-12-20
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
@@ -65,7 +65,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 
 个人主页的 `GET /users/{userId}/tasks` 返回该用户公开发布的任务，状态为招募中（`OPEN`）、进行中（`IN_PROGRESS`）或已完成（`COMPLETED`）。主页与内容流中的任务都提供接单方式 `matchingMode`、送达地点 `deliveryLocation` 和描述摘要 `summary`。摘要取描述前 120 个字符，超出时追加 `...`。
 
-内容流使用 `keyword`、`tag`、`itemTypes`、`sortBy`、`page` 和 `size` 查询，`followingOnly=true` 时只返回当前用户已关注作者发布的内容，未登录调用返回 401。`category`、`campus`、`rewardType` 三个任务条件设置后内容流只返回任务条目；`tag` 设置后只返回帖子条目，两类条件不能同时生效。每条 `ContentItemView` 附带作者头像 `authorAvatarUrl`、帖子配图地址 `images` 与 `imageCount`、回复数 `replyCount`、点赞数 `likeCount`、收藏总数 `markCount`，以及当前请求用户的 `viewerLiked`、`viewerMarked`；帖子状态为 `PUBLISHED`，任务状态为 `OPEN`。任务条目另带任务品类 `category` 和 `deadline`，配图为空，三项互动计数均为 0。
+内容流使用 `keyword`、`tag`、`itemTypes`、`sortBy`、`page` 和 `size` 查询，`followingOnly=true` 时只返回当前用户已关注作者发布的内容，未登录调用返回 401。`category`、`campus`、`rewardType` 三个任务条件设置后内容流只返回任务条目；`tag` 设置后只返回帖子条目，两类条件不能同时生效。每条 `ContentItemView` 附带作者头像 `authorAvatarUrl`、帖子配图地址 `images` 与 `imageCount`、回复数 `replyCount`、点赞数 `likeCount`、收藏总数 `markCount`，以及当前请求用户的点赞状态 `viewerLiked`、收藏状态 `viewerMarked` 和作者关注状态 `viewerFollowsAuthor`。未登录时这三个状态均为 `false`。帖子状态为 `PUBLISHED`，任务状态为 `OPEN`。任务条目另带任务品类 `category` 和 `deadline`，配图为空，三项互动计数均为 0。
 
 积分账户、每日签到和积分流水分别使用 `GET /points`（含 `checkedInToday` 与 `recentCheckInDates`，后者按北京时间倒序列出含今日在内近七天的签到日期，数组长度即签到天数）、`POST /points/check-ins` 和 `GET /points/transactions`，签到按北京时间自然日记账。积分流水按编号倒序分页，每条含 `remark`。可选参数 `before` 将分页结果限制为编号小于该值的流水。
 

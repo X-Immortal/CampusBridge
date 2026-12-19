@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ChevronDown, ChevronRight, ChevronUp } from '@lucide/vue'
-import type { Result, Schema } from '@/api/types'
+import type { Result } from '@/api/types'
 import { relatedPeople } from '@/composables/discovery'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import PersonResult from './PersonResult.vue'
 import RecentPublications from './RecentPublications.vue'
 
 const props = defineProps<{ results: Result<'searchUsers'>; preview?: boolean; emptyFeed?: boolean }>()
-const emit = defineEmits<{ follow: [person: Schema<'UserSearchView'>] }>()
 const search = useDiscoverySearch()
 const expanded = computed(() => search.expandedKeyword === search.keyword)
 const people = computed(() => props.results.items ?? [])
@@ -23,7 +22,7 @@ const match = computed(() => {
 
 <template>
   <section class="people" aria-label="匹配的同学">
-    <PersonResult v-for="person in shown" :key="person.userId" :person="person" :featured="!!match" @follow="emit('follow', $event)" />
+    <PersonResult v-for="person in shown" :key="person.userId" :person="person" :featured="!!match" />
     <div v-if="preview && remaining > 0" class="more">
       <button type="button" :aria-expanded="expanded" @click="search.expandedKeyword = expanded ? '' : search.keyword">
         {{ expanded ? '收起' : '再看 ' + remaining + ' 位同学' }}

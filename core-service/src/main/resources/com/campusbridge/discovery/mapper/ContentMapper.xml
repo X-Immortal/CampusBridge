@@ -29,6 +29,7 @@
       <arg name="markCount" column="mark_count" javaType="java.lang.Integer"/>
       <arg name="viewerLiked" column="viewer_liked" javaType="java.lang.Boolean"/>
       <arg name="viewerMarked" column="viewer_marked" javaType="java.lang.Boolean"/>
+      <arg name="viewerFollowsAuthor" column="viewer_follows_author" javaType="java.lang.Boolean"/>
     </constructor>
   </resultMap>
 
@@ -140,9 +141,11 @@
       content.delivery_location, content.matching_mode,
       reward_type, reward_amount, reward_description, content.reply_count, content.like_count, content.mark_count,
       (likes.target_id IS NOT NULL) AS viewer_liked,
-      (marks.target_id IS NOT NULL) AS viewer_marked
+      (marks.target_id IS NOT NULL) AS viewer_marked,
+      (uf.followee_id IS NOT NULL) AS viewer_follows_author
     FROM (<include refid="contentRows"/>) content
     LEFT JOIN user_profiles profile ON profile.user_id = content.author_id
+    LEFT JOIN user_follows uf ON uf.follower_id = #{viewerId} AND uf.followee_id = content.author_id
     LEFT JOIN post_interactions likes ON likes.user_id = #{viewerId}
       AND likes.target_type = 'POST' AND likes.target_id = content.source_id
       AND likes.type = 'LIKE' AND content.item_type = 'POST'

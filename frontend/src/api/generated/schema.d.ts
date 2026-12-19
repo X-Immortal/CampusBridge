@@ -3194,6 +3194,8 @@ export interface components {
             summary?: string;
             tags: string[];
             title?: string;
+            /** @description 当前请求用户是否已关注作者，未登录时为 false */
+            viewerFollowsAuthor?: boolean;
             /** @description 当前请求用户是否已点赞 */
             viewerLiked?: boolean;
             /** @description 当前请求用户是否已收藏 */
