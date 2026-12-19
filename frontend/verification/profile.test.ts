@@ -1,22 +1,42 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { cooperationRows, profilePost, profileTask } from '@/composables/profile'
+import { profilePost, profileReviewSummary, profileTask } from '@/composables/profile'
 
 it('合作记录按主页用户的角色分别统计，未收到评价时仍显示完成和违约次数', () => {
-  const rows = cooperationRows({
+  const summary = profileReviewSummary({
+    averageRating: 4,
     requesterCompletedCount: 2, requesterBreachCount: 1, requesterReviewCount: 0, requesterPositiveRate: 0,
     providerCompletedCount: 5, providerReviewCount: 3, providerPositiveRate: 2 / 3
   })
-  assert.deepEqual(rows, [
-    { role: '发布者', completed: 2, reviews: 0, positive: '—', breaches: 1 },
-    { role: '接单者', completed: 5, reviews: 3, positive: '67%', breaches: 0 }
+  assert.equal(summary.averageRating, '4.0')
+  assert.equal(summary.reviewCount, 3)
+  assert.deepEqual(summary.roles, [
+    { role: '发布者', completed: 2, reviews: 0, positiveRate: undefined, breaches: 1 },
+    { role: '接单者', completed: 5, reviews: 3, positiveRate: '67%', breaches: 0 }
   ])
 })
 
 it('有评价且没有好评时显示 0%，与暂无评价区分', () => {
-  const rows = cooperationRows({ requesterReviewCount: 1, requesterPositiveRate: 0 })
-  assert.equal(rows[0].positive, '0%')
-  assert.equal(rows[1].positive, '—')
+  const { roles } = profileReviewSummary({ requesterReviewCount: 1, requesterPositiveRate: 0 })
+  assert.equal(roles[0].positiveRate, '0%')
+  assert.equal(roles[1].positiveRate, undefined)
+})
+
+it('合作评价合计两个角色收到的评价，平均分沿用全部评价的平均星级', () => {
+  const summary = profileReviewSummary({
+    averageRating: 4.25, requesterReviewCount: 1, requesterPositiveRate: 0,
+    providerReviewCount: 3, providerPositiveRate: 1
+  })
+  assert.equal(summary.averageRating, '4.3')
+  assert.equal(summary.reviewCount, 4)
+})
+
+it('尚未收到评价时不展示零分，保留已经完成的任务数', () => {
+  const summary = profileReviewSummary({ averageRating: 0, requesterCompletedCount: 1 })
+  assert.equal(summary.reviewCount, 0)
+  assert.equal(summary.averageRating, undefined)
+  assert.equal(summary.roles[0].completed, 1)
+  assert.ok(summary.roles.every(role => role.positiveRate === undefined))
 })
 
 it('主页任务保留首页的摘要、路线和接单方式，仅招募中的任务显示招募截止时间', () => {

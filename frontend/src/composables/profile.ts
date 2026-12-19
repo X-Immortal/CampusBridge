@@ -39,18 +39,26 @@ export function profilePost(post: Schema<'PostView'>): ProfileItem {
   }
 }
 
-export function cooperationRows(summary: Schema<'ReviewSummary'>) {
-  return (['requester', 'provider'] as const).map(role => {
+export type ProfileReviewSummary = ReturnType<typeof profileReviewSummary>
+
+export function profileReviewSummary(summary: Schema<'ReviewSummary'>) {
+  const roles = (['requester', 'provider'] as const).map(role => {
     const count = summary[`${role}ReviewCount`] ?? 0
     const rate = summary[`${role}PositiveRate`]
     return {
       role: role === 'requester' ? taskRoles.REQUESTER : taskRoles.PROVIDER,
       completed: summary[`${role}CompletedCount`] ?? 0,
       reviews: count,
-      positive: count && rate != null ? Math.round(rate * 100) + '%' : '—',
+      positiveRate: count && rate != null ? Math.round(rate * 100) + '%' : undefined,
       breaches: summary[`${role}BreachCount`] ?? 0
     }
   })
+  const reviewCount = roles.reduce((sum, role) => sum + role.reviews, 0)
+  return {
+    averageRating: reviewCount && summary.averageRating ? summary.averageRating.toFixed(1) : undefined,
+    reviewCount,
+    roles
+  }
 }
 
 // 路由返回时主页的资料和列表分两次加载，等列表渲染后再应用历史位置。

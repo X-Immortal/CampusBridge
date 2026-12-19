@@ -5,6 +5,7 @@ import { Bookmark, MessageSquare, Star } from '@lucide/vue'
 import { getUserHomepage } from '@/api/account'
 import type { Result } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
+import { profileReviewSummary } from '@/composables/profile'
 import { useRequest } from '@/composables/useRequest'
 import MyPostsView from '@/views/community/MyPostsView.vue'
 import ProfileHeader from '@/components/account/ProfileHeader.vue'
@@ -32,8 +33,7 @@ const route = useRoute()
 const router = useRouter()
 const { data: profile, loading, error, load } = useRequest<Result<'getUserHomepage'>>()
 const isSelf = computed(() => session.identity?.id === props.userId)
-const summary = computed(() => profile.value?.reviewSummary)
-const reviewCount = computed(() => (summary.value?.requesterReviewCount ?? 0) + (summary.value?.providerReviewCount ?? 0))
+const summary = computed(() => profile.value?.reviewSummary && profileReviewSummary(profile.value.reviewSummary))
 const people = ref<People>()
 const activeTab = computed<ProfileTab>(() => {
   const visible = isSelf.value ? [...tabs, ...privateTabs] : tabs
@@ -97,9 +97,9 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
               <span><span class="prefix">我的</span>{{ item.label }}</span>
             </button>
           </div>
-          <button v-else-if="summary?.averageRating" type="button" class="rating tabular" @click="selectTab('reviews')">
+          <button v-else-if="activeTab !== 'reviews' && summary?.averageRating" type="button" class="rating tabular" @click="selectTab('reviews')">
             <Star :size="15" fill="currentColor" aria-label="平均评分" />
-            <b>{{ summary.averageRating.toFixed(1) }}</b><span> · {{ reviewCount }} 条评价</span>
+            <b>{{ summary.averageRating }}</b><span> · {{ summary.reviewCount }} 条评价</span>
           </button>
         </nav>
         <div class="profile-content" :class="{ 'profile-posts': activeTab === 'posts' || activeTab === 'marked' }">
@@ -109,9 +109,7 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
           />
           <PublicPostList v-else-if="activeTab === 'posts'" v-model:page="page" :user-id="userId" />
           <PublicTaskList v-else-if="activeTab === 'tasks'" v-model:page="page" :user-id="userId" />
-          <PublicReviewList
-            v-else v-model:page="page" :user-id="userId" :summary="summary" :nickname="profile.nickname" :is-self="isSelf"
-          />
+          <PublicReviewList v-else v-model:page="page" :user-id="userId" :summary="summary" :nickname="profile.nickname" />
         </div>
         <el-dialog
           :model-value="!!people" :title="people === 'followers' ? '粉丝' : '关注'"
