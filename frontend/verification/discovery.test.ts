@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { contentFilters, discoveryQuery, feedView, followingOnly, relatedPeople, searchTerm } from '@/composables/discovery'
+import { contentFilters, discoveryQuery, feedView, followingOnly, relatedPeople, searchExcerpt, searchTerm } from '@/composables/discovery'
 
 it('帖子话题与任务筛选互斥，关注范围独立于类型', () => {
   const query = { q: '借书', scope: 'following', view: 'posts', tag: '社团' }
@@ -42,9 +42,18 @@ it('任务优先按截止时间排列，切换类型只使用对应筛选项', (
   })
 })
 
-it('综合搜索优先展示同名同学，只有部分匹配时给内容留出位置', () => {
-  const people = ['陈月', '月明', '陈月', '月白'].map((nickname, userId) => ({ nickname, userId }))
-  assert.deepEqual(relatedPeople(people, '陈月', true), [people[0], people[2]])
-  assert.deepEqual(relatedPeople(people, '月', true), [])
-  assert.deepEqual(relatedPeople(people, '月', false), people.slice(0, 3))
+it('综合搜索按接口顺序预览两位同学，可展开至五位再收起', () => {
+  const people = ['月', '月明', '陈月', '月白', '小月', '五月'].map((nickname, userId) => ({ nickname, userId }))
+  assert.deepEqual(relatedPeople(people, false), people.slice(0, 2))
+  assert.deepEqual(relatedPeople(people, true), people.slice(0, 5))
+  assert.deepEqual(relatedPeople(people.slice(0, 1), true), [people[0]])
+  assert.deepEqual(relatedPeople([], false), [])
+})
+
+it('搜索摘要保留匹配处的上下文，不截断短句或无匹配的摘要', () => {
+  const prefix = '活动介绍'.repeat(10)
+  assert.equal(searchExcerpt(prefix + '。请在东门等。', '东门'), '请在东门等。')
+  assert.equal(searchExcerpt('📖'.repeat(18) + 'Vue', 'vue'), '…' + '📖'.repeat(15) + 'Vue')
+  assert.equal(searchExcerpt('快递到了，一起去东门吧。', '东门'), '快递到了，一起去东门吧。')
+  assert.equal(searchExcerpt(prefix, '东门'), prefix)
 })

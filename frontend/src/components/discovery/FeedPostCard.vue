@@ -5,11 +5,13 @@ import { ArrowRight, Clock, MapPin, MessageSquare, Star, ThumbsUp } from '@lucid
 import { cancelInteraction, createInteraction, getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
+import { searchExcerpt } from '@/composables/discovery'
 import { useAction } from '@/composables/useRequest'
 import { taskCategories, matchingModes, taskStatuses } from '@/constants/task'
 import { useSessionStore } from '@/stores/session'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
+import SearchText from './SearchText.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
 
 export type ProfileTaskCard = Omit<Schema<'ContentItemView'>, 'itemType' | 'status'> & {
@@ -17,7 +19,7 @@ export type ProfileTaskCard = Omit<Schema<'ContentItemView'>, 'itemType' | 'stat
   status: Schema<'PublicTaskSummary'>['status']
 }
 
-const props = defineProps<{ item: Schema<'ContentItemView'> | ProfileTaskCard; activeTag?: string; compact?: boolean }>()
+const props = defineProps<{ item: Schema<'ContentItemView'> | ProfileTaskCard; activeTag?: string; keyword?: string; compact?: boolean }>()
 const emit = defineEmits<{ topic: [tag: string]; unmarked: [] }>()
 
 const session = useSessionStore()
@@ -34,6 +36,12 @@ const destination = computed(() => props.item.sourceId
   : undefined)
 const title = computed(() => props.item.title?.trim() || (isTask.value ? '查看这条求助' : '无标题帖子'))
 const body = computed(() => props.item.summary?.replace(/\s+/g, ' ').trim() ?? '')
+const excerpt = computed(() => props.keyword ? searchExcerpt(body.value, props.keyword) : body.value)
+const intro = computed(() => {
+  if (body.value === excerpt.value || !body.value.endsWith(excerpt.value)) return ''
+  const length = body.value.length - excerpt.value.length
+  return length < 54 ? body.value.slice(0, length) : ''
+})
 const tags = computed(() => (props.item.tags ?? []).slice(0, 3))
 const images = computed(() => (props.item.images ?? []).slice(0, 9))
 const share = computed(() => images.value.length === 1 ? 'single' : images.value.length === 2 ? 'pair' : 'grid')
@@ -126,11 +134,13 @@ async function toggle(kind: 'LIKE' | 'MARK') {
     </header>
 
     <h3 class="feed-card__title">
-      <router-link v-if="destination" :to="destination">{{ title }}</router-link>
+      <router-link v-if="destination" :to="destination"><SearchText :text="title" :keyword="keyword" /></router-link>
       <template v-else>{{ title }}</template>
     </h3>
 
-    <router-link v-if="compact && body && destination" class="feed-card__body" :to="destination">{{ body }}</router-link>
+    <router-link v-if="compact && body && destination" class="feed-card__body" :to="destination">
+      <span v-if="intro" class="feed-card__intro">{{ intro }}</span><SearchText :text="excerpt" :keyword="keyword" />
+    </router-link>
     <p v-else-if="body" class="feed-card__body">{{ body }}</p>
 
     <div v-if="images.length" class="feed-card__media" :class="`feed-card__media--${share}`">
@@ -154,7 +164,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       </span>
       <span v-if="place" class="feed-card__meta-item">
         <MapPin :size="13" aria-hidden="true" />
-        {{ place }}{{ item.deliveryLocation ? ' → ' + item.deliveryLocation : '' }}
+        <SearchText :text="place + (item.deliveryLocation ? ' → ' + item.deliveryLocation : '')" :keyword="keyword" />
       </span>
       <span v-if="item.matchingMode">{{ matchingModes[item.matchingMode] }}</span>
       <span v-if="item.rewardDescription" class="feed-card__meta-note">{{ item.rewardDescription }}</span>
@@ -465,6 +475,7 @@ a.feed-card__name:hover {
 }
 
 @media (max-width: 700px) {
+  .feed-card__intro { display: none; }
   .feed-card {
     padding: 18px 4px 14px;
     gap: 8px;

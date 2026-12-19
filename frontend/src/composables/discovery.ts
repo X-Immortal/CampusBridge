@@ -54,8 +54,20 @@ export function contentFilters(query: LocationQuery): Query<'listContent'> {
   return filters
 }
 
-export function relatedPeople(items: Schema<'UserSearchView'>[], keyword: string, hasContent: boolean) {
-  const exact = items.filter(person => person.nickname === keyword)
-  if (exact.length) return exact.slice(0, 3)
-  return hasContent ? [] : items.slice(0, 3)
+export const taskFilters = [
+  { key: 'category', name: '品类', choices: Object.entries(taskCategories) },
+  { key: 'campus', name: '校区', choices: campusPresets.map(item => [item, item]) },
+  { key: 'rewardType', name: '报酬', choices: Object.entries(rewardTypes) }
+] as const
+
+export function relatedPeople(items: Schema<'UserSearchView'>[], expanded: boolean) {
+  return items.slice(0, expanded ? 5 : 2)
+}
+
+export function searchExcerpt(text: string, keyword: string) {
+  const hit = text.toLowerCase().indexOf(keyword.toLowerCase())
+  if (hit < 30) return text
+  const start = Math.max(text.lastIndexOf('。', hit - 1), text.lastIndexOf('，', hit - 9)) + 1
+  if (hit - start < 28) return text.slice(start).trimStart()
+  return '…' + Array.from(text.slice(0, hit)).slice(-15).join('') + text.slice(hit)
 }

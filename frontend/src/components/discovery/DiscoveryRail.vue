@@ -2,7 +2,6 @@
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import type { Query, Schema } from '@/api/types'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
-import RecentSearches from './RecentSearches.vue'
 import TaskSuggestions from './TaskSuggestions.vue'
 import RecommendationsPanel from './RecommendationsPanel.vue'
 
@@ -42,14 +41,13 @@ onUnmounted(() => {
 
 <template>
   <aside class="discovery-rail" :class="{ 'discovery-rail--tall': tall }" :style="{ '--pinned-height': pinnedHeight + 'px' }"
-    :aria-label="search.keyword ? '搜索记录' : '相关内容'">
+    aria-label="相关内容">
     <div ref="first">
-      <RecentSearches v-if="wide && search.keyword" />
-      <TaskSuggestions v-else-if="wide && search.view !== 'posts'" :filters="filters"
+      <TaskSuggestions v-if="wide && search.view !== 'posts'" :filters="filters"
         :mixed="search.view === 'latest'" :exclude="excludeTasks" />
     </div>
     <div ref="last">
-      <RecommendationsPanel v-if="wide && !search.keyword && search.view !== 'tasks'" :exclude="excludePosts"
+      <RecommendationsPanel v-if="wide && search.view !== 'tasks'" :exclude="excludePosts"
         :tag="filters.tag" :following="filters.followingOnly" :limit="search.view === 'latest' ? 3 : 6" />
     </div>
   </aside>

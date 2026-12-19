@@ -9,6 +9,7 @@ import {
   PenLine,
   Plus
 } from '@lucide/vue'
+import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useInboxStore } from '@/stores/inbox'
@@ -20,6 +21,7 @@ import GlobalSearch from '@/components/shared/GlobalSearch.vue'
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
+const search = useDiscoverySearch()
 const inbox = useInboxStore()
 const notifications = useNotificationStore()
 const overview = useTaskOverviewStore()
@@ -95,7 +97,7 @@ function isPrimaryActive(name: string) {
     if (mineRoutes.includes(from)) return name === 'my-tasks'
     if (['user-profile', 'reports', 'points', 'account'].includes(from)) return false
   }
-  if (name === 'home') return ['home', 'post-detail', 'task-detail'].includes(current)
+  if (name === 'home') return !search.keyword && ['home', 'post-detail', 'task-detail'].includes(current)
   if (name === 'messages') return messageRoutes.includes(current)
   return mineRoutes.includes(current)
 }
@@ -111,6 +113,7 @@ function handlePublish(command: string) {
 <template>
   <div class="user-shell" :class="{
     'user-shell--tasks': taskPage,
+    'user-shell--search': !!search.keyword,
     'user-shell--detail': taskDetail,
     'user-shell--desk': route.name === 'my-tasks',
     'user-shell--messages': messageRoutes.includes(String(route.name)),
@@ -127,7 +130,7 @@ function handlePublish(command: string) {
             <template v-for="item in primaryLinks" :key="item.name">
               <router-link
                 v-if="router.hasRoute(item.name)"
-                :to="{ name: item.name }"
+                :to="item.name === 'home' && search.keyword ? search.returnTarget : { name: item.name }"
                 class="main-nav__link"
                 :class="{ 'is-active': isPrimaryActive(item.name) }"
               >
@@ -195,6 +198,16 @@ function handlePublish(command: string) {
 .user-shell--tasks {
   min-height: 100dvh;
   background: #e6e9f1;
+}
+.user-shell--search .app-main {
+  flex: 1;
+  width: min(calc(100% - 32px), 820px);
+  margin: 16px auto;
+  padding: 0;
+  border-radius: 14px;
+}
+@media (max-width: 700px) {
+  .user-shell--search .app-main { width: 100%; margin: 8px 0 0; border-radius: 0; }
 }
 .user-shell--tasks .app-main {
   --task-gutter: 28px;

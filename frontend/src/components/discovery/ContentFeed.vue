@@ -13,7 +13,7 @@ import LoadState from '@/components/shared/LoadState.vue'
 import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
 import { taskCategories, rewardTypes } from '@/constants/task'
 
-const props = defineProps<{ filters: Query<'listContent'>; hasPeople: boolean }>()
+const props = defineProps<{ filters: Query<'listContent'>; hasPeople?: boolean }>()
 const emit = defineEmits<{ topic: [tag: string] }>()
 const route = useRoute()
 const router = useRouter()
@@ -45,6 +45,11 @@ const tokens = computed(() => {
   ].filter(filter => filter.label)
 })
 const emptyText = computed(() => {
+  if (search.keyword) {
+    const kind = taskScoped.value ? '任务' : search.view === 'posts' ? '帖子' : '内容'
+    const source = props.filters.followingOnly ? '关注的人中' : ''
+    return source + '没找到与「' + search.keywordLabel + '」相关的' + kind
+  }
   if (props.filters.followingOnly) return '关注的人中没有符合条件的内容'
   if (taskScoped.value) return '没有符合条件的任务'
   return search.view === 'posts' ? '没有符合条件的帖子' : '没有找到相关内容'
@@ -58,7 +63,7 @@ function chooseSort(next: keyof typeof contentSorts) {
 </script>
 
 <template>
-  <div v-if="!onlyPeople && (search.keyword || filters.tag || taskScoped || filters.followingOnly)" class="feed-tools" aria-label="当前筛选">
+  <div v-if="!search.keyword && (filters.tag || taskScoped || filters.followingOnly)" class="feed-tools" aria-label="当前筛选">
     <div class="feed-tools__tokens">
       <button v-if="filters.tag" type="button" class="filter-token" :aria-label="'移除话题 ' + filters.tag" @click="emit('topic', filters.tag)">
         #{{ filters.tag }} <X :size="13" aria-hidden="true" />
@@ -69,10 +74,8 @@ function chooseSort(next: keyof typeof contentSorts) {
       </router-link>
       <router-link v-if="tokens.length > 1" class="action-link"
         :to="{ name: 'home', query: { q: search.keyword || undefined, view: search.view, sort: route.query.sort } }">重置筛选</router-link>
-      <router-link v-if="search.keyword && (search.view !== 'latest' || filters.followingOnly)" class="action-link"
-        :to="{ name: 'home', query: { q: search.keyword } }">搜全部内容</router-link>
       <span v-if="feed.total.value !== undefined" class="muted tabular feed-tools__count">
-        {{ hasPeople ? '相关内容 · ' + feed.total.value : '共 ' + feed.total.value + ' 条' }}
+        共 {{ feed.total.value }} 条
       </span>
     </div>
     <div v-if="taskScoped" class="feed-tools__sorts" role="group" aria-label="排序方式">
@@ -88,7 +91,7 @@ function chooseSort(next: keyof typeof contentSorts) {
     <template #empty><slot name="empty" /></template>
     <div class="feed-list">
       <FeedPostCard v-for="item in feed.items.value" :key="`${item.itemType}-${item.sourceId}`"
-        :item="item" :active-tag="filters.tag" compact @topic="emit('topic', $event)" />
+        :item="item" :keyword="filters.keyword" :active-tag="filters.tag" compact @topic="emit('topic', $event)" />
     </div>
     <InfiniteFeedFooter :count="feed.items.value.length" :total="feed.total.value" :has-more="feed.hasMore.value"
       :loading="feed.loading.value" :loading-more="feed.loadingMore.value" :error="feed.loadMoreError.value"

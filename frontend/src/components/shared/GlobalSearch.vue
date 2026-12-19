@@ -88,7 +88,7 @@ function navigate(event: KeyboardEvent) {
           <Users :size="15" />按昵称找「{{ keyword }}」
         </button>
       </template>
-      <RecentSearches v-else compact @select="open = false" />
+      <RecentSearches v-else @select="open = false" />
     </div>
   </form>
 </template>
