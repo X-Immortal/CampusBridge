@@ -5,11 +5,11 @@ import { ArrowRight, Clock, MapPin, MessageSquare, Star, ThumbsUp } from '@lucid
 import { cancelInteraction, createInteraction, getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
-import type { ProfilePost } from '@/composables/profile'
+import type { ProfileItem } from '@/composables/profile'
 import { postStatuses } from '@/constants/community'
 import { searchExcerpt } from '@/composables/discovery'
 import { useAction } from '@/composables/useRequest'
-import { taskCategories, matchingModes } from '@/constants/task'
+import { taskCategories, matchingModes, taskStatuses } from '@/constants/task'
 import { useSessionStore } from '@/stores/session'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
@@ -17,7 +17,7 @@ import SearchText from './SearchText.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
 
 const props = defineProps<{
-  item: Schema<'ContentItemView'> | ProfilePost
+  item: Schema<'ContentItemView'> | ProfileItem
   activeTag?: string
   keyword?: string
   compact?: boolean
@@ -31,6 +31,11 @@ const route = useRoute()
 const { busy: reacting, run: runReact } = useAction()
 
 const isTask = computed(() => props.item.itemType === 'TASK')
+const showHeader = computed(() => !props.hideAuthor || isTask.value)
+const taskStatus = computed(() => {
+  const { itemType, status } = props.item
+  return props.hideAuthor && itemType === 'TASK' && status !== 'PUBLISHED' ? status : undefined
+})
 const postStatus = computed(() => props.item.itemType === 'POST' && props.item.status !== 'OPEN' ? props.item.status : undefined)
 const canInteract = computed(() => postStatus.value === 'PUBLISHED' || postStatus.value === 'CLOSED')
 const postId = computed(() => (isTask.value ? undefined : props.item.sourceId ?? undefined))
@@ -105,28 +110,31 @@ async function toggle(kind: 'LIKE' | 'MARK') {
 
 <template>
   <article class="feed-card" :class="{ 'feed-card--compact': compact }">
-    <header v-if="!hideAuthor" class="feed-card__head">
+    <header v-if="showHeader" class="feed-card__head">
       <router-link
-        v-if="item.authorId"
+        v-if="!hideAuthor && item.authorId"
         class="feed-card__avatar"
         :to="{ name: 'user-profile', params: { userId: item.authorId } }"
         :aria-label="`查看 ${item.authorName || '同学'} 的个人主页`"
       >
         <UserAvatar :src="item.authorAvatarUrl" :name="item.authorName" size="md" />
       </router-link>
-      <UserAvatar v-else :src="item.authorAvatarUrl" :name="item.authorName" size="md" />
+      <UserAvatar v-else-if="!hideAuthor" :src="item.authorAvatarUrl" :name="item.authorName" size="md" />
 
-      <div class="feed-card__byline">
+      <div class="feed-card__byline" :class="{ 'feed-card__byline--inline': hideAuthor }">
         <div class="feed-card__name-row">
           <router-link
-            v-if="item.authorId"
+            v-if="!hideAuthor && item.authorId"
             class="feed-card__name"
             :to="{ name: 'user-profile', params: { userId: item.authorId } }"
           >
             {{ item.authorName || '同学' }}
           </router-link>
-          <strong v-else class="feed-card__name">{{ item.authorName || '同学' }}</strong>
+          <strong v-else-if="!hideAuthor" class="feed-card__name">{{ item.authorName || '同学' }}</strong>
           <span v-if="isTask" class="feed-card__kind">{{ categoryLabel }}</span>
+          <span v-if="taskStatus" class="feed-card__status" :class="{ 'is-open': taskStatus === 'OPEN' }">
+            {{ taskStatuses[taskStatus] }}
+          </span>
         </div>
         <time v-if="item.createdAt" :datetime="item.createdAt" :title="formatDateTime(item.createdAt)">
           {{ formatRelativeTime(item.createdAt) }}
@@ -138,10 +146,10 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       </div>
     </header>
 
-    <h3 class="feed-card__title" :class="{ 'feed-card__title--dated': hideAuthor }">
+    <h3 class="feed-card__title" :class="{ 'feed-card__title--dated': !showHeader }">
       <router-link v-if="destination" :to="destination"><SearchText :text="title" :keyword="keyword" /></router-link>
       <template v-else>{{ title }}</template>
-      <time v-if="hideAuthor && item.createdAt" :datetime="item.createdAt" :title="formatDateTime(item.createdAt)">
+      <time v-if="!showHeader && item.createdAt" :datetime="item.createdAt" :title="formatDateTime(item.createdAt)">
         {{ formatRelativeTime(item.createdAt) }}
       </time>
     </h3>
@@ -166,9 +174,9 @@ async function toggle(kind: 'LIKE' | 'MARK') {
     </div>
 
     <p v-if="isTask" class="feed-card__task-meta">
-      <span class="feed-card__meta-item" :class="{ 'is-urgent': deadline.urgent }">
+      <span v-if="item.deadline" class="feed-card__meta-item feed-card__deadline" :class="{ 'is-urgent': deadline.urgent }">
         <Clock :size="13" aria-hidden="true" />
-        {{ compact && item.deadline ? '招募' : '' }}{{ deadline.text }}
+        {{ compact && !taskStatus ? '招募' : '' }}{{ deadline.text }}
       </span>
       <span v-if="place" class="feed-card__meta-item">
         <MapPin :size="13" aria-hidden="true" />
@@ -287,6 +295,24 @@ async function toggle(kind: 'LIKE' | 'MARK') {
   display: grid;
   gap: 2px;
   min-width: 0;
+}
+
+.feed-card__byline--inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.feed-card__status {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.feed-card__status.is-open {
+  color: var(--color-success-text);
+  font-weight: 600;
 }
 
 .feed-card__name-row {
@@ -538,7 +564,7 @@ a.feed-card__name:hover {
   font-size: 0.84rem;
   overflow-wrap: anywhere;
 }
-.feed-card--compact .feed-card__meta-item:first-child {
+.feed-card--compact .feed-card__deadline {
   color: var(--color-warning-text);
   font-weight: 500;
 }

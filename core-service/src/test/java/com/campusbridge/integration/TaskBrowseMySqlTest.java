@@ -173,6 +173,9 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     void discoveryComposesThePublicProfileAndPublishedTasks() throws Exception {
         jdbc.update("INSERT INTO user_profiles(user_id,nickname,interest_tags) VALUES(?, '路人', JSON_ARRAY('看书'))",
                 owner);
+        task(owner, "unpublished", "PENDING_REVIEW", 12);
+        jdbc.update("UPDATE tasks SET status='PENDING_CONFIRMATION',delivery_location='图书馆' "
+                + "WHERE requester_id=? AND status='IN_PROGRESS'", owner);
         mvc.perform(get("/users/{id}/profile", owner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.nickname").value("路人"))
@@ -183,6 +186,11 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get("/users/{id}/tasks", owner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items[0].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.items[0].summary").value("Description"))
+                .andExpect(jsonPath("$.data.items[0].matchingMode").value("APPLICATION"))
+                .andExpect(jsonPath("$.data.items[0].deliveryLocation").value("图书馆"))
+                .andExpect(jsonPath("$.data.items[0].providerId").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
     }
 

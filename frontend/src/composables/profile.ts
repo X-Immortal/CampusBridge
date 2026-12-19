@@ -2,12 +2,22 @@ import { onMounted, watch, type Ref } from 'vue'
 import type { Schema } from '@/api/types'
 import { taskRoles } from '@/constants/task'
 
-export type ProfilePost = Omit<Schema<'ContentItemView'>, 'itemType' | 'status'> & {
-  itemType: 'POST'
-  status: Schema<'PostView'>['status']
+export type ProfileItem = Omit<Schema<'ContentItemView'>, 'itemType' | 'status'> & (
+  | { itemType: 'POST'; status: Schema<'PostView'>['status'] }
+  | { itemType: 'TASK'; status: Schema<'PublicTaskSummary'>['status'] }
+)
+
+export function profileTask({ id, ...task }: Schema<'PublicTaskSummary'>): ProfileItem {
+  return {
+    ...task,
+    itemType: 'TASK',
+    sourceId: id,
+    tags: [],
+    deadline: task.status === 'OPEN' ? task.deadline : undefined
+  }
 }
 
-export function profilePost(post: Schema<'PostView'>): ProfilePost {
+export function profilePost(post: Schema<'PostView'>): ProfileItem {
   return {
     itemType: 'POST',
     sourceId: post.id,

@@ -102,7 +102,7 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
             <b>{{ summary.averageRating.toFixed(1) }}</b><span> · {{ reviewCount }} 条评价</span>
           </button>
         </nav>
-        <div class="profile-content">
+        <div class="profile-content" :class="{ 'profile-posts': activeTab === 'posts' || activeTab === 'marked' }">
           <MyPostsView
             v-if="isSelf && (activeTab === 'posts' || activeTab === 'marked' || activeTab === 'replied')"
             :key="activeTab" :board="activeTab === 'posts' ? 'mine' : activeTab"
@@ -173,10 +173,10 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
 .rating svg { color: var(--color-gold); }
 .rating b { font-size: 14px; color: var(--color-text-secondary); }
 
-.profile-content :deep(.feed-card) { padding: 20px 0 16px; gap: 8px; }
-.profile-content :deep(.feed-card__title) { font-size: 17px; line-height: 1.5; }
-.profile-content :deep(.feed-card__body) { font-size: 14px; line-height: 1.75; }
-.profile-content :deep(.feed-card__foot) { padding-top: 4px; }
+.profile-posts :deep(.feed-card) { padding: 20px 0 16px; gap: 8px; }
+.profile-posts :deep(.feed-card__title) { font-size: 17px; line-height: 1.5; }
+.profile-posts :deep(.feed-card__body) { font-size: 14px; line-height: 1.75; }
+.profile-posts :deep(.feed-card__foot) { padding-top: 4px; }
 .profile-content :deep(.load-empty) { flex: 1; display: grid; place-items: center; min-height: 160px; padding: 0 0 28px; }
 .profile-content :deep(.empty-state)::before {
   content: "";
@@ -192,8 +192,8 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
   .profile-page { --profile-gutter: 14px; }
   .profile-tabs, .private-tabs { gap: 13px; }
   .profile-tabs button { height: 45px; font-size: 13px; }
-  .profile-content :deep(.feed-card__title) { font-size: 16px; }
-  .profile-content :deep(.feed-card__body) { font-size: 13px; -webkit-line-clamp: 3; }
+  .profile-posts :deep(.feed-card__title) { font-size: 16px; }
+  .profile-posts :deep(.feed-card__body) { font-size: 13px; -webkit-line-clamp: 3; }
   .prefix { display: none; }
 }
 @media (max-width: 375px) {

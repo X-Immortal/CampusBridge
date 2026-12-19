@@ -10057,11 +10057,19 @@ components:
         deliveryDeadline:
           type: string
           format: date-time
+        deliveryLocation:
+          type: string
         id:
           type: integer
           format: int64
         location:
           type: string
+        matchingMode:
+          type: string
+          description: 接单模式
+          enum:
+          - DIRECT_ACCEPT
+          - APPLICATION
         rewardAmount:
           type: integer
           format: int32
@@ -10087,6 +10095,9 @@ components:
           - COMPLETED
           - CANCELLED
           - REJECTED
+        summary:
+          type: string
+          description: 任务描述前 120 个字符，超出时追加 ...
         title:
           type: string
     PunishReportRequest:

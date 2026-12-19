@@ -4081,9 +4081,15 @@ export interface components {
             deadline?: string;
             /** Format: date-time */
             deliveryDeadline?: string;
+            deliveryLocation?: string;
             /** Format: int64 */
             id?: number;
             location?: string;
+            /**
+             * @description 接单模式
+             * @enum {string}
+             */
+            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
             /**
              * Format: int32
              * @description 线上支付报酬金额（元）
@@ -4100,6 +4106,8 @@ export interface components {
              * @enum {string}
              */
             status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            /** @description 任务描述前 120 个字符，超出时追加 ... */
+            summary?: string;
             title?: string;
         };
         /** @description 举报裁决的处罚等级及说明 */
