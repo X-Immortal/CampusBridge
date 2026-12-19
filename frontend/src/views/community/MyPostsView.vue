@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { MessageSquare, Search } from '@lucide/vue'
+import { profilePost, useProfileScroll } from '@/composables/profile'
 import { listMyPosts } from '@/api/account'
 import { getMarkedPosts, listMyRepliedPosts } from '@/api/community'
 import type { Query, Schema } from '@/api/types'
@@ -26,18 +28,26 @@ const board = computed(() => props.board)
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q : undefined)
 const tag = computed(() => typeof route.query.tag === 'string' ? route.query.tag : undefined)
 const myStatus = computed<MyPostStatus | undefined>(() => {
+  if (board.value !== 'mine') return undefined
   const raw = route.query.status
   return typeof raw === 'string' && myStatusOrder.includes(raw as MyPostStatus) ? raw as MyPostStatus : undefined
 })
 
 const search = ref('')
 watch(keyword, value => { search.value = value ?? '' }, { immediate: true })
-function submitSearch() {
-  void router.replace({ query: { ...route.query, q: search.value.trim() || undefined } })
+watch(search, (value, _, onCleanup) => {
+  if (value.trim() === (keyword.value ?? '')) return
+  const timer = window.setTimeout(() => submitSearch(), 300)
+  onCleanup(() => window.clearTimeout(timer))
+})
+
+function submitSearch(status: MyPostStatus | '' | undefined = myStatus.value) {
+  void router.replace({ query: { ...route.query, q: search.value.trim() || undefined, status: status || undefined } })
 }
 
-function selectStatus(next?: MyPostStatus) {
-  void router.replace({ query: { ...route.query, status: next } })
+function clearFilters() {
+  search.value = ''
+  void router.replace({ query: { tab: route.query.tab } })
 }
 
 const feed = useInfiniteFeed<PostFeedRow>({
@@ -58,42 +68,41 @@ const feed = useInfiniteFeed<PostFeedRow>({
   }
 })
 
-/** 收藏的内容还原成发现页卡片，只带帖子本身需要的字段。 */
-function markedCard(post: Schema<'PostView'>): Schema<'ContentItemView'> {
-  return {
-    itemType: 'POST',
-    sourceId: post.id,
-    title: post.title,
-    summary: post.content,
-    tags: post.tags,
-    authorId: post.authorId,
-    authorName: post.authorName,
-    authorAvatarUrl: post.authorAvatarUrl,
-    createdAt: post.createdAt,
-    likeCount: post.likeCount,
-    replyCount: post.replyCount,
-    imageCount: post.imageCount,
-    viewerLiked: post.viewerLiked,
-    viewerMarked: post.viewerMarked ?? true,
-    images: post.coverUrl ? [post.coverUrl] : []
-  }
-}
+const placeholder = computed(() => ({
+  marked: '搜索收藏的帖子', replied: '搜索回复过的帖子', mine: '搜索我的帖子'
+})[board.value])
+const emptyText = computed(() => {
+  if (keyword.value || tag.value || myStatus.value) return '没有符合条件的帖子'
+  return { marked: '还没有收藏帖子', replied: '还没有回复帖子', mine: '还没有发布帖子' }[board.value]
+})
+
+const posts = computed(() => feed.items.value.flatMap(({ post }) => {
+  if (!post) return []
+  const card = profilePost(post)
+  if (board.value === 'mine') card.images = []
+  else if (board.value === 'marked') card.viewerMarked ??= true
+  return [{ post, card }]
+}))
 
 function topic(next?: string) {
   void router.replace({ query: { ...route.query, tag: next === tag.value ? undefined : next } })
 }
 
 watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediate: true })
+useProfileScroll(feed.loading)
 </script>
 
 <template>
-  <section class="stack">
-    <form class="mine-search" role="search" @submit.prevent="submitSearch">
-      <el-input v-model="search" clearable :placeholder="board === 'marked' ? '搜索收藏的帖子' : '搜索帖子'" @clear="submitSearch" />
-      <el-button native-type="submit">搜索</el-button>
+  <section class="profile-list">
+    <form class="mine-search" role="search" @submit.prevent="submitSearch()">
+      <el-input v-model="search" clearable :placeholder="placeholder" :aria-label="placeholder" @clear="submitSearch()">
+        <template #prefix>
+          <button type="submit" class="search-submit" aria-label="搜索"><Search :size="16" aria-hidden="true" /></button>
+        </template>
+      </el-input>
       <el-select
-        v-if="board === 'mine'" class="mobile-status" aria-label="帖子状态" placeholder="全部状态"
-        :model-value="myStatus ?? ''" @change="selectStatus($event || undefined)"
+        v-if="board === 'mine'" class="post-status" aria-label="帖子状态" placeholder="全部状态"
+        :model-value="myStatus ?? ''" @change="submitSearch($event)"
       >
         <el-option value="" label="全部状态" />
         <el-option v-for="item in myStatusOrder" :key="item" :value="item" :label="postStatuses[item]" />
@@ -101,46 +110,34 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
       <button v-if="tag" type="button" class="filter-token" @click="topic()">#{{ tag }} ×</button>
     </form>
 
-    <div v-if="board === 'mine'" class="mine-chips" role="group" aria-label="按状态筛选">
-      <button type="button" class="filter-chip" :class="{ 'is-active': !myStatus }" @click="selectStatus()">全部状态</button>
-      <button
-        v-for="item in myStatusOrder"
-        :key="item"
-        type="button"
-        class="filter-chip"
-        :class="{ 'is-active': myStatus === item }"
-        @click="selectStatus(item)"
-      >
-        {{ postStatuses[item] }}
-      </button>
-    </div>
-
     <LoadState
       :loading="feed.loading.value"
       :error="feed.error.value"
       :empty="feed.empty.value"
-      empty-text="这里还没有记录"
+      :empty-text="emptyText"
       @retry="feed.reload"
     >
-      <!-- 我发布的：状态在前，标题与摘要说明它是什么 -->
+      <template #empty>
+        <button v-if="keyword || tag || myStatus" type="button" class="quiet-control" @click="clearFilters">清除筛选</button>
+      </template>
       <div v-if="board === 'mine'">
-        <RecordRow
-          v-for="item in feed.items.value"
-          :key="item.post?.id"
-          :title="item.post?.title || '无标题帖子'"
-          :description="item.post?.content"
-          :meta="[
-            item.post?.replyCount ? `${item.post.replyCount} 条回复` : undefined,
-            item.post?.createdAt ? formatRelativeTime(item.post.createdAt) : undefined
-          ]"
-          :to="item.post?.id ? { name: 'post-detail', params: { postId: item.post.id } } : undefined"
+        <FeedPostCard
+          v-for="{ post, card } in posts" :key="post.id" :item="card" compact hide-author
         >
-          <template #status>
-            <span v-if="item.post?.status && item.post.status !== 'PUBLISHED'" class="cb-badge cb-badge--neutral">
-              {{ postStatuses[item.post.status] }}
-            </span>
+          <template #footer>
+            <div class="post-meta">
+              <router-link
+                v-if="post.id && (post.status === 'PUBLISHED' || post.status === 'CLOSED')" :to="{ name: 'post-detail', params: { postId: post.id }, hash: '#post-replies' }"
+              >
+                <MessageSquare :size="15" aria-hidden="true" />
+                {{ post.replyCount ? post.replyCount + ' 条回复' : '查看讨论' }}
+              </router-link>
+              <span v-if="post.status && post.status !== 'PUBLISHED'" class="cb-badge cb-badge--neutral">
+                {{ postStatuses[post.status] }}
+              </span>
+            </div>
           </template>
-        </RecordRow>
+        </FeedPostCard>
       </div>
 
       <!-- 我回复的：以我说过的话为主体，帖子标题只作上下文 -->
@@ -159,11 +156,10 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
       </div>
 
       <!-- 我收藏的：还原成浏览卡片 -->
-      <div v-else class="marked-stream">
+      <div v-else>
         <FeedPostCard
-          v-for="item in feed.items.value"
-          :key="item.post?.id"
-          :item="markedCard(item.post!)"
+          v-for="{ card } in posts" :key="card.sourceId" :item="card"
+          compact
           :active-tag="tag"
           @topic="topic"
           @unmarked="feed.reload"
@@ -171,6 +167,7 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
       </div>
 
       <InfiniteFeedFooter
+        v-if="feed.hasMore.value || feed.items.value.length > 12"
         :count="feed.items.value.length"
         :total="feed.total.value"
         :has-more="feed.hasMore.value"
@@ -185,21 +182,27 @@ watch([keyword, tag, board, myStatus], () => { void feed.restore() }, { immediat
 </template>
 
 <style scoped>
-.mine-search { display: flex; align-items: center; gap: 8px; }
-.mine-search .el-input { max-width: 350px; }
-.marked-stream {
-  display: grid;
+.mine-search { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 16px; }
+.mine-search .el-input { flex: 1; min-width: 130px; max-width: 370px; }
+.post-status { flex: 0 0 124px; }
+.search-submit {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  color: var(--color-text-muted);
+  background: none;
+  cursor: pointer;
 }
-
-.marked-stream > :deep(.feed-card:first-child) {
-  border-top: 0;
+.post-meta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
   padding-top: 4px;
 }
-.mobile-status { display: none; }
-@media (max-width: 600px) {
-  .mobile-status { display: inline-block; flex: 0 0 110px; }
-  .mine-search { flex-wrap: wrap; }
-  .mine-search .el-input { flex: 1; min-width: 104px; }
-  .mine-chips { display: none; }
-}
+.post-meta a { display: inline-flex; align-items: center; gap: 5px; }
+.search-submit:hover, .post-meta a:hover { color: var(--color-brand); }
 </style>

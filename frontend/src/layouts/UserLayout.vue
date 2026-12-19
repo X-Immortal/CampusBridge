@@ -114,6 +114,7 @@ function handlePublish(command: string) {
   <div class="user-shell" :class="{
     'user-shell--tasks': taskPage,
     'user-shell--search': !!search.keyword,
+    'user-shell--profile': route.name === 'user-profile',
     'user-shell--detail': taskDetail,
     'user-shell--desk': route.name === 'my-tasks',
     'user-shell--messages': messageRoutes.includes(String(route.name)),
@@ -199,15 +200,20 @@ function handlePublish(command: string) {
   min-height: 100dvh;
   background: #e6e9f1;
 }
-.user-shell--search .app-main {
+:is(.user-shell--search, .user-shell--profile) .app-main {
   flex: 1;
   width: min(calc(100% - 32px), 820px);
   margin: 16px auto;
   padding: 0;
   border-radius: 14px;
 }
+.user-shell--profile .app-main {
+  display: flex;
+  flex-direction: column;
+  width: min(calc(100% - 32px), 856px);
+}
 @media (max-width: 700px) {
-  .user-shell--search .app-main { width: 100%; margin: 8px 0 0; border-radius: 0; }
+  :is(.user-shell--search, .user-shell--profile) .app-main { width: 100%; margin: 8px 0 0; border-radius: 0; }
 }
 .user-shell--tasks .app-main {
   --task-gutter: 28px;
