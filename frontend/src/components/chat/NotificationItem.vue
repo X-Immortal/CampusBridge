@@ -46,6 +46,7 @@ const reviewAction = computed(() => {
   if (type === 'REVIEW_RECEIVED' && actor && content?.startsWith('对方给出了')) {
     return content.replace(/^对方给出了/, '给了你')
   }
+  return undefined
 })
 const action = computed(() => {
   if (reviewAction.value) return reviewAction.value
