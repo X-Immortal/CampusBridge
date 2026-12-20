@@ -33,7 +33,7 @@ cp deploy/demo-files/*.png core-service/runtime/uploads/demo/
 
 ### 账号与数据
 
-首次在空库启动 `core-service` 时，Flyway 先执行 [数据库迁移脚本](../../core-service/src/main/resources/db/migration/) 建表；本地开发与容器测试在配置 `campusbridge.demo-seed.script` 且 `users` 表为空时自动导入 [演示数据脚本](../../deploy/mysql/reseed_demo_data.sql)。演示密码统一为 `password`。在登录页展开“使用演示账号”，选择学生身份即可填入邮箱和密码。
+首次在空库启动 `core-service` 时，Flyway 先执行 [数据库迁移脚本](../../core-service/src/main/resources/db/migration/) 建表；本地开发与容器测试在配置 `campusbridge.demo-seed.script` 且 `users` 表为空时自动导入 [演示数据脚本](../../deploy/mysql/reseed_demo_data.sql)。演示密码统一为 `password`。在登录页手动输入下表中的邮箱和演示密码。
 
 | 账号 | 登录后可演示的场景 |
 | --- | --- |
