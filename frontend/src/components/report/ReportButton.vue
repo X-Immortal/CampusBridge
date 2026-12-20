@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -85,15 +86,14 @@ defineExpose({ open })
         </button>
       </div>
       <el-form-item prop="reason" label="举报原因">
-        <el-input v-model="data.reason" maxlength="100" show-word-limit placeholder="可点选上方常见原因，或自行简述" />
+        <LimitedInput v-model="data.reason" maxlength="100" placeholder="填写其他原因" />
       </el-form-item>
       <el-form-item prop="description" label="情况说明">
-        <el-input
+        <LimitedInput
           v-model="data.description"
           maxlength="1000"
           type="textarea"
           :rows="4"
-          show-word-limit
           placeholder="请补充具体经过、违规片段或核实线索，便于管理员处理"
         />
       </el-form-item>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { X } from '@lucide/vue'
@@ -95,14 +96,14 @@ defineExpose({ save, busy, isDirty, snapshot })
 
 <template>
   <el-form ref="form" :model="data" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="save">
-    <p class="muted">请通过站内私信联系，不要在帖子里留下联系方式。</p>
-    <el-form-item label="标题" prop="title"><el-input v-model="data.title" maxlength="100" show-word-limit /></el-form-item>
-    <el-form-item label="正文" prop="content"><el-input v-model="data.content" type="textarea" :autosize="{ minRows: 10, maxRows: 22 }" maxlength="5000" show-word-limit /></el-form-item>
+    <p class="muted">请勿留联系方式，可通过私信沟通。</p>
+    <el-form-item label="标题" prop="title"><LimitedInput v-model="data.title" maxlength="100" /></el-form-item>
+    <el-form-item label="正文" prop="content"><LimitedInput v-model="data.content" type="textarea" :autosize="{ minRows: 10, maxRows: 22 }" maxlength="5000" /></el-form-item>
     <el-form-item label="话题标签（选填）">
       <PostTagInput ref="tagInput" v-model="data.tags" :suggestions="suggestions ?? topics" />
     </el-form-item>
 
-    <el-form-item v-if="post && keptImages.length" label="已有图片（点击右上角可移除）">
+    <el-form-item v-if="post && keptImages.length" label="已有图片">
       <div class="existing-grid">
         <div v-for="img in keptImages" :key="img.id" class="existing-item">
           <BusinessImage :src="img.fileUrl" :alt="img.fileName || '已有图片'" :preview="false" class="existing-item__img" />

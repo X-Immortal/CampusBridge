@@ -205,9 +205,11 @@ textarea::placeholder { color: #808395; }
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
+@media (max-width: 780px), (pointer: coarse) {
+  .hint { display: none; }
+}
 @media (max-width: 780px) {
   .composer { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); min-height: 65px; }
-  .hint { display: none; }
   textarea { border: none; padding: 0; font-size: 16px; }
   .send { padding-inline: 16px; }
 }

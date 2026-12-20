@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { campusPresets } from '@/constants/campus'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { reactive, ref, watch } from 'vue'
@@ -77,11 +78,11 @@ async function saveAvatar() {
         </template>
       </div>
 
-      <p class="muted">资料会公开展示，请用站内私信联系，勿留联系方式。</p>
+      <p class="muted">资料公开展示，请勿留联系方式，可通过私信沟通。</p>
       <el-form ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="saveProfile">
         <div class="profile-grid">
           <el-form-item label="昵称" prop="nickname" :rules="[{ required: true, message: '请输入昵称' }, ...nicknameRules]">
-            <el-input v-model.trim="values.nickname" maxlength="20" show-word-limit />
+            <LimitedInput v-model.trim="values.nickname" maxlength="20" />
           </el-form-item>
           <el-form-item label="所属院系" prop="college">
             <el-input v-model.trim="values.college" maxlength="100" placeholder="例如：软件学院" />
@@ -106,12 +107,11 @@ async function saveAvatar() {
         </el-form-item>
 
         <el-form-item label="个人简介" prop="bio">
-          <el-input
+          <LimitedInput
             v-model="values.bio"
             type="textarea"
             :autosize="{ minRows: 2, maxRows: 6 }"
             maxlength="500"
-            show-word-limit
             placeholder="介绍一下自己或常出没的校园地点"
           />
         </el-form-item>

@@ -18,6 +18,23 @@ const emit = defineEmits<{ loadMore: [] }>()
 
 const sentinel = ref<HTMLElement>()
 const showBackTop = ref(false)
+const exceedsScreen = ref(false)
+
+watchEffect(cleanup => {
+  const footer = sentinel.value
+  if (!footer || props.hasMore || props.loading) return
+  const measure = () => {
+    exceedsScreen.value = footer.getBoundingClientRect().top + window.scrollY > window.innerHeight
+  }
+  const observer = new ResizeObserver(measure)
+  observer.observe(document.body)
+  window.addEventListener('resize', measure)
+  measure()
+  cleanup(() => {
+    observer.disconnect()
+    window.removeEventListener('resize', measure)
+  })
+}, { flush: 'post' })
 
 function updateBackTop() {
   showBackTop.value = window.scrollY > 480
@@ -66,7 +83,7 @@ watchEffect(onCleanup => {
       </button>
       <span class="feed-footer__count tabular">已显示 {{ count }}<template v-if="total !== undefined"> / {{ total }}</template> {{ itemLabel }}</span>
     </template>
-    <p v-else class="feed-footer__status tabular" role="status">
+    <p v-else-if="exceedsScreen" class="feed-footer__status tabular" role="status">
       已显示全部 {{ count }} {{ itemLabel }}
     </p>
   </div>
@@ -94,6 +111,8 @@ watchEffect(onCleanup => {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
+
+.feed-footer:empty { padding: 0; }
 
 .feed-footer__status {
   margin: 0;

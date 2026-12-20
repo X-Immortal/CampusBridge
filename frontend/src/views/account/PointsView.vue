@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, ref, watch } from 'vue'
 import { CalendarCheck, CheckCircle2, ChevronRight, Coins, Lock } from '@lucide/vue'
 import { checkIn, frozenTasks, getPointAccount, listTransactions } from '@/api/account'
@@ -58,10 +59,13 @@ function more() {
           <span><Coins :size="15" aria-hidden="true" />可用积分</span>
           <strong>{{ account?.balance ?? '—' }}</strong>
         </div>
-        <button type="button" class="frozen" @click="panel = 'frozen'">
-          <span><Lock :size="14" aria-hidden="true" />冻结积分<ChevronRight :size="14" aria-hidden="true" /></span>
-          <strong>{{ account?.frozenBalance ?? '—' }}</strong>
-        </button>
+        <div class="frozen">
+          <button type="button" class="frozen-link" @click="panel = 'frozen'">
+            <span><Lock :size="14" aria-hidden="true" />冻结积分</span>
+            <strong>{{ account?.frozenBalance ?? '—' }}<ChevronRight :size="14" aria-hidden="true" /></strong>
+          </button>
+          <HelpTip label="冻结积分" text="发布线上支付任务时冻结报酬。完成后转给接单者，审核驳回或取消后退回发布者。" />
+        </div>
         <el-button
           class="check-in-action"
           :type="checkedInToday ? 'success' : 'primary'"
@@ -155,8 +159,10 @@ function more() {
   padding: 15px 18px;
   border: 1px solid var(--color-border);
 }
-.balance, .frozen { display: grid; justify-items: start; gap: 4px; }
-.frozen { border: 0; padding: 0; background: transparent; color: inherit; }
+.balance, .frozen-link { display: grid; justify-items: start; gap: 4px; }
+.frozen { display: flex; align-items: flex-start; }
+.frozen-link { border: 0; padding: 0; background: transparent; color: inherit; }
+.frozen strong { display: flex; gap: 4px; align-items: center; }
 .balance span, .frozen span {
   display: flex;
   align-items: center;
@@ -166,7 +172,7 @@ function more() {
 }
 .wallet-bar strong { font-size: 1.5625rem; line-height: 1.15; }
 .balance strong { color: var(--color-gold); }
-.frozen:hover span { color: var(--color-brand); }
+.frozen-link:hover, .frozen-link:hover span { color: var(--color-brand); }
 .check-in-action { margin-left: auto; }
 .check-in-action svg { margin-right: 5px; }
 .check-in-action.el-button--success:disabled {

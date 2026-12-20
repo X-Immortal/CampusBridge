@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { dismissReport, punishReport } from '@/api/admin'
@@ -115,7 +116,7 @@ async function submit() {
         />
       </el-form-item>
       <el-form-item label="处理说明" prop="decisionNote">
-        <el-input v-model="fields.decisionNote" type="textarea" :rows="4" maxlength="500" show-word-limit />
+        <LimitedInput v-model="fields.decisionNote" type="textarea" :rows="4" maxlength="500" />
       </el-form-item>
       <div class="actions">
         <el-button :type="mode === 'punish' ? 'danger' : 'primary'" native-type="submit" :loading="busy" :disabled="mode === 'punish' && fields.disableAccount && banDuration === 'temporary' && !fields.disableDays">{{ mode === 'dismiss' ? '驳回全部待处理举报' : fields.disableAccount ? (banDuration === 'permanent' ? '处分并永久封禁' : `处分并封禁 ${fields.disableDays ?? '—'} 天`) : '确认合并处分' }}</el-button>

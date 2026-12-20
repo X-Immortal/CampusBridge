@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
@@ -51,7 +52,7 @@ async function submit() {
     <p v-if="notice" class="dialog-consequence">{{ notice }}</p>
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="busy" @submit.prevent="submit">
       <el-form-item prop="text" :label="label">
-        <el-input v-model="form.text" type="textarea" :rows="4" :maxlength="limit" show-word-limit />
+        <LimitedInput v-model="form.text" type="textarea" :rows="4" :maxlength="limit" />
       </el-form-item>
       <el-form-item label="图片（最多 9 张）">
         <ImagePicker v-model="files" :limit="9" />

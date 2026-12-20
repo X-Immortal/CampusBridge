@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import HelpTip from '@/components/shared/HelpTip.vue'
 import { watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { BadgeCheck, CircleHelp, Star } from '@lucide/vue'
+import { BadgeCheck, Star } from '@lucide/vue'
 import { listUserReviews } from '@/api/account'
 import type { Result } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
@@ -43,18 +44,13 @@ useProfileScroll(loading)
           </div>
           <div class="role-reviews">
             <span>{{ record.reviews || !summary.reviewCount ? record.reviews + ' 条评价' : '暂无评价' }}</span>
-            <span v-if="record.positiveRate">好评率 {{ record.positiveRate }}</span>
+            <span v-if="record.positiveRate">
+              好评率 {{ record.positiveRate }}<HelpTip label="好评率" text="该角色收到的评价中，4 星和 5 星评价所占的比例。" />
+            </span>
           </div>
-          <el-popover trigger="click" :width="236" content="仅统计经平台终局裁决认定该用户违约的任务。">
-            <template #reference>
-              <button
-                type="button" class="breach-note"
-                :aria-label="`${record.role}平台认定违约 ${record.breaches} 次，查看统计说明`"
-              >
-                平台认定违约 {{ record.breaches }} 次<CircleHelp :size="14" aria-hidden="true" />
-              </button>
-            </template>
-          </el-popover>
+          <div class="breach-note">
+            平台认定违约 {{ record.breaches }} 次<HelpTip label="平台认定违约" text="仅统计经平台终局裁决认定该用户违约的任务。" />
+          </div>
         </div>
       </div>
     </section>
@@ -133,23 +129,7 @@ useProfileScroll(loading)
 .role-heading, .role-reviews { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; }
 .role-heading h3 { font-size: 14px; margin: 0; color: var(--color-text); }
 .role-reviews span + span::before { content: '·'; margin-right: 10px; color: var(--color-text-muted); }
-.breach-note {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  background: none;
-  border: 0;
-  margin-top: auto;
-  padding: 0;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  position: relative;
-}
-.breach-note svg { flex: none; }
-.breach-note::after { content: ''; position: absolute; inset: -6px -3px; }
-.breach-note:hover { color: var(--color-brand); }
+.breach-note { margin-top: auto; color: var(--color-text-muted); font-size: var(--font-size-xs); }
 
 .review-row {
   display: grid;
@@ -247,6 +227,5 @@ useProfileScroll(loading)
   }
 }
 @media (pointer: coarse) {
-  .breach-note::after { inset-block: -12px; }
 }
 </style>

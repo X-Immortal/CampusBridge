@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { reactive, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
@@ -199,12 +200,11 @@ async function unban(user: AdminUser) {
             />
           </el-form-item>
           <el-form-item label="封禁原因（选填，最多 200 字）">
-            <el-input
+            <LimitedInput
               v-model="banForm.reason"
               type="textarea"
               :rows="3"
               maxlength="200"
-              show-word-limit
               placeholder="说明违规事由或封禁依据"
             />
           </el-form-item>

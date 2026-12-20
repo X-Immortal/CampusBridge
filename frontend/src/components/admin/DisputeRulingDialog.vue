@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, reactive, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { ruleDispute } from '@/api/admin'
@@ -77,7 +78,7 @@ async function submit() {
       </el-form-item>
       <p v-if="outcome" class="decision-outcome" role="status">{{ outcome }}</p>
       <el-form-item label="裁决说明" prop="note">
-        <el-input v-model="model.note" type="textarea" :rows="4" maxlength="500" show-word-limit />
+        <LimitedInput v-model="model.note" type="textarea" :rows="4" maxlength="500" />
       </el-form-item>
       <div class="actions">
         <el-button type="primary" native-type="submit" :loading="busy">提交最终裁决</el-button>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import HelpTip from '@/components/shared/HelpTip.vue'
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { campusPresets } from '@/constants/campus'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -126,6 +128,7 @@ function confirmPublish() {
   >
     <fieldset class="form-group">
       <legend :class="embedded ? 'sr-only' : 'form-group__title'">任务要求</legend>
+      <p class="muted">公开内容请勿留联系方式，可通过私信沟通。</p>
       <div class="form-row-2 subject-fields">
         <el-form-item prop="category" label="任务品类">
           <el-select v-model="form.category" clearable placeholder="选择任务品类" style="width: 100%" @change="selectCategory">
@@ -133,19 +136,18 @@ function confirmPublish() {
           </el-select>
         </el-form-item>
         <el-form-item prop="title" label="任务标题">
-          <el-input v-model="form.title" maxlength="100" show-word-limit placeholder="例如：从菜鸟驿站取快递送到 9 栋" />
+          <LimitedInput v-model="form.title" maxlength="100" placeholder="例如：从菜鸟驿站取快递送到 9 栋" />
         </el-form-item>
       </div>
       <el-form-item prop="description" label="任务说明">
-        <el-input v-model="form.description" type="textarea" :rows="embedded ? 2 : 4" maxlength="2000" show-word-limit :placeholder="form.category === 'TUTORING' ? '学习主题、难点和时间要求' : form.category === 'AGENCY' ? '办理事项、材料和回执要求' : '工作量、取送要求和时间安排'" />
+        <LimitedInput v-model="form.description" type="textarea" :rows="embedded ? 2 : 4" maxlength="2000" :placeholder="form.category === 'TUTORING' ? '学习主题、难点和时间要求' : form.category === 'AGENCY' ? '办理事项、材料和回执要求' : '工作量、取送要求和时间安排'" />
       </el-form-item>
       <el-form-item prop="completionStandard" label="验收要求">
-        <el-input
+        <LimitedInput
           v-model="form.completionStandard"
           type="textarea"
           :rows="embedded ? 2 : 3"
           maxlength="500"
-          show-word-limit
           placeholder="怎样算完成任务？"
         />
       </el-form-item>
@@ -187,12 +189,11 @@ function confirmPublish() {
         </div>
 
         <el-form-item prop="routeHint" label="私密交付提示（选填）">
-          <el-input
+          <LimitedInput
             v-model="form.routeHint"
             type="textarea"
             :rows="2"
             maxlength="300"
-            show-word-limit
             placeholder="接单后对方可见"
           />
         </el-form-item>
@@ -200,14 +201,14 @@ function confirmPublish() {
     </details>
 
     <details class="form-section" :open="!embedded">
-      <summary class="form-group__title">招募方式</summary>
+      <summary class="form-group__title">招募与交付<span class="time-zone">北京时间</span></summary>
       <div class="form-group">
         <el-form-item prop="matchingMode" label="接单方式">
           <el-select v-model="form.matchingMode" clearable placeholder="选择接单方式" style="width: 100%">
             <el-option v-for="(label, value) in matchingModes" :key="value" :label="label" :value="value" />
           </el-select>
         </el-form-item>
-        <el-form-item prop="deadline" label="招募截止时间（北京时间）">
+        <el-form-item prop="deadline" label="招募截止时间">
           <div class="deadline-field">
             <el-date-picker
               v-model="form.deadline"
@@ -225,7 +226,7 @@ function confirmPublish() {
           </div>
         </el-form-item>
 
-        <el-form-item prop="deliveryDeadline" label="交付截止时间（北京时间）">
+        <el-form-item prop="deliveryDeadline" label="交付截止时间" class="delivery-deadline">
           <el-date-picker
             v-model="form.deliveryDeadline"
             type="datetime"
@@ -234,8 +235,8 @@ function confirmPublish() {
             :disabled-date="disableDeliveryDate"
             placeholder="请选择交付截止时间"
           />
+          <HelpTip label="交付截止时间" text="须晚于招募截止，最迟为发布后 30 天。" />
         </el-form-item>
-        <p class="muted">交付截止须晚于招募截止，且在发布后 30 天内。</p>
       </div>
     </details>
 
@@ -273,11 +274,10 @@ function confirmPublish() {
           prop="rewardDescription"
           :label="form.rewardType === 'OFFLINE' ? '线下报酬说明' : '补充说明（选填）'"
         >
-          <el-input
+          <LimitedInput
             v-model="form.rewardDescription"
             maxlength="200"
-            show-word-limit
-            :placeholder="form.rewardType === 'OFFLINE' ? '例如：请喝一杯奶茶 / 现场面议' : '可选填额外致谢或说明'"
+            :placeholder="form.rewardType === 'OFFLINE' ? '例如：请喝一杯奶茶 / 现场面议' : undefined"
           />
         </el-form-item>
       </div>
@@ -304,7 +304,6 @@ function confirmPublish() {
       <p v-else-if="form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }} · 发布时冻结 {{ form.rewardAmount }} 积分<span v-if="!original && availablePoints !== undefined && form.rewardAmount">，剩余可用 {{ availablePoints - form.rewardAmount }} 积分</span></p>
       <p v-else>{{ form.rewardType === 'OFFLINE' ? '线下协商' : '无偿' }} · 不冻结积分</p>
       <p v-if="form.rewardDescription">{{ form.rewardDescription }}</p>
-      <p class="muted">请勿在公开内容中留下联系方式。</p>
       <strong v-if="original">保存将取消剩余待选申请，任务可能需要重新审核。</strong>
       <strong v-else>发布后报酬类型与金额锁定。</strong>
     </div>
@@ -321,8 +320,6 @@ function confirmPublish() {
 .private-hint { padding: 10px; background: var(--color-surface-muted); border-left: 3px solid var(--color-primary); }
 
 .payment-channel { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 14px 16px; background: var(--color-surface-subtle); border-radius: var(--radius-control); margin-bottom: 12px; }
-.task-editor-form :deep(.el-input:not(:focus-within) .el-input__count),
-.task-editor-form :deep(.el-textarea:not(:focus-within) .el-input__count) { display: none; }
 
 .points-warning { margin-left: 10px; color: var(--color-warning-text); }
 .task-editor-form {
@@ -358,6 +355,10 @@ function confirmPublish() {
 }
 
 .subject-fields { grid-template-columns: min(30%, 154px) minmax(0, 1fr); }
+
+.time-zone { margin-left: 8px; font-weight: 400; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+
+.delivery-deadline :deep(.el-form-item__content) { column-gap: 6px; }
 
 .deadline-field {
   display: grid;

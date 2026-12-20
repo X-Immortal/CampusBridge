@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { Result, Schema } from '@/api/types'
@@ -135,12 +136,11 @@ watch(() => props.task, (current, previous) => {
           {{ ownApplication ? '重新申请' : '申请接单' }}
         </el-button>
         <form v-else class="apply-box" @submit.prevent="submitApply">
-          <el-input
+          <LimitedInput
             v-model="applyMessage"
             type="textarea"
             :rows="4"
             maxlength="300"
-            show-word-limit
             placeholder="写下你的时间安排、经验或完成方式…"
             :disabled="busy"
           />

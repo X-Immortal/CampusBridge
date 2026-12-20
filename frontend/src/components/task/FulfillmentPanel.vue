@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, ref, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronDown, FileText, History, CircleDot } from '@lucide/vue'
@@ -172,7 +173,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
       <section v-if="permissions.negotiate" v-show="pending" class="negotiation inset">
         <template v-if="pending">
           <NegotiationSummary :item="pending" :data-notice-target="pending.id === Number(route.query.negotiation) || undefined" :initiator="author(pending.initiatorId)" />
-          <p>请先核对实物交接。同意后将{{ releaseEffect(task) }}，双方不能互评。</p>
+          <p>同意后将{{ releaseEffect(task) }}，双方不能互评。</p>
           <p class="muted">交付截止为 {{ formatDateTime(task.deliveryDeadline) }}。提交凭证或发起争议后，申请失效。</p>
         </template>
         <div v-if="!composing" class="actions">
@@ -200,10 +201,11 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         </section>
         <p v-if="checking && isRequester && !remainingReturns" class="muted">已用完两次退回机会。</p>
         <div class="decision">
-          <details v-if="checking">
-            <summary>{{ task.autoConfirmAt ? formatDateTime(task.autoConfirmAt) + ' 自动验收' : '自动验收规则' }}</summary>
-            <p class="muted">提交满 24 小时提醒发布者，提交满 48 小时仍未处理将自动验收。</p>
-          </details>
+          <div v-if="checking">
+            {{ task.autoConfirmAt ? formatDateTime(task.autoConfirmAt) + ' 自动验收' : '自动验收规则' }}<HelpTip
+              label="自动验收" text="提交凭证满 24 小时提醒发布者，满 48 小时仍未处理将自动验收。"
+            />
+          </div>
           <div class="actions">
             <FulfillmentActions ref="controls" :task="task" :now="now" :proof="latest" :remaining-returns="remainingReturns"
               :negotiating="!!pending" @compose="composing = true" @updated="afterUpdate" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { Schema } from '@/api/types'
@@ -34,9 +35,9 @@ async function submit() {
       <el-rate v-model="form.rating" size="large" show-text :texts="['很不满意', '不满意', '一般', '满意', '很满意']" />
     </el-form-item>
     <el-form-item :label="form.rating > 0 && form.rating < 3 ? '差评原因' : '评语（选填）'" prop="comment">
-      <el-input v-model="form.comment" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="这次合作中，对方有哪些做得好或可以改进的地方？" />
+      <LimitedInput v-model="form.comment" type="textarea" :rows="3" maxlength="500" placeholder="这次合作中，对方有哪些做得好或可以改进的地方？" />
     </el-form-item>
-    <p class="muted">评价提交后不能修改，请勿留下联系方式。</p>
+    <p class="muted">评价提交后不能修改。请勿留联系方式，可通过私信沟通。</p>
     <div class="actions">
       <el-button v-if="cancelable" :disabled="busy" @click="$emit('cancel')">取消</el-button>
       <el-button type="primary" native-type="submit" :loading="busy">提交评价</el-button>

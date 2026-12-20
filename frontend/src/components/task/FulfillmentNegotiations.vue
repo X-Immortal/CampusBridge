@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
@@ -116,7 +117,7 @@ defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: (
       </template>
       <p v-else-if="mode === 'RELEASE'">{{ releaseNote }}</p>
       <el-form-item v-if="mode !== 'EXTEND'" :label="mode === 'REJECT' ? '拒绝理由（选填）' : '申请原因'" :required="mode !== 'REJECT'">
-        <el-input v-model="reason" type="textarea" :rows="3" maxlength="300" show-word-limit />
+        <LimitedInput v-model="reason" type="textarea" :rows="3" maxlength="300" />
       </el-form-item>
       <p v-if="mode === 'RELEASE'" class="muted">申请 24 小时内有效，对方同意前仍按当前期限交付。</p>
       <p v-if="error" role="alert">{{ error }}</p>

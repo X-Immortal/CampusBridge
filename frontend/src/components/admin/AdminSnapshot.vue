@@ -20,6 +20,7 @@ const labels: Record<string, string> = {
 const categories: Record<string, string> = taskCategories
 const statuses: Record<string, string> = { ...postStatuses, ...taskStatuses }
 const fields = computed(() => Object.entries(props.snapshot ?? {}).filter(([key, value]) => {
+  if (key === 'termsVersion') return false
   return value !== null && value !== undefined && value !== '' && !(key === 'messages' && Array.isArray(value))
 }))
 

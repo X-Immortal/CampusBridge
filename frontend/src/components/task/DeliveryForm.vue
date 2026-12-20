@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { onMounted, ref } from 'vue'
 import { ApiError } from '@/api/http'
 import { submitCompletion } from '@/api/task'
@@ -44,7 +45,7 @@ async function cancel() {
 <template>
   <form ref="editor" @submit.prevent="submit">
     <label for="delivery-description">{{ revision ? '补交说明' : '交付说明' }}</label>
-    <el-input id="delivery-description" v-model="description" type="textarea" :disabled="busy" :rows="4" maxlength="1000" show-word-limit
+    <LimitedInput id="delivery-description" v-model="description" type="textarea" :disabled="busy" :rows="4" maxlength="1000"
       :placeholder="revision ? '说明本次补充了哪些内容' : '说明完成情况，方便对方验收'" />
     <span class="muted">{{ requiresProof ? '建议附上交付图片' : '添加图片（选填）' }}，最多 9 张</span>
     <ImagePicker v-model="files" :limit="9" :disabled="busy" />

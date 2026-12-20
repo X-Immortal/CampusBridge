@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { ref } from 'vue'
 
 const props = defineProps<{ busy: boolean; reasonLimit: number }>()
@@ -52,12 +53,11 @@ function submitReject() {
     </div>
 
     <form v-else class="reject-box" @submit.prevent="submitReject">
-      <el-input
+      <LimitedInput
         v-model="reason"
         type="textarea"
         :rows="2"
         :maxlength="reasonLimit"
-        show-word-limit
         placeholder="填写驳回原因（将通知提交人）"
         :disabled="busy"
       />
