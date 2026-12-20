@@ -12,7 +12,7 @@
 
 ```bash
 mkdir -p core-service/runtime/uploads/demo
-cp deploy/demo-files/*.png core-service/runtime/uploads/demo/
+cp deploy/demo-files/*.{png,jpg} core-service/runtime/uploads/demo/
 (cd core-service && mvn spring-boot:run)
 ```
 
@@ -37,8 +37,10 @@ cp deploy/demo-files/*.png core-service/runtime/uploads/demo/
 
 | 账号 | 登录后可演示的场景 |
 | --- | --- |
-| 陈月 · `chenyue@campusbridge.test` | 在我的任务中比较海报试印的两份申请，或确认梁帆送达的三本预订书 |
+| 陈月 · `chenyue@campusbridge.test` | 在我的任务中比较海报试印的两份申请，确认预订书送达，或处理归还书车的解除申请 |
 | 梁帆 · `liangfan@campusbridge.test` | 查看旧书交付说明、展签交接的五星评价，以及教室借用回执的争议 |
+| 江知夏 · `jiangzhixia@campusbridge.test` | 在话筒清点任务中对照退回原因和补交结果，查看浦口的演出讨论 |
+| 徐畅 · `xuchang@campusbridge.test` | 查看苏州校区的绘图求助、跑步约伴和桌牌延期记录 |
 | 依然 · `yiran@campusbridge.test` | 查看待审核的校园认证，体验认证前后的权限差异 |
 | 管理员 · `admin@campusbridge.test` | 在管理后台核对两间教室的申请联和交付说明，处理内容与实名审核 |
 
@@ -46,7 +48,7 @@ cp deploy/demo-files/*.png core-service/runtime/uploads/demo/
 
 用空库验证 Flyway 建表、演示数据和测试夹具采用同一任务结构。核对接单、交付、争议、评价和积分流水时按任务编号追溯，验证多次送审只冻结一次，并核对审核驳回或协商解除后复制另发的任务和账目。
 
-演示身份、邮箱与图片均为虚构数据。测试 Compose 只读挂载 `deploy/demo-files` 至上传卷的 `demo/` 子目录。帖子配图、交接清单和聊天签收存根与演示库配套。
+演示身份、邮箱与业务记录均为虚构数据。头像与帖子中的实拍配图来自 [Pexels](https://www.pexels.com/license/)，仅作场景示意。文件名 `pexels-<编号>.jpg` 对应原图页面 `https://www.pexels.com/photo/<编号>/`。测试 Compose 只读挂载 `deploy/demo-files` 至上传卷的 `demo/` 子目录。帖子配图、交接清单和聊天签收存根与演示库配套。
 
 `docker compose down` 保留数据卷。需要重建可丢弃的本地演示环境时，先核对当前 Compose 项目名及数据卷，再在对应目录执行 `docker compose down -v` 和 `docker compose up -d --build --wait`。此操作清空该项目的 MySQL、Redis 和容器上传卷。单独执行演示数据脚本也会清空目标库原有业务数据。
 

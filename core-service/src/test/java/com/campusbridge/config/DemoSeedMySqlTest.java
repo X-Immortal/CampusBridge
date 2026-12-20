@@ -15,6 +15,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import javax.sql.DataSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -48,6 +49,15 @@ class DemoSeedMySqlTest {
             assertThat(context).hasNotFailed();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = 'chenyue@campusbridge.test'",
                     Integer.class)).isEqualTo(1);
+            try (var files = jdbc.queryForStream("SELECT relative_path, size FROM files",
+                    (row, index) -> Map.entry(row.getString(1), row.getLong(2)))) {
+                assertThat(files.toList()).isNotEmpty().allSatisfy(file -> {
+                    var name = Path.of(file.getKey());
+                    assertThat(name.getParent()).isEqualTo(Path.of("demo"));
+                    var path = Path.of("../deploy/demo-files").resolve(name.getFileName());
+                    assertThat(path).isRegularFile().hasSize(file.getValue());
+                });
+            }
         });
     }
 

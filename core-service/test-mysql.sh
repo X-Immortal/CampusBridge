@@ -98,6 +98,28 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
   AND NOT EXISTS (
     SELECT 1 FROM completion_proofs p JOIN tasks t ON t.id=p.task_id
     WHERE NOT (p.submitter_id <=> t.provider_id))
+  AND NOT EXISTS (
+    SELECT 1 FROM task_histories h JOIN tasks t ON t.id=h.task_id
+    WHERE h.created_at<t.created_at OR h.created_at>t.updated_at)
+  AND EXISTS (SELECT 1 FROM task_negotiations WHERE status='PENDING')
+  AND EXISTS (SELECT 1 FROM tasks WHERE cancellation_reason='MUTUAL_RELEASE')
+  AND EXISTS (SELECT 1 FROM completion_proofs GROUP BY task_id HAVING COUNT(*)>1)
+  AND NOT EXISTS (
+    SELECT 1 FROM task_negotiations n JOIN tasks t ON t.id=n.task_id
+    WHERE (n.status='PENDING' AND t.status<>'IN_PROGRESS')
+       OR (n.status='ACCEPTED' AND (t.status<>'CANCELLED' OR NOT (t.cancellation_reason <=> 'MUTUAL_RELEASE'))))
+  AND NOT EXISTS (
+    SELECT 1 FROM reviews r JOIN tasks t ON t.id=r.task_id
+    WHERE t.status<>'COMPLETED' OR r.created_at<t.completed_at
+       OR r.reviewer_id<>IF(r.reviewee_role='PROVIDER',t.requester_id,t.provider_id)
+       OR r.reviewee_id<>IF(r.reviewee_role='PROVIDER',t.provider_id,t.requester_id))
+  AND EXISTS (SELECT 1 FROM post_files GROUP BY post_id HAVING COUNT(*)>1)
+  AND NOT EXISTS (
+    SELECT 1 FROM post_files pf JOIN posts p ON p.id=pf.post_id JOIN files f ON f.id=pf.file_id
+    WHERE f.uploader_id<>p.author_id OR f.purpose<>'POST')
+  AND NOT EXISTS (
+    SELECT 1 FROM user_profiles p JOIN files f ON f.id=p.avatar_file_id
+    WHERE f.uploader_id<>p.user_id OR f.purpose<>'AVATAR')
   AND EXISTS (SELECT 1 FROM post_tags)
   AND EXISTS (SELECT 1 FROM posts p WHERE NOT EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id=p.id))
   AND EXISTS (SELECT 1 FROM posts WHERE pinned_reply_id IS NOT NULL)
@@ -149,6 +171,10 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
     LEFT JOIN user_profiles p ON p.user_id=u.id
     LEFT JOIN point_accounts a ON a.user_id=u.id
     WHERE p.user_id IS NULL OR a.user_id IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM point_transactions WHERE balance_after<0 OR frozen_after<0)
+  AND NOT EXISTS (
+    SELECT 1 FROM payment_orders o JOIN tasks t ON o.biz_id=t.id
+    WHERE o.status='SETTLED' AND (NOT (o.payee_id <=> t.provider_id) OR NOT (o.settled_at <=> t.completed_at)))
   AND NOT EXISTS (
     SELECT 1 FROM point_accounts a LEFT JOIN (
       SELECT user_id, SUM(balance_delta) balance, SUM(frozen_delta) frozen FROM point_transactions GROUP BY user_id
