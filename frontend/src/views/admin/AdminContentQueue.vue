@@ -18,7 +18,7 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listC
   <section class="stack">
     <div class="view-toolbar">
       <div class="view-toolbar__left">
-        <h1 class="section-title">事前内容审核</h1>
+        <h1 class="section-title">发布前审核</h1>
       </div>
       <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 条</span>
     </div>

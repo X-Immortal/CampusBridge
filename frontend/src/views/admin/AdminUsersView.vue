@@ -106,7 +106,7 @@ async function unban(user: AdminUser) {
         </el-select>
         <el-select v-model="verifiedFilter" size="small" class="admin-filter" aria-label="实名状态">
           <el-option label="全部实名状态" value="all" />
-          <el-option label="已校园实名" value="verified" />
+          <el-option label="已实名" value="verified" />
           <el-option label="未实名" value="unverified" />
         </el-select>
       </div>
@@ -183,7 +183,7 @@ async function unban(user: AdminUser) {
     >
       <div v-if="banTarget" class="stack">
         <p class="ban-summary">
-          即将封禁用户 <strong>{{ banTarget.nickname || banTarget.email }}</strong>。封禁后会立即撤销其全部登录会话并发送站内通知。
+          即将封禁用户 <strong>{{ banTarget.nickname || banTarget.email }}</strong>。封禁后，该用户会在所有设备上退出登录，并收到站内通知。
         </p>
         <el-form :id="formId" label-position="top" :disabled="busy" @submit.prevent="confirmBan">
           <el-form-item label="封禁时长">

@@ -88,7 +88,7 @@ async function submit() {
     v-model="visible" append-to-body align-center :title="mode === 'punish' ? '合并处分' : '合并驳回'" width="min(94vw, 560px)"
     destroy-on-close :show-close="!busy" :close-on-click-modal="false" :before-close="close" :close-on-press-escape="!busy"
   >
-    <p>处理针对 <strong>{{ targetLabel || `目标 #${id}` }}</strong> 的全部待处理举报（共 {{ scope.reportCount }} 条）。</p>
+    <p>本次将一并处理针对 <strong>{{ targetLabel || `对象 #${id}` }}</strong> 的 {{ scope.reportCount }} 条待处理举报。</p>
     <p v-if="mode === 'punish' && targetType === 'TASK'">处置任务内容；进行中的交付与报酬纠纷仍通过争议处理。</p>
     <el-form :id="formId" ref="form" :model="fields" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item v-if="mode === 'punish'" label="处分等级" prop="severity">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import LimitedInput from '@/components/shared/LimitedInput.vue'
-import { reactive, ref, useId } from 'vue'
+import { computed, reactive, ref, useId } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { FormInstance, FormRules } from 'element-plus'
 import { reportTargets } from '@/constants/governance'
@@ -14,9 +14,15 @@ const props = defineProps<{
   targetType: Schema<'CreateReport'>['targetType']
   targetId?: number
   summary?: string
+  isReply?: boolean
   hideTrigger?: boolean
 }>()
 
+const title = computed(() => {
+  if (props.targetType === 'USER' && props.summary) return `举报用户「${props.summary}」`
+  if (props.targetType === 'REPLY' && props.isReply) return '举报回复'
+  return '举报' + reportTargets[props.targetType]
+})
 const formId = useId()
 const other = '其他'
 const quickReasons = ['广告引流 / 联系方式违规', '虚假或误导信息', '言语骚扰 / 人身攻击', other]
@@ -29,11 +35,16 @@ const data = reactive({ reason: '', customReason: '', description: '' })
 const rules: FormRules<typeof data> = {
   reason: [{ required: true, message: '请选择举报原因' }],
   customReason: [{ required: true, whitespace: true, max: 100, message: '请填写举报原因，最多 100 字' }],
-  description: [{ required: true, whitespace: true, max: 1000, message: '请填写情况说明，最多 1000 字' }]
+  description: [{ required: true, whitespace: true, max: 1000, message: '请填写具体情况，最多 1000 字' }]
 }
 const { busy, run } = useAction()
 
-const { confirmDiscard } = useUnsavedChanges(() => visible.value && !!(data.reason.trim() || data.description.trim()), () => visible.value && busy.value)
+const { confirmDiscard } = useUnsavedChanges(
+  () => visible.value && !!(data.description.trim() || data.customReason.trim()),
+  () => visible.value && busy.value,
+  { prompt: { title: '放弃这次举报？', message: '已填写的内容将丢失。', keep: '继续填写', discard: '放弃举报' } }
+)
+
 async function close(done?: () => void) {
   if (await confirmDiscard()) {
     visible.value = false
@@ -71,9 +82,9 @@ defineExpose({ open })
 <template>
   <el-button v-if="targetId && !hideTrigger" link @click="open">举报</el-button>
   <el-dialog v-model="visible" append-to-body align-center destroy-on-close width="min(94vw, 540px)"
-    :title="'举报' + reportTargets[targetType]" :close-on-click-modal="false"
+    :title="title" :close-on-click-modal="false"
     :before-close="close" :show-close="!busy" :close-on-press-escape="!busy">
-    <p class="report-target">{{ summary || reportTargets[targetType] + ' #' + targetId }}</p>
+    <p v-if="targetType !== 'USER' && summary" class="report-target">{{ summary }}</p>
     <el-form :id="formId" ref="form" :model="data" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item prop="reason" label="举报原因">
         <div class="reason-presets" role="radiogroup" aria-label="举报原因">
@@ -84,16 +95,16 @@ defineExpose({ open })
           </label>
         </div>
       </el-form-item>
-      <el-form-item v-if="data.reason === other" prop="customReason" label="其他原因">
+      <el-form-item v-if="data.reason === other" prop="customReason" label="原因简述">
         <LimitedInput v-model="data.customReason" maxlength="100" placeholder="填写举报原因" />
       </el-form-item>
-      <el-form-item prop="description" label="情况说明">
+      <el-form-item prop="description" label="具体情况">
         <LimitedInput
           v-model="data.description"
           maxlength="1000"
           type="textarea"
           :rows="4"
-          placeholder="请补充具体经过、违规片段或核实线索，便于管理员处理"
+          :placeholder="targetType === 'USER' ? '请描述发生了什么' : '请指出哪里有问题'"
         />
       </el-form-item>
     </el-form>
@@ -110,8 +121,6 @@ defineExpose({ open })
 .report-target {
   color: var(--color-text-secondary);
   margin: 0 0 18px;
-  padding-left: 12px;
-  border-left: 3px solid var(--color-brand-border);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;

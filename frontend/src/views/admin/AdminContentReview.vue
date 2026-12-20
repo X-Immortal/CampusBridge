@@ -99,7 +99,7 @@ watch(id, () => {
 
         <section class="paper-surface task-subsection">
           <header class="task-subsection__heading">
-            <h2>送审内容快照</h2>
+            <h2>提交审核时的内容</h2>
           </header>
           <div class="stack">
             <AdminSnapshot :snapshot="data.textSnapshot" :target-type="data.targetType" />

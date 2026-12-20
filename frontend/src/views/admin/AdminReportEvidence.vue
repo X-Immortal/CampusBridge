@@ -58,7 +58,7 @@ watch(id, reload, { immediate: true })
           </header>
           <div class="stack">
             <el-descriptions :column="columns" border>
-              <el-descriptions-item label="举报目标">
+              <el-descriptions-item label="举报对象">
                 <div class="actions">
                   <DisplayLabel :value="data.targetType" :labels="reportTargets" :dot="false" />
                   <span class="mono muted">#{{ data.targetId }}</span>

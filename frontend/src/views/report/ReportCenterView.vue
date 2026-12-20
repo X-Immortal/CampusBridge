@@ -116,7 +116,7 @@ watch([notificationId, loading], ([id, pending]) => {
             <ReportResult v-if="row.status !== 'PENDING'" :report-id="row.id" />
             <div v-if="row.description || row.source">
               <header>
-                <strong v-if="row.description">我的说明</strong>
+                <strong v-if="row.description">具体情况</strong>
                 <router-link v-if="row.source" class="action-link" :to="row.source.to">
                   {{ row.source.label }}<ArrowUpRight :size="14" aria-hidden="true" />
                 </router-link>

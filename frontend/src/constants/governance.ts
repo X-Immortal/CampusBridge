@@ -1,13 +1,13 @@
 import type { Schema } from '@/api/types'
 
 export const reportTargets = {
-  TASK: '任务', POST: '帖子', REPLY: '回复', USER: '用户', MESSAGE: '私信'
+  TASK: '任务', POST: '帖子', REPLY: '评论', USER: '用户', MESSAGE: '私信'
 } satisfies Record<NonNullable<Schema<'CreateReport'>['targetType']>, string>
 export const reportStatuses = {
   PENDING: '待处理', DISMISSED: '举报驳回', PUNISHED: '已处分'
 } satisfies Record<NonNullable<Schema<'ReportView'>['status']>, string>
 export const myReportStatuses = {
-  PENDING: '待处理', PUNISHED: '举报成立', DISMISSED: '已驳回'
+  PENDING: '待处理', PUNISHED: '举报成立', DISMISSED: '举报未成立'
 } satisfies Record<NonNullable<Schema<'MyReport'>['status']>, string>
 export const reportSeverities = {
   MODERATE: '一般', SEVERE: '严重'

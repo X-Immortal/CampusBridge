@@ -25,7 +25,7 @@ const reply = computed(() => {
   const result = data.value
   return [
     result?.severity && reportSeverities[result.severity] + '违规',
-    result?.accountDisabled && '账号已禁用',
+    result?.accountDisabled && (result.targetUserId === session.identity?.id ? '你的账号已被封禁' : '被举报的账号已被封禁'),
     result?.decisionNote
   ].filter(Boolean).join(' · ')
 })

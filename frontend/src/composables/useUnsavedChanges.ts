@@ -5,14 +5,20 @@ import { ElMessageBox } from 'element-plus'
 export function useUnsavedChanges(
   dirty: () => boolean,
   busy: () => boolean = () => false,
-  options: { preserveOnQueryChange?: boolean } = {}
+  options: {
+    preserveOnQueryChange?: boolean
+    prompt?: { title: string; message: string; keep: string; discard: string }
+  } = {}
 ) {
+  const prompt = options.prompt ?? {
+    title: '放弃未保存的内容？', message: '当前输入尚未保存，离开后将丢失。', keep: '继续编辑', discard: '放弃修改'
+  }
   let pending: Promise<boolean> | undefined
   function confirmDiscard() {
     if (busy()) return Promise.resolve(false)
     if (!dirty()) return Promise.resolve(true)
-    pending ??= ElMessageBox.confirm('当前输入尚未保存，离开后将丢失。', '放弃未保存的内容？', {
-      confirmButtonText: '继续编辑', cancelButtonText: '放弃修改', type: 'warning',
+    pending ??= ElMessageBox.confirm(prompt.message, prompt.title, {
+      confirmButtonText: prompt.keep, cancelButtonText: prompt.discard, type: 'warning',
       closeOnClickModal: false, distinguishCancelAndClose: true
     }).then(() => false, action => action === 'cancel').finally(() => { pending = undefined })
     return pending

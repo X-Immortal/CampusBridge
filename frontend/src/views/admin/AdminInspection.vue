@@ -45,7 +45,7 @@ watch(() => route.path, reload, { immediate: true })
   <article class="stack">
     <nav class="detail-crumb" aria-label="查阅导航">
       <BackLink :fallback="{ name: 'admin-dashboard' }" label="运营看板" />
-      <span class="muted">只读查阅</span>
+      <span class="muted">仅供查看</span>
     </nav>
     <LoadState :loading="loading" :error="error" @retry="reload">
       <section v-if="data && 'user' in data" class="paper-surface task-subsection stack">

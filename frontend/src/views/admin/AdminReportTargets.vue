@@ -79,7 +79,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
           {{ label }}
         </button>
       </div>
-      <el-select v-model="filters.targetType" size="small" clearable placeholder="全部目标类型" class="admin-filter" @change="resetActive">
+      <el-select v-model="filters.targetType" size="small" clearable placeholder="全部对象类型" class="admin-filter" @change="resetActive">
         <el-option v-for="(label, value) in reportTargets" :key="value" :label="label" :value="value" />
       </el-select>
     </div>
@@ -119,7 +119,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
 
     <section v-else class="paper-surface task-subsection">
       <LoadState :loading="targetPage.loading.value" :error="targetPage.error.value" @retry="targetPage.reload">
-        <el-table :data="targetPage.data.value?.items ?? []" empty-text="暂无匹配的举报目标">
+        <el-table :data="targetPage.data.value?.items ?? []" empty-text="没有符合条件的举报对象">
           <el-table-column label="举报对象" min-width="220">
             <template #default="{ row }">
               <div class="target-cell">
