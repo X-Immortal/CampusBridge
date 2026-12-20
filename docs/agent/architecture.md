@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.10 · **更新日期：** 2026-12-12
+**版本：** 1.11 · **更新日期：** 2026-12-21
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、三端职责边界、核心技术选型、模块分层、跨端核心契约与安全边界以及关键架构决策（ADR）。后端具体实现以 `agent-service/` 源码与 1.0 [OpenAPI 契约](../openapi.yaml) 为准。
 
@@ -43,7 +43,7 @@ flowchart TB
 
     LLM["模型供应商<br/>Main Agent · Summarization · Memory · Embedding"]
 
-    HM -->|业务 API / 草稿表单 / SSE / WS| Gateway
+    HM -->|业务 API / 草稿表单 / 图片读写 / SSE / WS| Gateway
     HM -->|会话管理 / AG-UI 流式交互| Gateway
     Web -->|页面 / 业务 API / SSE / WS| Gateway
     Gateway -->|/api/v1/*（含 /api/v1/ws/chat）| Spring
@@ -54,11 +54,11 @@ flowchart TB
 
 ### 1.2 三端职责边界（已确定）
 
-| 组件 | 职责与权威边界 | 显式禁止越界的行为 |
+| 组件 | 主要职责 | 职责边界 |
 | --- | --- | --- |
-| **Business Service（1.0 Java 后端）** | 模块化单体；负责用户认证授权、任务/草稿/申请/履约/争议、托管积分与合作评价、社区治理、私聊与通知、文件上传及全部业务规则、字段校验与事务一致性，通过 `docs/openapi.yaml` 对外提供 REST 契约 | 不拆分为多业务微服务；不依赖 Agent Service 才能正常运行；不为 Agent 派生冗余业务提示字段 |
-| **Agent Service（2.0 Python 后端）** | 负责 Agent 推理循环、多模型适配、精选业务工具编排、Skills 领域知识加载、会话历史与长期记忆、分类上下文工程、A2UI v0.9 界面描述、审批锁定防重及 AG-UI 1.0 流式事件输出 | **严禁直接访问 MySQL 或 Redis**；不在工具层重复硬编码 1.0 字段约束、状态机前置校验或冷静期/扣分公式；不维护 1.0 草稿双副本；不中转图片上传；不新建独立认证体系 |
-| **客户端（HarmonyOS 及既有 Web）** | HarmonyOS 原生客户端在同一应用内承载传统业务页面与 Agent 交互，共享认证、业务组件与 Design Tokens；普通业务与草稿表单保存直调 1.0 REST，对话与流式交互接入 Agent Service。Web 客户端继续承担 1.0 业务与管理端能力 | 不在客户端实现 Agent Harness 或端侧本地 Agent；不复制服务端业务规则；不执行动态下发的任意 HTML/JS |
+| **Business Service（1.0 Java 后端）** | 负责身份与权限、任务、草稿、申请、交付、争议、托管积分、合作评价、社区治理、私聊、通知及文件读写。按请求实时校验资源归属和访问权限，在业务事务内校验状态、版本与目标记录 | 维持模块化单体，独立于 Agent Service 运行 |
+| **Agent Service（2.0 Python 后端）** | 负责推理循环、模型适配、业务工具编排、领域知识、上下文与记忆、生成式 UI、流式输出、操作确认和执行防重 | 复用 1.0 身份和业务 API，不直连 MySQL 或 Redis。对图片仅保留业务引用 |
+| **客户端（HarmonyOS 及既有 Web）** | HarmonyOS 的业务页面与对话共享身份及组件。草稿表单、材料核对和图片读写直连 1.0，向 Agent 反馈用户核对的业务引用及操作决定。Web 承担 1.0 业务与管理端能力 | 客户端决定展示位置，业务权限和状态由 1.0 裁决。仅渲染受控组件，不执行模型生成的代码 |
 
 ### 1.3 部署范围
 
@@ -122,15 +122,23 @@ flowchart TB
 
 ### 4.1 业务工具与领域知识
 
-- **契约接入**：`core-service → docs/openapi.yaml → OpenAPI Python Client → 精选语义工具`。严禁将 1.0 全部 127 个端点 1:1 暴露给模型，管理端、认证与二进制流端点不作为普通用户 Agent 工具暴露。
-- **规则单一真相源**：1.0 负责所有字段约束、权限与状态机裁决；2.0 工具层仅负责基本参数格式、上下文身份透传、结果裁剪与错误转译，不重复硬编码 1.0 业务校验。领域规则与操作指引由 Git 管理的 `agent-service/skills/` 渐进加载。
-- **纯文字与低扇出边界**：2.0 仅处理纯文字交互，带图上传由原生页面直传 1.0；列表查询复用 1.0 摘要不逐条重查详情，待办询问优先查 1.0 未读站内通知。
-- **首阶段全量暴露**：首阶段精选核心业务工具全量暴露以保持模型供应商 Prompt Cache 前缀稳定；MCP 仅留待外部工具接入或对外开放时按需引入。
+Agent Service 根据 1.0 的 [OpenAPI 契约](../openapi.yaml)生成 Python 客户端，按用户意图封装业务工具。1.0 统一校验字段、权限和状态。工具层负责参数格式、身份透传、业务引用核对、结果筛选和错误转译。管理、登录认证与二进制传输接口不暴露给模型。
+
+| 用户意图 | 1.0 数据来源与工具职责 |
+| --- | --- |
+| 查待办与未读通知 | “待我处理”读取 `GET /users/me/tasks/pending` 的 `nextAction`、`dueAt` 及相关记录编号。汇总件数取同页 `total`，仅问数量时用 `GET /users/me/tasks/pending-count`。未读通知使用通知接口，不能据此推算待办 |
+| 查任务、申请和草稿 | 按[我的任务](../core/api-guide.md#我的任务)选择发布、接单、本人申请与草稿分页。选人读取目标任务的有效候选人，撤回申请使用本人申请记录中的申请编号 |
+| 查履约与评价 | 任务详情提供本人的角色、有效交付期限、自动处理时间、协商记录、交付与退回历史。任务与候选人摘要按对应角色展示完成数、评价数及好评率（0～1）。违约次数仅用于个人主页，按发布者和接单者分别展示 |
+| 处理业务操作 | 按[从发布到验收](../core/api-guide.md#从发布到验收)及[争议与评价](../core/api-guide.md#争议与评价)编排操作。招募期编辑、延期、申请撤回、解除申请的发起、撤回和答复均经过第 4.3 节的确认流程 |
+
+列表直接使用 1.0 的分页摘要。按输出容量选择页大小，同一查询保持排序和分页口径。优先缩短描述，保留每项的业务编号、状态、关键期限与可用操作。仍需分批展示时，先返回当前页剩余记录，再进入下一页。
+
+领域规则与操作指引由 `agent-service/skills/` 按需加载。首阶段向模型提供精选的用户业务工具，保持工具定义前缀稳定，便于复用提示缓存。MCP 留待外部工具接入或对外开放时评估。
 
 ### 4.2 存储、记忆与上下文工程
 
 - **双库分离**：1.0 保留 MySQL + Redis；Agent Service 独占 PostgreSQL + `pgvector`，分别承载框架管理的 Checkpointer / Store 表与两张轻量自有表（`agent_threads`、`agent_write_executions`）。
-- **草稿引用模式**：1.0 `task_drafts` 是任务草稿的唯一持久化权威，Agent State 仅保留轻量 `active_draft_id` 引用；生成式表单直接调用 1.0 草稿箱接口保存，对话工具实时读写 1.0，不维护草稿双副本。
+- **草稿与版本。** 1.0 的 `task_drafts` 保存唯一业务草稿。会话以 `active_draft_id` 定位草稿，编辑和审批同时保留用户所见的 `draftVersion`。表单直调 1.0，Agent 修改时基于同一版本合并本轮字段。若版本冲突，保留本轮输入，向用户展示差异，由用户选择重新应用或另存。冷启动重新读取草稿时，已有编辑与审批仍绑定原版本。
 - **压缩不破坏持久化历史**：Checkpointer 完整保留原始对话历史；上下文压缩采用高/低水位阶梯触发以保持 Prompt Cache 前缀稳定，仅作用于发往模型的临时视图（先清理压缩边界前的旧工具正文，仍超阈值且配置摘要模型时将已有滚动摘要与新溢出段滚为新摘要并独立保存摘要与游标，未配置摘要模型时退回无损窗口裁剪）。
 - **单轮记忆召回复用**：长期记忆按 `user_id` 命名空间隔离（结构化画像精确查询 + 开放式记忆 `pgvector` 精确近邻检索），同一轮用户输入（单次 Run）内多次模型/工具循环仅召回一次并复用结果；实时业务事实与隐私数据禁止入库。
 - **按功能配置单主 Agent**：采用单一主 Agent，搭配独立配置的 `summarization`、`memory_extraction`、`embedding` 轻量槽位，不提前引入复杂 Multi-Agent 编排。
@@ -145,7 +153,26 @@ flowchart TB
   - 非流式接口统一使用 1.0 风格外层信封（`code` / `message` / `data` / `meta.requestId`）。
 - **冷启动统一时间线、中断恢复与 Surface 退场**：`GET /api/agent/v1/threads/{threadId}` 支持分页参数（`before` / `limit`），返回按时间正序排列的统一 `timeline`（每项标明 `kind`：`"message"` 纯文本对话消息且 `content` 恒为字符串，`"form_reply"` 用户结构化表单回复且含 `role: "user"` 与 `payload`，或 `"surface"` 生成式界面快照），以及 `hasMore`、`nextBefore`、`activeDraftId`、`activeTaskContext`、`pendingApproval` 与 `pendingInterrupt`（无中断为 `null`，有中断时包含 `interruptId`、`reason`、`message`、`surfaceId`，审批及重试中断附带 `approvalId`，供冷启动直接提交 `resume`）。非中断 `forwardedProps.userAction` 触发的内部消息不进入 `timeline` 且不覆盖会话列表 `lastMessagePreview`；同一 Surface 更新覆盖保存最新快照，已完成的临时表单与过期卡片执行退场清理。
 - **AG-UI 1.0 与 A2UI v0.9 线协议**：`POST /threads/{threadId}/runs/stream` 单次请求严格接受 `resume`、消息末尾新增 `user` 消息或 `forwardedProps.userAction` 三者之一（缺省或多选返回 `400 VALIDATION_FAILED`）；会话存在挂起中断时，除 `ask_user` 中断接受自然语言文本直接回复外，其余非 `resume` 请求返回 `409 INTERRUPT_PENDING`；流式事件遵循 AG-UI 1.0（Surface 统一经 `ACTIVITY_SNAPSHOT` 下发，`RUN_FINISHED.outcome` 为对象 `{ "type": "success" }` 或 `{ "type": "interrupt", "interrupts": [...] }`）；动态界面遵循受控目录 `https://campusbridge.local/a2ui/v0_9/campus_catalog.json`，包含 7 个专属业务组件（`TaskCard`、`TaskList`、`TaskDraftEditor` 统一使用 `missingRequiredFields`、`ApplicantComparison`、`UserCreditBadge`、`FulfillmentTracker` 仅含 `routeHintAvailable` 不传原文、`ApprovalConfirmPanel`）及基础原语；`routeHint` 均引导跳转原生详情页由 1.0 按实时权限展示。
-- **高影响写操作审批防重**：高影响写工具经中断挂起审批（仅开放 `approve` / `reject`），确认卡展示“操作 + 锁定参数 + 通用风险说明”，草稿发布/删除锁定 `draftId + draftUpdatedAt`；`agent_write_executions` 唯一约束 `(user_id, thread_id, approval_id)` 防重——连接失败等明确未发出或 `401` 撤回占位允许重试，4xx 业务拒绝标记 `FAILED` 原样反馈，读超时/5xx 保留拦截并提示用户核对业务结果。
+
+#### 用户核对与操作确认
+
+1. **确定用户所见的内容。** 客户端随交互返回实际展示的对象编号和版本。Agent 以受控组件反馈或已向用户展示的业务查询结果为依据，核对引用与当前用户、会话及目标记录的关系。模型给出的编号或版本不能单独作为确认依据。缺少可靠引用时，先展示当前内容供用户核对。
+2. **准备审批。** Agent 按当前身份重读相关业务记录，比对用户所见的版本、目标记录和关键约定。发现变化时展示最新内容及差异，原操作失效。无法还原旧内容时，展示完整的当前约定。操作仍可执行时，基于重新核对的内容生成新的审批。
+3. **提交与冲突处理。** 审批卡展示对象、动作、关键字段、变更及业务后果。Agent Service 锁定本次参数及其摘要，挂起后仅接受 `approve` 或 `reject`。恢复时核对当前用户、会话、审批编号和参数摘要。批准后复核原引用，仍有效时按锁定参数调用 1.0，由 1.0 在写入时校验权限、状态及对应的版本或记录编号。冲突时结束旧审批，重新读取并提示核对，禁止自动换用新编号重试。
+
+| 操作 | 确认依据与提交约束 |
+| --- | --- |
+| 草稿发布、删除 | 绑定 `draftId` 与 `draftVersion`。发布时展示并核对该版本的需求、报酬和两项期限。更新、发布和删除均向 1.0 传递原 `draftVersion`，更新时间仅作展示 |
+| 招募期编辑、直接接单、申请与选人 | 绑定 `taskId` 与所见的 `termsVersion`，展示地点、交付要求、报酬与两项期限。编辑另锁定拟提交的约定，申请锁定留言，选人锁定具体 `applicationId`。撤回申请只作用于所选申请编号 |
+| 撤回或取消后另发 | 确认原任务及退款影响，成功后按需复制需求，清空 `deadline` 和 `deliveryDeadline`。如预填失败，单独说明取消结果。新任务须另行确认发布 |
+| 延期与解除协商 | 延期绑定任务与拟提交的 `deliveryDeadline`，展示原期限与新期限。发起解除绑定任务与原因。撤回或答复绑定 `taskId`、`negotiationId`、动作及相关理由 |
+| 验收与退回 | 绑定发布者实际核对的 `taskId` 和 `proofId`，退回另绑定原因。1.0 校验该凭证是否仍是该任务的最新待验凭证。缺少核对记录时，先请发布者查看对应凭证 |
+
+**凭证与图片。** 客户端直接从 1.0 读取对应轮次的完成说明和附件，决定在对话组件内展示或打开详情页。每次读取由 1.0 按当前身份和资源归属鉴权。客户端向 Agent 返回用户核对的业务引用，Agent 不下载或转发图片。图片内容不进入模型上下文、流式事件、检查点或长期记忆。恢复历史卡片时，客户端按原引用重新请求材料，权限变化或凭证更换时停止沿用旧确认。
+
+#### 同一次审批的重复提交
+
+`agent_write_executions` 通过 `(user_id, thread_id, approval_id)` 唯一约束防止重复执行。相同审批已成功时返回原结果。明确未发出的连接失败或 `401` 可释放执行占位，恢复后仍须核对原审批。其他 4xx 业务拒绝记录为 `FAILED` 并反馈原因。读超时或 5xx 等结果不明时保留占位，提示用户查询业务记录，禁止自动重发。
 
 ### 4.4 跨服务认证与并发控制（已确定）
 
@@ -159,12 +186,12 @@ flowchart TB
 | --- | --- | --- | --- |
 | **ADR-01** | 服务拆分形态 | 保持 1.0 Java 业务后端为模块化单体，新建独立 Python Agent Service | 隔离确定性业务事务与 AI 编排生态，业务后端独立可用；排除拆分多业务微服务或在 Java 单体内手工编排 Agent |
 | **ADR-02** | Agent 运行时框架 | 采用 LangChain（`create_agent()` + Middleware）+ LangGraph + FastAPI + Pydantic | 复用成熟模型适配、工具循环、Checkpointer、Store 与中断恢复；排除自研完整 Agent Loop |
-| **ADR-03** | 内部业务工具接入 | `OpenAPI → Python SDK → 精选 LangChain Tools`；1.0 为唯一业务规则裁决点 | 自动化契约同步并保持面向模型的语义抽象；排除 127 端点 1:1 暴露、内部 API 全量包装 MCP，以及在 2.0 重复硬编码 1.0 校验规则 |
+| **ADR-03** | 内部业务工具接入 | 从 1.0 OpenAPI 生成 Python SDK，按用户意图组织 LangChain 工具 | 1.0 统一裁决业务规则。工具按需选用接口，限制模型可访问的操作与数据 |
 | **ADR-04** | 领域知识与本体方案 | Agent Skills（`SKILL.md`）+ Markdown References + 1.0 既有契约 | 渐进式披露领域规则与操作指引，避免规则双写漂移；排除引入独立 Ontology Engine 与知识图谱数据库 |
 | **ADR-05** | Agent 数据与向量存储 | Agent Service 独占 PostgreSQL + `pgvector`；1.0 保留 MySQL + Redis | 统一承载 Checkpointer、Store 与向量检索，数据所有权清晰；排除独立向量数据库或跨服务直连业务库 |
 | **ADR-06** | 生成式 UI 协议栈 | AG-UI 1.0 + A2UI v0.9 + AGenUI + FluidMarkdown | 清晰分离传输、声明式界面、原生渲染与流式文本；排除自研私有卡片协议与动态执行任意 HTML/JS |
 | **ADR-07** | 单主 Agent 与多模型分工 | 单一主 Agent + 按功能配置的专用轻量模型槽位 | 兼顾成本、延迟与上下文隔离；避免为多模型调用引入复杂 Multi-Agent 编排 |
-| **ADR-08** | 任务草稿单一权威与直调 | 1.0 `task_drafts` 为唯一草稿权威；Agent State 仅存 `active_draft_id` 引用，表单保存直调 1.0 接口 | 消除草稿双副本、三方冲突合并与 2.0 代理端点，冷启动天然读取 1.0 最新草稿；审批锁定 `draftId + draftUpdatedAt` 即可防旧确认误发 |
+| **ADR-08** | 任务草稿与跨端编辑 | 草稿保存在 1.0，表单直连 1.0，Agent 按 `draftId` 和 `draftVersion` 编辑、发布或删除 | 以用户所见版本检测跨端冲突，避免覆盖其他端更新或误发新稿 |
 | **ADR-09** | 原生端刷新与跨服务验签 | 1.0 提供 `/api/v1/auth/token/*`；Agent Service 本地验签并透传 Bearer；客户端单飞刷新 | 避免鸿蒙端手工模拟 Cookie + CSRF；本地验签零额外跳数，单飞锁防止并发刷新触发重放撤销 |
 | **ADR-10** | 鸿蒙客户端基础架构与双形态融合 | HarmonyOS NEXT 原生 Stage 模型、ArkUI、MVVM + State Management V2、`Navigation + NavPathStack`，双形态共用一端 | 依托官方体系控制复杂度，视觉与业务组件统一；排除第三方路由/状态框架、端侧本地 Agent 与旧 Demo 协议兼容约束 |
 | **ADR-11** | 鸿蒙端双通道接入路线 | 普通 REST 走 OpenAPI（`typescript-axios`）+ `@ohos/axios`；AG-UI 流优先复用 `@ag-ui/client` 并扩展 `AbstractAgent` 建设 `HarmonyAgent` | 业务契约自动化并直连 Network Kit 流式能力，避免模拟完整浏览器 Fetch/ReadableStream；第三方依赖兼容性经小型 PoC 核实 |

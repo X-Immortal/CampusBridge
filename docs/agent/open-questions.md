@@ -1,6 +1,6 @@
 # CampusBridge 2.0 待决与后续演进事项
 
-**版本：** 1.4 · **更新日期：** 2026-12-12
+**版本：** 1.5 · **更新日期：** 2026-12-21
 
 **用途：** 记录当前阶段暂搁置的外部核对事项、进入实现前须经 PoC 验证的第三方库兼容性问题以及后续迭代演进边界。已确定的 2.0 规格与总体架构见 [2.0 需求规格](srs.md)、[2.0 总体架构](architecture.md) 及 [鸿蒙客户端架构与技术选型](harmonyos-client.md)。
 
@@ -19,7 +19,7 @@
 鸿蒙客户端已确定优先实施路线，以下四项第三方库与跨语言集成兼容性须在进入全量页面开发前通过小型技术验证（PoC）确认，不作为已移植完成的现成前提：
 
 1. **`@ag-ui/client` 与 `@ag-ui/core` 完整依赖树兼容性**：核实其依赖（含 `rxjs`、`eventsource-parser`、Schema 校验与 JSON Patch 等）在鸿蒙工程（含 `useNormalizedOHMUrl` 配置）中的解析、编译、最小 Polyfill 范围，以及 `HarmonyAgent` 端到端事件流、取消请求、状态补丁和消息拼接的运行效果。
-2. **OpenAPI Generator（`typescript-axios`）接入 `@ohos/axios`**：核实基于 1.0 OpenAPI 3.1.0（127 路径、中文 Tag 及少量 `multipart/form-data` 上传端点）的代码生成模板定制、`@ohos/axios` API 差异及 TS/ArkTS 混编边界。
+2. **OpenAPI Generator（`typescript-axios`）接入 `@ohos/axios`**：核实基于 1.0 OpenAPI 3.1.0（中文 Tag 及少量 `multipart/form-data` 上传端点）的代码生成模板定制、`@ohos/axios` API 差异及 TS/ArkTS 混编边界。
 3. **FluidMarkdown 与 AGenUI 目标 SDK 适配与性能**：核实两类渲染库在当前项目目标 SDK 环境下的集成方式、AGenUI 对 A2UI v0.9 局部更新与 7 个 CampusBridge 自定义业务组件注册的支持度，以及长对话混排场景下的流式帧率。
 4. **TS/RxJS 到 ArkUI State Management V2 的响应式桥接**：验证增量状态投影模式，避免流式输出期间触发消息列表整表重绘。
 
@@ -29,9 +29,9 @@
 
 **关联：** [2.0 SRS FR-AGENT-04](srs.md#44-混合主动交互)。
 
-首阶段仅实现对话内混合主动交互（主动澄清、规则提示、候选对比建议及用户主动询问时的未读通知汇总）。后续若引入无前台用户请求时的后台主动提醒与建议，需届时补充：
+首阶段仅实现对话内混合主动交互（主动澄清、规则提示、候选对比建议及按用户请求分别查询任务待办与未读通知）。后续若引入无前台用户请求时的后台主动提醒与建议，需届时补充：
 
-- 1.0 业务事件（如收到新申请、招募/确认临近超时）向 Agent Service 的受控投递机制；
+- 1.0 业务事件（如收到新申请、招募或验收即将到期）向 Agent Service 的受控投递机制；
 - 无用户即时 15 分钟 Access Token 时的最小权限服务间身份与授权边界；
 - 主动推送频控、静默时段及客户端用户开关。
 
