@@ -41,13 +41,15 @@ function blur(event: FocusEvent) {
 }
 
 function navigate(event: KeyboardEvent) {
-  if (event.isComposing || !menu.value) return
+  if (event.isComposing) return
   if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
     input.value?.focus()
     open.value = false
     return
   }
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  if (!menu.value || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
   const options = Array.from(menu.value.querySelectorAll<HTMLButtonElement>('[data-search-option]'))
   const current = options.findIndex(option => option === event.target)
   event.preventDefault()

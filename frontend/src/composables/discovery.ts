@@ -60,6 +60,10 @@ export const taskFilters = [
   { key: 'rewardType', name: '报酬', choices: Object.entries(rewardTypes) }
 ] as const
 
+export function selectFilter(query: LocationQuery, key: typeof taskFilters[number]['key'] | 'tag' | 'sort', value?: string): LocationQueryRaw {
+  return { ...query, [key]: key !== 'sort' && query[key] === value ? undefined : value }
+}
+
 export function relatedPeople(items: Schema<'UserSearchView'>[], expanded: boolean) {
   return items.slice(0, expanded ? 5 : 2)
 }

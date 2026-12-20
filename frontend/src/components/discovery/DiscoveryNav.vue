@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ChevronDown, Flame, Hash, MessageSquare, PenLine, SlidersHorizontal } from '@lucide/vue'
 import { getRecommendedTags } from '@/api/community'
 import type { Query } from '@/api/types'
-import { discoveryQuery, taskFilters } from '@/composables/discovery'
+import { discoveryQuery, selectFilter, taskFilters } from '@/composables/discovery'
 import { contentSorts } from '@/constants/community'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
@@ -42,7 +42,7 @@ function scope(follow: boolean) {
 }
 
 function choose(key: typeof taskFilters[number]['key'], value?: string) {
-  void router.replace({ query: { ...route.query, [key]: value === route.query[key] ? undefined : value } })
+  void router.replace({ query: selectFilter(route.query, key, value) })
 }
 </script>
 

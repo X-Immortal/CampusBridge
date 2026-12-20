@@ -5,7 +5,7 @@ import { SlidersHorizontal } from '@lucide/vue'
 import type { Query, Schema } from '@/api/types'
 import { getRecommendedTags } from '@/api/community'
 import { contentSorts } from '@/constants/community'
-import { discoveryQuery, taskFilters } from '@/composables/discovery'
+import { discoveryQuery, selectFilter, taskFilters } from '@/composables/discovery'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
 
@@ -55,7 +55,7 @@ function toggleScope() {
 }
 
 function choose(key: typeof taskFilters[number]['key'] | 'sort' | 'tag', value?: string) {
-  void router.replace({ query: { ...route.query, [key]: value } })
+  void router.replace({ query: selectFilter(route.query, key, value) })
 }
 
 function reset() {
@@ -83,28 +83,30 @@ function reset() {
           </button>
         </template>
         <div class="options">
-          <template v-if="tasks">
-            <div role="group" aria-label="排序">
-              <strong>排序</strong>
-              <button v-for="(label, key) in contentSorts" :key="key" class="filter-chip" type="button"
-                :aria-pressed="filters.sortBy === key" :class="{ 'is-active': filters.sortBy === key }"
-                @click="choose('sort', key === 'DEADLINE' ? undefined : key)">{{ label }}</button>
+          <div class="choices">
+            <template v-if="tasks">
+              <div role="group" aria-label="排序">
+                <strong>排序</strong>
+                <button v-for="(label, key) in contentSorts" :key="key" class="filter-chip" type="button"
+                  :aria-pressed="filters.sortBy === key" :class="{ 'is-active': filters.sortBy === key }"
+                  @click="choose('sort', key === 'DEADLINE' ? undefined : key)">{{ label }}</button>
+              </div>
+              <div v-for="{ key, name, choices } in taskFilters" :key="key" role="group" :aria-label="name">
+                <strong>{{ name }}</strong>
+                <button v-for="[value, label] in [['', '不限'], ...choices]" :key="value" class="filter-chip" type="button"
+                  :aria-pressed="(filters[key] ?? '') === value" :class="{ 'is-active': (filters[key] ?? '') === value }"
+                  @click="choose(key, value || undefined)">{{ label }}</button>
+              </div>
+            </template>
+            <div v-else role="group" aria-label="话题">
+              <button v-for="topic in topics" :key="topic" class="filter-chip" type="button"
+                :aria-pressed="filters.tag === topic" :class="{ 'is-active': filters.tag === topic }"
+                @click="choose('tag', topic)">#{{ topic }}</button>
             </div>
-            <div v-for="{ key, name, choices } in taskFilters" :key="key" role="group" :aria-label="name">
-              <strong>{{ name }}</strong>
-              <button v-for="[value, label] in [['', '不限'], ...choices]" :key="value" class="filter-chip" type="button"
-                :aria-pressed="(filters[key] ?? '') === value" :class="{ 'is-active': (filters[key] ?? '') === value }"
-                @click="choose(key, value || undefined)">{{ label }}</button>
-            </div>
-          </template>
-          <div v-else role="group" aria-label="话题">
-            <button v-for="topic in topics" :key="topic" class="filter-chip" type="button"
-              :aria-pressed="filters.tag === topic" :class="{ 'is-active': filters.tag === topic }"
-              @click="choose('tag', topic === filters.tag ? undefined : topic)">#{{ topic }}</button>
           </div>
           <footer>
             <el-button text :disabled="!activeCount" @click="reset">重置</el-button>
-            <el-button type="primary" size="small" @click="panel?.hide()">完成</el-button>
+            <el-button type="primary" @click="panel?.hide()">完成</el-button>
           </footer>
         </div>
       </el-popover>
@@ -150,11 +152,30 @@ function reset() {
 }
 .scope[aria-checked="true"] span { background: var(--color-brand); }
 .scope[aria-checked="true"] span::after { transform: translateX(14px); }
-.options { max-height: min(60dvh, 480px); overflow: auto; padding: 4px; }
-.options > div { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.options {
+  display: flex;
+  flex-direction: column;
+  max-height: min(480px, 100dvh - var(--header-offset, 60px) - 108px);
+}
+.choices { padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.choices > div { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.choices > div + div { margin-top: 14px; }
 .options strong { flex-basis: 100%; color: var(--color-text); font-size: var(--font-size-sm); }
 .options .filter-chip { white-space: normal; overflow-wrap: anywhere; }
-.options footer { display: flex; align-items: center; justify-content: space-between; }
+.options footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 8px 4px 0;
+  border-top: 1px solid var(--color-divider);
+}
+@media (max-height: 480px) and (min-width: 390px) {
+  .options strong { flex-basis: 36px; }
+  .choices > div + div { margin-top: 6px; }
+  .options footer { margin-top: 4px; padding-top: 4px; }
+}
 @media (max-width: 600px) {
   .search-nav { gap: 14px; }
   .search-tab { height: 48px; font-size: var(--font-size-sm); }

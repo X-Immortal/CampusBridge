@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { contentFilters, discoveryQuery, feedView, followingOnly, relatedPeople, searchExcerpt, searchTerm } from '@/composables/discovery'
+import { contentFilters, discoveryQuery, feedView, followingOnly, relatedPeople, searchExcerpt, searchTerm, selectFilter } from '@/composables/discovery'
 
 it('帖子话题与任务筛选互斥，关注范围独立于类型', () => {
   const query = { q: '借书', scope: 'following', view: 'posts', tag: '社团' }
@@ -40,6 +40,14 @@ it('任务优先按截止时间排列，切换类型只使用对应筛选项', (
   assert.deepEqual(contentFilters({ ...query, view: 'posts' }), {
     itemTypes: ['POST'], keyword: '书', followingOnly: true, sortBy: 'CREATED_AT', tag: '读书'
   })
+})
+
+it('再次选择同一筛选项取消该条件，排序保持选中', () => {
+  const query = { q: '书', scope: 'following', view: 'tasks', campus: '仙林', sort: 'CREATED_AT' }
+  assert.deepEqual(selectFilter(query, 'campus', '仙林'), { ...query, campus: undefined })
+  assert.deepEqual(selectFilter(query, 'campus', '鼓楼'), { ...query, campus: '鼓楼' })
+  assert.deepEqual(selectFilter(query, 'sort', 'CREATED_AT'), query)
+  assert.equal(selectFilter({ view: 'posts', tag: '社团' }, 'tag', '社团').tag, undefined)
 })
 
 it('综合搜索按接口顺序预览两位同学，可展开至五位再收起', () => {
