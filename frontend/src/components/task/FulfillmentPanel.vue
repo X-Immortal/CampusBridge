@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import HelpTip from '@/components/shared/HelpTip.vue'
-import { computed, ref, toRef, watch } from 'vue'
+import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronDown, FileText, History, CircleDot } from '@lucide/vue'
 import { listReviews } from '@/api/task'
@@ -69,8 +69,19 @@ const paymentStatus = computed(() => {
 })
 const negotiations = ref<InstanceType<typeof FulfillmentNegotiations>>()
 const composing = ref(false)
-const historyOpen = ref(false)
-const termsOpen = ref(false)
+const expanded = ref<'history' | 'terms'>()
+const detailsBar = ref<HTMLElement>()
+const peerInfo = useTemplateRef('peerInfo')
+const paymentInfo = useTemplateRef('paymentInfo')
+
+async function toggleDetails(section: 'history' | 'terms') {
+  expanded.value = expanded.value === section ? undefined : section
+  if (!expanded.value) return
+  await nextTick()
+  detailsBar.value?.scrollIntoView({ block: 'nearest' })
+}
+
+watch(id, () => { expanded.value = undefined })
 const { data: reviews, error: reviewError, load: loadReviews } = useRequest<Schema<'ReviewView'>[]>()
 const reviewed = computed(() => reviews.value?.some(item => item.reviewerId === session.identity?.id))
 
@@ -90,7 +101,7 @@ function author(user?: number) {
 const panel = ref<HTMLElement>()
 const overview = useTaskOverviewStore()
 
-watch(composing, (editing, _, onCleanup) => {
+watch(() => composing.value || controls.value?.returning || controls.value?.hasReason, (editing, _, onCleanup) => {
   if (!editing) return
   overview.editingDelivery = true
   onCleanup(() => { overview.editingDelivery = false })
@@ -123,13 +134,13 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
 <template>
   <div ref="panel" class="collaboration">
     <header class="heading">
-      <el-popover v-if="peer" trigger="click" placement="bottom-start" :width="280">
+      <el-popover v-if="peer" ref="peerInfo" trigger="click" placement="bottom-start" :width="280">
         <template #reference>
-          <button class="peer" type="button" :aria-label="'查看' + peer.name + '的用户信息'">
+          <button class="peer" type="button" @keydown.esc="peerInfo?.hide()" :aria-label="'查看' + peer.name + '的用户信息'">
             <ChatAvatar :user-id="peer.id" :name="peer.name" />
           </button>
         </template>
-        <TaskByline :role="peer.role" :user-id="peer.id" :name="peer.name" :reputation="peer.reputation" />
+        <TaskByline @keydown.esc="peerInfo?.hide()" :role="peer.role" :user-id="peer.id" :name="peer.name" :reputation="peer.reputation" />
       </el-popover>
       <div class="subject">
         <h1>{{ task.title }}</h1>
@@ -140,16 +151,16 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
             </router-link>
             <ChatStartButton v-if="task.id" :peer-id="peer.id" :context="{ type: 'TASK', id: task.id }" link />
           </template>
-          <el-popover v-if="settlement || task.rewardDescription" trigger="click" placement="bottom-end" :width="238">
+          <el-popover v-if="settlement || task.rewardDescription" ref="paymentInfo" trigger="click" placement="bottom-end" :width="238">
             <template #reference>
-              <button class="payment" type="button" aria-label="查看报酬明细">
+              <button class="payment" type="button" @keydown.esc="paymentInfo?.hide()" aria-label="查看报酬明细">
                 <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />
                 {{ paymentStatus }} <ChevronDown :size="13" />
               </button>
             </template>
             <strong>{{ settlement || '线下报酬约定' }}</strong>
             <p v-if="task.rewardDescription" class="preserve-lines">{{ task.rewardDescription }}</p>
-            <router-link v-if="settlement" class="action-link" :to="{ name: 'points' }">查看积分明细</router-link>
+            <router-link v-if="settlement" class="action-link" @keydown.esc="paymentInfo?.hide()" :to="{ name: 'points' }">查看积分明细</router-link>
           </el-popover>
           <TaskReward v-else :type="task.rewardType" :amount="task.rewardAmount" />
         </div>
@@ -206,7 +217,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
               label="自动验收" text="提交凭证满 24 小时提醒发布者，满 48 小时仍未处理将自动验收。"
             />
           </div>
-          <div class="actions">
+          <div class="actions" :class="{ 'is-returning': controls?.returning }">
             <FulfillmentActions ref="controls" :task="task" :now="now" :proof="latest" :remaining-returns="remainingReturns"
               :negotiating="!!pending" @compose="composing = true" @updated="afterUpdate" />
           </div>
@@ -240,12 +251,12 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <p class="preserve-lines">{{ task.routeHint }}</p>
       </details>
 
-      <footer>
-        <button v-if="!working" type="button" :aria-expanded="termsOpen" @click="termsOpen = !termsOpen">
-          <FileText :size="15" />{{ termsOpen ? '收起约定' : '原任务约定' }}
+      <footer ref="detailsBar">
+        <button v-if="!working" type="button" :aria-expanded="expanded === 'terms'" @click="toggleDetails('terms')">
+          <FileText :size="15" />{{ expanded === 'terms' ? '收起约定' : '原任务约定' }}
         </button>
-        <button type="button" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen">
-          <History :size="15" />{{ historyOpen ? '收起记录' : '进度记录' }}
+        <button type="button" :aria-expanded="expanded === 'history'" @click="toggleDetails('history')">
+          <History :size="15" />{{ expanded === 'history' ? '收起记录' : '进度记录' }}
         </button>
         <TaskOptions v-if="peer?.id" label="更多协作操作" :user-id="peer.id" :user-name="peer.name" :task-title="task.title" :task-id="!isRequester ? task.id : undefined">
           <el-dropdown-item v-if="isRequester && ended" @click="router.push({ name: 'task-repost', params: { taskId: id } })">再发类似任务</el-dropdown-item>
@@ -254,7 +265,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
           <el-dropdown-item v-if="controls?.actions.dispute" :disabled="controls.busy" @click="controls.openDispute()">发起争议</el-dropdown-item>
         </TaskOptions>
       </footer>
-      <section v-if="termsOpen && !working" class="inset agreement">
+      <section v-if="expanded === 'terms' && !working" class="inset agreement">
         <h2>原任务约定</h2>
         <p class="muted">{{ task.category && taskCategories[task.category] }} · {{ formatDateTime(task.createdAt) }} 发布</p>
         <p class="preserve-lines">{{ task.description }}</p>
@@ -264,7 +275,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <p v-if="task.requiresProof" class="muted">交付时建议附图</p>
         <p v-if="!checking && task.deliveryDeadline" class="muted">约定 {{ formatDateTime(task.deliveryDeadline) }} 前交付</p>
       </section>
-      <section v-if="historyOpen" class="inset">
+      <section v-else-if="expanded === 'history'" class="inset">
         <FulfillmentHistory :negotiations="task.negotiations" :history="task.history" show-authors :user-names="userNames" />
       </section>
     </div>
@@ -301,6 +312,7 @@ p { line-height: 1.75; }
 .overdue, .revision h2 { color: var(--color-warning-text); }
 .decision { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
 .decision > .actions:last-child { margin-left: auto; justify-content: flex-end; }
+.decision > .actions.is-returning { flex-basis: 100%; min-width: 0; }
 .decision > .muted { flex: 1 1 260px; }
 .decision > :deep(.el-button), .decision .actions :deep(.el-button) { height: 34px; margin-left: 0; }
 .outcome { gap: 16px; }
@@ -317,11 +329,11 @@ p { line-height: 1.75; }
 }
 .content :deep(details[open] > summary::after) { transform: rotate(-135deg); margin-top: 3px; }
 details p { margin-top: 6px; }
-footer { gap: 8px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+footer { scroll-margin-block: var(--header-offset, 60px) 100px; gap: 8px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 footer button { padding: 4px 6px; border-radius: var(--radius-sm); }
 footer > :first-child { margin-left: -6px; }
 footer :deep(.el-dropdown) { margin-left: auto; }
-footer button:hover { background: var(--color-surface-hover); color: var(--color-brand); }
+footer button[aria-expanded="true"], footer button:hover { background: var(--color-surface-hover); color: var(--color-brand); }
 footer, .private { border-top: 1px solid var(--color-divider); padding-top: 14px; }
 .agreement p { margin-top: 8px; }
 @container (max-width: 560px) {

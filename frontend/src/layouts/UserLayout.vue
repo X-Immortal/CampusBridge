@@ -88,6 +88,22 @@ const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit'
 const taskDetail = computed(() => route.name === 'task-detail' || route.name === 'task-candidates')
 const taskEditor = computed(() => ['task-publish', 'task-edit', 'task-repost', 'task-draft-edit'].includes(String(route.name)))
 const postEditor = computed(() => route.name === 'post-publish' || route.name === 'post-edit')
+// 只在第一次展开时记录居中留白，后续内容从原位置向下延伸。
+const paperGap = ref<string>()
+function anchorPaper(event: MouseEvent) {
+  if (paperGap.value || !(taskDetail.value || taskEditor.value || postEditor.value)) return
+  if (!(event.target instanceof Element) || !event.target.closest('summary, button[aria-expanded]')) return
+  if (!window.matchMedia('(min-width: 881px)').matches) return
+  const main = event.currentTarget as HTMLElement
+  const top = main.getBoundingClientRect().top + window.scrollY
+  const gap = top - (headerElement.value?.offsetHeight ?? 0) - parseFloat(getComputedStyle(main).marginTop)
+  paperGap.value = '0 0 ' + Math.max(0, gap) + 'px'
+}
+function resetPaper() { paperGap.value = undefined }
+watch(() => route.path, resetPaper)
+onMounted(() => window.addEventListener('resize', resetPaper))
+onUnmounted(() => window.removeEventListener('resize', resetPaper))
+
 const taskPage = computed(() => !taskEditor.value && !taskDetail.value && ['my-tasks', ...collaborationRoutes].includes(String(route.name)))
 
 function isPrimaryActive(name: string) {
@@ -113,7 +129,7 @@ function handlePublish(command: string) {
 </script>
 
 <template>
-  <div class="user-shell" :class="{
+  <div class="user-shell" :style="{ '--paper-gap': paperGap }" :class="{
     'user-shell--tasks': taskPage,
     'user-shell--editor': taskEditor || postEditor,
     'user-shell--post-editor': postEditor,
@@ -188,7 +204,7 @@ function handlePublish(command: string) {
       </div>
     </header>
 
-    <main class="app-main" :class="{ 'task-main--list': route.name === 'my-tasks' }">
+    <main class="app-main" @click.capture="anchorPaper" :class="{ 'task-main--list': route.name === 'my-tasks' }">
       <router-view :key="route.name === 'points' ? session.sessionVersion + walletRevision : session.sessionVersion" />
     </main>
   </div>
@@ -266,7 +282,7 @@ function handlePublish(command: string) {
     content: '';
     flex: 1 0 0px;
   }
-  :is(.user-shell--detail, .user-shell--desk, .user-shell--editor)::before { flex-grow: .81; }
+  :is(.user-shell--detail, .user-shell--desk, .user-shell--editor)::before { flex: var(--paper-gap, .81 0 0px); }
 }
 @media (max-width: 880px) {
   .user-shell--tasks .app-main { --task-gutter: 16px; margin-block: 10px; }

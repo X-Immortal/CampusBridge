@@ -42,8 +42,8 @@ export function deliveryTimeError(value: string | undefined, after: string | und
   if (timestamp > deliveryLimit(createdAt)) return '交付截止不能超过发单后 30 天'
 }
 
-export function resubmissionDeadline(deadline?: string) {
-  return new Date(Math.max(campusTimestamp(deadline) || 0, Date.now() + day)).toISOString()
+export function resubmissionDeadline(deadline?: string, now = Date.now()) {
+  return new Date(Math.max(campusTimestamp(deadline) || 0, now + day)).toISOString()
 }
 
 export function releaseEffect(task: Task) {

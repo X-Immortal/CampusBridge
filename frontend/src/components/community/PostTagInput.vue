@@ -12,11 +12,9 @@ const error = ref('')
 
 const remaining = computed(() => props.suggestions.filter(tag => !tags.value.includes(tag)))
 watch(open, visible => {
-  if (visible) entry.value?.focus()
-  else {
-    input.value = ''
-    error.value = ''
-  }
+  if (!visible) return
+  entry.value?.focus({ preventScroll: true })
+  entry.value?.closest('.topic-input')?.scrollIntoView({ block: 'nearest' })
 }, { flush: 'post' })
 
 function add(raw: string) {
@@ -63,7 +61,7 @@ defineExpose({ commit, pending: computed(() => input.value.trim()) })
       :disabled="disabled" @click="remove(tag)"
     >#{{ tag }} <X :size="14" /></button>
   </div>
-  <div v-if="open" class="topic-input" @keydown.esc="open = false">
+  <div v-if="open" class="topic-input" @keydown.esc.stop="!$event.isComposing && (open = false)">
     <div class="topic-entry">
       <span aria-hidden="true">#</span>
       <input
@@ -84,7 +82,7 @@ defineExpose({ commit, pending: computed(() => input.value.trim()) })
 </template>
 
 <style scoped>
-.topic-input, .topic-list { margin-top: 16px; font-size: var(--font-size-sm); }
+.topic-input, .topic-list { margin: 0 var(--editor-pad) 16px; font-size: var(--font-size-sm); }
 .topic-list, .suggestions, .topic-entry { display: flex; align-items: center; gap: 8px; }
 .topic-list, .suggestions { flex-wrap: wrap; }
 button {
@@ -100,10 +98,11 @@ button {
 button:not(:disabled):hover { color: var(--color-brand); }
 .topic-list button { padding-inline: 12px; background: var(--color-brand-soft); color: var(--color-brand); border-radius: 99px; }
 .topic-list button:hover { background: var(--color-brand-soft-hover); }
-.topic-input { padding: 12px 14px; border-radius: var(--radius-control); background: var(--color-surface-subtle); }
+.topic-input { scroll-margin-block: var(--header-offset, 60px) 16px; padding: 12px 14px; border-radius: var(--radius-control); background: var(--color-surface-subtle); }
 .topic-entry, .topic-entry button:first-of-type { color: var(--color-brand); }
 .topic-entry input {
   flex: 1;
+  min-width: 0;
   height: 32px;
   padding: 0 4px;
   border: 0;

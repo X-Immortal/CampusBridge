@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref, watch } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { useRoute } from 'vue-router'
 import type { Result, Schema } from '@/api/types'
 import { acceptDirect, createApplication, pageMyApplications, withdrawApplication } from '@/api/task'
@@ -9,7 +10,7 @@ import { useSessionStore } from '@/stores/session'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { applicationStatuses } from '@/constants/task'
-import { formatDateTime } from '@/composables/presentation'
+import { formatDeadlineMoment } from '@/composables/presentation'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 
 const props = defineProps<{ task: Schema<'TaskDetailView'>; recruiting: boolean }>()
@@ -49,6 +50,16 @@ function refreshOnConflict(error: unknown): never {
 async function take() {
   const { id, termsVersion } = props.task
   if (!id || !termsVersion || !props.recruiting) return
+  const deadline = props.task.deliveryDeadline
+  const title = deadline ? '请在 ' + formatDeadlineMoment(deadline) + ' 前交付' : '确认接单？'
+  try {
+    await ElMessageBox.confirm('接单后任务立即开始，解除合作需双方同意。', title, {
+      confirmButtonText: '立即接单', cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+  if (props.task.id !== id || props.task.termsVersion !== termsVersion || !props.recruiting) return
   if (await run(() => acceptDirect(id, { termsVersion }).catch(refreshOnConflict), '已接单')) emit('updated')
 }
 
@@ -112,18 +123,10 @@ watch(() => props.task, (current, previous) => {
       >
         完成校园实名后可接单
       </router-link>
-      <el-popconfirm
+      <el-button
         v-else-if="task.matchingMode === 'DIRECT_ACCEPT'"
-        :title="'接单后立即开始任务，解除合作需双方同意。' + (task.deliveryDeadline ? '请在 ' + formatDateTime(task.deliveryDeadline) + ' 前交付。' : '')"
-        :width="300"
-        confirm-button-text="立即接单"
-        cancel-button-text="取消"
-        @confirm="take"
-      >
-        <template #reference>
-          <el-button type="primary" size="large" class="full-btn" :loading="busy">直接接单</el-button>
-        </template>
-      </el-popconfirm>
+        type="primary" size="large" class="full-btn" :loading="busy" @click="take"
+      >直接接单</el-button>
       <template v-else-if="task.matchingMode === 'APPLICATION' && mayApply">
         <el-button
           v-if="!applying"
@@ -170,7 +173,7 @@ watch(() => props.task, (current, previous) => {
       </details>
       <el-popconfirm
         v-if="pending"
-        title="确认撤回本次接单申请？"
+        title="确认撤回本次接单申请？" :width="240" hide-icon
         confirm-button-text="撤回"
         cancel-button-text="取消"
         confirm-button-type="danger"

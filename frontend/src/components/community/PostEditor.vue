@@ -22,6 +22,10 @@ const emit = defineEmits<{ saved: [post: Schema<'PostView'>] }>()
 const form = ref<FormInstance>()
 const picker = ref<InstanceType<typeof PostImages>>()
 const showTopics = ref(false)
+const topicButton = ref<HTMLButtonElement>()
+watch(showTopics, open => {
+  if (!open) topicButton.value?.focus({ preventScroll: true })
+}, { flush: 'post' })
 const files = ref<File[]>([])
 const keptImages = ref<Schema<'FileView'>[]>([])
 const tagInput = ref<InstanceType<typeof PostTagInput>>()
@@ -61,7 +65,10 @@ function fill() {
 watch(() => [props.post?.id, props.post?.title, props.existingImages?.length], fill, { immediate: true })
 
 async function save(): Promise<Schema<'PostView'> | undefined> {
-  if (tagInput.value && !tagInput.value.commit()) return undefined
+  if (tagInput.value && !tagInput.value.commit()) {
+    showTopics.value = true
+    return undefined
+  }
   if (!await form.value?.validate().catch(() => false)) return undefined
   const baseBody = { title: data.title.trim(), content: data.content.trim(), tags: data.tags }
   let saved: Schema<'PostView'> | undefined
@@ -96,22 +103,22 @@ defineExpose({ busy, isDirty })
         body-field="content" placeholder="写下想和同学分享的事…" :min-rows="7" :maxlength="5000"
       />
       <PostImages ref="picker" v-model:files="files" v-model:kept="keptImages" :disabled="busy" />
-      <PostTagInput
-        ref="tagInput" v-model="data.tags" v-model:open="showTopics"
-        :suggestions="suggestions ?? topics" :disabled="busy"
-      />
     </div>
     <footer class="editor-footer">
       <div class="editor-footer__tools">
         <button type="button" :disabled="busy || imageCount >= maxPostImages" @click="picker?.choose()">
           <Image :size="17" />图片<span v-if="imageCount">{{ imageCount }}/{{ maxPostImages }}</span>
         </button>
-        <button type="button" :disabled="busy" :aria-expanded="showTopics" @click="showTopics = !showTopics">
+        <button ref="topicButton" type="button" :disabled="busy" :aria-expanded="showTopics" @click="showTopics = !showTopics">
           <Hash :size="17" />话题<span v-if="data.tags.length">{{ data.tags.length }}/{{ maxPostTags }}</span>
         </button>
       </div>
       <el-button type="primary" native-type="submit" :loading="busy">{{ post ? '保存修改' : '发布' }}</el-button>
     </footer>
+    <PostTagInput
+      ref="tagInput" :key="post?.id" v-model="data.tags" v-model:open="showTopics"
+      :suggestions="suggestions ?? topics" :disabled="busy"
+    />
   </el-form>
 </template>
 
