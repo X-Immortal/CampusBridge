@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { getBusinessImage } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
 
@@ -47,6 +47,9 @@ watch([() => props.src, viaBlob, () => session.identity?.id], async ([src, useBl
   }
 }, { immediate: true })
 
+const source = computed(() => (viaBlob.value ? objectUrl.value : props.src) || undefined)
+defineExpose({ original: toRef(props, 'src'), source })
+
 function onError() {
   if (props.direct && !fallback.value) fallback.value = true
 }
@@ -54,9 +57,9 @@ function onError() {
 
 <template>
   <el-image
-    :src="(viaBlob ? objectUrl : props.src) || undefined"
+    :src="source"
     :alt="props.alt"
-    :preview-src-list="props.preview ? [(viaBlob ? objectUrl : props.src) || ''].filter(Boolean) : []"
+    :preview-src-list="props.preview && source ? [source] : []"
     :preview-teleported="true"
     hide-on-click-modal
     :fit="props.fit"

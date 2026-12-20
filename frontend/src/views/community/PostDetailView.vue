@@ -9,7 +9,7 @@ import { cancelInteraction, closePost, createInteraction, deletePost, getPostDet
 import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
-import BusinessImage from '@/components/shared/BusinessImage.vue'
+import PostGallery from '@/components/community/PostGallery.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import PostReplies from '@/components/community/PostReplies.vue'
@@ -84,13 +84,14 @@ watch([authorId, () => session.sessionVersion], ([current]) => {
 }, { immediate: true })
 
 const gallery = ref<HTMLElement>()
+const images = computed(() => data.value?.images?.flatMap(image => image.fileUrl || []) ?? [])
 const chatContext = computed<Schema<'MessageContext'>>(() => ({ type: 'POST', id: id.value }))
 
 async function locateComment(replyId?: number) {
   const target = document.getElementById(replyId ? `reply-${replyId}` : 'post-replies')
   // 单图的实际高度在图片载入后才确定。
   const image = gallery.value?.querySelector('img')
-  if (data.value?.images?.length === 1 && image && !image.complete) await image.decode().catch(() => {})
+  if (images.value.length === 1 && image && !image.complete) await image.decode().catch(() => {})
   target?.scrollIntoView({ block: replyId ? 'center' : 'start' })
 }
 
@@ -191,18 +192,9 @@ async function remove() {
 
               <div class="post-article__body">
                 <div class="preserve-lines post-article__text">{{ post.content }}</div>
-                <div v-if="data?.images?.length" ref="gallery" class="post-gallery" :class="{ 'post-gallery--single': data.images.length === 1 }">
-                  <BusinessImage
-                    v-for="image in data.images"
-                    :key="image.id"
-                    :src="image.fileUrl"
-                    :alt="image.fileName || '帖子图片'"
-                    :fit="data.images.length === 1 ? 'contain' : 'cover'"
-                    direct
-                    :lazy="!route.query.reply && route.hash !== '#post-replies'"
-                    class="post-gallery__img"
-                    :class="{ 'post-gallery__img--single': data.images.length === 1 }"
-                  />
+                <div v-if="images.length" ref="gallery" class="post-gallery" :class="{ 'post-gallery--single': images.length === 1 }">
+                  <PostGallery :key="post.id" :images="images" :title="post.title"
+                    :lazy="!route.query.reply && route.hash !== '#post-replies'" />
                 </div>
               </div>
 
@@ -436,7 +428,7 @@ a.post-byline__name:hover {
   justify-items: start;
 }
 
-.post-gallery__img {
+.post-gallery :deep(.gallery-image) {
   width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-control);
@@ -444,7 +436,7 @@ a.post-byline__name:hover {
   background: var(--color-surface-subtle);
 }
 
-.post-gallery__img--single {
+.post-gallery--single :deep(.gallery-image) {
   width: auto;
   max-width: 100%;
   aspect-ratio: auto;

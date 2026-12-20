@@ -135,6 +135,25 @@
   width: 132px;
 }
 
+/* 图片预览 */
+.el-image-viewer__wrapper .el-image-viewer__mask { opacity: .82; }
+.el-image-viewer__wrapper .el-image-viewer__btn { background-color: rgb(37 38 48 / 85%); opacity: 1; }
+.el-image-viewer__wrapper .el-image-viewer__progress {
+  top: 32px;
+  bottom: auto;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px), (max-height: 480px) {
+  .el-image-viewer__wrapper .el-image-viewer__close { top: 12px; right: 12px; }
+  .el-image-viewer__wrapper .el-image-viewer__prev { left: 12px; }
+  .el-image-viewer__wrapper .el-image-viewer__next { right: 12px; }
+  .el-image-viewer__wrapper .el-image-viewer__progress { top: 18px; }
+  .el-image-viewer__wrapper .el-image-viewer__actions { bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+
 /* 短确认和表单共用纸面与操作区样式。 */
 .el-message-box {
   --el-messagebox-border-radius: var(--radius-modal);

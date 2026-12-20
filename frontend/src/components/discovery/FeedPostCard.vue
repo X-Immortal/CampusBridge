@@ -12,7 +12,7 @@ import { discoveryFollowsKey } from '@/composables/useDiscoveryFollows'
 import { useAction } from '@/composables/useRequest'
 import { taskCategories, matchingModes, taskStatuses } from '@/constants/task'
 import { useSessionStore } from '@/stores/session'
-import BusinessImage from '@/components/shared/BusinessImage.vue'
+import PostGallery from '@/components/community/PostGallery.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import SearchText from './SearchText.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
@@ -174,17 +174,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
     <p v-else-if="body" class="feed-card__body">{{ body }}</p>
 
     <div v-if="images.length" class="feed-card__media" :class="`feed-card__media--${share}`">
-      <BusinessImage
-        v-for="(image, index) in images"
-        :key="image"
-        :src="image"
-        :alt="`${title} 的配图 ${index + 1}`"
-        :preview="true"
-        :fit="images.length === 1 ? 'contain' : 'cover'"
-        direct
-        class="feed-card__img"
-        :class="{ 'feed-card__img--single': images.length === 1 }"
-      />
+      <PostGallery :images="images" :title="title" />
     </div>
 
     <p v-if="isTask" class="feed-card__task-meta">
@@ -462,16 +452,15 @@ a.feed-card__name:hover {
   max-width: 560px;
 }
 
-.feed-card__img {
+.feed-card__media :deep(.gallery-image) {
   width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: 10px;
   border: 1px solid var(--color-border-soft);
   background: var(--color-surface-subtle);
-  cursor: zoom-in;
 }
 
-.feed-card__img--single {
+.feed-card__media--single :deep(.gallery-image) {
   aspect-ratio: auto;
   max-height: 340px;
 }
@@ -602,7 +591,7 @@ a.feed-card__name:hover {
   -webkit-line-clamp: 2;
 }
 .feed-card--compact .feed-card__body:hover { color: var(--color-text); }
-.feed-card--compact .feed-card__img--single { aspect-ratio: 12 / 7; }
+.feed-card--compact .feed-card__media--single :deep(.gallery-image) { aspect-ratio: 12 / 7; }
 .feed-card--compact .feed-card__task-meta {
   grid-row: 3;
   font-size: 0.84rem;
