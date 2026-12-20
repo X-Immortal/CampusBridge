@@ -168,52 +168,52 @@ INSERT INTO user_follows(follower_id,followee_id,created_at) VALUES
   (44,14,@seed_time - INTERVAL 179 HOUR);
 
 INSERT INTO user_profiles(user_id,nickname,campus,college,bio,interest_tags,skill_tags) VALUES
-  (1, '平台管理员', '仙林', '软件学院', '轮值处理校园认证、帖子审核和履约争议。材料不齐时会把需要核对的房间号、时间或交接记录写进处理意见。', JSON_ARRAY('治理', '审核'), JSON_ARRAY('协调', '值班')),
-  (2, '陈月', '仙林', '软件学院', '平时在图书馆三层写作业，周末给读书会做展签、摆旧书摊。找我交接书的话，午饭后西连廊最方便。', JSON_ARRAY('跑腿', '摄影'), JSON_ARRAY('前端', '文档')),
-  (3, '梁帆', '仙林', '计算机学院', '电子社的工具箱暂时归我管。喜欢给旧电脑续命，骑车经过图书馆时也会帮忙捎一袋书。', JSON_ARRAY('技术', '二手'), JSON_ARRAY('Linux', '算法')),
-  (4, '孙琪', '鼓楼', '商学院', '总在赶末班校车。最近和同学在收集鼓楼附近还在用的老招牌。', JSON_ARRAY('代办', '表格'), JSON_ARRAY('Excel', '沟通')),
-  (5, '周婷', '仙林', '新闻传播学院', '校报摄影组，有时候为了等一道光错过晚饭。', JSON_ARRAY('活动', '写作'), JSON_ARRAY('摄影', '宣传')),
-  (6, '王昊', '仙林', '物理学院', '物理楼和球场两头跑，投篮手感看天气。', JSON_ARRAY('快递', '实验'), JSON_ARRAY('搬运', '整理')),
-  (7, '陆嘉', '鼓楼', '医学院', '在鼓楼实习。休息日最想做的事是睡到自然醒。', JSON_ARRAY('医疗', '跑腿'), JSON_ARRAY('耐心', '执行')),
-  (8, '何霖', '仙林', '外国语学院', '喜欢看原声音乐剧，欢迎来交换歌单。', JSON_ARRAY('英语', '法语'), JSON_ARRAY('口语', '翻译')),
-  (9, '高远', '仙林', '地理与海洋科学学院', '喜欢骑车，顺路任务接得多。', JSON_ARRAY('骑行', '地图'), JSON_ARRAY('跑腿', '导航')),
-  (10, '彭欣', '仙林', '文学院', '收旧书，尤其是带前任主人批注的那种。', JSON_ARRAY('二手书', '课程'), JSON_ARRAY('整理', '答疑')),
-  (11, '唐逸', '鼓楼', '法学院', '法援社值班中。闲下来会去踢半场。', JSON_ARRAY('办事', '咨询'), JSON_ARRAY('法条检索', '沟通')),
-  (12, '徐云', '仙林', '环境学院', '旧物交换日常驻志愿者，负责每次收摊时找不到的那卷胶带。', JSON_ARRAY('社团', '公益'), JSON_ARRAY('组织', '提醒')),
-  (13, '邵安', '仙林', '工程管理学院', '用剩下的木料做点小东西，爱拆也爱装。', JSON_ARRAY('工具', '维修'), JSON_ARRAY('焊接', '安装')),
-  (14, '乔楠', '鼓楼', '历史学院', '喜欢旧地图和老照片，每周给家里写一张明信片。', JSON_ARRAY('讲座', '二手'), JSON_ARRAY('沟通', '记录')),
-  (15, '杜哲', '仙林', '数学学院', '偶尔代班带习题课。也欢迎约球，网球新手。', JSON_ARRAY('数学', '答疑'), JSON_ARRAY('高数', '线代')),
-  (16, '傅莹', '仙林', '化学化工学院', '喜欢把实验步骤画成小漫画。', JSON_ARRAY('实验', '代拿'), JSON_ARRAY('细致', '协作')),
-  (17, '任可', '仙林', '人工智能学院', '写代码、练吉他，最近两件事都在卡进度。', JSON_ARRAY('脚本', 'Linux'), JSON_ARRAY('Python', '部署')),
-  (18, '毛茂', '鼓楼', '社会学院', '在做社区口述史，录音笔常年随身。', JSON_ARRAY('问卷', '访谈'), JSON_ARRAY('采访', '整理')),
+  (1, '平台管理员', '仙林', '软件学院', '校园认证和举报处理', JSON_ARRAY('治理', '审核'), JSON_ARRAY('协调', '值班')),
+  (2, '陈月', '仙林', '软件学院', '杜厦三楼常驻，读书会收书可以敲我', JSON_ARRAY('跑腿', '摄影'), JSON_ARRAY('前端', '文档')),
+  (3, '梁帆', '仙林', '计算机学院', '修电脑看缘分，修完一般会多两颗螺丝', JSON_ARRAY('技术', '二手'), JSON_ARRAY('Linux', '算法')),
+  (4, '77不早八', '鼓楼', '商学院', '鼓楼 / 校车末班车常客', JSON_ARRAY('代办', '表格'), JSON_ARRAY('Excel', '沟通')),
+  (5, '周婷', '仙林', '新闻传播学院', '校报摄影。要原图说下场次和衣服颜色就好', JSON_ARRAY('活动', '写作'), JSON_ARRAY('摄影', '宣传')),
+  (6, '空心三不沾', '仙林', '物理学院', '', JSON_ARRAY('快递', '实验'), JSON_ARRAY('搬运', '整理')),
+  (7, '睡到交班', '鼓楼', '医学院', '见习中 回得慢', JSON_ARRAY('医疗', '跑腿'), JSON_ARRAY('耐心', '执行')),
+  (8, 'Hélo', '仙林', '外国语学院', '想去看悲惨世界😭', JSON_ARRAY('英语', '法语'), JSON_ARRAY('口语', '翻译')),
+  (9, '高远', '仙林', '地理与海洋科学学院', '仙林骑车通勤 车筐可带货', JSON_ARRAY('骑行', '地图'), JSON_ARRAY('跑腿', '导航')),
+  (10, 'penny', '仙林', '文学院', '二手书长期收。人文社老版优先', JSON_ARRAY('二手书', '课程'), JSON_ARRAY('整理', '答疑')),
+  (11, '小唐', '鼓楼', '法学院', '', JSON_ARRAY('办事', '咨询'), JSON_ARRAY('法条检索', '沟通')),
+  (12, '云吞不加葱', '仙林', '环境学院', '换书摊有绿桌布那个就是我', JSON_ARRAY('社团', '公益'), JSON_ARRAY('组织', '提醒')),
+  (13, '烙铁借我一下', '仙林', '工程管理学院', '工具借出去三个月了还没回来', JSON_ARRAY('工具', '维修'), JSON_ARRAY('焊接', '安装')),
+  (14, '乔楠', '鼓楼', '历史学院', '在收南园老照片', JSON_ARRAY('讲座', '二手'), JSON_ARRAY('沟通', '记录')),
+  (15, 'ker', '仙林', '数学学院', '数学系，网球课挣扎中', JSON_ARRAY('数学', '答疑'), JSON_ARRAY('高数', '线代')),
+  (16, 'fufu', '仙林', '化学化工学院', '周四全天实验', JSON_ARRAY('实验', '代拿'), JSON_ARRAY('细致', '协作')),
+  (17, 'rk', '仙林', '人工智能学院', '研一｜视觉｜吉他水平止步于F和弦', JSON_ARRAY('脚本', 'Linux'), JSON_ARRAY('Python', '部署')),
+  (18, '漏勺', '鼓楼', '社会学院', '最近每天都在听自己录音，救命', JSON_ARRAY('问卷', '访谈'), JSON_ARRAY('采访', '整理')),
   (19, '叶欣', '仙林', '生命科学学院', '早起看鸟，晚上整理照片。刚学会分辨白头鹎和乌头翁。', JSON_ARRAY('早起', '实验'), JSON_ARRAY('守时', '细心')),
-  (20, '林墨', '仙林', '哲学系', '看书很慢，听歌很杂。', JSON_ARRAY('讲座', '阅读'), JSON_ARRAY('记录', '交流')),
-  (21, '宋然', '鼓楼', '建筑与城市规划学院', '住在模型室隔壁的那个人。', JSON_ARRAY('打印', '模型'), JSON_ARRAY('排版', '采购')),
-  (22, '江楠', '仙林', '电子科学与工程学院', '喜欢折腾键盘，焊台可以借，记得还。', JSON_ARRAY('硬件', '元件'), JSON_ARRAY('焊接', '调试')),
-  (23, '陶乐', '仙林', '教育研究院', '在自习室常坐靠过道那一排。', JSON_ARRAY('自习', '复习'), JSON_ARRAY('组织', '提醒')),
-  (24, '顾雯', '鼓楼', '国际关系学院', '喜欢烘焙和逛花市。', JSON_ARRAY('国际生', '咨询'), JSON_ARRAY('英文邮件', '沟通')),
-  (25, '陆宸', '仙林', '天文与空间科学学院', '天文社，白天补觉，晚上看云。', JSON_ARRAY('夜跑', '急单'), JSON_ARRAY('守时', '搬运')),
-  (26, '谢雨', '仙林', '管理学院', '带着相机跑步，跑两步拍一张。', JSON_ARRAY('资料', '代办'), JSON_ARRAY('表格', '归档')),
-  (27, '依然', '仙林', '软件学院', '刚注册，资料已提交审核。', JSON_ARRAY('新生', '问路'), JSON_ARRAY('沟通', '记录')),
-  (28, '蔡溪', '鼓楼', '商学院', '准备开始接一些小任务。', JSON_ARRAY('表格', '学习'), JSON_ARRAY('整理', '执行')),
-  (29, '齐木', '仙林', '信息管理学院', '刚来平台，先看看帖子。', JSON_ARRAY('二手', '咨询'), JSON_ARRAY('检索', '写作')),
-  (30, '安然', '鼓楼', '文学院', '平时潜水，偶尔回帖。', JSON_ARRAY('讲座', '书单'), JSON_ARRAY('校对', '记录'));
+  (20, '林墨', '仙林', '哲学系', '', JSON_ARRAY('讲座', '阅读'), JSON_ARRAY('记录', '交流')),
+  (21, '赶图中…', '鼓楼', '建筑与城市规划学院', '求一张不粘胶的切割垫', JSON_ARRAY('打印', '模型'), JSON_ARRAY('排版', '采购')),
+  (22, '楠', '仙林', '电子科学与工程学院', '键盘，有线耳机，电子垃圾', JSON_ARRAY('硬件', '元件'), JSON_ARRAY('焊接', '调试')),
+  (23, '再学五分钟', '仙林', '教育研究院', '', JSON_ARRAY('自习', '复习'), JSON_ARRAY('组织', '提醒')),
+  (24, '雯🌷', '鼓楼', '国际关系学院', '交换中，有事站内留言', JSON_ARRAY('国际生', '咨询'), JSON_ARRAY('英文邮件', '沟通')),
+  (25, '陆宸', '仙林', '天文与空间科学学院', '天文社。看云比看星星多', JSON_ARRAY('夜跑', '急单'), JSON_ARRAY('守时', '搬运')),
+  (26, '谢雨', '仙林', '管理学院', '5k pb 24:38', JSON_ARRAY('资料', '代办'), JSON_ARRAY('表格', '归档')),
+  (27, '依然', '仙林', '软件学院', '大一 / 在认路了', JSON_ARRAY('新生', '问路'), JSON_ARRAY('沟通', '记录')),
+  (28, 'cy', '鼓楼', '商学院', '鼓楼蹲一个饭搭子', JSON_ARRAY('表格', '学习'), JSON_ARRAY('整理', '执行')),
+  (29, '齐木', '仙林', '信息管理学院', '', JSON_ARRAY('二手', '咨询'), JSON_ARRAY('检索', '写作')),
+  (30, '安安', '鼓楼', '文学院', '收散文集', JSON_ARRAY('讲座', '书单'), JSON_ARRAY('校对', '记录'));
 
 INSERT INTO user_profiles(user_id,nickname,campus,college,bio,interest_tags,skill_tags) VALUES
   (31,'江知夏','浦口','艺术学院','把排练室的旧唱片挨个听一遍。',JSON_ARRAY('黑胶','乐队'),JSON_ARRAY('贝斯','录音')),
   (32,'徐畅','苏州','智能科学与技术学院','喜欢跑步，刚刚熬过第一个十公里。',JSON_ARRAY('夜跑','桌游'),JSON_ARRAY('Python','配速')),
   (33,'程小满','浦口','传媒学院','爱做饭也爱拍照，最近在攒一本宿舍食谱。',JSON_ARRAY('美食','摄影'),JSON_ARRAY('烘焙','修图')),
-  (34,'林野','苏州','集成电路学院','周末在创客空间，平时出没在球场。',JSON_ARRAY('球类','手工'),JSON_ARRAY('焊接','木工')),
+  (34,'LY','苏州','集成电路学院','苏州，篮球群缺人可以喊我',JSON_ARRAY('球类','手工'),JSON_ARRAY('焊接','木工')),
   (35,'林林不迟到','仙林','文学院','猫毛过敏的云养猫选手。',JSON_ARRAY('猫','推理'),JSON_ARRAY()),
   (36,'陈小希','鼓楼','建筑学院','常年缺切割垫。',JSON_ARRAY('模型'),JSON_ARRAY('素描')),
   (37,'陈然','苏州','数学学院','',JSON_ARRAY('音乐'),JSON_ARRAY()),
-  (38,'高禾','浦口','艺术学院','学琴两年半，还在练基本功。',JSON_ARRAY('钢琴'),JSON_ARRAY('视唱')),
+  (38,'禾禾','浦口','艺术学院','练琴打卡中',JSON_ARRAY('钢琴'),JSON_ARRAY('视唱')),
   (39,'小鱼干','仙林','生命科学学院','今天在湖边看到了翠鸟！',JSON_ARRAY('观鸟','徒步'),JSON_ARRAY('剪辑')),
   (40,'陆小路','鼓楼','医学院','',JSON_ARRAY('骑行'),JSON_ARRAY()),
-  (41,'江晚','仙林','外国语学院','在看没有字幕的电影。',JSON_ARRAY('电影','法语'),JSON_ARRAY('翻译')),
+  (41,'晚','仙林','外国语学院','法语听力全靠猜',JSON_ARRAY('电影','法语'),JSON_ARRAY('翻译')),
   (42,'月亮打烊了','苏州','软件学院','咖啡因减量中。',JSON_ARRAY('咖啡'),JSON_ARRAY('手冲')),
   (43,'风穿过看台','仙林','教育学院','',JSON_ARRAY('足球'),JSON_ARRAY()),
-  (44,'叶子','浦口','传媒学院','收集旧杂志和各地的车票。',JSON_ARRAY('拼贴'),JSON_ARRAY('排版'));
+  (44,'叶子','浦口','传媒学院','社刊美编，最近收过刊',JSON_ARRAY('拼贴'),JSON_ARRAY('排版'));
 
 INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size) VALUES
   (1,1,'VERIFICATION','demo/sample-1.png','sample-1.png','image/png',2340),
@@ -368,60 +368,48 @@ INSERT INTO campus_verifications(id,user_id,real_name_cipher,student_number_ciph
   (33,33,'N3PowSpjirvvRrRdxIrjsVvh0V6IPAzGMdQqUWEJ5U8oeK-cUw','EQJACAj_RFb4KtgY3xwyntXqrdIh9pGQJu2EDOVoWB8EKTUJDLjd6A','db12fd7a6fc62ada662df18bd5394f58f24b97a6f2bac4f8d51be4c0c2034fca','示例大学','传媒学院',38,'VERIFIED',1,@seed_time - INTERVAL 696 HOUR),
   (34,34,'B52m-OAAh-03knA1B2Pb9dHDNtBpKGSw5MSmDYNkCxauJg','3c7a1U4kE-i1-6HrgSURqsDg2wEuVGg-09uJvmgne7-rAEnqAlTd9g','6e01a33ead45d6754284b34cfa4e3e9012f8947f18e62c3e6e07107c9aaa8068','示例大学','集成电路学院',39,'VERIFIED',1,@seed_time - INTERVAL 696 HOUR);
 
-UPDATE campus_verifications SET created_at=IF(status='PENDING',@seed_time - INTERVAL user_id HOUR,@seed_time - INTERVAL 30 DAY);
+UPDATE campus_verifications SET status='REJECTED',reviewer_id=1,reviewed_at=@seed_time - INTERVAL 6 HOUR,
+    reject_reason='证明照片右侧被裁掉了，学号最后两位看不清。请补拍完整卡面。' WHERE id=28;
+UPDATE campus_verifications SET created_at=IF(status<>'VERIFIED',@seed_time - INTERVAL user_id HOUR,@seed_time - INTERVAL 30 DAY);
 UPDATE user_profiles p JOIN users u ON u.id=p.user_id SET p.created_at=u.created_at,p.updated_at=u.created_at;
-UPDATE files SET created_at=@seed_time - INTERVAL 30 DAY WHERE purpose='VERIFICATION';
+UPDATE files f JOIN campus_verifications v ON v.evidence_file_id=f.id SET f.created_at=v.created_at;
 
 INSERT INTO posts(id, author_id, title, content, status, comments_closed, created_at, updated_at) VALUES
-  (1, 2, '校医院西门的取号机搬到哪儿了？', '上次陪室友去还是进门靠右，这次走西门只看见一排取药窗口。手里有预约单，想少绕一点路。附了我画的大厅草图，去过的同学能帮忙指一下吗？', 'PUBLISHED', TRUE, @seed_time - INTERVAL 196 HOUR, @seed_time - INTERVAL 196 HOUR);
+  (1, 2, '校医院取号机到底在哪（已解决）', '从西门进去找了一圈只看到取药的，画了个大概。是我走反了吗', 'PUBLISHED', TRUE, @seed_time - INTERVAL 196 HOUR, @seed_time - INTERVAL 196 HOUR);
 INSERT INTO posts(id, author_id, title, content, status, created_at, updated_at) VALUES
-  (2, 10, '出一本摊得很平的《现代汉语》，介意笔记的先看描述', '上册的语音部分用铅笔做过标调，下册基本空白。两本合起来十二块，想留给下学期真的要上这门课的人。午饭后我会在四组团门口坐一会儿，可以先翻再决定。', 'PUBLISHED', @seed_time - INTERVAL 8 HOUR, @seed_time - INTERVAL 8 HOUR),
-  (3, 17, '数模队里缺一个愿意追问数据从哪来的人', '我和队友拿食堂排队做了个小题，模型跑出来说只开一个窗口最快，查了半天才发现漏记了离队的人。想再找一位一起做现场观察，每周抽一顿饭碰头，第一次只带纸笔就行。
-
-我们现在的记录纸上有「到窗口」「拿餐」两列。第一天我站在队尾，队友站在窗口，回来一对发现两个人记的根本不是同一拨人。下次想先用十分钟统一怎么记，再各看一个窗口。你要是对建模没经验也没关系，会问一句“刚才那个人去哪儿了”就很有帮助。', 'PUBLISHED', @seed_time - INTERVAL 26 HOUR, @seed_time - INTERVAL 26 HOUR),
+  (2, 10, '12出《现代汉语》上下册', '上册有铅笔笔记，下册没咋翻。四组团自提，两本一起12', 'PUBLISHED', @seed_time - INTERVAL 8 HOUR, @seed_time - INTERVAL 8 HOUR),
+  (3, 17, '数模捞人 2=1', '有没有仙林的同学想打数模？缺个一起搞数据的。我们拿食堂排队练手，算出来开一个窗口最快……现在怀疑是漏数了排一半跑掉的人。', 'PUBLISHED', @seed_time - INTERVAL 26 HOUR, @seed_time - INTERVAL 26 HOUR),
   (4, 12, '旧书交换日的志愿者签到桌放哪边合适', '上回签到队伍挡住了借阅口。这次想把桌子移到连廊入口，轮班的同学可直接去找绿布桌牌。有没有推过书车的朋友，能帮我看看这个位置转弯够不够宽？', 'PENDING_REVIEW', @seed_time - INTERVAL 6 HOUR, @seed_time - INTERVAL 6 HOUR),
-  (5, 21, 'A3 描图纸别急着裁，鼓楼这台扫描仪能吃整张', '做城市街角测绘时试了两种压法。用一张白卡纸垫背，铅笔线比直接盖盖板清楚很多。想问同样画针管笔的同学，细线导出灰度后发虚，有没有保留线宽的设置？', 'PUBLISHED', @seed_time - INTERVAL 15 HOUR, @seed_time - INTERVAL 15 HOUR),
-  (6, 5, '借一块反光板，给话剧社的节目单补两张定妆照', '排练厅北窗下午有光，黑衣服那一侧容易糊成一团。五合一里面的白面就够，直径六十厘米最好。我带夹子，拍完会现场折好还给你；愿意一起试光也欢迎。', 'PUBLISHED', @seed_time - INTERVAL 11 HOUR, @seed_time - INTERVAL 11 HOUR),
-  (7, 19, '清晨从羊山湖回学校，有人愿意一起记鸟吗', '最近三次都在木桥边听到同一种叫声，翻图鉴越翻越不确定。想找一两位慢慢走，只认常见种，不赶打卡点。带望远镜的可以轮着看，我会带记录板。', 'PUBLISHED', @seed_time - INTERVAL 20 HOUR, @seed_time - INTERVAL 20 HOUR),
-  (8, 8, '捡到一枚写着「海盐」的吉他拨片', '是在食堂二楼靠窗的桌脚边捡到的，另一面还有手写的小图案。可能不贵但像是自己做的。失主私信说一下背面的图案，我这两天午饭都在二楼。', 'PUBLISHED', @seed_time - INTERVAL 37 HOUR, @seed_time - INTERVAL 37 HOUR),
-  (9, 15, '线代里那个“看起来没动”的方向，有谁想一起画一遍', '给室友讲特征向量时发现光写式子很绕。我把一个方格拉成平行四边形，留着没画箭头，想找人一起试讲十分钟。欢迎说自己在哪一步看不懂。', 'PUBLISHED', @seed_time - INTERVAL 19 HOUR, @seed_time - INTERVAL 19 HOUR),
-  (10, 9, '骑车去东门，雨后别走球场后面那段砖道', '昨天前轮在弯里滑了一下，主要是排水口旁那三四块砖积了泥。我绕到看台另一侧才发现也就多一小段。把两个岔口画在图上了，第一次去的同学可以存一下。
+  (5, 21, '鼓楼哪里能扫A3啊', '更一下 建筑馆那台可以，描图纸下面记得垫张白纸。还有个问题，细线扫出来糊成一片怎么救', 'PUBLISHED', @seed_time - INTERVAL 15 HOUR, @seed_time - INTERVAL 15 HOUR),
+  (6, 5, '借反光板 半天！', '给话剧社补拍定妆照，60cm左右白面就行。我带夹子，拍完给你送回去', 'PUBLISHED', @seed_time - INTERVAL 11 HOUR, @seed_time - INTERVAL 11 HOUR),
+  (7, 19, '羊山湖观鸟有人一起吗', '早七点木桥见，走不动就回。有望远镜可以互相蹭下', 'PUBLISHED', @seed_time - INTERVAL 20 HOUR, @seed_time - INTERVAL 20 HOUR),
+  (8, 8, '捡到一个吉他拨片', '食堂二楼窗边捡的，上面写的海盐。背面图案对一下就给你', 'PUBLISHED', @seed_time - INTERVAL 37 HOUR, @seed_time - INTERVAL 37 HOUR),
+  (9, 15, '有没有比较直观的办法讲特征向量', '室友问方格都被拉歪了为什么能说有个方向没变。讲了十分钟，她看起来更困惑了', 'PUBLISHED', @seed_time - INTERVAL 19 HOUR, @seed_time - INTERVAL 19 HOUR),
+  (10, 9, '东门这段路刚摔了，骑车的绕一下', '球场后面那个弯，排水口边上几块砖全是泥。橙色那段别走，绕看台外面也就多骑半分钟。人没事，奶茶没了🥲', 'PUBLISHED', @seed_time - INTERVAL 2 HOUR, @seed_time - INTERVAL 2 HOUR),
+  (11, 2, '杜厦三楼插座分布（缓慢更新）', '蓝点是我试过能用的。空的没测，别的楼层不清楚哈。
 
-从东门进来，看到南看台先别抄近路穿球场。沿看台外墙走，到饮水台再拐，两个岔口都能看见路灯。我在图上把积泥那段涂成了橙色。
-
-回程方向刚好反过来，所以我没在图上写“向左”。如果你是推车或者推行李箱过的，想听听外侧那条路上有没有我骑车时没留意的坎。', 'PUBLISHED', @seed_time - INTERVAL 2 HOUR, @seed_time - INTERVAL 2 HOUR),
-  (11, 2, '把三层书架之间的插座画出来了，求补漏', '带电脑去图书馆三层，经常坐下才发现桌底只有网口。我按座位排画了一版简图，蓝点是亲自试过有电的，空白处还没试。靠楼梯那一排最近有人用过吗？
-
-图是按坐在楼梯口往里看的方向画的。我原来用叉号标没测的位子，室友一眼看过去以为是坏的，所以改成只画蓝点。桌下一排三个孔算一个位置，有没有电我是用台灯试的。
-
-如果要补，麻烦说“哪一排、从过道数第几张桌”就行。暂时别报座位号，周末移动过桌子后那个编号已经对不太上了。', 'PUBLISHED', @seed_time - INTERVAL 4 HOUR, @seed_time - INTERVAL 4 HOUR),
+桌子挪过，座位号对不上了，补充的时候说下从过道往里第几张就好。', 'PUBLISHED', @seed_time - INTERVAL 4 HOUR, @seed_time - INTERVAL 4 HOUR),
   (12, 14, '老照片背面的“南园”是现在的哪个门？', '整理校史展征集来的照片，背面铅笔写着南园篮球赛。看台还在，门房的方向和我记得的不太一样。想听听在鼓楼参加过院赛的同学怎么辨认，核实了再写进展签。
 
 有个小细节：照片左下角露出一截自行车棚，门柱外侧贴着一张横告示。我们翻过两本纪念册，只有一张能看见车棚，拍摄方向却相反。如果你手边恰好有类似角度的老照片，描述一下球场和车棚的位置关系就好，不用把家里相册扫描上传。', 'PUBLISHED', @seed_time - INTERVAL 54 HOUR, @seed_time - INTERVAL 54 HOUR),
-  (13, 3, '有人给旧笔记本换过键帽吗，想借个同款比一下卡扣', '我的方向键能按但回弹歪了，拆下来才看到剪刀脚有两个版本。先不想买整套，想找同款键盘对一下底部形状。下午在计科楼一楼，只看不拆你的。', 'PUBLISHED', @seed_time - INTERVAL 9 HOUR, @seed_time - INTERVAL 9 HOUR),
+  (13, 3, '求一个方向右键的键帽', '剪刀脚断了。网上搜出来同型号还有两版，谁有报废的本让我比一下卡扣啊', 'PUBLISHED', @seed_time - INTERVAL 9 HOUR, @seed_time - INTERVAL 9 HOUR),
   (14, 7, '想给校医院导诊台做一份大字版楼层卡', '值班时遇到好几位家长把检验和检查的窗口看混。我试排了一张黑白版，用箭头代替了颜色，想请不熟悉楼层的同学试走一次，告诉我在哪个转角会犹豫。', 'PUBLISHED', @seed_time - INTERVAL 62 HOUR, @seed_time - INTERVAL 62 HOUR),
-  (15, 23, '期末自习小组还空一个座，不要求全天在线', '我们每次只约两个四十分钟，中间去打水，结束时互相讲一道还没搞懂的题。有人晚到也不用补时。喜欢安静、但一个人容易摸手机的话，可以先来试一晚。
-
-现在三个人，学的课完全不一样。我发现这样反倒不容易抄对方的解法，听的人只负责问“这一步怎么来的”。第一轮结束去不去打水随意，不查手机也不排座位。来之前说你大概几点走，我们就按最早要走的那个人安排最后一轮。', 'PUBLISHED', @seed_time - INTERVAL 31 HOUR, @seed_time - INTERVAL 31 HOUR),
+  (15, 23, '捞个自习搭子，互相没收手机那种', '自习四十分钟休息十分钟，晚上两轮，走之前互相讲道题。现在仨人学的完全不搭，随便来个啥专业的都行', 'PUBLISHED', @seed_time - INTERVAL 31 HOUR, @seed_time - INTERVAL 31 HOUR),
   (16, 22, '借出的杜邦线回来了，多了一根特别短的黄线', '周三在电子实验室拼板的几组同学，有人少了一根两头母口的短线吗？我的袋子里只有这根颜色不对。实验箱先留在公共柜，我下次去会带上它。', 'PUBLISHED', @seed_time - INTERVAL 82 HOUR, @seed_time - INTERVAL 82 HOUR),
-  (17, 18, '请坐过末班校车的同学试读两道访谈题', '做通勤调查，我们第一版直接问“等多久算太久”，收到的全是一个数字。想改成讲一段最近的经历。五分钟就好，不录音，不收姓名，读着像考试题也请直说。', 'PUBLISHED', @seed_time - INTERVAL 13 HOUR, @seed_time - INTERVAL 13 HOUR),
+  (17, 18, '做了个校车问卷，填完发现白问了', '问等多久算久，大家都回十五分钟。要不改成问上一次坐末班车等了多久？但我自己都不记得', 'PUBLISHED', @seed_time - INTERVAL 13 HOUR, @seed_time - INTERVAL 13 HOUR),
   (18, 16, '护目镜怎么和近视眼镜一起收，镜片才不会蹭花？', '实验课发的硬盒只能塞一副，我把护目镜套在外面放书包，走到宿舍就磨出一条印。想找能挂在包外面的小袋子，有人用过不容易积灰的款式吗？', 'PUBLISHED', @seed_time - INTERVAL 88 HOUR, @seed_time - INTERVAL 88 HOUR),
   (19, 11, '社团章程里的投票例子，用“弃权”还是“未投票”好理解', '今晚要给新干事讲换届流程。我拿五个人开会举例，其中一个提前离场；按现在的图看不出他和举手弃权的区别。想请当过记录员的同学帮我看看怎么写更清楚。', 'PUBLISHED', @seed_time - INTERVAL 45 HOUR, @seed_time - INTERVAL 45 HOUR),
-  (20, 24, '给交换生的食堂点餐卡，还缺几句窗口真的会问的话', '目前收了“打包还是堂食”“饭多一点吗”，试着念给同学听才发现“刷这边”也容易听错。如果你在窗口被哪一句难住过，可以把原话留在楼里，我会补上拼音。
-
-已经试过的卡片，正面写窗口听到的一句话，背面写你可以怎么回答。比如“要辣吗”后面留两个选项，“微辣”和“一点都不要”。我原来把“这边付”翻成要去另一个窗口，真有人端着盘子走了，所以这句特别想听食堂里最自然的版本。', 'PUBLISHED', @seed_time - INTERVAL 23 HOUR, @seed_time - INTERVAL 23 HOUR),
-  (21, 6, '出一辆只能挂左侧的后货架车筐，先量尺寸', '车筐用了一个学期，卡扣宽度固定，右边挂会碰到变速线。我用尺子量过，上沿二十八厘米，能放一袋实验服。想要的话把车推到车棚，装得稳再带走。', 'PUBLISHED', @seed_time - INTERVAL 5 HOUR, @seed_time - INTERVAL 5 HOUR),
+  (20, 24, '留学生食堂生存中文还差几句', '打包带走、饭要多少、刷这边，还有啥？上次把“刷这边”解释成去隔壁窗口付钱，我朋友真端着盘子走了。。', 'PUBLISHED', @seed_time - INTERVAL 23 HOUR, @seed_time - INTERVAL 23 HOUR),
+  (21, 6, '出车筐 8r', '后架侧挂的，只能挂左边，右边会卡线。上面宽28，有意推车过来试', 'PUBLISHED', @seed_time - INTERVAL 5 HOUR, @seed_time - INTERVAL 5 HOUR),
   (22, 20, '小放映室看完片后留十分钟聊声音，有人来吗', '这次选的是没有对白的短片。第一次只看，第二次背对屏幕听，想试试大家记住的是不是同一个场景。不需要提前看材料，椅子只有八把，回帖我给你留一把。', 'PUBLISHED', @seed_time - INTERVAL 71 HOUR, @seed_time - INTERVAL 71 HOUR),
-  (23, 25, '想拍月亮从天线边缘出来，该站哪一级台阶？', '昨晚在田径场南看台试了三个位置，焦段够了，可月亮总被顶棚挡住。准备再早到一会儿，带三脚架的同学愿意一起踩点吗？我可以共享快门线。', 'PUBLISHED', @seed_time - INTERVAL 7 HOUR, @seed_time - INTERVAL 7 HOUR),
+  (23, 25, '南看台拍月亮 站哪不挡啊', '昨天扛着脚架换了三个地方，全程只拍到顶棚', 'PUBLISHED', @seed_time - INTERVAL 7 HOUR, @seed_time - INTERVAL 7 HOUR),
   (24, 13, '修伞摊今天收到了三种不同的伞骨，先分清再来换', '同一把折叠伞，靠手柄和靠伞尖的杆子长度也不同。带整把来比最方便，实在带不了就拍一下两个铆钉之间的尺子。工具箱在工程楼门口，不用买配件再来。', 'PUBLISHED', @seed_time - INTERVAL 108 HOUR, @seed_time - INTERVAL 108 HOUR),
-  (25, 4, '鼓楼到仙林的校车上丢了一个装票据的蓝夹子', '最外面是一张空白报销封面，不含银行卡。下车时坐在中门后排靠过道的位置，已经去失物处登记。捡到的话请直接交司机，留一句车次就好。', 'PUBLISHED', @seed_time - INTERVAL 35 HOUR, @seed_time - INTERVAL 35 HOUR),
-  (26, 26, '给跳蚤市场摊主的零钱袋，装多少面额最顺手？', '我们第一次当收银，标价大多是三块五块。上届留下了一个双层袋子，我想一边找零一边放整钱。有摆过摊的同学愿意分享半天大概需要换多少零钱吗？', 'PUBLISHED', @seed_time - INTERVAL 28 HOUR, @seed_time - INTERVAL 28 HOUR),
+  (25, 4, '校车掉了个蓝色文件夹 急', '鼓楼往仙林，中门后面靠过道。明天报销，里面是我攒了一学期的票😭 捡到交给司机就行，感谢感谢', 'PUBLISHED', @seed_time - INTERVAL 35 HOUR, @seed_time - INTERVAL 35 HOUR),
+  (26, 26, '摆摊需要备多少零钱', '东西基本都三五块，怕有人拿张一百的给我人整傻了', 'PUBLISHED', @seed_time - INTERVAL 28 HOUR, @seed_time - INTERVAL 28 HOUR),
   (27, 10, '读书会换书单，想听一本读到一半舍不得还的书', '上次大家都带了书名，这次想换个办法：挑一页你舍不得跳过的，读两段再决定要不要借。文学和科普都行，不用准备读后感。我先带一本写桥梁工匠的口述史。', 'PUBLISHED', @seed_time - INTERVAL 73 HOUR, @seed_time - INTERVAL 73 HOUR),
   (28, 2, '相机里有一张辩论赛结束后的合照，找当天散场的四辩', '收拾存储卡才发现最后一张是两队在讲台旁边互相鞠躬。台下太暗，认不全人，我也不打算直接发大图。认识其中一队的请私信告诉我辩题，我把原片传过去。', 'PUBLISHED', @seed_time - INTERVAL 57 HOUR, @seed_time - INTERVAL 57 HOUR),
-  (29, 3, '分享一块旧显示器当竖屏的教训：支架底盘比想象中宽', '在宿舍把二十四寸屏转过来后，底盘正好压住了抽屉。垫高会晃，最后是把主屏挪到桌角才放得下。有人用桌夹支架吗？想知道桌沿那层挡板要留多宽。', 'PUBLISHED', @seed_time - INTERVAL 146 HOUR, @seed_time - INTERVAL 146 HOUR),
-  (30, 12, '旧书交换日收书范围，习题册写过几页可以拿来吗？', '收到好几条私信问这个。我们最关心的是下一位同学能不能继续用，例题上有笔记没关系，整本填满答案就适合拆作草稿。你拿不准的那本，可以描述一下前几章的情况。
-
-几种常被问到的情况：附赠的答案册丢了，写在便签上就可以；上下册只剩一本，别绑成一套，按单本摆；有姓名的扉页可以自己遮住。摊位只有两张桌子，大部头词典最好先告诉我尺寸，我好把重的留在靠墙那边。', 'PUBLISHED', @seed_time - INTERVAL 27 HOUR, @seed_time - INTERVAL 27 HOUR),
+  (29, 3, '宿舍竖屏劝退了', '24寸竖起来正好卡抽屉。有没有人装过桌夹支架？后面那块挡板咋办', 'PUBLISHED', @seed_time - INTERVAL 146 HOUR, @seed_time - INTERVAL 146 HOUR),
+  (30, 12, '旧书摊收写过的习题册吗', '例题写过，后面基本空白。上回没好意思拿过去', 'PUBLISHED', @seed_time - INTERVAL 27 HOUR, @seed_time - INTERVAL 27 HOUR),
   (31, 8, '午休法语角想试试“丢了一只手套”这道情景题', '前两次大家介绍完自己就冷场。这次两人一组，一个在失物处值班，一个来描述手套，五分钟后互换。刚学颜色和方位也能参加，我会把生词写在卡片背面。', 'PUBLISHED', @seed_time - INTERVAL 18 HOUR, @seed_time - INTERVAL 18 HOUR),
   (32, 5, '节目单印样上的黑底发灰，是导出还是纸的问题？', '屏幕上两块黑几乎一样，打印出来照片边缘却有个灰框。文件是排版软件导出的 PDF，用的是社团一直买的哑粉纸。有没有印过大面积深色的同学愿意带一张样张来对一下？', 'PUBLISHED', @seed_time - INTERVAL 77 HOUR, @seed_time - INTERVAL 77 HOUR),
   (33, 9, '拼一套自行车补胎片，我只用圆形小片', '我的工具盒还缺两片小圆贴，一整包用不完又怕胶水干了。想找在仙林骑通勤车的同学平分，或者你有闲着的撬胎棒我们也可以换。', 'PUBLISHED', @seed_time - INTERVAL 97 HOUR, @seed_time - INTERVAL 97 HOUR),
@@ -574,7 +562,7 @@ INSERT INTO posts(id,author_id,title,content,status,comments_closed,created_at,u
   (74,32,'第一次跑完十公里，中间走了两次','跑到七公里的时候有人跟我说前面拐个弯就是补给站。结果拐了三个弯。不过最后一公里真的挺开心的。','PUBLISHED',0,@seed_time - INTERVAL 9451 MINUTE,@seed_time - INTERVAL 9451 MINUTE),
   (75,37,'找两个愿意慢慢读剧情的队友','有麦，下课以后能玩一小时左右。上一队开场动画还没播完就全进下一关了，我到现在都不知道自己在救谁。','PUBLISHED',0,@seed_time - INTERVAL 10422 MINUTE,@seed_time - INTERVAL 10422 MINUTE),
   (76,33,'放假回家第一件事就是翻冰箱','剩菜放一起热一热，再打两个蛋，好像就有了正经做一顿饭的感觉。发给我妈她只问我锅洗没洗。','PUBLISHED',0,@seed_time - INTERVAL 11849 MINUTE,@seed_time - INTERVAL 11849 MINUTE),
-  (77,16,'化学楼门口捡到一串带小鲸鱼的钥匙','已交给一楼值班老师，报一下钥匙数量和挂件颜色就可以认领。帮忙转给今天来上实验课的朋友吧。','PUBLISHED',0,@seed_time - INTERVAL 82 MINUTE,@seed_time - INTERVAL 82 MINUTE),
+  (77,16,'化学楼门口捡到一串带小鲸鱼的钥匙','已交给一楼值班老师，报一下钥匙数量和挂件颜色就可以认领。','PUBLISHED',0,@seed_time - INTERVAL 82 MINUTE,@seed_time - INTERVAL 82 MINUTE),
   (78,6,'训练本上除了重量还记什么？','有一组明明比上周轻，做起来却更费劲。打算把前一天睡了多久也写下来，过一个月再看。','PUBLISHED',0,@seed_time - INTERVAL 12371 MINUTE,@seed_time - INTERVAL 12371 MINUTE),
   (79,36,'有没有带黑板又能小声讨论的空教室','两个人推结构题，想边画边讲，纸不够大。最好在鼓楼，能提前预约的话就更好了。','PUBLISHED',0,@seed_time - INTERVAL 13984 MINUTE,@seed_time - INTERVAL 13984 MINUTE),
   (80,11,'周末五人场缺一个，门将轮着来','场地已经约好，水平差不多是传到脚下还得停三次。球衣带深色的就行，迟到一会也没关系。','PUBLISHED',0,@seed_time - INTERVAL 15400 MINUTE,@seed_time - INTERVAL 15400 MINUTE),
@@ -756,34 +744,187 @@ INSERT INTO post_files(post_id,file_id,sort_order) VALUES
   (87,109,0),
   (88,110,0);
 
+INSERT INTO posts(id,author_id,title,content,status,comments_closed,created_at,updated_at) VALUES
+  (111,29,'羽毛球课要自己带拍吗','蹲把二手的，预算50以内。纯混学分，能接到球就行','PUBLISHED',0,@seed_time - INTERVAL 13 MINUTE,@seed_time - INTERVAL 13 MINUTE),
+  (112,17,'点进 JEPA 哥的瓜，出来多了篇组会要讲的论文','昨晚把 I’ve solved JEPA 那条转组里了，老板回了个👍。刚刚看组会安排，下周我讲。有没有看过的说下从哪篇开始补','PUBLISHED',0,@seed_time - INTERVAL 36 MINUTE,@seed_time - INTERVAL 36 MINUTE),
+  (113,35,'杜厦一楼捡到一只左耳机','杜厦一楼靠门，刚把自己那只放回盒子才发现桌上还有一只白的。已交服务台，别来座位找我啦','PUBLISHED',0,@seed_time - INTERVAL 6 MINUTE,@seed_time - INTERVAL 6 MINUTE),
+  (114,4,'南园出显示器 180 可小刀','AOC 24寸 1080p 75hz，HDMI线电源线都在，原箱早扔了。右下有个亮点，白底看不出，纯黑能看出来。
+搬不动，南园楼下自提，带电脑来试','PUBLISHED',0,@seed_time - INTERVAL 63 MINUTE,@seed_time - INTERVAL 63 MINUTE),
+  (115,22,'本质哥那个群看得我不敢退课设群了','我们组长刚把群名从「软工第七组」改成了「具身智能天使轮」，问谁能在周五前交付一个通用人形机器人','PUBLISHED',0,@seed_time - INTERVAL 89 MINUTE,@seed_time - INTERVAL 89 MINUTE),
+  (116,23,'今天在图书馆坐了九个小时','有效学习时长 47 分钟。不小心把屏幕使用时间截到家庭群了','PUBLISHED',0,@seed_time - INTERVAL 114 MINUTE,@seed_time - INTERVAL 114 MINUTE),
+  (117,32,'苏州去北站，早上六点缺一','周六，校门口上车。现在三个人两个箱子，再来个只带包的吧','PUBLISHED',0,@seed_time - INTERVAL 141 MINUTE,@seed_time - INTERVAL 141 MINUTE),
+  (118,7,'求汉口路一个人吃的馆子','夜班出来不想吃面了，二十左右，最好能点半份菜','PUBLISHED',0,@seed_time - INTERVAL 159 MINUTE,@seed_time - INTERVAL 159 MINUTE),
+  (119,9,'收个通勤车 预算150','能刹住，座管能调，锁最好也有。别给我推公路车了我就从宿舍骑到教室🥲','PUBLISHED',0,@seed_time - INTERVAL 201 MINUTE,@seed_time - INTERVAL 201 MINUTE),
+  (120,27,'体育课的定向越野到底在干啥','路痴，第一次来仙林找宿舍绕了四十分钟。这个是不是不太适合我','PUBLISHED',0,@seed_time - INTERVAL 214 MINUTE,@seed_time - INTERVAL 214 MINUTE),
+  (121,33,'出烤盘，送半盒油纸','回家发现我妈把我的小烤箱送人了……盘子带回来也没用，28×28，10块，浦口自取','PUBLISHED',0,@seed_time - INTERVAL 279 MINUTE,@seed_time - INTERVAL 279 MINUTE),
+  (122,2,'收个20寸登机箱，轮子好推就行','20寸，预算80。我的箱子刚在二源广场掉了一个轮，剩下三个也快不行了。最好能让我装两本书拖一圈试试','PUBLISHED',0,@seed_time - INTERVAL 324 MINUTE,@seed_time - INTERVAL 324 MINUTE),
+  (123,8,'捞昨晚敬文门口弹琴的女生','你走了之后有个小朋友拿树枝当话筒，把你没唱完的最后一句唱完了。特别可爱，想让你知道一下','PUBLISHED',0,@seed_time - INTERVAL 356 MINUTE,@seed_time - INTERVAL 356 MINUTE),
+  (124,34,'谁有六角扳手 2.5 的','宿舍这把3的塞不进去，2的直打滑。借五分钟，我自己过来拿','PUBLISHED',0,@seed_time - INTERVAL 392 MINUTE,@seed_time - INTERVAL 392 MINUTE),
+  (125,30,'收到第一封拒信了','居然还有点高兴，投出去二十几份终于有人理我了','PUBLISHED',0,@seed_time - INTERVAL 430 MINUTE,@seed_time - INTERVAL 430 MINUTE),
+  (126,31,'缺个键盘手，能来两次排练就行','跨年想排一首《普通朋友》，有鼓有贝斯有主唱，吉他手说再让他弹前奏他就要退群了','PUBLISHED',0,@seed_time - INTERVAL 472 MINUTE,@seed_time - INTERVAL 472 MINUTE),
+  (127,16,'已找回！化学楼到四组团丢了一只手套','灰色右手，拇指补过，姥姥织的。
+更：挂在车把手上了，谢谢路过的好心人！！','PUBLISHED',1,@seed_time - INTERVAL 513 MINUTE,@seed_time - INTERVAL 513 MINUTE),
+  (128,20,'很久没觉得食堂这么好吃了','下午答完辩，打开手机全是问结果的。排到我了阿姨也问我，问我要不要浇点汤','PUBLISHED',0,@seed_time - INTERVAL 578 MINUTE,@seed_time - INTERVAL 578 MINUTE),
+  (129,3,'清桌子 有根 C 转 DP 线白送','1米5，接我这台能上2k144。还有个笔记本支架15，边上掉了个胶垫，垫本书也能用。线没了我会改','PUBLISHED',0,@seed_time - INTERVAL 620 MINUTE,@seed_time - INTERVAL 620 MINUTE),
+  (130,42,'小瑞的券是不是看人下菜','室友点开9.9 我点开16.9，俩人同一个店同一杯，不死心换了下座位还是16.9','PUBLISHED',0,@seed_time - INTERVAL 687 MINUTE,@seed_time - INTERVAL 687 MINUTE),
+  (131,25,'求个早八叫醒服务','我叫你起床你叫我起床，谁没醒谁去排早饭','PUBLISHED',0,@seed_time - INTERVAL 742 MINUTE,@seed_time - INTERVAL 742 MINUTE),
+  (132,21,'收手推车/借也行','准备收个24寸显示器，量了下比我想象的大好多，谁能借个车从南园拖到建筑馆？会还的！','PUBLISHED',0,@seed_time - INTERVAL 817 MINUTE,@seed_time - INTERVAL 817 MINUTE),
+  (133,12,'周末修车摊招个人帮忙签到','到场的师傅和志愿者自己签，帮忙看一下领工具有没有漏填。中午包饭','PENDING_REVIEW',0,@seed_time - INTERVAL 905 MINUTE,@seed_time - INTERVAL 905 MINUTE),
+  (134,39,'杜厦门口那只橘白是不是换班了','早上看鼻子左边一块黄，下午黄的跑右边去了','PUBLISHED',0,@seed_time - INTERVAL 985 MINUTE,@seed_time - INTERVAL 985 MINUTE),
+  (135,11,'周五南站拼车 还差一个','早上六点二十南园门口，赶八点前的车。司机说大箱子最多放两个，目前还有一个位置','PUBLISHED',0,@seed_time - INTERVAL 268 MINUTE,@seed_time - INTERVAL 268 MINUTE),
+  (136,17,'为什么训练集准确率没有验证集高','第一轮就差了十几个点。查了一晚没发现数据混在一起，准备去睡了','PUBLISHED',0,@seed_time - INTERVAL 1247 MINUTE,@seed_time - INTERVAL 1247 MINUTE),
+  (137,41,'在地铁里听见我妈的声音','差点条件反射喊了一声妈。是后排阿姨跟我一个县的，连说“马上就到家”的调子都一样。想买票了','PUBLISHED',0,@seed_time - INTERVAL 1385 MINUTE,@seed_time - INTERVAL 1385 MINUTE),
+  (138,6,'出一把人体工学椅，已出勿念','80，扶手边缘磨花了。楼里没电梯所以便宜出，需要两个人抬。
+更：已搬走，感谢两位壮士','PUBLISHED',1,@seed_time - INTERVAL 1496 MINUTE,@seed_time - INTERVAL 1496 MINUTE),
+  (139,24,'山姆麻薯有人分吗','想吃两个，但上次一个人吃完一盒之后有半年没碰过了','PUBLISHED',0,@seed_time - INTERVAL 1590 MINUTE,@seed_time - INTERVAL 1590 MINUTE),
+  (140,28,'有没有人跟我一样退了课还在上','前几周没舍得退，上周终于退了。今天早八走到教室门口才想起来','PUBLISHED',0,@seed_time - INTERVAL 1680 MINUTE,@seed_time - INTERVAL 1680 MINUTE),
+  (141,14,'急寻一部黑色相机，南园水房附近','卡里是家里几年的照片，机身肩带缝过两针。捡到请私信，细节可核对','PUBLISHED',0,@seed_time - INTERVAL 1770 MINUTE,@seed_time - INTERVAL 1770 MINUTE),
+  (142,43,'方肇周 羽毛球双打 3等1','周日下午两点到四点，场地已订，球费平摊。新手局，能发过网就来','PUBLISHED',0,@seed_time - INTERVAL 2030 MINUTE,@seed_time - INTERVAL 2030 MINUTE),
+  (143,18,'我真的很不喜欢回听自己的访谈录音','终于知道为什么受访者说到一半老停下来了，我每隔五秒就要说一句嗯嗯嗯','PUBLISHED',0,@seed_time - INTERVAL 2203 MINUTE,@seed_time - INTERVAL 2203 MINUTE),
+  (144,15,'概率论可以带什么计算器','有台 fx-991CN X，外壳上印了公式。把盖子留宿舍可以吗','PUBLISHED',0,@seed_time - INTERVAL 2319 MINUTE,@seed_time - INTERVAL 2319 MINUTE),
+  (145,32,'收个二手小米手环','跑步用 8或者9都行，屏幕花无所谓，能撑三天就好。最好有充电线','PUBLISHED',0,@seed_time - INTERVAL 2488 MINUTE,@seed_time - INTERVAL 2488 MINUTE),
+  (146,37,'图书馆隔壁一直有个人在剥橘子','终于鼓起勇气去问，才发现是我包里的护手霜漏了','PUBLISHED',0,@seed_time - INTERVAL 2646 MINUTE,@seed_time - INTERVAL 2646 MINUTE),
+  (147,10,'收二手《数据库系统概念》第七版','中译本，紫色封面那本，别的版不用了。可以拿离散数学跟你换','PUBLISHED',0,@seed_time - INTERVAL 2858 MINUTE,@seed_time - INTERVAL 2858 MINUTE),
+  (148,38,'捡到一张饭卡 没有名字','食堂门口的台阶上，背面是两只小狗的贴纸。交给一楼阿姨了','PUBLISHED',0,@seed_time - INTERVAL 2990 MINUTE,@seed_time - INTERVAL 2990 MINUTE),
+  (149,2,'有人能听懂数据库最后一节吗','老师说这一块不展开，我在笔记上写了个“不考”。今天对了下室友的，她写的是“自己看，必考”。我们俩坐同一排','PUBLISHED',0,@seed_time - INTERVAL 3245 MINUTE,@seed_time - INTERVAL 3245 MINUTE),
+  (150,19,'今天的鸟单很短','乌鸫，白头鹎，喜鹊，一只把我早餐叼走的喜鹊','PUBLISHED',0,@seed_time - INTERVAL 3597 MINUTE,@seed_time - INTERVAL 3597 MINUTE),
+  (151,26,'面试让我介绍最熟悉的项目','脑子一片空白，差点开始讲自己怎么把5公里跑进25分','PUBLISHED',0,@seed_time - INTERVAL 3876 MINUTE,@seed_time - INTERVAL 3876 MINUTE),
+  (152,44,'便宜印社刊，有社团要拼单吗','印厂说满两百本再便宜一块，差七十本。封面可以不一样，内页得一样厚','PUBLISHED',0,@seed_time - INTERVAL 4208 MINUTE,@seed_time - INTERVAL 4208 MINUTE),
+  (153,12,'周末摆摊志愿者签到改到东边了','西连廊在搬东西，到了找穿绿马甲的同学登记，人齐就开摊','PUBLISHED',0,@seed_time - INTERVAL 4477 MINUTE,@seed_time - INTERVAL 4477 MINUTE),
+  (154,28,'求帮忙讲座签到','有课去不了，帮我把名字签上就行','REJECTED',0,@seed_time - INTERVAL 4830 MINUTE,@seed_time - INTERVAL 4830 MINUTE),
+  (155,44,'社团物料团购每天开团','加急贴纸、挂绳、横幅都有，私聊发你报价表，每天都能拼','HIDDEN',0,@seed_time - INTERVAL 5231 MINUTE,@seed_time - INTERVAL 5231 MINUTE),
+  (156,33,'摄影课找人互拍 已约到','下午有空的来，想试试逆光。已约到同学，删啦','DELETED',0,@seed_time - INTERVAL 5740 MINUTE,@seed_time - INTERVAL 5740 MINUTE),
+  (157,5,'找两位同学试镜头，不收费','想拍一组赶早八的照片，背书包跑就行，不用真迟到。周三早上在二源广场，拍完原图给你','PUBLISHED',0,@seed_time - INTERVAL 6387 MINUTE,@seed_time - INTERVAL 6387 MINUTE),
+  (158,3,'出一块闲置固态，已出','换下来的 500G，95，背面贴纸有点翘。楼下当面测完再拿走','PUBLISHED',1,@seed_time - INTERVAL 7035 MINUTE,@seed_time - INTERVAL 7035 MINUTE),
+  (159,9,'有人出二手搬家小拖车吗','上次搬椅子欠室友两顿饭，寒假再搬他应该不会理我了','PUBLISHED',0,@seed_time - INTERVAL 8562 MINUTE,@seed_time - INTERVAL 8562 MINUTE),
+  (160,31,'有没有人拿错我的变调夹了','黑色，有个角磕掉漆。包里多了个银色的，夹上去比我的好用好多','PUBLISHED',0,@seed_time - INTERVAL 10295 MINUTE,@seed_time - INTERVAL 10295 MINUTE);
+
+INSERT INTO post_tags(post_id,tag,slot) VALUES
+  (111,'仙林',0),
+  (111,'闲置转让',1),
+  (111,'羽毛球',2),
+  (112,'JEPA',0),
+  (112,'科研',1),
+  (113,'失物招领',0),
+  (113,'仙林',1),
+  (114,'鼓楼',0),
+  (114,'闲置转让',1),
+  (115,'闲聊',0),
+  (115,'本质哥',1),
+  (116,'树洞',0),
+  (116,'期末周',1),
+  (117,'苏州',0),
+  (117,'拼车',1),
+  (118,'鼓楼',0),
+  (118,'今天吃什么',1),
+  (119,'仙林',0),
+  (119,'闲置转让',1),
+  (119,'骑行',2),
+  (120,'选课',0),
+  (121,'浦口',0),
+  (121,'闲置转让',1),
+  (122,'仙林',0),
+  (122,'闲置转让',1),
+  (123,'树洞',0),
+  (124,'苏州',0),
+  (124,'设备互助',1),
+  (125,'树洞',0),
+  (125,'实习',1),
+  (126,'浦口',0),
+  (126,'组队',1),
+  (126,'音乐',2),
+  (127,'失物招领',0),
+  (127,'仙林',1),
+  (128,'树洞',0),
+  (129,'仙林',0),
+  (129,'闲置转让',1),
+  (129,'设备互助',2),
+  (130,'苏州',0),
+  (130,'今天吃什么',1),
+  (131,'组队',0),
+  (131,'期末周',1),
+  (132,'鼓楼',0),
+  (132,'闲置转让',1),
+  (133,'志愿服务',0),
+  (133,'仙林',1),
+  (134,'猫',0),
+  (134,'仙林',1),
+  (135,'鼓楼',0),
+  (135,'拼车',1),
+  (136,'学习交流',0),
+  (137,'树洞',0),
+  (138,'闲置转让',0),
+  (138,'仙林',1),
+  (139,'鼓楼',0),
+  (139,'拼单',1),
+  (140,'树洞',0),
+  (140,'选课',1),
+  (141,'鼓楼',0),
+  (141,'失物招领',1),
+  (142,'组队',0),
+  (142,'仙林',1),
+  (143,'树洞',0),
+  (143,'科研',1),
+  (144,'期末周',0),
+  (144,'学习交流',1),
+  (145,'苏州',0),
+  (145,'闲置转让',1),
+  (146,'苏州',0),
+  (146,'树洞',1),
+  (147,'闲置转让',0),
+  (147,'教材',1),
+  (148,'浦口',0),
+  (148,'失物招领',1),
+  (149,'树洞',0),
+  (149,'期末周',1),
+  (150,'仙林',0),
+  (150,'观鸟',1),
+  (151,'树洞',0),
+  (151,'实习',1),
+  (152,'浦口',0),
+  (152,'闲置转让',1),
+  (153,'志愿服务',0),
+  (154,'求助',0),
+  (155,'闲置转让',0),
+  (156,'浦口',0),
+  (156,'组队',1),
+  (157,'摄影',0),
+  (157,'仙林',1),
+  (158,'设备互助',0),
+  (158,'仙林',1),
+  (159,'闲置转让',0),
+  (159,'仙林',1),
+  (160,'浦口',0),
+  (160,'音乐',1);
+
 INSERT INTO replies(id, post_id, author_id, parent_reply_id, root_reply_id, content, created_at) VALUES
   (1, 1, 3, NULL, NULL, '西门进去先别排取药的队，往左边导诊台走。我上次就是在那里刷预约单取的号，机器在柱子后面，从门外看不见。', @seed_time - INTERVAL 177 HOUR),
-  (2, 1, 2, 1, 1, '找到了，确实被柱子挡住了。谢谢你特地说了一句先别排队，我把这条置顶，其他同学也能先看到。', @seed_time - INTERVAL 175 HOUR),
-  (3, 2, 14, NULL, NULL, '我下学期要修这门，想翻一下下册的例句。要是书还在，午饭后我带个布袋过去。', @seed_time - INTERVAL 6 HOUR),
-  (4, 2, 10, 3, 3, '在的，我把两本都带着。笔记最多的那几页夹了票根，你可以先看那里。', @seed_time - INTERVAL 4 HOUR),
+  (2, 1, 2, 1, 1, '在柱子后面！！已置顶 谢谢', @seed_time - INTERVAL 175 HOUR),
+  (3, 2, 14, NULL, NULL, '还在吗 下册想先看下', @seed_time - INTERVAL 6 HOUR),
+  (4, 2, 10, 3, 3, '在，中午过来吧', @seed_time - INTERVAL 4 HOUR),
   (5, 3, 18, NULL, NULL, '我做过排队观察。我们当时把“去窗口问菜价又离开”和“排到一半离开”分开记，数据才说得通。', @seed_time - INTERVAL 23 HOUR),
-  (6, 3, 17, 5, 5, '这个区分很有用！我们原表只有进和出两列。下次一起吃饭的时候能带那张空表吗？', @seed_time - INTERVAL 20 HOUR),
+  (6, 3, 17, 5, 5, '啊对 我们把问价的也算进去了', @seed_time - INTERVAL 20 HOUR),
   (7, 5, 5, NULL, NULL, '我印节目单也遇过，先关掉自动增强再扫一次。我们那台的自动模式会把浅灰当成纸纹一起去掉。', @seed_time - INTERVAL 9 HOUR),
-  (8, 6, 2, NULL, NULL, '我有六十厘米的白银双面板，夹子不够的话也能带一个。拍完可以直接还到读书会的柜子。', @seed_time - INTERVAL 8 HOUR),
-  (9, 6, 5, 8, 8, '白面就行！我带夹子。到排练厅先拍一张黑衣服的看看，再决定摆哪边。', @seed_time - INTERVAL 7 HOUR),
+  (8, 6, 2, NULL, NULL, '我这有个白银双面的，60，要的话私', @seed_time - INTERVAL 8 HOUR),
+  (9, 6, 5, 8, 8, '要！敲你了', @seed_time - INTERVAL 7 HOUR),
   (10, 7, 25, NULL, NULL, '我认鸟不行，但可以负责记方位。之前记天象时用手绘桥和树的位置，比回去看“左边第二棵”好认。', @seed_time - INTERVAL 16 HOUR),
   (11, 9, 3, NULL, NULL, '可以在透明文件袋上画一根箭头，下面换两张不同的方格纸。推过去时不用反复擦掉原向量。', @seed_time - INTERVAL 12 HOUR),
   (12, 10, 6, NULL, NULL, '刚从看台那边推车回来。地砖已经不积水了，排水口旁边还有泥，图里蓝色那条线好走。', @seed_time - INTERVAL 1 HOUR),
-  (13, 11, 17, NULL, NULL, '靠楼梯的第二排我昨天下午用过，临过道的两个都有电。窗边最后一个孔松，充电头得扶着。', @seed_time - INTERVAL 3 HOUR),
-  (14, 11, 2, 13, 13, '收到，我先把第二排补上。窗边那个我下次带台灯再试，免得把松动标成可用。', @seed_time - INTERVAL 2 HOUR),
-  (15, 11, 23, NULL, NULL, '谢谢这张图，约自习的时候终于能说清“坐哪一排”了。周末我帮你看东边隔间。', @seed_time - INTERVAL 1 HOUR),
+  (13, 11, 17, NULL, NULL, '楼梯那边第二排靠过道两个都能用，窗边那个插上松得很', @seed_time - INTERVAL 3 HOUR),
+  (14, 11, 2, 13, 13, '好嘞 窗边先不标了', @seed_time - INTERVAL 2 HOUR),
+  (15, 11, 23, NULL, NULL, '码住，下次去测测东边', @seed_time - INTERVAL 1 HOUR),
   (16, 12, 20, NULL, NULL, '先看影子再看门房可能更好辨认。旧展册里有一张同角度的，我去阅览室时帮你比对一下。', @seed_time - INTERVAL 49 HOUR),
-  (17, 13, 22, NULL, NULL, '能不能先量一下键帽内侧两根卡脚的间距？我那块报废键盘还在，尺寸对的话可以把方向键留给你。', @seed_time - INTERVAL 7 HOUR),
+  (17, 13, 22, NULL, NULL, '量下卡脚多宽？有个报废的给你拆', @seed_time - INTERVAL 7 HOUR),
   (18, 14, 24, NULL, NULL, '我带过第一次来看病的交换生，他们最容易犹豫的是检验窗口前的岔路。我可以按卡片从头走一次。', @seed_time - INTERVAL 59 HOUR),
-  (19, 15, 2, NULL, NULL, '这种节奏挺适合我。可以带自己的题吗？我最近想把数据库课记混的几个概念讲顺。', @seed_time - INTERVAL 24 HOUR),
-  (20, 15, 23, 19, 19, '当然，最后五分钟轮流讲就行。遇上没人学过的课反而好，讲清楚才算真懂。', @seed_time - INTERVAL 21 HOUR),
+  (19, 15, 2, NULL, NULL, '数据库可以吗🥹', @seed_time - INTERVAL 24 HOUR),
+  (20, 15, 23, 19, 19, '来！我们还有个背日语的', @seed_time - INTERVAL 21 HOUR),
   (21, 17, 4, NULL, NULL, '刚坐过一次末班车，等车时间其实记不准，但我知道上一节课几点下课。问具体经历会让我好回答很多。', @seed_time - INTERVAL 10 HOUR),
   (22, 20, 8, NULL, NULL, '我被问过“汤自己盛”，一开始以为要另买汤。把窗口说的和旁边同学补充的分两列，口气会更自然。', @seed_time - INTERVAL 17 HOUR),
-  (23, 21, 9, NULL, NULL, '我的货架正好只空左侧，吃过晚饭能过去试一下吗？要是会碰后轮就不勉强。', @seed_time - INTERVAL 3 HOUR),
+  (23, 21, 9, NULL, NULL, 'dd 晚饭后能试吗', @seed_time - INTERVAL 3 HOUR),
   (24, 23, 5, NULL, NULL, '南看台最上面两阶有栏杆，我拍校运会时是往下挪三阶才避开顶棚。你先试偏西的楼梯。', @seed_time - INTERVAL 5 HOUR),
-  (25, 24, 6, NULL, NULL, '量了下我的那根，两个铆钉之间是十四厘米。我带整把伞来，省得拆完发现拿错。', @seed_time - INTERVAL 97 HOUR),
+  (25, 24, 6, NULL, NULL, '我的是14cm 那还是直接带过来吧', @seed_time - INTERVAL 97 HOUR),
   (26, 26, 4, NULL, NULL, '我把五块放外层，一块放内层，另外用一张纸记开摊时带了多少。收摊时先扣掉这笔才是当天流水。', @seed_time - INTERVAL 23 HOUR),
-  (27, 30, 10, NULL, NULL, '上册每章头两页有铅笔字，下册全空。这种我会贴张纸写明使用情况，让下一位自己选。', @seed_time - INTERVAL 19 HOUR),
+  (27, 30, 10, NULL, NULL, '可以 标一下写到哪页了就行', @seed_time - INTERVAL 19 HOUR),
   (28, 32, 21, NULL, NULL, '我有同一页在两种纸上的印样，灰边在哑粉上明显得多。可以先比纸，再决定要不要重新导出。', @seed_time - INTERVAL 65 HOUR),
   (29, 34, 13, NULL, NULL, '想要两块做工具托盘，厚一点的就行。我带刀垫过去现场裁小，边角一并带走。', @seed_time - INTERVAL 39 HOUR),
   (30, 36, 19, NULL, NULL, '我们把杯子摆成短斜线，一次只补一列。比斜线更重要的是留一小段空桌面给递水的人放手。', @seed_time - INTERVAL 31 HOUR),
@@ -901,6 +1042,169 @@ INSERT INTO replies(id,post_id,author_id,parent_reply_id,root_reply_id,content,c
   (140,109,32,NULL,NULL,'休息一天，理直气壮。',@seed_time - INTERVAL 643290 SECOND),
   (141,110,2,NULL,NULL,'番茄鸡蛋面，当时以为排队最长的窗口一定最好吃。',@seed_time - INTERVAL 1028240 SECOND),
   (142,110,9,NULL,NULL,'根本没吃上，在宿舍装车装到食堂打烊。',@seed_time - INTERVAL 514120 SECOND);
+INSERT INTO replies(id,post_id,author_id,parent_reply_id,root_reply_id,content,created_at) VALUES
+  (143,111,6,NULL,NULL,'我有俩，一把手胶掉渣一把线松了 你挑吧',@seed_time - INTERVAL 12 MINUTE),
+  (144,111,15,NULL,NULL,'先别买啊，我们第一节课老师推了一车拍出来',@seed_time - INTERVAL 10 MINUTE),
+  (145,111,29,144,144,'好！那我先去上一次看看',@seed_time - INTERVAL 7 MINUTE),
+  (146,112,3,NULL,NULL,'他那个 solved 到底是说解决了什么问题',@seed_time - INTERVAL 34 MINUTE),
+  (147,112,17,146,146,'好问题，我现在连这个问题都回答不了',@seed_time - INTERVAL 32 MINUTE),
+  (148,112,25,NULL,NULL,'乐 我导只回了一个问号，我没敢往下接',@seed_time - INTERVAL 30 MINUTE),
+  (149,112,2,NULL,NULL,'我看完三天热闹了，一直以为JEPA是个人名',@seed_time - INTERVAL 27 MINUTE),
+  (150,112,22,146,146,'先看 I-JEPA 原文吧，顺便对一下他放的代码到底在预测啥',@seed_time - INTERVAL 23 MINUTE),
+  (151,112,17,150,146,'正在看图一，之前真以为是把挡住那块图补出来',@seed_time - INTERVAL 21 MINUTE),
+  (152,112,15,151,146,'预测特征吧，补像素那个是 MAE？',@seed_time - INTERVAL 18 MINUTE),
+  (153,112,3,152,146,'对，这两个放一页对比下我应该就能听懂了',@seed_time - INTERVAL 16 MINUTE),
+  (154,112,31,149,149,'+1 我还以为是他网名',@seed_time - INTERVAL 13 MINUTE),
+  (155,112,42,NULL,NULL,'能蹭吗 主要想听听你最后怎么给老板讲这个瓜',@seed_time - INTERVAL 11 MINUTE),
+  (156,112,17,155,155,'瓜的部分我打算一句不提',@seed_time - INTERVAL 8 MINUTE),
+  (157,112,9,156,155,'老板举手：那我来补充两句',@seed_time - INTERVAL 6 MINUTE),
+  (158,112,23,NULL,NULL,'哈哈哈哈哈哈',@seed_time - INTERVAL 2 MINUTE),
+  (159,114,21,NULL,NULL,'能竖吗',@seed_time - INTERVAL 60 MINUTE),
+  (160,114,4,159,159,'原装底座不行，后面有四个螺丝孔',@seed_time - INTERVAL 58 MINUTE),
+  (161,114,36,NULL,NULL,'还有吗 160的话晚饭前能拿',@seed_time - INTERVAL 52 MINUTE),
+  (162,114,4,161,161,'看下私信',@seed_time - INTERVAL 46 MINUTE),
+  (163,114,11,NULL,NULL,'排一个，楼上鸽了喊我',@seed_time - INTERVAL 28 MINUTE),
+  (164,114,4,163,163,'暂定了，出了我改标题',@seed_time - INTERVAL 15 MINUTE),
+  (165,115,3,NULL,NULL,'投了，先打5积分',@seed_time - INTERVAL 86 MINUTE),
+  (166,115,6,165,165,'你怎么还在群里',@seed_time - INTERVAL 83 MINUTE),
+  (167,115,22,166,165,'已经踢了，嫌他不够本质',@seed_time - INTERVAL 78 MINUTE),
+  (168,115,2,NULL,NULL,'我们群叫 计网大作业（6） 里面只有四个人',@seed_time - INTERVAL 75 MINUTE),
+  (169,115,10,168,168,'那个6是人数吗',@seed_time - INTERVAL 72 MINUTE),
+  (170,115,2,169,168,'是建了六次群，前五次都忘了拉老师',@seed_time - INTERVAL 67 MINUTE),
+  (171,115,17,NULL,NULL,'我室友昨晚模仿了一整晚，今天找我借转接头终于正常了',@seed_time - INTERVAL 59 MINUTE),
+  (172,115,28,NULL,NULL,'所以周五到底交啥',@seed_time - INTERVAL 51 MINUTE),
+  (173,115,22,172,172,'一个循迹小车，目前只会转圈',@seed_time - INTERVAL 42 MINUTE),
+  (174,115,13,173,172,'左右电机线是不是有一边接反了',@seed_time - INTERVAL 31 MINUTE),
+  (175,115,22,174,172,'我去 还真是',@seed_time - INTERVAL 12 MINUTE),
+  (176,115,3,175,172,'那我现在能回群了吗',@seed_time - INTERVAL 5 MINUTE),
+  (177,116,35,NULL,NULL,'你爸妈说啥',@seed_time - INTERVAL 111 MINUTE),
+  (178,116,23,177,177,'我妈说我爸比我还多两小时',@seed_time - INTERVAL 105 MINUTE),
+  (179,116,27,NULL,NULL,'我刚打开平板就开始挑笔的颜色',@seed_time - INTERVAL 95 MINUTE),
+  (180,116,2,179,179,'然后花一小时做复习计划',@seed_time - INTERVAL 73 MINUTE),
+  (181,116,42,180,179,'偷看我平板了？',@seed_time - INTERVAL 60 MINUTE),
+  (182,116,37,NULL,NULL,'47分钟挺好了 我刚从床上下来',@seed_time - INTERVAL 23 MINUTE),
+  (183,117,37,NULL,NULL,'我7点08的 赶得上不',@seed_time - INTERVAL 130 MINUTE),
+  (184,117,32,183,183,'你这个有点悬，我们最早那班七点五十',@seed_time - INTERVAL 119 MINUTE),
+  (185,117,42,NULL,NULL,'8:13 就一个书包',@seed_time - INTERVAL 87 MINUTE),
+  (186,117,32,185,185,'私了',@seed_time - INTERVAL 78 MINUTE),
+  (187,118,11,NULL,NULL,'往珠江路走几步有家卖小碗菜的',@seed_time - INTERVAL 150 MINUTE),
+  (188,118,14,NULL,NULL,'南园门口烤鸭饭我可以连吃三天',@seed_time - INTERVAL 135 MINUTE),
+  (189,118,7,188,188,'烤鸭饭已经是我上周的全部晚饭了',@seed_time - INTERVAL 127 MINUTE),
+  (190,118,4,NULL,NULL,'我也一个人，要不拼两个菜？',@seed_time - INTERVAL 71 MINUTE),
+  (191,118,7,190,190,'可以！周四我不值班',@seed_time - INTERVAL 44 MINUTE),
+  (192,119,13,NULL,NULL,'有个捷安特老款，篮子有点歪，锁钥匙只剩一把',@seed_time - INTERVAL 196 MINUTE),
+  (193,119,9,192,192,'多少出',@seed_time - INTERVAL 191 MINUTE),
+  (194,119,13,193,192,'120，后胎刚补的',@seed_time - INTERVAL 179 MINUTE),
+  (195,119,6,NULL,NULL,'那个车筐你还要么',@seed_time - INTERVAL 164 MINUTE),
+  (196,119,9,195,195,'给我留一下！等试了车再来',@seed_time - INTERVAL 141 MINUTE),
+  (197,120,25,NULL,NULL,'拿图找点，找不到就跟着前面的人跑',@seed_time - INTERVAL 210 MINUTE),
+  (198,120,19,197,197,'别 我们上次跟着一个夜跑的大哥跑出去了',@seed_time - INTERVAL 196 MINUTE),
+  (199,120,43,198,197,'笑死',@seed_time - INTERVAL 190 MINUTE),
+  (200,120,15,NULL,NULL,'不同人点位顺序不一定一样，跟我选网球吧 一学期都在捡球',@seed_time - INTERVAL 166 MINUTE),
+  (201,120,27,200,200,'网球没抽中😇',@seed_time - INTERVAL 130 MINUTE),
+  (202,121,38,NULL,NULL,'求问边高多少',@seed_time - INTERVAL 251 MINUTE),
+  (203,121,33,202,202,'刚量了3cm',@seed_time - INTERVAL 219 MINUTE),
+  (204,122,5,NULL,NULL,'你怎么不换个轮子',@seed_time - INTERVAL 318 MINUTE),
+  (205,122,2,204,204,'轮子把下面一块塑料也带走了😭',@seed_time - INTERVAL 314 MINUTE),
+  (206,122,10,NULL,NULL,'有个薄荷绿的 50，拉杆第二档有时候卡，要的话我下课推出来',@seed_time - INTERVAL 300 MINUTE),
+  (207,122,2,206,206,'可！看私信',@seed_time - INTERVAL 298 MINUTE),
+  (208,122,12,NULL,NULL,'那你借走的那辆书车还要续吗',@seed_time - INTERVAL 260 MINUTE),
+  (209,122,2,208,208,'不用啦，已经有人接了',@seed_time - INTERVAL 234 MINUTE),
+  (210,123,41,NULL,NULL,'啊啊是弹小情歌那个吗',@seed_time - INTERVAL 328 MINUTE),
+  (211,123,8,210,210,'对的！',@seed_time - INTERVAL 312 MINUTE),
+  (212,123,31,NULL,NULL,'想起我第一次街演，台下唯一的观众是等外卖的',@seed_time - INTERVAL 261 MINUTE),
+  (213,123,38,212,212,'他听了多久',@seed_time - INTERVAL 189 MINUTE),
+  (214,123,31,213,212,'一首半，外卖到了他还听到副歌结束再走的',@seed_time - INTERVAL 133 MINUTE),
+  (215,124,32,NULL,NULL,'我补胎包里好像有',@seed_time - INTERVAL 379 MINUTE),
+  (216,124,34,215,215,'下楼了',@seed_time - INTERVAL 374 MINUTE),
+  (217,125,28,NULL,NULL,'邮件标题是不是 感谢你对我们的关注',@seed_time - INTERVAL 427 MINUTE),
+  (218,125,30,217,217,'哈哈一字不差',@seed_time - INTERVAL 400 MINUTE),
+  (219,125,4,NULL,NULL,'我暑假面的那个昨天才发，现在都冬天了',@seed_time - INTERVAL 354 MINUTE),
+  (220,125,18,NULL,NULL,'抱一下，可以互看简历，我投的是用研',@seed_time - INTERVAL 214 MINUTE),
+  (221,126,38,NULL,NULL,'有谱吗 可以试试',@seed_time - INTERVAL 465 MINUTE),
+  (222,126,31,221,221,'有！降了全音，原调唱不上去',@seed_time - INTERVAL 450 MINUTE),
+  (223,126,44,NULL,NULL,'想听',@seed_time - INTERVAL 439 MINUTE),
+  (224,126,33,NULL,NULL,'我能来拍吗',@seed_time - INTERVAL 212 MINUTE),
+  (225,126,31,224,224,'来，给你留个不挡镜头的位置',@seed_time - INTERVAL 140 MINUTE),
+  (226,127,19,NULL,NULL,'化学楼侧门蓝车车把上挂了一只，快去看看',@seed_time - INTERVAL 493 MINUTE),
+  (227,127,16,226,226,'是我的！！谢谢你',@seed_time - INTERVAL 482 MINUTE),
+  (228,128,10,NULL,NULL,'要',@seed_time - INTERVAL 568 MINUTE),
+  (229,128,35,NULL,NULL,'看到最后一句突然有点想哭',@seed_time - INTERVAL 532 MINUTE),
+  (230,128,20,229,229,'我当时也是，端着盘子坐了半天',@seed_time - INTERVAL 491 MINUTE),
+  (231,128,23,NULL,NULL,'那答完就先歇会儿吧',@seed_time - INTERVAL 388 MINUTE),
+  (232,129,17,NULL,NULL,'线我要！',@seed_time - INTERVAL 613 MINUTE),
+  (233,129,22,NULL,NULL,'排线',@seed_time - INTERVAL 608 MINUTE),
+  (234,129,3,232,232,'下课带过来给你，支架有人要不',@seed_time - INTERVAL 586 MINUTE),
+  (235,129,13,NULL,NULL,'支架10收',@seed_time - INTERVAL 412 MINUTE),
+  (236,129,3,235,235,'你先把我那把尖嘴钳还了',@seed_time - INTERVAL 362 MINUTE),
+  (237,130,32,NULL,NULL,'换座位这步是？',@seed_time - INTERVAL 675 MINUTE),
+  (238,130,42,237,237,'控制变量',@seed_time - INTERVAL 661 MINUTE),
+  (239,130,37,NULL,NULL,'我这边12.9，一室三价',@seed_time - INTERVAL 621 MINUTE),
+  (240,130,34,NULL,NULL,'明天都来喝我自己泡的，免费，难喝',@seed_time - INTERVAL 358 MINUTE),
+  (241,131,23,NULL,NULL,'没醒怎么排',@seed_time - INTERVAL 711 MINUTE),
+  (242,131,25,241,241,'逻辑有漏洞 我再想想',@seed_time - INTERVAL 698 MINUTE),
+  (243,132,4,NULL,NULL,'有纸箱没，可以问水果店要一个',@seed_time - INTERVAL 810 MINUTE),
+  (244,132,36,NULL,NULL,'我手里有个露营车 你什么时候用',@seed_time - INTERVAL 770 MINUTE),
+  (245,132,21,244,244,'今晚来得及吗 私你了',@seed_time - INTERVAL 739 MINUTE),
+  (246,134,19,NULL,NULL,'两只。还有一只尾巴短的',@seed_time - INTERVAL 961 MINUTE),
+  (247,134,35,NULL,NULL,'原来我每天在和三只猫培养感情',@seed_time - INTERVAL 935 MINUTE),
+  (248,134,9,NULL,NULL,'早晚班交接给你碰上了',@seed_time - INTERVAL 904 MINUTE),
+  (249,135,4,NULL,NULL,'我也发了个六点半的，能合一起吗',@seed_time - INTERVAL 260 MINUTE),
+  (250,135,11,249,249,'你几个人？',@seed_time - INTERVAL 247 MINUTE),
+  (251,135,4,250,249,'目前只有我哈哈哈',@seed_time - INTERVAL 233 MINUTE),
+  (252,135,11,251,249,'那正好 私',@seed_time - INTERVAL 209 MINUTE),
+  (253,136,3,NULL,NULL,'训练集有增强没',@seed_time - INTERVAL 1239 MINUTE),
+  (254,136,17,253,253,'有随机裁剪和翻转',@seed_time - INTERVAL 1232 MINUTE),
+  (255,136,22,254,253,'那你把训练集也走一遍验证的流程测一下？记得eval',@seed_time - INTERVAL 1202 MINUTE),
+  (256,136,17,255,253,'破案了 还有个随机擦除忘了关',@seed_time - INTERVAL 633 MINUTE),
+  (257,137,8,NULL,NULL,'在南京听到方言真的会忍不住回头',@seed_time - INTERVAL 1186 MINUTE),
+  (258,137,10,NULL,NULL,'我在食堂遇到一个，说着说着发现我俩高中隔壁班的',@seed_time - INTERVAL 957 MINUTE),
+  (259,138,13,NULL,NULL,'几楼',@seed_time - INTERVAL 1478 MINUTE),
+  (260,138,6,259,259,'六',@seed_time - INTERVAL 1471 MINUTE),
+  (261,138,13,260,259,'告辞',@seed_time - INTERVAL 1464 MINUTE),
+  (262,138,9,NULL,NULL,'我要，喊了我室友一起',@seed_time - INTERVAL 1431 MINUTE),
+  (263,139,7,NULL,NULL,'我能分四个',@seed_time - INTERVAL 1577 MINUTE),
+  (264,139,14,NULL,NULL,'+4',@seed_time - INTERVAL 1553 MINUTE),
+  (265,139,4,NULL,NULL,'还剩几个我包了',@seed_time - INTERVAL 1549 MINUTE),
+  (266,139,24,265,265,'好！到了一起下楼',@seed_time - INTERVAL 1502 MINUTE),
+  (267,140,23,NULL,NULL,'都走到了，进去睡会吧',@seed_time - INTERVAL 1618 MINUTE),
+  (268,141,40,NULL,NULL,'我看到有人拿去问门卫了，你去问问',@seed_time - INTERVAL 1750 MINUTE),
+  (269,141,14,268,268,'刚去过 那是个镜头包🥲',@seed_time - INTERVAL 1717 MINUTE),
+  (270,142,6,NULL,NULL,'有左手的吗',@seed_time - INTERVAL 2014 MINUTE),
+  (271,142,43,270,270,'有个左手的，咋了',@seed_time - INTERVAL 2009 MINUTE),
+  (272,142,6,271,270,'想练练接发，给我留个坑！',@seed_time - INTERVAL 2001 MINUTE),
+  (273,143,7,NULL,NULL,'我一般直接拉到1.5倍 然后听自己像个啄木鸟',@seed_time - INTERVAL 2179 MINUTE),
+  (274,144,16,NULL,NULL,'我们班说问任课老师，每个班要求好像不一样',@seed_time - INTERVAL 2298 MINUTE),
+  (275,144,15,274,274,'问了 下节课统一说',@seed_time - INTERVAL 2180 MINUTE),
+  (276,145,34,NULL,NULL,'8带线 65行不',@seed_time - INTERVAL 2388 MINUTE),
+  (277,145,32,276,276,'可以 操场见',@seed_time - INTERVAL 2330 MINUTE),
+  (278,146,42,NULL,NULL,'牌子',@seed_time - INTERVAL 2601 MINUTE),
+  (279,146,37,278,278,'你先说你想抹还是想吃',@seed_time - INTERVAL 2486 MINUTE),
+  (280,147,2,NULL,NULL,'我有，下周考完给你行吗',@seed_time - INTERVAL 2802 MINUTE),
+  (281,147,10,280,280,'不着急，你先考',@seed_time - INTERVAL 2790 MINUTE),
+  (282,149,3,NULL,NULL,'讲的啥',@seed_time - INTERVAL 3220 MINUTE),
+  (283,149,2,282,282,'可串行化，冲突图画环的那个',@seed_time - INTERVAL 3211 MINUTE),
+  (284,149,17,283,282,'我上学期考了，建议别赌',@seed_time - INTERVAL 3190 MINUTE),
+  (285,149,23,NULL,NULL,'下次自习你讲这个吧，正好我也听一遍',@seed_time - INTERVAL 3053 MINUTE),
+  (286,149,2,285,285,'成 我先找人救一下我',@seed_time - INTERVAL 3010 MINUTE),
+  (287,150,39,NULL,NULL,'最后一只单独算是因为你俩有经济纠纷吗',@seed_time - INTERVAL 3504 MINUTE),
+  (288,151,15,NULL,NULL,'有目标有过程有量化指标 我觉得能讲',@seed_time - INTERVAL 3717 MINUTE),
+  (289,152,33,NULL,NULL,'同一家店怎么每个帖子报的价不一样啊',@seed_time - INTERVAL 4036 MINUTE),
+  (290,152,44,289,289,'看纸和装订，骑马钉便宜点',@seed_time - INTERVAL 4002 MINUTE),
+  (291,153,10,NULL,NULL,'收到，我会迟十分钟',@seed_time - INTERVAL 4220 MINUTE),
+  (292,157,27,NULL,NULL,'有没有可能我正好在赶早八',@seed_time - INTERVAL 6320 MINUTE),
+  (293,157,5,292,292,'那先去上课哈哈哈',@seed_time - INTERVAL 6300 MINUTE),
+  (294,158,22,NULL,NULL,'还在吗',@seed_time - INTERVAL 6815 MINUTE),
+  (295,158,3,294,294,'刚被同门抱走了',@seed_time - INTERVAL 6789 MINUTE),
+  (296,159,12,NULL,NULL,'偶尔用的话可以来借我们的，周末要摆摊不外借',@seed_time - INTERVAL 8213 MINUTE),
+  (297,160,38,NULL,NULL,'等一下 我找了两天',@seed_time - INTERVAL 10240 MINUTE),
+  (298,160,31,297,297,'原来是你！下午给你带过去',@seed_time - INTERVAL 10107 MINUTE);
+
+UPDATE posts SET pinned_reply_id=146 WHERE id=112;
+UPDATE posts SET pinned_reply_id=165 WHERE id=115;
+UPDATE posts SET pinned_reply_id=226 WHERE id=127;
+UPDATE posts SET pinned_reply_id=253 WHERE id=136;
+
 UPDATE posts SET pinned_reply_id=43 WHERE id=51;
 UPDATE posts SET pinned_reply_id=50 WHERE id=52;
 
@@ -950,21 +1254,25 @@ INSERT INTO post_interactions(user_id,target_type,target_id,type,created_at)
 SELECT u.id,'POST',p.id,kind.action,
        TIMESTAMPADD(SECOND, TIMESTAMPDIFF(SECOND,p.created_at,@seed_time)*MOD(u.id*17+p.id,97) DIV 100,p.created_at)
 FROM posts p CROSS JOIN users u CROSS JOIN (SELECT 'LIKE' action UNION ALL SELECT 'MARK') kind
-WHERE p.id>50 AND u.id>1 AND u.id<>p.author_id
+WHERE p.id>50 AND p.status='PUBLISHED' AND u.id>1 AND u.id<>p.author_id
   AND MOD(CRC32(CONCAT(p.id,kind.action,u.id)),100) <
-      CASE WHEN kind.action='MARK' THEN IF(p.id IN (54,61,72,99),35,MOD(p.id*11,10))
-           WHEN p.id IN (51,53,54,67,74) THEN 48 ELSE MOD(p.id*13,28) END;
+      CASE WHEN kind.action='MARK' THEN IF(p.id IN (54,61,72,99,112,120,136,144),35,MOD(p.id*11,10))
+           WHEN p.id IN (51,53,54,67,74,112,115,116,123,128,134,150) THEN 48
+           WHEN p.id>110 THEN MOD(p.id*13,18) ELSE MOD(p.id*13,28) END;
 INSERT INTO post_interactions(user_id,target_type,target_id,type,created_at)
 SELECT u.id,'REPLY',r.id,'LIKE',
        TIMESTAMPADD(SECOND, TIMESTAMPDIFF(SECOND,r.created_at,@seed_time)*MOD(u.id*19+r.id,97) DIV 100,r.created_at)
 FROM replies r CROSS JOIN users u
 WHERE r.id>38 AND u.id>1 AND u.id<>r.author_id
-  AND MOD(CRC32(CONCAT(r.id,'/',u.id)),100)<IF(r.id IN (43,50),33,MOD(r.id,12));
+  AND MOD(CRC32(CONCAT(r.id,'/',u.id)),100)<IF(r.id IN (43,50,157,167,198),33,MOD(r.id,12));
 
 UPDATE replies r SET like_count=(
   SELECT COUNT(*) FROM post_interactions i WHERE i.target_type='REPLY' AND i.target_id=r.id AND i.type='LIKE'
 );
 
+UPDATE posts SET updated_at=created_at+INTERVAL 30 MINUTE WHERE id IN (153,154);
+UPDATE posts SET updated_at=@seed_time - INTERVAL 78 HOUR WHERE id=155;
+UPDATE posts SET updated_at=@seed_time - INTERVAL 85 HOUR WHERE id=156;
 UPDATE posts p SET
   reply_count=(SELECT COUNT(*) FROM replies r LEFT JOIN replies root ON root.id=r.root_reply_id
                WHERE r.post_id=p.id AND r.status='PUBLISHED'
@@ -973,7 +1281,7 @@ UPDATE posts p SET
               WHERE i.target_type='POST' AND i.target_id=p.id AND i.type='LIKE'),
   mark_count=(SELECT COUNT(*) FROM post_interactions i
               WHERE i.target_type='POST' AND i.target_id=p.id AND i.type='MARK'),
-  updated_at=COALESCE((SELECT MAX(r.created_at) FROM replies r WHERE r.post_id=p.id),p.created_at);
+  updated_at=GREATEST(p.updated_at,COALESCE((SELECT MAX(r.created_at) FROM replies r WHERE r.post_id=p.id),p.created_at));
 
 INSERT INTO tasks(id, requester_id, category, matching_mode, title, description, campus, location, delivery_location,
                   deadline, delivery_deadline, reward_type, reward_description, reward_amount, completion_standard, requires_proof,
@@ -984,38 +1292,28 @@ INSERT INTO tasks(id, requester_id, category, matching_mode, title, description,
   (4, 5, 'ERRAND', 'APPLICATION', '把话剧社的节目单送到小剧场侧门', '彩排时前台要按节目单试报幕。打印店已把四十份分成两包，请在彩排开始前交给拿蓝夹板的场务。如果场务没到，先在站内联系我，侧门没有代收架。', '仙林', '南门文印店', '黑匣子剧场侧门', @seed_time - INTERVAL 112 HOUR, @seed_time - INTERVAL 112 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 26, '场务点清两包，并在群内确认收到。', 0, '从操场一侧进，不要把节目单留在门外。', 6, @seed_time - INTERVAL 126 HOUR, NULL, @seed_time - INTERVAL 103 HOUR, 'BREACH_REFUND', NULL, 'CANCELLED', @seed_time - INTERVAL 130 HOUR, @seed_time - INTERVAL 103 HOUR),
   (6, 6, 'AGENCY', 'DIRECT_ACCEPT', '帮我看一眼北棚大件的取货时段', '快递站把几件大件临时挪到了北棚，通知里没写晚课后能不能取。顺路经过的同学帮忙看一下棚边公告，记下取货时段和需要带的材料即可。', '仙林', '北区快递站', NULL, @seed_time - INTERVAL 44 HOUR, @seed_time - INTERVAL 44 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '告诉我公告上的时间，以及是否需要取件码以外的材料。', 0, NULL, NULL, NULL, NULL, @seed_time - INTERVAL 50 HOUR, 'REQUESTER_CANCELLED', NULL, 'CANCELLED', @seed_time - INTERVAL 62 HOUR, @seed_time - INTERVAL 50 HOUR),
   (7, 11, 'AGENCY', 'APPLICATION', '想请同学替缺席的人完成讲座签到', '我们组有两个人撞了实验课，报名后才发现讲座要现场核验。我想请到场的同学顺手给他们也记个到，之后我再把笔记发过去。', '鼓楼', '鼓楼报告厅入口', NULL, @seed_time - INTERVAL 80 HOUR, @seed_time - INTERVAL 80 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 12, '把缺席成员登记为到场。', 0, NULL, NULL, NULL, NULL, NULL, NULL, '讲座需本人现场登记，不能替缺席成员签到。', 'REJECTED', @seed_time - INTERVAL 98 HOUR, @seed_time - INTERVAL 95 HOUR),
-  (8, 2, 'TUTORING', 'APPLICATION', '一起把读书会海报的三处小字调到能印出来', '手机预览时很清楚，印到 A5 之后两行活动地点挤成了一团。我会带排版源文件和上次印坏的样张，想找有实际印刷经验的同学面对面一起改，最后当场试印一份。
-
-我想试两版：一版保留现在的两栏，另一版把时间和地点排成一行。第一次试印以后，我们站到公告板前读一遍，再决定哪版留。请在申请里说你用过哪种排版工具，我好提前把文件导成能打开的格式。', '仙林', '图书馆一楼讨论区', NULL, @seed_time + INTERVAL 11 DAY, @seed_time + INTERVAL 11 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 24, 'A5 黑白试样上能分清两场活动的地点，保留可编辑文件。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 16 HOUR, @seed_time - INTERVAL 16 HOUR),
-  (9, 3, 'TUTORING', 'DIRECT_ACCEPT', '陪我排查一次旧电脑合盖后外接屏不亮', '同一条线接室友的电脑是好的，我想从电源设置和显示输出开始一项项排除。手边有转接头和另一块屏幕，希望你带着我自己操作，把最后能复现的步骤记下来。
-
-现在能稳定重现的是接电源、接显示器、合盖等五秒，再按外接键盘。拔掉转接头重插有时候能亮，但那样就丢了现场。希望先记录一次原样，再改一项试一项。资料都存在我自己的电脑上，现场我来输入密码。', '仙林', '计算机楼开放工位', NULL, @seed_time + INTERVAL 5 DAY, @seed_time + INTERVAL 5 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 15, '合盖和唤醒各试两轮，留下设置记录或仍可复现的最短步骤。', 0, NULL, 17, @seed_time - INTERVAL 4 HOUR, NULL, NULL, NULL, NULL, 'IN_PROGRESS', @seed_time - INTERVAL 46 HOUR, @seed_time - INTERVAL 4 HOUR),
-  (10, 2, 'ERRAND', 'DIRECT_ACCEPT', '把预订好的三本旧书带到交换摊', '文学院资料室帮我留了三本散文集，摊位刚开没人能走开。书都贴好了绿色便签，带到后请交给摊上管登记本的同学，别混进自由交换那一箱。', '仙林', '文学院资料室', '图书馆西连廊', @seed_time + INTERVAL 60 HOUR, @seed_time + INTERVAL 60 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 10, '登记本写下三个书名，摊主点收。', 0, '资料室只需报“交换摊”，不收款。', 3, @seed_time - INTERVAL 7 HOUR, NULL, NULL, NULL, NULL, 'PENDING_CONFIRMATION', @seed_time - INTERVAL 42 HOUR, @seed_time - INTERVAL 2 HOUR),
-  (11, 21, 'ERRAND', 'DIRECT_ACCEPT', '借小推车运两块展板，路上要过一道坡', '模型已经拆掉，剩下两块九十厘米长的空展板。一个人抱着看不见脚下，希望借一辆平板推车一起走，到了我负责卸。来之前告诉我车面宽度。', '鼓楼', '建筑馆材料室', '鼓楼展廊', @seed_time + INTERVAL 12 HOUR, @seed_time + INTERVAL 12 HOUR + INTERVAL 1 DAY, 'OFFLINE', '线下支付推车使用费，交回时结清。', NULL, '展板边角完整到达，推车当场归还。', 0, '优先走无台阶的西门。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 8 HOUR, @seed_time - INTERVAL 8 HOUR),
-  (12, 8, 'TUTORING', 'APPLICATION', '找人用中文扮一回迷路的游客，让我练口译', '作业里最难的是对方说到一半改目的地。我准备了两张地图，你随便挑一条路、用平时说话的速度问，我口译给搭档听。十五分钟一轮，结束可以互换。', '仙林', '外语楼共享桌', NULL, @seed_time + INTERVAL 16 DAY, @seed_time + INTERVAL 16 DAY + INTERVAL 1 DAY, 'FREE', NULL, NULL, '完整走完两段问路对话，指出一次容易漏译的转折。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 3 HOUR, @seed_time - INTERVAL 3 HOUR),
-  (13, 22, 'AGENCY', 'APPLICATION', '替硬件兴趣组清点公共柜里的转接头', '借用表上的“转接头”没写两端接口，下一组到柜子前才发现不合用。想请认得常用接口的同学带着表就地核对；遇到认不出的单列，别拿出去试。', '仙林', '电子楼开放实验室', NULL, @seed_time + INTERVAL 18 HOUR, @seed_time + INTERVAL 18 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 16, '按两端接口和数量整理一张清单，把不确定的型号标出来。', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 9 HOUR, @seed_time - INTERVAL 9 HOUR),
-  (14, 18, 'TUTORING', 'APPLICATION', '听一遍我的访谈开场，挑出听起来像暗示答案的问法', '我要去食堂做等餐体验访谈，试问室友时大家都顺着我的猜测回答。想找没看过提纲的同学当被访者，聊完指出哪句话让你觉得我想听某个答案。
-
-原提纲还有一句“是不是觉得校车等太久”，我自己读都觉得在替别人下结论。希望能试出一种问法，让觉得班次很合适的人也愿意说原因。结束后可以把手写的反馈直接带走，我只留修改后的题目。', '鼓楼', '社会学院楼下长桌', NULL, @seed_time + INTERVAL 20 DAY, @seed_time + INTERVAL 20 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 12, '试访十分钟，给两道引导性问题各留一个改法。', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 17 HOUR, @seed_time - INTERVAL 17 HOUR),
-  (15, 19, 'ERRAND', 'DIRECT_ACCEPT', '顺路把两块观鸟记录板捎到湖边集合点', '木夹板不重，但太长塞不进小包。愿意的话从社团柜领两块，沿步道走到木桥，我们在那里分望远镜。下雨会提前在站内通知，不需要替我们保管过夜。', '仙林', '生命楼社团柜', '湖边木桥', @seed_time + INTERVAL 28 HOUR, @seed_time + INTERVAL 28 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '两块夹板交给集合点的记录员。', 0, '走步道外圈，木桥第一张长椅见。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 12 HOUR, @seed_time - INTERVAL 12 HOUR),
-  (16, 4, 'AGENCY', 'APPLICATION', '替换物摊试一轮找零，看看记账表会不会算重', '我会准备十张写着价格的卡片，你当买东西的同学，挑几样、换一次、再退一次。我想看表格能不能把退款和找零分开记，全程用纸片当零钱。', '鼓楼', '鼓楼活动室', NULL, @seed_time + INTERVAL 120 HOUR, @seed_time + INTERVAL 120 HOUR + INTERVAL 1 DAY, 'OFFLINE', '请你喝一杯活动室旁的热饮。', NULL, '完成购买、交换、退款三笔示例，指出对不上账的一行。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 39 HOUR, @seed_time - INTERVAL 39 HOUR),
-  (17, 15, 'TUTORING', 'DIRECT_ACCEPT', '用纸片再讲一次投影，我在负号这一步卡住了', '公式我能照着抄，但向量转到另一侧以后总忘记为什么投影是负的。希望有人在白板上陪我画两个方向相反的例子，我最后自己讲一遍确认理解。', '仙林', '数学楼二层白板区', NULL, @seed_time + INTERVAL 11 DAY, @seed_time + INTERVAL 11 DAY + INTERVAL 1 DAY, 'FREE', NULL, NULL, '我能独立标出两次投影的方向，解释符号改变的原因。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 25 HOUR, @seed_time - INTERVAL 25 HOUR),
-  (18, 5, 'AGENCY', 'APPLICATION', '给戏剧社的新节目单做一次后台读稿', '封面已经定稿，最担心换场时主持人按节目单念错顺序。请拿纸稿坐在侧台听一轮排练，圈出演员称呼和顺序不一致的地方。你不用会上台，也不需要改设计文件。
-
-我把这次的校对顺序写在纸稿的右上角了：先对出场顺序，再对称呼，最后才看标点。上一场有位同学同时演两个角色，我们把演员名挪了位置，最怕主持人念成两个人。碰到这种拿不准的请直接圈出来。', '仙林', '黑匣子剧场', NULL, @seed_time + INTERVAL 8 HOUR, @seed_time + INTERVAL 8 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 22, '交回带页码的校对纸，把需要找导演确认的条目标星。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 5 HOUR, @seed_time - INTERVAL 5 HOUR),
-  (19, 13, 'ERRAND', 'DIRECT_ACCEPT', '把修伞摊借的短柄内六角送回工具柜', '工具卷里是三把短柄扳手，最长的不超过一支笔。值班同学要赶去上实验课，想找往工程楼走的人带回。不要投进还书箱，柜子有人当面核对。', '仙林', '食堂外维修摊', '工程楼公共工具柜', @seed_time + INTERVAL 60 HOUR, @seed_time + INTERVAL 60 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 9, '值班员核对三种尺寸，收回工具卷。', 0, '工程楼从南侧坡道上去就是柜台。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 32 HOUR, @seed_time - INTERVAL 32 HOUR),
-  (20, 24, 'AGENCY', 'APPLICATION', '找第一次来鼓楼的同学试走双语指路卡', '卡片正面中文背面英文，终点是礼堂的无台阶入口。你只看卡片走，我跟在后面记哪里要问路。全程约一刻钟，可以在终点用中文复盘。', '鼓楼', '鼓楼校门内', NULL, @seed_time + INTERVAL 12 HOUR, @seed_time + INTERVAL 12 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '从门口走到入口，标出一处中英文说法对不上的路标。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 54 HOUR, @seed_time - INTERVAL 54 HOUR),
-  (21, 10, 'ERRAND', 'DIRECT_ACCEPT', '替我把辞典送去装订铺量书脊', '辞典是借来的，封皮松了但书页齐全。这次只量书脊和问修补报价，不留书、不付款。对方看完以后请带回来，我要先和书主人确认。', '仙林', '文学院值班桌', '南门装订铺往返', @seed_time + INTERVAL 72 HOUR, @seed_time + INTERVAL 72 HOUR + INTERVAL 1 DAY, 'OFFLINE', '往返交通费按票据当面结清。', NULL, '原书带回，记下预计工期和布面、纸面两种报价。', 0, '书上已套透明袋，别贴胶带。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 4 HOUR, @seed_time - INTERVAL 4 HOUR),
-  (22, 9, 'TUTORING', 'APPLICATION', '陪新生练一次车链掉了怎么把车推回去', '我们准备给骑行小组做一次保养入门，希望找平时修过通勤车的同学，在停好的车上讲怎样检查链条和刹车。车、抹布和一次性手套我都带。', '仙林', '仙林东门车棚', NULL, @seed_time + INTERVAL 7 DAY, @seed_time + INTERVAL 7 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 14, '两位新生能指认松链位置，并说出该停骑送修的情形。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 14 HOUR, @seed_time - INTERVAL 14 HOUR),
-  (23, 7, 'AGENCY', 'DIRECT_ACCEPT', '给大字版导诊卡做一次坐姿视线测试', '导诊台换了展示架，我站着看挺清楚，但坐在候诊椅上正好反光。请帮我从三处座位读一下卡片上的箭头，我现场调整角度，不拍人脸。', '鼓楼', '鼓楼校医院候诊区', NULL, @seed_time + INTERVAL 96 HOUR, @seed_time + INTERVAL 96 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '记录三个位置能否读清箭头，确定一个减少反光的角度。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 29 HOUR, @seed_time - INTERVAL 29 HOUR),
-  (24, 26, 'ERRAND', 'APPLICATION', '换物摊撤场时带十个折好的周转箱过连廊', '箱子已经压平，用两条布带扎好，长度约六十厘米。想找一位有后货架或小推车的同学走西连廊，我在库房门口接，敞口的袋子不太好装。', '仙林', '学生活动室', '社团库房', @seed_time + INTERVAL 28 HOUR, @seed_time + INTERVAL 28 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 11, '收齐十个空箱，布带一并交还。', 0, '库房在连廊尽头左侧。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 22 HOUR, @seed_time - INTERVAL 22 HOUR),
-  (25, 20, 'TUTORING', 'APPLICATION', '请你坐到最后一排，帮我听清朗读的尾音', '有一段句子我一口气念到底，室友说最后几个字像吞掉了。请带一支笔在打印稿上圈出听不清的位置；我再调整速度念第二遍，大概二十分钟。', '仙林', '小剧场后排', NULL, @seed_time + INTERVAL 24 DAY, @seed_time + INTERVAL 24 DAY + INTERVAL 1 DAY, 'OFFLINE', '结束后请你去剧场旁喝杯茶。', NULL, '两次朗读各做一次标记，确认还需要停顿的位置。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 51 HOUR, @seed_time - INTERVAL 51 HOUR),
-  (26, 17, 'TUTORING', 'DIRECT_ACCEPT', '教我把观测表里三种日期写法整理成同一列', '三位组员分别填了斜杠、横线和中文日期，直接按列排序就乱了。我会带一份删掉姓名的副本，希望学会自己检查无效日期，以后可以重复用。', '仙林', '计算机楼讨论角', NULL, @seed_time + INTERVAL 11 DAY, @seed_time + INTERVAL 11 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 19, '用副本完成排序，保留原列并圈出无法转换的记录。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 7 HOUR, @seed_time - INTERVAL 7 HOUR),
+  (8, 2, 'TUTORING', 'APPLICATION', '救救我的海报，缩到A5啥也看不清', '读书会这次有两个场地，打出来时间地点糊成一团。求会排版的同学带我改改，楼下自助机就能试印。纸我带！', '仙林', '图书馆一楼讨论区', NULL, @seed_time + INTERVAL 11 DAY, @seed_time + INTERVAL 11 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 24, 'A5 黑白试样上能分清两场活动的地点，保留可编辑文件。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 16 HOUR, @seed_time - INTERVAL 16 HOUR),
+  (9, 3, 'TUTORING', 'DIRECT_ACCEPT', '笔记本合盖外接屏就黑，有偿求助', '转接头重新插拔偶尔能好，换室友的电脑完全没事。想一起看看是哪里的问题，我带两条线来。', '仙林', '计算机楼开放工位', NULL, @seed_time + INTERVAL 5 DAY, @seed_time + INTERVAL 5 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 15, '合盖和唤醒各试两轮，留下设置记录或仍可复现的最短步骤。', 0, NULL, 17, @seed_time - INTERVAL 4 HOUR, NULL, NULL, NULL, NULL, 'IN_PROGRESS', @seed_time - INTERVAL 46 HOUR, @seed_time - INTERVAL 4 HOUR),
+  (10, 2, 'ERRAND', 'DIRECT_ACCEPT', '文院到杜厦，帮捎三本书', '资料室给我留了三本散文集，贴了绿便签的。麻烦交给摊上管登记的同学，我现在一个人看摊走不开。', '仙林', '文学院资料室', '图书馆西连廊', @seed_time + INTERVAL 60 HOUR, @seed_time + INTERVAL 60 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 10, '登记本写下三个书名，摊主点收。', 0, '资料室只需报“交换摊”，不收款。', 3, @seed_time - INTERVAL 7 HOUR, NULL, NULL, NULL, NULL, 'PENDING_CONFIRMATION', @seed_time - INTERVAL 42 HOUR, @seed_time - INTERVAL 2 HOUR),
+  (11, 21, 'ERRAND', 'DIRECT_ACCEPT', '借辆平板车搬展板', '两块，长90cm左右。一个人举着下坡啥也看不见……有车的来，我自己搬上搬下', '鼓楼', '建筑馆材料室', '鼓楼展廊', @seed_time + INTERVAL 12 HOUR, @seed_time + INTERVAL 12 HOUR + INTERVAL 1 DAY, 'OFFLINE', '线下支付推车使用费，交回时结清。', NULL, '展板边角完整到达，推车当场归还。', 0, '优先走无台阶的西门。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 8 HOUR, @seed_time - INTERVAL 8 HOUR),
+  (12, 8, 'TUTORING', 'APPLICATION', '口译考试缺个路人甲', '你拿中文随便问路，我翻给搭档听。最好说到一半突然换个目的地，我们一到这步就卡。15min，结束可互换', '仙林', '外语楼共享桌', NULL, @seed_time + INTERVAL 16 DAY, @seed_time + INTERVAL 16 DAY + INTERVAL 1 DAY, 'FREE', NULL, NULL, '完整走完两段问路对话，指出一次容易漏译的转折。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 3 HOUR, @seed_time - INTERVAL 3 HOUR),
+  (13, 22, 'AGENCY', 'APPLICATION', '有认识各种转接头的吗', '电子社那个公共柜，借用表居然一整页都写的“转接头”。想找个人帮我把两头的接口记一下，实在认不出就空着。', '仙林', '电子楼开放实验室', NULL, @seed_time + INTERVAL 18 HOUR, @seed_time + INTERVAL 18 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 16, '按两端接口和数量整理一张清单，把不确定的型号标出来。', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 9 HOUR, @seed_time - INTERVAL 9 HOUR),
+  (14, 18, 'TUTORING', 'APPLICATION', '招个试访，十分钟左右', '想问问鼓楼大家排队买饭一般等多久。室友听完说我每道题都在暗示她选很久……麻烦没听过的来试下，说说哪句话听着怪。', '鼓楼', '社会学院楼下长桌', NULL, @seed_time + INTERVAL 20 DAY, @seed_time + INTERVAL 20 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 12, '试访十分钟，给两道引导性问题各留一个改法。', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 17 HOUR, @seed_time - INTERVAL 17 HOUR),
+  (15, 19, 'ERRAND', 'DIRECT_ACCEPT', '去湖边的顺路带两块板子', '社团柜那两个木夹板，太长了我包里塞不下。走到木桥我来接你！', '仙林', '生命楼社团柜', '湖边木桥', @seed_time + INTERVAL 28 HOUR, @seed_time + INTERVAL 28 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '两块夹板交给集合点的记录员。', 0, '走步道外圈，木桥第一张长椅见。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 12 HOUR, @seed_time - INTERVAL 12 HOUR),
+  (16, 4, 'AGENCY', 'APPLICATION', '谁来试试我做的记账表', '假装来买三件东西再退一件，看看我这张表会不会又算两遍。十分钟解决，饮料我请。', '鼓楼', '鼓楼活动室', NULL, @seed_time + INTERVAL 120 HOUR, @seed_time + INTERVAL 120 HOUR + INTERVAL 1 DAY, 'OFFLINE', '请你喝一杯活动室旁的热饮。', NULL, '完成购买、交换、退款三笔示例，指出对不上账的一行。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 39 HOUR, @seed_time - INTERVAL 39 HOUR),
+  (17, 15, 'TUTORING', 'DIRECT_ACCEPT', '怎么给高中生讲负投影', '给表妹讲了半小时她还是觉得长度不可能是负的。有没有人会用图讲，我想跟着学学', '仙林', '数学楼二层白板区', NULL, @seed_time + INTERVAL 11 DAY, @seed_time + INTERVAL 11 DAY + INTERVAL 1 DAY, 'FREE', NULL, NULL, '我能独立标出两次投影的方向，解释符号改变的原因。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 25 HOUR, @seed_time - INTERVAL 25 HOUR),
+  (18, 5, 'AGENCY', 'APPLICATION', '彩排帮忙盯下报幕，坐侧台就行', '节目单印完又调了两次顺序，我要在台上跑没空盯。拿纸稿听一遍，有叫错人名、顺序不对的帮我圈一下。', '仙林', '黑匣子剧场', NULL, @seed_time + INTERVAL 8 HOUR, @seed_time + INTERVAL 8 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 22, '交回带页码的校对纸，把需要找导演确认的条目标星。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 5 HOUR, @seed_time - INTERVAL 5 HOUR),
+  (19, 13, 'ERRAND', 'DIRECT_ACCEPT', '维修摊还工具，去工程楼的接', '三把内六角包好了，拿去公共柜找值班的，别塞还书箱里哈', '仙林', '食堂外维修摊', '工程楼公共工具柜', @seed_time + INTERVAL 60 HOUR, @seed_time + INTERVAL 60 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 9, '值班员核对三种尺寸，收回工具卷。', 0, '工程楼从南侧坡道上去就是柜台。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 32 HOUR, @seed_time - INTERVAL 32 HOUR),
+  (20, 24, 'AGENCY', 'APPLICATION', '找个第一次来鼓楼的试下双语地图', '从门口走到礼堂无障碍入口，我跟着你，哪儿看不懂直接说。大概一刻钟。', '鼓楼', '鼓楼校门内', NULL, @seed_time + INTERVAL 12 HOUR, @seed_time + INTERVAL 12 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '从门口走到入口，标出一处中英文说法对不上的路标。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 54 HOUR, @seed_time - INTERVAL 54 HOUR),
+  (21, 10, 'ERRAND', 'DIRECT_ACCEPT', '南门装订店问个价，得带书去', '借来的辞典开胶了。带过去量书脊，问问纸面和布面分别多少钱、多久能好。先别修，书得拿回来。', '仙林', '文学院值班桌', '南门装订铺往返', @seed_time + INTERVAL 72 HOUR, @seed_time + INTERVAL 72 HOUR + INTERVAL 1 DAY, 'OFFLINE', '往返交通费按票据当面结清。', NULL, '原书带回，记下预计工期和布面、纸面两种报价。', 0, '书上已套透明袋，别贴胶带。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 4 HOUR, @seed_time - INTERVAL 4 HOUR),
+  (22, 9, 'TUTORING', 'APPLICATION', '求教通勤车掉链子怎么装回去', '我们俩新手上回推了三公里回来。。找个会修的带着看下链条和刹车。手套抹布我备好了', '仙林', '仙林东门车棚', NULL, @seed_time + INTERVAL 7 DAY, @seed_time + INTERVAL 7 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 14, '两位新生能指认松链位置，并说出该停骑送修的情形。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 14 HOUR, @seed_time - INTERVAL 14 HOUR),
+  (23, 7, 'AGENCY', 'DIRECT_ACCEPT', '校医院候诊的同学帮看一眼', '志愿者做的大字卡好像反光，想借你两分钟换三个座看下箭头清不清楚，我在旁边调角度。', '鼓楼', '鼓楼校医院候诊区', NULL, @seed_time + INTERVAL 96 HOUR, @seed_time + INTERVAL 96 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '记录三个位置能否读清箭头，确定一个减少反光的角度。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 29 HOUR, @seed_time - INTERVAL 29 HOUR),
+  (24, 26, 'ERRAND', 'APPLICATION', '收摊了 有小推车的来一个', '十个折好的空箱，扎成两捆了。车筐塞不下，后架有绳子也行。', '仙林', '学生活动室', '社团库房', @seed_time + INTERVAL 28 HOUR, @seed_time + INTERVAL 28 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 11, '收齐十个空箱，布带一并交还。', 0, '库房在连廊尽头左侧。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 22 HOUR, @seed_time - INTERVAL 22 HOUR),
+  (25, 20, 'TUTORING', 'APPLICATION', '朗读总吃字，求个人坐后排听听', '二十分钟左右。我念两遍，你把没听清的字圈一下。最好没看过稿子。', '仙林', '小剧场后排', NULL, @seed_time + INTERVAL 24 DAY, @seed_time + INTERVAL 24 DAY + INTERVAL 1 DAY, 'OFFLINE', '结束后请你去剧场旁喝杯茶。', NULL, '两次朗读各做一次标记，确认还需要停顿的位置。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 51 HOUR, @seed_time - INTERVAL 51 HOUR),
+  (26, 17, 'TUTORING', 'DIRECT_ACCEPT', 'Excel 同一列日期有三种格式怎么救', '几个人分开录的数据，有斜杠横杠还有汉字。排个序全乱了，求教批量改法，我带脱敏的表来。', '仙林', '计算机楼讨论角', NULL, @seed_time + INTERVAL 11 DAY, @seed_time + INTERVAL 11 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 19, '用副本完成排序，保留原列并圈出无法转换的记录。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 7 HOUR, @seed_time - INTERVAL 7 HOUR),
   (27, 12, 'AGENCY', 'APPLICATION', '帮旧书摊试排两张桌子，给轮椅留出转弯位置', '场地管理员让我们先用纸胶带标轮廓，再把桌子推过去。希望你从通道入口走一遍，留意哪处书箱挡脚。推桌子由志愿组负责，不用搬重物。', '仙林', '图书馆西连廊', NULL, @seed_time + INTERVAL 8 HOUR, @seed_time + INTERVAL 8 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '标出两张桌子的边线，保留一条连续可通行路线。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 44 HOUR, @seed_time - INTERVAL 44 HOUR),
   (28, 23, 'ERRAND', 'DIRECT_ACCEPT', '把计时提示牌带给下午第一组试讲同学', '我做了两张硬卡纸，一面是沙漏，一面是圆点，边角刚贴过透明胶。麻烦夹在书里送过去，不需要等完整场展示，交给坐最后一排计时的人就好。', '仙林', '教育楼资料室', '教学楼报告厅', @seed_time + INTERVAL 60 HOUR, @seed_time + INTERVAL 60 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 8, '两张提示牌平整送到，计时同学确认能分清图形。', 0, '报告厅从后门进。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 18 HOUR, @seed_time - INTERVAL 18 HOUR),
-  (29, 14, 'AGENCY', 'APPLICATION', '帮校史展把照片背面的铅笔字逐张誊到表格里', '照片已套好保护袋，不需要取出来。请在灯下读背面的日期和地点，揣测的字用方括号标注，不要补全姓氏。我会用编号在另一台电脑上对照。
-
-每张照片左上角有铅笔编号，表格按编号排，别按拍摄年代重排。遇到两个字的老地名读不出，可以只写第一个字和一个问号。我会留一盏小台灯，反光厉害时换个角度就能看清，不需要揭保护膜。', '鼓楼', '鼓楼校史资料室', NULL, @seed_time + INTERVAL 12 HOUR, @seed_time + INTERVAL 12 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 13, '十二张照片各有一行编号，空缺和存疑字分开记录。', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 23 HOUR, @seed_time - INTERVAL 23 HOUR),
+  (29, 14, 'AGENCY', 'APPLICATION', '能认老照片背面的字吗', '十二张照片，背后是日期和老地名。帮我按编号录进表格，认不出来的打个问号吧，别拆保护袋。', '鼓楼', '鼓楼校史资料室', NULL, @seed_time + INTERVAL 12 HOUR, @seed_time + INTERVAL 12 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 13, '十二张照片各有一行编号，空缺和存疑字分开记录。', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 23 HOUR, @seed_time - INTERVAL 23 HOUR),
   (30, 16, 'ERRAND', 'DIRECT_ACCEPT', '顺路带一盒干净护目镜到实验课准备室', '上一组清洗后晾好了六副，已经装进有隔层的周转盒。老师让我上课前送去配齐工位，我在另一栋楼答辩。请水平拿，到准备室放在待领架。', '仙林', '基础实验楼值班台', '化学楼准备室', @seed_time + INTERVAL 72 HOUR, @seed_time + INTERVAL 72 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '确认六个隔层都有护目镜，把周转盒交给助教。', 0, '待领架在门内左侧，走廊的架子是待清洗区。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 38 HOUR, @seed_time - INTERVAL 38 HOUR),
   (31, 25, 'TUTORING', 'APPLICATION', '借一次月升前的空档，教我调好三脚架的水平', '取景框里地面总是斜一点，旋紧云台又会跑。我想在白天先把流程学会，晚上不用打灯耽误同伴。架子和相机都是我自己的，带水平泡。', '仙林', '田径场南看台', NULL, @seed_time + INTERVAL 7 DAY, @seed_time + INTERVAL 7 DAY + INTERVAL 1 DAY, 'FREE', NULL, NULL, '独立完成一次调平和锁紧，换构图后能自己复位。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 46 HOUR, @seed_time - INTERVAL 46 HOUR),
   (32, 6, 'ERRAND', 'APPLICATION', '从驿站把空保温箱送回物理楼，不用取快递', '箱子已清空，只剩泡沫内衬，长度快到自行车车把那么宽。最好带小推车，我在楼下等。到站请先核对侧面的蓝色胶带，旁边还有别人同款的箱子。', '仙林', '北区驿站', '物理楼大厅', @seed_time + INTERVAL 96 HOUR, @seed_time + INTERVAL 96 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 17, '带回贴蓝胶带的空箱和配套箱盖。', 0, '大厅坡道比正门台阶方便。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 21 HOUR, @seed_time - INTERVAL 21 HOUR),
@@ -1023,9 +1321,7 @@ INSERT INTO tasks(id, requester_id, category, matching_mode, title, description,
   (34, 19, 'TUTORING', 'DIRECT_ACCEPT', '一起辨认木桥旁录的两段鸟鸣', '两段各十秒，风声有点大，我不确定听见的是同一种。请带耳机来，我们先各写下听到的节奏，再对着图鉴比。认不出来也可以，记录依据就好。', '仙林', '生命楼标本室外', NULL, @seed_time + INTERVAL 24 DAY, @seed_time + INTERVAL 24 DAY + INTERVAL 1 DAY, 'FREE', NULL, NULL, '分别标记两段叫声的节奏和环境杂音，留下判断依据。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 49 HOUR, @seed_time - INTERVAL 49 HOUR),
   (35, 4, 'ERRAND', 'DIRECT_ACCEPT', '帮忙把盖好章的场地平面图送回鼓楼活动室', '图是 A3 横版，窗口提醒不要卷，以免盖章的位置蹭花。服务台有硬夹板可以连同带走；接收的人会拿另一块空夹板跟你换，方便你原路归还。', '鼓楼', '鼓楼场馆服务台', '活动室前台', @seed_time + INTERVAL 44 HOUR, @seed_time + INTERVAL 44 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 7, '前台点收盖章图，夹板归还服务台。', 0, '前台贴着换物摊的价目牌。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 15 HOUR, @seed_time - INTERVAL 15 HOUR),
   (36, 18, 'AGENCY', 'APPLICATION', '给问卷做一次手机小屏试填', '我的手机字比较小，想找平时用大字号的同学看看，多选题的最后一个选项能不能看全。填的是虚构样本，可以随时返回，我只记下页面哪里不好用。', '鼓楼', '社会学院共享桌', NULL, @seed_time + INTERVAL 8 HOUR, @seed_time + INTERVAL 8 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '在大字号下完成一次试填，记下被遮住或难点到的选项。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 58 HOUR, @seed_time - INTERVAL 58 HOUR),
-  (37, 21, 'TUTORING', 'APPLICATION', '模型剖面图投屏线太细，想学一次出图前的检查顺序', '我能在电脑上看清家具轮廓，投影后窗框和墙体却混在一起。请拿现成文件陪我从图层到导出顺序过一遍。我自己改线宽，再用教室投影复核。
-
-测试页里我准备保留一段墙、一扇窗和一块家具投影，先把其它图层关掉。最后我拿试验结果自己改回整张图，你只要坐到后排告诉我还能不能看出窗框。希望讲清楚检查次序，这样下一次换教室我也能自己判断。', '鼓楼', '鼓楼建筑馆评图室', NULL, @seed_time + INTERVAL 14 DAY, @seed_time + INTERVAL 14 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 21, '用同一张测试页投影，后排能区分三种主要线宽。', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 10 HOUR, @seed_time - INTERVAL 10 HOUR),
+  (37, 21, 'TUTORING', 'APPLICATION', '求教 CAD 线宽，投影看不见窗框', '评图的时候老师以为我没画窗……换了三种线型都不行。能带我过一遍出图设置吗，有空教室可以试。', '鼓楼', '鼓楼建筑馆评图室', NULL, @seed_time + INTERVAL 14 DAY, @seed_time + INTERVAL 14 DAY + INTERVAL 1 DAY, 'ONLINE', NULL, 21, '用同一张测试页投影，后排能区分三种主要线宽。', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 10 HOUR, @seed_time - INTERVAL 10 HOUR),
   (38, 15, 'AGENCY', 'DIRECT_ACCEPT', '把讨论课的十份解法按思路整理一下', '同一道题有人画图、有人用消元。我把匿名纸稿编了号，想请同学按第一步的想法分组，特别短的解法留一组我们下次讨论，不需要评判正误。', '仙林', '数学楼讨论室', NULL, @seed_time + INTERVAL 12 HOUR, @seed_time + INTERVAL 12 HOUR + INTERVAL 1 DAY, 'FREE', NULL, NULL, '所有编号各出现一次，分组表里写清每组第一步。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 72 HOUR, @seed_time - INTERVAL 72 HOUR),
   (39, 22, 'ERRAND', 'DIRECT_ACCEPT', '送两块练习板到开放实验室的防静电台', '板子没有接电，放在银色袋里，另有一个装螺丝的小袋用胶带粘在外面。想找下节去电子楼的同学带一下。实验台已有人等，不用替我插线测试。', '仙林', '电子社器材柜', '开放实验室', @seed_time + INTERVAL 72 HOUR, @seed_time + INTERVAL 72 HOUR + INTERVAL 1 DAY, 'ONLINE', NULL, 12, '两袋交给值班助教，核对板角的白色编号。', 0, '进门先问防静电台，别放到焊台边。', NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 24 HOUR, @seed_time - INTERVAL 24 HOUR),
   (40, 24, 'TUTORING', 'APPLICATION', '陪交换生试写一封询问调课地点的中文邮件', '同学能听懂日常对话，写邮件却担心称呼太生硬。想请你当收件人读一遍，看能不能从正文找到课程、日期和她真正想问的问题。用虚构课名练习，不实际发送。', '鼓楼', '鼓楼外语自习室', NULL, @seed_time + INTERVAL 7 DAY, @seed_time + INTERVAL 7 DAY + INTERVAL 1 DAY, 'FREE', NULL, NULL, '完成一封主题清楚的短邮件，她能自己解释改动的两处。', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'OPEN', @seed_time - INTERVAL 86 HOUR, @seed_time - INTERVAL 86 HOUR),
@@ -1068,6 +1364,32 @@ INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campu
   (75,19,'AGENCY','APPLICATION','周末早起的同学一起数十分钟水鸟','我负责看望远镜，想请另一人用纸笔记正字。没认过鸟也可以，我会把看到的名字念出来。','仙林','湖边木栈道入口',NULL,@seed_time + INTERVAL 99 HOUR,@seed_time + INTERVAL 123 HOUR,'FREE',NULL,NULL,'记录开始结束时间和每种鸟的数量。',0,'OPEN',@seed_time - INTERVAL 2093 MINUTE,@seed_time - INTERVAL 2093 MINUTE),
   (76,25,'ERRAND','DIRECT_ACCEPT','纸星图打好了，找人带一沓回来','一共二十张，旁边有两个长尾夹也一起带上。不要卷筒，我们要平铺在桌子上用。','仙林','图书馆打印区','天文楼门厅',@seed_time + INTERVAL 154 HOUR,@seed_time + INTERVAL 178 HOUR,'ONLINE',9,NULL,'数齐二十张和两个夹子，交到天文社值班桌。',0,'OPEN',@seed_time - INTERVAL 2359 MINUTE,@seed_time - INTERVAL 2359 MINUTE);
 
+INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,delivery_location,deadline,delivery_deadline,reward_type,reward_amount,reward_description,completion_standard,requires_proof,status,created_at,updated_at) VALUES
+  (101,16,'ERRAND','DIRECT_ACCEPT','四组团捎个快递，纸箱别扔','一双鞋，不沉。可能要退货，所以箱子也一起给我带回来，别在驿站拆了🙏','仙林','快递站','四组团门口',@seed_time + INTERVAL 12 HOUR,@seed_time + INTERVAL 14 HOUR,'ONLINE',4,NULL,'鞋盒和外箱一起交给我',0,'OPEN',@seed_time - INTERVAL 8 MINUTE,@seed_time - INTERVAL 8 MINUTE),
+  (102,17,'TUTORING','APPLICATION','找人陪我过一下 I-JEPA 的图一','本来在吃瓜，现在要给老师讲了。主要没看明白 target encoder 怎么更新。看过论文的来，半小时左右，我带电脑。','仙林','仙林计科楼一楼',NULL,@seed_time + INTERVAL 36 HOUR,@seed_time + INTERVAL 60 HOUR,'ONLINE',25,NULL,'能自己画出两路输入，讲清楚哪边有梯度',0,'OPEN',@seed_time - INTERVAL 24 MINUTE,@seed_time - INTERVAL 24 MINUTE),
+  (103,4,'ERRAND','DIRECT_ACCEPT','南园有小推车的来一下','出个24寸显示器，没原箱，想请人带车和我一起搬到南园门口。下楼我自己来。','鼓楼','南园宿舍区','南园门口',@seed_time + INTERVAL 14 HOUR,@seed_time + INTERVAL 17 HOUR,'ONLINE',8,NULL,'屏幕立着放，送到门口交给买家',0,'OPEN',@seed_time - INTERVAL 44 MINUTE,@seed_time - INTERVAL 44 MINUTE),
+  (104,31,'AGENCY','APPLICATION','求扒一小段贝斯谱','跨年排练版前奏和网上的谱对不上，差不多十五秒，能帮我听一下根音吗？','浦口','浦口排练室',NULL,@seed_time + INTERVAL 40 HOUR,@seed_time + INTERVAL 72 HOUR,'OFFLINE',NULL,'请喝热奶茶','把前四小节的音名写给我，跟原曲合一遍',0,'OPEN',@seed_time - INTERVAL 58 MINUTE,@seed_time - INTERVAL 58 MINUTE),
+  (105,32,'ERRAND','DIRECT_ACCEPT','有从食堂回宿舍的吗','围巾忘凳子上了，问过阿姨说在一楼收银那，灰的带流苏。顺路的同学帮我带下','苏州','一楼收银台','宿舍区快递柜旁',@seed_time + INTERVAL 9 HOUR,@seed_time + INTERVAL 10 HOUR,'ONLINE',3,NULL,'围巾拿到就行',0,'OPEN',@seed_time - INTERVAL 78 MINUTE,@seed_time - INTERVAL 78 MINUTE),
+  (106,18,'TUTORING','APPLICATION','用研实习一面，求模拟','20分钟左右，我有个访谈项目总是被追问样本怎么选的。最好是面过用研的朋友，能问尖锐点','鼓楼','鼓楼北大楼附近',NULL,@seed_time + INTERVAL 68 HOUR,@seed_time + INTERVAL 80 HOUR,'FREE',NULL,NULL,'模拟一次项目追问，指出我哪句没答到点上',0,'OPEN',@seed_time - INTERVAL 93 MINUTE,@seed_time - INTERVAL 93 MINUTE),
+  (107,10,'AGENCY','DIRECT_ACCEPT','借个行李秤称一下20寸箱子','要给同学试箱子，顺便称个净重。家里的体重秤完全没反应，来回十分钟','仙林','四组团',NULL,@seed_time + INTERVAL 14 HOUR,@seed_time + INTERVAL 19 HOUR,'ONLINE',6,NULL,'当面称一次，告诉我空箱几公斤',0,'OPEN',@seed_time - INTERVAL 128 MINUTE,@seed_time - INTERVAL 128 MINUTE),
+  (108,34,'TUTORING','APPLICATION','焊盘掉了还能救吗','旧键盘左 shift 不灵，我自己换轴把铜皮带下来了。想找修过的同学教我看走线，有报废板可以练','苏州','创客空间',NULL,@seed_time + INTERVAL 27 HOUR,@seed_time + INTERVAL 55 HOUR,'ONLINE',16,NULL,'能在废板上找到同一路的测试点，通断量给我看',0,'OPEN',@seed_time - INTERVAL 146 MINUTE,@seed_time - INTERVAL 146 MINUTE),
+  (109,5,'AGENCY','APPLICATION','借两件黑色学士服拍十分钟','补拍毕业照，有帽子就行，不用领子。身高一个160一个175。拍完当场还','仙林','二源广场',NULL,@seed_time + INTERVAL 32 HOUR,@seed_time + INTERVAL 54 HOUR,'ONLINE',20,NULL,'两件衣服和帽子借到，拍完双方点清',0,'OPEN',@seed_time - INTERVAL 173 MINUTE,@seed_time - INTERVAL 173 MINUTE),
+  (110,24,'ERRAND','DIRECT_ACCEPT','帮我拿个团购袋到南园','买了麻薯和牛奶，已经付过了。两瓶奶是玻璃的，车筐装不下就别接啦','鼓楼','汉口路自提点','南园门口',@seed_time + INTERVAL 7 HOUR,@seed_time + INTERVAL 9 HOUR,'OFFLINE',NULL,'分你两颗麻薯','两瓶牛奶一盒麻薯，送到我下来接',0,'OPEN',@seed_time - INTERVAL 225 MINUTE,@seed_time - INTERVAL 225 MINUTE),
+  (111,8,'TUTORING','APPLICATION','法语换高数，救命','求讲一下换元积分上下限，写一个错一个。我可以陪练法语口试，或者帮忙听写','仙林','杜厦讨论区',NULL,@seed_time + INTERVAL 43 HOUR,@seed_time + INTERVAL 67 HOUR,'FREE',NULL,NULL,'陪我把课本两道例题算对',0,'OPEN',@seed_time - INTERVAL 251 MINUTE,@seed_time - INTERVAL 251 MINUTE),
+  (112,33,'ERRAND','DIRECT_ACCEPT','打印店取两本胶装的报告','两份都是蓝皮的，已付款。别拿成隔壁那摞白皮的哈','浦口','校门口图文店','浦口食堂门口',@seed_time + INTERVAL 18 HOUR,@seed_time + INTERVAL 21 HOUR,'ONLINE',5,NULL,'蓝皮报告两本交到手',0,'OPEN',@seed_time - INTERVAL 292 MINUTE,@seed_time - INTERVAL 292 MINUTE),
+  (113,19,'AGENCY','DIRECT_ACCEPT','下午谁在杜厦，帮看下橘白还在不在','想拍张照给猫协的同学认一下，主要是尾巴，远远拍一张就好，不用追','仙林','杜厦门口',NULL,@seed_time + INTERVAL 28 HOUR,@seed_time + INTERVAL 38 HOUR,'FREE',NULL,NULL,'看到就拍一张，没碰到也跟我说声',1,'OPEN',@seed_time - INTERVAL 338 MINUTE,@seed_time - INTERVAL 338 MINUTE),
+  (114,7,'ERRAND','DIRECT_ACCEPT','下班太晚，能帮我取下改好的裤子吗','灰色牛仔裤改短三厘米，钱已经付了。我下班在门口等你','鼓楼','汉口路裁缝店','鼓楼医院旁地铁口',@seed_time + INTERVAL 15 HOUR,@seed_time + INTERVAL 19 HOUR,'ONLINE',7,NULL,'核对取衣联，带回一条裤子',0,'OPEN',@seed_time - INTERVAL 367 MINUTE,@seed_time - INTERVAL 367 MINUTE),
+  (115,22,'TUTORING','APPLICATION','循迹小车过弯就飞，求个懂 PID 的','电机方向刚改好，直线凑合，弯道直接飞出去了。只想学下怎么调参数，板子和代码都带来','仙林','电子楼',NULL,@seed_time + INTERVAL 16 HOUR,@seed_time + INTERVAL 35 HOUR,'ONLINE',12,NULL,'带我调一次，看懂串口里误差正负号',0,'OPEN',@seed_time - INTERVAL 10 MINUTE,@seed_time - INTERVAL 10 MINUTE),
+  (116,26,'AGENCY','APPLICATION','急求拍一段跑姿，30秒就够','朋友说我落地声音特别大，想看看自己怎么跑的。手机开慢动作就行，跑两圈','仙林','方肇周体育馆外',NULL,@seed_time + INTERVAL 21 HOUR,@seed_time + INTERVAL 34 HOUR,'ONLINE',15,NULL,'正侧面和后面各一段，能看到脚落地',1,'OPEN',@seed_time - INTERVAL 481 MINUTE,@seed_time - INTERVAL 481 MINUTE),
+  (117,14,'AGENCY','DIRECT_ACCEPT','帮我去南园门卫问问有没收到相机','我人在仙林，下午才回。黑色微单，肩带补过。问到就行，我带凭证自己领','鼓楼','南园门口',NULL,@seed_time + INTERVAL 35 HOUR,@seed_time + INTERVAL 40 HOUR,'FREE',NULL,NULL,'问清相机还在不在、几点前能去',0,'OPEN',@seed_time - INTERVAL 611 MINUTE,@seed_time - INTERVAL 611 MINUTE),
+  (118,23,'TUTORING','APPLICATION','求救 统计学 SPSS 读表','两行 t 检验到底读哪一行，看了三遍录屏还是懵。能用我电脑上自带的例子过一遍吗','仙林','仙林教学楼讨论区',NULL,@seed_time + INTERVAL 31 HOUR,@seed_time + INTERVAL 54 HOUR,'ONLINE',15,NULL,'让我自己选一行解释一遍结果',0,'OPEN',@seed_time - INTERVAL 689 MINUTE,@seed_time - INTERVAL 689 MINUTE),
+  (119,31,'ERRAND','DIRECT_ACCEPT','顺路帮忙带根吉他背带','夹在琴包侧袋里，黑白格子那条。我先去搬箱子了','浦口','琴房值班台','小剧场后门',@seed_time + INTERVAL 48 HOUR,@seed_time + INTERVAL 51 HOUR,'FREE',NULL,NULL,'交给弹贝斯的就行',0,'OPEN',@seed_time - INTERVAL 713 MINUTE,@seed_time - INTERVAL 713 MINUTE),
+  (120,32,'AGENCY','DIRECT_ACCEPT','二手手环到手了，求借个充电器试试','小米手环8，插上没反应，想确定是线坏还是手环坏了。带过来试五分钟就好','苏州','苏州操场看台',NULL,@seed_time + INTERVAL 23 HOUR,@seed_time + INTERVAL 30 HOUR,'OFFLINE',NULL,'请喝咖啡','换一根正常的线试充，看是否亮屏',0,'OPEN',@seed_time - INTERVAL 816 MINUTE,@seed_time - INTERVAL 816 MINUTE),
+  (121,34,'ERRAND','APPLICATION','有车筐的帮带一下球','一袋三个篮球，步行拿太费劲。不着急，明天训练前到就行','苏州','宿舍区','苏州篮球场',@seed_time + INTERVAL 16 HOUR,@seed_time + INTERVAL 22 HOUR,'ONLINE',10,NULL,'三个球都到，网袋也要',0,'OPEN',@seed_time - INTERVAL 911 MINUTE,@seed_time - INTERVAL 911 MINUTE),
+  (122,11,'TUTORING','APPLICATION','英文模拟法庭开场白，想练发音','稿子三分钟，几个词一直绊嘴，想找人听听。申请说一下你方便的时间吧','鼓楼','鼓楼图书馆外',NULL,@seed_time + INTERVAL 72 HOUR,@seed_time + INTERVAL 96 HOUR,'ONLINE',30,NULL,'完整练两次，把听不清的词圈出来',0,'OPEN',@seed_time - INTERVAL 990 MINUTE,@seed_time - INTERVAL 990 MINUTE),
+  (123,33,'TUTORING','APPLICATION','求教室内拍视频怎么去频闪','拍琴房那两盏灯画面上全是横条。手机和相机都有，拿哪台试都行','浦口','艺术楼琴房',NULL,@seed_time + INTERVAL 45 HOUR,@seed_time + INTERVAL 60 HOUR,'OFFLINE',NULL,'互拍一套证件照','教我调快门，录一段没有横纹的',0,'OPEN',@seed_time - INTERVAL 1120 MINUTE,@seed_time - INTERVAL 1120 MINUTE),
+  (124,12,'AGENCY','APPLICATION','志愿者签到处缺一个人','换书摊开门前半小时，帮来的人找对应的班次，签名让本人签。','仙林','西连廊',NULL,@seed_time + INTERVAL 24 HOUR,@seed_time + INTERVAL 35 HOUR,'ONLINE',10,NULL,'按班次把签到表分好，交给下一班同学',0,'PENDING_REVIEW',@seed_time - INTERVAL 1460 MINUTE,@seed_time - INTERVAL 1460 MINUTE);
+
 INSERT INTO tasks(id,requester_id,provider_id,category,matching_mode,title,description,campus,location,deadline,delivery_deadline,reward_type,reward_amount,reward_description,completion_standard,status,created_at,accepted_at,completed_at,cancelled_at,cancellation_reason,updated_at) VALUES
   (77,2,5,'AGENCY','DIRECT_ACCEPT','拍下旧书扉页上的手写题词','读书会要做投影片。只取中间两行题词，落款和日期都避开，按书号发我。','仙林','图书馆',@seed_time - INTERVAL 180 HOUR,@seed_time - INTERVAL 156 HOUR,'ONLINE',20,NULL,'四张图片按书号命名，不含签名和日期。','COMPLETED',@seed_time - INTERVAL 192 HOUR,@seed_time - INTERVAL 190 HOUR,@seed_time - INTERVAL 184 HOUR,NULL,NULL,@seed_time - INTERVAL 184 HOUR),
   (78,3,2,'AGENCY','DIRECT_ACCEPT','试读一遍工具箱借用指南','想找个没用过烙铁的人看看图例。请对照实物找出三个工具，说说哪张图最难认。','仙林','电子社活动室',@seed_time - INTERVAL 270 HOUR,@seed_time - INTERVAL 246 HOUR,'FREE',NULL,NULL,'指出三件工具对应的位置，并记录难认的图例。','COMPLETED',@seed_time - INTERVAL 282 HOUR,@seed_time - INTERVAL 280 HOUR,@seed_time - INTERVAL 274 HOUR,NULL,NULL,@seed_time - INTERVAL 274 HOUR),
@@ -1080,7 +1402,7 @@ INSERT INTO tasks(id,requester_id,provider_id,category,matching_mode,title,descr
   (85,22,13,'AGENCY','DIRECT_ACCEPT','检查键盘试轴板的四个空位','有两颗轴不回弹，另两颗敲起来没声，想确认要换几颗，再把好的装回去。','仙林','电子楼',@seed_time - INTERVAL 79 HOUR,@seed_time - INTERVAL 55 HOUR,'ONLINE',19,NULL,'检查四个空位并标记需要换的轴。','COMPLETED',@seed_time - INTERVAL 91 HOUR,@seed_time - INTERVAL 89 HOUR,@seed_time - INTERVAL 83 HOUR,NULL,NULL,@seed_time - INTERVAL 83 HOUR),
   (86,12,10,'AGENCY','DIRECT_ACCEPT','帮忙核一下旧书摊剩余的书签','按四种花色分开，缺的告诉我，我去补印。','仙林','西连廊',@seed_time - INTERVAL 62 HOUR,@seed_time - INTERVAL 38 HOUR,'FREE',NULL,NULL,'报出四个花色的余量。','COMPLETED',@seed_time - INTERVAL 74 HOUR,@seed_time - INTERVAL 72 HOUR,@seed_time - INTERVAL 66 HOUR,NULL,NULL,@seed_time - INTERVAL 66 HOUR),
   (87,33,31,'AGENCY','DIRECT_ACCEPT','帮我给食堂采访断句','有一段三分钟的录音，不需要转写，想请你听一下在哪几个地方切开比较自然。','浦口','学生食堂',@seed_time - INTERVAL 241 HOUR,@seed_time - INTERVAL 217 HOUR,'ONLINE',22,NULL,'给出至少两个适合断句的时间点。','COMPLETED',@seed_time - INTERVAL 253 HOUR,@seed_time - INTERVAL 251 HOUR,@seed_time - INTERVAL 245 HOUR,NULL,NULL,@seed_time - INTERVAL 245 HOUR),
-  (88,32,34,'AGENCY','DIRECT_ACCEPT','给社团跑步签到表补一张路线草图','从集合点沿场地边缘走到存包柜，标出转弯和上楼的位置。','苏州','体育馆',@seed_time - INTERVAL 522 HOUR,@seed_time - INTERVAL 498 HOUR,'ONLINE',8,NULL,'在草图中标出转弯处、楼梯和柜子位置。','COMPLETED',@seed_time - INTERVAL 534 HOUR,@seed_time - INTERVAL 532 HOUR,@seed_time - INTERVAL 526 HOUR,NULL,NULL,@seed_time - INTERVAL 526 HOUR),
+  (88,32,34,'AGENCY','DIRECT_ACCEPT','给社团跑步报名表补一张路线草图','从集合点沿场地边缘走到存包柜，标出转弯和上楼的位置。','苏州','体育馆',@seed_time - INTERVAL 522 HOUR,@seed_time - INTERVAL 498 HOUR,'ONLINE',8,NULL,'在草图中标出转弯处、楼梯和柜子位置。','COMPLETED',@seed_time - INTERVAL 534 HOUR,@seed_time - INTERVAL 532 HOUR,@seed_time - INTERVAL 526 HOUR,NULL,NULL,@seed_time - INTERVAL 526 HOUR),
   (89,17,3,'TUTORING','DIRECT_ACCEPT','带我跑一遍旧电脑的内存检查','机器最近开会时总卡住，请陪我看看资源占用，教我区分常驻进程和临时程序。','仙林','计算机楼',@seed_time - INTERVAL 120 HOUR,@seed_time - INTERVAL 96 HOUR,'ONLINE',25,NULL,'演示查看内存占用和启动项。','COMPLETED',@seed_time - INTERVAL 132 HOUR,@seed_time - INTERVAL 130 HOUR,@seed_time - INTERVAL 124 HOUR,NULL,NULL,@seed_time - INTERVAL 124 HOUR),
   (90,18,4,'AGENCY','DIRECT_ACCEPT','核对访谈录音的文件名','录音按日期和场次分文件夹，麻烦对一下编号表，有跳号就单独告诉我。','鼓楼','社区活动室',@seed_time - INTERVAL 193 HOUR,@seed_time - INTERVAL 169 HOUR,'ONLINE',10,NULL,'对照编号表逐项核查，列出缺号。','COMPLETED',@seed_time - INTERVAL 205 HOUR,@seed_time - INTERVAL 203 HOUR,@seed_time - INTERVAL 197 HOUR,NULL,NULL,@seed_time - INTERVAL 197 HOUR),
   (91,2,12,'AGENCY','DIRECT_ACCEPT','给读书会还一盒印章','把柜子里的六枚章和印泥放到借用处，发我登记时间就好。','仙林','图书馆',@seed_time - INTERVAL 14 HOUR,@seed_time + INTERVAL 10 HOUR,'ONLINE',10,NULL,'归还六枚章和印泥并告知登记位置。','COMPLETED',@seed_time - INTERVAL 26 HOUR,@seed_time - INTERVAL 24 HOUR,@seed_time - INTERVAL 18 HOUR,NULL,NULL,@seed_time - INTERVAL 18 HOUR),
@@ -1094,8 +1416,21 @@ INSERT INTO tasks(id,requester_id,provider_id,category,matching_mode,title,descr
   (99,12,2,'AGENCY','DIRECT_ACCEPT','给交换摊核对展板编号','借用表有两页，每块板背面有标签。按编号核对后把没找到的单独列出来。','仙林','学生活动中心',@seed_time - INTERVAL 11 HOUR,@seed_time + INTERVAL 13 HOUR,'FREE',NULL,NULL,'交一份实物编号和借用表的对照记录。','IN_PROGRESS',@seed_time - INTERVAL 23 HOUR,@seed_time - INTERVAL 21 HOUR,NULL,NULL,NULL,@seed_time - INTERVAL 8 HOUR),
   (100,9,13,'AGENCY','DIRECT_ACCEPT','帮我把打气筒的软管换好','接头开裂了，新的软管放在工具盒顶层，想请会换的同学帮忙装一下。','仙林','车棚',@seed_time - INTERVAL 33 HOUR,@seed_time + INTERVAL 15 HOUR,'ONLINE',14,NULL,'换好后试打一次气。','IN_PROGRESS',@seed_time - INTERVAL 45 HOUR,@seed_time - INTERVAL 43 HOUR,NULL,NULL,NULL,@seed_time - INTERVAL 14 HOUR);
 
+INSERT INTO tasks(id,requester_id,provider_id,category,matching_mode,title,description,campus,location,deadline,delivery_deadline,
+                  reward_type,reward_amount,completion_standard,status,created_at,accepted_at,completed_at,cancelled_at,cancellation_reason,updated_at) VALUES
+  (125,2,3,'TUTORING','APPLICATION','求讲一下数据库冲突可串行化','优先图画得出来，就是不知道有环了怎么办。带两道课件例题来，想自己推一遍。','仙林','杜厦三楼讨论区',@seed_time - INTERVAL 39 HOUR,@seed_time - INTERVAL 22 HOUR,
+   'ONLINE',12,'我能画出两题的图，判断能不能排出等价串行顺序。','COMPLETED',@seed_time - INTERVAL 49 HOUR,@seed_time - INTERVAL 45 HOUR,@seed_time - INTERVAL 30 HOUR,NULL,NULL,@seed_time - INTERVAL 30 HOUR),
+  (126,10,NULL,'AGENCY','APPLICATION','帮忙把一箱教材从四组团搬下楼','打算搬去换书摊，搬不动就分两趟。','仙林','四组团宿舍门口',@seed_time - INTERVAL 22 HOUR,@seed_time - INTERVAL 19 HOUR,
+   'ONLINE',10,'连箱子一起搬到楼下。','CANCELLED',@seed_time - INTERVAL 41 HOUR,NULL,NULL,@seed_time - INTERVAL 29 HOUR,'REQUESTER_CANCELLED',@seed_time - INTERVAL 29 HOUR),
+  (127,32,34,'AGENCY','DIRECT_ACCEPT','找个会骑车的陪我试下二手山地车','在车棚见，帮我看下刹车和变速，再决定买不买。','苏州','宿舍区车棚',@seed_time - INTERVAL 71 HOUR,@seed_time - INTERVAL 66 HOUR,
+   'ONLINE',15,'试骑一圈，告诉我车况。','CANCELLED',@seed_time - INTERVAL 90 HOUR,@seed_time - INTERVAL 87 HOUR,NULL,@seed_time - INTERVAL 61 HOUR,'NO_FAULT_RELEASE',@seed_time - INTERVAL 61 HOUR),
+  (128,3,2,'AGENCY','DIRECT_ACCEPT','帮忙试一下教室的投影转接头','这次换了教室，麻烦把电脑接上放一页幻灯片，确认后排能看见。','仙林','教学楼一楼',@seed_time - INTERVAL 17 HOUR,@seed_time + INTERVAL 16 HOUR,
+   'FREE',NULL,'报一下试的教室号和投屏结果。','IN_PROGRESS',@seed_time - INTERVAL 23 HOUR,@seed_time - INTERVAL 19 HOUR,NULL,NULL,NULL,@seed_time - INTERVAL 8 HOUR),
+  (129,31,33,'AGENCY','DIRECT_ACCEPT','排练室帮忙录一遍和声','两个人声分轨录，录音机在我这，给你留好。','浦口','排练室',@seed_time - INTERVAL 9 HOUR,@seed_time + INTERVAL 8 HOUR,
+   'ONLINE',18,'主唱和和声各一轨，分别留五秒底噪。','DISPUTED',@seed_time - INTERVAL 25 HOUR,@seed_time - INTERVAL 22 HOUR,NULL,NULL,NULL,@seed_time - INTERVAL 5 HOUR);
+
 INSERT INTO task_drafts(id,requester_id,category,matching_mode,title,description,campus,location) VALUES
-  (5,6,'AGENCY','APPLICATION','给物理楼的周转箱做借还标签','还差两种箱子的尺寸，等实验课结束量完再发。','仙林','物理楼大厅'),
+  (5,6,'AGENCY','APPLICATION','给物理楼的周转箱做借还标签','先量一下两个箱子多大','仙林','物理楼大厅'),
   (6,2,'ERRAND','DIRECT_ACCEPT','闭摊后把读书会剩下的书送回资料室','箱数要等读书会结束才知道。书袋要分开，馆藏和可继续交换的各装一袋。','仙林','图书馆西连廊');
 
 INSERT INTO task_drafts(id,requester_id,category,matching_mode,title,description,campus,location) VALUES
@@ -1104,6 +1439,11 @@ INSERT INTO task_drafts(id,requester_id,category,matching_mode,title,description
   (9,34,'AGENCY','APPLICATION','做一套给展台用的夹子','木料还有一点，打算看看能不能一起做完。','苏州','创客空间'),
   (10,2,'AGENCY','APPLICATION','再试一遍窗边那排插座','台灯和充电头都带，和上次的平面图对一下。','仙林','图书馆'),
   (11,5,'AGENCY','APPLICATION','给招新推文的照片选横版','问过队里再决定留哪几张。','仙林','编辑室');
+
+INSERT INTO task_drafts(id,requester_id,category,matching_mode,title,description,campus,location,created_at,updated_at) VALUES
+  (12,2,'ERRAND','DIRECT_ACCEPT','带个登机箱到四组团','等卖家说下几点在，我这边还有两节课。','仙林','杜厦门口',@seed_time - INTERVAL 4 HOUR,@seed_time - INTERVAL 3 HOUR),
+  (13,17,'TUTORING','APPLICATION','组会前找个听众','怕大家听到一半就不知道我在说啥了，想先试讲一遍。','仙林',NULL,@seed_time - INTERVAL 9 MINUTE,@seed_time - INTERVAL 7 MINUTE),
+  (14,32,'ERRAND','DIRECT_ACCEPT','帮取两份打印好的简历',NULL,'苏州',NULL,@seed_time - INTERVAL 27 HOUR,@seed_time - INTERVAL 22 HOUR);
 
 INSERT INTO task_applications(id,task_id,applicant_id,message,status,created_at,handled_at) VALUES
   (1,2,4,'我下午办场地报销也要去这个窗口，可以把两间房号分别记下。','ACCEPTED',@seed_time - INTERVAL 71 HOUR,@seed_time - INTERVAL 70 HOUR),
@@ -1131,6 +1471,27 @@ INSERT INTO task_applications(id,task_id,applicant_id,message,status,created_at)
   (21,74,18,'器材室离我挺近，我可以带夹板过去。','PENDING',@seed_time - INTERVAL 690 MINUTE),
   (22,75,12,'我平时也从木栈道散步过去，想跟着认认鸟。','PENDING',@seed_time - INTERVAL 389 MINUTE);
 
+INSERT INTO task_applications(id,task_id,applicant_id,message,status,created_at) VALUES
+  (23,102,3,'我讲过这篇，明晚可以，带上你现在看的代码。','PENDING',@seed_time - INTERVAL 17 MINUTE),
+  (24,102,15,'EMA那部分我会，别的我得现看','PENDING',@seed_time - INTERVAL 7 MINUTE),
+  (25,104,33,'会一点钢琴，可以先发我听下嘛','PENDING',@seed_time - INTERVAL 35 MINUTE),
+  (26,106,4,'实习做过一个月用研，明天下午三点以后都可以。','PENDING',@seed_time - INTERVAL 71 MINUTE),
+  (27,108,32,'之前修过自己的68键，晚上跑完步来找你','PENDING',@seed_time - INTERVAL 110 MINUTE),
+  (28,109,2,'我这有两套，都是165的，你要不要先试一下？','PENDING',@seed_time - INTERVAL 97 MINUTE),
+  (29,109,12,'衣服有，帽子得问下室友。','PENDING',@seed_time - INTERVAL 95 MINUTE),
+  (30,111,15,'明晚能来，正好我二外选的法语','PENDING',@seed_time - INTERVAL 141 MINUTE),
+  (31,116,5,'我有240帧的手机，几点开跑？','PENDING',@seed_time - INTERVAL 381 MINUTE),
+  (32,118,18,'社统刚考完，线上说也行','PENDING',@seed_time - INTERVAL 417 MINUTE),
+  (33,121,32,'我有车但筐装不下三个，能分两趟吗','PENDING',@seed_time - INTERVAL 613 MINUTE),
+  (34,122,7,'周三六点我刚好在隔壁，下课就来。','PENDING',@seed_time - INTERVAL 409 MINUTE),
+  (35,122,24,'周五午休？以前参加过英文辩论','PENDING',@seed_time - INTERVAL 311 MINUTE),
+  (36,123,31,'我自己那台调过，晚上排练前过来吧','PENDING',@seed_time - INTERVAL 710 MINUTE);
+
+INSERT INTO task_applications(id,task_id,applicant_id,message,status,created_at,handled_at) VALUES
+  (37,125,3,'图带来就行，我找个不成环的例子一起对照。','ACCEPTED',@seed_time - INTERVAL 47 HOUR,@seed_time - INTERVAL 45 HOUR),
+  (38,125,17,'上学期刚学过，可以约周末上午。','REJECTED',@seed_time - INTERVAL 46 HOUR,@seed_time - INTERVAL 45 HOUR),
+  (39,126,2,'我和摊主一起过来，有推车。','CANCELLED',@seed_time - INTERVAL 35 HOUR,@seed_time - INTERVAL 29 HOUR);
+
 INSERT INTO completion_proofs(id,delivery_deadline,task_id,submitter_id,description,submitted_at) VALUES
   (1,(SELECT delivery_deadline FROM tasks WHERE id=1),1,3,'六张展签按编号核过了，连同牛皮纸袋交给了逸夫楼连廊值班的同学。附件是当面勾好的交接清单。',@seed_time - INTERVAL 149 HOUR),
   (2,(SELECT delivery_deadline FROM tasks WHERE id=2),2,4,'窗口给了我一张回执，只列出一间教室。另一间当时口头说在登记，我没拿到第二张回执。',@seed_time - INTERVAL 65 HOUR),
@@ -1140,7 +1501,12 @@ INSERT INTO task_disputes(id,task_id,initiator_id,initiator_role,reason,status,
                           ruling,ruling_note,handler_id,created_at,handled_at) VALUES
   (1,2,3,'REQUESTER','借用单有两间教室，回执上只有 204。想请值班员核对 206 是否录入；如果没有，我们得换一间做分组装配。','OPEN',NULL,NULL,NULL,@seed_time - INTERVAL 63 HOUR,NULL),
   (2,4,5,'REQUESTER','彩排结束时侧门没有收到节目单。印店确认两包已经取走，场务只能临时用手机稿报幕。','RESOLVED','PROVIDER_BREACH','核对印店取件记录与侧门交接表后，确认未在约定时间送达，两包节目单由社团次日取回。',1,@seed_time - INTERVAL 117 HOUR,@seed_time - INTERVAL 103 HOUR);
-INSERT INTO task_dispute_files(dispute_id,file_id,uploader_id,note) VALUES(1,31,3,'借用联写有 204 和 206，请与窗口回执核对。');
+INSERT INTO task_disputes(id,task_id,initiator_id,initiator_role,reason,status,ruling,ruling_note,handler_id,created_at,handled_at) VALUES
+  (3,127,34,'PROVIDER','我到车棚才知道卖家已经把车卖了，没法试骑。发布人想先等卖家回消息，麻烦平台处理。','RESOLVED','NO_FAULT_RELEASE','双方确认车辆已售，没有试骑或交接，任务无法继续。取消任务并退还托管积分。',1,@seed_time - INTERVAL 70 HOUR,@seed_time - INTERVAL 61 HOUR),
+  (4,129,33,'PROVIDER','录完按主唱和和声交了两个文件。对方说只听到一轨，想请平台核对原来的分轨要求和提交说明。','OPEN',NULL,NULL,NULL,@seed_time - INTERVAL 5 HOUR,NULL);
+
+INSERT INTO task_dispute_files(dispute_id,file_id,uploader_id,note,created_at)
+VALUES(1,31,3,'借用联写有 204 和 206，请与窗口回执核对。',@seed_time - INTERVAL 63 HOUR);
 
 INSERT INTO task_histories(task_id,operator_id,event_type,to_status,created_at)
 SELECT id, requester_id, 'CREATED', IF(status IN ('PENDING_REVIEW','REJECTED'),'PENDING_REVIEW','OPEN'), created_at
@@ -1182,6 +1548,11 @@ INSERT INTO completion_proofs(id,task_id,submitter_id,delivery_deadline,descript
   (19,94,17,@seed_time + INTERVAL 7 HOUR,'周一到周五共归还九件，已在登记本上勾选。',@seed_time - INTERVAL 8 HOUR,@seed_time - INTERVAL 5 HOUR,'还缺工具编号，尤其是没有配套批头的两盒。'),
   (20,95,33,@seed_time - INTERVAL 10 HOUR,'三支能用，两支要换电池。',@seed_time - INTERVAL 13 HOUR,@seed_time - INTERVAL 4 HOUR,'麻烦标上编号，方便下一场音响组来换电池。'),
   (21,95,33,@seed_time + INTERVAL 20 HOUR,'一、三、四号正常。二号和五号电量不足，已贴纸条分开放。',@seed_time - INTERVAL 2 HOUR,NULL,NULL);
+INSERT INTO completion_proofs(id,task_id,submitter_id,delivery_deadline,description,submitted_at,rejected_at,reject_reason) VALUES
+  (22,125,3,@seed_time - INTERVAL 22 HOUR,'两道都讲完了。第一题有环，第二题你自己排出来的 2、1、3 是对的。',@seed_time - INTERVAL 31 HOUR,NULL,NULL),
+  (23,128,2,@seed_time + INTERVAL 5 HOUR,'接上了，后排看字也挺清楚。',@seed_time - INTERVAL 11 HOUR,@seed_time - INTERVAL 8 HOUR,'你试的是哪间呀？这层有两间，麻烦补下门牌号。'),
+  (24,129,33,@seed_time + INTERVAL 8 HOUR,'两条轨分别导出成 lead.wav 和 harmony.wav，开头都留了五秒空白录音，放在录音机卡里了。',@seed_time - INTERVAL 7 HOUR,NULL,NULL);
+
 INSERT INTO task_negotiations(id,task_id,initiator_id,reason,status,created_at,expires_at,handler_id,handled_at,rejection_reason) VALUES
   (1,92,9,'车棚这边临时要等师傅修锁，赶不上服务台下班了，能否另找人？','PENDING',@seed_time - INTERVAL 3 HOUR,@seed_time + INTERVAL 21 HOUR,NULL,NULL,NULL),
   (2,93,5,'教室换到楼下，那里有无线投屏，不用借线了。','ACCEPTED',@seed_time - INTERVAL 56 HOUR,@seed_time - INTERVAL 32 HOUR,3,@seed_time - INTERVAL 55 HOUR,NULL),
@@ -1282,6 +1653,25 @@ INSERT INTO reviews(id,task_id,reviewer_id,reviewee_id,reviewee_role,rating,comm
   (24,89,3,17,'REQUESTER',5,'问题出现的时间都记着，定位很快。',@seed_time - INTERVAL 122 HOUR),
   (25,90,18,4,'PROVIDER',2,'漏报了中间跳过的两个编号，回去重新核了一遍。',@seed_time - INTERVAL 196 HOUR);
 
+INSERT INTO task_histories(task_id,operator_id,event_type,from_status,to_status,created_at,note,original_deadline,new_deadline) VALUES
+  (125,2,'APPLICATION_ACCEPTED','OPEN','IN_PROGRESS',@seed_time - INTERVAL 45 HOUR,NULL,NULL,NULL),
+  (125,3,'PROOF_SUBMITTED','IN_PROGRESS','PENDING_CONFIRMATION',@seed_time - INTERVAL 31 HOUR,NULL,NULL,NULL),
+  (125,2,'COMPLETION_CONFIRMED','PENDING_CONFIRMATION','COMPLETED',@seed_time - INTERVAL 30 HOUR,NULL,NULL,NULL),
+  (126,10,'CANCELLED','OPEN','CANCELLED',@seed_time - INTERVAL 29 HOUR,NULL,NULL,NULL),
+  (127,34,'DIRECT_ACCEPTED','OPEN','IN_PROGRESS',@seed_time - INTERVAL 87 HOUR,NULL,NULL,NULL),
+  (127,34,'DISPUTE_OPENED','IN_PROGRESS','DISPUTED',@seed_time - INTERVAL 70 HOUR,'我到车棚才知道卖家已经把车卖了，没法试骑。发布人想先等卖家回消息，麻烦平台处理。',NULL,NULL),
+  (127,1,'DISPUTE_RESOLVED','DISPUTED','CANCELLED',@seed_time - INTERVAL 61 HOUR,'NO_FAULT_RELEASE',NULL,NULL),
+  (128,2,'DIRECT_ACCEPTED','OPEN','IN_PROGRESS',@seed_time - INTERVAL 19 HOUR,NULL,NULL,NULL),
+  (128,2,'PROOF_SUBMITTED','IN_PROGRESS','PENDING_CONFIRMATION',@seed_time - INTERVAL 11 HOUR,NULL,NULL,NULL),
+  (128,3,'COMPLETION_REJECTED','PENDING_CONFIRMATION','IN_PROGRESS',@seed_time - INTERVAL 8 HOUR,'你试的是哪间呀？这层有两间，麻烦补下门牌号。',@seed_time + INTERVAL 5 HOUR,@seed_time + INTERVAL 16 HOUR),
+  (129,33,'DIRECT_ACCEPTED','OPEN','IN_PROGRESS',@seed_time - INTERVAL 22 HOUR,NULL,NULL,NULL),
+  (129,33,'PROOF_SUBMITTED','IN_PROGRESS','PENDING_CONFIRMATION',@seed_time - INTERVAL 7 HOUR,NULL,NULL,NULL),
+  (129,33,'DISPUTE_OPENED','PENDING_CONFIRMATION','DISPUTED',@seed_time - INTERVAL 5 HOUR,'录完按主唱和和声交了两个文件。对方说只听到一轨，想请平台核对原来的分轨要求和提交说明。',NULL,NULL);
+
+INSERT INTO reviews(id,task_id,reviewer_id,reviewee_id,reviewee_role,rating,comment,created_at) VALUES
+  (26,125,2,3,'PROVIDER',5,'终于懂了！我之前一直把读读也连条边，怪不得每题都有环……',@seed_time - INTERVAL 29 HOUR),
+  (27,125,3,2,'REQUESTER',4,'第一题图都画好了，省了不少时间。下回换个好找点的讨论室吧',@seed_time - INTERVAL 26 HOUR);
+
 INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,created_at)
 SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title,'description',description,'termsVersion',terms_version),'签到',created_at FROM tasks
 WHERE status='PENDING_REVIEW';
@@ -1294,6 +1684,12 @@ INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot
 SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title,'description',description,'termsVersion',terms_version),'签到','REJECTED',1,'讲座需本人现场登记，不能替缺席成员签到。',created_at,updated_at
 FROM tasks WHERE id=7;
 
+INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,status,handler_id,decision_note,created_at,handled_at)
+SELECT 'POST',p.id,p.author_id,JSON_OBJECT('title',p.title,'content',p.content,'tags',
+       (SELECT JSON_ARRAYAGG(tag) FROM post_tags WHERE post_id=p.id)),'签到',IF(p.id=153,'APPROVED','REJECTED'),1,
+       IF(p.id=153,'志愿者本人到场登记，允许发布。','讲座须本人到场签到，请勿找人代签。'),p.created_at,p.created_at+INTERVAL 30 MINUTE
+FROM posts p WHERE p.id IN (153,154);
+
 INSERT INTO conversations(id,user_a_id,user_b_id,created_at) VALUES
   (1,2,3,@seed_time - INTERVAL 151 HOUR),(2,3,4,@seed_time - INTERVAL 70 HOUR),
   (3,2,21,@seed_time - INTERVAL 8 HOUR),(4,3,17,@seed_time - INTERVAL 4 HOUR);
@@ -1301,15 +1697,15 @@ INSERT INTO messages(id,conversation_id,sender_id,type,content,file_id,context_t
   (1,1,2,'TEXT','纸袋上写的是“展签二校”，边上那袋是待退的书。麻烦你看一下编号是不是从 01 到 06。',NULL,'TASK',1,@seed_time - INTERVAL 151 HOUR),
   (2,1,3,'IMAGE','展签交接的签收存根',32,NULL,NULL,@seed_time - INTERVAL 149 HOUR),
   (3,1,2,'TEXT','布展组收到啦，袋子里还有你垫的硬板。他们说下次把硬板放回服务台。',NULL,NULL,NULL,@seed_time - INTERVAL 148 HOUR),
-  (4,2,3,'TEXT','这次是两间，204 装配、206 复查。窗口只给一张纸也没关系，只要纸上能看见两个房号。',NULL,'TASK',2,@seed_time - INTERVAL 69 HOUR),
-  (5,2,4,'TEXT','我核对时发现只有 204，窗口刚交班。我把现有回执先提交给你，206 还需要值班员再查一次。',NULL,NULL,NULL,@seed_time - INTERVAL 65 HOUR),
-  (6,2,3,'TEXT','好的，我把手上那张申请联附到争议记录里，这样值班员能一起核对。',NULL,NULL,NULL,@seed_time - INTERVAL 63 HOUR),
+  (4,2,3,'TEXT','204装配，206复查。能开在一张上也行，两个房号都要有',NULL,'TASK',2,@seed_time - INTERVAL 69 HOUR),
+  (5,2,4,'TEXT','只开了204的，刚换班说是查不到206。我先把这张交上去了',NULL,NULL,NULL,@seed_time - INTERVAL 65 HOUR),
+  (6,2,3,'TEXT','那明天第二组去哪装啊……我把申请联也传了，等平台看下吧',NULL,NULL,NULL,@seed_time - INTERVAL 63 HOUR),
   (7,3,21,'TEXT','看见你说印到 A5 就挤在一起。请把上次印坏的那张也带来，我们先在纸上圈字，改起来会快一些。',NULL,'TASK',8,@seed_time - INTERVAL 7 HOUR),
   (8,3,2,'TEXT','留着呢，还有两种厚度的纸。你平时在哪台机器上试黑白稿？我提前问一下能不能用。',NULL,NULL,NULL,@seed_time - INTERVAL 5 HOUR),
-  (9,3,21,'TEXT','讨论区旁的自助机就行。先看字距，最后再决定用哪种纸，我把放大镜带上。',NULL,NULL,NULL,@seed_time - INTERVAL 3 HOUR),
+  (9,3,21,'TEXT','讨论区旁的自助机就行。先看字距，最后再决定用哪种纸，你带电脑就行。',NULL,NULL,NULL,@seed_time - INTERVAL 3 HOUR),
   (10,4,17,'TEXT','方便的话先把两台电脑的显示设置拍给自己留底。我们现场先用同一根线对比，避免换了太多东西。',NULL,'TASK',9,@seed_time - INTERVAL 3 HOUR),
-  (11,4,3,'TEXT','收到，我已经借到同款转接头了。开放工位靠窗那排有两块屏幕，我在那儿等你。',NULL,NULL,NULL,@seed_time - INTERVAL 2 HOUR),
-  (12,1,3,'TEXT','这次预订的三本书也都到了。摊主放在标了名字的纸箱，我刚把书名核对过，等你有空确认。',NULL,'TASK',10,@seed_time - INTERVAL 2 HOUR);
+  (11,4,3,'TEXT','收到，我已经借到同款转接头了。开放工位靠窗那排有两块屏幕，我在那儿等你。',NULL,NULL,NULL,@seed_time - INTERVAL 2 HOUR);
+
 INSERT INTO conversations(id,user_a_id,user_b_id,created_at) VALUES
   (5,2,9,@seed_time - INTERVAL 187 MINUTE),
   (6,3,13,@seed_time - INTERVAL 2130 MINUTE),
@@ -1339,7 +1735,7 @@ INSERT INTO messages(id,conversation_id,sender_id,type,content,context_type,cont
   (26,8,32,'TEXT','收到，我先把底座擦干净。',NULL,NULL,@seed_time - INTERVAL 360 MINUTE),
   (27,9,9,'TEXT','前面轮胎比较宽，你那副挡泥板大概多宽呀？','POST',57,@seed_time - INTERVAL 319 MINUTE),
   (28,9,13,'TEXT','等我找把尺子。',NULL,NULL,@seed_time - INTERVAL 314 MINUTE),
-  (29,9,9,'TEXT','最宽那边七厘米多，你带车来试稳妥一点。',NULL,NULL,@seed_time - INTERVAL 307 MINUTE),
+  (29,9,13,'TEXT','最宽那边七厘米多，你带车来试稳妥一点。',NULL,NULL,@seed_time - INTERVAL 307 MINUTE),
   (30,9,9,'TEXT','那我晚饭后去工具柜那边。',NULL,NULL,@seed_time - INTERVAL 298 MINUTE),
   (31,10,5,'TEXT','打印别忘了留出穿绳的孔，你上次那张差点把耳朵打穿了。','POST',51,@seed_time - INTERVAL 9 MINUTE),
   (32,10,2,'TEXT','好险，刚准备发给店里。',NULL,NULL,@seed_time - INTERVAL 6 MINUTE),
@@ -1361,12 +1757,96 @@ INSERT INTO messages(id,conversation_id,sender_id,type,content,context_type,cont
   (48,15,2,'TEXT','说了不需要，请别再发了。',NULL,NULL,@seed_time - INTERVAL 1586 MINUTE),
   (49,15,44,'TEXT','要不先看下这周的团购单？',NULL,NULL,@seed_time - INTERVAL 1575 MINUTE);
 
+INSERT INTO conversations(id,user_a_id,user_b_id,created_at) VALUES
+  (17,4,36,@seed_time - INTERVAL 50 MINUTE),
+  (18,4,7,@seed_time - INTERVAL 39 MINUTE),
+  (19,6,9,@seed_time - INTERVAL 135 MINUTE),
+  (20,31,38,@seed_time - INTERVAL 432 MINUTE),
+  (21,32,37,@seed_time - INTERVAL 109 MINUTE),
+  (22,32,42,@seed_time - INTERVAL 81 MINUTE),
+  (23,9,12,@seed_time - INTERVAL 8191 MINUTE),
+  (24,17,22,@seed_time - INTERVAL 610 MINUTE),
+  (25,10,14,@seed_time - INTERVAL 208 MINUTE),
+  (26,2,17,@seed_time - INTERVAL 3007 MINUTE),
+  (27,5,27,@seed_time - INTERVAL 6274 MINUTE),
+  (28,6,43,@seed_time - INTERVAL 1992 MINUTE),
+  (29,8,41,@seed_time - INTERVAL 1162 MINUTE);
+
+INSERT INTO messages(id,conversation_id,sender_id,type,content,context_type,context_id,created_at) VALUES
+  (50,4,3,'TEXT','去年被问过这个，我还留着笔记','POST',112,@seed_time - INTERVAL 30 MINUTE),
+  (51,4,17,'TEXT','真的假的，救一下',NULL,NULL,@seed_time - INTERVAL 29 MINUTE),
+  (52,4,17,'TEXT','能再讲一次吗，我去发个任务',NULL,NULL,@seed_time - INTERVAL 26 MINUTE),
+  (53,4,3,'TEXT','看到啦，申了。明晚行吧','TASK',102,@seed_time - INTERVAL 17 MINUTE),
+  (54,4,17,'TEXT','行，等我看完另一条申请',NULL,NULL,@seed_time - INTERVAL 11 MINUTE),
+  (55,17,36,'TEXT','160行的话我带电脑来','POST',114,@seed_time - INTERVAL 50 MINUTE),
+  (56,17,4,'TEXT','170吧，把我那根两米的线也给你',NULL,NULL,@seed_time - INTERVAL 48 MINUTE),
+  (57,17,36,'TEXT','你能搬下来不 我手里还有电脑',NULL,NULL,@seed_time - INTERVAL 41 MINUTE),
+  (58,17,4,'TEXT','找了个带车的，还没人接，我先拿件厚衣服裹一下',NULL,NULL,@seed_time - INTERVAL 32 MINUTE),
+  (59,17,36,'TEXT','我这边有露营车！实在不行我拖过去',NULL,NULL,@seed_time - INTERVAL 19 MINUTE),
+  (60,18,4,'TEXT','周四六点半南园门口碰头？','POST',118,@seed_time - INTERVAL 39 MINUTE),
+  (61,18,7,'TEXT','可能得七点，六点才下班',NULL,NULL,@seed_time - INTERVAL 31 MINUTE),
+  (62,18,4,'TEXT','行，那个小碗菜我也想试下',NULL,NULL,@seed_time - INTERVAL 20 MINUTE),
+  (63,19,9,'TEXT','货架管粗一点能扣上吗','POST',21,@seed_time - INTERVAL 135 MINUTE),
+  (64,19,6,'TEXT','多粗',NULL,NULL,@seed_time - INTERVAL 133 MINUTE),
+  (65,19,9,'TEXT','比圆珠笔粗一点点',NULL,NULL,@seed_time - INTERVAL 129 MINUTE),
+  (66,19,6,'TEXT','你直接骑来吧我给你装一下看看',NULL,NULL,@seed_time - INTERVAL 71 MINUTE),
+  (67,20,38,'TEXT','是降到G吗','POST',126,@seed_time - INTERVAL 432 MINUTE),
+  (68,20,31,'TEXT','我把谱子拿出来看下',NULL,NULL,@seed_time - INTERVAL 423 MINUTE),
+  (69,20,31,'TEXT','对，G，间奏有一段是我自己加的',NULL,NULL,@seed_time - INTERVAL 410 MINUTE),
+  (70,20,38,'TEXT','好，周五几点排',NULL,NULL,@seed_time - INTERVAL 371 MINUTE),
+  (71,20,31,'TEXT','晚上七点，老地方',NULL,NULL,@seed_time - INTERVAL 285 MINUTE),
+  (72,21,37,'TEXT','我想了下还是早点出发吧，真怕赶不上','POST',117,@seed_time - INTERVAL 109 MINUTE),
+  (73,21,32,'TEXT','嗯嗯 我再问问别人',NULL,NULL,@seed_time - INTERVAL 93 MINUTE),
+  (74,22,42,'TEXT','拼车还有空吗，我一个双肩包','POST',117,@seed_time - INTERVAL 81 MINUTE),
+  (75,22,32,'TEXT','刚好最后一个，周六五点五十门口碰吧',NULL,NULL,@seed_time - INTERVAL 77 MINUTE),
+  (76,22,42,'TEXT','好！我定三个闹钟',NULL,NULL,@seed_time - INTERVAL 63 MINUTE),
+  (77,23,9,'TEXT','借一天需要押金吗','POST',159,@seed_time - INTERVAL 8191 MINUTE),
+  (78,23,12,'TEXT','不用，到时候来登记下，轮子有点偏',NULL,NULL,@seed_time - INTERVAL 8150 MINUTE),
+  (79,23,9,'TEXT','好的好的人在宿舍，十分钟到',NULL,NULL,@seed_time - INTERVAL 8075 MINUTE),
+  (80,24,22,'TEXT','所以最后差多少','POST',136,@seed_time - INTERVAL 610 MINUTE),
+  (81,24,17,'TEXT','不到一个点。我把那几个参数发你？',NULL,NULL,@seed_time - INTERVAL 598 MINUTE),
+  (82,24,22,'TEXT','来，我看看我是不是也忘关了',NULL,NULL,@seed_time - INTERVAL 517 MINUTE),
+  (83,25,14,'TEXT','在四组团哪个门呀','POST',2,@seed_time - INTERVAL 208 MINUTE),
+  (84,25,10,'TEXT','靠食堂那个，到了喊我',NULL,NULL,@seed_time - INTERVAL 207 MINUTE),
+  (85,25,14,'TEXT','到啦 灰帽子',NULL,NULL,@seed_time - INTERVAL 192 MINUTE),
+  (86,25,10,'TEXT','看到你了',NULL,NULL,@seed_time - INTERVAL 189 MINUTE),
+  (87,26,17,'TEXT','我看到了，你那个图我周末可以帮你过一下','POST',149,@seed_time - INTERVAL 3007 MINUTE),
+  (88,26,2,'TEXT','我把两道题都抄出来了，想早点弄懂，周末就要去摆摊',NULL,NULL,@seed_time - INTERVAL 2934 MINUTE),
+  (89,26,17,'TEXT','我还是先点了申请，你要是找到更早的就选别人','TASK',125,@seed_time - INTERVAL 2759 MINUTE),
+  (90,26,2,'TEXT','约到梁帆了！谢谢你',NULL,NULL,@seed_time - INTERVAL 2673 MINUTE),
+  (91,26,17,'TEXT','ok，那我也可以安心睡懒觉了',NULL,NULL,@seed_time - INTERVAL 2634 MINUTE),
+  (92,27,27,'TEXT','我可以提早去扮演一下迟到','POST',157,@seed_time - INTERVAL 6274 MINUTE),
+  (93,27,5,'TEXT','哈哈哈好 你穿上次那件黄色卫衣就行',NULL,NULL,@seed_time - INTERVAL 6262 MINUTE),
+  (94,27,27,'TEXT','行，我还带个包子',NULL,NULL,@seed_time - INTERVAL 6207 MINUTE),
+  (95,28,6,'TEXT','周日那场有多余的拍吗','POST',142,@seed_time - INTERVAL 1992 MINUTE),
+  (96,28,43,'TEXT','能借到一把，拍柄有点细',NULL,NULL,@seed_time - INTERVAL 1973 MINUTE),
+  (97,28,6,'TEXT','没事我带手胶',NULL,NULL,@seed_time - INTERVAL 1968 MINUTE),
+  (98,29,8,'TEXT','你是不是也坐二号线听到的','POST',137,@seed_time - INTERVAL 1162 MINUTE),
+  (99,29,41,'TEXT','对，到元通的时候',NULL,NULL,@seed_time - INTERVAL 1144 MINUTE),
+  (100,29,8,'TEXT','我上次在学则路听到有人说家乡话，硬是跟人聊了两站',NULL,NULL,@seed_time - INTERVAL 1079 MINUTE),
+  (101,1,2,'TEXT','选你了！在哪儿见？','TASK',125,@seed_time - INTERVAL 2620 MINUTE),
+  (102,1,3,'TEXT','杜厦三楼，坐电梯上来往左走',NULL,NULL,@seed_time - INTERVAL 2616 MINUTE),
+  (103,1,2,'TEXT','我好像到另一头了，你出来接一下我😭',NULL,NULL,@seed_time - INTERVAL 1950 MINUTE),
+  (104,1,3,'TEXT','你别动，我看到你了',NULL,NULL,@seed_time - INTERVAL 1947 MINUTE),
+  (105,1,3,'TEXT','刚把投屏的退回了，缺教室号。那两间投影型号不一样','TASK',128,@seed_time - INTERVAL 478 MINUTE),
+  (106,1,2,'TEXT','我记得是靠楼梯的，等下路过我再看一眼',NULL,NULL,@seed_time - INTERVAL 463 MINUTE),
+  (107,1,3,'TEXT','三本书给摊主啦，放在有名字的纸箱里，记得确认下','TASK',10,@seed_time - INTERVAL 2 HOUR),
+  (108,1,3,'TEXT','如果是进门左手边那间就不用再跑了，我刚下课可以去核一下',NULL,NULL,@seed_time - INTERVAL 28 MINUTE),
+  (109,11,10,'TEXT','箱子拉杆卡的时候按住中间那个钮再往下压一次就好了','POST',122,@seed_time - INTERVAL 294 MINUTE),
+  (110,11,2,'TEXT','好 我带两本书试下，晚饭前能到吗',NULL,NULL,@seed_time - INTERVAL 290 MINUTE),
+  (111,11,10,'TEXT','能，称一下重量再拿给你',NULL,NULL,@seed_time - INTERVAL 280 MINUTE),
+  (112,7,33,'TEXT','卡里是两个文件，名字不一样，听一下 harmony 那个？','TASK',129,@seed_time - INTERVAL 122 MINUTE),
+  (113,7,31,'TEXT','我这边听起来是同一个声音，可能导出的时候都没静音主唱。',NULL,NULL,@seed_time - INTERVAL 91 MINUTE),
+  (114,7,33,'TEXT','我留着原工程，回去再听一次。',NULL,NULL,@seed_time - INTERVAL 75 MINUTE),
+  (115,8,32,'TEXT','手环插上没反应，你出之前还能正常充吗？','POST',145,@seed_time - INTERVAL 12 MINUTE),
+  (116,8,34,'TEXT','可以的，你先试下我那根备用线，晚上带给你。',NULL,NULL,@seed_time - INTERVAL 8 MINUTE);
+
 UPDATE conversations c SET last_message_id=(SELECT MAX(m.id) FROM messages m WHERE m.conversation_id=c.id),
   last_message_at=(SELECT MAX(m.created_at) FROM messages m WHERE m.conversation_id=c.id);
 INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_id,last_read_at)
 SELECT m.conversation_id,s.user_id,m.id,m.created_at
-FROM (SELECT 2 AS user_id,3 AS message_id UNION ALL SELECT 3,12 UNION ALL SELECT 3,6 UNION ALL SELECT 4,5
-      UNION ALL SELECT 2,8 UNION ALL SELECT 21,9 UNION ALL SELECT 3,11 UNION ALL SELECT 17,10) s
+FROM (SELECT 2 AS user_id,107 AS message_id UNION ALL SELECT 3,108 UNION ALL SELECT 3,6 UNION ALL SELECT 4,5
+      UNION ALL SELECT 2,8 UNION ALL SELECT 21,9 UNION ALL SELECT 3,53 UNION ALL SELECT 17,54) s
 JOIN messages m ON m.id=s.message_id;
 
 INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_id,last_read_at) VALUES
@@ -1374,16 +1854,16 @@ INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_
   (5,9,15,@seed_time - INTERVAL 175 MINUTE),
   (6,3,19,@seed_time - INTERVAL 2109 MINUTE),
   (6,13,19,@seed_time - INTERVAL 2109 MINUTE),
-  (7,31,22,@seed_time - INTERVAL 236 MINUTE),
-  (7,33,23,@seed_time - INTERVAL 227 MINUTE),
-  (8,32,26,@seed_time - INTERVAL 360 MINUTE),
-  (8,34,26,@seed_time - INTERVAL 360 MINUTE),
+  (7,31,113,@seed_time - INTERVAL 91 MINUTE),
+  (7,33,114,@seed_time - INTERVAL 75 MINUTE),
+  (8,32,115,@seed_time - INTERVAL 12 MINUTE),
+  (8,34,116,@seed_time - INTERVAL 8 MINUTE),
   (9,9,30,@seed_time - INTERVAL 298 MINUTE),
   (9,13,30,@seed_time - INTERVAL 298 MINUTE),
   (10,2,32,@seed_time - INTERVAL 6 MINUTE),
   (10,5,33,@seed_time - INTERVAL 4 MINUTE),
-  (11,2,36,@seed_time - INTERVAL 401 MINUTE),
-  (11,10,36,@seed_time - INTERVAL 401 MINUTE),
+  (11,2,110,@seed_time - INTERVAL 290 MINUTE),
+  (11,10,111,@seed_time - INTERVAL 280 MINUTE),
   (12,2,39,@seed_time - INTERVAL 500 MINUTE),
   (12,12,39,@seed_time - INTERVAL 500 MINUTE),
   (13,6,41,@seed_time - INTERVAL 375 MINUTE),
@@ -1392,6 +1872,34 @@ INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_
   (14,25,44,@seed_time - INTERVAL 35 MINUTE),
   (15,2,49,@seed_time - INTERVAL 1575 MINUTE),
   (15,44,49,@seed_time - INTERVAL 1575 MINUTE);
+
+INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_id,last_read_at) VALUES
+  (17,4,58,@seed_time - INTERVAL 32 MINUTE),
+  (17,36,59,@seed_time - INTERVAL 19 MINUTE),
+  (18,7,61,@seed_time - INTERVAL 31 MINUTE),
+  (18,4,62,@seed_time - INTERVAL 20 MINUTE),
+  (19,9,66,@seed_time - INTERVAL 71 MINUTE),
+  (19,6,66,@seed_time - INTERVAL 71 MINUTE),
+  (20,31,71,@seed_time - INTERVAL 285 MINUTE),
+  (20,38,70,@seed_time - INTERVAL 371 MINUTE),
+  (21,32,73,@seed_time - INTERVAL 93 MINUTE),
+  (21,37,73,@seed_time - INTERVAL 93 MINUTE),
+  (22,32,75,@seed_time - INTERVAL 77 MINUTE),
+  (22,42,76,@seed_time - INTERVAL 63 MINUTE),
+  (23,9,79,@seed_time - INTERVAL 8075 MINUTE),
+  (23,12,79,@seed_time - INTERVAL 8075 MINUTE),
+  (24,17,82,@seed_time - INTERVAL 517 MINUTE),
+  (24,22,82,@seed_time - INTERVAL 517 MINUTE),
+  (25,10,86,@seed_time - INTERVAL 189 MINUTE),
+  (25,14,86,@seed_time - INTERVAL 189 MINUTE),
+  (26,2,90,@seed_time - INTERVAL 2673 MINUTE),
+  (26,17,91,@seed_time - INTERVAL 2634 MINUTE),
+  (27,5,94,@seed_time - INTERVAL 6207 MINUTE),
+  (27,27,94,@seed_time - INTERVAL 6207 MINUTE),
+  (28,6,97,@seed_time - INTERVAL 1968 MINUTE),
+  (28,43,97,@seed_time - INTERVAL 1968 MINUTE),
+  (29,8,100,@seed_time - INTERVAL 1079 MINUTE),
+  (29,41,100,@seed_time - INTERVAL 1079 MINUTE);
 
 INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(29,30),(2,44);
 
@@ -1407,10 +1915,42 @@ FROM posts p WHERE p.id=1;
 INSERT INTO reports(reporter_id,target_type,target_id,target_owner_id,reason,description,evidence_snapshot,
                     evidence_file_ids,status,moderation_decision_id,handled_at)
 SELECT 2,'MESSAGE',m.id,m.sender_id,'反复推销','我明确拒绝了团购邀请，对方还在发广告。',
-       JSON_OBJECT('messages',(SELECT JSON_ARRAYAGG(JSON_OBJECT('id',id,'senderId',sender_id,'content',content))
-                               FROM messages WHERE conversation_id=m.conversation_id)),
+       JSON_OBJECT('conversationId',m.conversation_id,'targetMessageId',m.id,'targetContent',m.content,'messages',
+                   (SELECT JSON_ARRAYAGG(JSON_OBJECT('id',id,'senderId',sender_id,'type',type,'content',content,
+                          'contextType',context_type,'contextId',context_id,'fileId',file_id,'createdAt',DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s')))
+                    FROM messages WHERE conversation_id=m.conversation_id)),
        JSON_ARRAY(),'PENDING',NULL,NULL
 FROM messages m JOIN conversations c ON c.last_message_id=m.id WHERE c.id=15;
+
+INSERT INTO moderation_decisions(id,target_type,target_id,handler_id,action,severity,decision_note,target_user_id,handled_at)
+VALUES(2,'POST',155,1,'PUNISHED','MODERATE','该帖面向多个社团反复招揽印刷订单，已隐藏。',44,@seed_time - INTERVAL 78 HOUR);
+
+INSERT INTO reports(reporter_id,target_type,target_id,target_owner_id,reason,description,evidence_snapshot,
+                    evidence_file_ids,status,moderation_decision_id,created_at,handled_at)
+SELECT r.reporter,'POST',p.id,p.author_id,r.reason,r.detail,JSON_OBJECT('title',p.title,'content',p.content,'tags',
+       (SELECT JSON_ARRAYAGG(tag) FROM post_tags WHERE post_id=p.id),'status','PUBLISHED'),JSON_ARRAY(),
+       IF(p.id=155,'PUNISHED','PENDING'),IF(p.id=155,2,NULL),@seed_time - INTERVAL r.age HOUR,IF(p.id=155,@seed_time - INTERVAL 78 HOUR,NULL)
+FROM posts p JOIN (
+    SELECT 155 post_id,12 reporter,'重复广告' reason,'刚在换书摊收到了相同的推销私信。' detail,82 age
+    UNION ALL SELECT 152,31,'疑似商家引流','之前是卖挂绳，这次又在拉人印社刊。',17
+    UNION ALL SELECT 152,33,'报价不透明','问了几次都让先报印量，担心还要额外收钱。',11
+) r ON p.id=r.post_id;
+
+INSERT INTO reports(reporter_id,target_type,target_id,target_owner_id,reason,description,evidence_snapshot,evidence_file_ids,created_at)
+SELECT 38,'REPLY',r.id,r.author_id,'疑似推销','和之前团购帖的报价话术很像，请一起看看。',
+       JSON_OBJECT('content',r.content,'postId',p.id,'postTitle',p.title),JSON_ARRAY(),@seed_time - INTERVAL 9 HOUR
+FROM replies r JOIN posts p ON p.id=r.post_id WHERE r.id=290
+UNION ALL
+SELECT 23,'TASK',t.id,t.requester_id,'疑似代做','想确认是不是要直接帮忙完成课程作业。',
+       JSON_OBJECT('taskId',t.id,'status',t.status,'title',t.title,'description',t.description,'campus',t.campus,
+                   'location',t.location,'deliveryLocation',t.delivery_location,'completionStandard',t.completion_standard,
+                   'rewardDescription',t.reward_description),JSON_ARRAY(),@seed_time - INTERVAL 3 MINUTE
+FROM tasks t WHERE id=115
+UNION ALL
+SELECT 2,'USER',p.user_id,p.user_id,'反复推销','拒绝团购之后还在给我发报价，希望核对一下这个账号。',
+       JSON_OBJECT('nickname',p.nickname,'bio',p.bio,'campus',p.campus,'college',p.college,
+                   'interestTags',p.interest_tags,'skillTags',p.skill_tags),JSON_ARRAY(),@seed_time - INTERVAL 25 HOUR
+FROM user_profiles p WHERE user_id=44;
 
 INSERT INTO payment_orders(id,order_no,biz_type,biz_id,payer_id,payee_id,amount,status,created_at,settled_at,refunded_at)
 SELECT id,CONCAT('DEMO-ESCROW-',id),'TASK_ESCROW',id,requester_id,IF(status='COMPLETED',provider_id,NULL),reward_amount,
@@ -1427,11 +1967,15 @@ CREATE TEMPORARY TABLE seed_ledger (
 INSERT INTO seed_ledger(user_id,type,delta,frozen,occurred_at,biz_type,biz_id,remark)
 SELECT user_id,'INITIAL_VERIFICATION',100,0,reviewed_at,'VERIFICATION',id,'首次实名认证' FROM campus_verifications WHERE status='VERIFIED';
 INSERT INTO point_check_ins(user_id,check_in_date,reward_amount,created_at)
-SELECT u.id,DATE(@seed_time - INTERVAL d.days_ago DAY),5,DATE(@seed_time - INTERVAL d.days_ago DAY) + INTERVAL 8 HOUR
-FROM users u CROSS JOIN (SELECT 1 AS days_ago UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 6) d
-WHERE u.id IN (2,3,5,9,12,17) AND MOD(u.id+d.days_ago,3)<>0;
+SELECT u.id,DATE(@seed_time - INTERVAL d.days_ago DAY),5,
+       IF(d.days_ago=0,DATE(@seed_time)+INTERVAL (TIME_TO_SEC(TIME(@seed_time))*MOD(u.id*17,97) DIV 100) SECOND,
+          DATE(@seed_time - INTERVAL d.days_ago DAY) + INTERVAL (440+MOD(u.id*37+d.days_ago*83,736)) MINUTE)
+FROM users u CROSS JOIN (SELECT 0 AS days_ago UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
+                         UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6) d
+WHERE u.id IN (2,3,5,9,12,17,23,27,31,32,33,34,37,42) AND (u.id=32 OR MOD(u.id+d.days_ago,3)<>0)
+  AND (d.days_ago>0 OR u.id IN (17,32,37));
 INSERT INTO seed_ledger(user_id,type,delta,frozen,occurred_at,biz_type,remark)
-SELECT user_id,'DAILY_CHECK_IN',reward_amount,0,created_at,'CHECK_IN','每日签到' FROM point_check_ins;
+SELECT user_id,'DAILY_CHECK_IN',reward_amount,0,created_at,'CHECK_IN',CONCAT('每日签到 ',check_in_date) FROM point_check_ins;
 INSERT INTO seed_ledger(user_id,order_id,type,delta,frozen,occurred_at,biz_type,biz_id,remark)
 SELECT payer_id,id,'ESCROW_FREEZE',-amount,amount,created_at,'TASK',biz_id,'任务冻结' FROM payment_orders ORDER BY id;
 INSERT INTO seed_ledger(user_id,order_id,type,delta,frozen,occurred_at,biz_type,biz_id,remark)
@@ -1459,7 +2003,7 @@ SELECT 3,'REPLY_PINNED','回复已被置顶',title,'POST',id,author_id,pinned_re
        @seed_time - INTERVAL 174 HOUR,@seed_time - INTERVAL 175 HOUR FROM posts WHERE id=1;
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,reply_id,created_at)
 SELECT r.author_id,'REPLY_PINNED','回复已被置顶',p.title,'POST',p.id,p.author_id,r.id,r.created_at + INTERVAL 2 MINUTE
-FROM posts p JOIN replies r ON r.id=p.pinned_reply_id WHERE p.id IN (51,52);
+FROM posts p JOIN replies r ON r.id=p.pinned_reply_id WHERE p.id<>1 AND r.author_id<>p.author_id;
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,read_at,created_at)
 SELECT provider_id,'COMPLETION_CONFIRMED','任务已完成',f.title,'TASK',f.id,f.requester_id,
        @seed_time - INTERVAL 147 HOUR,f.completed_at FROM tasks f WHERE f.id=1
@@ -1468,19 +2012,19 @@ SELECT 3,'REVIEW_RECEIVED','收到合作评价','对方给出了 5 星评价','T
        @seed_time - INTERVAL 143 HOUR,@seed_time - INTERVAL 145 HOUR
 UNION ALL
 SELECT t.requester_id,'APPLICATION_CREATED','收到新的任务申请',t.title,'TASK',a.task_id,a.applicant_id,
-       IF(a.id=3,@seed_time - INTERVAL 7 HOUR,NULL),a.created_at
-FROM task_applications a JOIN tasks t ON t.id=a.task_id WHERE a.status='PENDING'
+       IF(a.id=3,@seed_time - INTERVAL 7 HOUR,a.handled_at),a.created_at
+FROM task_applications a JOIN tasks t ON t.id=a.task_id WHERE a.status<>'WITHDRAWN'
 UNION ALL
 SELECT f.requester_id,'DIRECT_ACCEPTED','任务已确定接单者',f.title,'TASK',f.id,f.provider_id,NULL,f.accepted_at
-FROM tasks f WHERE f.id=9 OR f.id>=77 AND f.provider_id IS NOT NULL
+FROM tasks f WHERE f.matching_mode='DIRECT_ACCEPT' AND f.provider_id IS NOT NULL
 UNION ALL
-SELECT f.requester_id,'PROOF_SUBMITTED','对方已提交完成说明，请验收',f.title,'TASK',f.id,f.provider_id,NULL,p.submitted_at
-FROM tasks f JOIN completion_proofs p ON p.task_id=f.id WHERE f.id=10;
+SELECT f.requester_id,'PROOF_SUBMITTED','对方已提交完成说明，请验收',f.title,'TASK',f.id,f.provider_id,IF(f.id=2,f.updated_at,NULL),p.submitted_at
+FROM tasks f JOIN completion_proofs p ON p.task_id=f.id WHERE f.id IN (2,10);
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,created_at,read_at)
 SELECT followee_id,'USER_FOLLOWED','新增关注','有同学关注了你。','USER',follower_id,follower_id,created_at,IF(created_at<@seed_time - INTERVAL 1 DAY,created_at+INTERVAL 1 HOUR,NULL)
 FROM user_follows;
 UPDATE notifications SET proof_id=1 WHERE type='COMPLETION_CONFIRMED';
-UPDATE notifications SET proof_id=3 WHERE type='PROOF_SUBMITTED';
+UPDATE notifications SET proof_id=IF(related_id=2,2,3) WHERE type='PROOF_SUBMITTED';
 UPDATE notifications n JOIN task_applications a ON n.related_id=a.task_id AND n.actor_id=a.applicant_id
 SET n.application_id=a.id WHERE n.type='APPLICATION_CREATED';
 UPDATE notifications SET read_at=created_at + INTERVAL 30 MINUTE
@@ -1519,5 +2063,35 @@ SELECT provider_id,'DELIVERY_EXTENDED','交付期限已延长',title,'TASK',id,r
 UNION ALL
 SELECT requester_id,'OPEN_TIMEOUT_CANCELLED','招募到期，任务已取消',title,'TASK',id,NULL,cancelled_at,
        cancelled_at+INTERVAL 2 HOUR FROM tasks WHERE id=98;
+
+INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,application_id,created_at,read_at)
+SELECT a.applicant_id,CONCAT('APPLICATION_',a.status),
+       CASE a.status WHEN 'ACCEPTED' THEN '发布人已选定接单人' WHEN 'REJECTED' THEN '本次申请未被选中'
+            ELSE '任务招募已变更，申请已取消' END,t.title,'TASK',t.id,IF(a.status='CANCELLED',NULL,t.requester_id),
+       a.id,a.handled_at,a.handled_at+INTERVAL 15 MINUTE
+FROM task_applications a JOIN tasks t ON t.id=a.task_id WHERE a.status IN ('ACCEPTED','REJECTED','CANCELLED');
+
+INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,created_at,read_at)
+SELECT IF(d.initiator_id=t.requester_id,t.provider_id,t.requester_id),'DISPUTE_OPENED','对方申请了平台介入',
+       t.title,'DISPUTE',d.id,d.initiator_id,d.created_at,d.handled_at
+FROM task_disputes d JOIN tasks t ON t.id=d.task_id
+UNION ALL
+SELECT u.id,'DISPUTE_RESOLVED','平台已处理，任务已取消，积分已退回发布人',t.title,'DISPUTE',d.id,NULL,
+       d.handled_at,d.handled_at+INTERVAL 1 HOUR
+FROM task_disputes d JOIN tasks t ON t.id=d.task_id JOIN users u ON u.id IN (t.provider_id,t.requester_id)
+WHERE d.status='RESOLVED' AND t.status='CANCELLED' AND t.reward_type='ONLINE';
+
+INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,created_at,read_at)
+SELECT user_id,'VERIFICATION_REVIEWED','实名审核结果',COALESCE(reject_reason,'认证已通过'),'VERIFICATION',id,
+       reviewed_at,IF(status='REJECTED',NULL,reviewed_at+INTERVAL 1 HOUR)
+FROM campus_verifications WHERE reviewed_at IS NOT NULL AND user_id<>reviewer_id
+UNION ALL
+SELECT author_id,'CONTENT_REVIEWED','内容审核结果',IF(status='APPROVED','内容已通过审核',decision_note),
+       target_type,target_id,handled_at,handled_at+INTERVAL 1 HOUR
+FROM content_review_tickets WHERE status IN ('APPROVED','REJECTED')
+UNION ALL
+SELECT u.id,'REPORT_RESOLVED','举报处置结果',d.decision_note,'REPORT',r.id,d.handled_at,NULL
+FROM reports r JOIN moderation_decisions d ON d.id=r.moderation_decision_id
+JOIN users u ON u.id=r.reporter_id OR (d.action='PUNISHED' AND u.id=r.target_owner_id);
 
 COMMIT;
