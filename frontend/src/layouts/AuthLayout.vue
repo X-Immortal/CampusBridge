@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { ArrowLeft } from '@lucide/vue'
-import BrandLogo from '@/components/shared/BrandLogo.vue'
 </script>
 
 <template>
   <main class="auth-page">
-    <BrandLogo />
     <router-view />
     <router-link class="auth-back" to="/">
       <ArrowLeft :size="16" aria-hidden="true" />返回发现
@@ -15,7 +13,6 @@ import BrandLogo from '@/components/shared/BrandLogo.vue'
 
 <style scoped>
 .auth-page {
-  --brand-logo-scale: 1.25;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -24,7 +21,6 @@ import BrandLogo from '@/components/shared/BrandLogo.vue'
   padding: 28px 16px 36px;
 }
 
-.brand-logo { margin-bottom: 28px; }
 .auth-back {
   display: inline-flex;
   align-items: center;
@@ -39,8 +35,7 @@ import BrandLogo from '@/components/shared/BrandLogo.vue'
 .auth-back:hover { color: var(--color-brand); }
 
 @media (max-width: 520px), (max-height: 730px) {
-  .auth-page { --brand-logo-scale: 1.1; padding-block: 20px; }
-  .brand-logo { margin-bottom: 20px; }
+  .auth-page { padding-block: 20px; }
   .auth-back { margin-top: 10px; }
 }
 </style>

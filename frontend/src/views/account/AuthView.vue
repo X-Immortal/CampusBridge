@@ -9,6 +9,7 @@ import { codeRules, emailRules, nicknameRules, passwordRules } from '@/constants
 import { useAction } from '@/composables/useRequest'
 import { safeRedirect } from '@/router'
 import EmailCodeField from '@/components/account/EmailCodeField.vue'
+import BrandLogo from '@/components/shared/BrandLogo.vue'
 
 const props = defineProps<{ mode: 'login' | 'register' | 'reset' }>()
 const router = useRouter()
@@ -83,6 +84,7 @@ async function submit() {
 
 <template>
   <section class="auth-panel" aria-labelledby="auth-title">
+    <BrandLogo class="auth-logo" />
     <h1 v-if="mode === 'login'" id="auth-title" class="sr-only">登录</h1>
     <header v-else>
       <h1 id="auth-title">{{ mode === 'register' ? '注册账号' : '重置密码' }}</h1>
@@ -143,6 +145,13 @@ async function submit() {
   box-shadow: var(--shadow-card-hover);
 }
 
+.auth-logo {
+  --brand-logo-scale: 1.15;
+  display: flex;
+  justify-content: center;
+  margin: 3px auto 23px;
+}
+
 header, .auth-links {
   display: flex;
   align-items: center;
@@ -176,6 +185,7 @@ a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 @media (max-width: 520px), (max-height: 730px) {
   .auth-panel { padding: 22px 20px; }
+  .auth-logo { --brand-logo-scale: 1.05; margin: 4px auto 20px; }
   header { margin-bottom: 12px; }
 }
 </style>
