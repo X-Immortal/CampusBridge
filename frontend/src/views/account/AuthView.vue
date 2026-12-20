@@ -2,7 +2,7 @@
 import { ApiError } from '@/api/http'
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { FormInstance } from 'element-plus'
+import type { FormInstance, FormItemRule } from 'element-plus'
 import { register, resetPassword, sendRegistrationCode, sendResetCode } from '@/api/auth'
 import { useSessionStore } from '@/stores/session'
 import { codeRules, emailRules, nicknameRules, passwordRules } from '@/constants/validation'
@@ -16,18 +16,28 @@ const router = useRouter()
 const route = useRoute()
 const session = useSessionStore()
 const form = ref<FormInstance>()
-const values = reactive({ email: '', password: '', code: '', nickname: '' })
+const values = reactive({ email: '', code: '', password: '', confirmPassword: '', nickname: '' })
 const submitLabels = { login: '登录', register: '注册', reset: '重置密码' }
 const loginPasswordRules = [{ required: true, message: '请输入密码' }]
+const confirmPasswordRules: FormItemRule[] = [
+  { required: true, message: '请再次输入密码' },
+  { validator: (_, value: string) => value === values.password, message: '两次输入的密码不一致' }
+]
 
 const backToLogin = computed(() => ({ name: 'login', query: route.query }))
 const { busy, run } = useAction()
 
 watch(() => props.mode, () => {
   values.password = ''
+  values.confirmPassword = ''
   values.code = ''
-  form.value?.clearValidate()
 })
+
+function checkPasswordMatch() {
+  if (values.password && values.confirmPassword) {
+    void form.value?.validateField('confirmPassword').catch(() => false)
+  }
+}
 
 async function validateEmail() {
   return form.value?.validateField('email').catch(() => false) ?? false
@@ -85,40 +95,58 @@ async function submit() {
 <template>
   <section class="auth-panel" aria-labelledby="auth-title">
     <BrandLogo class="auth-logo" />
-    <h1 v-if="mode === 'login'" id="auth-title" class="sr-only">登录</h1>
-    <header v-else>
-      <h1 id="auth-title">{{ mode === 'register' ? '注册账号' : '重置密码' }}</h1>
-      <router-link :to="backToLogin">返回登录</router-link>
-    </header>
+    <h1 id="auth-title" class="sr-only">{{ submitLabels[mode] }}</h1>
 
-    <el-form ref="form" :model="values" label-position="top" hide-required-asterisk novalidate :disabled="busy" @submit.prevent="submit">
+    <el-form
+      :key="mode" ref="form" :model="values" label-position="top" require-asterisk-position="right"
+      novalidate :disabled="busy" @submit.prevent="submit"
+    >
       <el-form-item label="邮箱" prop="email" :rules="emailRules">
         <el-input
-          v-model.trim="values.email" type="email" maxlength="120" autocomplete="username"
+          v-model.trim="values.email" type="email" maxlength="120" autocomplete="username" aria-required="true"
           :validate-event="false" @input="form?.clearValidate('email')"
         />
       </el-form-item>
 
       <el-form-item v-if="mode !== 'login'" label="邮箱验证码" prop="code" :rules="codeRules">
         <EmailCodeField
-          :key="mode" v-model="values.code" :send="sendCode" :validate-email="validateEmail"
+          v-model="values.code" :send="sendCode" :validate-email="validateEmail"
           :validate-event="false" @update:model-value="form?.clearValidate('code')"
         />
       </el-form-item>
 
-      <el-form-item v-if="mode === 'register'" label="昵称（留空自动生成）" prop="nickname" :rules="nicknameRules">
+      <div class="password-field">
+        <el-form-item
+          :label="mode === 'reset' ? '新密码' : '密码'" prop="password"
+          :rules="mode === 'login' ? loginPasswordRules : passwordRules"
+        >
+          <el-input
+            v-model="values.password" type="password" show-password aria-required="true"
+            :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+            :aria-describedby="mode !== 'login' ? 'password-requirements' : undefined"
+            :validate-event="false" @input="form?.clearValidate(['password', 'confirmPassword'])" @blur="checkPasswordMatch"
+          />
+        </el-form-item>
+        <router-link v-if="mode === 'login'" class="password-help" :to="{ name: 'reset-password', query: route.query }">
+          忘记密码？
+        </router-link>
+        <span v-else id="password-requirements" class="password-help">8～32 位，含字母和数字</span>
+      </div>
+
+      <el-form-item
+        v-if="mode !== 'login'" :label="mode === 'reset' ? '确认新密码' : '确认密码'"
+        prop="confirmPassword" :rules="confirmPasswordRules"
+      >
         <el-input
-          v-model.trim="values.nickname" maxlength="20" autocomplete="nickname"
-          :validate-event="false" @input="form?.clearValidate('nickname')"
+          v-model="values.confirmPassword" type="password" show-password autocomplete="new-password" aria-required="true"
+          :validate-event="false" @input="form?.clearValidate('confirmPassword')" @blur="checkPasswordMatch"
         />
       </el-form-item>
 
-      <el-form-item :label="mode === 'reset' ? '新密码' : '密码'" prop="password" :rules="mode === 'login' ? loginPasswordRules : passwordRules">
+      <el-form-item v-if="mode === 'register'" label="昵称" prop="nickname" :rules="nicknameRules">
         <el-input
-          v-model="values.password" type="password" show-password
-          :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
-          :placeholder="mode === 'login' ? '' : '8～32 位，包含字母和数字'"
-          :validate-event="false" @input="form?.clearValidate('password')"
+          v-model.trim="values.nickname" maxlength="20" autocomplete="nickname"
+          :validate-event="false" @input="form?.clearValidate('nickname')"
         />
       </el-form-item>
 
@@ -127,10 +155,17 @@ async function submit() {
       </el-button>
     </el-form>
 
-    <div v-if="mode === 'login'" class="auth-links">
-      <router-link :to="{ name: 'reset-password', query: route.query }">忘记密码？</router-link>
-      <router-link :to="{ name: 'register', query: route.query }">注册账号</router-link>
-    </div>
+    <p class="auth-alternative">
+      <template v-if="mode === 'login'">
+        还没有账号？<router-link :to="{ name: 'register', query: route.query }">注册</router-link>
+      </template>
+      <template v-else-if="mode === 'register'">
+        已有账号？<router-link :to="backToLogin">登录</router-link>
+      </template>
+      <template v-else>
+        想起密码了？<router-link :to="backToLogin">返回登录</router-link>
+      </template>
+    </p>
   </section>
 </template>
 
@@ -152,29 +187,38 @@ async function submit() {
   margin: 3px auto 23px;
 }
 
-header, .auth-links {
+.auth-alternative {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-header { margin: -4px 0 18px; }
-header h1 { margin: 0; font-size: var(--font-size-xl); line-height: 1.4; }
-.auth-links { margin: 12px 0 -10px; }
-a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  color: var(--color-brand);
+  justify-content: center;
+  margin: 12px 0 -8px;
+  color: var(--color-text-secondary);
   font-size: 0.875rem;
-  font-weight: 500;
 }
+.auth-alternative a {
+  padding: 0 4px;
+  line-height: 32px;
+  font-weight: 600;
+}
+a { color: var(--color-brand); }
 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .auth-panel :deep(.el-form-item) { margin-bottom: 24px; }
 .auth-panel :deep(.el-form-item__label) { font-size: var(--font-size-base); }
 .auth-panel :deep(.el-form-item__error) { line-height: 1.3; }
 .auth-panel :deep(.code-field .el-button) { height: var(--el-component-size); }
+
+.password-field { position: relative; }
+.password-help {
+  position: absolute;
+  top: 0;
+  right: 0;
+  line-height: 22px;
+  font-size: 0.875rem;
+}
+span.password-help { color: var(--color-text-secondary); }
+.password-field:not(:focus-within) span.password-help,
+.password-field .is-error + span.password-help { visibility: hidden; }
 
 .auth-submit {
   width: 100%;
@@ -183,9 +227,18 @@ a:hover { text-decoration: underline; text-underline-offset: 4px; }
   font-size: var(--font-size-base);
 }
 
-@media (max-width: 520px), (max-height: 730px) {
+@media (max-width: 520px), (max-height: 740px) {
   .auth-panel { padding: 22px 20px; }
   .auth-logo { --brand-logo-scale: 1.05; margin: 4px auto 20px; }
-  header { margin-bottom: 12px; }
+}
+
+@media (max-height: 800px) {
+  .auth-panel :deep(.el-form-item) { margin-bottom: 20px; }
+  .auth-panel :deep(.el-form-item__label) { margin-bottom: 5px; }
+}
+
+@media (max-height: 720px) {
+  .auth-panel { --el-component-size: 36px; }
+  .auth-logo { margin-bottom: 14px; }
 }
 </style>

@@ -34,8 +34,13 @@ import { ArrowLeft } from '@lucide/vue'
 }
 .auth-back:hover { color: var(--color-brand); }
 
-@media (max-width: 520px), (max-height: 730px) {
+@media (max-width: 520px), (max-height: 800px) {
   .auth-page { padding-block: 20px; }
   .auth-back { margin-top: 10px; }
+}
+
+@media (max-height: 720px) {
+  .auth-page { padding-block: 12px; }
+  .auth-back { margin-top: 4px; }
 }
 </style>

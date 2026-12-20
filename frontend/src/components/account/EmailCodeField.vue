@@ -47,7 +47,7 @@ onScopeDispose(() => clearInterval(timer))
       :validate-event="validateEvent"
       maxlength="6"
       inputmode="numeric"
-      placeholder="6 位数字验证码"
+      aria-required="true"
       :autocomplete="autocomplete ?? 'one-time-code'"
     />
     <el-button :disabled="remaining > 0" :loading="busy" @click="sendCode">
