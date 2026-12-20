@@ -250,7 +250,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 <template>
   <section class="messages-page">
     <div v-if="socket.state === 'disconnected'" class="status-banner status-banner--warning messages-banner">
-      <span>消息实时连接已断开</span>
+      <span>连接已断开，新消息可能延迟。</span>
       <el-button link type="primary" size="small" @click="socket.connect()">重新连接</el-button>
     </div>
 

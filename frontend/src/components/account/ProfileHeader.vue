@@ -51,7 +51,7 @@ async function toggleFollow() {
 async function toggleBlock() {
   if (!session.identity || props.isSelf) return
   if (!blocked.value) {
-    const confirmed = await ElMessageBox.confirm('拉黑后将解除双方关注，且无法互相发送私聊。', '拉黑该用户', {
+    const confirmed = await ElMessageBox.confirm('你们将无法互发私信，已有的关注关系也会解除。', props.profile.nickname ? `拉黑「${props.profile.nickname}」？` : '拉黑这位同学？', {
       confirmButtonText: '确认拉黑', cancelButtonText: '取消', type: 'warning'
     }).then(() => true, () => false)
     if (!confirmed) return
@@ -127,7 +127,7 @@ onMounted(refreshBlock)
           {{ profile.mutualFollow ? '互相关注' : profile.followedByCurrentUser ? '已关注' : '关注' }}
         </el-button>
 
-        <ChatStartButton v-if="!blocked" :peer-id="userId">私聊</ChatStartButton>
+        <ChatStartButton v-if="!blocked" :peer-id="userId" />
 
         <el-dropdown trigger="click" placement="bottom-end" @command="handleMoreCommand">
           <el-button class="profile-more-btn" :disabled="busy" aria-label="更多操作" title="更多操作">

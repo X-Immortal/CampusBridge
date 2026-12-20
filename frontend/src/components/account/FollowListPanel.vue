@@ -45,10 +45,10 @@ watch(page, reload)
           <div class="follow-card__info">
             <div class="follow-card__top">
               <strong class="follow-card__name">{{ item.nickname || '校园用户' }}</strong>
-              <BadgeCheck v-if="item.verified" :size="14" class="follow-card__verified" aria-label="已校园实名" />
+              <BadgeCheck v-if="item.verified" :size="14" class="follow-card__verified" aria-label="已实名" />
               <span v-if="item.mutualFollow" class="cb-badge cb-badge--brand follow-card__mutual">
                 <ArrowLeftRight :size="11" aria-hidden="true" />
-                互关
+                互相关注
               </span>
             </div>
             <time v-if="item.followedAt" :datetime="item.followedAt" :title="formatDateTime(item.followedAt)" class="muted tabular follow-card__time">
@@ -56,7 +56,7 @@ watch(page, reload)
             </time>
           </div>
         </router-link>
-        <ChatStartButton :peer-id="item.userId" size="small">私聊</ChatStartButton>
+        <ChatStartButton :peer-id="item.userId" size="small" />
       </div>
     </LoadState>
     <PagePagination v-model="page" :size="data?.size" :total="data?.total" />

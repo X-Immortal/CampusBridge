@@ -45,6 +45,6 @@ async function open() {
     @click="open"
   >
     <MessageCircle :size="props.size === 'small' ? 13 : 14" style="margin-right: 4px" aria-hidden="true" />
-    <slot>{{ props.link ? '私聊' : '发起私聊' }}</slot>
+    私信
   </el-button>
 </template>

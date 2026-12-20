@@ -99,7 +99,7 @@ async function toggleBlock() {
   const peerId = data.value?.peerUserId
   if (!peerId) return
   if (!blocked.value) {
-    const confirmed = await ElMessageBox.confirm('拉黑后双方无法私聊，并解除双方关注。', '拉黑用户', {
+    const confirmed = await ElMessageBox.confirm('你们将无法互发私信，已有的关注关系也会解除。', data.value?.peerNickname ? `拉黑「${data.value.peerNickname}」？` : '拉黑这位同学？', {
       confirmButtonText: '确认拉黑', cancelButtonText: '取消', type: 'warning'
     }).then(() => true, () => false)
     if (!confirmed) return
@@ -208,14 +208,14 @@ void reload()
       </header>
 
       <el-alert v-if="syncError" type="warning" :title="syncError" :closable="false" class="thread-alert">
-        <el-button link @click="catchUp">重试同步</el-button>
+        <el-button link @click="catchUp">重新获取消息</el-button>
       </el-alert>
 
       <div ref="threadPanel" class="chat-history" @scroll="trackScroll">
         <div ref="chatLog" class="chat-log">
           <div v-if="hasOlder || historyError" class="thread-older">
             <el-button link type="primary" size="small" :loading="historyLoading" @click="older">
-              {{ historyError ? '重试加载历史' : '加载更早的消息' }}
+              {{ historyError ? '重新加载更早的消息' : '加载更早的消息' }}
             </el-button>
             <span v-if="historyError" class="muted">{{ historyError }}</span>
           </div>

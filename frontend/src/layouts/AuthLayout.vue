@@ -11,9 +11,9 @@ import { ArrowLeft } from '@lucide/vue'
       </router-link>
 
       <div class="auth-header__right">
-        <router-link class="auth-back" to="/" aria-label="返回广场">
+        <router-link class="auth-back" to="/" aria-label="返回发现">
           <ArrowLeft :size="15" aria-hidden="true" />
-          <span>返回广场</span>
+          <span>返回发现</span>
         </router-link>
       </div>
     </header>

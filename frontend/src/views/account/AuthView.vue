@@ -116,7 +116,7 @@ async function submit() {
           type="password"
           show-password
           :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
-          :placeholder="mode === 'login' ? '请输入密码' : '至少 8 位，包含字母与数字'"
+          :placeholder="mode === 'login' ? '请输入密码' : '8～32 位，包含字母和数字'"
         />
       </el-form-item>
 

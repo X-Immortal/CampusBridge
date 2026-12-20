@@ -66,7 +66,7 @@ const itemLabel = computed(() => taskScoped.value ? '项任务' : search.view ==
       {{ token.label }} <X :size="13" aria-hidden="true" />
     </router-link>
     <router-link v-if="tokens.length > 1 || (filters.tag && tokens.length)" class="action-link"
-      :to="{ name: 'home', query: { view: search.view, sort: route.query.sort } }">重置筛选</router-link>
+      :to="{ name: 'home', query: { view: search.view, sort: route.query.sort } }">清除筛选</router-link>
     <span v-if="feed.total.value !== undefined" class="muted tabular feed-tools__count" role="status">
       {{ feed.total.value }} {{ itemLabel }}
     </span>

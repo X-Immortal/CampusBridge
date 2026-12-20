@@ -27,7 +27,7 @@ async function submit() {
       <el-input v-model="values.oldPassword" placeholder="输入当前密码" type="password" show-password autocomplete="current-password" />
     </el-form-item>
     <el-form-item label="新密码" prop="newPassword" :rules="passwordRules">
-      <el-input v-model="values.newPassword" placeholder="至少 8 位，包含字母与数字" type="password" show-password autocomplete="new-password" />
+      <el-input v-model="values.newPassword" placeholder="8～32 位，包含字母和数字" type="password" show-password autocomplete="new-password" />
     </el-form-item>
     <el-button type="primary" native-type="submit" :loading="busy">确认修改</el-button>
   </el-form>

@@ -33,7 +33,7 @@ const following = computed(() => !!props.person.userId && !!follows.following(pr
         <Check v-if="following" :size="14" /><Plus v-else :size="14" />
         {{ following ? '已关注' : '关注' }}
       </el-button>
-      <ChatStartButton :peer-id="person.userId">私聊</ChatStartButton>
+      <ChatStartButton :peer-id="person.userId" />
     </div>
     <div v-if="person.campus || person.college || person.bio" class="profile">
       <span v-if="person.campus || person.college" :title="person.college" class="muted">

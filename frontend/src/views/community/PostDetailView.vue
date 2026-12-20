@@ -117,7 +117,7 @@ async function changeOpenStatus() {
 }
 
 async function remove() {
-  const confirmed = await ElMessageBox.confirm('删除后帖子将从发现页移除，且普通用户不可再查看。', '删除帖子', {
+  const confirmed = await ElMessageBox.confirm('删除后，其他同学将看不到这篇帖子。', '删除帖子', {
     type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消'
   }).then(() => true, () => false)
   if (confirmed && await run(() => deletePost(id.value), '帖子已删除')) await router.replace({ name: 'home', query: { view: 'posts' } })
@@ -167,7 +167,7 @@ async function remove() {
                         :size="16"
                         class="post-byline__verified"
                         role="img"
-                        aria-label="已认证"
+                        aria-label="已实名"
                       />
                     </p>
                     <time v-if="post.createdAt" :datetime="post.createdAt" :title="formatDateTime(post.createdAt)" class="tabular">

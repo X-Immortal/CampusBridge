@@ -277,9 +277,9 @@ async function removeReply(row: Reply) {
     </template>
 
     <p v-if="focusError" class="muted">
-      暂时无法加载这条回复。<el-button link type="primary" @click="retryDiscussion">重试</el-button>
+      这条回复加载失败。<el-button link type="primary" @click="retryDiscussion">重试</el-button>
     </p>
-    <p v-else-if="missingReply" class="muted">这条评论已不可见，可继续查看其他讨论。</p>
+    <p v-else-if="missingReply" class="muted">这条评论已不可见。</p>
     <LoadState :loading="loading && !data" :error="error" @retry="retryDiscussion">
       <div v-for="row in threads" :key="row.id" class="thread">
         <PostComment

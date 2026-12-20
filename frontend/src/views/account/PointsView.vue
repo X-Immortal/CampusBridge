@@ -64,7 +64,7 @@ function more() {
             <span><Lock :size="14" aria-hidden="true" />冻结积分</span>
             <strong>{{ account?.frozenBalance ?? '—' }}<ChevronRight :size="14" aria-hidden="true" /></strong>
           </button>
-          <HelpTip label="冻结积分" text="发布线上支付任务时冻结报酬。完成后转给接单者，审核驳回或取消后退回发布者。" />
+          <HelpTip label="冻结积分" text="选择积分支付时，平台会先冻结报酬。任务完成后转给接单人，审核未通过或任务取消后退回发布人。" />
         </div>
         <el-button
           class="check-in-action"
@@ -100,12 +100,12 @@ function more() {
         <button
           type="button" class="mine-tab" :class="{ 'is-active': panel === 'frozen' }"
           :aria-pressed="panel === 'frozen'" @click="panel = 'frozen'"
-        >冻结中的任务</button>
+        >已冻结报酬的任务</button>
       </div>
       <LoadState
         v-if="panel === 'frozen'"
         :loading="frozen.loading.value" :error="frozen.error.value"
-        :empty="!frozen.data.value?.items?.length" empty-text="当前没有冻结中的任务" @retry="loadFrozen"
+        :empty="!frozen.data.value?.items?.length" empty-text="暂无已冻结报酬的任务" @retry="loadFrozen"
       >
         <article v-for="row in frozen.data.value?.items" :key="row.taskId" class="ledger-row">
           <div>

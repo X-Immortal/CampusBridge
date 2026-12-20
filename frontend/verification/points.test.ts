@@ -23,7 +23,7 @@ it('任务冻结和退回按转移金额展示，退回后仍能核对冻结余�
 it('同一笔结算在发布者处展示冻结支付，在接单者处展示到账收入', () => {
   assert.deepEqual(pointEntry({
     type: 'ESCROW_SETTLE', balanceDelta: 0, frozenDelta: -20, balanceAfter: 85, frozenAfter: 0
-  }), { amount: '从冻结中支付 20 积分', income: false, after: '可用 85 · 冻结 0' })
+  }), { amount: '从冻结积分中支付 20 积分', income: false, after: '可用 85 · 冻结 0' })
   assert.deepEqual(pointEntry({
     type: 'ESCROW_SETTLE', balanceDelta: 20, frozenDelta: 0, balanceAfter: 125, frozenAfter: 0
   }), { amount: '+20', income: true, after: '可用 125' })

@@ -12,7 +12,7 @@ export function pointEntry(row: Schema<'PointTransactionView'>) {
     return { amount: moved == null ? '—' : `${Math.abs(moved)} 积分`, income: false, after }
   }
   if (type === 'ESCROW_SETTLE' && frozenDelta != null && frozenDelta < 0) {
-    return { amount: `从冻结中支付 ${-frozenDelta} 积分`, income: false, after }
+    return { amount: `从冻结积分中支付 ${-frozenDelta} 积分`, income: false, after }
   }
   const income = balanceDelta != null && balanceDelta > 0
   return { amount: income ? `+${balanceDelta}` : String(balanceDelta ?? '—'), income, after }

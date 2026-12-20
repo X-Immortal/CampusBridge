@@ -11,7 +11,7 @@ defineProps<{ title: string; fallback?: RouteLocationRaw }>()
     <BackLink v-if="fallback" :fallback="fallback" label="返回" icon-only />
     <h1>{{ title }}</h1>
     <span class="editor-header__notice">
-      <ShieldCheck :size="16" aria-hidden="true" />请勿留联系方式，可通过私信沟通。
+      <ShieldCheck :size="16" aria-hidden="true" />联系方式请通过私信发送。
     </span>
     <slot />
   </header>

@@ -4,7 +4,7 @@
       <el-result icon="warning" title="找不到这个页面" sub-title="链接可能已失效或内容已被移除。">
         <template #extra>
           <router-link to="/">
-            <el-button type="primary">返回首页</el-button>
+            <el-button type="primary">返回发现</el-button>
           </router-link>
         </template>
       </el-result>

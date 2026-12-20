@@ -103,16 +103,16 @@ async function refreshQualification() {
       <p v-if="verification?.status === 'REJECTED'" class="reject-reason">
         {{ verification.rejectReason || '请核对材料后重新提交' }}
       </p>
-      <p v-else-if="!verification?.status" class="muted">完成实名后可发布或接单，首次认证获 100 积分。</p>
+      <p v-else-if="!verification?.status" class="muted">完成校园实名后就能发布任务和接单。首次通过可获得 100 积分。</p>
       <VerificationDetails v-if="verification" :verification="verification" />
 
       <div v-if="verification?.status === 'PENDING'" class="actions">
         <el-button :loading="busy" @click="reload">刷新审核状态</el-button>
-        <el-button type="danger" plain :loading="busy" @click="withdraw">撤回待审申请</el-button>
+        <el-button type="danger" plain :loading="busy" @click="withdraw">撤回申请</el-button>
       </div>
       <template v-else-if="verification?.status === 'VERIFIED'">
         <el-button v-if="!session.identity?.verified" type="primary" :loading="busy" @click="refreshQualification">
-          重新同步认证状态
+          刷新审核状态
         </el-button>
       </template>
       <el-form v-else ref="detailForm" :model="form" :disabled="busy" label-position="top" @submit.prevent="submit">
@@ -135,7 +135,7 @@ async function refreshQualification() {
         <el-form-item label="校园实名证明照片（校园卡 / 学生证）" required>
           <ImagePicker v-model="files" :disabled="busy" />
         </el-form-item>
-        <el-button type="primary" native-type="submit" :loading="busy" :disabled="!files.length">提交实名审核</el-button>
+        <el-button type="primary" native-type="submit" :loading="busy" :disabled="!files.length">提交认证申请</el-button>
       </el-form>
     </div>
   </LoadState>

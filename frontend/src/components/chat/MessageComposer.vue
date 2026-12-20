@@ -121,7 +121,8 @@ function keydown(event: KeyboardEvent) {
   <form v-else class="composer" :class="{ expanded }" @submit.prevent="send"
     @dragover.prevent @drop.prevent="selectImage($event.dataTransfer?.files)" @paste="paste">
     <div v-if="context" class="draft-context">
-      <span>{{ contextTitle === null ? '原文暂不可见，将仅发送消息' : contextTitle || (context.type === 'POST' ? '引用帖子' : '引用任务') }}</span>
+      <span v-if="contextTitle === null">{{ context.type === 'POST' ? '这篇帖子' : '这项任务' }}暂时无法引用，只会发送你的消息。</span>
+      <span v-else>{{ contextTitle || (context.type === 'POST' ? '引用帖子' : '引用任务') }}</span>
       <button type="button" :disabled="busy" aria-label="取消引用" @click="emit('clearContext')"><X :size="15" /></button>
     </div>
     <div v-if="preview" class="attachment">
@@ -131,7 +132,7 @@ function keydown(event: KeyboardEvent) {
     <input ref="picker" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="pickImage" />
     <button class="pick-image" type="button" :disabled="busy || !!image" aria-label="选择图片" title="选择图片，也可粘贴或拖入"
       @click="picker?.click()"><ImageIcon :size="21" :stroke-width="1.8" /></button>
-    <textarea ref="editor" v-model="text" aria-label="私聊消息" placeholder="发消息…" rows="1" maxlength="2000"
+    <textarea ref="editor" v-model="text" aria-label="私信消息" placeholder="发消息…" rows="1" maxlength="2000"
       @keydown="keydown" @input="emit('typing', text)" />
     <span v-if="expanded" class="hint">按 Enter 发送，Shift + Enter 换行</span>
     <button class="send" type="submit" :disabled="!canSend">{{ busy ? '发送中' : '发送' }}</button>

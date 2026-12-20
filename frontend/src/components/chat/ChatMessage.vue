@@ -40,7 +40,7 @@ const source = computed(() => props.message.contextType === 'POST' ? '帖子' : 
           <ChevronRight :size="15" />
         </router-link>
       </template>
-      <BusinessImage v-if="message.type === 'IMAGE'" :src="message.imageUrl" alt="私聊图片" class="msg-image" fit="contain" />
+      <BusinessImage v-if="message.type === 'IMAGE'" :src="message.imageUrl" alt="私信图片" class="msg-image" fit="contain" />
       <p v-else class="preserve-lines msg-text">{{ message.content }}</p>
     </div>
     <span v-if="own && read" class="msg-read">已读</span>
