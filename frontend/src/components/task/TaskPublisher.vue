@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EditorHeader from '@/components/shared/EditorHeader.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -10,7 +11,7 @@ import {
 import { getPointAccount } from '@/api/account'
 import type { Result, Schema } from '@/api/types'
 import { useAction, useRequest } from '@/composables/useRequest'
-import { isCollaborationLocation, taskRecordTime } from '@/composables/task/taskOverview'
+import { isCollaborationLocation } from '@/composables/task/taskOverview'
 import { canEditTask } from '@/composables/task/taskState'
 import { draftFields, toDraftRequest } from '@/composables/task/taskForm'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -241,54 +242,51 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
 
 <template>
   <div :class="{ embedded: draft }">
+    <EditorHeader
+      :title="editingTask ? '编辑任务' : draftId ? '编辑草稿' : previousTaskId ? '再来一单' : '发布任务'"
+      :fallback="draft ? undefined : draftId ? { name: 'task-drafts' } : { name: 'home', query: { view: 'tasks' } }"
+    >
+      <span v-if="editing && isDirty" class="unsaved">未保存</span>
+      <TaskOptions v-if="editing" label="更多草稿操作">
+        <el-dropdown-item :icon="Trash2" :disabled="busy || refreshing || conflict" @click="removeDraft">删除草稿</el-dropdown-item>
+      </TaskOptions>
+    </EditorHeader>
     <LoadState :loading="loading" :error="error" @retry="reload">
-      <article class="publish-card" :class="{ 'paper-surface': !draft }">
-        <header class="publish-card__head">
-          <h1 class="section-title">{{ editingTask ? '编辑招募中的任务' : draftId ? '编辑草稿' : previousTaskId ? '再来一单' : '发布互助任务' }}</h1>
-          <span v-if="isDirty" class="unsaved">未保存</span>
-          <span v-else-if="editing && !draft">{{ taskRecordTime(editing.updatedAt, '编辑') }}</span>
-          <TaskOptions v-if="editing" label="更多草稿操作">
-            <el-dropdown-item :icon="Trash2" :disabled="busy || refreshing || conflict" @click="removeDraft">删除草稿</el-dropdown-item>
-          </TaskOptions>
-        </header>
-        <div class="publish-card__body">
-          <div v-if="conflict" ref="warning" class="conflict">
-            <el-alert v-if="editingTask" type="warning" :closable="false" title="任务已变化，本页输入已保留。请核对最新任务后重新编辑。">
-              <p v-if="latest">{{ latest.title }} · {{ canEditTask(latest) ? '仍可编辑' : '当前无法编辑' }}</p>
-              <p v-if="refreshError">{{ refreshError }}</p>
-              <div class="actions">
-                <router-link class="action-link" :to="{ name: 'task-detail', params: { taskId: previousTaskId } }" target="_blank">查看最新任务</router-link>
-                <el-button v-if="refreshError" :loading="refreshingTask" @click="checkLatestTask">重试</el-button>
-                <el-button v-if="latest && canEditTask(latest)" :disabled="busy" @click="loadLatest">加载最新约定</el-button>
-                <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
-              </div>
-            </el-alert>
-            <el-alert v-else type="warning" :closable="false" title="草稿已在其他页面更新或删除，本页输入已保留。">
-              <div class="actions">
-                <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
-                <el-button :disabled="busy" @click="loadLatest">加载最新草稿</el-button>
-              </div>
-            </el-alert>
+      <div v-if="conflict" ref="warning" class="conflict">
+        <el-alert v-if="editingTask" type="warning" :closable="false" title="任务已变化，本页输入已保留。请核对最新任务后重新编辑。">
+          <p v-if="latest">{{ latest.title }} · {{ canEditTask(latest) ? '仍可编辑' : '当前无法编辑' }}</p>
+          <p v-if="refreshError">{{ refreshError }}</p>
+          <div class="actions">
+            <router-link class="action-link" :to="{ name: 'task-detail', params: { taskId: previousTaskId } }" target="_blank">查看最新任务</router-link>
+            <el-button v-if="refreshError" :loading="refreshingTask" @click="checkLatestTask">重试</el-button>
+            <el-button v-if="latest && canEditTask(latest)" :disabled="busy" @click="loadLatest">加载最新约定</el-button>
+            <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
           </div>
-          <TaskEditor
-            v-model="form"
-            :key="editing?.id"
-            :embedded="!!draft"
-            :busy="busy || refreshing"
-            :available-points="editingTask ? undefined : points?.balance"
-            :original="original"
-            :conflict="conflict"
-            @save="persistDraft"
-            @publish="publish"
-          />
-        </div>
-      </article>
+        </el-alert>
+        <el-alert v-else type="warning" :closable="false" title="草稿已在其他页面更新或删除，本页输入已保留。">
+          <div class="actions">
+            <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
+            <el-button :disabled="busy" @click="loadLatest">加载最新草稿</el-button>
+          </div>
+        </el-alert>
+      </div>
+      <TaskEditor
+        v-model="form"
+        :key="editing?.id"
+        :embedded="!!draft"
+        :busy="busy || refreshing"
+        :available-points="editingTask ? undefined : points?.balance"
+        :original="original"
+        :conflict="conflict"
+        @save="persistDraft"
+        @publish="publish"
+      />
     </LoadState>
 
     <el-dialog
       v-model="leaveDialogOpen"
       append-to-body
-      title="离开前保存草稿？"
+      :title="editingTask ? '离开前另存为草稿？' : '离开前保存草稿？'"
       width="min(92vw, 440px)"
       :close-on-click-modal="false"
       :close-on-press-escape="!busy"
@@ -307,31 +305,8 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
 </template>
 
 <style scoped>
-.publish-card__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  gap: 10px;
-  padding: 20px clamp(18px, 3vw, 28px) 16px;
-  border-bottom: 1px solid var(--color-border-soft);
-}
-
-.publish-card__body {
-  padding: 22px clamp(18px, 3vw, 28px) 28px;
-}
-
-.publish-card__head h1 { margin: 0 auto 0 0; color: var(--color-text); }
 .unsaved { color: var(--color-warning-text); }
 .leave-actions { justify-content: flex-end; }
-.conflict { margin-bottom: 16px; }
-.embedded, .embedded .publish-card, .embedded .publish-card__body {
-  display: flex;
-  flex-direction: column;
-  flex: 1 0 auto;
-}
-.embedded .publish-card__head { border: 0; padding: 0 0 12px; }
-.embedded h1 { font-size: var(--font-size-xl); line-height: 1.45; }
-.embedded .publish-card__body { padding: 0; }
+.conflict { margin: 16px var(--editor-pad, 0); }
+.embedded { display: flex; flex-direction: column; flex: 1 0 auto; }
 </style>

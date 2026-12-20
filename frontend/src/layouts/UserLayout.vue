@@ -86,7 +86,9 @@ const messageRoutes = ['messages', 'message-thread', 'message-notifications']
 const collaborationRoutes = ['dispute-detail', 'task-candidates', 'task-review', 'task-edit']
 const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', ...collaborationRoutes]
 const taskDetail = computed(() => route.name === 'task-detail' || route.name === 'task-candidates')
-const taskPage = computed(() => !taskDetail.value && ['my-tasks', ...collaborationRoutes].includes(String(route.name)))
+const taskEditor = computed(() => ['task-publish', 'task-edit', 'task-repost', 'task-draft-edit'].includes(String(route.name)))
+const postEditor = computed(() => route.name === 'post-publish' || route.name === 'post-edit')
+const taskPage = computed(() => !taskEditor.value && !taskDetail.value && ['my-tasks', ...collaborationRoutes].includes(String(route.name)))
 
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
@@ -113,6 +115,8 @@ function handlePublish(command: string) {
 <template>
   <div class="user-shell" :class="{
     'user-shell--tasks': taskPage,
+    'user-shell--editor': taskEditor || postEditor,
+    'user-shell--post-editor': postEditor,
     'user-shell--search': !!search.keyword,
     'user-shell--profile': route.name === 'user-profile',
     'user-shell--post': route.name === 'post-detail',
@@ -235,6 +239,17 @@ function handlePublish(command: string) {
 .user-shell--tasks .app-main:not(.task-main--list) { max-width: 920px; }
 .user-shell--tasks .task-main--list { display: flex; flex-direction: column; }
 .user-shell--detail .app-main { flex: none; }
+.user-shell--editor .app-main {
+  --editor-pad: clamp(16px, 3vw, 36px);
+  flex: none;
+  width: min(1080px, 100% - 32px);
+  margin: 16px auto;
+  padding: 0;
+}
+.user-shell--post-editor .app-main { max-width: 860px; }
+@media (max-width: 900px) {
+  .user-shell--editor .app-main { width: 100%; margin: 10px auto 0; }
+}
 @media (min-width: 881px) {
   .user-shell--detail .app-main {
     width: min(888px, 100% - 32px);
@@ -244,14 +259,14 @@ function handlePublish(command: string) {
   .user-shell--desk .task-main--list {
     height: min(816px, max(360px, 100dvh - var(--header-offset, 60px) - 32px));
   }
-  :is(.user-shell--detail, .user-shell--desk) { min-height: 100dvh; }
-  :is(.user-shell--detail, .user-shell--desk) .site-header { order: -1; }
-  :is(.user-shell--detail, .user-shell--desk)::before,
-  :is(.user-shell--detail, .user-shell--desk)::after {
+  :is(.user-shell--detail, .user-shell--desk, .user-shell--editor) { min-height: 100dvh; }
+  :is(.user-shell--detail, .user-shell--desk, .user-shell--editor) .site-header { order: -1; }
+  :is(.user-shell--detail, .user-shell--desk, .user-shell--editor)::before,
+  :is(.user-shell--detail, .user-shell--desk, .user-shell--editor)::after {
     content: '';
     flex: 1 0 0px;
   }
-  :is(.user-shell--detail, .user-shell--desk)::before { flex-grow: .81; }
+  :is(.user-shell--detail, .user-shell--desk, .user-shell--editor)::before { flex-grow: .81; }
 }
 @media (max-width: 880px) {
   .user-shell--tasks .app-main { --task-gutter: 16px; margin-block: 10px; }

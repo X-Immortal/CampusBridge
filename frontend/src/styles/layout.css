@@ -39,6 +39,48 @@
   }
 }
 
+/* Element Plus 用行内高度适配输入。窗口缩放后，让文字按新的栏宽重新撑开。 */
+@supports (field-sizing: content) {
+  :is(.task-editor, .post-writing) .el-textarea__inner {
+    field-sizing: content;
+    height: auto !important;
+  }
+}
+
+.editor-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px var(--editor-pad);
+  border-top: 1px solid var(--color-divider);
+}
+.editor-footer .el-button { min-height: 38px; }
+.editor-footer .el-button + .el-button { margin-left: 0; }
+.editor-footer__tools {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-right: auto;
+  color: var(--color-text-secondary);
+}
+.editor-footer__tools > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.editor-footer__tools > :is(button, a):hover { color: var(--color-brand); }
+@media (max-width: 520px) {
+  .editor-footer { gap: 8px; padding-block: 12px; }
+  .editor-footer__tools { gap: 14px; font-size: var(--font-size-sm); }
+  .editor-footer .el-button { padding-inline: 10px; }
+}
+
 .page-narrow {
   width: min(100%, 980px);
   margin-inline: auto;

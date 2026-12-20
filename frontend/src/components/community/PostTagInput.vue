@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Plus, X } from '@lucide/vue'
+import { computed, ref, watch } from 'vue'
+import { X } from '@lucide/vue'
 import { maxPostTagLength, maxPostTags } from '@/constants/community'
 
-defineProps<{ suggestions: readonly string[] }>()
+const props = defineProps<{ suggestions: readonly string[]; disabled: boolean }>()
+const open = defineModel<boolean>('open', { required: true })
+const entry = ref<HTMLInputElement>()
 const tags = defineModel<string[]>({ required: true })
 const input = ref('')
 const error = ref('')
 
+const remaining = computed(() => props.suggestions.filter(tag => !tags.value.includes(tag)))
+watch(open, visible => {
+  if (visible) entry.value?.focus()
+  else {
+    input.value = ''
+    error.value = ''
+  }
+}, { flush: 'post' })
+
 function add(raw: string) {
-  const tag = raw.trim()
+  const tag = raw.trim().replace(/^#+/, '').trim()
   error.value = ''
   if (!tag || tags.value.includes(tag)) return true
   if ([...tag].length > maxPostTagLength) {
@@ -27,6 +38,7 @@ function add(raw: string) {
 function commit() {
   if (!add(input.value)) return false
   input.value = ''
+  entry.value?.focus()
   return true
 }
 
@@ -36,54 +48,71 @@ function enter(event: KeyboardEvent) {
   commit()
 }
 
-function toggle(tag: string) {
-  if (tags.value.includes(tag)) {
-    tags.value = tags.value.filter(item => item !== tag)
-    error.value = ''
-  } else add(tag)
+function remove(tag: string) {
+  tags.value = tags.value.filter(item => item !== tag)
+  error.value = ''
 }
 
-defineExpose({ commit })
+defineExpose({ commit, pending: computed(() => input.value.trim()) })
 </script>
 
 <template>
-  <div class="topic-input">
-    <div v-if="tags.length" class="topic-input__choices" aria-label="已选话题">
-      <button v-for="tag in tags" :key="tag" type="button" class="topic-pill" :aria-label="'移除话题 ' + tag" @click="toggle(tag)">
-        #{{ tag }} <X :size="13" aria-hidden="true" />
-      </button>
-    </div>
-    <div class="topic-input__entry">
+  <div v-if="tags.length" class="topic-list" aria-label="已选话题">
+    <button
+      v-for="tag in tags" :key="tag" type="button" :aria-label="'移除话题 ' + tag"
+      :disabled="disabled" @click="remove(tag)"
+    >#{{ tag }} <X :size="14" /></button>
+  </div>
+  <div v-if="open" class="topic-input" @keydown.esc="open = false">
+    <div class="topic-entry">
+      <span aria-hidden="true">#</span>
       <input
-        v-model="input" type="text" aria-label="自定义话题" placeholder="输入话题，回车添加"
+        ref="entry" v-model="input" :disabled="disabled" type="text"
+        aria-label="自定义话题" placeholder="输入话题，回车添加"
         :aria-invalid="Boolean(error)" @input="error = ''" @keydown.enter="enter"
       />
-      <button type="button" class="quiet-control" :disabled="!input.trim()" @click="commit">
-        <Plus :size="15" aria-hidden="true" /> 添加
-      </button>
-      <span class="muted tabular">{{ tags.length }}/{{ maxPostTags }}</span>
+      <button type="button" :disabled="disabled || !input.trim()" @click="commit">添加</button>
+      <button type="button" aria-label="收起话题" :disabled="disabled" @click="open = false"><X :size="16" /></button>
     </div>
-    <p v-if="error" class="topic-input__error" role="status">{{ error }}</p>
-    <div class="topic-input__choices" aria-label="推荐话题">
+    <p v-if="error" role="status">{{ error }}</p>
+    <div v-if="remaining.length && tags.length < maxPostTags" class="suggestions" aria-label="推荐话题">
       <button
-        v-for="tag in suggestions" :key="tag" type="button" class="topic-pill"
-        :aria-pressed="tags.includes(tag)" @click="toggle(tag)"
+        v-for="tag in remaining" :key="tag" type="button" :disabled="disabled" @click="add(tag)"
       >#{{ tag }}</button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.topic-input { width: 100%; display: grid; gap: 8px; line-height: 1.4; }
-.topic-input__entry, .topic-input__choices { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.topic-input input {
-  flex: 1 1 160px;
-  min-width: 0;
-  min-height: 34px;
-  padding-inline: 9px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+.topic-input, .topic-list { margin-top: 16px; font-size: var(--font-size-sm); }
+.topic-list, .suggestions, .topic-entry { display: flex; align-items: center; gap: 8px; }
+.topic-list, .suggestions { flex-wrap: wrap; }
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  color: var(--color-text-secondary);
+  background: transparent;
+  overflow-wrap: anywhere;
 }
-.topic-input__error { margin: 0; color: var(--color-danger-text); }
+button:not(:disabled):hover { color: var(--color-brand); }
+.topic-list button { padding-inline: 12px; background: var(--color-brand-soft); color: var(--color-brand); border-radius: 99px; }
+.topic-list button:hover { background: var(--color-brand-soft-hover); }
+.topic-input { padding: 12px 14px; border-radius: var(--radius-control); background: var(--color-surface-subtle); }
+.topic-entry, .topic-entry button:first-of-type { color: var(--color-brand); }
+.topic-entry input {
+  flex: 1;
+  height: 32px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  outline: none;
+  color: var(--color-text);
+  background: transparent;
+}
+.topic-entry input:focus { border-color: var(--color-brand); }
+.suggestions { margin-top: 10px; gap: 4px 8px; }
+p { margin: 6px 0 0; color: var(--color-danger-text); }
 </style>

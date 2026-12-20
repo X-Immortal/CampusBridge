@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import LimitedInput from '@/components/shared/LimitedInput.vue'
+import EditorText from '@/components/shared/EditorText.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
-import { X } from '@lucide/vue'
+import { Hash, Image } from '@lucide/vue'
 import { createPost, updatePost } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { useAction } from '@/composables/useRequest'
 import { usePostTopics } from '@/composables/postTopics'
-import BusinessImage from '@/components/shared/BusinessImage.vue'
+import { maxPostImages, maxPostTags } from '@/constants/community'
 import PostTagInput from './PostTagInput.vue'
-import ImagePicker from '@/components/shared/ImagePicker.vue'
+import PostImages from './PostImages.vue'
 
 /** 帖子表单：标题、正文、话题与配图。发布页与编辑页共用同一份字段、校验与提交。 */
 const props = defineProps<{
@@ -20,7 +20,8 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: [post: Schema<'PostView'>] }>()
 
 const form = ref<FormInstance>()
-const picker = ref<InstanceType<typeof ImagePicker>>()
+const picker = ref<InstanceType<typeof PostImages>>()
+const showTopics = ref(false)
 const files = ref<File[]>([])
 const keptImages = ref<Schema<'FileView'>[]>([])
 const tagInput = ref<InstanceType<typeof PostTagInput>>()
@@ -32,7 +33,7 @@ const rules: FormRules<typeof data> = {
 }
 const { busy, run } = useAction()
 
-const remainingSlots = computed(() => Math.max(0, 9 - keptImages.value.length))
+const imageCount = computed(() => keptImages.value.length + files.value.length)
 const imagesChanged = computed(() => {
   const initialIds = (props.existingImages ?? []).map(img => img.id).filter((id): id is number => Boolean(id))
   const currentIds = keptImages.value.map(img => img.id).filter((id): id is number => Boolean(id))
@@ -43,7 +44,7 @@ const imagesChanged = computed(() => {
 
 const initial = ref('')
 const snapshot = () => JSON.stringify({ data, kept: keptImages.value.map(img => img.id) })
-const isDirty = () => snapshot() !== initial.value || files.value.length > 0
+const isDirty = () => Boolean(tagInput.value?.pending) || snapshot() !== initial.value || files.value.length > 0
 
 function fill() {
   Object.assign(data, {
@@ -53,17 +54,11 @@ function fill() {
   })
   keptImages.value = [...(props.existingImages ?? [])]
   files.value = []
-  picker.value?.clear()
   form.value?.clearValidate()
   initial.value = snapshot()
 }
 
 watch(() => [props.post?.id, props.post?.title, props.existingImages?.length], fill, { immediate: true })
-
-function removeExisting(id?: number) {
-  if (!id) return
-  keptImages.value = keptImages.value.filter(img => img.id !== id)
-}
 
 async function save(): Promise<Schema<'PostView'> | undefined> {
   if (tagInput.value && !tagInput.value.commit()) return undefined
@@ -81,7 +76,6 @@ async function save(): Promise<Schema<'PostView'> | undefined> {
     }
     if (saved) {
       files.value = []
-      picker.value?.clear()
       initial.value = snapshot()
     }
   })
@@ -91,81 +85,43 @@ async function save(): Promise<Schema<'PostView'> | undefined> {
 
 if (!props.suggestions) void loadTopics()
 
-defineExpose({ save, busy, isDirty, snapshot })
+defineExpose({ busy, isDirty })
 </script>
 
 <template>
-  <el-form ref="form" :model="data" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="save">
-    <p class="muted">请勿留联系方式，可通过私信沟通。</p>
-    <el-form-item label="标题" prop="title"><LimitedInput v-model="data.title" maxlength="100" /></el-form-item>
-    <el-form-item label="正文" prop="content"><LimitedInput v-model="data.content" type="textarea" :autosize="{ minRows: 10, maxRows: 22 }" maxlength="5000" /></el-form-item>
-    <el-form-item label="话题标签（选填）">
-      <PostTagInput ref="tagInput" v-model="data.tags" :suggestions="suggestions ?? topics" />
-    </el-form-item>
-
-    <el-form-item v-if="post && keptImages.length" label="已有图片">
-      <div class="existing-grid">
-        <div v-for="img in keptImages" :key="img.id" class="existing-item">
-          <BusinessImage :src="img.fileUrl" :alt="img.fileName || '已有图片'" :preview="false" class="existing-item__img" />
-          <button
-            type="button"
-            class="existing-item__remove"
-            aria-label="移除该图片"
-            @click="removeExisting(img.id)"
-          >
-            <X :size="12" aria-hidden="true" />
-          </button>
-        </div>
+  <el-form ref="form" :model="data" :rules="rules" :disabled="busy" scroll-to-error @submit.prevent="save">
+    <div class="post-writing">
+      <EditorText
+        v-model:title="data.title" v-model:body="data.content" title-label="帖子标题" body-label="正文"
+        body-field="content" placeholder="写下想和同学分享的事…" :min-rows="7" :maxlength="5000"
+      />
+      <PostImages ref="picker" v-model:files="files" v-model:kept="keptImages" :disabled="busy" />
+      <PostTagInput
+        ref="tagInput" v-model="data.tags" v-model:open="showTopics"
+        :suggestions="suggestions ?? topics" :disabled="busy"
+      />
+    </div>
+    <footer class="editor-footer">
+      <div class="editor-footer__tools">
+        <button type="button" :disabled="busy || imageCount >= maxPostImages" @click="picker?.choose()">
+          <Image :size="17" />图片<span v-if="imageCount">{{ imageCount }}/{{ maxPostImages }}</span>
+        </button>
+        <button type="button" :disabled="busy" :aria-expanded="showTopics" @click="showTopics = !showTopics">
+          <Hash :size="17" />话题<span v-if="data.tags.length">{{ data.tags.length }}/{{ maxPostTags }}</span>
+        </button>
       </div>
-    </el-form-item>
-
-    <el-form-item v-if="!post || remainingSlots > 0" :label="post ? `追加图片（还可上传 ${remainingSlots} 张）` : '图片（最多 9 张）'">
-      <ImagePicker ref="picker" v-model="files" :limit="post ? remainingSlots : 9" />
-    </el-form-item>
-
-    <slot :busy="busy" />
+      <el-button type="primary" native-type="submit" :loading="busy">{{ post ? '保存修改' : '发布' }}</el-button>
+    </footer>
   </el-form>
 </template>
 
 <style scoped>
-.existing-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.existing-item {
-  position: relative;
-  width: 84px;
-  height: 84px;
-}
-
-.existing-item__img {
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--color-border-soft);
-}
-
-.existing-item__remove {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 20px;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  box-shadow: var(--shadow-xs);
-}
-
-.existing-item__remove:hover {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
-  color: var(--color-text-on-primary);
+.post-writing { --editor-title-size: clamp(21px, 3vw, 25px); padding: 26px var(--editor-pad) 22px; }
+.editor-footer__tools span { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.editor-footer__tools button[aria-expanded="true"] { color: var(--color-brand); }
+.editor-footer__tools button:disabled { color: var(--color-text-muted); }
+@media (max-width: 380px) {
+  .editor-footer__tools { gap: 10px; }
+  .editor-footer__tools button { gap: 3px; }
 }
 </style>

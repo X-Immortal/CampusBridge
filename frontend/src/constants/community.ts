@@ -1,5 +1,6 @@
 import type { Query, Schema } from '@/api/types'
 
+export const maxPostImages = 9
 export const maxPostTags = 5
 export const maxPostTagLength = 20
 export const postStatuses = {

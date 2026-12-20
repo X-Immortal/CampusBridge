@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
 
-defineProps<{ fallback: RouteLocationRaw; label: string }>()
+defineProps<{ fallback: RouteLocationRaw; label: string; iconOnly?: boolean }>()
 const router = useRouter()
 const route = useRoute()
 const previous = computed(() => {
@@ -36,7 +36,7 @@ function goBack(event: MouseEvent) {
 
 <template>
   <a class="crumb-back" :href="previous || router.resolve(fallback).href" @click="goBack">
-    <ArrowLeft :size="15" aria-hidden="true" />
-    {{ previousLabel ? '返回' + previousLabel : label }}
+    <ArrowLeft :size="iconOnly ? 18 : 15" aria-hidden="true" />
+    <span :class="{ 'sr-only': iconOnly }">{{ previousLabel ? '返回' + previousLabel : label }}</span>
   </a>
 </template>
