@@ -55,8 +55,8 @@ const following = computed(() => !!props.person.userId && !!follows.following(pr
   row-gap: 3px;
   min-height: calc(var(--face) + 40px);
   padding: 18px 0 18px calc(var(--face) + 14px);
-  border-bottom: 1px solid var(--color-border-soft);
 }
+.person + .person { border-top: 1px solid var(--color-border-soft); }
 .featured { --face: 70px; padding-block: 26px; min-height: calc(var(--face) + 52px); }
 .identity { align-self: center; min-width: 0; max-width: 100%; line-height: 1.5; }
 .identity .user-avatar {

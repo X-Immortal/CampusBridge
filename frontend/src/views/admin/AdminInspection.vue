@@ -58,13 +58,14 @@ watch(() => route.path, reload, { immediate: true })
         <p v-if="data.user.interestTags?.length">兴趣 · {{ data.user.interestTags.join('、') }}</p>
       </section>
       <template v-else-if="data && 'task' in data">
-        <TaskSummary :task="data.task" />
-        <section class="paper-surface task-subsection stack">
-          <TaskReward :type="data.task.rewardType" :amount="data.task.rewardAmount" :description="data.task.rewardDescription" />
-          <p>{{ [data.task.campus, data.task.location, data.task.deliveryLocation].filter(Boolean).join(' → ') }}</p>
-          <p v-if="data.task.deliveryDeadline">交付截止 {{ formatDateTime(data.task.deliveryDeadline) }}</p>
-          <p v-if="data.task.matchingMode">{{ matchingModes[data.task.matchingMode] }} · 招募截止 {{ formatDateTime(data.task.deadline) }}</p>
-        </section>
+        <TaskSummary :task="data.task">
+          <div class="stack stack--sm">
+            <TaskReward :type="data.task.rewardType" :amount="data.task.rewardAmount" :description="data.task.rewardDescription" />
+            <span>{{ [data.task.campus, data.task.location, data.task.deliveryLocation].filter(Boolean).join(' → ') }}</span>
+            <span v-if="data.task.matchingMode">{{ matchingModes[data.task.matchingMode] }} · 招募截止 {{ formatDateTime(data.task.deadline) }}</span>
+            <span v-if="data.task.deliveryDeadline">交付截止 {{ formatDateTime(data.task.deliveryDeadline) }}</span>
+          </div>
+        </TaskSummary>
         <CompletionSubmissions v-if="data.task.submissions?.length" :submissions="data.task.submissions" show-authors :user-names="names" />
         <FulfillmentHistory v-if="data.task.history?.length" :negotiations="data.task.negotiations" :history="data.task.history" show-authors :user-names="names" />
       </template>

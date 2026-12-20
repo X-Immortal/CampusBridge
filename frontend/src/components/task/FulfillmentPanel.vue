@@ -272,7 +272,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
 .collaboration { container-type: inline-size; overflow-wrap: anywhere; }
 .heading {
   display: flex; gap: 14px 16px; align-items: flex-start;
-  padding-bottom: 24px; border-bottom: 1px solid var(--color-divider); margin-bottom: 22px;
+  margin-bottom: 28px;
 }
 .peer { border-radius: 50%; }
 .heading .chat-avatar { --chat-avatar-size: 44px; margin-top: 4px; }
@@ -313,7 +313,7 @@ footer { border-top: 1px solid var(--color-divider); padding-top: 14px; }
 .agreement { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .outcome > .el-form:first-child { padding-top: 0; border-top: 0; }
 @container (max-width: 560px) {
-  .heading { flex-wrap: wrap; padding-bottom: 14px; gap: 8px 12px; margin-bottom: 16px; }
+  .heading { flex-wrap: wrap; gap: 8px 12px; margin-bottom: 20px; }
   .heading .chat-avatar { --chat-avatar-size: 36px; }
   h1 { font-size: 1.125rem; }
   .progress { display: flex; justify-content: space-between; width: 100%; flex-wrap: wrap; }

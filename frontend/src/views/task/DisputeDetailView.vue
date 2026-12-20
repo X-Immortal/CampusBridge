@@ -105,7 +105,7 @@ watch(data, value => {
           </div>
           <p class="preserve-lines">{{ dispute.reason }}</p>
         </section>
-        <section v-if="evidence?.length || images?.length" class="evidence">
+        <section v-if="evidence?.length || images?.length">
           <h2>双方材料</h2>
           <div v-for="record in evidence" :key="record.id" class="evidence-note">
             <div class="section-head">
@@ -139,7 +139,6 @@ header { border-bottom: 1px solid var(--color-border-soft); padding-bottom: 18px
 h2 { margin: 0; font-size: var(--font-size-base); }
 p { margin: 8px 0; line-height: 1.75; }
 .section-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
-.evidence { padding-block: 16px; border-block: 1px solid var(--color-border-soft); }
 .evidence-note { margin-top: 16px; }
 .criteria { display: grid; gap: 8px; }
 details :deep(.embedded), details :deep(.progress-records) { margin-top: 10px; }

@@ -409,9 +409,7 @@ h2 { font-size: var(--font-size-base); line-height: 1.5; margin: 0; }
 }
 .field-heading .el-checkbox { height: 26px; color: var(--color-text-secondary); }
 .form-section + .form-section, .timetable, .task-content .form-section {
-  padding-top: 20px;
-  margin-top: 20px;
-  border-top: 1px solid var(--color-divider);
+  margin-top: clamp(22px, 3dvh, 28px);
 }
 .campuses { gap: 2px; }
 .campuses label { padding: 0 10px; min-height: 30px; border-radius: var(--radius-control); border: 0; }
@@ -482,7 +480,7 @@ h2 { font-size: var(--font-size-base); line-height: 1.5; margin: 0; }
 .locked-reward { justify-content: space-between; font-size: 14px; }
 .locked-reward strong { color: var(--color-brand); font-size: var(--font-size-2xl); }
 
-.task-summary { display: grid; gap: 12px; max-height: 56dvh; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.7; }
+.task-summary { display: grid; gap: 12px; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.7; }
 .task-summary p span { margin-right: 8px; }
 .task-summary p { margin: 0; }
 .task-summary strong { color: var(--color-text); }
@@ -496,7 +494,7 @@ h2 { font-size: var(--font-size-base); line-height: 1.5; margin: 0; }
 .compact .task-fields { display: block; padding: 0; }
 .compact .task-settings { padding: 0; border: 0; }
 .compact .form-section { margin: 0; padding: 0; border-top: 1px solid var(--color-divider); }
-.compact .task-content .form-section { margin-top: 14px; }
+.compact .task-content .form-section { margin-top: 10px; border-top: 0; }
 .compact .form-section[open] { padding-bottom: 14px; }
 .compact summary { padding: 12px 0; cursor: pointer; color: var(--color-text-secondary); font-weight: 600; font-size: 14px; }
 .compact summary:hover { color: var(--color-brand); }
@@ -513,7 +511,6 @@ h2 { font-size: var(--font-size-base); line-height: 1.5; margin: 0; }
   .task-editor :deep(.writing--title) { margin-top: 14px; }
   .task-editor :deep(.writing--body) { margin: 10px 0 4px; }
   .field-heading { margin-bottom: 9px; }
-  .form-section + .form-section, .timetable, .task-content .form-section { padding-top: 14px; margin-top: 14px; }
   .editor-footer { padding-block: 10px; }
 }
 @media (max-width: 900px) {

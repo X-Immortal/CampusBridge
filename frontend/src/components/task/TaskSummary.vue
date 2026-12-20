@@ -35,6 +35,8 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
         <p class="preserve-lines prose-text doc-section__text">{{ task.routeHint }}</p>
       </section>
 
+      <slot />
+
       <section class="doc-section doc-participants">
         <div class="participant-col">
           <span class="doc-section__title">发布人</span>
@@ -45,8 +47,6 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
           <TaskParticipant :user-id="task.providerId" :name="task.providerName" :reputation="task.providerReputation" />
         </div>
       </section>
-
-      <slot />
     </div>
   </article>
 </template>
@@ -55,8 +55,7 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
 .task-doc__head {
   display: grid;
   gap: 10px;
-  padding: 24px 28px 18px;
-  border-bottom: 1px solid var(--color-border-soft);
+  padding: 24px 28px 0;
 }
 
 .task-doc__byline {
@@ -91,11 +90,6 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
   gap: 8px;
 }
 
-.doc-section + .doc-section {
-  padding-top: 18px;
-  border-top: 1px solid var(--color-border-soft);
-}
-
 .doc-section__title {
   margin: 0;
   font-size: var(--font-size-xs);
@@ -109,6 +103,8 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
 }
 
 .doc-participants {
+  border-top: 1px solid var(--color-border-soft);
+  padding-top: 20px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 16px 24px;
 }

@@ -21,7 +21,7 @@ const match = computed(() => {
 </script>
 
 <template>
-  <section class="people" aria-label="匹配的同学">
+  <section class="people" :class="{ 'with-feed': preview && !emptyFeed }" aria-label="匹配的同学">
     <PersonResult v-for="person in shown" :key="person.userId" :person="person" :featured="!!match" />
     <div v-if="preview && remaining > 0" class="more">
       <button type="button" :aria-expanded="expanded" @click="search.expandedKeyword = expanded ? '' : search.keyword">
@@ -39,7 +39,8 @@ const match = computed(() => {
 <style scoped>
 .people { margin-inline: var(--feed-inset); }
 .more, .more button { display: flex; justify-content: center; align-items: center; }
-.more { gap: 20px; border-bottom: 1px solid var(--color-border-soft); }
+.people.with-feed { border-bottom: 1px solid var(--color-border-soft); }
+.more { gap: 20px; padding-bottom: 8px; }
 .more button {
   gap: 5px;
   padding: 10px;

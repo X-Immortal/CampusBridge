@@ -50,8 +50,8 @@ watch(() => overview.revision, reload, { immediate: true })
 section { margin: auto; width: min(100%, 760px); }
 section:not(:has(.recent)) { text-align: center; }
 h1 { margin: 0 0 28px; font-size: var(--font-size-xl); }
-h2 { margin: 0 0 14px; font-size: var(--font-size-base); font-weight: 400; color: var(--color-text-secondary); }
-nav { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: end; border-top: 1px solid var(--color-divider); padding-top: 20px; }
+h2 { margin: 0; font-size: var(--font-size-base); font-weight: 400; color: var(--color-text-secondary); }
+nav { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: end; padding-top: 8px; }
 @media (max-width: 880px) {
   .empty-overview { overflow: visible; padding: 28px 16px min(9dvh, 75px); }
   h1 { font-size: 1.2rem; }

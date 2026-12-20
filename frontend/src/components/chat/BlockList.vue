@@ -73,9 +73,9 @@ async function remove(id?: number) {
 .block-row {
   justify-content: space-between;
   padding-block: 19px;
-  border-bottom: 1px solid var(--color-divider);
 }
 
+.block-row + .block-row { border-top: 1px solid var(--color-divider); }
 .block-row button { flex-shrink: 0; min-height: 34px; }
 .block-user:hover strong { color: var(--color-brand); }
 .block-avatar { width: 46px; height: 46px; font-size: 1.12rem; }

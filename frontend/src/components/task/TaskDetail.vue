@@ -218,7 +218,7 @@ watch(candidates, () => emit('loaded'))
   justify-content: space-between;
   gap: 8px 18px;
 }
-.detail-bar { border-bottom: 1px solid var(--color-divider); padding-bottom: 18px; margin-bottom: 24px; }
+.detail-bar { margin-bottom: 20px; }
 .detail-bar :deep(.crumb-back) { margin-left: -8px; }
 .reading { display: grid; grid-template-columns: minmax(0,1fr); gap: 24px; }
 .reading p { margin: 0; }
@@ -318,7 +318,9 @@ watch(candidates, () => emit('loaded'))
 }
 
 @container (max-width: 560px) {
+  .detail-bar { margin-bottom: 14px; }
   .reading { gap: 16px; }
+  .requester { padding-top: 16px; }
   .task-header { flex-wrap: wrap; }
   .task-title { font-size: 1.25rem; text-wrap: wrap; }
   .reward { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; text-align: left; }

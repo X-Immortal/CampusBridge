@@ -84,9 +84,10 @@ const tone = computed(() => {
 .closed { color: var(--color-text-muted); }
 .recent {
   --chat-avatar-size: 44px; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center;
-  gap: 16px; border-block-start: 1px solid var(--color-divider);
+  gap: 16px;
   border-radius: 0; padding: 24px 0;
 }
+.recent + .recent { border-block-start: 1px solid var(--color-divider); }
 .recent:hover .title { color: var(--color-brand); }
 .recent .state { display: grid; justify-items: end; gap: 6px; }
 .recent .meta { column-gap: 16px; }

@@ -58,7 +58,8 @@ function emailChanged() {
 
 <style scoped>
 .security-settings { container-type: inline-size; }
-.setting { padding-block: 22px; border-bottom: 1px solid var(--color-divider); }
+.setting { padding-block: 22px; }
+.setting + .setting { border-top: 1px solid var(--color-divider); }
 .setting-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 15px; }
 .setting-head h2 { margin: 0; font-size: 1rem; }
 .setting-head p { margin: 4px 0 0; overflow-wrap: anywhere; color: var(--color-text-secondary); font-size: var(--font-size-sm); }

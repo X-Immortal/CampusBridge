@@ -187,6 +187,11 @@
 .el-dialog.is-align-center > .el-dialog__body {
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 内容滚到边缘时，随内容移动的底色会遮住该侧的分隔线。 */
+  background:
+    linear-gradient(var(--color-surface) 0 0) top / 100% 1px no-repeat local,
+    linear-gradient(var(--color-surface) 0 0) bottom / 100% 1px no-repeat local,
+    linear-gradient(var(--color-border-soft) 1px, transparent 1px calc(100% - 1px), var(--color-border-soft) 0);
 }
 
 .el-dialog__header, .el-dialog__footer { flex: none; }
@@ -196,7 +201,6 @@
 .el-dialog__body > p:first-child { margin-top: 0; }
 
 .el-dialog__header {
-  border-bottom: 1px solid var(--color-border-soft);
   padding: 16px 20px;
   margin-right: 0;
   background-color: var(--color-surface);
@@ -213,15 +217,10 @@
   right: 12px;
 }
 
-.el-dialog__body {
-  padding: 20px;
-  background-color: var(--color-surface);
-}
-
-.el-dialog__footer {
-  padding: 14px 20px;
-  border-top: 1px solid var(--color-border-soft);
-}
+.el-dialog__body { padding: 8px 20px 20px; }
+.el-dialog__body:empty { display: none; }
+.el-dialog__body:has(+ .el-dialog__footer) { padding-bottom: 10px; }
+.el-dialog__footer { padding: 14px 20px 18px; }
 
 .el-drawer {
   background: var(--color-surface);

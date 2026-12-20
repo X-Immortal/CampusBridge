@@ -58,7 +58,6 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
 </template>
 
 <style scoped>
-.agreement > * + * { margin-top: 24px; }
 .agreement summary { cursor: pointer; color: var(--color-text-secondary); }
 .terms-strip {
   margin: 0;
@@ -66,16 +65,11 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 14px 24px;
-  padding: 18px 2px;
-  border-block: 1px solid var(--color-divider);
 }
 
-.terms-strip:has(+ .task-notes) { border-bottom: 0; padding-bottom: 0; }
-.agreement .terms-strip + .task-notes {
-  margin-top: 10px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--color-divider);
-}
+.agreement > * + * { margin-top: 24px; }
+.agreement > summary + * { margin-top: 14px; }
+.terms-strip + .task-notes { margin-top: 10px; }
 
 .term-item {
   display: grid;
@@ -128,7 +122,6 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
   padding: 16px 20px;
   border-radius: var(--radius-card);
   background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
 }
 
 .acceptance-box__head {
@@ -169,12 +162,9 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
   color: var(--color-text-secondary);
 }
 
-.working .terms-strip { border-top: 0; padding-top: 0; }
-.working .acceptance-box { border: 0; }
 .working > * + * { margin-top: 18px; }
 @container (max-width: 560px) {
   .agreement > * + * { margin-top: 16px; }
-  .terms-strip, .acceptance-box { padding-block: 14px; }
-  .acceptance-box { padding-inline: 14px; }
+  .acceptance-box { padding: 14px; }
 }
 </style>

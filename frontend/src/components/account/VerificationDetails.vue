@@ -88,13 +88,11 @@ img { width: min(46%, 320px); height: auto; flex: none; }
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
-  padding-block: 17px;
-  margin: 0;
-  border-bottom: 1px solid var(--color-divider);
+  margin: 18px 0 0;
   color: var(--color-text-muted);
 }
 time { color: var(--color-text-secondary); }
-.toggle-proof { gap: 7px; padding-block: 16px; color: var(--color-brand); font-weight: 500; }
+.toggle-proof { gap: 7px; padding-block: 12px; color: var(--color-brand); font-weight: 500; }
 .toggle-proof[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
 .proof { display: block; width: min(100%, 340px); max-height: 250px; border-radius: var(--radius-control); }
 @container (max-width: 520px) {
