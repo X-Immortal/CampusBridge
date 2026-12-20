@@ -1,7 +1,8 @@
 import type { FormItemRule } from 'element-plus'
 
 export const emailRules: FormItemRule[] = [
-  { required: true, type: 'email', message: '请输入有效邮箱' },
+  { required: true, message: '请输入邮箱' },
+  { type: 'email', message: '请输入有效邮箱' },
   { max: 120, message: '邮箱最多 120 字符' }
 ]
 export const codeRules: FormItemRule[] = [{ required: true, pattern: /^[0-9]{6}$/, message: '请输入六位验证码' }]

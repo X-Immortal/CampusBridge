@@ -1,106 +1,46 @@
 <script setup lang="ts">
-import BrandLogo from '@/components/shared/BrandLogo.vue'
 import { ArrowLeft } from '@lucide/vue'
+import BrandLogo from '@/components/shared/BrandLogo.vue'
 </script>
 
 <template>
-  <div class="auth-page">
-    <header class="auth-header">
-      <router-link class="auth-brand" to="/" aria-label="CampusBridge 首页">
-        <BrandLogo />
-      </router-link>
-
-      <div class="auth-header__right">
-        <router-link class="auth-back" to="/" aria-label="返回发现">
-          <ArrowLeft :size="15" aria-hidden="true" />
-          <span>返回发现</span>
-        </router-link>
-      </div>
-    </header>
-
-    <main class="auth-main">
-      <router-view />
-    </main>
-  </div>
+  <main class="auth-page">
+    <BrandLogo />
+    <router-view />
+    <router-link class="auth-back" to="/">
+      <ArrowLeft :size="16" aria-hidden="true" />返回发现
+    </router-link>
+  </main>
 </template>
 
 <style scoped>
 .auth-page {
-  min-height: 100vh;
+  --brand-logo-scale: 1.25;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-}
-
-.auth-header {
-  width: min(1040px, calc(100% - 48px));
-  margin-inline: auto;
-  padding: 22px 0;
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: center;
+  padding: 28px 16px 36px;
 }
 
-.auth-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.auth-header__right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
+.brand-logo { margin-bottom: 28px; }
 .auth-back {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 11px;
-  font-size: var(--font-size-sm);
-  font-weight: 500;
+  margin-top: 16px;
+  padding: 8px 12px;
   color: var(--color-text-secondary);
-  background: var(--color-surface);
+  font-size: 0.875rem;
   border-radius: var(--radius-control);
-  border: 1px solid var(--control-border);
-  transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast);
+  transition: color var(--transition-fast);
 }
+.auth-back:hover { color: var(--color-brand); }
 
-.auth-back:hover {
-  color: var(--color-brand);
-  background: var(--color-surface-hover);
-  border-color: var(--control-border-hover);
-}
-
-.auth-main {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  padding: 16px 16px 72px;
-}
-
-@media (max-width: 640px) {
-  .auth-header {
-    width: calc(100% - 32px);
-    padding: 16px 0;
-  }
-
-  .auth-main {
-    align-items: start;
-    padding: 20px 16px 40px;
-  }
-}
-@media (max-width: 480px) {
-  .auth-back span {
-    display: none;
-  }
-
-  .auth-header {
-    flex-wrap: wrap;
-  }
+@media (max-width: 520px), (max-height: 730px) {
+  .auth-page { --brand-logo-scale: 1.1; padding-block: 20px; }
+  .brand-logo { margin-bottom: 20px; }
+  .auth-back { margin-top: 10px; }
 }
 </style>

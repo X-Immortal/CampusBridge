@@ -3,7 +3,12 @@ import { onScopeDispose, ref } from 'vue'
 import { ApiError } from '@/api/http'
 import { useAction } from '@/composables/useRequest'
 
-const props = defineProps<{ send: () => Promise<unknown>; autocomplete?: string }>()
+const props = withDefaults(defineProps<{
+  send: () => Promise<unknown>
+  autocomplete?: string
+  validateEvent?: boolean
+  validateEmail?: () => Promise<boolean>
+}>(), { validateEvent: true })
 const code = defineModel<string>({ required: true })
 const remaining = ref(0)
 const { busy, run } = useAction()
@@ -19,8 +24,9 @@ function countDown(seconds: number) {
   }, 1000)
 }
 
-function sendCode() {
-  void run(async () => {
+async function sendCode() {
+  if (props.validateEmail && !(await props.validateEmail())) return
+  await run(async () => {
     try {
       await props.send()
       countDown(60)
@@ -38,6 +44,7 @@ onScopeDispose(() => clearInterval(timer))
   <div class="code-field">
     <el-input
       v-model.trim="code"
+      :validate-event="validateEvent"
       maxlength="6"
       inputmode="numeric"
       placeholder="6 位数字验证码"
