@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <rect width="16" height="16" rx="4" fill="#72277f"/>
-  <circle cx="11" cy="4" r="1.5" fill="#ffcf77"/>
-  <path fill="#fff8ed" d="M2 10c3.6 0 4.5-1 6.6-2.6C10.2 6 12 5.6 14 5.6v2.2c-2.7 0-4.4 1.7-5.6 4.5H5.5c.7-1.6 1.5-2.7 2.5-3.6C6.1 10.4 4.5 12 2 12.2z"/>
+  <title>映湖</title>
+  <rect width="16" height="16" rx="4" fill="#742284"/>
+  <circle cx="12" cy="3.5" r="1.75" fill="#FFCA5E"/>
+  <path fill="#FFFBF4" d="M0 9C3 9 4.4 4 8 4S13 9 16 9V11H11A3 3 0 0 0 5 11H0Z"/>
+  <rect x="3" y="12.5" width="10" height="1.5" rx=".75" fill="#F3CEED"/>
 </svg>

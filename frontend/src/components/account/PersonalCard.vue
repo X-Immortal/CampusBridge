@@ -86,7 +86,7 @@ onUnmounted(() => {
     <router-link class="avatar-link" :to="profile"
       aria-label="我的个人主页" :aria-expanded="open" aria-keyshortcuts="ArrowDown Space"
       @click.capture="onAvatarClick" @keydown.down.prevent="setOpen(true)" @keydown.space.prevent="setOpen(!open)">
-      <UserAvatar :src="inbox.profile?.avatarUrl" :name="name" size="sm" />
+      <UserAvatar :src="inbox.profile?.avatarUrl" :name="name" />
     </router-link>
     <div v-if="open" class="personal-panel">
       <div class="profile-head">
@@ -119,7 +119,6 @@ onUnmounted(() => {
 .personal, .avatar-link, .entry { display: flex; align-items: center; }
 .personal { position: relative; --panel-gap: 18px; }
 .avatar-link {
-  padding: 5px;
   border-radius: var(--radius-avatar);
   -webkit-tap-highlight-color: var(--color-brand-glow);
 }
@@ -133,15 +132,14 @@ onUnmounted(() => {
   content: '';
   position: absolute;
   top: 100%;
-  right: 0;
-  width: 100%;
+  inset-inline: calc(-1 * var(--header-gutter));
   height: var(--panel-gap);
 }
 .personal-panel {
   position: absolute;
   z-index: 1;
   top: calc(100% + var(--panel-gap));
-  right: 0;
+  right: calc(-1 * var(--header-gutter));
   width: min(275px, 88vw);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);

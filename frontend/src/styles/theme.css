@@ -84,13 +84,6 @@
 
 /* ==================== 主题专属结构皮肤 ==================== */
 
-.main-nav__link {
-  display: inline-flex;
-  align-items: center;
-  height: 34px;
-  padding: 0 clamp(10px, 1vw, 14px);
-}
-
 .main-nav__link.is-active {
   background: var(--color-brand-soft);
   color: var(--color-brand);

@@ -100,7 +100,6 @@ function navigate(event: KeyboardEvent) {
   align-items: center;
   width: 100%;
   min-width: 0;
-  max-width: 460px;
   height: 36px;
   padding: 0 4px 0 10px;
   border: 1px solid var(--control-border);
@@ -145,7 +144,7 @@ function navigate(event: KeyboardEvent) {
   top: calc(100% + 6px);
   left: 0;
   width: 100%;
-  min-width: min(250px, 72vw);
+  min-width: min(250px, 65vw);
   max-height: 55dvh;
   overflow-y: auto;
   padding: 6px;
