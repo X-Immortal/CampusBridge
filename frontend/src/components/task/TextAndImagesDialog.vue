@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import LimitedInput from '@/components/shared/LimitedInput.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import ImagePicker from '@/components/shared/ImagePicker.vue'
 
+const formId = useId()
 const props = defineProps<{
   title: string
+  submitLabel: string
   notice?: string
   label: string
   limit: number
@@ -46,21 +48,23 @@ async function submit() {
 
 <template>
   <el-dialog
-    v-model="visible" append-to-body :title="title" width="min(92vw, 560px)"
+    v-model="visible" append-to-body align-center :title="title" width="min(92vw, 560px)"
     :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" :before-close="close" destroy-on-close
   >
     <p v-if="notice" class="dialog-consequence">{{ notice }}</p>
-    <el-form ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="busy" @submit.prevent="submit">
+    <el-form :id="formId" ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="busy" @submit.prevent="submit">
       <el-form-item prop="text" :label="label">
         <LimitedInput v-model="form.text" type="textarea" :rows="4" :maxlength="limit" />
       </el-form-item>
       <el-form-item label="图片（最多 9 张）">
-        <ImagePicker v-model="files" :limit="9" />
+        <ImagePicker v-model="files" :limit="9" :disabled="busy" />
       </el-form-item>
+    </el-form>
+    <template #footer>
       <div class="actions">
         <el-button :disabled="busy" @click="close()">取消</el-button>
-        <el-button type="primary" native-type="submit" :loading="busy">提交</el-button>
+        <el-button type="primary" :form="formId" native-type="submit" :loading="busy">{{ submitLabel }}</el-button>
       </div>
-    </el-form>
+    </template>
   </el-dialog>
 </template>

@@ -112,5 +112,5 @@ defineExpose({
       <el-button type="primary" :loading="busy" @click="confirm">确认验收</el-button>
     </template>
   </template>
-  <TextAndImagesDialog v-model="dispute" title="申请争议处理" notice="提交后暂停自动验收与结算，由管理员作出最终裁决。" label="争议原因" :limit="500" :busy="busy" @submit="startDispute" />
+  <TextAndImagesDialog v-model="dispute" title="发起争议" submit-label="提交争议" notice="提交后暂停自动验收与结算，由管理员作出最终裁决。" label="争议原因" :limit="500" :busy="busy" @submit="startDispute" />
 </template>

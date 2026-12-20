@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import LimitedInput from '@/components/shared/LimitedInput.vue'
-import { reactive, ref, watch } from 'vue'
+import { reactive, ref, useId, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { Search } from '@lucide/vue'
@@ -17,6 +17,7 @@ import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 type AdminUser = Schema<'AdminUserView'>
 
+const formId = useId()
 const keyword = ref('')
 const submittedKeyword = ref('')
 const enabledFilter = ref<'all' | 'enabled' | 'disabled'>('all')
@@ -174,7 +175,7 @@ async function unban(user: AdminUser) {
 
     <el-dialog
       v-model="banDialogOpen"
-      append-to-body
+      append-to-body align-center
       title="封禁用户账号"
       width="min(94vw, 480px)"
       destroy-on-close
@@ -184,7 +185,7 @@ async function unban(user: AdminUser) {
         <p class="ban-summary">
           即将封禁用户 <strong>{{ banTarget.nickname || banTarget.email }}</strong>。封禁后会立即撤销其全部登录会话并发送站内通知。
         </p>
-        <el-form label-position="top" :disabled="busy" @submit.prevent="confirmBan">
+        <el-form :id="formId" label-position="top" :disabled="busy" @submit.prevent="confirmBan">
           <el-form-item label="封禁时长">
             <el-radio-group v-model="banDuration"><el-radio-button value="temporary">限时封禁</el-radio-button><el-radio-button value="permanent">永久封禁</el-radio-button></el-radio-group>
           </el-form-item>
@@ -208,12 +209,14 @@ async function unban(user: AdminUser) {
               placeholder="说明违规事由或封禁依据"
             />
           </el-form-item>
-          <div class="actions">
-            <el-button type="danger" native-type="submit" :loading="busy" :disabled="banDuration === 'temporary' && !banForm.days">{{ banDuration === 'permanent' ? '永久封禁该用户' : `封禁 ${banForm.days ?? '—'} 天` }}</el-button>
-            <el-button :disabled="busy" @click="closeBan()">取消</el-button>
-          </div>
         </el-form>
       </div>
+      <template #footer>
+        <div class="actions">
+          <el-button :disabled="busy" @click="closeBan()">取消</el-button>
+          <el-button type="danger" :form="formId" native-type="submit" :loading="busy" :disabled="banDuration === 'temporary' && !banForm.days">{{ banDuration === 'permanent' ? '永久封禁该用户' : `封禁 ${banForm.days ?? '—'} 天` }}</el-button>
+        </div>
+      </template>
     </el-dialog>
   </section>
 </template>

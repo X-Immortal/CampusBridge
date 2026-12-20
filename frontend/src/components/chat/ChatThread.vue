@@ -55,6 +55,7 @@ const rows = computed(() => {
 })
 const messageReport = ref<InstanceType<typeof ReportButton>>()
 const reportedId = ref<number>()
+const reportedMessage = computed(() => messages.value.find(message => message.id === reportedId.value))
 
 async function reportMessage(messageId: number) {
   reportedId.value = messageId
@@ -202,7 +203,7 @@ void reload()
             </template>
           </el-dropdown>
 
-          <ReportButton ref="reportRef" v-if="data.peerUserId" target-type="USER" :target-id="data.peerUserId" hide-trigger />
+          <ReportButton ref="reportRef" v-if="data.peerUserId" target-type="USER" :target-id="data.peerUserId" :summary="data.peerNickname" hide-trigger />
         </div>
       </header>
 
@@ -230,7 +231,8 @@ void reload()
           </template>
         </div>
       </div>
-      <ReportButton ref="messageReport" target-type="MESSAGE" :target-id="reportedId" hide-trigger />
+      <ReportButton ref="messageReport" target-type="MESSAGE" :target-id="reportedId" hide-trigger
+        :summary="reportedMessage?.type === 'IMAGE' ? '来自' + (data.peerNickname || '对方') + '的图片' : reportedMessage?.content" />
       <footer class="thread-composer">
         <MessageComposer
           :conversation-id="id" :context="context" :context-title="titleFor(context?.type, context?.id)"

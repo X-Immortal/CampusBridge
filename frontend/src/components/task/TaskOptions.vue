@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { Ellipsis } from '@lucide/vue'
 import ReportButton from '@/components/report/ReportButton.vue'
 
-defineProps<{ label: string; taskId?: number; userId?: number; userLabel?: string }>()
+defineProps<{ label: string; taskId?: number; taskTitle?: string; userId?: number; userName?: string; userLabel?: string }>()
 const userReport = ref<InstanceType<typeof ReportButton>>()
 const taskReport = ref<InstanceType<typeof ReportButton>>()
 </script>
@@ -19,6 +19,6 @@ const taskReport = ref<InstanceType<typeof ReportButton>>()
       </el-dropdown-menu>
     </template>
   </el-dropdown>
-  <ReportButton v-if="userId" ref="userReport" hide-trigger target-type="USER" :target-id="userId" />
-  <ReportButton v-if="taskId" ref="taskReport" hide-trigger target-type="TASK" :target-id="taskId" />
+  <ReportButton v-if="userId" ref="userReport" hide-trigger target-type="USER" :target-id="userId" :summary="userName" />
+  <ReportButton v-if="taskId" ref="taskReport" hide-trigger target-type="TASK" :target-id="taskId" :summary="taskTitle" />
 </template>

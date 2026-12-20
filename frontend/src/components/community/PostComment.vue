@@ -78,7 +78,7 @@ const name = computed(() => props.row.authorName || '同学')
             </el-dropdown-menu>
           </template>
         </el-dropdown>
-        <ReportButton v-if="!mine" ref="report" target-type="REPLY" :target-id="row.id" hide-trigger />
+        <ReportButton v-if="!mine" ref="report" target-type="REPLY" :target-id="row.id" :summary="name + ' · ' + row.content" hide-trigger />
       </template>
     </div>
     <PostCommentComposer

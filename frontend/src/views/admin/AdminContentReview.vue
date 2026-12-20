@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAdminQueue, useCaseColumns } from '@/composables/useAdminPage'
 import BackLink from '@/components/shared/BackLink.vue'
 import { approveContentReview, getContentReview, rejectContentReview } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { contentReviewStatuses, reportTargets } from '@/constants/governance'
 import AdminSnapshot from '@/components/admin/AdminSnapshot.vue'
@@ -21,6 +22,9 @@ const id = computed(() => Number(route.params.id))
 const { data, error, loading, load } = useRequest<Schema<'ReviewTicketView'>>()
 const { busy, run } = useAction()
 
+const rejection = ref('')
+useUnsavedChanges(() => !!rejection.value.trim(), () => busy.value)
+
 function reload() {
   return load(() => getContentReview(id.value))
 }
@@ -30,11 +34,16 @@ async function review(reason?: string) {
   if (await run(
     () => reason ? rejectContentReview(ticketId, { reason }) : approveContentReview(ticketId),
     reason ? '已驳回送审内容' : '已通过内容审核'
-  )) returnToQueue()
-  else await reload()
+  )) {
+    rejection.value = ''
+    returnToQueue()
+  } else await reload()
 }
 
-watch(id, reload, { immediate: true })
+watch(id, () => {
+  rejection.value = ''
+  void reload()
+}, { immediate: true })
 </script>
 
 <template>
@@ -106,7 +115,7 @@ watch(id, reload, { immediate: true })
           </div>
         </section>
         <div v-if="data.status === 'PENDING'" class="admin-decision-bar">
-          <ReviewActions :key="id" :busy="busy" :reason-limit="300" @approve="review()" @reject="review" />
+          <ReviewActions :key="id" v-model:reason="rejection" :busy="busy" :reason-limit="300" @approve="review()" @reject="review" />
         </div>
       </div>
     </LoadState>

@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import LimitedInput from '@/components/shared/LimitedInput.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { ApiError } from '@/api/http'
 import { extendTask, handleNegotiation, proposeNegotiation } from '@/api/task'
 import { campusTimestamp, formatDateTime } from '@/composables/presentation'
 import { deliveryLimit, deliveryTimeError, releaseEffect } from '@/composables/task/taskState'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 
 type Decision = Schema<'HandleNegotiationRequest'>
+const formId = useId()
 const props = defineProps<{
   task: Schema<'TaskDetailView'>
   pending?: Schema<'NegotiationView'>
@@ -29,6 +31,17 @@ const proposed = ref<string>()
 const error = ref('')
 const labels = { EXTEND: '延长交付期限', RELEASE: '申请解除合作', REJECT: '拒绝申请' }
 const title = computed(() => mode.value ? labels[mode.value] : '')
+
+const { confirmDiscard } = useUnsavedChanges(
+  () => !!mode.value && (!!reason.value.trim() || !!proposed.value),
+  () => busy.value
+)
+
+async function close(done?: () => void) {
+  if (!await confirmDiscard()) return
+  mode.value = undefined
+  done?.()
+}
 
 watch(() => props.pending?.id, () => { mode.value = undefined })
 
@@ -104,9 +117,9 @@ defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: (
       <el-button type="primary" :loading="busy" @click="decide('ACCEPT')">同意解除合作</el-button>
     </template>
   </template>
-  <el-dialog :model-value="!!mode" :title="title" width="min(94vw, 480px)" append-to-body destroy-on-close
-    :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy" @close="mode = undefined">
-    <el-form label-position="top" :disabled="busy" @submit.prevent="submit">
+  <el-dialog :model-value="!!mode" :title="title" width="min(94vw, 480px)" append-to-body align-center destroy-on-close
+    :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy" :before-close="close">
+    <el-form :id="formId" label-position="top" :disabled="busy" @submit.prevent="submit">
       <template v-if="mode === 'EXTEND'">
         <p>当前截止 {{ formatDateTime(task.deliveryDeadline) }}，最晚可延至 {{ formatDateTime(new Date(limit).toISOString()) }}。</p>
         <p>确认后立即生效，无需对方同意。</p>
@@ -121,16 +134,17 @@ defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: (
       </el-form-item>
       <p v-if="mode === 'RELEASE'" class="muted">申请 24 小时内有效，对方同意前仍按当前期限交付。</p>
       <p v-if="error" role="alert">{{ error }}</p>
-      <div class="actions">
-        <el-button @click="mode = undefined">取消</el-button>
-        <el-button type="primary" native-type="submit" :loading="busy">{{ mode === 'EXTEND' ? '确认延期' : mode === 'REJECT' ? '确认拒绝' : '提交申请' }}</el-button>
-      </div>
     </el-form>
+    <template #footer>
+      <div class="actions">
+        <el-button :disabled="busy" @click="close()">取消</el-button>
+        <el-button type="primary" :form="formId" native-type="submit" :loading="busy">{{ mode === 'EXTEND' ? '确认延期' : mode === 'REJECT' ? '确认拒绝' : '提交申请' }}</el-button>
+      </div>
+    </template>
   </el-dialog>
 </template>
 
 <style scoped>
 .el-form p { line-height: 1.6; margin: 0 0 16px; }
 [role=alert] { color: var(--el-color-danger); }
-.el-form .actions { justify-content: flex-end; }
 </style>

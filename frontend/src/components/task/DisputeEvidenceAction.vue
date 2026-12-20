@@ -21,6 +21,6 @@ async function submit(note: string, files: File[]) {
 
 <template>
   <el-button type="primary" :disabled="busy" @click="dialog = true">补充材料</el-button>
-  <TextAndImagesDialog v-model="dialog" title="补充争议证据" label="举证说明" :limit="300"
+  <TextAndImagesDialog v-model="dialog" title="补充争议证据" submit-label="提交证据" label="举证说明" :limit="300"
     optional-text-with-images :busy="busy" @submit="submit" />
 </template>

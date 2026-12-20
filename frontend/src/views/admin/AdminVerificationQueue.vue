@@ -5,6 +5,7 @@ import { approveVerification, listVerifications, rejectVerification } from '@/ap
 import type { Query, Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useAdminPage } from '@/composables/useAdminPage'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
 import { verificationStatuses } from '@/constants/account'
 import ReviewActions from '@/components/admin/ReviewActions.vue'
@@ -25,6 +26,8 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listV
   page
 }))
 const { busy, run } = useAction()
+const reasons = ref<Record<number, string>>({})
+useUnsavedChanges(() => Object.values(reasons.value).some(reason => !!reason.trim()), () => busy.value)
 const detailPanel = ref<HTMLElement>()
 const selected = ref<Schema<'VerificationDetail'>>()
 
@@ -69,7 +72,10 @@ async function review(reason?: string) {
     () => reason ? rejectVerification(id, { reason }) : approveVerification(id),
     reason ? '已驳回实名认证申请' : '已通过实名认证'
   )
-  if (success) selected.value = undefined
+  if (success) {
+    delete reasons.value[id]
+    selected.value = undefined
+  }
   await reload()
   emit('queue-changed')
 }
@@ -182,7 +188,8 @@ async function review(reason?: string) {
           <span v-else class="muted">暂无证明图片</span>
         </div>
 
-        <ReviewActions :key="selected.id" v-if="selected.status === 'PENDING'" :busy="busy" :reason-limit="200" @approve="review()" @reject="review" />
+        <ReviewActions v-if="selected.id && selected.status === 'PENDING'" :key="selected.id" v-model:reason="reasons[selected.id]"
+          :busy="busy" :reason-limit="200" @approve="review()" @reject="review" />
       </aside>
     </div>
   </section>

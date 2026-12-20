@@ -147,7 +147,7 @@ onMounted(refreshBlock)
           </template>
         </el-dropdown>
 
-        <ReportButton ref="reportRef" target-type="USER" :target-id="userId" hide-trigger />
+        <ReportButton ref="reportRef" target-type="USER" :target-id="userId" :summary="profile.nickname" hide-trigger />
       </template>
     </div>
   </header>

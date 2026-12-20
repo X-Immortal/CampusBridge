@@ -12,9 +12,9 @@ export function useUnsavedChanges(
     if (busy()) return Promise.resolve(false)
     if (!dirty()) return Promise.resolve(true)
     pending ??= ElMessageBox.confirm('当前输入尚未保存，离开后将丢失。', '放弃未保存的内容？', {
-      confirmButtonText: '放弃修改', cancelButtonText: '继续编辑', type: 'warning',
+      confirmButtonText: '继续编辑', cancelButtonText: '放弃修改', type: 'warning',
       closeOnClickModal: false, distinguishCancelAndClose: true
-    }).then(() => true, () => false).finally(() => { pending = undefined })
+    }).then(() => false, action => action === 'cancel').finally(() => { pending = undefined })
     return pending
   }
   function beforeUnload(event: BeforeUnloadEvent) {

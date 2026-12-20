@@ -248,7 +248,7 @@ async function remove() {
                     <router-link v-if="data?.markedByCurrentUser" class="action-link" :to="{ name: 'marked-posts' }">我的收藏</router-link>
                   </template>
 
-                  <ReportButton v-if="!owner && publicPost" target-type="POST" :target-id="post.id" label="举报" />
+                  <ReportButton v-if="!owner && publicPost" target-type="POST" :target-id="post.id" :summary="post.title" />
 
                   <el-dropdown v-if="owner" trigger="click" placement="bottom-end" @command="handlePostCommand">
                     <el-button link class="post-more-btn" :disabled="busy" aria-label="帖子操作" title="帖子操作">

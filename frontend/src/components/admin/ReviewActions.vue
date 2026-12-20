@@ -5,13 +5,12 @@ import { ref } from 'vue'
 const props = defineProps<{ busy: boolean; reasonLimit: number }>()
 const emit = defineEmits<{ approve: []; reject: [reason: string] }>()
 
-const rejecting = ref(false)
-const reason = ref('')
+const reason = defineModel<string>('reason', { default: '' })
+const rejecting = ref(!!reason.value)
 const error = ref('')
 
 function startReject() {
   rejecting.value = true
-  reason.value = ''
   error.value = ''
 }
 
@@ -40,7 +39,7 @@ function submitReject() {
   <div class="review-actions">
     <div v-if="!rejecting" class="actions">
       <el-popconfirm
-        title="确认通过本次审核？"
+        title="确认通过本次审核？" :width="220" hide-icon
         confirm-button-text="通过"
         cancel-button-text="取消"
         @confirm="emit('approve')"
@@ -63,8 +62,8 @@ function submitReject() {
       />
       <p v-if="error" class="reject-box__error">{{ error }}</p>
       <div class="actions">
-        <el-button type="danger" native-type="submit" size="small" :loading="busy">确认驳回</el-button>
-        <el-button size="small" :disabled="busy" @click="cancelReject">取消</el-button>
+        <el-button :disabled="busy" @click="cancelReject">取消</el-button>
+        <el-button type="danger" native-type="submit" :loading="busy">确认驳回</el-button>
       </div>
     </form>
   </div>
@@ -84,6 +83,8 @@ function submitReject() {
   background: var(--color-surface-subtle);
   border: 1px solid var(--color-border-soft);
 }
+
+.reject-box .actions { justify-content: flex-end; }
 
 .reject-box__error {
   margin: 0;

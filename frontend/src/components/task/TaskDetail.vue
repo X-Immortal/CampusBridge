@@ -143,7 +143,7 @@ watch(candidates, () => emit('loaded'))
     <nav v-if="!embedded" class="detail-bar" aria-label="任务导航">
       <BackLink v-if="task?.myRole || route.name === 'task-candidates'" :fallback="{ name: 'my-tasks' }" label="我的任务" />
       <BackLink v-else :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />
-      <TaskOptions v-if="task && !owner && !collaborating" label="更多任务操作" :task-id="id" :user-id="task.requesterId" user-label="举报发布者" />
+      <TaskOptions v-if="task && !owner && !collaborating" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布者" />
     </nav>
     <LoadState :loading="loading && !task" :error="error" @retry="reload">
       <FulfillmentPanel v-if="task && collaborating" :task="task" :now="now" @updated="afterUpdate" />
@@ -206,7 +206,7 @@ watch(candidates, () => emit('loaded'))
           <TaskByline class="requester" role="REQUESTER" public-task :user-id="task.requesterId"
             :name="task.requesterName" :reputation="task.requesterReputation">
             <ChatStartButton :peer-id="task.requesterId" :context="{ type: 'TASK', id }" />
-            <TaskOptions v-if="embedded" label="更多任务操作" :task-id="id" :user-id="task.requesterId" user-label="举报发布者" />
+            <TaskOptions v-if="embedded" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布者" />
           </TaskByline>
           <TaskMatchingActions v-model:message="applicationMessage" :task="task" :recruiting="recruiting" @updated="afterUpdate" />
         </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import LimitedInput from '@/components/shared/LimitedInput.vue'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, useId } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { ruleDispute } from '@/api/admin'
 import { ApiError } from '@/api/http'
@@ -10,6 +10,7 @@ import { useAction } from '@/composables/useRequest'
 import { disputeRulings } from '@/constants/governance'
 
 type Ruling = Schema<'ResolveDisputeRequest'>
+const formId = useId()
 const props = defineProps<{ id: number; latestEvidenceId: number; initialNote: string; rewardType?: Schema<'TaskView'>['rewardType'] }>()
 const emit = defineEmits<{ decided: []; conflict: [note: string] }>()
 const visible = ref(false)
@@ -67,10 +68,10 @@ async function submit() {
 <template>
   <el-button type="primary"  @click="open">提交裁决</el-button>
   <el-dialog
-    v-model="visible" append-to-body title="裁决履约争议" width="min(94vw, 560px)"
+    v-model="visible" append-to-body align-center title="裁决履约争议" width="min(94vw, 560px)"
     destroy-on-close :close-on-click-modal="false" :before-close="close" :show-close="!busy" :close-on-press-escape="!busy"
   >
-    <el-form ref="form" :model="model" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
+    <el-form :id="formId" ref="form" :model="model" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item label="裁决结论" prop="ruling">
         <el-select v-model="model.ruling" placeholder="请选择裁决结论" style="width: 100%">
           <el-option v-for="(label, value) in disputeRulings" :key="value" :label="label" :value="value" />
@@ -80,10 +81,12 @@ async function submit() {
       <el-form-item label="裁决说明" prop="note">
         <LimitedInput v-model="model.note" type="textarea" :rows="4" maxlength="500" />
       </el-form-item>
-      <div class="actions">
-        <el-button type="primary" native-type="submit" :loading="busy">提交最终裁决</el-button>
-        <el-button :disabled="busy" @click="close()">取消</el-button>
-      </div>
     </el-form>
+    <template #footer>
+      <div class="actions">
+        <el-button :disabled="busy" @click="close()">取消</el-button>
+        <el-button type="primary" :form="formId" native-type="submit" :loading="busy">提交最终裁决</el-button>
+      </div>
+    </template>
   </el-dialog>
 </template>

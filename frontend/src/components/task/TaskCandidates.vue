@@ -54,7 +54,7 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
       <TaskByline role="APPLICANT" :user-id="candidate.applicantId" :name="candidate.nickname" :avatar-url="candidate.avatarUrl" :reputation="candidate"
         :note="formatRelativeTime(candidate.createdAt) + ' 申请'">
         <ChatStartButton :peer-id="candidate.applicantId" :context="{ type: 'TASK', id: taskId }" link />
-        <TaskOptions label="更多申请人操作" :user-id="candidate.applicantId" user-label="举报申请人" />
+        <TaskOptions label="更多申请人操作" :user-id="candidate.applicantId" :user-name="candidate.nickname" user-label="举报申请人" />
       </TaskByline>
       <div class="reply">
         <p class="preserve-lines" :title="formatDateTime(candidate.createdAt)">{{ candidate.message }}</p>

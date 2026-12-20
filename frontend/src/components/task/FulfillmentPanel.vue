@@ -247,7 +247,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <button type="button" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen">
           <History :size="15" />{{ historyOpen ? '收起记录' : '进度记录' }}
         </button>
-        <TaskOptions v-if="peer?.id" label="更多协作操作" :user-id="peer.id" :task-id="!isRequester ? task.id : undefined">
+        <TaskOptions v-if="peer?.id" label="更多协作操作" :user-id="peer.id" :user-name="peer.name" :task-title="task.title" :task-id="!isRequester ? task.id : undefined">
           <el-dropdown-item v-if="isRequester && ended" @click="router.push({ name: 'task-repost', params: { taskId: id } })">再发类似任务</el-dropdown-item>
           <el-dropdown-item v-if="negotiations && permissions.extend" :disabled="negotiations.busy || !negotiations.canExtend" @click="negotiations.openExtend()">{{ negotiations.canExtend ? '延长交付期限' : '已达延期上限' }}</el-dropdown-item>
           <el-dropdown-item v-if="negotiations && !pending" :disabled="negotiations.busy" @click="negotiations.openRelease()">申请解除合作</el-dropdown-item>
