@@ -9,24 +9,16 @@ from ...models.api_response_paged_result_task_overview_item import (
     ApiResponsePagedResultTaskOverviewItem,
 )
 from ...models.error_response import ErrorResponse
-from ...models.task_overview_section import TaskOverviewSection
 from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
     *,
-    section: TaskOverviewSection | Unset = TaskOverviewSection.PENDING,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> dict[str, Any]:
 
     params: dict[str, Any] = {}
-
-    json_section: str | Unset = UNSET
-    if not isinstance(section, Unset):
-        json_section = section.value
-
-    params["section"] = json_section
 
     params["page"] = page
 
@@ -36,7 +28,7 @@ def _get_kwargs(
 
     _kwargs: dict[str, Any] = {
         "method": "get",
-        "url": "/users/me/tasks/overview",
+        "url": "/users/me/tasks/pending",
         "params": params,
     }
 
@@ -76,14 +68,12 @@ def _build_response(
 def sync_detailed(
     *,
     client: AuthenticatedClient,
-    section: TaskOverviewSection | Unset = TaskOverviewSection.PENDING,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> Response[ApiResponsePagedResultTaskOverviewItem | ErrorResponse]:
-    """分页查看本人待处理任务或最近进展
+    """分页查看本人待处理任务
 
     Args:
-        section (TaskOverviewSection | Unset):  Default: TaskOverviewSection.PENDING.
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -96,7 +86,6 @@ def sync_detailed(
     """
 
     kwargs = _get_kwargs(
-        section=section,
         page=page,
         size=size,
     )
@@ -111,14 +100,12 @@ def sync_detailed(
 def sync(
     *,
     client: AuthenticatedClient,
-    section: TaskOverviewSection | Unset = TaskOverviewSection.PENDING,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> ApiResponsePagedResultTaskOverviewItem | ErrorResponse | None:
-    """分页查看本人待处理任务或最近进展
+    """分页查看本人待处理任务
 
     Args:
-        section (TaskOverviewSection | Unset):  Default: TaskOverviewSection.PENDING.
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -132,7 +119,6 @@ def sync(
 
     return sync_detailed(
         client=client,
-        section=section,
         page=page,
         size=size,
     ).parsed
@@ -141,14 +127,12 @@ def sync(
 async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
-    section: TaskOverviewSection | Unset = TaskOverviewSection.PENDING,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> Response[ApiResponsePagedResultTaskOverviewItem | ErrorResponse]:
-    """分页查看本人待处理任务或最近进展
+    """分页查看本人待处理任务
 
     Args:
-        section (TaskOverviewSection | Unset):  Default: TaskOverviewSection.PENDING.
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -161,7 +145,6 @@ async def asyncio_detailed(
     """
 
     kwargs = _get_kwargs(
-        section=section,
         page=page,
         size=size,
     )
@@ -174,14 +157,12 @@ async def asyncio_detailed(
 async def asyncio(
     *,
     client: AuthenticatedClient,
-    section: TaskOverviewSection | Unset = TaskOverviewSection.PENDING,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> ApiResponsePagedResultTaskOverviewItem | ErrorResponse | None:
-    """分页查看本人待处理任务或最近进展
+    """分页查看本人待处理任务
 
     Args:
-        section (TaskOverviewSection | Unset):  Default: TaskOverviewSection.PENDING.
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -196,7 +177,6 @@ async def asyncio(
     return (
         await asyncio_detailed(
             client=client,
-            section=section,
             page=page,
             size=size,
         )

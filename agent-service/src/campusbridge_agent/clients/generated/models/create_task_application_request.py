@@ -15,19 +15,24 @@ class CreateTaskApplicationRequest:
 
     Attributes:
         message (str):
+        terms_version (int):
     """
 
     message: str
+    terms_version: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         message = self.message
+
+        terms_version = self.terms_version
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
                 "message": message,
+                "termsVersion": terms_version,
             }
         )
 
@@ -38,8 +43,11 @@ class CreateTaskApplicationRequest:
         d = dict(src_dict)
         message = d.pop("message")
 
+        terms_version = d.pop("termsVersion")
+
         create_task_application_request = cls(
             message=message,
+            terms_version=terms_version,
         )
 
         create_task_application_request.additional_properties = d

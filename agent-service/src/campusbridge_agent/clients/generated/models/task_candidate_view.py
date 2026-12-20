@@ -2,18 +2,14 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar
+from typing import Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.task_candidate_view_credit_level import TaskCandidateViewCreditLevel
+from ..models.task_candidate_view_campus import TaskCandidateViewCampus
 from ..models.task_candidate_view_status import TaskCandidateViewStatus
 from ..types import UNSET, Unset
-
-if TYPE_CHECKING:
-    from ..models.review_summary import ReviewSummary
-
 
 T = TypeVar("T", bound="TaskCandidateView")
 
@@ -26,14 +22,14 @@ class TaskCandidateView:
         application_id (int | Unset):
         avatar_url (str | Unset):
         bio (str | Unset):
-        campus (str | Unset):
+        campus (TaskCandidateViewCampus | Unset):
         college (str | Unset):
+        completed_count (int | Unset):
         created_at (datetime.datetime | Unset):
-        credit_level (TaskCandidateViewCreditLevel | Unset): 由信用分确定的信用档位
-        credit_score (int | Unset):
         message (str | Unset):
         nickname (str | Unset):
-        review_summary (ReviewSummary | Unset):
+        positive_rate (float | Unset):
+        review_count (int | Unset):
         status (TaskCandidateViewStatus | Unset):
         verified (bool | Unset):
     """
@@ -42,14 +38,14 @@ class TaskCandidateView:
     application_id: int | Unset = UNSET
     avatar_url: str | Unset = UNSET
     bio: str | Unset = UNSET
-    campus: str | Unset = UNSET
+    campus: TaskCandidateViewCampus | Unset = UNSET
     college: str | Unset = UNSET
+    completed_count: int | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
-    credit_level: TaskCandidateViewCreditLevel | Unset = UNSET
-    credit_score: int | Unset = UNSET
     message: str | Unset = UNSET
     nickname: str | Unset = UNSET
-    review_summary: ReviewSummary | Unset = UNSET
+    positive_rate: float | Unset = UNSET
+    review_count: int | Unset = UNSET
     status: TaskCandidateViewStatus | Unset = UNSET
     verified: bool | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -63,27 +59,25 @@ class TaskCandidateView:
 
         bio = self.bio
 
-        campus = self.campus
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
 
         college = self.college
+
+        completed_count = self.completed_count
 
         created_at: str | Unset = UNSET
         if not isinstance(self.created_at, Unset):
             created_at = self.created_at.isoformat()
 
-        credit_level: str | Unset = UNSET
-        if not isinstance(self.credit_level, Unset):
-            credit_level = self.credit_level.value
-
-        credit_score = self.credit_score
-
         message = self.message
 
         nickname = self.nickname
 
-        review_summary: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.review_summary, Unset):
-            review_summary = self.review_summary.to_dict()
+        positive_rate = self.positive_rate
+
+        review_count = self.review_count
 
         status: str | Unset = UNSET
         if not isinstance(self.status, Unset):
@@ -106,18 +100,18 @@ class TaskCandidateView:
             field_dict["campus"] = campus
         if college is not UNSET:
             field_dict["college"] = college
+        if completed_count is not UNSET:
+            field_dict["completedCount"] = completed_count
         if created_at is not UNSET:
             field_dict["createdAt"] = created_at
-        if credit_level is not UNSET:
-            field_dict["creditLevel"] = credit_level
-        if credit_score is not UNSET:
-            field_dict["creditScore"] = credit_score
         if message is not UNSET:
             field_dict["message"] = message
         if nickname is not UNSET:
             field_dict["nickname"] = nickname
-        if review_summary is not UNSET:
-            field_dict["reviewSummary"] = review_summary
+        if positive_rate is not UNSET:
+            field_dict["positiveRate"] = positive_rate
+        if review_count is not UNSET:
+            field_dict["reviewCount"] = review_count
         if status is not UNSET:
             field_dict["status"] = status
         if verified is not UNSET:
@@ -127,8 +121,6 @@ class TaskCandidateView:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
-        from ..models.review_summary import ReviewSummary
-
         d = dict(src_dict)
         applicant_id = d.pop("applicantId", UNSET)
 
@@ -138,9 +130,16 @@ class TaskCandidateView:
 
         bio = d.pop("bio", UNSET)
 
-        campus = d.pop("campus", UNSET)
+        _campus = d.pop("campus", UNSET)
+        campus: TaskCandidateViewCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = TaskCandidateViewCampus(_campus)
 
         college = d.pop("college", UNSET)
+
+        completed_count = d.pop("completedCount", UNSET)
 
         _created_at = d.pop("createdAt", UNSET)
         created_at: datetime.datetime | Unset
@@ -149,25 +148,13 @@ class TaskCandidateView:
         else:
             created_at = datetime.datetime.fromisoformat(_created_at)
 
-        _credit_level = d.pop("creditLevel", UNSET)
-        credit_level: TaskCandidateViewCreditLevel | Unset
-        if isinstance(_credit_level, Unset):
-            credit_level = UNSET
-        else:
-            credit_level = TaskCandidateViewCreditLevel(_credit_level)
-
-        credit_score = d.pop("creditScore", UNSET)
-
         message = d.pop("message", UNSET)
 
         nickname = d.pop("nickname", UNSET)
 
-        _review_summary = d.pop("reviewSummary", UNSET)
-        review_summary: ReviewSummary | Unset
-        if isinstance(_review_summary, Unset):
-            review_summary = UNSET
-        else:
-            review_summary = ReviewSummary.from_dict(_review_summary)
+        positive_rate = d.pop("positiveRate", UNSET)
+
+        review_count = d.pop("reviewCount", UNSET)
 
         _status = d.pop("status", UNSET)
         status: TaskCandidateViewStatus | Unset
@@ -185,12 +172,12 @@ class TaskCandidateView:
             bio=bio,
             campus=campus,
             college=college,
+            completed_count=completed_count,
             created_at=created_at,
-            credit_level=credit_level,
-            credit_score=credit_score,
             message=message,
             nickname=nickname,
-            review_summary=review_summary,
+            positive_rate=positive_rate,
+            review_count=review_count,
             status=status,
             verified=verified,
         )

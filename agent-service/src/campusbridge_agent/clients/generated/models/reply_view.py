@@ -29,6 +29,7 @@ class ReplyView:
         like_count (int | Unset):
         liked_by_current_user (bool | Unset):
         parent_author_name (str | Unset):
+        parent_content_preview (str | Unset): 我的回复中直接引用的可见评论摘要
         parent_reply_id (int | Unset):
         post_id (int | Unset):
         root_reply_id (int | Unset):
@@ -46,6 +47,7 @@ class ReplyView:
     like_count: int | Unset = UNSET
     liked_by_current_user: bool | Unset = UNSET
     parent_author_name: str | Unset = UNSET
+    parent_content_preview: str | Unset = UNSET
     parent_reply_id: int | Unset = UNSET
     post_id: int | Unset = UNSET
     root_reply_id: int | Unset = UNSET
@@ -82,6 +84,8 @@ class ReplyView:
 
         parent_author_name = self.parent_author_name
 
+        parent_content_preview = self.parent_content_preview
+
         parent_reply_id = self.parent_reply_id
 
         post_id = self.post_id
@@ -117,6 +121,8 @@ class ReplyView:
             field_dict["likedByCurrentUser"] = liked_by_current_user
         if parent_author_name is not UNSET:
             field_dict["parentAuthorName"] = parent_author_name
+        if parent_content_preview is not UNSET:
+            field_dict["parentContentPreview"] = parent_content_preview
         if parent_reply_id is not UNSET:
             field_dict["parentReplyId"] = parent_reply_id
         if post_id is not UNSET:
@@ -165,6 +171,8 @@ class ReplyView:
 
         parent_author_name = d.pop("parentAuthorName", UNSET)
 
+        parent_content_preview = d.pop("parentContentPreview", UNSET)
+
         parent_reply_id = d.pop("parentReplyId", UNSET)
 
         post_id = d.pop("postId", UNSET)
@@ -190,6 +198,7 @@ class ReplyView:
             like_count=like_count,
             liked_by_current_user=liked_by_current_user,
             parent_author_name=parent_author_name,
+            parent_content_preview=parent_content_preview,
             parent_reply_id=parent_reply_id,
             post_id=post_id,
             root_reply_id=root_reply_id,

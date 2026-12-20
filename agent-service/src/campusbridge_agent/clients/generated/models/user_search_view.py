@@ -6,6 +6,7 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.user_search_view_campus import UserSearchViewCampus
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="UserSearchView")
@@ -16,14 +17,20 @@ class UserSearchView:
     """
     Attributes:
         avatar_url (str | Unset):
-        campus (str | Unset):
+        bio (str | Unset):
+        campus (UserSearchViewCampus | Unset):
+        college (str | Unset):
+        followed_by_current_user (bool | Unset):
         nickname (str | Unset):
         user_id (int | Unset):
         verified (bool | Unset):
     """
 
     avatar_url: str | Unset = UNSET
-    campus: str | Unset = UNSET
+    bio: str | Unset = UNSET
+    campus: UserSearchViewCampus | Unset = UNSET
+    college: str | Unset = UNSET
+    followed_by_current_user: bool | Unset = UNSET
     nickname: str | Unset = UNSET
     user_id: int | Unset = UNSET
     verified: bool | Unset = UNSET
@@ -32,7 +39,15 @@ class UserSearchView:
     def to_dict(self) -> dict[str, Any]:
         avatar_url = self.avatar_url
 
-        campus = self.campus
+        bio = self.bio
+
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
+
+        college = self.college
+
+        followed_by_current_user = self.followed_by_current_user
 
         nickname = self.nickname
 
@@ -45,8 +60,14 @@ class UserSearchView:
         field_dict.update({})
         if avatar_url is not UNSET:
             field_dict["avatarUrl"] = avatar_url
+        if bio is not UNSET:
+            field_dict["bio"] = bio
         if campus is not UNSET:
             field_dict["campus"] = campus
+        if college is not UNSET:
+            field_dict["college"] = college
+        if followed_by_current_user is not UNSET:
+            field_dict["followedByCurrentUser"] = followed_by_current_user
         if nickname is not UNSET:
             field_dict["nickname"] = nickname
         if user_id is not UNSET:
@@ -61,7 +82,18 @@ class UserSearchView:
         d = dict(src_dict)
         avatar_url = d.pop("avatarUrl", UNSET)
 
-        campus = d.pop("campus", UNSET)
+        bio = d.pop("bio", UNSET)
+
+        _campus = d.pop("campus", UNSET)
+        campus: UserSearchViewCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = UserSearchViewCampus(_campus)
+
+        college = d.pop("college", UNSET)
+
+        followed_by_current_user = d.pop("followedByCurrentUser", UNSET)
 
         nickname = d.pop("nickname", UNSET)
 
@@ -71,7 +103,10 @@ class UserSearchView:
 
         user_search_view = cls(
             avatar_url=avatar_url,
+            bio=bio,
             campus=campus,
+            college=college,
+            followed_by_current_user=followed_by_current_user,
             nickname=nickname,
             user_id=user_id,
             verified=verified,

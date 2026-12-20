@@ -14,7 +14,9 @@ class AgentRuntimeContext:
     thread_id: str | None = None
     run_id: str | None = None
     approved_id: str | None = None
-    auth_retry_count: int = 0
+    write_retry_count: int = 0
+    approved_draft_fields: dict | None = field(default=None, repr=False)
+    recall_cache: dict = field(default_factory=dict, compare=False, repr=False)
 
 
 def authenticate(

@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, Self, TypeVar
+
+from attrs import define as _attrs_define
+from attrs import field as _attrs_field
+
+from ..types import UNSET, Unset
+
+T = TypeVar("T", bound="ReplyLocation")
+
+
+@_attrs_define
+class ReplyLocation:
+    """回复在公开讨论中的位置，偏移量从 0 开始，一级回复没有楼内偏移量
+
+    Attributes:
+        child_offset (int | Unset):
+        root_id (int | Unset):
+        root_offset (int | Unset):
+    """
+
+    child_offset: int | Unset = UNSET
+    root_id: int | Unset = UNSET
+    root_offset: int | Unset = UNSET
+    additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        child_offset = self.child_offset
+
+        root_id = self.root_id
+
+        root_offset = self.root_offset
+
+        field_dict: dict[str, Any] = {}
+        field_dict.update(self.additional_properties)
+        field_dict.update({})
+        if child_offset is not UNSET:
+            field_dict["childOffset"] = child_offset
+        if root_id is not UNSET:
+            field_dict["rootId"] = root_id
+        if root_offset is not UNSET:
+            field_dict["rootOffset"] = root_offset
+
+        return field_dict
+
+    @classmethod
+    def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        d = dict(src_dict)
+        child_offset = d.pop("childOffset", UNSET)
+
+        root_id = d.pop("rootId", UNSET)
+
+        root_offset = d.pop("rootOffset", UNSET)
+
+        reply_location = cls(
+            child_offset=child_offset,
+            root_id=root_id,
+            root_offset=root_offset,
+        )
+
+        reply_location.additional_properties = d
+        return reply_location
+
+    @property
+    def additional_keys(self) -> list[str]:
+        return list(self.additional_properties.keys())
+
+    def __getitem__(self, key: str) -> Any:
+        return self.additional_properties[key]
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self.additional_properties[key] = value
+
+    def __delitem__(self, key: str) -> None:
+        del self.additional_properties[key]
+
+    def __contains__(self, key: str) -> bool:
+        return key in self.additional_properties

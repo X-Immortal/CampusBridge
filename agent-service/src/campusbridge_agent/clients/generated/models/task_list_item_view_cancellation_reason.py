@@ -1,0 +1,15 @@
+from enum import StrEnum
+
+
+class TaskListItemViewCancellationReason(StrEnum):
+    BREACH_REFUND = "BREACH_REFUND"
+    DELIVERY_TIMEOUT = "DELIVERY_TIMEOUT"
+    MUTUAL_RELEASE = "MUTUAL_RELEASE"
+    NO_FAULT_RELEASE = "NO_FAULT_RELEASE"
+    RECRUITMENT_TIMEOUT = "RECRUITMENT_TIMEOUT"
+    REPORT = "REPORT"
+    REQUESTER_CANCELLED = "REQUESTER_CANCELLED"
+    REVIEW_WITHDRAWN = "REVIEW_WITHDRAWN"
+
+    def __str__(self) -> str:
+        return str(self.value)

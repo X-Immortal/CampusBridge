@@ -7,6 +7,7 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.task_draft_view_campus import TaskDraftViewCampus
 from ..models.task_draft_view_category import TaskDraftViewCategory
 from ..models.task_draft_view_matching_mode import TaskDraftViewMatchingMode
 from ..models.task_draft_view_reward_type import TaskDraftViewRewardType
@@ -19,11 +20,13 @@ T = TypeVar("T", bound="TaskDraftView")
 class TaskDraftView:
     """
     Attributes:
-        campus (str | Unset):
+        draft_version (int):
+        campus (TaskDraftViewCampus | Unset):
         category (TaskDraftViewCategory | Unset): 任务品类
         completion_standard (str | Unset):
         created_at (datetime.datetime | Unset):
         deadline (datetime.datetime | Unset):
+        delivery_deadline (datetime.datetime | Unset):
         delivery_location (str | Unset):
         description (str | Unset):
         id (int | Unset):
@@ -39,11 +42,13 @@ class TaskDraftView:
         updated_at (datetime.datetime | Unset):
     """
 
-    campus: str | Unset = UNSET
+    draft_version: int
+    campus: TaskDraftViewCampus | Unset = UNSET
     category: TaskDraftViewCategory | Unset = UNSET
     completion_standard: str | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
     deadline: datetime.datetime | Unset = UNSET
+    delivery_deadline: datetime.datetime | Unset = UNSET
     delivery_location: str | Unset = UNSET
     description: str | Unset = UNSET
     id: int | Unset = UNSET
@@ -60,7 +65,11 @@ class TaskDraftView:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        campus = self.campus
+        draft_version = self.draft_version
+
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
 
         category: str | Unset = UNSET
         if not isinstance(self.category, Unset):
@@ -75,6 +84,10 @@ class TaskDraftView:
         deadline: str | Unset = UNSET
         if not isinstance(self.deadline, Unset):
             deadline = self.deadline.isoformat()
+
+        delivery_deadline: str | Unset = UNSET
+        if not isinstance(self.delivery_deadline, Unset):
+            delivery_deadline = self.delivery_deadline.isoformat()
 
         delivery_location = self.delivery_location
 
@@ -110,7 +123,11 @@ class TaskDraftView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
+        field_dict.update(
+            {
+                "draftVersion": draft_version,
+            }
+        )
         if campus is not UNSET:
             field_dict["campus"] = campus
         if category is not UNSET:
@@ -121,6 +138,8 @@ class TaskDraftView:
             field_dict["createdAt"] = created_at
         if deadline is not UNSET:
             field_dict["deadline"] = deadline
+        if delivery_deadline is not UNSET:
+            field_dict["deliveryDeadline"] = delivery_deadline
         if delivery_location is not UNSET:
             field_dict["deliveryLocation"] = delivery_location
         if description is not UNSET:
@@ -153,7 +172,14 @@ class TaskDraftView:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        campus = d.pop("campus", UNSET)
+        draft_version = d.pop("draftVersion")
+
+        _campus = d.pop("campus", UNSET)
+        campus: TaskDraftViewCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = TaskDraftViewCampus(_campus)
 
         _category = d.pop("category", UNSET)
         category: TaskDraftViewCategory | Unset
@@ -177,6 +203,13 @@ class TaskDraftView:
             deadline = UNSET
         else:
             deadline = datetime.datetime.fromisoformat(_deadline)
+
+        _delivery_deadline = d.pop("deliveryDeadline", UNSET)
+        delivery_deadline: datetime.datetime | Unset
+        if isinstance(_delivery_deadline, Unset):
+            delivery_deadline = UNSET
+        else:
+            delivery_deadline = datetime.datetime.fromisoformat(_delivery_deadline)
 
         delivery_location = d.pop("deliveryLocation", UNSET)
 
@@ -220,11 +253,13 @@ class TaskDraftView:
             updated_at = datetime.datetime.fromisoformat(_updated_at)
 
         task_draft_view = cls(
+            draft_version=draft_version,
             campus=campus,
             category=category,
             completion_standard=completion_standard,
             created_at=created_at,
             deadline=deadline,
+            delivery_deadline=delivery_deadline,
             delivery_location=delivery_location,
             description=description,
             id=id,

@@ -15,12 +15,11 @@ T = TypeVar("T", bound="ReviewView")
 
 @_attrs_define
 class ReviewView:
-    """单次履约评价
+    """任务评价
 
     Attributes:
         comment (str | Unset):
         created_at (datetime.datetime | Unset):
-        fulfillment_id (int | Unset):
         id (int | Unset):
         rating (int | Unset):
         reviewee_id (int | Unset):
@@ -31,7 +30,6 @@ class ReviewView:
 
     comment: str | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
-    fulfillment_id: int | Unset = UNSET
     id: int | Unset = UNSET
     rating: int | Unset = UNSET
     reviewee_id: int | Unset = UNSET
@@ -46,8 +44,6 @@ class ReviewView:
         created_at: str | Unset = UNSET
         if not isinstance(self.created_at, Unset):
             created_at = self.created_at.isoformat()
-
-        fulfillment_id = self.fulfillment_id
 
         id = self.id
 
@@ -70,8 +66,6 @@ class ReviewView:
             field_dict["comment"] = comment
         if created_at is not UNSET:
             field_dict["createdAt"] = created_at
-        if fulfillment_id is not UNSET:
-            field_dict["fulfillmentId"] = fulfillment_id
         if id is not UNSET:
             field_dict["id"] = id
         if rating is not UNSET:
@@ -99,8 +93,6 @@ class ReviewView:
         else:
             created_at = datetime.datetime.fromisoformat(_created_at)
 
-        fulfillment_id = d.pop("fulfillmentId", UNSET)
-
         id = d.pop("id", UNSET)
 
         rating = d.pop("rating", UNSET)
@@ -121,7 +113,6 @@ class ReviewView:
         review_view = cls(
             comment=comment,
             created_at=created_at,
-            fulfillment_id=fulfillment_id,
             id=id,
             rating=rating,
             reviewee_id=reviewee_id,

@@ -2,7 +2,6 @@ from enum import StrEnum
 
 
 class PunishReportRequestSeverity(StrEnum):
-    MINOR = "MINOR"
     MODERATE = "MODERATE"
     SEVERE = "SEVERE"
 

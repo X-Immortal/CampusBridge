@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -16,19 +16,27 @@ class ReadAllNotificationsView:
     """
     Attributes:
         updated_count (int | Unset):
+        updated_ids (list[int] | Unset):
     """
 
     updated_count: int | Unset = UNSET
+    updated_ids: list[int] | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         updated_count = self.updated_count
+
+        updated_ids: list[int] | Unset = UNSET
+        if not isinstance(self.updated_ids, Unset):
+            updated_ids = self.updated_ids
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update({})
         if updated_count is not UNSET:
             field_dict["updatedCount"] = updated_count
+        if updated_ids is not UNSET:
+            field_dict["updatedIds"] = updated_ids
 
         return field_dict
 
@@ -37,8 +45,11 @@ class ReadAllNotificationsView:
         d = dict(src_dict)
         updated_count = d.pop("updatedCount", UNSET)
 
+        updated_ids = cast(list[int], d.pop("updatedIds", UNSET))
+
         read_all_notifications_view = cls(
             updated_count=updated_count,
+            updated_ids=updated_ids,
         )
 
         read_all_notifications_view.additional_properties = d

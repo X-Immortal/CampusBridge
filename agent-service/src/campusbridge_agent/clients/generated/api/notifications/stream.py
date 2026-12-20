@@ -7,7 +7,7 @@ from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.error_response import ErrorResponse
 from ...models.notification_view import NotificationView
-from ...models.read_all_notifications_view import ReadAllNotificationsView
+from ...models.read_all_notifications_event import ReadAllNotificationsEvent
 from ...types import Response
 
 
@@ -23,12 +23,12 @@ def _get_kwargs() -> dict[str, Any]:
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> ErrorResponse | NotificationView | ReadAllNotificationsView | str | None:
+) -> ErrorResponse | NotificationView | ReadAllNotificationsEvent | str | None:
     if response.status_code == 200:
 
         def _parse_response_200(
             data: object,
-        ) -> NotificationView | ReadAllNotificationsView | str:
+        ) -> NotificationView | ReadAllNotificationsEvent | str:
             try:
                 if not isinstance(data, dict):
                     raise TypeError()
@@ -40,12 +40,12 @@ def _parse_response(
             try:
                 if not isinstance(data, dict):
                     raise TypeError()
-                response_200_type_2 = ReadAllNotificationsView.from_dict(data)
+                response_200_type_2 = ReadAllNotificationsEvent.from_dict(data)
 
                 return response_200_type_2
             except (TypeError, ValueError, AttributeError, KeyError):
                 pass
-            return cast(NotificationView | ReadAllNotificationsView | str, data)
+            return cast(NotificationView | ReadAllNotificationsEvent | str, data)
 
         response_200 = _parse_response_200(response.text)
 
@@ -69,7 +69,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> Response[ErrorResponse | NotificationView | ReadAllNotificationsView | str]:
+) -> Response[ErrorResponse | NotificationView | ReadAllNotificationsEvent | str]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -81,7 +81,7 @@ def _build_response(
 def sync_detailed(
     *,
     client: AuthenticatedClient,
-) -> Response[ErrorResponse | NotificationView | ReadAllNotificationsView | str]:
+) -> Response[ErrorResponse | NotificationView | ReadAllNotificationsEvent | str]:
     """订阅站内通知流
 
      connected 携带 ok。notification.created 与 notification.read 携带单条通知。
@@ -92,7 +92,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ErrorResponse | NotificationView | ReadAllNotificationsView | str]
+        Response[ErrorResponse | NotificationView | ReadAllNotificationsEvent | str]
     """
 
     kwargs = _get_kwargs()
@@ -107,7 +107,7 @@ def sync_detailed(
 def sync(
     *,
     client: AuthenticatedClient,
-) -> ErrorResponse | NotificationView | ReadAllNotificationsView | str | None:
+) -> ErrorResponse | NotificationView | ReadAllNotificationsEvent | str | None:
     """订阅站内通知流
 
      connected 携带 ok。notification.created 与 notification.read 携带单条通知。
@@ -118,7 +118,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ErrorResponse | NotificationView | ReadAllNotificationsView | str
+        ErrorResponse | NotificationView | ReadAllNotificationsEvent | str
     """
 
     return sync_detailed(
@@ -129,7 +129,7 @@ def sync(
 async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
-) -> Response[ErrorResponse | NotificationView | ReadAllNotificationsView | str]:
+) -> Response[ErrorResponse | NotificationView | ReadAllNotificationsEvent | str]:
     """订阅站内通知流
 
      connected 携带 ok。notification.created 与 notification.read 携带单条通知。
@@ -140,7 +140,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ErrorResponse | NotificationView | ReadAllNotificationsView | str]
+        Response[ErrorResponse | NotificationView | ReadAllNotificationsEvent | str]
     """
 
     kwargs = _get_kwargs()
@@ -153,7 +153,7 @@ async def asyncio_detailed(
 async def asyncio(
     *,
     client: AuthenticatedClient,
-) -> ErrorResponse | NotificationView | ReadAllNotificationsView | str | None:
+) -> ErrorResponse | NotificationView | ReadAllNotificationsEvent | str | None:
     """订阅站内通知流
 
      connected 携带 ok。notification.created 与 notification.read 携带单条通知。
@@ -164,7 +164,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ErrorResponse | NotificationView | ReadAllNotificationsView | str
+        ErrorResponse | NotificationView | ReadAllNotificationsEvent | str
     """
 
     return (

@@ -9,6 +9,7 @@ from ...models.api_response_paged_result_task_list_item_view import (
     ApiResponsePagedResultTaskListItemView,
 )
 from ...models.error_response import ErrorResponse
+from ...models.list_my_tasks_campus import ListMyTasksCampus
 from ...models.list_my_tasks_category import ListMyTasksCategory
 from ...models.list_my_tasks_reward_type import ListMyTasksRewardType
 from ...models.list_my_tasks_role import ListMyTasksRole
@@ -23,7 +24,7 @@ def _get_kwargs(
     role: ListMyTasksRole | Unset = UNSET,
     keyword: str | Unset = UNSET,
     category: ListMyTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListMyTasksCampus | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -52,7 +53,11 @@ def _get_kwargs(
 
     params["category"] = json_category
 
-    params["campus"] = campus
+    json_campus: str | Unset = UNSET
+    if not isinstance(campus, Unset):
+        json_campus = campus.value
+
+    params["campus"] = json_campus
 
     json_reward_type: str | Unset = UNSET
     if not isinstance(reward_type, Unset):
@@ -123,7 +128,7 @@ def sync_detailed(
     role: ListMyTasksRole | Unset = UNSET,
     keyword: str | Unset = UNSET,
     category: ListMyTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListMyTasksCampus | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -132,11 +137,11 @@ def sync_detailed(
     """查询个人任务工作台
 
     Args:
-        status (ListMyTasksStatus | Unset): 任务发布与招募状态
+        status (ListMyTasksStatus | Unset): 任务状态
         role (ListMyTasksRole | Unset):
         keyword (str | Unset):
         category (ListMyTasksCategory | Unset): 任务品类
-        campus (str | Unset):
+        campus (ListMyTasksCampus | Unset):
         reward_type (ListMyTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListMyTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -176,7 +181,7 @@ def sync(
     role: ListMyTasksRole | Unset = UNSET,
     keyword: str | Unset = UNSET,
     category: ListMyTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListMyTasksCampus | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -185,11 +190,11 @@ def sync(
     """查询个人任务工作台
 
     Args:
-        status (ListMyTasksStatus | Unset): 任务发布与招募状态
+        status (ListMyTasksStatus | Unset): 任务状态
         role (ListMyTasksRole | Unset):
         keyword (str | Unset):
         category (ListMyTasksCategory | Unset): 任务品类
-        campus (str | Unset):
+        campus (ListMyTasksCampus | Unset):
         reward_type (ListMyTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListMyTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -224,7 +229,7 @@ async def asyncio_detailed(
     role: ListMyTasksRole | Unset = UNSET,
     keyword: str | Unset = UNSET,
     category: ListMyTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListMyTasksCampus | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -233,11 +238,11 @@ async def asyncio_detailed(
     """查询个人任务工作台
 
     Args:
-        status (ListMyTasksStatus | Unset): 任务发布与招募状态
+        status (ListMyTasksStatus | Unset): 任务状态
         role (ListMyTasksRole | Unset):
         keyword (str | Unset):
         category (ListMyTasksCategory | Unset): 任务品类
-        campus (str | Unset):
+        campus (ListMyTasksCampus | Unset):
         reward_type (ListMyTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListMyTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -275,7 +280,7 @@ async def asyncio(
     role: ListMyTasksRole | Unset = UNSET,
     keyword: str | Unset = UNSET,
     category: ListMyTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListMyTasksCampus | Unset = UNSET,
     reward_type: ListMyTasksRewardType | Unset = UNSET,
     sort_by: ListMyTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -284,11 +289,11 @@ async def asyncio(
     """查询个人任务工作台
 
     Args:
-        status (ListMyTasksStatus | Unset): 任务发布与招募状态
+        status (ListMyTasksStatus | Unset): 任务状态
         role (ListMyTasksRole | Unset):
         keyword (str | Unset):
         category (ListMyTasksCategory | Unset): 任务品类
-        campus (str | Unset):
+        campus (ListMyTasksCampus | Unset):
         reward_type (ListMyTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListMyTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.

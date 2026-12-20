@@ -11,8 +11,8 @@ from ..types import UNSET, Unset
 if TYPE_CHECKING:
     from ..models.completion_submission_view import CompletionSubmissionView
     from ..models.evidence import Evidence
-    from ..models.fulfillment_history_view import FulfillmentHistoryView
     from ..models.task_dispute_view import TaskDisputeView
+    from ..models.task_history_view import TaskHistoryView
 
 
 T = TypeVar("T", bound="DisputeView")
@@ -22,19 +22,23 @@ T = TypeVar("T", bound="DisputeView")
 class DisputeView:
     """
     Attributes:
+        latest_evidence_id (int): 最新补证的任务历史编号，无补证为 0
         dispute (TaskDisputeView | Unset):
-        history (list[FulfillmentHistoryView] | Unset):
+        history (list[TaskHistoryView] | Unset):
         images (list[Evidence] | Unset):
         submissions (list[CompletionSubmissionView] | Unset):
     """
 
+    latest_evidence_id: int
     dispute: TaskDisputeView | Unset = UNSET
-    history: list[FulfillmentHistoryView] | Unset = UNSET
+    history: list[TaskHistoryView] | Unset = UNSET
     images: list[Evidence] | Unset = UNSET
     submissions: list[CompletionSubmissionView] | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        latest_evidence_id = self.latest_evidence_id
+
         dispute: dict[str, Any] | Unset = UNSET
         if not isinstance(self.dispute, Unset):
             dispute = self.dispute.to_dict()
@@ -62,7 +66,11 @@ class DisputeView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
+        field_dict.update(
+            {
+                "latestEvidenceId": latest_evidence_id,
+            }
+        )
         if dispute is not UNSET:
             field_dict["dispute"] = dispute
         if history is not UNSET:
@@ -78,10 +86,12 @@ class DisputeView:
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         from ..models.completion_submission_view import CompletionSubmissionView
         from ..models.evidence import Evidence
-        from ..models.fulfillment_history_view import FulfillmentHistoryView
         from ..models.task_dispute_view import TaskDisputeView
+        from ..models.task_history_view import TaskHistoryView
 
         d = dict(src_dict)
+        latest_evidence_id = d.pop("latestEvidenceId")
+
         _dispute = d.pop("dispute", UNSET)
         dispute: TaskDisputeView | Unset
         if isinstance(_dispute, Unset):
@@ -90,11 +100,11 @@ class DisputeView:
             dispute = TaskDisputeView.from_dict(_dispute)
 
         _history = d.pop("history", UNSET)
-        history: list[FulfillmentHistoryView] | Unset = UNSET
+        history: list[TaskHistoryView] | Unset = UNSET
         if _history is not UNSET:
             history = []
             for history_item_data in _history:
-                history_item = FulfillmentHistoryView.from_dict(history_item_data)
+                history_item = TaskHistoryView.from_dict(history_item_data)
 
                 history.append(history_item)
 
@@ -119,6 +129,7 @@ class DisputeView:
                 submissions.append(submissions_item)
 
         dispute_view = cls(
+            latest_evidence_id=latest_evidence_id,
             dispute=dispute,
             history=history,
             images=images,

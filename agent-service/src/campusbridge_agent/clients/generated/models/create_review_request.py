@@ -18,20 +18,16 @@ class CreateReviewRequest:
     Attributes:
         rating (int):
         comment (str | Unset):
-        fulfillment_id (int | Unset):
     """
 
     rating: int
     comment: str | Unset = UNSET
-    fulfillment_id: int | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         rating = self.rating
 
         comment = self.comment
-
-        fulfillment_id = self.fulfillment_id
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -42,8 +38,6 @@ class CreateReviewRequest:
         )
         if comment is not UNSET:
             field_dict["comment"] = comment
-        if fulfillment_id is not UNSET:
-            field_dict["fulfillmentId"] = fulfillment_id
 
         return field_dict
 
@@ -54,12 +48,9 @@ class CreateReviewRequest:
 
         comment = d.pop("comment", UNSET)
 
-        fulfillment_id = d.pop("fulfillmentId", UNSET)
-
         create_review_request = cls(
             rating=rating,
             comment=comment,
-            fulfillment_id=fulfillment_id,
         )
 
         create_review_request.additional_properties = d

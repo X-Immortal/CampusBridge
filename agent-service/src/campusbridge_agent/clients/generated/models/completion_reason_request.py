@@ -13,19 +13,15 @@ T = TypeVar("T", bound="CompletionReasonRequest")
 class CompletionReasonRequest:
     """
     Attributes:
-        fulfillment_id (int):
         proof_id (int):
         reason (str):
     """
 
-    fulfillment_id: int
     proof_id: int
     reason: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        fulfillment_id = self.fulfillment_id
-
         proof_id = self.proof_id
 
         reason = self.reason
@@ -34,7 +30,6 @@ class CompletionReasonRequest:
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
-                "fulfillmentId": fulfillment_id,
                 "proofId": proof_id,
                 "reason": reason,
             }
@@ -45,14 +40,11 @@ class CompletionReasonRequest:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        fulfillment_id = d.pop("fulfillmentId")
-
         proof_id = d.pop("proofId")
 
         reason = d.pop("reason")
 
         completion_reason_request = cls(
-            fulfillment_id=fulfillment_id,
             proof_id=proof_id,
             reason=reason,
         )

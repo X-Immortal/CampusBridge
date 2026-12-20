@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql import ColumnElement
 
 from campusbridge_agent.auth import AgentRuntimeContext
-from campusbridge_agent.harness.state import PendingApproval
 from campusbridge_agent.memory.schema import ExecutionStatus, write_executions
+from campusbridge_agent.schemas import PendingApproval
 
 
 class Executions:
@@ -47,7 +47,7 @@ class Executions:
                 approval_id=approval["approval_id"],
                 action_name=approval["action_name"],
                 param_digest=approval["param_digest"],
-                result_summary={"stateVersion": approval["state_version"]},
+                result_summary={},
             )
             .on_conflict_do_nothing(constraint="uq_agent_write_approval")
             .returning(
@@ -72,7 +72,7 @@ class Executions:
             )
             .values(
                 status=status,
-                result_summary={"stateVersion": approval["state_version"], "result": result},
+                result_summary={"result": result},
                 business_entity_id=result.get("id") or result.get("taskId"),
                 updated_at=func.now(),
             )
@@ -80,7 +80,7 @@ class Executions:
         async with self.engine.begin() as connection:
             await connection.execute(statement)
 
-    async def release_auth_failure(self, context: AgentRuntimeContext, approval_id: str) -> None:
+    async def release_pending(self, context: AgentRuntimeContext, approval_id: str) -> None:
         async with self.engine.begin() as connection:
             await connection.execute(
                 delete(write_executions).where(

@@ -9,6 +9,7 @@ from ...models.api_response_paged_result_content_item_view import (
     ApiResponsePagedResultContentItemView,
 )
 from ...models.error_response import ErrorResponse
+from ...models.list_content_campus import ListContentCampus
 from ...models.list_content_category import ListContentCategory
 from ...models.list_content_item_types_item import ListContentItemTypesItem
 from ...models.list_content_reward_type import ListContentRewardType
@@ -23,7 +24,7 @@ def _get_kwargs(
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
     following_only: bool | Unset = UNSET,
     category: ListContentCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListContentCampus | Unset = UNSET,
     reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -53,7 +54,11 @@ def _get_kwargs(
 
     params["category"] = json_category
 
-    params["campus"] = campus
+    json_campus: str | Unset = UNSET
+    if not isinstance(campus, Unset):
+        json_campus = campus.value
+
+    params["campus"] = json_campus
 
     json_reward_type: str | Unset = UNSET
     if not isinstance(reward_type, Unset):
@@ -120,7 +125,7 @@ def sync_detailed(
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
     following_only: bool | Unset = UNSET,
     category: ListContentCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListContentCampus | Unset = UNSET,
     reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -134,7 +139,7 @@ def sync_detailed(
         item_types (list[ListContentItemTypesItem] | Unset):
         following_only (bool | Unset): 只看已关注用户发布的内容，需要登录
         category (ListContentCategory | Unset): 任务品类
-        campus (str | Unset): 按任务所在校区筛选；设置后只返回任务条目
+        campus (ListContentCampus | Unset): 按任务所在校区筛选；设置后只返回任务条目
         reward_type (ListContentRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListContentSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -176,7 +181,7 @@ def sync(
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
     following_only: bool | Unset = UNSET,
     category: ListContentCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListContentCampus | Unset = UNSET,
     reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -190,7 +195,7 @@ def sync(
         item_types (list[ListContentItemTypesItem] | Unset):
         following_only (bool | Unset): 只看已关注用户发布的内容，需要登录
         category (ListContentCategory | Unset): 任务品类
-        campus (str | Unset): 按任务所在校区筛选；设置后只返回任务条目
+        campus (ListContentCampus | Unset): 按任务所在校区筛选；设置后只返回任务条目
         reward_type (ListContentRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListContentSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -227,7 +232,7 @@ async def asyncio_detailed(
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
     following_only: bool | Unset = UNSET,
     category: ListContentCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListContentCampus | Unset = UNSET,
     reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -241,7 +246,7 @@ async def asyncio_detailed(
         item_types (list[ListContentItemTypesItem] | Unset):
         following_only (bool | Unset): 只看已关注用户发布的内容，需要登录
         category (ListContentCategory | Unset): 任务品类
-        campus (str | Unset): 按任务所在校区筛选；设置后只返回任务条目
+        campus (ListContentCampus | Unset): 按任务所在校区筛选；设置后只返回任务条目
         reward_type (ListContentRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListContentSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -281,7 +286,7 @@ async def asyncio(
     item_types: list[ListContentItemTypesItem] | Unset = UNSET,
     following_only: bool | Unset = UNSET,
     category: ListContentCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListContentCampus | Unset = UNSET,
     reward_type: ListContentRewardType | Unset = UNSET,
     sort_by: ListContentSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -295,7 +300,7 @@ async def asyncio(
         item_types (list[ListContentItemTypesItem] | Unset):
         following_only (bool | Unset): 只看已关注用户发布的内容，需要登录
         category (ListContentCategory | Unset): 任务品类
-        campus (str | Unset): 按任务所在校区筛选；设置后只返回任务条目
+        campus (ListContentCampus | Unset): 按任务所在校区筛选；设置后只返回任务条目
         reward_type (ListContentRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListContentSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.

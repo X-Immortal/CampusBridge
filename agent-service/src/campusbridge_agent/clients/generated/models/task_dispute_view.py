@@ -10,6 +10,7 @@ from attrs import field as _attrs_field
 from ..models.task_dispute_view_initiator_role import TaskDisputeViewInitiatorRole
 from ..models.task_dispute_view_ruling import TaskDisputeViewRuling
 from ..models.task_dispute_view_status import TaskDisputeViewStatus
+from ..models.task_dispute_view_task_status import TaskDisputeViewTaskStatus
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="TaskDisputeView")
@@ -20,7 +21,6 @@ class TaskDisputeView:
     """
     Attributes:
         created_at (datetime.datetime | Unset):
-        fulfillment_id (int | Unset):
         handled_at (datetime.datetime | Unset):
         handler_id (int | Unset):
         id (int | Unset):
@@ -31,10 +31,10 @@ class TaskDisputeView:
         ruling_note (str | Unset):
         status (TaskDisputeViewStatus | Unset):
         task_id (int | Unset):
+        task_status (TaskDisputeViewTaskStatus | Unset): 任务状态
     """
 
     created_at: datetime.datetime | Unset = UNSET
-    fulfillment_id: int | Unset = UNSET
     handled_at: datetime.datetime | Unset = UNSET
     handler_id: int | Unset = UNSET
     id: int | Unset = UNSET
@@ -45,14 +45,13 @@ class TaskDisputeView:
     ruling_note: str | Unset = UNSET
     status: TaskDisputeViewStatus | Unset = UNSET
     task_id: int | Unset = UNSET
+    task_status: TaskDisputeViewTaskStatus | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         created_at: str | Unset = UNSET
         if not isinstance(self.created_at, Unset):
             created_at = self.created_at.isoformat()
-
-        fulfillment_id = self.fulfillment_id
 
         handled_at: str | Unset = UNSET
         if not isinstance(self.handled_at, Unset):
@@ -82,13 +81,15 @@ class TaskDisputeView:
 
         task_id = self.task_id
 
+        task_status: str | Unset = UNSET
+        if not isinstance(self.task_status, Unset):
+            task_status = self.task_status.value
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update({})
         if created_at is not UNSET:
             field_dict["createdAt"] = created_at
-        if fulfillment_id is not UNSET:
-            field_dict["fulfillmentId"] = fulfillment_id
         if handled_at is not UNSET:
             field_dict["handledAt"] = handled_at
         if handler_id is not UNSET:
@@ -109,6 +110,8 @@ class TaskDisputeView:
             field_dict["status"] = status
         if task_id is not UNSET:
             field_dict["taskId"] = task_id
+        if task_status is not UNSET:
+            field_dict["taskStatus"] = task_status
 
         return field_dict
 
@@ -121,8 +124,6 @@ class TaskDisputeView:
             created_at = UNSET
         else:
             created_at = datetime.datetime.fromisoformat(_created_at)
-
-        fulfillment_id = d.pop("fulfillmentId", UNSET)
 
         _handled_at = d.pop("handledAt", UNSET)
         handled_at: datetime.datetime | Unset
@@ -164,9 +165,15 @@ class TaskDisputeView:
 
         task_id = d.pop("taskId", UNSET)
 
+        _task_status = d.pop("taskStatus", UNSET)
+        task_status: TaskDisputeViewTaskStatus | Unset
+        if isinstance(_task_status, Unset):
+            task_status = UNSET
+        else:
+            task_status = TaskDisputeViewTaskStatus(_task_status)
+
         task_dispute_view = cls(
             created_at=created_at,
-            fulfillment_id=fulfillment_id,
             handled_at=handled_at,
             handler_id=handler_id,
             id=id,
@@ -177,6 +184,7 @@ class TaskDisputeView:
             ruling_note=ruling_note,
             status=status,
             task_id=task_id,
+            task_status=task_status,
         )
 
         task_dispute_view.additional_properties = d

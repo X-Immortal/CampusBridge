@@ -9,21 +9,29 @@ from ...client import AuthenticatedClient, Client
 from ...models.api_response_task_draft_view import ApiResponseTaskDraftView
 from ...models.error_response import ErrorResponse
 from ...models.save_task_draft_request import SaveTaskDraftRequest
-from ...types import Response
+from ...types import UNSET, Response
 
 
 def _get_kwargs(
     draft_id: int,
     *,
     body: SaveTaskDraftRequest,
+    draft_version: int,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
+
+    params: dict[str, Any] = {}
+
+    params["draftVersion"] = draft_version
+
+    params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
     _kwargs: dict[str, Any] = {
         "method": "put",
         "url": "/task-drafts/{draft_id}".format(
             draft_id=quote(str(draft_id), safe=""),
         ),
+        "params": params,
     }
 
     _kwargs["json"] = body.to_dict()
@@ -62,6 +70,11 @@ def _parse_response(
 
         return response_404
 
+    if response.status_code == 409:
+        response_409 = ErrorResponse.from_dict(response.json())
+
+        return response_409
+
     if client.raise_on_unexpected_status:
         raise errors.UnexpectedStatus(response.status_code, response.content)
     else:
@@ -84,11 +97,13 @@ def sync_detailed(
     *,
     client: AuthenticatedClient,
     body: SaveTaskDraftRequest,
+    draft_version: int,
 ) -> Response[ApiResponseTaskDraftView | ErrorResponse]:
     """更新本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
         body (SaveTaskDraftRequest): 可分次填写的任务草稿
 
     Raises:
@@ -102,6 +117,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         draft_id=draft_id,
         body=body,
+        draft_version=draft_version,
     )
 
     response = client.get_httpx_client().request(
@@ -116,11 +132,13 @@ def sync(
     *,
     client: AuthenticatedClient,
     body: SaveTaskDraftRequest,
+    draft_version: int,
 ) -> ApiResponseTaskDraftView | ErrorResponse | None:
     """更新本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
         body (SaveTaskDraftRequest): 可分次填写的任务草稿
 
     Raises:
@@ -135,6 +153,7 @@ def sync(
         draft_id=draft_id,
         client=client,
         body=body,
+        draft_version=draft_version,
     ).parsed
 
 
@@ -143,11 +162,13 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
     body: SaveTaskDraftRequest,
+    draft_version: int,
 ) -> Response[ApiResponseTaskDraftView | ErrorResponse]:
     """更新本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
         body (SaveTaskDraftRequest): 可分次填写的任务草稿
 
     Raises:
@@ -161,6 +182,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         draft_id=draft_id,
         body=body,
+        draft_version=draft_version,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -173,11 +195,13 @@ async def asyncio(
     *,
     client: AuthenticatedClient,
     body: SaveTaskDraftRequest,
+    draft_version: int,
 ) -> ApiResponseTaskDraftView | ErrorResponse | None:
     """更新本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
         body (SaveTaskDraftRequest): 可分次填写的任务草稿
 
     Raises:
@@ -193,5 +217,6 @@ async def asyncio(
             draft_id=draft_id,
             client=client,
             body=body,
+            draft_version=draft_version,
         )
     ).parsed

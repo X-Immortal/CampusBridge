@@ -35,6 +35,11 @@ def _parse_response(
 
         return response_401
 
+    if response.status_code == 409:
+        response_409 = ErrorResponse.from_dict(response.json())
+
+        return response_409
+
     if client.raise_on_unexpected_status:
         raise errors.UnexpectedStatus(response.status_code, response.content)
     else:
@@ -57,6 +62,8 @@ def sync_detailed(
     client: AuthenticatedClient,
 ) -> Response[ApiResponseReadAllNotificationsView | ErrorResponse]:
     """标记全部通知已读
+
+     返回本次由未读变为已读的通知数量和编号。
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -81,6 +88,8 @@ def sync(
 ) -> ApiResponseReadAllNotificationsView | ErrorResponse | None:
     """标记全部通知已读
 
+     返回本次由未读变为已读的通知数量和编号。
+
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
@@ -99,6 +108,8 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
 ) -> Response[ApiResponseReadAllNotificationsView | ErrorResponse]:
     """标记全部通知已读
+
+     返回本次由未读变为已读的通知数量和编号。
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -120,6 +131,8 @@ async def asyncio(
     client: AuthenticatedClient,
 ) -> ApiResponseReadAllNotificationsView | ErrorResponse | None:
     """标记全部通知已读
+
+     返回本次由未读变为已读的通知数量和编号。
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

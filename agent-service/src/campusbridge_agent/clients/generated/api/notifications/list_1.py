@@ -9,6 +9,7 @@ from ...models.api_response_paged_result_notification_view import (
     ApiResponsePagedResultNotificationView,
 )
 from ...models.error_response import ErrorResponse
+from ...models.list_1_category import List1Category
 from ...models.list_1_types_item import List1TypesItem
 from ...types import UNSET, Response, Unset
 
@@ -16,6 +17,7 @@ from ...types import UNSET, Response, Unset
 def _get_kwargs(
     *,
     unread_only: bool | Unset = UNSET,
+    category: List1Category | Unset = UNSET,
     types: list[List1TypesItem] | Unset = UNSET,
     keyword: str | Unset = UNSET,
     page: int | Unset = 1,
@@ -25,6 +27,12 @@ def _get_kwargs(
     params: dict[str, Any] = {}
 
     params["unreadOnly"] = unread_only
+
+    json_category: str | Unset = UNSET
+    if not isinstance(category, Unset):
+        json_category = category.value
+
+    params["category"] = json_category
 
     json_types: list[str] | Unset = UNSET
     if not isinstance(types, Unset):
@@ -91,6 +99,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient,
     unread_only: bool | Unset = UNSET,
+    category: List1Category | Unset = UNSET,
     types: list[List1TypesItem] | Unset = UNSET,
     keyword: str | Unset = UNSET,
     page: int | Unset = 1,
@@ -100,6 +109,7 @@ def sync_detailed(
 
     Args:
         unread_only (bool | Unset):
+        category (List1Category | Unset):
         types (list[List1TypesItem] | Unset):
         keyword (str | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -115,6 +125,7 @@ def sync_detailed(
 
     kwargs = _get_kwargs(
         unread_only=unread_only,
+        category=category,
         types=types,
         keyword=keyword,
         page=page,
@@ -132,6 +143,7 @@ def sync(
     *,
     client: AuthenticatedClient,
     unread_only: bool | Unset = UNSET,
+    category: List1Category | Unset = UNSET,
     types: list[List1TypesItem] | Unset = UNSET,
     keyword: str | Unset = UNSET,
     page: int | Unset = 1,
@@ -141,6 +153,7 @@ def sync(
 
     Args:
         unread_only (bool | Unset):
+        category (List1Category | Unset):
         types (list[List1TypesItem] | Unset):
         keyword (str | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -157,6 +170,7 @@ def sync(
     return sync_detailed(
         client=client,
         unread_only=unread_only,
+        category=category,
         types=types,
         keyword=keyword,
         page=page,
@@ -168,6 +182,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
     unread_only: bool | Unset = UNSET,
+    category: List1Category | Unset = UNSET,
     types: list[List1TypesItem] | Unset = UNSET,
     keyword: str | Unset = UNSET,
     page: int | Unset = 1,
@@ -177,6 +192,7 @@ async def asyncio_detailed(
 
     Args:
         unread_only (bool | Unset):
+        category (List1Category | Unset):
         types (list[List1TypesItem] | Unset):
         keyword (str | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -192,6 +208,7 @@ async def asyncio_detailed(
 
     kwargs = _get_kwargs(
         unread_only=unread_only,
+        category=category,
         types=types,
         keyword=keyword,
         page=page,
@@ -207,6 +224,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient,
     unread_only: bool | Unset = UNSET,
+    category: List1Category | Unset = UNSET,
     types: list[List1TypesItem] | Unset = UNSET,
     keyword: str | Unset = UNSET,
     page: int | Unset = 1,
@@ -216,6 +234,7 @@ async def asyncio(
 
     Args:
         unread_only (bool | Unset):
+        category (List1Category | Unset):
         types (list[List1TypesItem] | Unset):
         keyword (str | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -233,6 +252,7 @@ async def asyncio(
         await asyncio_detailed(
             client=client,
             unread_only=unread_only,
+            category=category,
             types=types,
             keyword=keyword,
             page=page,

@@ -6,7 +6,7 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.user_profile_view_credit_level import UserProfileViewCreditLevel
+from ..models.user_profile_view_campus import UserProfileViewCampus
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="UserProfileView")
@@ -18,10 +18,8 @@ class UserProfileView:
     Attributes:
         avatar_url (str | Unset):
         bio (str | Unset):
-        campus (str | Unset):
+        campus (UserProfileViewCampus | Unset):
         college (str | Unset):
-        credit_level (UserProfileViewCreditLevel | Unset): 由信用分确定的信用档位
-        credit_score (int | Unset):
         interest_tags (list[str] | Unset):
         masked_student_number (str | Unset):
         nickname (str | Unset):
@@ -32,10 +30,8 @@ class UserProfileView:
 
     avatar_url: str | Unset = UNSET
     bio: str | Unset = UNSET
-    campus: str | Unset = UNSET
+    campus: UserProfileViewCampus | Unset = UNSET
     college: str | Unset = UNSET
-    credit_level: UserProfileViewCreditLevel | Unset = UNSET
-    credit_score: int | Unset = UNSET
     interest_tags: list[str] | Unset = UNSET
     masked_student_number: str | Unset = UNSET
     nickname: str | Unset = UNSET
@@ -49,15 +45,11 @@ class UserProfileView:
 
         bio = self.bio
 
-        campus = self.campus
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
 
         college = self.college
-
-        credit_level: str | Unset = UNSET
-        if not isinstance(self.credit_level, Unset):
-            credit_level = self.credit_level.value
-
-        credit_score = self.credit_score
 
         interest_tags: list[str] | Unset = UNSET
         if not isinstance(self.interest_tags, Unset):
@@ -86,10 +78,6 @@ class UserProfileView:
             field_dict["campus"] = campus
         if college is not UNSET:
             field_dict["college"] = college
-        if credit_level is not UNSET:
-            field_dict["creditLevel"] = credit_level
-        if credit_score is not UNSET:
-            field_dict["creditScore"] = credit_score
         if interest_tags is not UNSET:
             field_dict["interestTags"] = interest_tags
         if masked_student_number is not UNSET:
@@ -112,18 +100,14 @@ class UserProfileView:
 
         bio = d.pop("bio", UNSET)
 
-        campus = d.pop("campus", UNSET)
+        _campus = d.pop("campus", UNSET)
+        campus: UserProfileViewCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = UserProfileViewCampus(_campus)
 
         college = d.pop("college", UNSET)
-
-        _credit_level = d.pop("creditLevel", UNSET)
-        credit_level: UserProfileViewCreditLevel | Unset
-        if isinstance(_credit_level, Unset):
-            credit_level = UNSET
-        else:
-            credit_level = UserProfileViewCreditLevel(_credit_level)
-
-        credit_score = d.pop("creditScore", UNSET)
 
         interest_tags = cast(list[str], d.pop("interestTags", UNSET))
 
@@ -142,8 +126,6 @@ class UserProfileView:
             bio=bio,
             campus=campus,
             college=college,
-            credit_level=credit_level,
-            credit_score=credit_score,
             interest_tags=interest_tags,
             masked_student_number=masked_student_number,
             nickname=nickname,

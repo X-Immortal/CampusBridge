@@ -7,18 +7,27 @@ import httpx2
 from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.error_response import ErrorResponse
-from ...types import Response
+from ...types import UNSET, Response
 
 
 def _get_kwargs(
     draft_id: int,
+    *,
+    draft_version: int,
 ) -> dict[str, Any]:
+
+    params: dict[str, Any] = {}
+
+    params["draftVersion"] = draft_version
+
+    params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
     _kwargs: dict[str, Any] = {
         "method": "delete",
         "url": "/task-drafts/{draft_id}".format(
             draft_id=quote(str(draft_id), safe=""),
         ),
+        "params": params,
     }
 
     return _kwargs
@@ -51,6 +60,11 @@ def _parse_response(
 
         return response_404
 
+    if response.status_code == 409:
+        response_409 = ErrorResponse.from_dict(response.json())
+
+        return response_409
+
     if client.raise_on_unexpected_status:
         raise errors.UnexpectedStatus(response.status_code, response.content)
     else:
@@ -72,11 +86,13 @@ def sync_detailed(
     draft_id: int,
     *,
     client: AuthenticatedClient,
+    draft_version: int,
 ) -> Response[Any | ErrorResponse]:
     """删除本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -88,6 +104,7 @@ def sync_detailed(
 
     kwargs = _get_kwargs(
         draft_id=draft_id,
+        draft_version=draft_version,
     )
 
     response = client.get_httpx_client().request(
@@ -101,11 +118,13 @@ def sync(
     draft_id: int,
     *,
     client: AuthenticatedClient,
+    draft_version: int,
 ) -> Any | ErrorResponse | None:
     """删除本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -118,6 +137,7 @@ def sync(
     return sync_detailed(
         draft_id=draft_id,
         client=client,
+        draft_version=draft_version,
     ).parsed
 
 
@@ -125,11 +145,13 @@ async def asyncio_detailed(
     draft_id: int,
     *,
     client: AuthenticatedClient,
+    draft_version: int,
 ) -> Response[Any | ErrorResponse]:
     """删除本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -141,6 +163,7 @@ async def asyncio_detailed(
 
     kwargs = _get_kwargs(
         draft_id=draft_id,
+        draft_version=draft_version,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -152,11 +175,13 @@ async def asyncio(
     draft_id: int,
     *,
     client: AuthenticatedClient,
+    draft_version: int,
 ) -> Any | ErrorResponse | None:
     """删除本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -170,5 +195,6 @@ async def asyncio(
         await asyncio_detailed(
             draft_id=draft_id,
             client=client,
+            draft_version=draft_version,
         )
     ).parsed

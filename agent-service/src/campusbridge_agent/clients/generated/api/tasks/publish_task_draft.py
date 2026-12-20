@@ -9,21 +9,29 @@ from ...client import AuthenticatedClient, Client
 from ...models.api_response_task_view import ApiResponseTaskView
 from ...models.create_task_request import CreateTaskRequest
 from ...models.error_response import ErrorResponse
-from ...types import Response
+from ...types import UNSET, Response
 
 
 def _get_kwargs(
     draft_id: int,
     *,
     body: CreateTaskRequest,
+    draft_version: int,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
+
+    params: dict[str, Any] = {}
+
+    params["draftVersion"] = draft_version
+
+    params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
     _kwargs: dict[str, Any] = {
         "method": "post",
         "url": "/task-drafts/{draft_id}/publish".format(
             draft_id=quote(str(draft_id), safe=""),
         ),
+        "params": params,
     }
 
     _kwargs["json"] = body.to_dict()
@@ -94,11 +102,13 @@ def sync_detailed(
     *,
     client: AuthenticatedClient,
     body: CreateTaskRequest,
+    draft_version: int,
 ) -> Response[ApiResponseTaskView | ErrorResponse]:
     """发布本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
         body (CreateTaskRequest): 任务发布字段
 
     Raises:
@@ -112,6 +122,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         draft_id=draft_id,
         body=body,
+        draft_version=draft_version,
     )
 
     response = client.get_httpx_client().request(
@@ -126,11 +137,13 @@ def sync(
     *,
     client: AuthenticatedClient,
     body: CreateTaskRequest,
+    draft_version: int,
 ) -> ApiResponseTaskView | ErrorResponse | None:
     """发布本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
         body (CreateTaskRequest): 任务发布字段
 
     Raises:
@@ -145,6 +158,7 @@ def sync(
         draft_id=draft_id,
         client=client,
         body=body,
+        draft_version=draft_version,
     ).parsed
 
 
@@ -153,11 +167,13 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
     body: CreateTaskRequest,
+    draft_version: int,
 ) -> Response[ApiResponseTaskView | ErrorResponse]:
     """发布本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
         body (CreateTaskRequest): 任务发布字段
 
     Raises:
@@ -171,6 +187,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         draft_id=draft_id,
         body=body,
+        draft_version=draft_version,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -183,11 +200,13 @@ async def asyncio(
     *,
     client: AuthenticatedClient,
     body: CreateTaskRequest,
+    draft_version: int,
 ) -> ApiResponseTaskView | ErrorResponse | None:
     """发布本人任务草稿
 
     Args:
         draft_id (int):
+        draft_version (int):
         body (CreateTaskRequest): 任务发布字段
 
     Raises:
@@ -203,5 +222,6 @@ async def asyncio(
             draft_id=draft_id,
             client=client,
             body=body,
+            draft_version=draft_version,
         )
     ).parsed

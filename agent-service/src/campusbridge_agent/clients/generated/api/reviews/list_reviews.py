@@ -8,27 +8,18 @@ from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.api_response_list_review_view import ApiResponseListReviewView
 from ...models.error_response import ErrorResponse
-from ...types import UNSET, Response, Unset
+from ...types import Response
 
 
 def _get_kwargs(
     task_id: int,
-    *,
-    fulfillment_id: int | Unset = UNSET,
 ) -> dict[str, Any]:
-
-    params: dict[str, Any] = {}
-
-    params["fulfillmentId"] = fulfillment_id
-
-    params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
     _kwargs: dict[str, Any] = {
         "method": "get",
         "url": "/tasks/{task_id}/reviews".format(
             task_id=quote(str(task_id), safe=""),
         ),
-        "params": params,
     }
 
     return _kwargs
@@ -83,13 +74,11 @@ def sync_detailed(
     task_id: int,
     *,
     client: AuthenticatedClient,
-    fulfillment_id: int | Unset = UNSET,
 ) -> Response[ApiResponseListReviewView | ErrorResponse]:
     """查询任务履约评价
 
     Args:
         task_id (int):
-        fulfillment_id (int | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -101,7 +90,6 @@ def sync_detailed(
 
     kwargs = _get_kwargs(
         task_id=task_id,
-        fulfillment_id=fulfillment_id,
     )
 
     response = client.get_httpx_client().request(
@@ -115,13 +103,11 @@ def sync(
     task_id: int,
     *,
     client: AuthenticatedClient,
-    fulfillment_id: int | Unset = UNSET,
 ) -> ApiResponseListReviewView | ErrorResponse | None:
     """查询任务履约评价
 
     Args:
         task_id (int):
-        fulfillment_id (int | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -134,7 +120,6 @@ def sync(
     return sync_detailed(
         task_id=task_id,
         client=client,
-        fulfillment_id=fulfillment_id,
     ).parsed
 
 
@@ -142,13 +127,11 @@ async def asyncio_detailed(
     task_id: int,
     *,
     client: AuthenticatedClient,
-    fulfillment_id: int | Unset = UNSET,
 ) -> Response[ApiResponseListReviewView | ErrorResponse]:
     """查询任务履约评价
 
     Args:
         task_id (int):
-        fulfillment_id (int | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -160,7 +143,6 @@ async def asyncio_detailed(
 
     kwargs = _get_kwargs(
         task_id=task_id,
-        fulfillment_id=fulfillment_id,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -172,13 +154,11 @@ async def asyncio(
     task_id: int,
     *,
     client: AuthenticatedClient,
-    fulfillment_id: int | Unset = UNSET,
 ) -> ApiResponseListReviewView | ErrorResponse | None:
     """查询任务履约评价
 
     Args:
         task_id (int):
-        fulfillment_id (int | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -192,6 +172,5 @@ async def asyncio(
         await asyncio_detailed(
             task_id=task_id,
             client=client,
-            fulfillment_id=fulfillment_id,
         )
     ).parsed

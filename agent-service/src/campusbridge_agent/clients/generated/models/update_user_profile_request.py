@@ -6,6 +6,7 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.update_user_profile_request_campus import UpdateUserProfileRequestCampus
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="UpdateUserProfileRequest")
@@ -17,7 +18,7 @@ class UpdateUserProfileRequest:
     Attributes:
         nickname (str):
         bio (str | Unset):
-        campus (str | Unset):
+        campus (UpdateUserProfileRequestCampus | Unset):
         college (str | Unset):
         interest_tags (list[str] | Unset):
         skill_tags (list[str] | Unset):
@@ -25,7 +26,7 @@ class UpdateUserProfileRequest:
 
     nickname: str
     bio: str | Unset = UNSET
-    campus: str | Unset = UNSET
+    campus: UpdateUserProfileRequestCampus | Unset = UNSET
     college: str | Unset = UNSET
     interest_tags: list[str] | Unset = UNSET
     skill_tags: list[str] | Unset = UNSET
@@ -36,7 +37,9 @@ class UpdateUserProfileRequest:
 
         bio = self.bio
 
-        campus = self.campus
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
 
         college = self.college
 
@@ -75,7 +78,12 @@ class UpdateUserProfileRequest:
 
         bio = d.pop("bio", UNSET)
 
-        campus = d.pop("campus", UNSET)
+        _campus = d.pop("campus", UNSET)
+        campus: UpdateUserProfileRequestCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = UpdateUserProfileRequestCampus(_campus)
 
         college = d.pop("college", UNSET)
 

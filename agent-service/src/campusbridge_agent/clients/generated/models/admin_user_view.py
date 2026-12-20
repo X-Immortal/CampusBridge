@@ -7,7 +7,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.admin_user_view_credit_level import AdminUserViewCreditLevel
 from ..models.admin_user_view_role import AdminUserViewRole
 from ..types import UNSET, Unset
 
@@ -20,8 +19,6 @@ class AdminUserView:
     Attributes:
         avatar_url (str | Unset):
         created_at (datetime.datetime | Unset):
-        credit_level (AdminUserViewCreditLevel | Unset): 由信用分确定的信用档位
-        credit_score (int | Unset):
         disabled_reason (str | Unset):
         disabled_until (datetime.datetime | Unset):
         email (str | Unset):
@@ -34,8 +31,6 @@ class AdminUserView:
 
     avatar_url: str | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
-    credit_level: AdminUserViewCreditLevel | Unset = UNSET
-    credit_score: int | Unset = UNSET
     disabled_reason: str | Unset = UNSET
     disabled_until: datetime.datetime | Unset = UNSET
     email: str | Unset = UNSET
@@ -52,12 +47,6 @@ class AdminUserView:
         created_at: str | Unset = UNSET
         if not isinstance(self.created_at, Unset):
             created_at = self.created_at.isoformat()
-
-        credit_level: str | Unset = UNSET
-        if not isinstance(self.credit_level, Unset):
-            credit_level = self.credit_level.value
-
-        credit_score = self.credit_score
 
         disabled_reason = self.disabled_reason
 
@@ -86,10 +75,6 @@ class AdminUserView:
             field_dict["avatarUrl"] = avatar_url
         if created_at is not UNSET:
             field_dict["createdAt"] = created_at
-        if credit_level is not UNSET:
-            field_dict["creditLevel"] = credit_level
-        if credit_score is not UNSET:
-            field_dict["creditScore"] = credit_score
         if disabled_reason is not UNSET:
             field_dict["disabledReason"] = disabled_reason
         if disabled_until is not UNSET:
@@ -121,15 +106,6 @@ class AdminUserView:
         else:
             created_at = datetime.datetime.fromisoformat(_created_at)
 
-        _credit_level = d.pop("creditLevel", UNSET)
-        credit_level: AdminUserViewCreditLevel | Unset
-        if isinstance(_credit_level, Unset):
-            credit_level = UNSET
-        else:
-            credit_level = AdminUserViewCreditLevel(_credit_level)
-
-        credit_score = d.pop("creditScore", UNSET)
-
         disabled_reason = d.pop("disabledReason", UNSET)
 
         _disabled_until = d.pop("disabledUntil", UNSET)
@@ -159,8 +135,6 @@ class AdminUserView:
         admin_user_view = cls(
             avatar_url=avatar_url,
             created_at=created_at,
-            credit_level=credit_level,
-            credit_score=credit_score,
             disabled_reason=disabled_reason,
             disabled_until=disabled_until,
             email=email,

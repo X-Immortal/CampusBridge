@@ -16,9 +16,7 @@ from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.agent import build_agent
-from campusbridge_agent.harness.briefing import OpeningBriefing
 from campusbridge_agent.memory.database import open_database
-from campusbridge_agent.memory.draft_sync import DraftSyncService
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.memory.threads import Threads
@@ -26,7 +24,6 @@ from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.skills.catalog import SkillCatalog
 from campusbridge_agent.tools.registry import ToolRegistry
-from campusbridge_agent.ui.surfaces import briefing_operations
 from campusbridge_agent.ui.tools import ask_user, show_ui, update_ui
 
 router = APIRouter(prefix="/api/agent/v1")
@@ -87,11 +84,11 @@ def create_app(
             try:
                 app.state.tracing = tracing
                 app.state.memories = memories
-                app.state.drafts = DraftSyncService(business, app.state.threads)
                 executions = Executions(database.engine)
                 app.state.executions = executions
                 app.state.runs = {}
-                tools = ToolRegistry.build(business, app.state.drafts)
+                app.state.active_threads = set()
+                tools = ToolRegistry.build(business, app.state.threads)
                 app.state.tools = tools
                 app.state.graph = build_agent(
                     database,
@@ -102,7 +99,6 @@ def create_app(
                     [show_ui, update_ui, ask_user],
                     executions,
                     memories=memories,
-                    middleware=[OpeningBriefing(tools.briefing, briefing_operations)],
                 )
                 yield
             finally:

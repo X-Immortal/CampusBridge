@@ -16,18 +16,22 @@ class ReviewSummary:
     """
     Attributes:
         average_rating (float | Unset):
+        provider_breach_count (int | Unset):
         provider_completed_count (int | Unset):
         provider_positive_rate (float | Unset):
         provider_review_count (int | Unset):
+        requester_breach_count (int | Unset):
         requester_completed_count (int | Unset):
         requester_positive_rate (float | Unset):
         requester_review_count (int | Unset):
     """
 
     average_rating: float | Unset = UNSET
+    provider_breach_count: int | Unset = UNSET
     provider_completed_count: int | Unset = UNSET
     provider_positive_rate: float | Unset = UNSET
     provider_review_count: int | Unset = UNSET
+    requester_breach_count: int | Unset = UNSET
     requester_completed_count: int | Unset = UNSET
     requester_positive_rate: float | Unset = UNSET
     requester_review_count: int | Unset = UNSET
@@ -36,11 +40,15 @@ class ReviewSummary:
     def to_dict(self) -> dict[str, Any]:
         average_rating = self.average_rating
 
+        provider_breach_count = self.provider_breach_count
+
         provider_completed_count = self.provider_completed_count
 
         provider_positive_rate = self.provider_positive_rate
 
         provider_review_count = self.provider_review_count
+
+        requester_breach_count = self.requester_breach_count
 
         requester_completed_count = self.requester_completed_count
 
@@ -53,12 +61,16 @@ class ReviewSummary:
         field_dict.update({})
         if average_rating is not UNSET:
             field_dict["averageRating"] = average_rating
+        if provider_breach_count is not UNSET:
+            field_dict["providerBreachCount"] = provider_breach_count
         if provider_completed_count is not UNSET:
             field_dict["providerCompletedCount"] = provider_completed_count
         if provider_positive_rate is not UNSET:
             field_dict["providerPositiveRate"] = provider_positive_rate
         if provider_review_count is not UNSET:
             field_dict["providerReviewCount"] = provider_review_count
+        if requester_breach_count is not UNSET:
+            field_dict["requesterBreachCount"] = requester_breach_count
         if requester_completed_count is not UNSET:
             field_dict["requesterCompletedCount"] = requester_completed_count
         if requester_positive_rate is not UNSET:
@@ -73,11 +85,15 @@ class ReviewSummary:
         d = dict(src_dict)
         average_rating = d.pop("averageRating", UNSET)
 
+        provider_breach_count = d.pop("providerBreachCount", UNSET)
+
         provider_completed_count = d.pop("providerCompletedCount", UNSET)
 
         provider_positive_rate = d.pop("providerPositiveRate", UNSET)
 
         provider_review_count = d.pop("providerReviewCount", UNSET)
+
+        requester_breach_count = d.pop("requesterBreachCount", UNSET)
 
         requester_completed_count = d.pop("requesterCompletedCount", UNSET)
 
@@ -87,9 +103,11 @@ class ReviewSummary:
 
         review_summary = cls(
             average_rating=average_rating,
+            provider_breach_count=provider_breach_count,
             provider_completed_count=provider_completed_count,
             provider_positive_rate=provider_positive_rate,
             provider_review_count=provider_review_count,
+            requester_breach_count=requester_breach_count,
             requester_completed_count=requester_completed_count,
             requester_positive_rate=requester_positive_rate,
             requester_review_count=requester_review_count,

@@ -5,7 +5,9 @@ import httpx2
 
 from ... import errors
 from ...client import AuthenticatedClient, Client
-from ...models.api_response_unread_count_view import ApiResponseUnreadCountView
+from ...models.api_response_notification_unread_view import (
+    ApiResponseNotificationUnreadView,
+)
 from ...models.error_response import ErrorResponse
 from ...types import Response
 
@@ -22,9 +24,9 @@ def _get_kwargs() -> dict[str, Any]:
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> ApiResponseUnreadCountView | ErrorResponse | None:
+) -> ApiResponseNotificationUnreadView | ErrorResponse | None:
     if response.status_code == 200:
-        response_200 = ApiResponseUnreadCountView.from_dict(response.json())
+        response_200 = ApiResponseNotificationUnreadView.from_dict(response.json())
 
         return response_200
 
@@ -41,7 +43,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> Response[ApiResponseUnreadCountView | ErrorResponse]:
+) -> Response[ApiResponseNotificationUnreadView | ErrorResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -53,7 +55,7 @@ def _build_response(
 def sync_detailed(
     *,
     client: AuthenticatedClient,
-) -> Response[ApiResponseUnreadCountView | ErrorResponse]:
+) -> Response[ApiResponseNotificationUnreadView | ErrorResponse]:
     """查询未读通知数
 
     Raises:
@@ -61,7 +63,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ApiResponseUnreadCountView | ErrorResponse]
+        Response[ApiResponseNotificationUnreadView | ErrorResponse]
     """
 
     kwargs = _get_kwargs()
@@ -76,7 +78,7 @@ def sync_detailed(
 def sync(
     *,
     client: AuthenticatedClient,
-) -> ApiResponseUnreadCountView | ErrorResponse | None:
+) -> ApiResponseNotificationUnreadView | ErrorResponse | None:
     """查询未读通知数
 
     Raises:
@@ -84,7 +86,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ApiResponseUnreadCountView | ErrorResponse
+        ApiResponseNotificationUnreadView | ErrorResponse
     """
 
     return sync_detailed(
@@ -95,7 +97,7 @@ def sync(
 async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
-) -> Response[ApiResponseUnreadCountView | ErrorResponse]:
+) -> Response[ApiResponseNotificationUnreadView | ErrorResponse]:
     """查询未读通知数
 
     Raises:
@@ -103,7 +105,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ApiResponseUnreadCountView | ErrorResponse]
+        Response[ApiResponseNotificationUnreadView | ErrorResponse]
     """
 
     kwargs = _get_kwargs()
@@ -116,7 +118,7 @@ async def asyncio_detailed(
 async def asyncio(
     *,
     client: AuthenticatedClient,
-) -> ApiResponseUnreadCountView | ErrorResponse | None:
+) -> ApiResponseNotificationUnreadView | ErrorResponse | None:
     """查询未读通知数
 
     Raises:
@@ -124,7 +126,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ApiResponseUnreadCountView | ErrorResponse
+        ApiResponseNotificationUnreadView | ErrorResponse
     """
 
     return (

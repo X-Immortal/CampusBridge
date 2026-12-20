@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.punish_report_request_severity import PunishReportRequestSeverity
 from ..types import UNSET, Unset
+
+if TYPE_CHECKING:
+    from ..models.report_scope import ReportScope
+
 
 T = TypeVar("T", bound="PunishReportRequest")
 
@@ -18,12 +22,14 @@ class PunishReportRequest:
 
     Attributes:
         decision_note (str):
+        scope (ReportScope): 同一目标下待处理举报的数量和最大编号
         severity (PunishReportRequestSeverity): 举报处罚等级
         disable_account (bool | Unset):
         disable_days (int | Unset):
     """
 
     decision_note: str
+    scope: ReportScope
     severity: PunishReportRequestSeverity
     disable_account: bool | Unset = UNSET
     disable_days: int | Unset = UNSET
@@ -31,6 +37,8 @@ class PunishReportRequest:
 
     def to_dict(self) -> dict[str, Any]:
         decision_note = self.decision_note
+
+        scope = self.scope.to_dict()
 
         severity = self.severity.value
 
@@ -43,6 +51,7 @@ class PunishReportRequest:
         field_dict.update(
             {
                 "decisionNote": decision_note,
+                "scope": scope,
                 "severity": severity,
             }
         )
@@ -55,8 +64,12 @@ class PunishReportRequest:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.report_scope import ReportScope
+
         d = dict(src_dict)
         decision_note = d.pop("decisionNote")
+
+        scope = ReportScope.from_dict(d.pop("scope"))
 
         severity = PunishReportRequestSeverity(d.pop("severity"))
 
@@ -66,6 +79,7 @@ class PunishReportRequest:
 
         punish_report_request = cls(
             decision_note=decision_note,
+            scope=scope,
             severity=severity,
             disable_account=disable_account,
             disable_days=disable_days,

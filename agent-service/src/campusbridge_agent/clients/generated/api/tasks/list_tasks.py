@@ -8,6 +8,7 @@ from ...client import AuthenticatedClient, Client
 from ...models.api_response_paged_result_task_list_item_view import (
     ApiResponsePagedResultTaskListItemView,
 )
+from ...models.list_tasks_campus import ListTasksCampus
 from ...models.list_tasks_category import ListTasksCategory
 from ...models.list_tasks_reward_type import ListTasksRewardType
 from ...models.list_tasks_sort_by import ListTasksSortBy
@@ -18,7 +19,7 @@ def _get_kwargs(
     *,
     keyword: str | Unset = UNSET,
     category: ListTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListTasksCampus | Unset = UNSET,
     reward_type: ListTasksRewardType | Unset = UNSET,
     sort_by: ListTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -35,7 +36,11 @@ def _get_kwargs(
 
     params["category"] = json_category
 
-    params["campus"] = campus
+    json_campus: str | Unset = UNSET
+    if not isinstance(campus, Unset):
+        json_campus = campus.value
+
+    params["campus"] = json_campus
 
     json_reward_type: str | Unset = UNSET
     if not isinstance(reward_type, Unset):
@@ -94,7 +99,7 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     keyword: str | Unset = UNSET,
     category: ListTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListTasksCampus | Unset = UNSET,
     reward_type: ListTasksRewardType | Unset = UNSET,
     sort_by: ListTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -105,7 +110,7 @@ def sync_detailed(
     Args:
         keyword (str | Unset):
         category (ListTasksCategory | Unset): 任务品类
-        campus (str | Unset):
+        campus (ListTasksCampus | Unset):
         reward_type (ListTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -141,7 +146,7 @@ def sync(
     client: AuthenticatedClient | Client,
     keyword: str | Unset = UNSET,
     category: ListTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListTasksCampus | Unset = UNSET,
     reward_type: ListTasksRewardType | Unset = UNSET,
     sort_by: ListTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -152,7 +157,7 @@ def sync(
     Args:
         keyword (str | Unset):
         category (ListTasksCategory | Unset): 任务品类
-        campus (str | Unset):
+        campus (ListTasksCampus | Unset):
         reward_type (ListTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -183,7 +188,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     keyword: str | Unset = UNSET,
     category: ListTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListTasksCampus | Unset = UNSET,
     reward_type: ListTasksRewardType | Unset = UNSET,
     sort_by: ListTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -194,7 +199,7 @@ async def asyncio_detailed(
     Args:
         keyword (str | Unset):
         category (ListTasksCategory | Unset): 任务品类
-        campus (str | Unset):
+        campus (ListTasksCampus | Unset):
         reward_type (ListTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -228,7 +233,7 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     keyword: str | Unset = UNSET,
     category: ListTasksCategory | Unset = UNSET,
-    campus: str | Unset = UNSET,
+    campus: ListTasksCampus | Unset = UNSET,
     reward_type: ListTasksRewardType | Unset = UNSET,
     sort_by: ListTasksSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -239,7 +244,7 @@ async def asyncio(
     Args:
         keyword (str | Unset):
         category (ListTasksCategory | Unset): 任务品类
-        campus (str | Unset):
+        campus (ListTasksCampus | Unset):
         reward_type (ListTasksRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         sort_by (ListTasksSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.

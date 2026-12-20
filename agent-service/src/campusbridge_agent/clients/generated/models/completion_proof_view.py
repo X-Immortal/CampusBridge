@@ -16,8 +16,8 @@ T = TypeVar("T", bound="CompletionProofView")
 class CompletionProofView:
     """
     Attributes:
+        delivery_deadline (datetime.datetime | Unset):
         description (str | Unset):
-        fulfillment_id (int | Unset):
         id (int | Unset):
         reject_reason (str | Unset):
         rejected_at (datetime.datetime | Unset):
@@ -26,8 +26,8 @@ class CompletionProofView:
         task_id (int | Unset):
     """
 
+    delivery_deadline: datetime.datetime | Unset = UNSET
     description: str | Unset = UNSET
-    fulfillment_id: int | Unset = UNSET
     id: int | Unset = UNSET
     reject_reason: str | Unset = UNSET
     rejected_at: datetime.datetime | Unset = UNSET
@@ -37,9 +37,11 @@ class CompletionProofView:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        description = self.description
+        delivery_deadline: str | Unset = UNSET
+        if not isinstance(self.delivery_deadline, Unset):
+            delivery_deadline = self.delivery_deadline.isoformat()
 
-        fulfillment_id = self.fulfillment_id
+        description = self.description
 
         id = self.id
 
@@ -60,10 +62,10 @@ class CompletionProofView:
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update({})
+        if delivery_deadline is not UNSET:
+            field_dict["deliveryDeadline"] = delivery_deadline
         if description is not UNSET:
             field_dict["description"] = description
-        if fulfillment_id is not UNSET:
-            field_dict["fulfillmentId"] = fulfillment_id
         if id is not UNSET:
             field_dict["id"] = id
         if reject_reason is not UNSET:
@@ -82,9 +84,14 @@ class CompletionProofView:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        description = d.pop("description", UNSET)
+        _delivery_deadline = d.pop("deliveryDeadline", UNSET)
+        delivery_deadline: datetime.datetime | Unset
+        if isinstance(_delivery_deadline, Unset):
+            delivery_deadline = UNSET
+        else:
+            delivery_deadline = datetime.datetime.fromisoformat(_delivery_deadline)
 
-        fulfillment_id = d.pop("fulfillmentId", UNSET)
+        description = d.pop("description", UNSET)
 
         id = d.pop("id", UNSET)
 
@@ -109,8 +116,8 @@ class CompletionProofView:
         task_id = d.pop("taskId", UNSET)
 
         completion_proof_view = cls(
+            delivery_deadline=delivery_deadline,
             description=description,
-            fulfillment_id=fulfillment_id,
             id=id,
             reject_reason=reject_reason,
             rejected_at=rejected_at,

@@ -7,6 +7,7 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.save_task_draft_request_campus import SaveTaskDraftRequestCampus
 from ..models.save_task_draft_request_category import SaveTaskDraftRequestCategory
 from ..models.save_task_draft_request_matching_mode import (
     SaveTaskDraftRequestMatchingMode,
@@ -22,10 +23,11 @@ class SaveTaskDraftRequest:
     """可分次填写的任务草稿
 
     Attributes:
-        campus (str | Unset):
+        campus (SaveTaskDraftRequestCampus | Unset):
         category (SaveTaskDraftRequestCategory | Unset): 任务品类
         completion_standard (str | Unset):
         deadline (datetime.datetime | Unset):
+        delivery_deadline (datetime.datetime | Unset):
         delivery_location (str | Unset):
         description (str | Unset):
         location (str | Unset):
@@ -38,10 +40,11 @@ class SaveTaskDraftRequest:
         title (str | Unset):
     """
 
-    campus: str | Unset = UNSET
+    campus: SaveTaskDraftRequestCampus | Unset = UNSET
     category: SaveTaskDraftRequestCategory | Unset = UNSET
     completion_standard: str | Unset = UNSET
     deadline: datetime.datetime | Unset = UNSET
+    delivery_deadline: datetime.datetime | Unset = UNSET
     delivery_location: str | Unset = UNSET
     description: str | Unset = UNSET
     location: str | Unset = UNSET
@@ -55,7 +58,9 @@ class SaveTaskDraftRequest:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        campus = self.campus
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
 
         category: str | Unset = UNSET
         if not isinstance(self.category, Unset):
@@ -66,6 +71,10 @@ class SaveTaskDraftRequest:
         deadline: str | Unset = UNSET
         if not isinstance(self.deadline, Unset):
             deadline = self.deadline.isoformat()
+
+        delivery_deadline: str | Unset = UNSET
+        if not isinstance(self.delivery_deadline, Unset):
+            delivery_deadline = self.delivery_deadline.isoformat()
 
         delivery_location = self.delivery_location
 
@@ -110,6 +119,8 @@ class SaveTaskDraftRequest:
             field_dict["completionStandard"] = completion_standard
         if deadline is not UNSET:
             field_dict["deadline"] = deadline
+        if delivery_deadline is not UNSET:
+            field_dict["deliveryDeadline"] = delivery_deadline
         if delivery_location is not UNSET:
             field_dict["deliveryLocation"] = delivery_location
         if description is not UNSET:
@@ -136,7 +147,12 @@ class SaveTaskDraftRequest:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        campus = d.pop("campus", UNSET)
+        _campus = d.pop("campus", UNSET)
+        campus: SaveTaskDraftRequestCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = SaveTaskDraftRequestCampus(_campus)
 
         _category = d.pop("category", UNSET)
         category: SaveTaskDraftRequestCategory | Unset
@@ -153,6 +169,13 @@ class SaveTaskDraftRequest:
             deadline = UNSET
         else:
             deadline = datetime.datetime.fromisoformat(_deadline)
+
+        _delivery_deadline = d.pop("deliveryDeadline", UNSET)
+        delivery_deadline: datetime.datetime | Unset
+        if isinstance(_delivery_deadline, Unset):
+            delivery_deadline = UNSET
+        else:
+            delivery_deadline = datetime.datetime.fromisoformat(_delivery_deadline)
 
         delivery_location = d.pop("deliveryLocation", UNSET)
 
@@ -205,6 +228,7 @@ class SaveTaskDraftRequest:
             category=category,
             completion_standard=completion_standard,
             deadline=deadline,
+            delivery_deadline=delivery_deadline,
             delivery_location=delivery_location,
             description=description,
             location=location,

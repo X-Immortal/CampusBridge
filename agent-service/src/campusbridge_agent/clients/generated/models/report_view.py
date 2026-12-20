@@ -12,6 +12,7 @@ from ..models.report_view_target_type import ReportViewTargetType
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.report_scope import ReportScope
     from ..models.report_view_evidence_snapshot import ReportViewEvidenceSnapshot
 
 
@@ -31,6 +32,7 @@ class ReportView:
         moderation_decision_id (int | Unset):
         reason (str | Unset):
         reporter_id (int | Unset):
+        scope (ReportScope | Unset): 同一目标下待处理举报的数量和最大编号
         status (ReportViewStatus | Unset): 举报的处理状态
         target_id (int | Unset):
         target_owner_id (int | Unset):
@@ -46,6 +48,7 @@ class ReportView:
     moderation_decision_id: int | Unset = UNSET
     reason: str | Unset = UNSET
     reporter_id: int | Unset = UNSET
+    scope: ReportScope | Unset = UNSET
     status: ReportViewStatus | Unset = UNSET
     target_id: int | Unset = UNSET
     target_owner_id: int | Unset = UNSET
@@ -78,6 +81,10 @@ class ReportView:
         reason = self.reason
 
         reporter_id = self.reporter_id
+
+        scope: dict[str, Any] | Unset = UNSET
+        if not isinstance(self.scope, Unset):
+            scope = self.scope.to_dict()
 
         status: str | Unset = UNSET
         if not isinstance(self.status, Unset):
@@ -112,6 +119,8 @@ class ReportView:
             field_dict["reason"] = reason
         if reporter_id is not UNSET:
             field_dict["reporterId"] = reporter_id
+        if scope is not UNSET:
+            field_dict["scope"] = scope
         if status is not UNSET:
             field_dict["status"] = status
         if target_id is not UNSET:
@@ -125,6 +134,7 @@ class ReportView:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.report_scope import ReportScope
         from ..models.report_view_evidence_snapshot import ReportViewEvidenceSnapshot
 
         d = dict(src_dict)
@@ -161,6 +171,13 @@ class ReportView:
 
         reporter_id = d.pop("reporterId", UNSET)
 
+        _scope = d.pop("scope", UNSET)
+        scope: ReportScope | Unset
+        if isinstance(_scope, Unset):
+            scope = UNSET
+        else:
+            scope = ReportScope.from_dict(_scope)
+
         _status = d.pop("status", UNSET)
         status: ReportViewStatus | Unset
         if isinstance(_status, Unset):
@@ -189,6 +206,7 @@ class ReportView:
             moderation_decision_id=moderation_decision_id,
             reason=reason,
             reporter_id=reporter_id,
+            scope=scope,
             status=status,
             target_id=target_id,
             target_owner_id=target_owner_id,

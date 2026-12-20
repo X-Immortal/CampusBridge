@@ -7,13 +7,14 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.home_task_view_campus import HomeTaskViewCampus
 from ..models.home_task_view_category import HomeTaskViewCategory
 from ..models.home_task_view_matching_mode import HomeTaskViewMatchingMode
 from ..models.home_task_view_reward_type import HomeTaskViewRewardType
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
-    from ..models.public_reputation import PublicReputation
+    from ..models.task_reputation import TaskReputation
 
 
 T = TypeVar("T", bound="HomeTaskView")
@@ -23,32 +24,34 @@ T = TypeVar("T", bound="HomeTaskView")
 class HomeTaskView:
     """
     Attributes:
-        campus (str | Unset):
+        campus (HomeTaskViewCampus | Unset):
         category (HomeTaskViewCategory | Unset): 任务品类
         deadline (datetime.datetime | Unset):
+        delivery_deadline (datetime.datetime | Unset):
         delivery_location (str | Unset):
         description (str | Unset):
         id (int | Unset):
         location (str | Unset):
         matching_mode (HomeTaskViewMatchingMode | Unset): 接单模式
         requester_id (int | Unset):
-        requester_reputation (PublicReputation | Unset):
+        requester_reputation (TaskReputation | Unset):
         reward_amount (int | Unset):
         reward_description (str | Unset):
         reward_type (HomeTaskViewRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         title (str | Unset):
     """
 
-    campus: str | Unset = UNSET
+    campus: HomeTaskViewCampus | Unset = UNSET
     category: HomeTaskViewCategory | Unset = UNSET
     deadline: datetime.datetime | Unset = UNSET
+    delivery_deadline: datetime.datetime | Unset = UNSET
     delivery_location: str | Unset = UNSET
     description: str | Unset = UNSET
     id: int | Unset = UNSET
     location: str | Unset = UNSET
     matching_mode: HomeTaskViewMatchingMode | Unset = UNSET
     requester_id: int | Unset = UNSET
-    requester_reputation: PublicReputation | Unset = UNSET
+    requester_reputation: TaskReputation | Unset = UNSET
     reward_amount: int | Unset = UNSET
     reward_description: str | Unset = UNSET
     reward_type: HomeTaskViewRewardType | Unset = UNSET
@@ -56,7 +59,9 @@ class HomeTaskView:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        campus = self.campus
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
 
         category: str | Unset = UNSET
         if not isinstance(self.category, Unset):
@@ -65,6 +70,10 @@ class HomeTaskView:
         deadline: str | Unset = UNSET
         if not isinstance(self.deadline, Unset):
             deadline = self.deadline.isoformat()
+
+        delivery_deadline: str | Unset = UNSET
+        if not isinstance(self.delivery_deadline, Unset):
+            delivery_deadline = self.delivery_deadline.isoformat()
 
         delivery_location = self.delivery_location
 
@@ -103,6 +112,8 @@ class HomeTaskView:
             field_dict["category"] = category
         if deadline is not UNSET:
             field_dict["deadline"] = deadline
+        if delivery_deadline is not UNSET:
+            field_dict["deliveryDeadline"] = delivery_deadline
         if delivery_location is not UNSET:
             field_dict["deliveryLocation"] = delivery_location
         if description is not UNSET:
@@ -130,10 +141,15 @@ class HomeTaskView:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
-        from ..models.public_reputation import PublicReputation
+        from ..models.task_reputation import TaskReputation
 
         d = dict(src_dict)
-        campus = d.pop("campus", UNSET)
+        _campus = d.pop("campus", UNSET)
+        campus: HomeTaskViewCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = HomeTaskViewCampus(_campus)
 
         _category = d.pop("category", UNSET)
         category: HomeTaskViewCategory | Unset
@@ -148,6 +164,13 @@ class HomeTaskView:
             deadline = UNSET
         else:
             deadline = datetime.datetime.fromisoformat(_deadline)
+
+        _delivery_deadline = d.pop("deliveryDeadline", UNSET)
+        delivery_deadline: datetime.datetime | Unset
+        if isinstance(_delivery_deadline, Unset):
+            delivery_deadline = UNSET
+        else:
+            delivery_deadline = datetime.datetime.fromisoformat(_delivery_deadline)
 
         delivery_location = d.pop("deliveryLocation", UNSET)
 
@@ -167,11 +190,11 @@ class HomeTaskView:
         requester_id = d.pop("requesterId", UNSET)
 
         _requester_reputation = d.pop("requesterReputation", UNSET)
-        requester_reputation: PublicReputation | Unset
+        requester_reputation: TaskReputation | Unset
         if isinstance(_requester_reputation, Unset):
             requester_reputation = UNSET
         else:
-            requester_reputation = PublicReputation.from_dict(_requester_reputation)
+            requester_reputation = TaskReputation.from_dict(_requester_reputation)
 
         reward_amount = d.pop("rewardAmount", UNSET)
 
@@ -190,6 +213,7 @@ class HomeTaskView:
             campus=campus,
             category=category,
             deadline=deadline,
+            delivery_deadline=delivery_deadline,
             delivery_location=delivery_location,
             description=description,
             id=id,

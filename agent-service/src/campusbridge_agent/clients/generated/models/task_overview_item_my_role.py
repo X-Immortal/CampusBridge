@@ -2,7 +2,6 @@ from enum import StrEnum
 
 
 class TaskOverviewItemMyRole(StrEnum):
-    APPLICANT = "APPLICANT"
     PROVIDER = "PROVIDER"
     REQUESTER = "REQUESTER"
 

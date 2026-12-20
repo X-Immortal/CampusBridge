@@ -24,6 +24,7 @@ class TaskApplicationView:
         message (str | Unset):
         status (TaskApplicationViewStatus | Unset):
         task_id (int | Unset):
+        terms_version (int | Unset):
     """
 
     applicant_id: int | Unset = UNSET
@@ -33,6 +34,7 @@ class TaskApplicationView:
     message: str | Unset = UNSET
     status: TaskApplicationViewStatus | Unset = UNSET
     task_id: int | Unset = UNSET
+    terms_version: int | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -56,6 +58,8 @@ class TaskApplicationView:
 
         task_id = self.task_id
 
+        terms_version = self.terms_version
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update({})
@@ -73,6 +77,8 @@ class TaskApplicationView:
             field_dict["status"] = status
         if task_id is not UNSET:
             field_dict["taskId"] = task_id
+        if terms_version is not UNSET:
+            field_dict["termsVersion"] = terms_version
 
         return field_dict
 
@@ -108,6 +114,8 @@ class TaskApplicationView:
 
         task_id = d.pop("taskId", UNSET)
 
+        terms_version = d.pop("termsVersion", UNSET)
+
         task_application_view = cls(
             applicant_id=applicant_id,
             created_at=created_at,
@@ -116,6 +124,7 @@ class TaskApplicationView:
             message=message,
             status=status,
             task_id=task_id,
+            terms_version=terms_version,
         )
 
         task_application_view.additional_properties = d

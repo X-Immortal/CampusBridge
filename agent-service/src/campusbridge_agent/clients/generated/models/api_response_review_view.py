@@ -22,7 +22,7 @@ class ApiResponseReviewView:
 
     Attributes:
         code (str | Unset):
-        data (ReviewView | Unset): 单次履约评价
+        data (ReviewView | Unset): 任务评价
         message (str | Unset):
         meta (ResponseMeta | Unset):
     """

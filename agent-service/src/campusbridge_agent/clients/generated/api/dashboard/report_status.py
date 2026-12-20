@@ -5,8 +5,8 @@ import httpx2
 
 from ... import errors
 from ...client import AuthenticatedClient, Client
-from ...models.api_response_list_dashboard_distribution_item import (
-    ApiResponseListDashboardDistributionItem,
+from ...models.api_response_list_report_status_count import (
+    ApiResponseListReportStatusCount,
 )
 from ...models.error_response import ErrorResponse
 from ...types import Response
@@ -24,11 +24,9 @@ def _get_kwargs() -> dict[str, Any]:
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> ApiResponseListDashboardDistributionItem | ErrorResponse | None:
+) -> ApiResponseListReportStatusCount | ErrorResponse | None:
     if response.status_code == 200:
-        response_200 = ApiResponseListDashboardDistributionItem.from_dict(
-            response.json()
-        )
+        response_200 = ApiResponseListReportStatusCount.from_dict(response.json())
 
         return response_200
 
@@ -50,7 +48,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> Response[ApiResponseListDashboardDistributionItem | ErrorResponse]:
+) -> Response[ApiResponseListReportStatusCount | ErrorResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -62,7 +60,7 @@ def _build_response(
 def sync_detailed(
     *,
     client: AuthenticatedClient,
-) -> Response[ApiResponseListDashboardDistributionItem | ErrorResponse]:
+) -> Response[ApiResponseListReportStatusCount | ErrorResponse]:
     """查询举报状态分布
 
      需要当前账号具有 ADMIN 角色。
@@ -72,7 +70,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ApiResponseListDashboardDistributionItem | ErrorResponse]
+        Response[ApiResponseListReportStatusCount | ErrorResponse]
     """
 
     kwargs = _get_kwargs()
@@ -87,7 +85,7 @@ def sync_detailed(
 def sync(
     *,
     client: AuthenticatedClient,
-) -> ApiResponseListDashboardDistributionItem | ErrorResponse | None:
+) -> ApiResponseListReportStatusCount | ErrorResponse | None:
     """查询举报状态分布
 
      需要当前账号具有 ADMIN 角色。
@@ -97,7 +95,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ApiResponseListDashboardDistributionItem | ErrorResponse
+        ApiResponseListReportStatusCount | ErrorResponse
     """
 
     return sync_detailed(
@@ -108,7 +106,7 @@ def sync(
 async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
-) -> Response[ApiResponseListDashboardDistributionItem | ErrorResponse]:
+) -> Response[ApiResponseListReportStatusCount | ErrorResponse]:
     """查询举报状态分布
 
      需要当前账号具有 ADMIN 角色。
@@ -118,7 +116,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ApiResponseListDashboardDistributionItem | ErrorResponse]
+        Response[ApiResponseListReportStatusCount | ErrorResponse]
     """
 
     kwargs = _get_kwargs()
@@ -131,7 +129,7 @@ async def asyncio_detailed(
 async def asyncio(
     *,
     client: AuthenticatedClient,
-) -> ApiResponseListDashboardDistributionItem | ErrorResponse | None:
+) -> ApiResponseListReportStatusCount | ErrorResponse | None:
     """查询举报状态分布
 
      需要当前账号具有 ADMIN 角色。
@@ -141,7 +139,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ApiResponseListDashboardDistributionItem | ErrorResponse
+        ApiResponseListReportStatusCount | ErrorResponse
     """
 
     return (

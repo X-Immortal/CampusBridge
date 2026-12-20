@@ -1,33 +1,45 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..types import UNSET, Unset
 
+if TYPE_CHECKING:
+    from ..models.report_scope import ReportScope
+
+
 T = TypeVar("T", bound="DismissReportRequest")
 
 
 @_attrs_define
 class DismissReportRequest:
-    """驳回举报的可选说明
+    """驳回举报的范围与可选说明
 
     Attributes:
+        scope (ReportScope): 同一目标下待处理举报的数量和最大编号
         decision_note (str | Unset):
     """
 
+    scope: ReportScope
     decision_note: str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        scope = self.scope.to_dict()
+
         decision_note = self.decision_note
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
+        field_dict.update(
+            {
+                "scope": scope,
+            }
+        )
         if decision_note is not UNSET:
             field_dict["decisionNote"] = decision_note
 
@@ -35,10 +47,15 @@ class DismissReportRequest:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.report_scope import ReportScope
+
         d = dict(src_dict)
+        scope = ReportScope.from_dict(d.pop("scope"))
+
         decision_note = d.pop("decisionNote", UNSET)
 
         dismiss_report_request = cls(
+            scope=scope,
             decision_note=decision_note,
         )
 

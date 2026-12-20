@@ -22,7 +22,7 @@ class ApiResponseTaskView:
 
     Attributes:
         code (str | Unset):
-        data (TaskView | Unset): 任务摘要及当前履约信息
+        data (TaskView | Unset): 任务约定与进度
         message (str | Unset):
         meta (ResponseMeta | Unset):
     """

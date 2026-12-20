@@ -7,6 +7,8 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.task_view_campus import TaskViewCampus
+from ..models.task_view_cancellation_reason import TaskViewCancellationReason
 from ..models.task_view_category import TaskViewCategory
 from ..models.task_view_matching_mode import TaskViewMatchingMode
 from ..models.task_view_reward_type import TaskViewRewardType
@@ -18,15 +20,20 @@ T = TypeVar("T", bound="TaskView")
 
 @_attrs_define
 class TaskView:
-    """任务摘要及当前履约信息
+    """任务约定与进度
 
     Attributes:
-        campus (str | Unset):
+        accepted_at (datetime.datetime | Unset):
+        campus (TaskViewCampus | Unset):
+        cancellation_reason (TaskViewCancellationReason | Unset):
+        cancelled_at (datetime.datetime | Unset):
+        candidate_count (int | Unset):
         category (TaskViewCategory | Unset): 任务品类
+        completed_at (datetime.datetime | Unset):
         completion_standard (str | Unset):
         created_at (datetime.datetime | Unset):
-        current_fulfillment_id (int | Unset):
         deadline (datetime.datetime | Unset):
+        delivery_deadline (datetime.datetime | Unset):
         delivery_location (str | Unset):
         description (str | Unset):
         id (int | Unset):
@@ -34,6 +41,7 @@ class TaskView:
         matching_mode (TaskViewMatchingMode | Unset): 接单模式
         provider_id (int | Unset):
         provider_name (str | Unset):
+        rejection_reason (str | Unset):
         requester_id (int | Unset):
         requester_name (str | Unset):
         requires_proof (bool | Unset):
@@ -41,17 +49,23 @@ class TaskView:
         reward_description (str | Unset):
         reward_type (TaskViewRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         route_hint (str | Unset):
-        status (TaskViewStatus | Unset): 任务发布与招募状态
+        status (TaskViewStatus | Unset): 任务状态
+        terms_version (int | Unset):
         title (str | Unset):
         updated_at (datetime.datetime | Unset):
     """
 
-    campus: str | Unset = UNSET
+    accepted_at: datetime.datetime | Unset = UNSET
+    campus: TaskViewCampus | Unset = UNSET
+    cancellation_reason: TaskViewCancellationReason | Unset = UNSET
+    cancelled_at: datetime.datetime | Unset = UNSET
+    candidate_count: int | Unset = UNSET
     category: TaskViewCategory | Unset = UNSET
+    completed_at: datetime.datetime | Unset = UNSET
     completion_standard: str | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
-    current_fulfillment_id: int | Unset = UNSET
     deadline: datetime.datetime | Unset = UNSET
+    delivery_deadline: datetime.datetime | Unset = UNSET
     delivery_location: str | Unset = UNSET
     description: str | Unset = UNSET
     id: int | Unset = UNSET
@@ -59,6 +73,7 @@ class TaskView:
     matching_mode: TaskViewMatchingMode | Unset = UNSET
     provider_id: int | Unset = UNSET
     provider_name: str | Unset = UNSET
+    rejection_reason: str | Unset = UNSET
     requester_id: int | Unset = UNSET
     requester_name: str | Unset = UNSET
     requires_proof: bool | Unset = UNSET
@@ -67,16 +82,37 @@ class TaskView:
     reward_type: TaskViewRewardType | Unset = UNSET
     route_hint: str | Unset = UNSET
     status: TaskViewStatus | Unset = UNSET
+    terms_version: int | Unset = UNSET
     title: str | Unset = UNSET
     updated_at: datetime.datetime | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        campus = self.campus
+        accepted_at: str | Unset = UNSET
+        if not isinstance(self.accepted_at, Unset):
+            accepted_at = self.accepted_at.isoformat()
+
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
+
+        cancellation_reason: str | Unset = UNSET
+        if not isinstance(self.cancellation_reason, Unset):
+            cancellation_reason = self.cancellation_reason.value
+
+        cancelled_at: str | Unset = UNSET
+        if not isinstance(self.cancelled_at, Unset):
+            cancelled_at = self.cancelled_at.isoformat()
+
+        candidate_count = self.candidate_count
 
         category: str | Unset = UNSET
         if not isinstance(self.category, Unset):
             category = self.category.value
+
+        completed_at: str | Unset = UNSET
+        if not isinstance(self.completed_at, Unset):
+            completed_at = self.completed_at.isoformat()
 
         completion_standard = self.completion_standard
 
@@ -84,11 +120,13 @@ class TaskView:
         if not isinstance(self.created_at, Unset):
             created_at = self.created_at.isoformat()
 
-        current_fulfillment_id = self.current_fulfillment_id
-
         deadline: str | Unset = UNSET
         if not isinstance(self.deadline, Unset):
             deadline = self.deadline.isoformat()
+
+        delivery_deadline: str | Unset = UNSET
+        if not isinstance(self.delivery_deadline, Unset):
+            delivery_deadline = self.delivery_deadline.isoformat()
 
         delivery_location = self.delivery_location
 
@@ -105,6 +143,8 @@ class TaskView:
         provider_id = self.provider_id
 
         provider_name = self.provider_name
+
+        rejection_reason = self.rejection_reason
 
         requester_id = self.requester_id
 
@@ -126,6 +166,8 @@ class TaskView:
         if not isinstance(self.status, Unset):
             status = self.status.value
 
+        terms_version = self.terms_version
+
         title = self.title
 
         updated_at: str | Unset = UNSET
@@ -135,18 +177,28 @@ class TaskView:
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update({})
+        if accepted_at is not UNSET:
+            field_dict["acceptedAt"] = accepted_at
         if campus is not UNSET:
             field_dict["campus"] = campus
+        if cancellation_reason is not UNSET:
+            field_dict["cancellationReason"] = cancellation_reason
+        if cancelled_at is not UNSET:
+            field_dict["cancelledAt"] = cancelled_at
+        if candidate_count is not UNSET:
+            field_dict["candidateCount"] = candidate_count
         if category is not UNSET:
             field_dict["category"] = category
+        if completed_at is not UNSET:
+            field_dict["completedAt"] = completed_at
         if completion_standard is not UNSET:
             field_dict["completionStandard"] = completion_standard
         if created_at is not UNSET:
             field_dict["createdAt"] = created_at
-        if current_fulfillment_id is not UNSET:
-            field_dict["currentFulfillmentId"] = current_fulfillment_id
         if deadline is not UNSET:
             field_dict["deadline"] = deadline
+        if delivery_deadline is not UNSET:
+            field_dict["deliveryDeadline"] = delivery_deadline
         if delivery_location is not UNSET:
             field_dict["deliveryLocation"] = delivery_location
         if description is not UNSET:
@@ -161,6 +213,8 @@ class TaskView:
             field_dict["providerId"] = provider_id
         if provider_name is not UNSET:
             field_dict["providerName"] = provider_name
+        if rejection_reason is not UNSET:
+            field_dict["rejectionReason"] = rejection_reason
         if requester_id is not UNSET:
             field_dict["requesterId"] = requester_id
         if requester_name is not UNSET:
@@ -177,6 +231,8 @@ class TaskView:
             field_dict["routeHint"] = route_hint
         if status is not UNSET:
             field_dict["status"] = status
+        if terms_version is not UNSET:
+            field_dict["termsVersion"] = terms_version
         if title is not UNSET:
             field_dict["title"] = title
         if updated_at is not UNSET:
@@ -187,7 +243,35 @@ class TaskView:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        campus = d.pop("campus", UNSET)
+        _accepted_at = d.pop("acceptedAt", UNSET)
+        accepted_at: datetime.datetime | Unset
+        if isinstance(_accepted_at, Unset):
+            accepted_at = UNSET
+        else:
+            accepted_at = datetime.datetime.fromisoformat(_accepted_at)
+
+        _campus = d.pop("campus", UNSET)
+        campus: TaskViewCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = TaskViewCampus(_campus)
+
+        _cancellation_reason = d.pop("cancellationReason", UNSET)
+        cancellation_reason: TaskViewCancellationReason | Unset
+        if isinstance(_cancellation_reason, Unset):
+            cancellation_reason = UNSET
+        else:
+            cancellation_reason = TaskViewCancellationReason(_cancellation_reason)
+
+        _cancelled_at = d.pop("cancelledAt", UNSET)
+        cancelled_at: datetime.datetime | Unset
+        if isinstance(_cancelled_at, Unset):
+            cancelled_at = UNSET
+        else:
+            cancelled_at = datetime.datetime.fromisoformat(_cancelled_at)
+
+        candidate_count = d.pop("candidateCount", UNSET)
 
         _category = d.pop("category", UNSET)
         category: TaskViewCategory | Unset
@@ -195,6 +279,13 @@ class TaskView:
             category = UNSET
         else:
             category = TaskViewCategory(_category)
+
+        _completed_at = d.pop("completedAt", UNSET)
+        completed_at: datetime.datetime | Unset
+        if isinstance(_completed_at, Unset):
+            completed_at = UNSET
+        else:
+            completed_at = datetime.datetime.fromisoformat(_completed_at)
 
         completion_standard = d.pop("completionStandard", UNSET)
 
@@ -205,14 +296,19 @@ class TaskView:
         else:
             created_at = datetime.datetime.fromisoformat(_created_at)
 
-        current_fulfillment_id = d.pop("currentFulfillmentId", UNSET)
-
         _deadline = d.pop("deadline", UNSET)
         deadline: datetime.datetime | Unset
         if isinstance(_deadline, Unset):
             deadline = UNSET
         else:
             deadline = datetime.datetime.fromisoformat(_deadline)
+
+        _delivery_deadline = d.pop("deliveryDeadline", UNSET)
+        delivery_deadline: datetime.datetime | Unset
+        if isinstance(_delivery_deadline, Unset):
+            delivery_deadline = UNSET
+        else:
+            delivery_deadline = datetime.datetime.fromisoformat(_delivery_deadline)
 
         delivery_location = d.pop("deliveryLocation", UNSET)
 
@@ -232,6 +328,8 @@ class TaskView:
         provider_id = d.pop("providerId", UNSET)
 
         provider_name = d.pop("providerName", UNSET)
+
+        rejection_reason = d.pop("rejectionReason", UNSET)
 
         requester_id = d.pop("requesterId", UNSET)
 
@@ -259,6 +357,8 @@ class TaskView:
         else:
             status = TaskViewStatus(_status)
 
+        terms_version = d.pop("termsVersion", UNSET)
+
         title = d.pop("title", UNSET)
 
         _updated_at = d.pop("updatedAt", UNSET)
@@ -269,12 +369,17 @@ class TaskView:
             updated_at = datetime.datetime.fromisoformat(_updated_at)
 
         task_view = cls(
+            accepted_at=accepted_at,
             campus=campus,
+            cancellation_reason=cancellation_reason,
+            cancelled_at=cancelled_at,
+            candidate_count=candidate_count,
             category=category,
+            completed_at=completed_at,
             completion_standard=completion_standard,
             created_at=created_at,
-            current_fulfillment_id=current_fulfillment_id,
             deadline=deadline,
+            delivery_deadline=delivery_deadline,
             delivery_location=delivery_location,
             description=description,
             id=id,
@@ -282,6 +387,7 @@ class TaskView:
             matching_mode=matching_mode,
             provider_id=provider_id,
             provider_name=provider_name,
+            rejection_reason=rejection_reason,
             requester_id=requester_id,
             requester_name=requester_name,
             requires_proof=requires_proof,
@@ -290,6 +396,7 @@ class TaskView:
             reward_type=reward_type,
             route_hint=route_hint,
             status=status,
+            terms_version=terms_version,
             title=title,
             updated_at=updated_at,
         )

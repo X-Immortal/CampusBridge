@@ -6,7 +6,7 @@ import httpx2
 
 from ... import errors
 from ...client import AuthenticatedClient, Client
-from ...models.api_response_task_list_item_view import ApiResponseTaskListItemView
+from ...models.api_response_task_detail_view import ApiResponseTaskDetailView
 from ...models.error_response import ErrorResponse
 from ...types import Response
 
@@ -27,9 +27,9 @@ def _get_kwargs(
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> ApiResponseTaskListItemView | ErrorResponse | None:
+) -> ApiResponseTaskDetailView | ErrorResponse | None:
     if response.status_code == 200:
-        response_200 = ApiResponseTaskListItemView.from_dict(response.json())
+        response_200 = ApiResponseTaskDetailView.from_dict(response.json())
 
         return response_200
 
@@ -51,7 +51,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> Response[ApiResponseTaskListItemView | ErrorResponse]:
+) -> Response[ApiResponseTaskDetailView | ErrorResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -64,7 +64,7 @@ def sync_detailed(
     task_id: int,
     *,
     client: AuthenticatedClient | Client,
-) -> Response[ApiResponseTaskListItemView | ErrorResponse]:
+) -> Response[ApiResponseTaskDetailView | ErrorResponse]:
     """读取任务详情
 
     Args:
@@ -75,7 +75,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ApiResponseTaskListItemView | ErrorResponse]
+        Response[ApiResponseTaskDetailView | ErrorResponse]
     """
 
     kwargs = _get_kwargs(
@@ -93,7 +93,7 @@ def sync(
     task_id: int,
     *,
     client: AuthenticatedClient | Client,
-) -> ApiResponseTaskListItemView | ErrorResponse | None:
+) -> ApiResponseTaskDetailView | ErrorResponse | None:
     """读取任务详情
 
     Args:
@@ -104,7 +104,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ApiResponseTaskListItemView | ErrorResponse
+        ApiResponseTaskDetailView | ErrorResponse
     """
 
     return sync_detailed(
@@ -117,7 +117,7 @@ async def asyncio_detailed(
     task_id: int,
     *,
     client: AuthenticatedClient | Client,
-) -> Response[ApiResponseTaskListItemView | ErrorResponse]:
+) -> Response[ApiResponseTaskDetailView | ErrorResponse]:
     """读取任务详情
 
     Args:
@@ -128,7 +128,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ApiResponseTaskListItemView | ErrorResponse]
+        Response[ApiResponseTaskDetailView | ErrorResponse]
     """
 
     kwargs = _get_kwargs(
@@ -144,7 +144,7 @@ async def asyncio(
     task_id: int,
     *,
     client: AuthenticatedClient | Client,
-) -> ApiResponseTaskListItemView | ErrorResponse | None:
+) -> ApiResponseTaskDetailView | ErrorResponse | None:
     """读取任务详情
 
     Args:
@@ -155,7 +155,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ApiResponseTaskListItemView | ErrorResponse
+        ApiResponseTaskDetailView | ErrorResponse
     """
 
     return (

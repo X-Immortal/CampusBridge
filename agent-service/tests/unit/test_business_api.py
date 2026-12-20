@@ -90,7 +90,10 @@ async def test_success_returns_generated_dto_with_optional_null_fields():
         transport=httpx2.MockTransport(
             lambda request: httpx2.Response(
                 200,
-                json={"code": "SUCCESS", "data": {"id": 42, "title": None, "category": "ERRAND"}},
+                json={
+                    "code": "SUCCESS",
+                    "data": {"id": 42, "draftVersion": 1, "title": None, "category": "ERRAND"},
+                },
             ),
         ),
     )

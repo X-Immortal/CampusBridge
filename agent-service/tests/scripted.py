@@ -76,8 +76,11 @@ def task_fields():
         "matchingMode": "DIRECT_ACCEPT",
         "title": "代取快递",
         "description": "把纸箱送到图书馆",
-        "campus": "东校区",
+        "campus": "仙林",
         "location": "菜鸟驿站",
+        "deliveryDeadline": (datetime.now(UTC) + timedelta(days=2))
+        .replace(microsecond=0)
+        .isoformat(),
         "deadline": (datetime.now(UTC) + timedelta(days=1)).replace(microsecond=0).isoformat(),
         "rewardType": "ONLINE",
         "rewardAmount": 10,
@@ -95,12 +98,19 @@ class BusinessStub:
         self.balance = 50
         self.checked_in_today = True
         self.routes = {}
-        self.task = {**task_fields(), "id": 69, "requesterId": 101, "status": "OPEN"}
+        self.task = {
+            **task_fields(),
+            "id": 69,
+            "termsVersion": 3,
+            "requesterId": 101,
+            "status": "OPEN",
+        }
 
     def save(self, draft_id, fields):
         fields = {
             **fields,
             "id": draft_id,
+            "draftVersion": self.drafts.get(draft_id, {}).get("draftVersion", 0) + 1,
             "requesterId": 101,
             "updatedAt": datetime.now(UTC).isoformat(),
         }
@@ -114,10 +124,12 @@ class BusinessStub:
         self.calls.append((method, path, kwargs, request.headers["Authorization"]))
         if (method, path) in self.routes:
             result = self.routes[(method, path)]
+            if isinstance(result, Exception):
+                raise result
             return result if isinstance(result, httpx2.Response) else success(result)
         if path == "/notifications/unread-count":
             return success({"unreadCount": 0})
-        if path in {"/notifications", "/users/me/tasks", "/users/me/fulfillments"}:
+        if path in {"/notifications", "/users/me/tasks"}:
             return success({"items": [], "page": 1, "size": 10, "total": 0})
         if path == "/task-applications/mine":
             return success([])
@@ -129,6 +141,10 @@ class BusinessStub:
             draft_id = int(path.split("/")[2])
             if draft_id not in self.drafts:
                 return httpx2.Response(404, json={"code": "DRAFT_NOT_FOUND"})
+            if method != "GET":
+                assert (
+                    int(request.url.params["draftVersion"]) == self.drafts[draft_id]["draftVersion"]
+                )
             if path.endswith("/publish"):
                 self.publish_requests.append(kwargs)
                 if self.expire_publishes:
@@ -136,6 +152,9 @@ class BusinessStub:
                     return httpx2.Response(401, json={"code": "AUTHENTICATION_REQUIRED"})
                 self.drafts.pop(draft_id)
                 return success({**self.task, **kwargs})
+            if method == "DELETE":
+                self.drafts.pop(draft_id)
+                return httpx2.Response(204)
             if method == "PUT":
                 return success(self.save(draft_id, kwargs))
             return success(self.drafts[draft_id])
@@ -155,10 +174,14 @@ class BusinessStub:
         raise AssertionError(f"Unexpected mock Business API call: {method} {path}")
 
 
-def app_with_model(settings, model, stub, embeddings=None):
+def app_with_model(settings, model, stub, embeddings=None, *, summarization=None):
     return create_app(
         settings,
-        models=ModelRegistry(main_agent=model, summarization=model, embedding=embeddings),
+        models=ModelRegistry(
+            main_agent=model,
+            summarization=summarization,
+            embedding=embeddings,
+        ),
         business_transport=httpx2.MockTransport(stub.respond),
     )
 
@@ -208,16 +231,7 @@ def approval(events, decision="approve"):
             "status": "resolved",
             "payload": {
                 "approvalId": interrupt["metadata"]["approvalId"],
-                "stateVersion": interrupt["metadata"]["stateVersion"],
                 "decisions": [{"type": decision}],
             },
         }
     ]
-
-
-async def post_draft(client, thread_id, state_version, fields, headers=None):
-    return await client.put(
-        f"{PREFIX}/threads/{thread_id}/draft",
-        headers=headers or auth_headers(),
-        json={"clientStateVersion": state_version, "fields": fields},
-    )

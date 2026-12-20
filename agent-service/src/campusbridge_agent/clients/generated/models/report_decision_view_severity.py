@@ -2,7 +2,6 @@ from enum import StrEnum
 
 
 class ReportDecisionViewSeverity(StrEnum):
-    MINOR = "MINOR"
     MODERATE = "MODERATE"
     SEVERE = "SEVERE"
 

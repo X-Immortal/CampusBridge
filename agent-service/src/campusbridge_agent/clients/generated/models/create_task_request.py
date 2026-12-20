@@ -7,6 +7,7 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.create_task_request_campus import CreateTaskRequestCampus
 from ..models.create_task_request_category import CreateTaskRequestCategory
 from ..models.create_task_request_matching_mode import CreateTaskRequestMatchingMode
 from ..models.create_task_request_reward_type import CreateTaskRequestRewardType
@@ -20,10 +21,11 @@ class CreateTaskRequest:
     """任务发布字段
 
     Attributes:
-        campus (str):
+        campus (CreateTaskRequestCampus):
         category (CreateTaskRequestCategory): 任务品类
         completion_standard (str):
         deadline (datetime.datetime):
+        delivery_deadline (datetime.datetime):
         description (str):
         location (str):
         requires_proof (bool):
@@ -36,10 +38,11 @@ class CreateTaskRequest:
         route_hint (str | Unset):
     """
 
-    campus: str
+    campus: CreateTaskRequestCampus
     category: CreateTaskRequestCategory
     completion_standard: str
     deadline: datetime.datetime
+    delivery_deadline: datetime.datetime
     description: str
     location: str
     requires_proof: bool
@@ -53,13 +56,15 @@ class CreateTaskRequest:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        campus = self.campus
+        campus = self.campus.value
 
         category = self.category.value
 
         completion_standard = self.completion_standard
 
         deadline = self.deadline.isoformat()
+
+        delivery_deadline = self.delivery_deadline.isoformat()
 
         description = self.description
 
@@ -99,6 +104,7 @@ class CreateTaskRequest:
                 "category": category,
                 "completionStandard": completion_standard,
                 "deadline": deadline,
+                "deliveryDeadline": delivery_deadline,
                 "description": description,
                 "location": location,
                 "requiresProof": requires_proof,
@@ -122,13 +128,15 @@ class CreateTaskRequest:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        campus = d.pop("campus")
+        campus = CreateTaskRequestCampus(d.pop("campus"))
 
         category = CreateTaskRequestCategory(d.pop("category"))
 
         completion_standard = d.pop("completionStandard")
 
         deadline = datetime.datetime.fromisoformat(d.pop("deadline"))
+
+        delivery_deadline = datetime.datetime.fromisoformat(d.pop("deliveryDeadline"))
 
         description = d.pop("description")
 
@@ -176,6 +184,7 @@ class CreateTaskRequest:
             category=category,
             completion_standard=completion_standard,
             deadline=deadline,
+            delivery_deadline=delivery_deadline,
             description=description,
             location=location,
             requires_proof=requires_proof,

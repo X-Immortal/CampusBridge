@@ -4,7 +4,6 @@ from enum import StrEnum
 class NotificationViewRelatedType(StrEnum):
     CONTENT_REVIEW = "CONTENT_REVIEW"
     DISPUTE = "DISPUTE"
-    FULFILLMENT = "FULFILLMENT"
     POST = "POST"
     REPORT = "REPORT"
     REVIEW = "REVIEW"

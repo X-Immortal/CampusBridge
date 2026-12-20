@@ -1,7 +1,0 @@
-# DevEco / HarmonyOS build output and dependencies
-/.hvigor/
-/build/
-/entry/build/
-/oh_modules/
-/entry/oh_modules/
-/local.properties

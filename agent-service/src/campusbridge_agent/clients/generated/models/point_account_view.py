@@ -20,7 +20,6 @@ class PointAccountView:
         checked_in_today (bool | Unset):
         frozen_balance (int | Unset):
         recent_check_in_dates (list[datetime.date] | Unset): 最近 7 天内已签到的日期，倒序
-        streak_days (int | Unset): 截至今日的连续签到天数
         user_id (int | Unset):
     """
 
@@ -28,7 +27,6 @@ class PointAccountView:
     checked_in_today: bool | Unset = UNSET
     frozen_balance: int | Unset = UNSET
     recent_check_in_dates: list[datetime.date] | Unset = UNSET
-    streak_days: int | Unset = UNSET
     user_id: int | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -46,8 +44,6 @@ class PointAccountView:
                 recent_check_in_dates_item = recent_check_in_dates_item_data.isoformat()
                 recent_check_in_dates.append(recent_check_in_dates_item)
 
-        streak_days = self.streak_days
-
         user_id = self.user_id
 
         field_dict: dict[str, Any] = {}
@@ -61,8 +57,6 @@ class PointAccountView:
             field_dict["frozenBalance"] = frozen_balance
         if recent_check_in_dates is not UNSET:
             field_dict["recentCheckInDates"] = recent_check_in_dates
-        if streak_days is not UNSET:
-            field_dict["streakDays"] = streak_days
         if user_id is not UNSET:
             field_dict["userId"] = user_id
 
@@ -88,8 +82,6 @@ class PointAccountView:
 
                 recent_check_in_dates.append(recent_check_in_dates_item)
 
-        streak_days = d.pop("streakDays", UNSET)
-
         user_id = d.pop("userId", UNSET)
 
         point_account_view = cls(
@@ -97,7 +89,6 @@ class PointAccountView:
             checked_in_today=checked_in_today,
             frozen_balance=frozen_balance,
             recent_check_in_dates=recent_check_in_dates,
-            streak_days=streak_days,
             user_id=user_id,
         )
 

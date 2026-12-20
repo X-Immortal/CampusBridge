@@ -21,7 +21,6 @@ class ReportDecisionView:
     Attributes:
         account_disabled (bool | Unset):
         action (ReportDecisionViewAction | Unset):
-        credit_deducted (int | Unset):
         decision_note (str | Unset):
         handled_at (datetime.datetime | Unset):
         id (int | Unset):
@@ -33,7 +32,6 @@ class ReportDecisionView:
 
     account_disabled: bool | Unset = UNSET
     action: ReportDecisionViewAction | Unset = UNSET
-    credit_deducted: int | Unset = UNSET
     decision_note: str | Unset = UNSET
     handled_at: datetime.datetime | Unset = UNSET
     id: int | Unset = UNSET
@@ -49,8 +47,6 @@ class ReportDecisionView:
         action: str | Unset = UNSET
         if not isinstance(self.action, Unset):
             action = self.action.value
-
-        credit_deducted = self.credit_deducted
 
         decision_note = self.decision_note
 
@@ -79,8 +75,6 @@ class ReportDecisionView:
             field_dict["accountDisabled"] = account_disabled
         if action is not UNSET:
             field_dict["action"] = action
-        if credit_deducted is not UNSET:
-            field_dict["creditDeducted"] = credit_deducted
         if decision_note is not UNSET:
             field_dict["decisionNote"] = decision_note
         if handled_at is not UNSET:
@@ -109,8 +103,6 @@ class ReportDecisionView:
             action = UNSET
         else:
             action = ReportDecisionViewAction(_action)
-
-        credit_deducted = d.pop("creditDeducted", UNSET)
 
         decision_note = d.pop("decisionNote", UNSET)
 
@@ -144,7 +136,6 @@ class ReportDecisionView:
         report_decision_view = cls(
             account_disabled=account_disabled,
             action=action,
-            credit_deducted=credit_deducted,
             decision_note=decision_note,
             handled_at=handled_at,
             id=id,

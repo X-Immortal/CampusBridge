@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.user_homepage_view_credit_level import UserHomepageViewCreditLevel
+from ..models.user_homepage_view_campus import UserHomepageViewCampus
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
@@ -22,10 +22,8 @@ class UserHomepageView:
     Attributes:
         avatar_url (str | Unset):
         bio (str | Unset):
-        campus (str | Unset):
+        campus (UserHomepageViewCampus | Unset):
         college (str | Unset):
-        credit_level (UserHomepageViewCreditLevel | Unset): 由信用分确定的信用档位
-        credit_score (int | Unset):
         followed_by_current_user (bool | Unset):
         follower_count (int | Unset):
         following_count (int | Unset):
@@ -40,10 +38,8 @@ class UserHomepageView:
 
     avatar_url: str | Unset = UNSET
     bio: str | Unset = UNSET
-    campus: str | Unset = UNSET
+    campus: UserHomepageViewCampus | Unset = UNSET
     college: str | Unset = UNSET
-    credit_level: UserHomepageViewCreditLevel | Unset = UNSET
-    credit_score: int | Unset = UNSET
     followed_by_current_user: bool | Unset = UNSET
     follower_count: int | Unset = UNSET
     following_count: int | Unset = UNSET
@@ -61,15 +57,11 @@ class UserHomepageView:
 
         bio = self.bio
 
-        campus = self.campus
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
 
         college = self.college
-
-        credit_level: str | Unset = UNSET
-        if not isinstance(self.credit_level, Unset):
-            credit_level = self.credit_level.value
-
-        credit_score = self.credit_score
 
         followed_by_current_user = self.followed_by_current_user
 
@@ -108,10 +100,6 @@ class UserHomepageView:
             field_dict["campus"] = campus
         if college is not UNSET:
             field_dict["college"] = college
-        if credit_level is not UNSET:
-            field_dict["creditLevel"] = credit_level
-        if credit_score is not UNSET:
-            field_dict["creditScore"] = credit_score
         if followed_by_current_user is not UNSET:
             field_dict["followedByCurrentUser"] = followed_by_current_user
         if follower_count is not UNSET:
@@ -144,18 +132,14 @@ class UserHomepageView:
 
         bio = d.pop("bio", UNSET)
 
-        campus = d.pop("campus", UNSET)
+        _campus = d.pop("campus", UNSET)
+        campus: UserHomepageViewCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = UserHomepageViewCampus(_campus)
 
         college = d.pop("college", UNSET)
-
-        _credit_level = d.pop("creditLevel", UNSET)
-        credit_level: UserHomepageViewCreditLevel | Unset
-        if isinstance(_credit_level, Unset):
-            credit_level = UNSET
-        else:
-            credit_level = UserHomepageViewCreditLevel(_credit_level)
-
-        credit_score = d.pop("creditScore", UNSET)
 
         followed_by_current_user = d.pop("followedByCurrentUser", UNSET)
 
@@ -187,8 +171,6 @@ class UserHomepageView:
             bio=bio,
             campus=campus,
             college=college,
-            credit_level=credit_level,
-            credit_score=credit_score,
             followed_by_current_user=followed_by_current_user,
             follower_count=follower_count,
             following_count=following_count,

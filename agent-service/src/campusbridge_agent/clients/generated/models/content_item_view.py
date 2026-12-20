@@ -7,6 +7,7 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.content_item_view_campus import ContentItemViewCampus
 from ..models.content_item_view_category import ContentItemViewCategory
 from ..models.content_item_view_item_type import ContentItemViewItemType
 from ..models.content_item_view_matching_mode import ContentItemViewMatchingMode
@@ -26,7 +27,7 @@ class ContentItemView:
         author_avatar_url (str | Unset): 作者头像地址，未设置头像时为空
         author_id (int | Unset):
         author_name (str | Unset):
-        campus (str | Unset): 任务所在校区，仅任务条目返回
+        campus (ContentItemViewCampus | Unset): 任务所在校区，仅任务条目返回
         category (ContentItemViewCategory | Unset): 任务品类，仅任务条目返回
         created_at (datetime.datetime | Unset):
         deadline (datetime.datetime | Unset): 任务截止时间，仅任务条目返回
@@ -36,6 +37,7 @@ class ContentItemView:
         item_type (ContentItemViewItemType | Unset):
         like_count (int | Unset):
         location (str | Unset): 任务地点，仅任务条目返回
+        mark_count (int | Unset): 帖子收藏总数，任务条目为 0
         matching_mode (ContentItemViewMatchingMode | Unset): 接单模式
         reply_count (int | Unset):
         reward_amount (int | Unset): 线上支付报酬金额（元）
@@ -46,6 +48,7 @@ class ContentItemView:
         status (ContentItemViewStatus | Unset): 公开内容流中的帖子与任务状态
         summary (str | Unset):
         title (str | Unset):
+        viewer_follows_author (bool | Unset): 当前请求用户是否已关注作者，未登录时为 false
         viewer_liked (bool | Unset): 当前请求用户是否已点赞
         viewer_marked (bool | Unset): 当前请求用户是否已收藏
     """
@@ -54,7 +57,7 @@ class ContentItemView:
     author_avatar_url: str | Unset = UNSET
     author_id: int | Unset = UNSET
     author_name: str | Unset = UNSET
-    campus: str | Unset = UNSET
+    campus: ContentItemViewCampus | Unset = UNSET
     category: ContentItemViewCategory | Unset = UNSET
     created_at: datetime.datetime | Unset = UNSET
     deadline: datetime.datetime | Unset = UNSET
@@ -64,6 +67,7 @@ class ContentItemView:
     item_type: ContentItemViewItemType | Unset = UNSET
     like_count: int | Unset = UNSET
     location: str | Unset = UNSET
+    mark_count: int | Unset = UNSET
     matching_mode: ContentItemViewMatchingMode | Unset = UNSET
     reply_count: int | Unset = UNSET
     reward_amount: int | Unset = UNSET
@@ -74,6 +78,7 @@ class ContentItemView:
     status: ContentItemViewStatus | Unset = UNSET
     summary: str | Unset = UNSET
     title: str | Unset = UNSET
+    viewer_follows_author: bool | Unset = UNSET
     viewer_liked: bool | Unset = UNSET
     viewer_marked: bool | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -87,7 +92,9 @@ class ContentItemView:
 
         author_name = self.author_name
 
-        campus = self.campus
+        campus: str | Unset = UNSET
+        if not isinstance(self.campus, Unset):
+            campus = self.campus.value
 
         category: str | Unset = UNSET
         if not isinstance(self.category, Unset):
@@ -117,6 +124,8 @@ class ContentItemView:
 
         location = self.location
 
+        mark_count = self.mark_count
+
         matching_mode: str | Unset = UNSET
         if not isinstance(self.matching_mode, Unset):
             matching_mode = self.matching_mode.value
@@ -144,6 +153,8 @@ class ContentItemView:
         summary = self.summary
 
         title = self.title
+
+        viewer_follows_author = self.viewer_follows_author
 
         viewer_liked = self.viewer_liked
 
@@ -182,6 +193,8 @@ class ContentItemView:
             field_dict["likeCount"] = like_count
         if location is not UNSET:
             field_dict["location"] = location
+        if mark_count is not UNSET:
+            field_dict["markCount"] = mark_count
         if matching_mode is not UNSET:
             field_dict["matchingMode"] = matching_mode
         if reply_count is not UNSET:
@@ -202,6 +215,8 @@ class ContentItemView:
             field_dict["summary"] = summary
         if title is not UNSET:
             field_dict["title"] = title
+        if viewer_follows_author is not UNSET:
+            field_dict["viewerFollowsAuthor"] = viewer_follows_author
         if viewer_liked is not UNSET:
             field_dict["viewerLiked"] = viewer_liked
         if viewer_marked is not UNSET:
@@ -220,7 +235,12 @@ class ContentItemView:
 
         author_name = d.pop("authorName", UNSET)
 
-        campus = d.pop("campus", UNSET)
+        _campus = d.pop("campus", UNSET)
+        campus: ContentItemViewCampus | Unset
+        if isinstance(_campus, Unset):
+            campus = UNSET
+        else:
+            campus = ContentItemViewCampus(_campus)
 
         _category = d.pop("category", UNSET)
         category: ContentItemViewCategory | Unset
@@ -259,6 +279,8 @@ class ContentItemView:
         like_count = d.pop("likeCount", UNSET)
 
         location = d.pop("location", UNSET)
+
+        mark_count = d.pop("markCount", UNSET)
 
         _matching_mode = d.pop("matchingMode", UNSET)
         matching_mode: ContentItemViewMatchingMode | Unset
@@ -300,6 +322,8 @@ class ContentItemView:
 
         title = d.pop("title", UNSET)
 
+        viewer_follows_author = d.pop("viewerFollowsAuthor", UNSET)
+
         viewer_liked = d.pop("viewerLiked", UNSET)
 
         viewer_marked = d.pop("viewerMarked", UNSET)
@@ -319,6 +343,7 @@ class ContentItemView:
             item_type=item_type,
             like_count=like_count,
             location=location,
+            mark_count=mark_count,
             matching_mode=matching_mode,
             reply_count=reply_count,
             reward_amount=reward_amount,
@@ -329,6 +354,7 @@ class ContentItemView:
             status=status,
             summary=summary,
             title=title,
+            viewer_follows_author=viewer_follows_author,
             viewer_liked=viewer_liked,
             viewer_marked=viewer_marked,
         )

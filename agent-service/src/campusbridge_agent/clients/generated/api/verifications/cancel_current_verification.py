@@ -9,14 +9,24 @@ from ...models.api_response_verification_cancelled_view import (
     ApiResponseVerificationCancelledView,
 )
 from ...models.error_response import ErrorResponse
-from ...types import Response
+from ...types import UNSET, Response
 
 
-def _get_kwargs() -> dict[str, Any]:
+def _get_kwargs(
+    *,
+    verification_id: int,
+) -> dict[str, Any]:
+
+    params: dict[str, Any] = {}
+
+    params["verificationId"] = verification_id
+
+    params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
     _kwargs: dict[str, Any] = {
         "method": "delete",
         "url": "/verifications/current",
+        "params": params,
     }
 
     return _kwargs
@@ -39,11 +49,6 @@ def _parse_response(
         response_401 = ErrorResponse.from_dict(response.json())
 
         return response_401
-
-    if response.status_code == 404:
-        response_404 = ErrorResponse.from_dict(response.json())
-
-        return response_404
 
     if response.status_code == 409:
         response_409 = ErrorResponse.from_dict(response.json())
@@ -75,8 +80,12 @@ def _build_response(
 def sync_detailed(
     *,
     client: AuthenticatedClient,
+    verification_id: int,
 ) -> Response[ApiResponseVerificationCancelledView | ErrorResponse]:
-    """撤回本人待审材料
+    """撤回本人指定的待审实名申请
+
+    Args:
+        verification_id (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -86,7 +95,9 @@ def sync_detailed(
         Response[ApiResponseVerificationCancelledView | ErrorResponse]
     """
 
-    kwargs = _get_kwargs()
+    kwargs = _get_kwargs(
+        verification_id=verification_id,
+    )
 
     response = client.get_httpx_client().request(
         **kwargs,
@@ -98,8 +109,12 @@ def sync_detailed(
 def sync(
     *,
     client: AuthenticatedClient,
+    verification_id: int,
 ) -> ApiResponseVerificationCancelledView | ErrorResponse | None:
-    """撤回本人待审材料
+    """撤回本人指定的待审实名申请
+
+    Args:
+        verification_id (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -111,14 +126,19 @@ def sync(
 
     return sync_detailed(
         client=client,
+        verification_id=verification_id,
     ).parsed
 
 
 async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
+    verification_id: int,
 ) -> Response[ApiResponseVerificationCancelledView | ErrorResponse]:
-    """撤回本人待审材料
+    """撤回本人指定的待审实名申请
+
+    Args:
+        verification_id (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -128,7 +148,9 @@ async def asyncio_detailed(
         Response[ApiResponseVerificationCancelledView | ErrorResponse]
     """
 
-    kwargs = _get_kwargs()
+    kwargs = _get_kwargs(
+        verification_id=verification_id,
+    )
 
     response = await client.get_async_httpx_client().request(**kwargs)
 
@@ -138,8 +160,12 @@ async def asyncio_detailed(
 async def asyncio(
     *,
     client: AuthenticatedClient,
+    verification_id: int,
 ) -> ApiResponseVerificationCancelledView | ErrorResponse | None:
-    """撤回本人待审材料
+    """撤回本人指定的待审实名申请
+
+    Args:
+        verification_id (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -152,5 +178,6 @@ async def asyncio(
     return (
         await asyncio_detailed(
             client=client,
+            verification_id=verification_id,
         )
     ).parsed
