@@ -118,7 +118,21 @@ defineExpose({ open })
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.reason-presets { display: flex; flex-wrap: wrap; gap: 8px; }
-.filter-chip { cursor: pointer; font-size: var(--font-size-sm); line-height: 1.5; }
+.reason-presets {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.filter-chip {
+  justify-content: center;
+  cursor: pointer;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+@media (max-width: 440px) {
+  .reason-presets { grid-template-columns: 1fr; }
+}
 .filter-chip:has(:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 </style>
