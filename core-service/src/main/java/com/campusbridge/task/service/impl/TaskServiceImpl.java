@@ -195,9 +195,7 @@ public class TaskServiceImpl implements TaskService {
         validateReward(task);
         Map<String, String> text = reviewText(task);
         var checked = checker.check(ContentChecker.Mode.MODERATED, text.values().toArray(String[]::new));
-        if (checked.verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_BLOCKED, checked.reason());
-        }
+        checked.requireAllowed();
         boolean review = checked.verdict() == ContentChecker.Verdict.REVIEW;
         task.setStatus(review ? TaskStatus.PENDING_REVIEW : TaskStatus.OPEN);
         if (fresh) {

@@ -62,8 +62,9 @@ async function apiError(error: unknown) {
   const fields = response?.errors ?? []
   const details = fields.map(field => field.message).filter(Boolean).join('；')
   const fallback = error.response ? '请求失败，请稍后再试' : '无法连接服务器，请检查网络后重试'
+  const message = details || response?.message || fallback
   return new ApiError(
-    [details || response?.message || fallback, retryAfter && `请在 ${retryAfter} 秒后重试`].filter(Boolean).join('。'),
+    retryAfter ? `${message.replace(/，请稍后重试$/, '')}，请在 ${retryAfter} 秒后重试` : message,
     error.response?.status, response?.code, fields, retryAfter, response?.meta?.requestId
   )
 }

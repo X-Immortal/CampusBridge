@@ -1,5 +1,7 @@
 package com.campusbridge.common.contentcheck;
 
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.github.houbb.sensitive.word.bs.SensitiveWordBs;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -17,8 +19,15 @@ public final class ContentChecker {
     public enum Mode { MODERATED, IMMEDIATE }
     public enum Verdict { PASS, REVIEW, REJECT }
     public record Result(Verdict verdict, String reason) {
+        public void requireAllowed() {
+            if (verdict == Verdict.REJECT) {
+                throw new BusinessException(ErrorCode.CONTENT_BLOCKED, CONTACT_REASON.equals(reason)
+                        ? "公开内容里不能留联系方式，请删除后再提交" : ErrorCode.CONTENT_BLOCKED.getDefaultMessage());
+            }
+        }
     }
 
+    private static final String CONTACT_REASON = "联系方式";
     private static final Pattern SEPARATORS = Pattern.compile("[\\p{P}\\p{Z}\\p{S}\\p{Cf}\\s]+");
     private static final Pattern MOBILE = Pattern.compile("(?<![0-9])1[3-9][0-9]{9}(?![0-9])");
     private static final Pattern EMAIL = Pattern.compile("[a-z0-9._%+-]+@[a-z0-9-]+(?:\\.[a-z0-9-]+)+");
@@ -39,7 +48,7 @@ public final class ContentChecker {
                 return new Result(Verdict.REJECT, hit);
             }
             if (contacts.contains(text) || MOBILE.matcher(text).find() || EMAIL.matcher(normalized).find()) {
-                return new Result(Verdict.REJECT, "联系方式");
+                return new Result(Verdict.REJECT, CONTACT_REASON);
             }
             if (mode == Mode.MODERATED && result.verdict() == Verdict.PASS) {
                 hit = review.findFirst(text);

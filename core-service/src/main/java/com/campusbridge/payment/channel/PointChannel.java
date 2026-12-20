@@ -68,7 +68,12 @@ public class PointChannel implements PaymentChannel {
         PointAccount after = new PointAccount(before.userId(), Math.addExact(before.balance(), delta),
                 Math.addExact(before.frozenBalance(), frozenDelta));
         if (after.balance() < 0 || after.frozenBalance() < 0) {
-            throw new BusinessException(ErrorCode.INSUFFICIENT_POINTS);
+            String message = switch (type) {
+                case ESCROW_FREEZE -> "可用积分不足，请调低报酬金额";
+                case ESCROW_REFUND -> "暂时无法退款，请查看任务和积分明细";
+                default -> "暂时无法结算，请查看任务和积分明细";
+            };
+            throw new BusinessException(ErrorCode.INSUFFICIENT_POINTS, message);
         }
         var record = new PointTransaction();
         record.setUserId(after.userId());

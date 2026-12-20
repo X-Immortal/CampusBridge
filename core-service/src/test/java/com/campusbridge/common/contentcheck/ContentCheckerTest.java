@@ -3,12 +3,15 @@ package com.campusbridge.common.contentcheck;
 import com.campusbridge.common.contentcheck.ContentChecker.Mode;
 import com.campusbridge.common.contentcheck.ContentChecker.Result;
 import com.campusbridge.common.contentcheck.ContentChecker.Verdict;
+import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ContentCheckerTest {
     private final ContentChecker checker = new ContentChecker();
@@ -24,6 +27,16 @@ class ContentCheckerTest {
         for (Mode mode : Mode.values()) {
             assertThat(checker.check(mode, input)).isEqualTo(new Result(Verdict.REJECT, reason));
         }
+    }
+
+    @Test
+    void rejectionExplainsHowToRemoveContactDetailsWithoutEchoingBlockedWords() {
+        assertThatThrownBy(() -> checker.check(Mode.IMMEDIATE, "student@example.test").requireAllowed())
+                .isInstanceOf(BusinessException.class).hasMessage("公开内容里不能留联系方式，请删除后再提交");
+        assertThatThrownBy(() -> checker.check(Mode.MODERATED, "代考").requireAllowed())
+                .isInstanceOf(BusinessException.class).hasMessage(ErrorCode.CONTENT_BLOCKED.getDefaultMessage());
+        checker.check(Mode.MODERATED, "代打卡").requireAllowed();
+        checker.check(Mode.IMMEDIATE, "自习").requireAllowed();
     }
 
     @Test

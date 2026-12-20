@@ -36,9 +36,7 @@ public class ReplyServiceImpl implements ReplyService {
     @Override
     public ReplyView createReply(Long userId, Long postId, CreateReplyRequest request) {
         var check = checker.check(ContentChecker.Mode.IMMEDIATE, request.content());
-        if (check.verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_BLOCKED, check.reason());
-        }
+        check.requireAllowed();
         Post post = postMapper.lock(postId);
         if (post == null || post.getStatus() != PostStatus.PUBLISHED || post.isCommentsClosed()) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);

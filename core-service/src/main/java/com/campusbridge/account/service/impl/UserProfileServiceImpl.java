@@ -71,10 +71,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         fields.add(request.college());
         fields.addAll(interests);
         fields.addAll(skills);
-        if (checker.check(ContentChecker.Mode.IMMEDIATE, fields.toArray(String[]::new))
-                .verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_BLOCKED);
-        }
+        checker.check(ContentChecker.Mode.IMMEDIATE, fields.toArray(String[]::new)).requireAllowed();
         profile.setNickname(request.nickname());
         profile.setBio(request.bio());
         profile.setCampus(request.campus());

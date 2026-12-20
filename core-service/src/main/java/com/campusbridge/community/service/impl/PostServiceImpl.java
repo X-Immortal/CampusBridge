@@ -402,9 +402,7 @@ public class PostServiceImpl implements PostService {
         var fields = new ArrayList<String>(List.of(title, content));
         fields.addAll(tags);
         var result = checker.check(ContentChecker.Mode.MODERATED, fields.toArray(String[]::new));
-        if (result.verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_BLOCKED, result.reason());
-        }
+        result.requireAllowed();
         return result;
     }
 

@@ -62,9 +62,7 @@ public class ReviewServiceImpl implements ReviewService {
             throw new FieldValidationException("comment", "低分评价须填写原因");
         }
         var result = checker.check(ContentChecker.Mode.IMMEDIATE, comment);
-        if (result.verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_BLOCKED, result.reason());
-        }
+        result.requireAllowed();
         Review review = new Review();
         review.setTaskId(taskId);
         review.setReviewerId(reviewerId);

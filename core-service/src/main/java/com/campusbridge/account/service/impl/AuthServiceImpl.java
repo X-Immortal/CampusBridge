@@ -80,9 +80,7 @@ public class AuthServiceImpl implements AuthService {
         }
         String nickname = request.nickname() == null
                 ? String.format(Locale.ROOT, "同学%06d", RANDOM.nextInt(1_000_000)) : request.nickname();
-        if (checker.check(ContentChecker.Mode.IMMEDIATE, nickname).verdict() == ContentChecker.Verdict.REJECT) {
-            throw new BusinessException(ErrorCode.CONTENT_BLOCKED);
-        }
+        checker.check(ContentChecker.Mode.IMMEDIATE, nickname).requireAllowed();
         codes.verify(CodePurpose.REGISTER, 0, email, request.code());
         var user = new User();
         user.setEmail(email);
@@ -100,7 +98,7 @@ public class AuthServiceImpl implements AuthService {
         }
         events.publishEvent(new AccountRegistered(user.getId()));
         events.publishEvent(new NotificationRequested(user.getId(), NotificationType.WELCOME, "欢迎加入 CampusBridge",
-                "你可以发布校园协作任务、参与社区交流并与其他同学联系。", RelatedType.USER, user.getId()));
+                "你可以发帖、评论和私信同学。完成校园实名后，就能发布任务和接单。", RelatedType.USER, user.getId()));
         return user.getId();
     }
 
@@ -197,7 +195,7 @@ public class AuthServiceImpl implements AuthService {
         User user = users.selectByIdForUpdate(userId);
         requireEnabled(user);
         if (!passwords.matches(oldPassword, user.getPasswordHash())) {
-            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "原密码不正确");
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "当前密码不正确");
         }
         updatePassword(userId, currentSid, newPassword, false);
     }
