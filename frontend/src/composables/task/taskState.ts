@@ -73,12 +73,18 @@ export function collaborationPeer(task: Task) {
   }
 }
 
+export function taskRemark(task: Task) {
+  if (task.myRole === 'REQUESTER') return task.routeHint
+  if (task.myRole === 'PROVIDER' && task.providerId && task.status !== 'CANCELLED') return task.routeHint
+}
+
 export function settlementNote(task: Task) {
   if (task.rewardType !== 'ONLINE' || task.rewardAmount == null) return
   switch (task.escrowStatus) {
-    case 'FROZEN': return (task.myRole === 'REQUESTER' ? '已冻结 ' : '平台已托管 ') + task.rewardAmount + ' 积分'
-    case 'SETTLED': return task.rewardAmount + ' 积分已转给接单人'
-    case 'REFUNDED': return task.rewardAmount + ' 积分已退回发布人'
+    case 'SETTLED': return task.myRole === 'PROVIDER'
+      ? `已收到 ${task.rewardAmount} 积分` : `已向接单人支付 ${task.rewardAmount} 积分`
+    case 'REFUNDED': return task.myRole === 'REQUESTER'
+      ? `${task.rewardAmount} 积分已退回你的账户` : `${task.rewardAmount} 积分已退回发布人`
   }
 }
 

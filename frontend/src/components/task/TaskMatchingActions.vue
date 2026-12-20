@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TaskExcerpt from './TaskExcerpt.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref, watch } from 'vue'
@@ -171,10 +172,7 @@ watch(() => props.task, (current, previous) => {
         <span class="application-state__label">{{ route.name === 'my-tasks' ? '最近一次申请' : '我的申请' }}</span>
         <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />
       </div>
-      <details v-if="ownApplication.message" class="application-note">
-        <summary>查看申请留言</summary>
-        <p class="preserve-lines">{{ ownApplication.message }}</p>
-      </details>
+      <TaskExcerpt v-if="ownApplication.message" :text="ownApplication.message" label="申请留言" :lines="3" />
       <el-popconfirm
         v-if="pending"
         title="确认撤回本次接单申请？" :width="240" hide-icon
@@ -287,12 +285,6 @@ watch(() => props.task, (current, previous) => {
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-text);
-}
-
-.application-note summary {
-  cursor: pointer;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
 }
 
 .application-note p {

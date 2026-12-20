@@ -51,11 +51,10 @@ const insufficientPoints = computed(() => (
 
 const pointsEffect = computed(() => {
   const amount = form.value.rewardAmount
-  if (form.value.rewardType !== 'ONLINE' || !amount) return ''
-  if (props.original) return '沿用已冻结的 ' + amount + ' 积分。'
+  if (props.original || form.value.rewardType !== 'ONLINE' || !amount) return ''
   if (insufficientPoints.value) return '可用积分不足，请调低报酬金额。'
   const remaining = props.availablePoints !== undefined ? '，还可用 ' + (props.availablePoints - amount) + ' 积分' : ''
-  return '冻结 ' + amount + ' 积分' + remaining + '。'
+  return '发布后将冻结 ' + amount + ' 积分' + remaining + '。'
 })
 
 const requiredText = (message: string) => ({ required: true, type: 'string' as const, whitespace: true, message })
@@ -187,7 +186,7 @@ function confirmPublish() {
         </el-form-item>
 
         <component :is="sectionTag" class="form-section">
-          <summary v-if="embedded">地点与交付提示</summary>
+          <summary v-if="embedded">地点与备注</summary>
           <div class="field-heading">
             <h2>公开地点</h2>
             <el-form-item prop="campus">
@@ -219,13 +218,13 @@ function confirmPublish() {
           </div>
           <div class="hint-control">
             <button type="button" :aria-expanded="showHint" @click="showHint = !showHint">
-              <LockKeyhole :size="16" />{{ showHint || form.routeHint ? '私密提示' : '添加私密提示' }}
+              <LockKeyhole :size="16" />{{ showHint || form.routeHint ? '给接单人的备注' : '添加备注' }}
               <ChevronDown :size="16" />
             </button>
-            <span>接单后对方可见</span>
+            <span>接单后可见</span>
           </div>
           <LimitedInput
-            v-if="showHint" v-model="form.routeHint" type="textarea" aria-label="私密提示" resize="none"
+            v-if="showHint" v-model="form.routeHint" type="textarea" aria-label="给接单人的备注" resize="none"
             :autosize="{ minRows: 2 }" maxlength="300"
           />
         </component>
@@ -333,14 +332,14 @@ function confirmPublish() {
       <p>{{ form.description }}</p>
       <p><span>验收要求</span> {{ form.completionStandard }}{{ form.requiresProof ? '（建议附图）' : '' }}</p>
       <p><span>公开地点</span> {{ form.campus }} · {{ [form.location, form.deliveryLocation].filter(Boolean).join(' → ') }}</p>
-      <p v-if="form.routeHint" class="private-hint"><LockKeyhole :size="15" /> <span>私密提示</span> {{ form.routeHint }}</p>
+      <p v-if="form.routeHint" class="task-note"><LockKeyhole :size="15" /> <span>给接单人的备注</span> {{ form.routeHint }}</p>
       <div class="timing">
         <span v-if="form.matchingMode">{{ publisherModes[form.matchingMode] }}</span>
         <span>招募截止 {{ formatRecordTime(form.deadline) }}</span>
         <span>交付截止 {{ formatRecordTime(form.deliveryDeadline) }}</span>
       </div>
-      <p v-if="form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }}，{{ pointsEffect }}</p>
-      <p v-else-if="form.rewardType">{{ rewardTypes[form.rewardType] }} · 不冻结积分</p>
+      <p v-if="form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }}<template v-if="pointsEffect">，{{ pointsEffect }}</template></p>
+      <p v-else-if="form.rewardType">{{ rewardTypes[form.rewardType] }}</p>
       <p v-if="form.rewardDescription">{{ form.rewardDescription }}</p>
     </div>
     <template #footer>
@@ -488,9 +487,9 @@ h2 { font-size: var(--font-size-base); line-height: 1.5; margin: 0; }
 .task-summary p { margin: 0; }
 .task-summary strong { color: var(--color-text); }
 .task-summary > strong:first-child { font-size: var(--font-size-lg); }
-.private-hint, .timing { padding: 10px 12px; border-radius: var(--radius-control); background: var(--color-surface-subtle); }
-.private-hint { background: var(--color-brand-soft); }
-.private-hint svg { vertical-align: middle; }
+.task-note, .timing { padding: 10px 12px; border-radius: var(--radius-control); background: var(--color-surface-subtle); }
+.task-note { background: var(--color-brand-soft); }
+.task-note svg { vertical-align: middle; }
 .timing { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 
 .compact { display: flex; flex: 1 0 auto; flex-direction: column; --editor-title-size: 19px; --editor-pad: 0px; }

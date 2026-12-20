@@ -11,6 +11,7 @@ import { collaborationPeer, disputePause, settlementNote } from '@/composables/t
 import { disputeRulings } from '@/constants/governance'
 import { taskRoles } from '@/constants/task'
 import { isCollaborationLocation } from '@/composables/task/taskOverview'
+import TaskExcerpt from '@/components/task/TaskExcerpt.vue'
 import TaskPage from '@/components/task/TaskPage.vue'
 import TaskOptions from '@/components/task/TaskOptions.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -28,6 +29,7 @@ const { data: taskDetail, error: taskError, load: loadTaskDetail } = useRequest<
 const dispute = computed(() => data.value?.dispute)
 const task = computed(() => taskDetail.value?.id === dispute.value?.taskId ? taskDetail.value : undefined)
 
+const settlement = computed(() => task.value && settlementNote(task.value))
 const isRequester = computed(() => task.value?.myRole === 'REQUESTER')
 const peer = computed(() => task.value && collaborationPeer(task.value))
 const fromOrder = computed(() => {
@@ -84,7 +86,7 @@ watch(data, value => {
             <p v-if="dispute.rulingNote" class="preserve-lines">{{ dispute.rulingNote }}</p>
             <p v-if="dispute.handledAt" class="muted">{{ formatDateTime(dispute.handledAt) }} 平台已处理</p>
             <p v-if="task">
-              {{ settlementNote(task) }}
+              <template v-if="settlement">{{ settlement }}。</template>
               <span>{{ dispute.taskStatus === 'COMPLETED' ? '双方可以互评。' : '双方不能互评。' }}</span>
             </p>
           </template>
@@ -103,9 +105,8 @@ watch(data, value => {
           </div>
           <p class="preserve-lines">{{ dispute.reason }}</p>
         </section>
-        <section class="evidence">
+        <section v-if="evidence?.length || images?.length" class="evidence">
           <h2>双方材料</h2>
-          <p v-if="!evidence?.length && !data?.images?.length" class="muted">暂无补充材料</p>
           <div v-for="record in evidence" :key="record.id" class="evidence-note">
             <div class="section-head">
               <strong>{{ record.operatorId && userNames[record.operatorId] || '参与者' }} 补充了材料</strong>
@@ -115,12 +116,15 @@ watch(data, value => {
           </div>
           <DisputeEvidence v-if="images?.length" :images="images" :user-names="userNames" />
         </section>
-        <details v-if="task?.completionStandard || data?.submissions?.length">
-          <summary>任务要求与提交记录</summary>
-          <p v-if="task?.completionStandard" class="preserve-lines">{{ task.completionStandard }}</p>
-          <CompletionSubmissions v-if="data?.submissions?.length" :submissions="data.submissions" show-authors :user-names="userNames" />
+        <section v-if="task?.completionStandard" class="criteria">
+          <h2>验收要求</h2>
+          <TaskExcerpt :text="task.completionStandard" label="验收要求" :lines="3" />
+        </section>
+        <details v-if="data?.submissions?.length">
+          <summary>提交记录</summary>
+          <CompletionSubmissions :submissions="data.submissions" show-authors :user-names="userNames" />
         </details>
-        <details>
+        <details v-if="data?.history?.length">
           <summary>任务进度</summary>
           <FulfillmentHistory :negotiations="task?.negotiations" :history="data?.history" show-authors :user-names="userNames" />
         </details>
@@ -137,5 +141,6 @@ p { margin: 8px 0; line-height: 1.75; }
 .section-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .evidence { padding-block: 16px; border-block: 1px solid var(--color-border-soft); }
 .evidence-note { margin-top: 16px; }
-details :deep(.progress-records) { margin-top: 10px; }
+.criteria { display: grid; gap: 8px; }
+details :deep(.embedded), details :deep(.progress-records) { margin-top: 10px; }
 </style>

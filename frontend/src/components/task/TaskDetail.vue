@@ -83,14 +83,9 @@ const statusNotice = computed<{ tone: 'warning' | 'error'; text: string } | unde
   return undefined
 })
 
-const rewardNote = computed(() => {
+const refundResult = computed(() => {
   const current = task.value
-  if (!current) return ''
-  if (current.rewardType === 'ONLINE') {
-    return settlementNote(current) ?? '站内积分支付'
-  }
-  if (current.rewardType === 'OFFLINE') return '平台不托管'
-  return ''
+  return owner.value && current?.escrowStatus === 'REFUNDED' ? settlementNote(current) : undefined
 })
 
 const overview = useTaskOverviewStore()
@@ -101,7 +96,7 @@ async function cancel(rewrite = false) {
   if (!current?.id || !owner.value) return
   const taskId = current.id
   const withdraw = current.status === 'PENDING_REVIEW'
-  const refund = current.escrowStatus === 'FROZEN' ? `冻结的 ${current.rewardAmount} 积分将退回。` : ''
+  const refund = current.escrowStatus === 'FROZEN' ? `${current.rewardAmount} 积分将退回你的账户。` : ''
   try {
     await ElMessageBox.confirm(
       '原任务将取消。' + refund + (rewrite ? '内容会复制到新任务中，退出编辑也无法恢复原任务。' : ''),
@@ -171,12 +166,10 @@ watch(candidates, () => emit('loaded'))
           </div>
           <div class="reward">
             <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />
-            <router-link v-if="task.escrowStatus && owner" class="action-link" :to="{ name: 'points' }" title="查看积分明细">{{ rewardNote }}</router-link>
-            <span v-else-if="rewardNote">{{ rewardNote }}</span>
           </div>
         </header>
         <el-alert v-if="statusNotice" :type="statusNotice.tone" :title="statusNotice.text" :closable="false" />
-        <p v-if="task.rewardDescription" class="preserve-lines">报酬约定 · {{ task.rewardDescription }}</p>
+        <p v-if="refundResult">{{ refundResult }}</p>
         <div v-if="recruiting || owner && (canRepost || task.status === 'PENDING_REVIEW')" class="recruit">
           <div v-if="recruiting" class="dates tabular">
             <span>
@@ -233,7 +226,7 @@ watch(candidates, () => emit('loaded'))
 .task-header > div:first-child { min-width: 0; }
 .task-meta { margin-top: 9px; }
 .reward { flex: none; max-width: 38%; text-align: right; font-size: var(--font-size-sm); color: var(--color-text-muted); }
-.reward :deep(.reward-text) { display: block; margin-bottom: 5px; font-size: 1rem; }
+.reward :deep(.reward-text) { display: block; font-size: 1rem; }
 .reward :deep(.reward-text strong) { font-size: 1.7rem; }
 .recruit, .dates { flex-wrap: wrap; font-size: var(--font-size-sm); }
 .dates { justify-content: start; color: var(--color-text-secondary); }
@@ -329,7 +322,6 @@ watch(candidates, () => emit('loaded'))
   .task-header { flex-wrap: wrap; }
   .task-title { font-size: 1.25rem; text-wrap: wrap; }
   .reward { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; text-align: left; }
-  .reward :deep(.reward-text) { margin: 0; }
   .reward :deep(.reward-text strong) { font-size: 1.25rem; }
 }
 </style>

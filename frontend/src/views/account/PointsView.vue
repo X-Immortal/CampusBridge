@@ -64,7 +64,7 @@ function more() {
             <span><Lock :size="14" aria-hidden="true" />冻结积分</span>
             <strong>{{ account?.frozenBalance ?? '—' }}<ChevronRight :size="14" aria-hidden="true" /></strong>
           </button>
-          <HelpTip label="冻结积分" text="选择积分支付时，平台会先冻结报酬。任务完成后转给接单人，审核未通过或任务取消后退回发布人。" />
+          <HelpTip label="冻结积分" text="发布任务时，平台会冻结用于支付报酬的积分。任务完成后，积分转给接单人。审核未通过或任务取消后，积分退回你的账户。" />
         </div>
         <el-button
           class="check-in-action"
@@ -100,12 +100,12 @@ function more() {
         <button
           type="button" class="mine-tab" :class="{ 'is-active': panel === 'frozen' }"
           :aria-pressed="panel === 'frozen'" @click="panel = 'frozen'"
-        >已冻结报酬的任务</button>
+        >冻结明细</button>
       </div>
       <LoadState
         v-if="panel === 'frozen'"
         :loading="frozen.loading.value" :error="frozen.error.value"
-        :empty="!frozen.data.value?.items?.length" empty-text="暂无已冻结报酬的任务" @retry="loadFrozen"
+        :empty="!frozen.data.value?.items?.length" empty-text="暂无冻结积分" @retry="loadFrozen"
       >
         <article v-for="row in frozen.data.value?.items" :key="row.taskId" class="ledger-row">
           <div>
@@ -115,7 +115,7 @@ function more() {
             <strong v-else>{{ row.title }}</strong>
             <time v-if="row.createdAt" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
           </div>
-          <strong>冻结 {{ row.amount }} 积分</strong>
+          <strong>{{ row.amount }} 积分</strong>
         </article>
         <PagePagination v-model="page" :total="frozen.data.value?.total" :size="frozen.data.value?.size" :pager-count="5" />
       </LoadState>

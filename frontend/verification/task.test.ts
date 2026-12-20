@@ -4,7 +4,7 @@ import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
 import {
   canEditTask, collaborationPeer, collaborationStage, collaborationTiming, deadlineInFuture, deliveryTimeError, disputePause,
-  pendingRelease, releaseEffect, resubmissionDeadline, settlementNote, taskActions
+  pendingRelease, releaseEffect, resubmissionDeadline, settlementNote, taskActions, taskRemark
 } from '@/composables/task/taskState'
 import {
   draftRecordQuery, isCollaborationLocation, recordItem, recordSelection, roleRecord, selectedRecord, taskDestination,
@@ -231,14 +231,27 @@ describe('任务进展与时限', () => {
       submissions: [{ proof: { rejectedAt: '2026-12-17T11:00:00' } }] }), '处理期间暂停自动取消和积分结算。')
   })
 
-  it('按实际托管状态说明资金去向，只有完成任务的双方可评价', () => {
+  it('任务备注只给发布人和已接单的同学查看，取消后仅发布人可查', () => {
+    const task = { ...working, routeHint: '到资料室报交换摊' }
+    assert.equal(taskRemark(task), task.routeHint)
+    assert.equal(taskRemark({ ...task, status: 'COMPLETED' }), task.routeHint)
+    assert.equal(taskRemark({ ...task, myRole: undefined }), undefined)
+    assert.equal(taskRemark({ ...task, providerId: undefined }), undefined)
+    assert.equal(taskRemark({ ...task, status: 'CANCELLED' }), undefined)
+    assert.equal(taskRemark({ ...task, status: 'CANCELLED', myRole: 'REQUESTER' }), task.routeHint)
+  })
+
+  it('任务结果只说明已结算或已退回的积分，只有完成任务的双方可评价', () => {
     const task = { ...checking, rewardType: 'ONLINE' as const, rewardAmount: 12, status: 'COMPLETED' as const }
     assert.equal(settlementNote(task), undefined)
     assert.equal(releaseEffect(task), '任务将取消，12 积分退回给你，双方不能互评。')
     assert.equal(releaseEffect({ ...task, myRole: 'PROVIDER' }), '任务将取消，12 积分退回给发布人，双方不能互评。')
-    assert.equal(settlementNote({ ...task, escrowStatus: 'FROZEN' }), '已冻结 12 积分')
-    assert.equal(settlementNote({ ...task, escrowStatus: 'SETTLED' }), '12 积分已转给接单人')
-    assert.equal(settlementNote({ ...task, status: 'CANCELLED', escrowStatus: 'REFUNDED' }), '12 积分已退回发布人')
+    assert.equal(settlementNote({ ...task, escrowStatus: 'FROZEN' }), undefined)
+    assert.equal(settlementNote({ ...task, escrowStatus: 'FROZEN', myRole: 'PROVIDER' }), undefined)
+    assert.equal(settlementNote({ ...task, escrowStatus: 'SETTLED' }), '已向接单人支付 12 积分')
+    assert.equal(settlementNote({ ...task, escrowStatus: 'SETTLED', myRole: 'PROVIDER' }), '已收到 12 积分')
+    assert.equal(settlementNote({ ...task, status: 'CANCELLED', escrowStatus: 'REFUNDED' }), '12 积分已退回你的账户')
+    assert.equal(settlementNote({ ...task, escrowStatus: 'REFUNDED', myRole: 'PROVIDER' }), '12 积分已退回发布人')
     assert.equal(settlementNote({ rewardType: 'OFFLINE' }), undefined)
     assert.ok(taskActions(task).review)
     assert.equal(collaborationPeer(task)?.id, 3)

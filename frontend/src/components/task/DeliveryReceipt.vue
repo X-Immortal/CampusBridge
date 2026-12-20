@@ -6,18 +6,13 @@ import BusinessImage from '@/components/shared/BusinessImage.vue'
 import TaskExcerpt from './TaskExcerpt.vue'
 import CompletionSubmissions from './CompletionSubmissions.vue'
 
-const props = defineProps<{ submissions: Schema<'CompletionSubmissionView'>[]; compact: boolean; expanded: boolean }>()
+const props = defineProps<{ submissions: Schema<'CompletionSubmissionView'>[] }>()
 const latest = computed(() => props.submissions[0]?.proof)
 const comparing = ref(false)
-const showingHistory = ref(props.expanded)
 </script>
 
 <template>
-  <details v-if="compact" :open="expanded" @toggle="showingHistory = ($event.target as HTMLDetailsElement).open">
-    <summary>提交记录 · {{ submissions.length }} 次提交</summary>
-    <CompletionSubmissions v-if="showingHistory || expanded" :submissions="submissions" />
-  </details>
-  <section v-else-if="latest" class="receipt">
+  <section v-if="latest" class="receipt">
     <header>
       <h2>{{ submissions.length > 1 ? '补交说明' : '完成说明' }}</h2>
       <span v-if="latest.deliveryDeadline && campusTimestamp(latest.submittedAt) > campusTimestamp(latest.deliveryDeadline)" class="late">逾期提交</span>

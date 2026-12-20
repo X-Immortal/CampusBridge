@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowRight, CheckCircle2, Clock3, Lock, MapPin } from '@lucide/vue'
+import { ArrowRight, CheckCircle2, Clock3, MapPin } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineMoment } from '@/composables/presentation'
 import TaskExcerpt from './TaskExcerpt.vue'
+import TaskNotes from './TaskNotes.vue'
 
 const props = defineProps<{ task: Schema<'TaskDetailView'>; folded?: boolean; working?: boolean }>()
 const originText = computed(() => [props.task.campus, props.task.location].filter(Boolean).join(' · '))
@@ -37,6 +38,7 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
         </dd>
       </div>
     </dl>
+    <TaskNotes :task="task" />
 
     <TaskExcerpt v-if="working && task.description" :text="task.description" label="任务说明" />
     <div v-else class="task-prose preserve-lines">{{ task.description }}</div>
@@ -52,14 +54,6 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
       <TaskExcerpt v-if="working && task.completionStandard" :text="task.completionStandard" label="验收要求" />
       <p v-else-if="task.completionStandard" class="preserve-lines">{{ task.completionStandard }}</p>
     </section>
-
-    <details v-if="task.myRole && task.routeHint" class="private-hint">
-      <summary>
-        <Lock :size="14" aria-hidden="true" />
-        <span>私密提示</span>
-      </summary>
-      <p class="preserve-lines">{{ task.routeHint }}</p>
-    </details>
   </component>
 </template>
 
@@ -74,6 +68,13 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
   gap: 14px 24px;
   padding: 18px 2px;
   border-block: 1px solid var(--color-divider);
+}
+
+.terms-strip:has(+ .task-notes) { border-bottom: 0; padding-bottom: 0; }
+.agreement .terms-strip + .task-notes {
+  margin-top: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-divider);
 }
 
 .term-item {
@@ -168,36 +169,7 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
   color: var(--color-text-secondary);
 }
 
-/* 私密提示折叠块 */
-.private-hint {
-  padding: 12px 16px;
-  border-radius: var(--radius-card);
-  border: 1px dashed var(--color-border-ink);
-  background: var(--color-surface);
-}
-
-.private-hint summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  list-style: none;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.private-hint summary::-webkit-details-marker {
-  display: none;
-}
-
-.private-hint summary svg {
-  color: var(--color-text-muted);
-}
-
-.private-hint p { margin: 10px 0 0; line-height: 1.75; }
-.working:not([open]) .terms-strip { border-top: 0; padding-top: 0; }
+.working .terms-strip { border-top: 0; padding-top: 0; }
 .working .acceptance-box { border: 0; }
 .working > * + * { margin-top: 18px; }
 @container (max-width: 560px) {

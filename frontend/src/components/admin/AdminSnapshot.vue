@@ -12,7 +12,7 @@ const props = defineProps<{
 const labels: Record<string, string> = {
   title: '标题', content: '正文', nickname: '昵称', bio: '简介', description: '任务说明',
   college: '院系', interestTags: '兴趣标签', skillTags: '技能标签',
-  campus: '校区', location: '取件地点', deliveryLocation: '交付地点', routeHint: '路线与交付提示',
+  campus: '校区', location: '取件地点', deliveryLocation: '交付地点', routeHint: '任务备注',
   completionStandard: '完成标准', rewardDescription: '报酬说明', taskId: '任务编号',
   tags: '话题标签', postId: '所属帖子编号', postTitle: '所属帖子标题', category: '品类',
   status: '当时状态', conversationId: '会话编号', targetMessageId: '被举报消息编号'

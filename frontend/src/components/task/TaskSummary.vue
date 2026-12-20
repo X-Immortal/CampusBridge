@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
-import { Lock } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { taskCategories, taskStatuses } from '@/constants/task'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import TaskParticipant from './TaskParticipant.vue'
 
-const route = useRoute()
 defineProps<{ task: Schema<'TaskListItemView'> }>()
 </script>
 
@@ -33,13 +30,9 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
         <p class="preserve-lines prose-text doc-section__text">{{ task.completionStandard }}</p>
       </section>
 
-      <section v-if="task.routeHint" class="route-callout">
-        <div class="route-callout__head">
-          <Lock :size="13" aria-hidden="true" />
-          <strong>私密提示</strong>
-          <span class="route-callout__note">{{ route.meta.admin ? '仅限经办争议时查阅' : '仅发布人、接单人和处理本次申请的管理员可见' }}</span>
-        </div>
-        <p class="preserve-lines route-callout__body">{{ task.routeHint }}</p>
+      <section v-if="task.routeHint" class="doc-section">
+        <h2 class="doc-section__title">任务备注</h2>
+        <p class="preserve-lines prose-text doc-section__text">{{ task.routeHint }}</p>
       </section>
 
       <section class="doc-section doc-participants">
@@ -113,36 +106,6 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
 
 .doc-section__text {
   margin: 0;
-}
-
-.route-callout {
-  display: grid;
-  gap: 6px;
-  padding: 12px 16px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-xs);
-}
-
-.route-callout__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: var(--font-size-xs);
-  color: var(--color-brand);
-}
-
-.route-callout__note {
-  color: var(--color-text-muted);
-  margin-inline-start: auto;
-}
-
-.route-callout__body {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  line-height: 1.6;
 }
 
 .doc-participants {

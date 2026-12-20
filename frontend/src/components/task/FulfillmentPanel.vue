@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
-import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronDown, FileText, History, CircleDot } from '@lucide/vue'
+import { ClipboardList, FileText, History, CircleDot } from '@lucide/vue'
 import { listReviews } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineMoment, noticeTime, campusTimestamp } from '@/composables/presentation'
@@ -16,7 +16,7 @@ import ChatAvatar from '@/components/chat/ChatAvatar.vue'
 import TaskReviewForm from './TaskReviewForm.vue'
 import CollaborationDispute from '@/components/task/CollaborationDispute.vue'
 import TaskAgreement from './TaskAgreement.vue'
-import TaskByline from './TaskByline.vue'
+import TaskNotes from './TaskNotes.vue'
 import TaskExcerpt from '@/components/task/TaskExcerpt.vue'
 import TaskOptions from '@/components/task/TaskOptions.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
@@ -56,33 +56,31 @@ const overdue = computed(() => working.value && campusTimestamp(props.task.deliv
 const stage = computed(() => collaborationStage(props.task, session.identity?.id, now.value))
 const timing = computed(() => collaborationTiming(props.task, session.identity?.id, now.value))
 const pending = computed(() => pendingRelease(props.task, now.value))
+const location = computed(() => {
+  const start = [props.task.campus, props.task.location].filter(Boolean).join(' · ')
+  return [start, props.task.deliveryLocation].filter(Boolean).join(' → ')
+})
+const showAgreement = computed(() => working.value && !pending.value && !latest.value?.rejectedAt)
 const release = computed(() => props.task.negotiations?.find(item => item.status === 'ACCEPTED'))
 const previous = computed(() => props.task.negotiations?.find(item => item.id === Number(route.query.negotiation) && item.status !== 'PENDING'))
 const evidence = computed(() => props.task.history?.filter(item => item.eventType === 'DISPUTE_EVIDENCE_ADDED').at(-1))
 const settlement = computed(() => settlementNote(props.task))
-const paymentStatus = computed(() => {
-  switch (props.task.escrowStatus) {
-    case 'SETTLED': return '已结算'
-    case 'REFUNDED': return '已退回'
-    case 'FROZEN': return isRequester.value ? '已冻结' : '已托管'
-    default: return '查看约定'
-  }
-})
 const negotiations = ref<InstanceType<typeof FulfillmentNegotiations>>()
 const composing = ref(false)
-const expanded = ref<'history' | 'terms'>()
+type DetailSection = 'history' | 'terms' | 'submissions'
+const expanded = ref<DetailSection>()
 const detailsBar = ref<HTMLElement>()
-const peerInfo = useTemplateRef('peerInfo')
-const paymentInfo = useTemplateRef('paymentInfo')
 
-async function toggleDetails(section: 'history' | 'terms') {
+async function toggleDetails(section: DetailSection) {
   expanded.value = expanded.value === section ? undefined : section
   if (!expanded.value) return
   await nextTick()
   detailsBar.value?.scrollIntoView({ block: 'nearest' })
 }
 
-watch(id, () => { expanded.value = undefined })
+watch([id, () => linkedSubmission.value?.proof?.id, checking, showAgreement], () => {
+  expanded.value = !checking.value && linkedSubmission.value ? 'submissions' : undefined
+}, { immediate: true })
 const { data: reviews, error: reviewError, load: loadReviews } = useRequest<Schema<'ReviewView'>[]>()
 const reviewed = computed(() => reviews.value?.some(item => item.reviewerId === session.identity?.id))
 
@@ -135,14 +133,10 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
 <template>
   <div ref="panel" class="collaboration">
     <header class="heading">
-      <el-popover v-if="peer" ref="peerInfo" trigger="click" placement="bottom-start" :width="280">
-        <template #reference>
-          <button class="peer" type="button" @keydown.esc="peerInfo?.hide()" :aria-label="'查看' + peer.name + '的用户信息'">
-            <ChatAvatar :user-id="peer.id" :name="peer.name" />
-          </button>
-        </template>
-        <TaskByline @keydown.esc="peerInfo?.hide()" :role="peer.role" :user-id="peer.id" :name="peer.name" :reputation="peer.reputation" />
-      </el-popover>
+      <router-link v-if="peer?.id" class="peer" :to="{ name: 'user-profile', params: { userId: peer.id } }"
+        :aria-label="'查看' + peer.name + '的主页'">
+        <ChatAvatar :user-id="peer.id" :name="peer.name" />
+      </router-link>
       <div class="subject">
         <h1>{{ task.title }}</h1>
         <div class="meta">
@@ -152,18 +146,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
             </router-link>
             <ChatStartButton v-if="task.id" :peer-id="peer.id" :context="{ type: 'TASK', id: task.id }" link />
           </template>
-          <el-popover v-if="settlement || task.rewardDescription" ref="paymentInfo" trigger="click" placement="bottom-end" :width="238">
-            <template #reference>
-              <button class="payment" type="button" @keydown.esc="paymentInfo?.hide()" aria-label="查看报酬明细">
-                <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />
-                {{ paymentStatus }} <ChevronDown :size="13" />
-              </button>
-            </template>
-            <strong>{{ settlement || '线下报酬约定' }}</strong>
-            <p v-if="task.rewardDescription" class="preserve-lines">{{ task.rewardDescription }}</p>
-            <router-link v-if="settlement" class="action-link" @keydown.esc="paymentInfo?.hide()" :to="{ name: 'points' }">查看积分明细</router-link>
-          </el-popover>
-          <TaskReward v-else :type="task.rewardType" :amount="task.rewardAmount" />
+          <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />
         </div>
       </div>
       <div class="progress">
@@ -202,16 +185,15 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <h2>退回原因</h2>
         <TaskExcerpt v-if="latest.rejectReason" :text="latest.rejectReason" label="退回原因" />
       </section>
-      <TaskAgreement v-if="working" :task="task" working
-        :folded="!!pending || !!latest?.rejectedAt" />
+      <TaskAgreement v-if="showAgreement" :task="task" working />
       <DeliveryForm v-if="composing && working && task.id" class="inset" :expired="elapsed"
         :pending="!!pending" :task-id="task.id" :requires-proof="task.requiresProof"
         :revision="!!latest?.rejectedAt" @cancel="composing = false" @updated="afterUpdate" />
 
       <div v-if="(working || checking) && !composing" v-show="checking || permissions?.submit" class="review">
         <section v-if="checking" class="comparison" :data-notice-target="latest?.id === Number(route.query.proof) || undefined">
-          <DeliveryReceipt v-if="task.submissions?.length" :submissions="task.submissions" :compact="false" :expanded="false" />
-          <div class="criteria inset">
+          <DeliveryReceipt v-if="task.submissions?.length" :submissions="task.submissions" />
+          <div v-if="task.completionStandard || latest?.deliveryDeadline" class="criteria inset">
             <h2 v-if="task.completionStandard">验收要求</h2>
             <TaskExcerpt v-if="task.completionStandard" :text="task.completionStandard" label="验收要求" />
             <span v-if="latest?.deliveryDeadline" class="muted">约定 {{ formatDeadlineMoment(latest.deliveryDeadline) }} 前交付</span>
@@ -241,28 +223,25 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
           <TaskExcerpt v-if="release?.reason && !previous" :text="release.reason" label="取消原因" />
           <p v-if="task.cancelledAt" class="muted">{{ formatDateTime(task.cancelledAt) }} 结束</p>
         </template>
-        <p v-if="settlement && (!mayReview || dispute)">{{ settlement }}</p>
+        <p v-if="settlement">{{ settlement }}</p>
         <el-alert v-if="reviewError" type="error" :title="reviewError" :closable="false">
           <el-button link @click="reloadReviews">重新加载评价</el-button>
         </el-alert>
         <TaskReviewForm v-if="id && mayReview && !reviewed && reviews && !reviewError" :task-id="id" @updated="afterUpdate" />
         <FulfillmentReviews v-if="mayReview && reviews?.length" :items="reviews" :data-notice-target="route.query.focus === 'reviews' || undefined" />
       </section>
-      <DeliveryReceipt v-if="!checking && task.submissions?.length" compact :submissions="task.submissions"
-        :expanded="!!linkedSubmission" />
-      <CompletionSubmissions v-else-if="checking && linkedSubmission && linkedSubmission.proof !== latest"
+      <CompletionSubmissions v-if="checking && linkedSubmission && linkedSubmission.proof !== latest"
         title="通知对应的提交记录" :submissions="[linkedSubmission]" />
-      <details v-if="!working && task.routeHint && (task.status !== 'CANCELLED' || isRequester)" class="private">
-        <summary>私密提示</summary>
-        <p class="preserve-lines">{{ task.routeHint }}</p>
-      </details>
 
-      <footer ref="detailsBar">
-        <button v-if="!working" type="button" :aria-expanded="expanded === 'terms'" @click="toggleDetails('terms')">
-          <FileText :size="15" />{{ expanded === 'terms' ? '收起约定' : '原任务约定' }}
+      <footer v-if="!showAgreement || task.submissions?.length || task.history?.length || peer?.id" ref="detailsBar">
+        <button v-if="!showAgreement" type="button" :aria-expanded="expanded === 'terms'" @click="toggleDetails('terms')">
+          <FileText :size="15" />原任务约定
         </button>
-        <button type="button" :aria-expanded="expanded === 'history'" @click="toggleDetails('history')">
-          <History :size="15" />{{ expanded === 'history' ? '收起记录' : '任务进度' }}
+        <button v-if="!checking && task.submissions?.length" type="button" :aria-expanded="expanded === 'submissions'" @click="toggleDetails('submissions')">
+          <ClipboardList :size="15" />提交记录
+        </button>
+        <button v-if="task.history?.length" type="button" :aria-expanded="expanded === 'history'" @click="toggleDetails('history')">
+          <History :size="15" />任务进度
         </button>
         <TaskOptions v-if="peer?.id" label="更多任务操作" :user-id="peer.id" :user-name="peer.name" :task-title="task.title" :task-id="!isRequester ? task.id : undefined">
           <el-dropdown-item v-if="isRequester && ended" @click="router.push({ name: 'task-repost', params: { taskId: id } })">再发类似任务</el-dropdown-item>
@@ -271,17 +250,19 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
           <el-dropdown-item v-if="controls?.actions.dispute" :disabled="controls.busy" @click="controls.openDispute()">申请平台介入</el-dropdown-item>
         </TaskOptions>
       </footer>
-      <section v-if="expanded === 'terms' && !working" class="inset agreement">
-        <h2>原任务约定</h2>
+      <section v-if="expanded === 'terms' && !showAgreement" class="inset agreement" aria-label="原任务约定">
         <p class="muted">{{ task.category && taskCategories[task.category] }} · {{ formatDateTime(task.createdAt) }} 发布</p>
         <p class="preserve-lines">{{ task.description }}</p>
-        <p v-if="task.rewardDescription" class="preserve-lines">报酬约定 · {{ task.rewardDescription }}</p>
-        <p>{{ [task.campus, task.location, task.deliveryLocation].filter(Boolean).join(' · ') }}</p>
+        <p v-if="location">{{ location }}</p>
+        <TaskNotes :task="task" />
         <p v-if="!checking && task.completionStandard" class="preserve-lines">验收要求 · {{ task.completionStandard }}</p>
         <p v-if="task.requiresProof" class="muted">交付时建议附图</p>
         <p v-if="!checking && task.deliveryDeadline" class="muted">约定 {{ formatDateTime(task.deliveryDeadline) }} 前交付</p>
       </section>
-      <section v-else-if="expanded === 'history'" class="inset">
+      <section v-else-if="expanded === 'submissions' && !checking && task.submissions?.length" class="inset">
+        <CompletionSubmissions :submissions="task.submissions" />
+      </section>
+      <section v-else-if="expanded === 'history' && task.history?.length" class="inset">
         <FulfillmentHistory :negotiations="task.negotiations" :history="task.history" show-authors :user-names="userNames" />
       </section>
     </div>
@@ -293,15 +274,15 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
   display: flex; gap: 14px 16px; align-items: flex-start;
   padding-bottom: 24px; border-bottom: 1px solid var(--color-divider); margin-bottom: 22px;
 }
-.peer { padding: 0; background: none; border: 0; border-radius: 50%; }
+.peer { border-radius: 50%; }
 .heading .chat-avatar { --chat-avatar-size: 44px; margin-top: 4px; }
 .subject { flex: 1; min-width: 0; }
 h1 { font-size: 1.375rem; margin: 0; line-height: 1.4; }
 .meta, .progress { margin-top: 5px; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.meta :deep(.el-button), .meta a:hover, .payment:hover { color: var(--color-brand); font-size: inherit; }
+.meta :deep(.el-button), .meta a:hover { color: var(--color-brand); font-size: inherit; }
 .meta :deep(.reward-text), .meta :deep(.reward-text strong) { font-size: inherit; font-weight: inherit; color: inherit; }
-.payment::before { content: ''; height: 11px; margin: 0 8px 0 2px; border-left: 1px solid var(--color-border); }
+.meta :deep(.reward-text:not(:first-child)) { border-left: 1px solid var(--color-border); padding-left: 12px; }
 .progress { display: grid; justify-items: end; gap: 6px; }
 .progress strong { display: flex; align-items: center; gap: 6px; color: var(--color-brand); }
 .content, .revision, .outcome, .criteria, .review, .negotiation {
@@ -313,8 +294,8 @@ h1 { font-size: 1.375rem; margin: 0; line-height: 1.4; }
 h2, p { margin: 0; }
 h2 { font-size: var(--font-size-base); }
 p { line-height: 1.75; }
-.payment, footer, footer button { display: flex; align-items: center; gap: 6px; }
-.payment, footer button { padding: 0; background: none; border: 0; font: inherit; color: inherit; }
+footer, footer button { display: flex; align-items: center; gap: 6px; }
+footer button { padding: 0; background: none; border: 0; font: inherit; color: inherit; }
 .revision h2 { color: var(--color-warning-text); }
 .decision { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
 .decision > .actions:last-child { margin-left: auto; justify-content: flex-end; }
@@ -323,25 +304,14 @@ p { line-height: 1.75; }
 .evidence-actions :deep(.el-button), .decision .actions :deep(.el-button) { height: 34px; margin-left: 0; }
 .outcome { gap: 16px; }
 .comparison { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; }
-.content :deep(summary) {
-  cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: var(--font-size-sm);
-  color: var(--color-text-secondary); list-style: none; width: fit-content;
-}
-.content :deep(summary::-webkit-details-marker) { display: none; }
-.content :deep(summary::before) { display: none; }
-.content :deep(summary::after) {
-  content: ''; flex: none; width: 6px; height: 6px; margin: -3px 3px 0;
-  border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(45deg);
-}
-.content :deep(details[open] > summary::after) { transform: rotate(-135deg); margin-top: 3px; }
-details p { margin-top: 6px; }
-footer { scroll-margin-block: var(--header-offset, 60px) 100px; gap: 8px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+footer { flex-wrap: wrap; scroll-margin-block: var(--header-offset, 60px) 100px; gap: 8px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 footer button { padding: 4px 6px; border-radius: var(--radius-sm); }
-footer > :first-child { margin-left: -6px; }
+footer > button:first-child { margin-left: -6px; }
 footer :deep(.el-dropdown) { margin-left: auto; }
 footer button[aria-expanded="true"], footer button:hover { background: var(--color-surface-hover); color: var(--color-brand); }
-footer, .private { border-top: 1px solid var(--color-divider); padding-top: 14px; }
-.agreement p { margin-top: 8px; }
+footer { border-top: 1px solid var(--color-divider); padding-top: 14px; }
+.agreement { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.outcome > .el-form:first-child { padding-top: 0; border-top: 0; }
 @container (max-width: 560px) {
   .heading { flex-wrap: wrap; padding-bottom: 14px; gap: 8px 12px; margin-bottom: 16px; }
   .heading .chat-avatar { --chat-avatar-size: 36px; }
@@ -350,5 +320,9 @@ footer, .private { border-top: 1px solid var(--color-divider); padding-top: 14px
   .content { font-size: .875rem; gap: 14px; }
   .inset { padding: 12px; }
   footer { gap: 2px; }
+}
+@container (max-width: 360px) {
+  footer button svg { display: none; }
+  footer button { font-size: .8125rem; }
 }
 </style>
