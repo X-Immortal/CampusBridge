@@ -17,7 +17,7 @@ const body = defineModel<string>('body')
   <el-form-item class="writing writing--title" prop="title">
     <LimitedInput
       v-model="title" type="textarea" resize="none" :autosize="{ minRows: 1 }" maxlength="100"
-      :aria-label="titleLabel" :placeholder="'输入' + titleLabel"
+      :aria-label="titleLabel" :placeholder="titleLabel"
       @keydown.enter="!$event.isComposing && $event.preventDefault()"
     />
   </el-form-item>

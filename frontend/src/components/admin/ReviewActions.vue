@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import LimitedInput from '@/components/shared/LimitedInput.vue'
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 
 const props = defineProps<{ busy: boolean; reasonLimit: number }>()
 const emit = defineEmits<{ approve: []; reject: [reason: string] }>()
 
+const reasonId = useId()
 const reason = defineModel<string>('reason', { default: '' })
 const rejecting = ref(!!reason.value)
 const error = ref('')
@@ -52,12 +53,13 @@ function submitReject() {
     </div>
 
     <form v-else class="reject-box" @submit.prevent="submitReject">
+      <label :for="reasonId">驳回原因（提交人可见）</label>
       <LimitedInput
+        :id="reasonId"
         v-model="reason"
         type="textarea"
         :rows="2"
         :maxlength="reasonLimit"
-        placeholder="填写驳回原因（将通知提交人）"
         :disabled="busy"
       />
       <p v-if="error" class="reject-box__error">{{ error }}</p>

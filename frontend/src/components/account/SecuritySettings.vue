@@ -46,10 +46,7 @@ function emailChanged() {
     <section class="setting">
       <div class="setting-head">
         <span class="setting-icon"><KeyRound :size="21" aria-hidden="true" /></span>
-        <div>
-          <h2>登录密码</h2>
-          <p v-if="panel === 'password'">修改后，其他设备需要重新登录。</p>
-        </div>
+        <h2>登录密码</h2>
         <button type="button" class="quiet-control" :aria-expanded="panel === 'password'" @click="panel === 'password' ? close() : select('password')">
           {{ panel === 'password' ? '取消' : '修改密码' }}
         </button>

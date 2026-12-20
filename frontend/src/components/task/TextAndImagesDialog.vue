@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref, useId, watch } from 'vue'
@@ -10,7 +11,7 @@ const formId = useId()
 const props = defineProps<{
   title: string
   submitLabel: string
-  notice?: string
+  warning?: string
   help?: string
   label: string
   limit: number
@@ -66,15 +67,13 @@ async function submit() {
       </el-form-item>
     </el-form>
     <template #footer>
-      <p v-if="notice" class="notice">{{ notice }}</p>
       <div class="actions">
-        <el-button :disabled="busy" @click="close()">取消</el-button>
-        <el-button type="primary" :form="formId" native-type="submit" :loading="busy">{{ submitLabel }}</el-button>
+        <ActionWarning v-if="warning">{{ warning }}</ActionWarning>
+        <div class="actions">
+          <el-button :disabled="busy" @click="close()">取消</el-button>
+          <el-button type="primary" :form="formId" native-type="submit" :loading="busy">{{ submitLabel }}</el-button>
+        </div>
       </div>
     </template>
   </el-dialog>
 </template>
-
-<style scoped>
-.notice { margin: 0 0 12px; color: var(--color-text-secondary); text-align: left; line-height: 1.6; }
-</style>

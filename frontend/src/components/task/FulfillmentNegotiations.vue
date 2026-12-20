@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
+import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref, useId, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
@@ -119,32 +121,46 @@ defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: (
   </template>
   <el-dialog :model-value="!!mode" :title="title" width="min(94vw, 480px)" append-to-body align-center destroy-on-close
     :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy" :before-close="close">
+    <template #header="{ titleId, titleClass }">
+      <span :id="titleId" :class="titleClass">{{ title }}</span>
+      <HelpTip v-if="mode === 'RELEASE'" :label="title" text="申请 24 小时内有效。对方同意前，交付截止时间不变。提交完成说明或申请平台介入后，取消申请会失效。" />
+      <HelpTip v-else-if="mode === 'EXTEND'" :label="title" text="确认后立即生效。" />
+    </template>
     <el-form :id="formId" label-position="top" :disabled="busy" @submit.prevent="submit">
       <template v-if="mode === 'EXTEND'">
-        <p>原截止时间 {{ formatDateTime(task.deliveryDeadline) }}，最晚可延至 {{ formatDateTime(new Date(limit).toISOString()) }}。</p>
-        <p>确认后立即生效。</p>
+        <dl class="deadlines tabular">
+          <dt>原截止时间</dt>
+          <dd>{{ formatDateTime(task.deliveryDeadline) }}</dd>
+          <dt>最晚可延至</dt>
+          <dd>{{ formatDateTime(new Date(limit).toISOString()) }}</dd>
+        </dl>
         <el-form-item label="新的截止时间（北京时间）" required>
           <el-date-picker v-model="proposed" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss"
-            placeholder="选择新的交付时间" :disabled-date="(date: Date) => date.getTime() > limit || date.getTime() + 86400000 <= Math.max(now, campusTimestamp(task.deliveryDeadline))" />
+            :disabled-date="(date: Date) => date.getTime() > limit || date.getTime() + 86400000 <= Math.max(now, campusTimestamp(task.deliveryDeadline))" />
         </el-form-item>
       </template>
-      <p v-else-if="mode === 'RELEASE'">对方同意后，{{ releaseEffect(task) }}</p>
       <el-form-item v-if="mode !== 'EXTEND'" :label="mode === 'REJECT' ? '拒绝理由（选填）' : '取消原因'" :required="mode !== 'REJECT'">
         <LimitedInput v-model="reason" type="textarea" :rows="3" maxlength="300" />
       </el-form-item>
-      <p v-if="mode === 'RELEASE'" class="muted">申请 24 小时内有效。对方同意前，交付截止时间不变。</p>
       <p v-if="error" role="alert">{{ error }}</p>
     </el-form>
     <template #footer>
       <div class="actions">
-        <el-button :disabled="busy" @click="close()">{{ mode === 'RELEASE' ? '返回' : '取消' }}</el-button>
-        <el-button type="primary" :form="formId" native-type="submit" :loading="busy">{{ mode === 'EXTEND' ? '确认延期' : mode === 'REJECT' ? '确认拒绝' : '提交申请' }}</el-button>
+        <ActionWarning v-if="mode === 'RELEASE'">对方同意后，{{ releaseEffect(task) }}</ActionWarning>
+        <div class="actions">
+          <el-button :disabled="busy" @click="close()">{{ mode === 'RELEASE' ? '返回' : '取消' }}</el-button>
+          <el-button type="primary" :form="formId" native-type="submit" :loading="busy">{{ mode === 'EXTEND' ? '确认延期' : mode === 'REJECT' ? '确认拒绝' : '提交申请' }}</el-button>
+        </div>
       </div>
     </template>
   </el-dialog>
 </template>
 
 <style scoped>
+.deadlines { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 18px; }
+.deadlines dt { color: var(--color-text-secondary); }
+.deadlines dd { margin: 0; }
+.el-form :deep(.el-date-editor) { width: 100%; }
 .el-form p { line-height: 1.6; margin: 0 0 16px; }
 [role=alert] { color: var(--el-color-danger); }
 </style>

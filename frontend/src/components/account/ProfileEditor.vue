@@ -78,14 +78,13 @@ async function saveAvatar() {
         </template>
       </div>
 
-      <p class="muted">资料会公开显示，联系方式请通过私信发送。</p>
       <el-form ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="saveProfile">
         <div class="profile-grid">
           <el-form-item label="昵称" prop="nickname" :rules="[{ required: true, message: '请输入昵称' }, ...nicknameRules]">
             <LimitedInput v-model.trim="values.nickname" maxlength="20" />
           </el-form-item>
           <el-form-item label="所属院系" prop="college">
-            <el-input v-model.trim="values.college" maxlength="100" placeholder="例如：软件学院" />
+            <el-input v-model.trim="values.college" maxlength="100" />
           </el-form-item>
         </div>
 
@@ -112,7 +111,6 @@ async function saveAvatar() {
             type="textarea"
             :autosize="{ minRows: 2, maxRows: 6 }"
             maxlength="500"
-            placeholder="介绍一下自己或常出没的校园地点"
           />
         </el-form-item>
 
@@ -149,7 +147,6 @@ async function saveAvatar() {
 
 .avatar-row :deep(.el-upload-list:empty) { display: none; }
 .avatar-row .el-button + .el-button { margin-left: 0; }
-.profile-editor p { margin: 0; }
 .profile-grid :deep(.el-tag) {
   --el-tag-bg-color: var(--color-brand-soft);
   --el-tag-text-color: var(--color-brand);

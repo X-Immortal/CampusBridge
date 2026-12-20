@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, reactive, ref, useId } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -7,7 +8,7 @@ import { ApiError } from '@/api/http'
 import type { Schema } from '@/api/types'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
-import { disputeRulings } from '@/constants/governance'
+import HelpTip from '@/components/shared/HelpTip.vue'
 
 type Ruling = Schema<'ResolveDisputeRequest'>
 const formId = useId()
@@ -25,18 +26,21 @@ const rules: FormRules<Ruling> = {
 }
 const { busy, run } = useAction()
 
-const outcomes = {
-  NO_FAULT_RELEASE: '任务将取消，双方不能互评。请先核实双方均无过错、无需结算且实物已妥善交接。',
-  FAVOR_PROVIDER: '任务将完成，可互评。',
-  PROVIDER_BREACH: '任务将取消，记录接单人违约，双方不能互评。',
-  REQUESTER_BREACH_SETTLED: '任务将完成，记录发布人违约，可互评。',
-  REQUESTER_BREACH_REFUNDED: '任务将取消，记录发布人违约，双方不能互评。'
-} satisfies Record<Ruling['ruling'], string>
+const rulingOptions = {
+  NO_FAULT_RELEASE: { label: '双方均无过错，取消任务', completed: false, breach: null },
+  FAVOR_PROVIDER: { label: '认定接单人已完成任务', completed: true, breach: null },
+  PROVIDER_BREACH: { label: '接单人违约，取消任务', completed: false, breach: '接单人' },
+  REQUESTER_BREACH_SETTLED: { label: '发布人违约，认定任务完成', completed: true, breach: '发布人' },
+  REQUESTER_BREACH_REFUNDED: { label: '发布人违约，取消任务', completed: false, breach: '发布人' }
+} satisfies Record<Ruling['ruling'], { label: string; completed: boolean; breach: string | null }>
 const outcome = computed(() => {
   if (!model.ruling) return ''
+  const { completed, breach } = rulingOptions[model.ruling]
+  const record = breach ? `${breach}的违约记录将增加一条。` : ''
   const settlement = props.rewardType === 'ONLINE'
-    ? (['FAVOR_PROVIDER', 'REQUESTER_BREACH_SETTLED'].includes(model.ruling) ? '积分将转给接单人。' : '积分将退回发布人。') : ''
-  return settlement + outcomes[model.ruling]
+    ? (completed ? '积分将转给接单人，' : '积分将退回发布人，') : ''
+  const review = completed ? '双方可以互评。' : '双方不能互评。'
+  return record + settlement + review
 })
 const { confirmDiscard } = useUnsavedChanges(() => visible.value && (!!model.note?.trim() || !!model.ruling), () => visible.value && busy.value)
 async function close(done?: () => void) { if (await confirmDiscard()) { visible.value = false; done?.() } }
@@ -73,11 +77,14 @@ async function submit() {
   >
     <el-form :id="formId" ref="form" :model="model" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item label="裁决结论" prop="ruling">
-        <el-select v-model="model.ruling" placeholder="请选择裁决结论" style="width: 100%">
-          <el-option v-for="(label, value) in disputeRulings" :key="value" :label="label" :value="value" />
+        <el-select v-model="model.ruling" placeholder="请选择" style="width: 100%">
+          <el-option v-for="(option, value) in rulingOptions" :key="value" :label="option.label" :value="value" />
         </el-select>
       </el-form-item>
-      <p v-if="outcome" class="decision-outcome" role="status">{{ outcome }}</p>
+      <ActionWarning v-if="outcome" class="decision-outcome" role="status">
+        {{ outcome }}
+        <HelpTip v-if="model.ruling === 'NO_FAULT_RELEASE'" label="无责取消" text="请先核实双方均无过错、无需结算且实物已妥善交接。" />
+      </ActionWarning>
       <el-form-item label="裁决说明" prop="note">
         <LimitedInput v-model="model.note" type="textarea" :rows="4" maxlength="500" />
       </el-form-item>

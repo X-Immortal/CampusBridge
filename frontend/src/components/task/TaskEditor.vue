@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { ArrowRight, BookOpen, ChevronDown, Files, Flag, FolderOpen, LockKeyhole, MapPin, Package, Plus } from '@lucide/vue'
 import EditorText from '@/components/shared/EditorText.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
@@ -35,10 +36,10 @@ const showHint = ref(Boolean(form.value.routeHint))
 const showExtra = ref(Boolean(form.value.rewardDescription))
 const bodyPlaceholder = computed(() => {
   switch (form.value.category) {
-    case 'ERRAND': return '说说要取送的物品、数量和时间安排…'
-    case 'AGENCY': return '说说要办理的事项、材料和回执要求…'
-    case 'TUTORING': return '说说学习主题、难点和时间安排…'
-    default: return '说说具体需要什么帮助…'
+    case 'ERRAND': return '取送物品、数量和时间…'
+    case 'AGENCY': return '代办事项、材料和回执要求…'
+    case 'TUTORING': return '学习主题、难点和时间…'
+    default: return '任务说明'
   }
 })
 
@@ -181,7 +182,7 @@ function confirmPublish() {
         <el-form-item prop="completionStandard" class="standard">
           <LimitedInput
             v-model="form.completionStandard" aria-label="验收要求" type="textarea" resize="none"
-            :autosize="{ minRows: 2 }" maxlength="500" placeholder="怎样算完成任务？"
+            :autosize="{ minRows: 2 }" maxlength="500"
           />
         </el-form-item>
 
@@ -225,7 +226,7 @@ function confirmPublish() {
           </div>
           <LimitedInput
             v-if="showHint" v-model="form.routeHint" type="textarea" aria-label="私密提示" resize="none"
-            :autosize="{ minRows: 2 }" maxlength="300" placeholder="门牌号、取件码等请填在这里"
+            :autosize="{ minRows: 2 }" maxlength="300"
           />
         </component>
       </div>
@@ -246,7 +247,7 @@ function confirmPublish() {
             <span>招募截止</span>
             <el-date-picker
               v-model="form.deadline" type="datetime" format="YYYY/MM/DD HH:mm"
-              value-format="YYYY-MM-DDTHH:mm:ss" aria-label="招募截止" placeholder="选择招募截止时间"
+              value-format="YYYY-MM-DDTHH:mm:ss" aria-label="招募截止"
             />
           </el-form-item>
           <div class="deadline-presets">
@@ -260,7 +261,7 @@ function confirmPublish() {
             <el-date-picker
               v-model="form.deliveryDeadline" type="datetime" format="YYYY/MM/DD HH:mm"
               value-format="YYYY-MM-DDTHH:mm:ss" aria-label="交付截止"
-              :disabled-date="disableDeliveryDate" placeholder="选择交付截止时间"
+              :disabled-date="disableDeliveryDate"
             />
           </el-form-item>
         </component>
@@ -286,7 +287,7 @@ function confirmPublish() {
             <el-form-item v-if="form.rewardType === 'ONLINE'" prop="rewardAmount" class="amount">
               <el-input-number
                 v-model="form.rewardAmount" aria-label="报酬金额（元）" :precision="0"
-                :controls="false" :min="1" :max="2147483647" placeholder="输入金额"
+                :controls="false" :min="1" :max="2147483647" placeholder="报酬金额"
               >
                 <template #prefix>¥</template>
                 <template #suffix>站内积分支付</template>
@@ -294,7 +295,8 @@ function confirmPublish() {
             </el-form-item>
             <span v-if="embedded && form.rewardType === 'ONLINE' && availablePoints !== undefined">可用 {{ availablePoints }} 积分</span>
           </template>
-          <p v-if="pointsEffect" role="status" :class="{ 'points-warning': insufficientPoints }">{{ pointsEffect }}</p>
+          <ActionWarning v-if="insufficientPoints" class="points-warning" role="status">{{ pointsEffect }}</ActionWarning>
+          <p v-else-if="pointsEffect" role="status">{{ pointsEffect }}</p>
           <template v-if="form.rewardType">
             <button
               v-if="form.rewardType !== 'OFFLINE'" type="button" class="extra-control"
@@ -306,7 +308,7 @@ function confirmPublish() {
               <LimitedInput
                 v-model="form.rewardDescription" maxlength="200" type="textarea" resize="none" :autosize="{ minRows: 2 }"
                 :aria-label="form.rewardType === 'OFFLINE' ? '线下报酬说明' : '补充说明'"
-                :placeholder="form.rewardType === 'OFFLINE' ? '写明线下报酬和支付方式' : '补充报酬说明（选填）'"
+                :placeholder="form.rewardType === 'OFFLINE' ? '线下报酬和支付方式' : ''"
               />
             </el-form-item>
           </template>
@@ -340,13 +342,17 @@ function confirmPublish() {
       <p v-if="form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }}，{{ pointsEffect }}</p>
       <p v-else-if="form.rewardType">{{ rewardTypes[form.rewardType] }} · 不冻结积分</p>
       <p v-if="form.rewardDescription">{{ form.rewardDescription }}</p>
-      <strong>{{ original ? '保存后可能需要重新审核。' : '发布后报酬方式和金额将锁定。' }}</strong>
     </div>
     <template #footer>
-      <el-button @click="preview = false">继续修改</el-button>
-      <el-button type="primary" :loading="busy" :disabled="insufficientPoints || conflict" @click="confirmPublish">
-        {{ original ? '确认保存修改' : '确认发布任务' }}
-      </el-button>
+      <div class="actions">
+        <ActionWarning>{{ original ? '保存后可能需要重新审核。' : '发布后不能更改报酬方式和金额。' }}</ActionWarning>
+        <div class="actions">
+          <el-button @click="preview = false">继续修改</el-button>
+          <el-button type="primary" :loading="busy" :disabled="insufficientPoints || conflict" @click="confirmPublish">
+            {{ original ? '确认保存修改' : '确认发布任务' }}
+          </el-button>
+        </div>
+      </div>
     </template>
   </el-dialog>
 </template>
@@ -470,7 +476,8 @@ h2 { font-size: var(--font-size-base); line-height: 1.5; margin: 0; }
 .amount :deep(.el-input__prefix) { padding-right: 5px; }
 .amount :deep(.el-input__inner::placeholder) { font-size: 14px; font-weight: 400; }
 .amount :deep(.el-input__suffix) { color: var(--color-text-muted); font-size: var(--font-size-sm); }
-.payment > p { margin: 8px 0 0; }
+.payment > p, .payment > .points-warning { margin: 8px 0 0; }
+.payment[open] summary .points-warning { display: none; }
 .payment .points-warning { color: var(--color-warning-text); }
 .extra-control { margin-top: 8px; }
 .locked-reward { justify-content: space-between; font-size: 14px; }

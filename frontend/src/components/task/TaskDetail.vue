@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -178,7 +179,10 @@ watch(candidates, () => emit('loaded'))
         <p v-if="task.rewardDescription" class="preserve-lines">报酬约定 · {{ task.rewardDescription }}</p>
         <div v-if="recruiting || owner && (canRepost || task.status === 'PENDING_REVIEW')" class="recruit">
           <div v-if="recruiting" class="dates tabular">
-            <span>{{ task.matchingMode === 'DIRECT_ACCEPT' ? '直接接单' : owner ? '由我选人' : '需申请' }}</span>
+            <span>
+              {{ task.matchingMode === 'DIRECT_ACCEPT' ? '直接接单' : owner ? '由我选人' : '需申请' }}
+              <HelpTip v-if="choosing && count" label="修改任务" text="已有同学申请接单。如需修改，请取消招募后重新发布。" />
+            </span>
             <span v-if="task.deadline">{{ formatDeadlineMoment(task.deadline) }} 停止招募</span>
             <span v-if="recruitCountdown?.urgent && !recruitCountdown.expired" class="urgent">{{ recruitCountdown.text }}</span>
           </div>
@@ -199,9 +203,7 @@ watch(candidates, () => emit('loaded'))
           <TaskCandidates :task-id="id" :terms-version="task.termsVersion" :recruiting="recruiting"
             :items="candidates ?? []" @selected="afterUpdate" @refresh="afterUpdate" />
         </LoadState>
-        <TaskAgreement :task="task" :folded="choosing && !!count">
-          <p v-if="choosing && count" class="muted">已有同学申请接单。如需修改，请取消招募后重新发布。</p>
-        </TaskAgreement>
+        <TaskAgreement :task="task" :folded="choosing && !!count" />
         <template v-if="!owner">
           <TaskByline class="requester" role="REQUESTER" public-task :user-id="task.requesterId"
             :name="task.requesterName" :reputation="task.requesterReputation">

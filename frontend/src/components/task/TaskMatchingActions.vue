@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
@@ -139,16 +140,19 @@ watch(() => props.task, (current, previous) => {
           {{ ownApplication ? '重新申请' : '申请接单' }}
         </el-button>
         <form v-else class="apply-box" @submit.prevent="submitApply">
+          <div>
+            <label for="application-message">申请留言</label>
+            <HelpTip label="申请接单" text="可以写下你的时间安排和相关经验。发布人选中你后，任务立即开始。之后取消任务需要双方同意。" />
+          </div>
           <LimitedInput
+            id="application-message"
             v-model="applyMessage"
             type="textarea"
             :rows="4"
             maxlength="300"
-            placeholder="写下你的时间安排、经验或完成方式…"
             :disabled="busy"
           />
           <p v-if="applyError" class="apply-box__error">{{ applyError }}</p>
-          <p class="matching-prompt">发布人选中你后，任务立即开始。之后取消任务需要双方同意。</p>
           <div class="apply-box__actions">
             <el-button :disabled="busy" @click="cancelApply">取消</el-button>
             <el-button type="primary" native-type="submit" :loading="busy">提交申请</el-button>
@@ -261,13 +265,6 @@ watch(() => props.task, (current, previous) => {
 
 .apply-box__actions :deep(.el-button + .el-button) {
   margin-left: 0;
-}
-
-.matching-prompt {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  line-height: 1.5;
 }
 
 .application-card {

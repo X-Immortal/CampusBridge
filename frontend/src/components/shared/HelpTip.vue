@@ -34,14 +34,16 @@ watch(visible, (open, _, cleanup) => {
     if (!trigger.value?.contains(event.target as Node)) close()
   }
   function escape(event: KeyboardEvent) {
-    if (event.key === 'Escape') close()
+    if (event.key !== 'Escape') return
+    event.stopPropagation()
+    close()
   }
   document.addEventListener('pointerdown', outside, true)
-  document.addEventListener('keydown', escape)
+  document.addEventListener('keydown', escape, true)
   cleanup(() => {
     clearTimeout(hideTimer)
     document.removeEventListener('pointerdown', outside, true)
-    document.removeEventListener('keydown', escape)
+    document.removeEventListener('keydown', escape, true)
   })
 })
 </script>

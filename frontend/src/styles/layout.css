@@ -940,6 +940,6 @@
 
 /* 材料读完后就地决定，操作保持与对应内容相邻。 */
 .admin-decision-bar { padding: 18px 0; display: flex; justify-content: flex-end; }
-.decision-outcome { padding: 12px 16px; margin: 0 0 18px; background: var(--color-surface-subtle); color: var(--color-text); line-height: 1.6; border-radius: var(--radius-control); }
+.decision-outcome { margin-bottom: 18px; }
 .detail-reading, .detail-follow > .paper-surface { border: 0; }
 .detail-columns > .browse-rail > .paper-surface { border: 0; background: transparent; }

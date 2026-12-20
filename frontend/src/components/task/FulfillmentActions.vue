@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
@@ -128,9 +129,9 @@ defineExpose({
     <form v-else-if="returning" ref="editor" class="return-editor" @submit.prevent="reject" @keydown.esc.stop="!busy && toggleReturn()">
       <label for="return-reason">退回原因</label>
       <LimitedInput id="return-reason" v-model="rejectReason" type="textarea" :rows="3" maxlength="300"
-        placeholder="说明哪些地方需要补交或修改" :disabled="busy" />
+        :disabled="busy" />
       <div class="return-footer">
-        <span class="muted">还可退回 {{ remainingReturns }} 次，补交截止约为 {{ formatDateTime(resubmissionDeadline(task.deliveryDeadline, now)) }}</span>
+        <ActionWarning>还可退回 {{ remainingReturns }} 次，补交截止约为 {{ formatDateTime(resubmissionDeadline(task.deliveryDeadline, now)) }}</ActionWarning>
         <div class="actions">
           <el-button :disabled="busy" @click="toggleReturn">收起</el-button>
           <el-button type="primary" :disabled="!rejectReason.trim()" :loading="busy" native-type="submit">确认退回</el-button>
@@ -146,8 +147,8 @@ defineExpose({
   </template>
   <TextAndImagesDialog
     v-model="dispute" title="申请平台介入" submit-label="提交申请" label="问题描述"
-    help="平台会根据双方提供的材料作出最终决定。处理结束前，双方都可以补充材料。"
-    :notice="'每个任务只能申请一次。' + disputePause(task) + (negotiating ? '提交后，取消申请将失效。' : '')"
+    :help="'每项任务只能申请一次平台介入。' + disputePause(task) + '平台作出决定前，双方都可以补充材料。'"
+    :warning="negotiating ? '提交后，当前的取消申请会失效。' : undefined"
     :limit="500" :busy="busy" @submit="startDispute"
   />
 </template>
@@ -156,6 +157,5 @@ defineExpose({
 .return-editor { display: grid; gap: 10px; width: 100%; min-width: 0; scroll-margin-block: var(--header-offset, 60px) 16px; }
 .return-editor label { font-weight: 600; }
 .return-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.return-footer span { font-size: var(--font-size-sm); }
 .return-footer .actions { margin-left: auto; }
 </style>

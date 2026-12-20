@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Image as ImageIcon, X } from '@lucide/vue'
@@ -121,8 +122,8 @@ function keydown(event: KeyboardEvent) {
   <form v-else class="composer" :class="{ expanded }" @submit.prevent="send"
     @dragover.prevent @drop.prevent="selectImage($event.dataTransfer?.files)" @paste="paste">
     <div v-if="context" class="draft-context">
-      <span v-if="contextTitle === null">{{ context.type === 'POST' ? '这篇帖子' : '这项任务' }}暂时无法引用，只会发送你的消息。</span>
-      <span v-else>{{ contextTitle || (context.type === 'POST' ? '引用帖子' : '引用任务') }}</span>
+      <ActionWarning v-if="contextTitle === null">{{ context.type === 'POST' ? '帖子' : '任务' }}暂时无法引用，只会发送你的消息。</ActionWarning>
+      <span v-else class="quote-title">{{ contextTitle || (context.type === 'POST' ? '引用帖子' : '引用任务') }}</span>
       <button type="button" :disabled="busy" aria-label="取消引用" @click="emit('clearContext')"><X :size="15" /></button>
     </div>
     <div v-if="preview" class="attachment">
@@ -134,8 +135,7 @@ function keydown(event: KeyboardEvent) {
       @click="picker?.click()"><ImageIcon :size="21" :stroke-width="1.8" /></button>
     <textarea ref="editor" v-model="text" aria-label="私信消息" placeholder="发消息…" rows="1" maxlength="2000"
       @keydown="keydown" @input="emit('typing', text)" />
-    <span v-if="expanded" class="hint">按 Enter 发送，Shift + Enter 换行</span>
-    <button class="send" type="submit" :disabled="!canSend">{{ busy ? '发送中' : '发送' }}</button>
+    <button class="send" type="submit" :disabled="!canSend" title="Enter 发送，Shift + Enter 换行">{{ busy ? '发送中' : '发送' }}</button>
   </form>
 </template>
 
@@ -172,7 +172,6 @@ textarea {
 textarea::placeholder { color: #808395; }
 .composer:focus-within { box-shadow: 0 -1px var(--color-brand-border); }
 .expanded textarea { grid-column: 1 / -1; order: -1; padding: 0; border: 0; }
-.hint { justify-self: end; color: var(--color-text-muted); font-size: var(--font-size-xs); }
 .send {
   grid-column: 3;
   height: 35px;
@@ -192,7 +191,7 @@ textarea::placeholder { color: #808395; }
   font-size: .8125rem;
   color: var(--color-brand);
 }
-.draft-context span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.draft-context > .quote-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .draft-context button { padding: 4px; }
 .attachment { position: relative; width: fit-content; }
 .attachment img { display: block; height: 64px; max-width: 110px; object-fit: contain; border-radius: 6px; }
@@ -205,9 +204,6 @@ textarea::placeholder { color: #808395; }
   border-radius: 50%;
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
-}
-@media (max-width: 780px), (pointer: coarse) {
-  .hint { display: none; }
 }
 @media (max-width: 780px) {
   .composer { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); min-height: 65px; }

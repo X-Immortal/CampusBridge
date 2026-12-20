@@ -30,7 +30,7 @@ async function confirm() {
 <template>
   <el-form ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="confirm">
     <el-form-item label="新邮箱" prop="email" :rules="emailRules">
-      <el-input v-model.trim="values.email" maxlength="120" type="email" placeholder="输入新邮箱" autocomplete="email" />
+      <el-input v-model.trim="values.email" maxlength="120" type="email" autocomplete="email" />
     </el-form-item>
     <el-form-item label="新邮箱验证码" prop="code" :rules="codeRules">
       <EmailCodeField v-model="values.code" :send="send" />

@@ -91,15 +91,15 @@ async function submit() {
 
     <el-form ref="form" :model="values" label-position="top" hide-required-asterisk :disabled="busy" @submit.prevent="submit">
       <el-form-item label="邮箱" prop="email" :rules="emailRules">
-        <el-input v-model.trim="values.email" type="email" maxlength="120" autocomplete="username" placeholder="请输入邮箱" />
+        <el-input v-model.trim="values.email" type="email" maxlength="120" autocomplete="username" />
       </el-form-item>
 
       <el-form-item v-if="mode !== 'login'" label="邮箱验证码" prop="code" :rules="codeRules">
         <EmailCodeField :key="mode" v-model="values.code" :send="sendCode" />
       </el-form-item>
 
-      <el-form-item v-if="mode === 'register'" label="昵称（选填）" prop="nickname" :rules="nicknameRules">
-        <el-input v-model.trim="values.nickname" maxlength="20" autocomplete="nickname" placeholder="未填将自动生成默认昵称" />
+      <el-form-item v-if="mode === 'register'" label="昵称（留空自动生成）" prop="nickname" :rules="nicknameRules">
+        <el-input v-model.trim="values.nickname" maxlength="20" autocomplete="nickname" />
       </el-form-item>
 
       <el-form-item prop="password" :rules="mode === 'login' ? loginPasswordRules : passwordRules">
@@ -116,7 +116,7 @@ async function submit() {
           type="password"
           show-password
           :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
-          :placeholder="mode === 'login' ? '请输入密码' : '8～32 位，包含字母和数字'"
+          :placeholder="mode === 'login' ? '' : '8～32 位，包含字母和数字'"
         />
       </el-form-item>
 

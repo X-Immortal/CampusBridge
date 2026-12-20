@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
+import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, reactive, ref, useId, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -10,7 +12,7 @@ import { useAction } from '@/composables/useRequest'
 import { reportSeverities } from '@/constants/governance'
 
 const formId = useId()
-const props = defineProps<{ id: number; targetLabel?: string; targetType?: string; ownerId?: number; scope: Schema<'ReportScope'> }>()
+const props = defineProps<{ id: number; targetLabel: string; targetType?: string; ownerId?: number; scope: Schema<'ReportScope'> }>()
 const emit = defineEmits<{ decided: []; conflict: [] }>()
 type Decision = Omit<Schema<'PunishReportRequest'>, 'scope'>
 
@@ -85,11 +87,15 @@ async function submit() {
     <el-button type="danger" plain @click="open('punish')">合并处分</el-button>
   </div>
   <el-dialog
-    v-model="visible" append-to-body align-center :title="mode === 'punish' ? '合并处分' : '合并驳回'" width="min(94vw, 560px)"
+    v-model="visible" append-to-body align-center width="min(94vw, 560px)"
     destroy-on-close :show-close="!busy" :close-on-click-modal="false" :before-close="close" :close-on-press-escape="!busy"
   >
-    <p>本次将一并处理针对 <strong>{{ targetLabel || `对象 #${id}` }}</strong> 的 {{ scope.reportCount }} 条待处理举报。</p>
-    <p v-if="mode === 'punish' && targetType === 'TASK'">处置任务内容；进行中的交付与报酬纠纷仍通过争议处理。</p>
+    <template #header="{ titleId, titleClass }">
+      <span :id="titleId" :class="titleClass">{{ mode === 'punish' ? '合并处分' : '合并驳回' }}</span>
+      <HelpTip v-if="mode === 'punish' && targetType === 'TASK'" label="任务处分" text="这里只处理任务内容违规。交付或报酬有争议时，由任务双方申请平台介入。" />
+    </template>
+    <ActionWarning v-if="scope.reportCount > 1" class="report-scope">将一并处理针对「{{ targetLabel }}」的 {{ scope.reportCount }} 条举报。</ActionWarning>
+    <p v-else class="report-scope">举报对象 <strong>{{ targetLabel }}</strong></p>
     <el-form :id="formId" ref="form" :model="fields" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item v-if="mode === 'punish'" label="处分等级" prop="severity">
         <el-select v-model="fields.severity" style="width: 100%">
@@ -112,7 +118,6 @@ async function submit() {
           :max="3650"
           :step="1"
           controls-position="right"
-          placeholder="填写天数"
           style="width: 100%"
         />
       </el-form-item>
@@ -128,3 +133,7 @@ async function submit() {
     </template>
   </el-dialog>
 </template>
+
+<style scoped>
+.report-scope { margin: 0 0 16px; overflow-wrap: anywhere; }
+</style>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
+import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -33,20 +35,22 @@ async function submit() {
   <el-form ref="formRef" :model="form" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
     <el-form-item label="这次合作怎么样？" prop="rating">
       <el-rate v-model="form.rating" size="large" show-text :texts="['很不满意', '不满意', '一般', '满意', '很满意']" />
+      <HelpTip label="合作评价" text="评价会显示在对方的主页上。请通过私信交换联系方式。" />
     </el-form-item>
     <el-form-item :label="form.rating > 0 && form.rating < 3 ? '差评原因' : '评语（选填）'" prop="comment">
-      <LimitedInput v-model="form.comment" type="textarea" :rows="3" maxlength="500" placeholder="这次合作中，对方有哪些做得好或可以改进的地方？" />
+      <LimitedInput v-model="form.comment" type="textarea" :rows="3" maxlength="500" />
     </el-form-item>
-    <p class="muted">评价提交后不能修改。</p>
     <div class="actions">
-      <el-button v-if="cancelable" :disabled="busy" @click="$emit('cancel')">取消</el-button>
-      <el-button type="primary" native-type="submit" :loading="busy">提交评价</el-button>
+      <ActionWarning>评价提交后不能修改。</ActionWarning>
+      <div class="actions">
+        <el-button v-if="cancelable" :disabled="busy" @click="$emit('cancel')">取消</el-button>
+        <el-button type="primary" native-type="submit" :loading="busy">提交评价</el-button>
+      </div>
     </div>
   </el-form>
 </template>
 
 <style scoped>
 .el-form { padding-top: 18px; border-top: 1px solid var(--color-divider); }
-.muted { margin: 0 0 12px; }
 .actions { justify-content: flex-end; }
 </style>

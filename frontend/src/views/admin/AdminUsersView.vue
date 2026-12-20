@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { reactive, ref, useId, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
@@ -176,15 +177,12 @@ async function unban(user: AdminUser) {
     <el-dialog
       v-model="banDialogOpen"
       append-to-body align-center
-      title="封禁用户账号"
+      :title="banTarget ? `封禁用户「${banTarget.nickname || banTarget.email}」` : '封禁用户'"
       width="min(94vw, 480px)"
       destroy-on-close
       :close-on-click-modal="false" :before-close="closeBan" :show-close="!busy" :close-on-press-escape="!busy"
     >
       <div v-if="banTarget" class="stack">
-        <p class="ban-summary">
-          即将封禁用户 <strong>{{ banTarget.nickname || banTarget.email }}</strong>。封禁后，该用户会在所有设备上退出登录，并收到站内通知。
-        </p>
         <el-form :id="formId" label-position="top" :disabled="busy" @submit.prevent="confirmBan">
           <el-form-item label="封禁时长">
             <el-radio-group v-model="banDuration"><el-radio-button value="temporary">限时封禁</el-radio-button><el-radio-button value="permanent">永久封禁</el-radio-button></el-radio-group>
@@ -196,20 +194,19 @@ async function unban(user: AdminUser) {
               :max="3650"
               :step="1"
               controls-position="right"
-              placeholder="填写天数"
               style="width: 100%"
             />
           </el-form-item>
-          <el-form-item label="封禁原因（选填，最多 200 字）">
+          <el-form-item label="封禁原因（选填）">
             <LimitedInput
               v-model="banForm.reason"
               type="textarea"
               :rows="3"
               maxlength="200"
-              placeholder="说明违规事由或封禁依据"
             />
           </el-form-item>
         </el-form>
+        <ActionWarning>封禁后，该用户会在所有设备上退出登录，并收到站内通知。</ActionWarning>
       </div>
       <template #footer>
         <div class="actions">
@@ -261,12 +258,5 @@ async function unban(user: AdminUser) {
 .ban-meta__reason {
   font-size: var(--font-size-xs);
   line-height: 1.45;
-}
-
-.ban-summary {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-  line-height: 1.6;
 }
 </style>

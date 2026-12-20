@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -166,7 +167,10 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         </div>
       </div>
       <div class="progress">
-        <strong><CircleDot :size="14" />{{ stage }}</strong>
+        <strong>
+          <CircleDot :size="14" />{{ stage }}
+          <HelpTip v-if="dispute?.status === 'OPEN'" label="平台处理期间" :text="disputePause(task)" />
+        </strong>
         <span v-if="timing.deadline || timing.time" class="tabular"
           :title="timing.time ? formatDateTime(latest?.submittedAt) : undefined">{{ timing.deadline || timing.time }}</span>
         <time v-else-if="mayReview && task.completedAt" :datetime="task.completedAt" :title="formatDateTime(task.completedAt)">
@@ -180,15 +184,15 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <p>{{ working ? '交付逾期已满 24 小时，等待系统取消。' : '已到自动验收时间，等待系统处理。' }}</p>
         <el-button v-if="!composing" @click="afterUpdate">刷新进度</el-button>
       </section>
-      <p v-else-if="overdue" class="overdue">
+      <ActionWarning v-else-if="overdue">
         已逾期。<template v-if="pending">{{ formatDeadlineMoment(task.cancellationAt) }} 前未提交，任务将自动取消。</template>
         <template v-else>{{ isRequester ? '你仍可以延长交付时间。' : '自动取消前仍可提交。' }}</template>
-      </p>
+      </ActionWarning>
       <section v-if="permissions.negotiate" v-show="pending" class="negotiation inset">
         <template v-if="pending">
           <NegotiationSummary :item="pending" :data-notice-target="pending.id === Number(route.query.negotiation) || undefined" :initiator="author(pending.initiatorId)" />
-          <p>同意后，{{ releaseEffect(task) }}</p>
-          <p class="muted"><template v-if="!overdue">仍需在 {{ formatDeadlineMoment(task.deliveryDeadline) }} 前交付。</template>接单人提交完成说明或平台介入后，取消申请将失效。</p>
+          <p v-if="!overdue">交付截止 {{ formatDeadlineMoment(task.deliveryDeadline) }}</p>
+          <ActionWarning v-if="!composing">同意后，{{ releaseEffect(task) }}</ActionWarning>
         </template>
         <div v-if="!composing" class="actions">
           <FulfillmentNegotiations ref="negotiations" :task="task" :now="now" :pending="pending" @updated="afterUpdate" />
@@ -213,7 +217,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
             <span v-if="latest?.deliveryDeadline" class="muted">约定 {{ formatDeadlineMoment(latest.deliveryDeadline) }} 前交付</span>
           </div>
         </section>
-        <p v-if="checking && isRequester && !remainingReturns" class="muted">已退回两次，不能再退回。</p>
+        <ActionWarning v-if="checking && isRequester && !remainingReturns">已用完两次退回机会。</ActionWarning>
         <div class="decision">
           <div v-if="checking">
             {{ task.autoConfirmAt ? formatDateTime(task.autoConfirmAt) + ' 自动验收' : '自动验收规则' }}<HelpTip
@@ -228,9 +232,8 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
       </div>
 
       <CollaborationDispute v-if="dispute?.id" :dispute="dispute" :evidence="evidence" :author="author" />
-      <div v-if="dispute?.id && dispute.status === 'OPEN'" class="decision">
-        <p class="muted">{{ disputePause(task) }}</p>
-        <DisputeEvidenceAction v-if="peer" :dispute-id="dispute.id" @updated="afterUpdate" />
+      <div v-if="dispute?.id && dispute.status === 'OPEN' && peer" class="evidence-actions">
+        <DisputeEvidenceAction :dispute-id="dispute.id" @updated="afterUpdate" />
       </div>
       <section v-if="ended" class="outcome">
         <template v-if="!dispute && !mayReview">
@@ -312,12 +315,12 @@ h2 { font-size: var(--font-size-base); }
 p { line-height: 1.75; }
 .payment, footer, footer button { display: flex; align-items: center; gap: 6px; }
 .payment, footer button { padding: 0; background: none; border: 0; font: inherit; color: inherit; }
-.overdue, .revision h2 { color: var(--color-warning-text); }
+.revision h2 { color: var(--color-warning-text); }
 .decision { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
 .decision > .actions:last-child { margin-left: auto; justify-content: flex-end; }
 .decision > .actions.is-returning { flex-basis: 100%; min-width: 0; }
-.decision > .muted { flex: 1 1 260px; }
-.decision > :deep(.el-button), .decision .actions :deep(.el-button) { height: 34px; margin-left: 0; }
+.evidence-actions { text-align: right; }
+.evidence-actions :deep(.el-button), .decision .actions :deep(.el-button) { height: 34px; margin-left: 0; }
 .outcome { gap: 16px; }
 .comparison { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; }
 .content :deep(summary) {

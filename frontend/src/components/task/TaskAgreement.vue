@@ -13,7 +13,6 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
 <template>
   <component :is="folded ? 'details' : 'section'" class="agreement" :class="{ working }">
     <summary v-if="folded">查看任务约定</summary>
-    <slot />
     <dl v-if="hasLocation || (!working && task.deliveryDeadline)" class="terms-strip">
       <div v-if="hasLocation" class="term-item">
         <dt>

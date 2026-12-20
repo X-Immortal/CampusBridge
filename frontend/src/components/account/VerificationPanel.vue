@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTip from '@/components/shared/HelpTip.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { reactive, ref, watch } from 'vue'
 import { BadgeCheck, Clock, CircleX } from '@lucide/vue'
@@ -90,7 +91,10 @@ async function refreshQualification() {
 
 <template>
   <header class="verification-heading">
-    <h1 class="mine-head__title">校园实名</h1>
+    <h1 class="mine-head__title">校园实名<HelpTip
+      v-if="!loading && !error && verification?.status !== 'VERIFIED'" label="校园实名"
+      text="完成实名后即可发布任务和接单，首次通过可获得 100 积分。"
+    /></h1>
     <span v-if="verification?.status && !loading && !error" :class="verification.status.toLowerCase()">
       <BadgeCheck v-if="verification.status === 'VERIFIED'" :size="17" aria-hidden="true" />
       <Clock v-else-if="verification.status === 'PENDING'" :size="16" aria-hidden="true" />
@@ -103,7 +107,6 @@ async function refreshQualification() {
       <p v-if="verification?.status === 'REJECTED'" class="reject-reason">
         {{ verification.rejectReason || '请核对材料后重新提交' }}
       </p>
-      <p v-else-if="!verification?.status" class="muted">完成校园实名后就能发布任务和接单。首次通过可获得 100 积分。</p>
       <VerificationDetails v-if="verification" :verification="verification" />
 
       <div v-if="verification?.status === 'PENDING'" class="actions">
@@ -118,7 +121,7 @@ async function refreshQualification() {
       <el-form v-else ref="detailForm" :model="form" :disabled="busy" label-position="top" @submit.prevent="submit">
         <div class="verify-grid">
           <el-form-item label="真实姓名" prop="realName" :rules="[{ required: true, min: 2, max: 20, message: '请输入 2 至 20 字的真实姓名' }]">
-            <el-input v-model.trim="form.realName" maxlength="20" placeholder="与校园卡一致" />
+            <el-input v-model.trim="form.realName" maxlength="20" />
           </el-form-item>
           <el-form-item label="学号" prop="studentNumber" :rules="[{ required: true, pattern: /^[0-9]{6,20}$/, message: '请输入 6 至 20 位数字学号' }]">
             <el-input v-model.trim="form.studentNumber" inputmode="numeric" maxlength="20" placeholder="6～20 位数字" />
@@ -126,10 +129,10 @@ async function refreshQualification() {
         </div>
         <div class="verify-grid">
           <el-form-item label="学校" prop="school" :rules="[{ required: true, message: '请输入学校' }]">
-            <el-input v-model.trim="form.school" maxlength="100" placeholder="例如：南京大学" />
+            <el-input v-model.trim="form.school" maxlength="100" />
           </el-form-item>
           <el-form-item label="院系（选填）">
-            <el-input v-model.trim="form.department" maxlength="100" placeholder="例如：软件学院" />
+            <el-input v-model.trim="form.department" maxlength="100" />
           </el-form-item>
         </div>
         <el-form-item label="校园实名证明照片（校园卡 / 学生证）" required>

@@ -100,7 +100,7 @@ defineExpose({ busy, isDirty })
     <div class="post-writing">
       <EditorText
         v-model:title="data.title" v-model:body="data.content" title-label="帖子标题" body-label="正文"
-        body-field="content" placeholder="写下想和同学分享的事…" :min-rows="7" :maxlength="5000"
+        body-field="content" placeholder="帖子正文" :min-rows="7" :maxlength="5000"
       />
       <PostImages ref="picker" v-model:files="files" v-model:kept="keptImages" :disabled="busy" />
     </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionWarning from '@/components/shared/ActionWarning.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { onMounted, ref } from 'vue'
 import { ApiError } from '@/api/http'
@@ -45,14 +46,15 @@ async function cancel() {
 <template>
   <form ref="editor" @submit.prevent="submit">
     <label for="delivery-description">{{ revision ? '补交说明' : '完成说明' }}</label>
-    <LimitedInput id="delivery-description" v-model="description" type="textarea" :disabled="busy" :rows="4" maxlength="1000"
-      :placeholder="revision ? '说明本次补充了哪些内容' : '说说你完成了哪些内容'" />
+    <LimitedInput id="delivery-description" v-model="description" type="textarea" :disabled="busy" :rows="4" maxlength="1000" />
     <span class="muted">{{ requiresProof ? '建议附图' : '图片（选填）' }}，最多 9 张</span>
     <ImagePicker v-model="files" :limit="9" :disabled="busy" />
-    <span v-if="pending" class="muted">提交后，取消任务的申请将失效。</span>
     <div class="actions">
-      <el-button :disabled="busy" @click="cancel">取消</el-button>
-      <el-button type="primary" native-type="submit" :loading="busy" :disabled="expired || !description.trim()">{{ revision ? '重新提交' : '提交' }}</el-button>
+      <ActionWarning v-if="pending">提交后，当前的取消申请会失效。</ActionWarning>
+      <div class="actions">
+        <el-button :disabled="busy" @click="cancel">取消</el-button>
+        <el-button type="primary" native-type="submit" :loading="busy" :disabled="expired || !description.trim()">{{ revision ? '重新提交' : '提交' }}</el-button>
+      </div>
     </div>
   </form>
 </template>

@@ -96,7 +96,7 @@ defineExpose({ open })
         </div>
       </el-form-item>
       <el-form-item v-if="data.reason === other" prop="customReason" label="原因简述">
-        <LimitedInput v-model="data.customReason" maxlength="100" placeholder="填写举报原因" />
+        <LimitedInput v-model="data.customReason" maxlength="100" />
       </el-form-item>
       <el-form-item prop="description" label="具体情况">
         <LimitedInput
@@ -104,7 +104,6 @@ defineExpose({ open })
           maxlength="1000"
           type="textarea"
           :rows="4"
-          :placeholder="targetType === 'USER' ? '请描述发生了什么' : '请指出哪里有问题'"
         />
       </el-form-item>
     </el-form>

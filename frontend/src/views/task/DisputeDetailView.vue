@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getDispute, getTaskDetail } from '@/api/task'
@@ -73,11 +74,13 @@ watch(data, value => {
       <article v-if="dispute" :key="id" class="task-article case-file">
         <header>
           <div class="section-head">
-            <h1>{{ dispute.ruling ? disputeRulings[dispute.ruling] : '平台处理中' }}</h1>
+            <h1>
+              {{ dispute.ruling ? disputeRulings[dispute.ruling] : '平台处理中' }}
+              <HelpTip v-if="open" label="平台处理期间" :text="(task ? disputePause(task) : '') + '平台作出决定前，双方都可以补充材料。'" />
+            </h1>
             <DisputeEvidenceAction v-if="open && peer" :dispute-id="id" @updated="reload" />
           </div>
-          <p v-if="open">{{ task ? disputePause(task) : '' }}双方都可以补充材料。</p>
-          <template v-else>
+          <template v-if="!open">
             <p v-if="dispute.rulingNote" class="preserve-lines">{{ dispute.rulingNote }}</p>
             <p v-if="dispute.handledAt" class="muted">{{ formatDateTime(dispute.handledAt) }} 平台已处理</p>
             <p v-if="task">
