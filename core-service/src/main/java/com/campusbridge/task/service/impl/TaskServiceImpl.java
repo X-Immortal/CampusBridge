@@ -174,7 +174,7 @@ public class TaskServiceImpl implements TaskService {
                 && !next.isAfter(task.getCreatedAt().plusDays(30)), "新期限须晚于原期限和当前时间，且在首次提交后 30 天内");
         task.changeDeadline(next);
         workflow.save(task, TaskStatus.IN_PROGRESS);
-        workflow.record(task, task.getStatus(), user, TaskEventType.EXTENDED, "发布者延期", now, null, original);
+        workflow.record(task, task.getStatus(), user, TaskEventType.EXTENDED, "发布人延长了交付期限", now, null, original);
         workflow.notify(task, user, task.getProviderId(), NotificationType.DELIVERY_EXTENDED, "交付期限已延长", null);
         workflow.remindDelivery(task, now);
         return TaskView.from(task);

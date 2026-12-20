@@ -29,26 +29,26 @@ defineProps<{ task: Schema<'TaskListItemView'> }>()
       </section>
 
       <section class="doc-section">
-        <h2 class="doc-section__title">交付标准</h2>
+        <h2 class="doc-section__title">验收要求</h2>
         <p class="preserve-lines prose-text doc-section__text">{{ task.completionStandard }}</p>
       </section>
 
       <section v-if="task.routeHint" class="route-callout">
         <div class="route-callout__head">
           <Lock :size="13" aria-hidden="true" />
-          <strong>路线与交付私密提示</strong>
-          <span class="route-callout__note">{{ route.meta.admin ? '仅限经办争议时查阅' : '仅发布者、接单者和争议经办人可见' }}</span>
+          <strong>私密提示</strong>
+          <span class="route-callout__note">{{ route.meta.admin ? '仅限经办争议时查阅' : '仅发布人、接单人和处理本次申请的管理员可见' }}</span>
         </div>
         <p class="preserve-lines route-callout__body">{{ task.routeHint }}</p>
       </section>
 
       <section class="doc-section doc-participants">
         <div class="participant-col">
-          <span class="doc-section__title">发布者</span>
+          <span class="doc-section__title">发布人</span>
           <TaskParticipant :user-id="task.requesterId" :name="task.requesterName" :reputation="task.requesterReputation" />
         </div>
         <div v-if="task.providerId" class="participant-col">
-          <span class="doc-section__title">接单者</span>
+          <span class="doc-section__title">接单人</span>
           <TaskParticipant :user-id="task.providerId" :name="task.providerName" :reputation="task.providerReputation" />
         </div>
       </section>

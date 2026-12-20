@@ -61,7 +61,7 @@ const categoryLabel = computed(() => {
   const value = props.item.category
   return value ? taskCategories[value] : '互助任务'
 })
-const deadline = computed(() => formatDeadlineStatus(props.item.deadline))
+const deadline = computed(() => formatDeadlineStatus(props.item.deadline, Date.now(), props.compact && !taskStatus.value ? '招募' : ''))
 const place = computed(() => [props.item.campus, props.item.location].filter(Boolean).join(' · '))
 
 const liked = ref<boolean>()
@@ -180,7 +180,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
     <p v-if="isTask" class="feed-card__task-meta">
       <span v-if="item.deadline" class="feed-card__meta-item feed-card__deadline" :class="{ 'is-urgent': deadline.urgent }">
         <Clock :size="13" aria-hidden="true" />
-        {{ compact && !taskStatus ? '招募' : '' }}{{ deadline.text }}
+        {{ deadline.text }}
       </span>
       <span v-if="place" class="feed-card__meta-item">
         <MapPin :size="13" aria-hidden="true" />

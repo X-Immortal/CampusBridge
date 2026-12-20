@@ -14,24 +14,24 @@ const showingHistory = ref(props.expanded)
 
 <template>
   <details v-if="compact" :open="expanded" @toggle="showingHistory = ($event.target as HTMLDetailsElement).open">
-    <summary>交付记录 · {{ submissions.length }} 次提交</summary>
+    <summary>提交记录 · {{ submissions.length }} 次提交</summary>
     <CompletionSubmissions v-if="showingHistory || expanded" :submissions="submissions" />
   </details>
   <section v-else-if="latest" class="receipt">
     <header>
-      <h2>{{ submissions.length > 1 ? '补交说明' : '交付说明' }}</h2>
+      <h2>{{ submissions.length > 1 ? '补交说明' : '完成说明' }}</h2>
       <span v-if="latest.deliveryDeadline && campusTimestamp(latest.submittedAt) > campusTimestamp(latest.deliveryDeadline)" class="late">逾期提交</span>
     </header>
-    <TaskExcerpt v-if="latest.description" :text="latest.description" label="交付说明" :lines="5" />
+    <TaskExcerpt v-if="latest.description" :text="latest.description" label="完成说明" :lines="5" />
     <div v-if="submissions[0]?.attachments?.length" class="photos">
-      <BusinessImage v-for="image in submissions[0].attachments" :key="image.id" :src="image.fileUrl" :alt="image.fileName || '交付图片'" fit="contain" />
+      <BusinessImage v-for="image in submissions[0].attachments" :key="image.id" :src="image.fileUrl" :alt="image.fileName || '提交的图片'" fit="contain" />
     </div>
     <section v-if="submissions[1]?.proof?.rejectReason" class="correction">
       <strong>上次退回原因</strong>
       <TaskExcerpt :text="submissions[1].proof.rejectReason" label="退回原因" :lines="2" />
     </section>
-    <el-button v-if="submissions.length > 1" link type="primary" @click="comparing = true">对照上次提交</el-button>
-    <el-dialog v-model="comparing" title="对照交付记录" append-to-body destroy-on-close width="min(94vw, 880px)">
+    <el-button v-if="submissions.length > 1" link type="primary" @click="comparing = true">对比上次提交</el-button>
+    <el-dialog v-model="comparing" title="对比两次提交" append-to-body destroy-on-close width="min(94vw, 880px)">
       <div class="comparison">
         <CompletionSubmissions title="上次提交" :submissions="submissions.slice(1, 2)" />
         <CompletionSubmissions title="本次提交" :submissions="submissions.slice(0, 1)" />

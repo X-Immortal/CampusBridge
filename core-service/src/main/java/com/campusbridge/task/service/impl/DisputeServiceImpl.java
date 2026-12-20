@@ -80,7 +80,7 @@ public class DisputeServiceImpl implements DisputeService {
         workflow.save(task, previous);
         workflow.record(task, previous, user, TaskEventType.DISPUTE_OPENED, reason, now);
         long peer = user == task.getRequesterId() ? task.getProviderId() : task.getRequesterId();
-        workflow.disputeNotice(task, user, peer, NotificationType.DISPUTE_OPENED, "履约争议已提交", dispute.getId());
+        workflow.disputeNotice(task, user, peer, NotificationType.DISPUTE_OPENED, "对方申请了平台介入", dispute.getId());
         return dispute;
     }
 
@@ -134,7 +134,7 @@ public class DisputeServiceImpl implements DisputeService {
         TaskWorkflow.require(row.getHandlerId() != null);
         TaskWorkflow.owner(admin, row.getHandlerId());
         if (histories.latestEvidenceId(task.getId()) != latestEvidenceId) {
-            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "举证材料已更新，请核对后重新裁决");
+            throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "有新材料，请核对后再提交裁决");
         }
         row.setRuling(ruling);
         row.setRulingNote(note);
@@ -149,9 +149,9 @@ public class DisputeServiceImpl implements DisputeService {
                     : CancellationReason.BREACH_REFUND;
             workflow.cancel(task, admin, reason, row.getHandledAt());
         }
-        String title = completed ? "争议已裁决，任务已完成" : "争议已裁决，任务已取消";
+        String title = completed ? "平台已处理，任务已完成" : "平台已处理，任务已取消";
         if (task.getRewardType() == RewardType.ONLINE) {
-            title += completed ? "，报酬已结算" : "，报酬已退回";
+            title += completed ? "，积分已转给接单人" : "，积分已退回发布人";
         }
         for (long participant : new long[]{task.getRequesterId(), task.getProviderId()}) {
             workflow.disputeNotice(task, null, participant, NotificationType.DISPUTE_RESOLVED, title, id);

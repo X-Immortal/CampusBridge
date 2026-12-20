@@ -6,7 +6,7 @@ import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
-import { collaborationPeer, settlementNote } from '@/composables/task/taskState'
+import { collaborationPeer, disputePause, settlementNote } from '@/composables/task/taskState'
 import { disputeRulings } from '@/constants/governance'
 import { taskRoles } from '@/constants/task'
 import { isCollaborationLocation } from '@/composables/task/taskOverview'
@@ -63,40 +63,40 @@ watch(data, value => {
 </script>
 
 <template>
-  <TaskPage title="争议详情"
+  <TaskPage title="平台处理详情"
     :fallback="dispute?.taskId ? { name: 'task-detail', params: { taskId: dispute.taskId } } : { name: 'my-tasks' }"
-    :back-label="dispute?.taskId ? '本次协作' : '我的任务'">
+    :back-label="dispute?.taskId ? '返回任务' : '返回我的任务'">
     <template #tools>
-      <TaskOptions v-if="peer?.id && !loading && !error" label="更多争议操作" :user-id="peer.id" :task-id="!isRequester ? dispute?.taskId : undefined" />
+      <TaskOptions v-if="peer?.id && !loading && !error" label="更多操作" :user-id="peer.id" :user-name="peer.name" :task-title="task?.title" :task-id="!isRequester ? dispute?.taskId : undefined" />
     </template>
     <LoadState :loading="loading" :error="error" @retry="reload">
       <article v-if="dispute" :key="id" class="task-article case-file">
         <header>
           <div class="section-head">
-            <h1>{{ dispute.ruling ? disputeRulings[dispute.ruling] : '等待平台裁决' }}</h1>
+            <h1>{{ dispute.ruling ? disputeRulings[dispute.ruling] : '平台处理中' }}</h1>
             <DisputeEvidenceAction v-if="open && peer" :dispute-id="id" @updated="reload" />
           </div>
-          <p v-if="open">自动验收和结算已暂停，裁决前双方都可以补充材料。</p>
+          <p v-if="open">{{ task ? disputePause(task) : '' }}双方都可以补充材料。</p>
           <template v-else>
             <p v-if="dispute.rulingNote" class="preserve-lines">{{ dispute.rulingNote }}</p>
-            <p v-if="dispute.handledAt" class="muted">{{ formatDateTime(dispute.handledAt) }} 裁决</p>
+            <p v-if="dispute.handledAt" class="muted">{{ formatDateTime(dispute.handledAt) }} 平台已处理</p>
             <p v-if="task">
               {{ settlementNote(task) }}
-              <span>{{ dispute.taskStatus === 'COMPLETED' ? '任务已完成，双方可互评。' : '任务已取消，双方不能互评。' }}</span>
+              <span>{{ dispute.taskStatus === 'COMPLETED' ? '双方可以互评。' : '双方不能互评。' }}</span>
             </p>
           </template>
           <p v-if="fromOrder" class="muted">{{ task?.title }}</p>
           <router-link v-else-if="dispute.taskId" class="action-link" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
-            {{ task?.title || '查看本次协作' }} ↗
+            {{ task?.title || '查看任务' }} ↗
           </router-link>
         </header>
         <el-alert v-if="taskError" type="error" :title="taskError" :closable="false">
-          <el-button v-if="taskError && dispute.taskId" link @click="loadTaskDetail(() => getTaskDetail(dispute!.taskId!))">重试加载任务</el-button>
+          <el-button v-if="taskError && dispute.taskId" link @click="loadTaskDetail(() => getTaskDetail(dispute!.taskId!))">重新加载任务</el-button>
         </el-alert>
         <section>
           <div class="section-head">
-            <h2>争议原因</h2>
-            <span v-if="dispute.initiatorRole" class="muted">{{ dispute.initiatorId && userNames[dispute.initiatorId] || taskRoles[dispute.initiatorRole] }} 发起</span>
+            <h2>问题描述</h2>
+            <span v-if="dispute.initiatorRole" class="muted">{{ dispute.initiatorId && userNames[dispute.initiatorId] || taskRoles[dispute.initiatorRole] }} 提交</span>
           </div>
           <p class="preserve-lines">{{ dispute.reason }}</p>
         </section>
@@ -113,12 +113,12 @@ watch(data, value => {
           <DisputeEvidence v-if="images?.length" :images="images" :user-names="userNames" />
         </section>
         <details v-if="task?.completionStandard || data?.submissions?.length">
-          <summary>核对交付约定与凭证</summary>
+          <summary>任务要求与提交记录</summary>
           <p v-if="task?.completionStandard" class="preserve-lines">{{ task.completionStandard }}</p>
           <CompletionSubmissions v-if="data?.submissions?.length" :submissions="data.submissions" show-authors :user-names="userNames" />
         </details>
         <details>
-          <summary>进度记录</summary>
+          <summary>任务进度</summary>
           <FulfillmentHistory :negotiations="task?.negotiations" :history="data?.history" show-authors :user-names="userNames" />
         </details>
       </article>

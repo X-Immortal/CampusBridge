@@ -45,11 +45,11 @@ useProfileScroll(loading)
           <div class="role-reviews">
             <span>{{ record.reviews || !summary.reviewCount ? record.reviews + ' 条评价' : '暂无评价' }}</span>
             <span v-if="record.positiveRate">
-              好评率 {{ record.positiveRate }}<HelpTip label="好评率" text="该角色收到的评价中，4 星和 5 星评价所占的比例。" />
+              好评率 {{ record.positiveRate }}<HelpTip label="好评率" text="4 星和 5 星算好评，按发布人和接单人分别统计。" />
             </span>
           </div>
           <div class="breach-note">
-            平台认定违约 {{ record.breaches }} 次<HelpTip label="平台认定违约" text="仅统计经平台终局裁决认定该用户违约的任务。" />
+            平台认定违约 {{ record.breaches }} 次<HelpTip label="平台认定违约" text="只统计平台最终认定该同学违约的任务。" />
           </div>
         </div>
       </div>

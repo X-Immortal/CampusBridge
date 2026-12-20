@@ -101,7 +101,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
                 case RECRUITMENT_TIMEOUT -> NotificationType.OPEN_TIMEOUT_CANCELLED;
                 default -> NotificationType.TASK_CANCELLED;
             };
-            String title = online ? "任务已取消，托管报酬已退回" : "任务已取消";
+            String title = online ? "任务已取消，冻结的积分已退回发布人" : "任务已取消";
             if (!task.getRequesterId().equals(actor)) {
                 notify(task, null, task.getRequesterId(), type, title, null);
             }
@@ -158,7 +158,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
                 pending.getHandledAt(), pending.getId(), null);
         if (timedOut || !pending.getInitiatorId().equals(actor)) {
             notify(task, timedOut ? null : actor, pending.getInitiatorId(), NotificationType.NEGOTIATION_EXPIRED,
-                    "解除申请已失效", pending.getId());
+                    "取消申请已失效", pending.getId());
         }
         return true;
     }
@@ -172,7 +172,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
         task.setDeliveryRemindedAt(now);
         save(task, TaskStatus.IN_PROGRESS);
         notify(task, null, task.getProviderId(), NotificationType.DELIVERY_REMINDER,
-                "请在 " + due.format(DateTimeFormatter.ofPattern("MM月dd日 HH:mm")) + " 前提交凭证", null);
+                "请在 " + due.format(DateTimeFormatter.ofPattern("MM月dd日 HH:mm")) + " 前提交完成说明", null);
         return true;
     }
 

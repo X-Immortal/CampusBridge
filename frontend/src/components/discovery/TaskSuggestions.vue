@@ -46,7 +46,7 @@ const tasks = computed(() => data.value?.items?.filter(item => {
     <ul>
       <li v-for="task in tasks" :key="task.sourceId">
         <router-link :to="{ name: 'task-detail', params: { taskId: task.sourceId } }">
-          <span v-if="urgent" class="suggestions__time tabular">招募{{ formatDeadlineStatus(task.deadline, now).text }}</span>
+          <span v-if="urgent" class="suggestions__time tabular">{{ formatDeadlineStatus(task.deadline, now, '招募').text }}</span>
           <span class="suggestions__title">{{ task.title }}</span>
           <span class="suggestions__meta">
             {{ task.campus || '校内' }}

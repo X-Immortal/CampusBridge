@@ -8,13 +8,13 @@ const results = {
   PENDING: '待答复', REJECTED: '已拒绝', ACCEPTED: '已同意', WITHDRAWN: '已撤回', EXPIRED: '已失效'
 } satisfies Record<NonNullable<Negotiation['status']>, string>
 const expiry = {
-  TIMEOUT: '超过答复期限', SUBMITTED: '已提交交付凭证', DISPUTED: '已进入争议', CANCELLED: '任务已取消'
+  TIMEOUT: '超过答复期限', SUBMITTED: '接单人已提交完成说明', DISPUTED: '平台已介入', CANCELLED: '任务已取消'
 } satisfies Record<NonNullable<Negotiation['expiryReason']>, string>
 </script>
 
 <template>
   <div class="summary">
-    <strong v-if="!history">{{ initiator }}申请解除合作<template v-if="item.status && item.status !== 'PENDING'"> · {{ results[item.status] }}</template></strong>
+    <strong v-if="!history">{{ initiator }}申请取消任务<template v-if="item.status && item.status !== 'PENDING'"> · {{ results[item.status] }}</template></strong>
     <span class="preserve-lines">{{ item.reason }}</span>
     <span v-if="item.rejectionReason" class="preserve-lines">拒绝理由 · {{ item.rejectionReason }}</span>
     <span v-if="item.expiryReason">{{ expiry[item.expiryReason] }}</span>

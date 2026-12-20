@@ -30,24 +30,24 @@ watch(() => props.dispute, dispute => {
   <section class="case">
     <template v-if="dispute.ruling">
       <h2>{{ disputeRulings[dispute.ruling] }}</h2>
-      <TaskExcerpt v-if="dispute.rulingNote" :text="dispute.rulingNote" label="裁决说明" />
-      <p class="muted">{{ formatDateTime(dispute.handledAt) }} 裁决</p>
+      <TaskExcerpt v-if="dispute.rulingNote" :text="dispute.rulingNote" label="处理说明" />
+      <p class="muted">{{ formatDateTime(dispute.handledAt) }} 平台已处理</p>
     </template>
     <template v-else>
-      <h2>{{ author(dispute.initiatorId) }}发起了争议</h2>
-      <TaskExcerpt v-if="dispute.reason" :text="dispute.reason" label="争议原因" />
+      <h2>{{ author(dispute.initiatorId) }}申请了平台介入</h2>
+      <TaskExcerpt v-if="dispute.reason" :text="dispute.reason" label="问题描述" />
       <template v-if="evidence">
         <h3>{{ author(evidence.operatorId) }}补充了材料 · {{ formatDateTime(evidence.createdAt) }}</h3>
         <TaskExcerpt v-if="evidence.note" :text="evidence.note" label="材料说明" :lines="3" />
       </template>
-      <div v-if="recentImages?.length" class="actions" aria-label="最近上传的争议图片">
+      <div v-if="recentImages?.length" class="actions" aria-label="最近上传的图片">
         <figure v-for="image in recentImages" :key="image.file?.id">
           <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" fit="contain" />
           <figcaption class="muted">{{ author(image.uploaderId) }}上传</figcaption>
         </figure>
       </div>
     </template>
-    <router-link class="action-link" :to="{ name: 'dispute-detail', params: { disputeId: dispute.id } }">查看争议与双方材料 <ArrowUpRight :size="14" /></router-link>
+    <router-link class="action-link" :to="{ name: 'dispute-detail', params: { disputeId: dispute.id } }">{{ dispute.ruling ? '查看处理结果' : '查看处理进度' }} <ArrowUpRight :size="14" /></router-link>
   </section>
 </template>
 

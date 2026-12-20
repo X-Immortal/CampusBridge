@@ -42,7 +42,7 @@ function reloadApplications() {
 function refreshOnConflict(error: unknown): never {
   if (error instanceof ApiError && (error.status === 403 || error.status === 409)) {
     emit('updated')
-    if (error.status === 409) throw new Error('任务或申请已变化，请重新核对任务约定。')
+    if (error.status === 409) throw new Error('任务或申请已更新，请重新核对任务要求。')
   }
   throw error
 }
@@ -53,7 +53,7 @@ async function take() {
   const deadline = props.task.deliveryDeadline
   const title = deadline ? '请在 ' + formatDeadlineMoment(deadline) + ' 前交付' : '确认接单？'
   try {
-    await ElMessageBox.confirm('接单后任务立即开始，解除合作需双方同意。', title, {
+    await ElMessageBox.confirm('接单后任务立即开始，取消任务需要双方同意。', title, {
       confirmButtonText: '立即接单', cancelButtonText: '取消'
     })
   } catch {
@@ -148,7 +148,7 @@ watch(() => props.task, (current, previous) => {
             :disabled="busy"
           />
           <p v-if="applyError" class="apply-box__error">{{ applyError }}</p>
-          <p class="matching-prompt">被选中后立即接单，解除合作需双方同意。</p>
+          <p class="matching-prompt">发布人选中你后，任务立即开始。之后取消任务需要双方同意。</p>
           <div class="apply-box__actions">
             <el-button :disabled="busy" @click="cancelApply">取消</el-button>
             <el-button type="primary" native-type="submit" :loading="busy">提交申请</el-button>

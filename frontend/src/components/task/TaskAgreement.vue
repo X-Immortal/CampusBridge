@@ -52,13 +52,12 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
       </div>
       <TaskExcerpt v-if="working && task.completionStandard" :text="task.completionStandard" label="验收要求" />
       <p v-else-if="task.completionStandard" class="preserve-lines">{{ task.completionStandard }}</p>
-      <p v-else class="acceptance-box__fallback">交付时请填写完成说明。</p>
     </section>
 
     <details v-if="task.myRole && task.routeHint" class="private-hint">
       <summary>
         <Lock :size="14" aria-hidden="true" />
-        <span>私密交付提示</span>
+        <span>私密提示</span>
       </summary>
       <p class="preserve-lines">{{ task.routeHint }}</p>
     </details>
@@ -170,11 +169,7 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
   color: var(--color-text-secondary);
 }
 
-.acceptance-box__fallback {
-  color: var(--color-text-muted);
-}
-
-/* 私密交付提示折叠块 */
+/* 私密提示折叠块 */
 .private-hint {
   padding: 12px 16px;
   border-radius: var(--radius-card);

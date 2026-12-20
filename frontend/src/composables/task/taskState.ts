@@ -47,7 +47,20 @@ export function resubmissionDeadline(deadline?: string, now = Date.now()) {
 }
 
 export function releaseEffect(task: Task) {
-  return task.rewardType === 'ONLINE' ? '取消任务，托管报酬退回发布者' : '取消任务'
+  if (task.rewardType !== 'ONLINE') return '任务将取消，双方不能互评。'
+  const refund = task.rewardAmount == null ? '冻结的积分' : task.rewardAmount + ' 积分'
+  const recipient = task.myRole === 'REQUESTER' ? '你' : '发布人'
+  return `任务将取消，${refund}退回给${recipient}，双方不能互评。`
+}
+
+export function disputePause(task: Task) {
+  const latest = task.submissions?.[0]?.proof
+  const awaiting = task.status === 'PENDING_CONFIRMATION' ||
+    (task.status === 'DISPUTED' && latest && !latest.rejectedAt)
+  const action = awaiting ? '自动验收' : '自动取消'
+  return task.rewardType === 'ONLINE'
+    ? `处理期间暂停${action}和积分结算。`
+    : `处理期间，任务不会${action}。`
 }
 
 export function collaborationPeer(task: Task) {
@@ -63,9 +76,9 @@ export function collaborationPeer(task: Task) {
 export function settlementNote(task: Task) {
   if (task.rewardType !== 'ONLINE' || task.rewardAmount == null) return
   switch (task.escrowStatus) {
-    case 'FROZEN': return '已托管 ' + task.rewardAmount + ' 积分'
-    case 'SETTLED': return '已结算给接单者 ' + task.rewardAmount + ' 积分'
-    case 'REFUNDED': return '已退回发布者 ' + task.rewardAmount + ' 积分'
+    case 'FROZEN': return (task.myRole === 'REQUESTER' ? '已冻结 ' : '平台已托管 ') + task.rewardAmount + ' 积分'
+    case 'SETTLED': return task.rewardAmount + ' 积分已转给接单人'
+    case 'REFUNDED': return task.rewardAmount + ' 积分已退回发布人'
   }
 }
 
@@ -80,13 +93,13 @@ export function collaborationStage(task: Task, viewer: number | undefined, now: 
   switch (task.status) {
     case 'IN_PROGRESS':
       if (campusTimestamp(task.cancellationAt) <= now) return '正在取消'
-      if (pending) return pending.initiatorId === viewer ? '等对方答复' : '待我答复'
+      if (pending) return pending.initiatorId === viewer ? '等待对方答复' : '待处理取消申请'
       if (task.submissions?.[0]?.proof?.rejectedAt) return requester ? '等对方补交' : '待我补交'
-      return requester ? '等待交付' : '待我交付'
+      return requester ? '等待对方提交' : '待我完成'
     case 'PENDING_CONFIRMATION':
       if (campusTimestamp(task.autoConfirmAt) <= now) return '正在自动验收'
-      return requester ? '待我验收' : '等对方验收'
-    case 'DISPUTED': return '等待裁决'
+      return requester ? '待我验收' : '等待对方确认'
+    case 'DISPUTED': return '平台处理中'
     case 'COMPLETED': return '已完成'
     case 'CANCELLED': return task.cancellationReason === 'DELIVERY_TIMEOUT' ? '超时取消' : '已取消'
   }
@@ -97,7 +110,7 @@ export function collaborationTiming(task: Task, viewer?: number, now = Date.now(
     if (campusTimestamp(task.cancellationAt) <= now) return { deadline: '交付逾期已满 24 小时' }
     const pending = pendingRelease(task, now)
     if (pending?.expiresAt) {
-      const suffix = pending.initiatorId === viewer ? ' 申请到期' : ' 前答复'
+      const suffix = pending.initiatorId === viewer ? ' 取消申请到期' : ' 前答复'
       const due = campusTimestamp(task.cancellationAt) < campusTimestamp(pending.expiresAt) ? task.cancellationAt : pending.expiresAt
       return { deadline: formatDeadlineMoment(due) + suffix }
     }

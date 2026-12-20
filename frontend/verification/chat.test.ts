@@ -8,7 +8,15 @@ import type { Schema } from '@/api/types'
 import { useChatTitles } from '@/composables/useChatTitles'
 import { useNotificationVisitStore } from '@/stores/notification-visit'
 import { useSessionStore } from '@/stores/session'
-import { chatTimeDivider, noticeTime } from '@/composables/presentation'
+import { chatTimeDivider, noticeTime, notificationTitle } from '@/composables/presentation'
+
+it('旧任务通知沿用原截止时间，更新操作提示，其他通知保留原文', () => {
+  const title = '请在 12月20日 22:07 前提交凭证'
+  assert.equal(notificationTitle({ type: 'DELIVERY_REMINDER', title }), '请在 12月20日 22:07 前提交完成说明')
+  assert.equal(notificationTitle({ type: 'DELIVERY_OVERDUE', title: '交付已逾期，未提交将在 12月21日 22:07:11 自动取消' }),
+    '任务已逾期。若仍未提交，任务将在 12月21日 22:07:11 自动取消')
+  assert.equal(notificationTitle({ type: 'POST_REPLY', title }), title)
+})
 
 it('列表先返回时可查看通知，批量已读完成后保留已查看状态和其余圆点', async t => {
   const store = useNotificationVisitStore(createPinia())

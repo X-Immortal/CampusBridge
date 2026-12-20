@@ -1461,10 +1461,10 @@ INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id
 SELECT r.author_id,'REPLY_PINNED','回复已被置顶',p.title,'POST',p.id,p.author_id,r.id,r.created_at + INTERVAL 2 MINUTE
 FROM posts p JOIN replies r ON r.id=p.pinned_reply_id WHERE p.id IN (51,52);
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,read_at,created_at)
-SELECT provider_id,'COMPLETION_CONFIRMED','履约已完成',f.title,'TASK',f.id,f.requester_id,
+SELECT provider_id,'COMPLETION_CONFIRMED','任务已完成',f.title,'TASK',f.id,f.requester_id,
        @seed_time - INTERVAL 147 HOUR,f.completed_at FROM tasks f WHERE f.id=1
 UNION ALL
-SELECT 3,'REVIEW_RECEIVED','收到履约评价','对方给出了 5 星评价','TASK',1,2,
+SELECT 3,'REVIEW_RECEIVED','收到合作评价','对方给出了 5 星评价','TASK',1,2,
        @seed_time - INTERVAL 143 HOUR,@seed_time - INTERVAL 145 HOUR
 UNION ALL
 SELECT t.requester_id,'APPLICATION_CREATED','收到新的任务申请',t.title,'TASK',a.task_id,a.applicant_id,
@@ -1474,7 +1474,7 @@ UNION ALL
 SELECT f.requester_id,'DIRECT_ACCEPTED','任务已确定接单者',f.title,'TASK',f.id,f.provider_id,NULL,f.accepted_at
 FROM tasks f WHERE f.id=9 OR f.id>=77 AND f.provider_id IS NOT NULL
 UNION ALL
-SELECT f.requester_id,'PROOF_SUBMITTED','完成凭证待确认',f.title,'TASK',f.id,f.provider_id,NULL,p.submitted_at
+SELECT f.requester_id,'PROOF_SUBMITTED','对方已提交完成说明，请验收',f.title,'TASK',f.id,f.provider_id,NULL,p.submitted_at
 FROM tasks f JOIN completion_proofs p ON p.task_id=f.id WHERE f.id=10;
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,created_at,read_at)
 SELECT followee_id,'USER_FOLLOWED','新增关注','有同学关注了你。','USER',follower_id,follower_id,created_at,IF(created_at<@seed_time - INTERVAL 1 DAY,created_at+INTERVAL 1 HOUR,NULL)
@@ -1487,32 +1487,32 @@ UPDATE notifications SET read_at=created_at + INTERVAL 30 MINUTE
 WHERE read_at IS NULL AND type IN ('DIRECT_ACCEPTED','APPLICATION_CREATED') AND created_at<@seed_time - INTERVAL 24 HOUR;
 
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,proof_id,created_at,read_at)
-SELECT t.requester_id,'PROOF_SUBMITTED','完成凭证待确认',t.title,'TASK',t.id,t.provider_id,p.id,p.submitted_at,
+SELECT t.requester_id,'PROOF_SUBMITTED','对方已提交完成说明，请验收',t.title,'TASK',t.id,t.provider_id,p.id,p.submitted_at,
        COALESCE(p.rejected_at,t.completed_at)
 FROM completion_proofs p JOIN tasks t ON t.id=p.task_id WHERE p.id>=4
 UNION ALL
-SELECT t.provider_id,'COMPLETION_REJECTED','请补交完成凭证',p.reject_reason,'TASK',t.id,t.requester_id,p.id,p.rejected_at,
+SELECT t.provider_id,'COMPLETION_REJECTED','请修改后重新提交',p.reject_reason,'TASK',t.id,t.requester_id,p.id,p.rejected_at,
        IF(t.status='PENDING_CONFIRMATION',p.rejected_at+INTERVAL 1 HOUR,NULL)
 FROM completion_proofs p JOIN tasks t ON t.id=p.task_id WHERE p.rejected_at IS NOT NULL
 UNION ALL
-SELECT t.provider_id,'COMPLETION_CONFIRMED','履约已完成',t.title,'TASK',t.id,t.requester_id,p.id,t.completed_at,
+SELECT t.provider_id,'COMPLETION_CONFIRMED','任务已完成',t.title,'TASK',t.id,t.requester_id,p.id,t.completed_at,
        t.completed_at+INTERVAL 1 HOUR
 FROM completion_proofs p JOIN tasks t ON t.id=p.task_id
 WHERE p.id>=4 AND t.status='COMPLETED' AND p.rejected_at IS NULL;
 
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,negotiation_id,created_at,read_at)
-SELECT IF(n.initiator_id=t.requester_id,t.provider_id,t.requester_id),'NEGOTIATION_REQUESTED','收到解除申请',
+SELECT IF(n.initiator_id=t.requester_id,t.provider_id,t.requester_id),'NEGOTIATION_REQUESTED','对方申请取消任务',
        t.title,'TASK',t.id,n.initiator_id,n.id,n.created_at,n.handled_at
 FROM task_negotiations n JOIN tasks t ON t.id=n.task_id
 UNION ALL
 SELECT IF(n.handler_id=t.requester_id,t.provider_id,t.requester_id),CONCAT('NEGOTIATION_',n.status),
-       CASE n.status WHEN 'ACCEPTED' THEN '对方已同意解除，任务已取消'
-          WHEN 'REJECTED' THEN '对方已拒绝解除申请' ELSE '对方已撤回解除申请' END,
+       CASE n.status WHEN 'ACCEPTED' THEN '对方同意了你的申请，任务已取消'
+          WHEN 'REJECTED' THEN '对方拒绝了你的取消申请' ELSE '对方撤回了取消申请' END,
        t.title,'TASK',t.id,n.handler_id,n.id,n.handled_at,n.handled_at+INTERVAL 20 MINUTE
 FROM task_negotiations n JOIN tasks t ON t.id=n.task_id WHERE n.status IN ('ACCEPTED','REJECTED','WITHDRAWN');
 
 INSERT INTO notifications(receiver_id,type,title,content,related_type,related_id,actor_id,created_at,read_at)
-SELECT reviewee_id,'REVIEW_RECEIVED','收到履约评价',CONCAT('对方给出了 ',rating,' 星评价'),
+SELECT reviewee_id,'REVIEW_RECEIVED','收到合作评价',CONCAT('对方给出了 ',rating,' 星评价'),
        'TASK',task_id,reviewer_id,created_at,created_at+INTERVAL 1 HOUR FROM reviews WHERE id>1
 UNION ALL
 SELECT provider_id,'DELIVERY_EXTENDED','交付期限已延长',title,'TASK',id,requester_id,updated_at,NULL FROM tasks WHERE id=96

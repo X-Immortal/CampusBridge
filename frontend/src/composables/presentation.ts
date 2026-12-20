@@ -1,3 +1,5 @@
+import type { Schema } from '@/api/types'
+
 const dateTime = new Intl.DateTimeFormat('zh-CN', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Shanghai', hour12: false,
 })
@@ -64,18 +66,30 @@ export function formatRelativeTime(value?: string | null) {
   return shortDateTime.format(instant)
 }
 
-export function formatDeadlineStatus(value?: string | null, now = Date.now()) {
+export function notificationTitle({ type, title, subjectTitle }: Schema<'NotificationView'>) {
+  switch (type) {
+    case 'CONFIRMATION_TIMEOUT_COMPLETED': return subjectTitle ? `《${subjectTitle}》已自动验收` : title
+    case 'CONFIRMATION_TIMEOUT_REMINDER': return '请及时验收。提交满 48 小时后，系统会自动验收'
+    case 'NEGOTIATION_EXPIRED': return '取消申请已失效'
+    // 旧提醒只在标题中保存了当时的截止时间。
+    case 'DELIVERY_REMINDER': return title?.replace(/前提交凭证$/, '前提交完成说明')
+    case 'DELIVERY_OVERDUE': return title?.replace(/^交付已逾期，未提交将在 /, '任务已逾期。若仍未提交，任务将在 ')
+    default: return title
+  }
+}
+
+export function formatDeadlineStatus(value?: string | null, now = Date.now(), prefix = '') {
   const instant = campusTimestamp(value)
   if (Number.isNaN(instant)) return { text: '—', urgent: false, expired: false }
   const diffMs = instant - now
-  if (diffMs <= 0) return { text: '已截止', urgent: false, expired: true }
+  if (diffMs <= 0) return { text: prefix + '已截止', urgent: false, expired: true }
   const diffMin = Math.ceil(diffMs / 60_000)
-  if (diffMin < 60) return { text: `剩 ${diffMin} 分钟`, urgent: true, expired: false }
+  if (diffMin < 60) return { text: `${prefix}还剩 ${diffMin} 分钟`, urgent: true, expired: false }
   const diffHour = Math.floor(diffMin / 60)
-  if (diffHour < 24) return { text: `剩 ${diffHour} 小时`, urgent: diffHour <= 6, expired: false }
+  if (diffHour < 24) return { text: `${prefix}还剩 ${diffHour} 小时`, urgent: diffHour <= 6, expired: false }
   const diffDay = Math.floor(diffHour / 24)
-  if (diffDay <= 7) return { text: `剩 ${diffDay} 天`, urgent: false, expired: false }
-  return { text: `${shortDateTime.format(instant)} 截止`, urgent: false, expired: false }
+  if (diffDay <= 7) return { text: `${prefix}还剩 ${diffDay} 天`, urgent: false, expired: false }
+  return { text: `${shortDateTime.format(instant)} ${prefix}截止`, urgent: false, expired: false }
 }
 
 const clock = new Intl.DateTimeFormat('zh-CN', {

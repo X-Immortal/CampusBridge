@@ -48,7 +48,7 @@ class ReviewServiceTest {
         var review = service.createReview(2L, 10L, new CreateReviewRequest(4, "及时"));
         assertThat(review.getRevieweeId()).isEqualTo(1L);
         assertThat(review.getRevieweeRole()).isEqualTo(RevieweeRole.REQUESTER);
-        verify(events).publishEvent(new NotificationRequested(1, NotificationType.REVIEW_RECEIVED, "收到履约评价",
+        verify(events).publishEvent(new NotificationRequested(1, NotificationType.REVIEW_RECEIVED, "收到合作评价",
                 "对方给出了 4 星评价", RelatedType.TASK, 10L, 2L, null));
     }
 

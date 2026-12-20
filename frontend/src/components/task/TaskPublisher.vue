@@ -81,12 +81,12 @@ async function reload() {
     } else if (previous) {
       const source = await getTaskDetail(previous)
       if (previousTaskId.value !== previous || editingTask.value !== edit) return form.value
-      if (source.myRole !== 'REQUESTER') throw new Error('仅发布者可修改或复制该任务。')
+      if (source.myRole !== 'REQUESTER') throw new Error('只有发布人可以修改或复制任务。')
       if (edit) {
         if (!canEditTask(source) || !source.termsVersion) throw new Error('仅招募中且没有有效申请时可以编辑任务。')
         original.value = source
       } else if (!['REJECTED', 'COMPLETED', 'CANCELLED'].includes(source.status ?? '')) {
-        throw new Error('任务结束后可复制需求另发。')
+        throw new Error('任务结束后可以再发类似任务。')
       }
       form.value = draftFields(source, !edit)
     }
@@ -106,7 +106,7 @@ function handleConflict(cause: unknown): never {
 
 async function loadLatest() {
   try {
-    await ElMessageBox.confirm('加载后会替换本页的编辑内容。', editingTask.value ? '加载最新约定' : '加载最新草稿', { confirmButtonText: '替换并加载' })
+    await ElMessageBox.confirm('本页未保存的修改将丢失。', '使用最新版本', { confirmButtonText: '放弃本页修改并更新' })
   } catch {
     return
   }
@@ -243,7 +243,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
 <template>
   <div :class="{ embedded: draft }">
     <EditorHeader
-      :title="editingTask ? '编辑任务' : draftId ? '编辑草稿' : previousTaskId ? '再来一单' : '发布任务'"
+      :title="editingTask ? '编辑任务' : draftId ? '编辑草稿' : previousTaskId ? '再发类似任务' : '发布任务'"
       :fallback="draft ? undefined : draftId ? { name: 'task-drafts' } : { name: 'home', query: { view: 'tasks' } }"
     >
       <span v-if="editing && isDirty" class="unsaved">未保存</span>
@@ -259,14 +259,14 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
           <div class="actions">
             <router-link class="action-link" :to="{ name: 'task-detail', params: { taskId: previousTaskId } }" target="_blank">查看最新任务</router-link>
             <el-button v-if="refreshError" :loading="refreshingTask" @click="checkLatestTask">重试</el-button>
-            <el-button v-if="latest && canEditTask(latest)" :disabled="busy" @click="loadLatest">加载最新约定</el-button>
+            <el-button v-if="latest && canEditTask(latest)" :disabled="busy" @click="loadLatest">使用最新版本</el-button>
             <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
           </div>
         </el-alert>
         <el-alert v-else type="warning" :closable="false" title="草稿已在其他页面更新或删除，本页输入已保留。">
           <div class="actions">
             <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
-            <el-button :disabled="busy" @click="loadLatest">加载最新草稿</el-button>
+            <el-button :disabled="busy" @click="loadLatest">使用最新版本</el-button>
           </div>
         </el-alert>
       </div>

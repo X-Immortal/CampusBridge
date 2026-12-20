@@ -46,7 +46,7 @@ public class NegotiationServiceImpl implements NegotiationService {
         workflow.record(task, task.getStatus(), user, TaskEventType.NEGOTIATION_REQUESTED, form.reason(),
                 now, row.getId(), null);
         workflow.notify(task, user, peer(task, user), NotificationType.NEGOTIATION_REQUESTED,
-                "对方申请解除合作", row.getId());
+                "对方申请取消任务", row.getId());
         return NegotiationView.from(row, now);
     }
 
@@ -60,14 +60,14 @@ public class NegotiationServiceImpl implements NegotiationService {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         TaskWorkflow.validate(form.action() == NegotiationAction.REJECT || form.rejectionReason() == null,
-                "仅拒绝解除时可填写拒绝理由");
+                "拒绝取消申请时才能填写理由");
         var result = switch (form.action()) {
             case WITHDRAW -> new Decision(NegotiationStatus.WITHDRAWN, TaskEventType.NEGOTIATION_WITHDRAWN,
-                    NotificationType.NEGOTIATION_WITHDRAWN, "对方已撤回解除申请");
+                    NotificationType.NEGOTIATION_WITHDRAWN, "对方撤回了取消申请");
             case ACCEPT -> new Decision(NegotiationStatus.ACCEPTED, TaskEventType.NEGOTIATION_ACCEPTED,
-                    NotificationType.NEGOTIATION_ACCEPTED, "对方已同意解除，任务已取消");
+                    NotificationType.NEGOTIATION_ACCEPTED, "对方同意了你的申请，任务已取消");
             case REJECT -> new Decision(NegotiationStatus.REJECTED, TaskEventType.NEGOTIATION_REJECTED,
-                    NotificationType.NEGOTIATION_REJECTED, "对方已拒绝解除申请");
+                    NotificationType.NEGOTIATION_REJECTED, "对方拒绝了你的取消申请");
         };
         row.setStatus(result.status());
         row.setHandlerId(user);

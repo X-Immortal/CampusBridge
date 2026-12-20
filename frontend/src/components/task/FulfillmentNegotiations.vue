@@ -24,12 +24,12 @@ const { busy, run } = useAction()
 const limit = computed(() => deliveryLimit(props.task.createdAt))
 const canExtend = computed(() => props.task.myRole === 'REQUESTER' && Math.max(props.now, campusTimestamp(props.task.deliveryDeadline))
   < Math.floor(limit.value / 60_000) * 60_000)
-const releaseNote = computed(() => '请先核对实物交接。同意后将' + releaseEffect(props.task) + '，双方不能互评。')
+const releaseNote = computed(() => '如有物品需要归还，请先确认已交接。双方同意后，' + releaseEffect(props.task))
 const mode = ref<'EXTEND' | 'RELEASE' | 'REJECT'>()
 const reason = ref('')
 const proposed = ref<string>()
 const error = ref('')
-const labels = { EXTEND: '延长交付期限', RELEASE: '申请解除合作', REJECT: '拒绝申请' }
+const labels = { EXTEND: '延长交付期限', RELEASE: '申请取消任务', REJECT: '拒绝申请' }
 const title = computed(() => mode.value ? labels[mode.value] : '')
 
 const { confirmDiscard } = useUnsavedChanges(
@@ -75,8 +75,8 @@ async function decide(action: Decision['action']) {
   if (!taskId || !request?.id) return
   if (action === 'ACCEPT') {
     try {
-      await ElMessageBox.confirm(releaseNote.value, '同意解除合作', {
-        confirmButtonText: '确认同意', cancelButtonText: '取消'
+      await ElMessageBox.confirm(releaseNote.value, '同意取消任务', {
+        confirmButtonText: '确认取消任务', cancelButtonText: '返回'
       })
     } catch {
       return
@@ -84,7 +84,7 @@ async function decide(action: Decision['action']) {
   }
   const data: Decision = { action, rejectionReason: action === 'REJECT' ? reason.value.trim() || undefined : undefined }
   await update(() => handleNegotiation(taskId, request.id!, data), {
-    ACCEPT: '已同意申请', WITHDRAW: '已撤回申请', REJECT: '已拒绝申请'
+    ACCEPT: '任务已取消', WITHDRAW: '已撤回申请', REJECT: '已拒绝申请'
   }[action])
 }
 
@@ -100,10 +100,10 @@ function submit() {
   }
   const input = reason.value.trim()
   if (!input) {
-    error.value = '请填写解除原因'
+    error.value = '请填写取消原因'
     return
   }
-  return update(() => proposeNegotiation(id, { reason: input }), '已发出解除申请，等待对方答复')
+  return update(() => proposeNegotiation(id, { reason: input }), '已申请取消任务，等待对方答复')
 }
 
 defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: () => open('RELEASE') })
@@ -114,30 +114,30 @@ defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: (
     <el-button v-if="pending.initiatorId === session.identity?.id" :disabled="busy" @click="decide('WITHDRAW')">撤回申请</el-button>
     <template v-else>
       <el-button :disabled="busy" @click="open('REJECT')">拒绝</el-button>
-      <el-button type="primary" :loading="busy" @click="decide('ACCEPT')">同意解除合作</el-button>
+      <el-button type="primary" :loading="busy" @click="decide('ACCEPT')">同意取消任务</el-button>
     </template>
   </template>
   <el-dialog :model-value="!!mode" :title="title" width="min(94vw, 480px)" append-to-body align-center destroy-on-close
     :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy" :before-close="close">
     <el-form :id="formId" label-position="top" :disabled="busy" @submit.prevent="submit">
       <template v-if="mode === 'EXTEND'">
-        <p>当前截止 {{ formatDateTime(task.deliveryDeadline) }}，最晚可延至 {{ formatDateTime(new Date(limit).toISOString()) }}。</p>
-        <p>确认后立即生效，无需对方同意。</p>
-        <el-form-item label="新交付截止（北京时间）" required>
+        <p>原截止时间 {{ formatDateTime(task.deliveryDeadline) }}，最晚可延至 {{ formatDateTime(new Date(limit).toISOString()) }}。</p>
+        <p>确认后立即生效。</p>
+        <el-form-item label="新的截止时间（北京时间）" required>
           <el-date-picker v-model="proposed" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss"
             placeholder="选择新的交付时间" :disabled-date="(date: Date) => date.getTime() > limit || date.getTime() + 86400000 <= Math.max(now, campusTimestamp(task.deliveryDeadline))" />
         </el-form-item>
       </template>
-      <p v-else-if="mode === 'RELEASE'">{{ releaseNote }}</p>
-      <el-form-item v-if="mode !== 'EXTEND'" :label="mode === 'REJECT' ? '拒绝理由（选填）' : '申请原因'" :required="mode !== 'REJECT'">
+      <p v-else-if="mode === 'RELEASE'">对方同意后，{{ releaseEffect(task) }}</p>
+      <el-form-item v-if="mode !== 'EXTEND'" :label="mode === 'REJECT' ? '拒绝理由（选填）' : '取消原因'" :required="mode !== 'REJECT'">
         <LimitedInput v-model="reason" type="textarea" :rows="3" maxlength="300" />
       </el-form-item>
-      <p v-if="mode === 'RELEASE'" class="muted">申请 24 小时内有效，对方同意前仍按当前期限交付。</p>
+      <p v-if="mode === 'RELEASE'" class="muted">申请 24 小时内有效。对方同意前，交付截止时间不变。</p>
       <p v-if="error" role="alert">{{ error }}</p>
     </el-form>
     <template #footer>
       <div class="actions">
-        <el-button :disabled="busy" @click="close()">取消</el-button>
+        <el-button :disabled="busy" @click="close()">{{ mode === 'RELEASE' ? '返回' : '取消' }}</el-button>
         <el-button type="primary" :form="formId" native-type="submit" :loading="busy">{{ mode === 'EXTEND' ? '确认延期' : mode === 'REJECT' ? '确认拒绝' : '提交申请' }}</el-button>
       </div>
     </template>

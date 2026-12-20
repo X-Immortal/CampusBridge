@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
 import {
-  canEditTask, collaborationPeer, collaborationStage, collaborationTiming, deadlineInFuture, deliveryTimeError,
+  canEditTask, collaborationPeer, collaborationStage, collaborationTiming, deadlineInFuture, deliveryTimeError, disputePause,
   pendingRelease, releaseEffect, resubmissionDeadline, settlementNote, taskActions
 } from '@/composables/task/taskState'
 import {
@@ -185,8 +185,8 @@ describe('任务进展与时限', () => {
     assert.match(overdue.context ?? '', /15:00 自动取消/)
     const revision = { ...working, submissions: [{ proof: { rejectedAt: '2026-12-17T11:00:00' } }] }
     const request = { ...revision, negotiations: [{ id: 5, status: 'PENDING' as const, initiatorId: 2, expiresAt: pending.dueAt }] }
-    assert.equal(collaborationStage(request, 3, now), '待我答复')
-    assert.equal(collaborationStage(request, 2, now), '等对方答复')
+    assert.equal(collaborationStage(request, 3, now), '待处理取消申请')
+    assert.equal(collaborationStage(request, 2, now), '等待对方答复')
     assert.ok(taskActions(request, now).submit)
     assert.ok(!taskActions(request, now).extend)
     assert.ok(taskActions({ ...request, myRole: 'REQUESTER' }, now).extend)
@@ -194,8 +194,8 @@ describe('任务进展与时限', () => {
     assert.equal(pendingRelease(request, later), undefined)
     assert.equal(collaborationStage(request, 3, later), '待我补交')
     assert.match(collaborationTiming(request, 3, later).deadline ?? '', /15:00 自动取消/)
-    assert.match(releaseEffect({ rewardType: 'ONLINE', deadline: baseDraft.deadline }), /取消任务.*退回/)
-    assert.equal(releaseEffect({ rewardType: 'FREE' }), '取消任务')
+    assert.match(releaseEffect({ rewardType: 'ONLINE', deadline: baseDraft.deadline }), /任务将取消.*退回/)
+    assert.equal(releaseEffect({ rewardType: 'FREE' }), '任务将取消，双方不能互评。')
   })
 
   it('交付逾期满 24 小时即关闭交付、延期、解除和争议入口', () => {
@@ -218,17 +218,27 @@ describe('任务进展与时限', () => {
     assert.equal(collaborationStage(checking, 2, now), '待我验收')
     assert.match(collaborationTiming(checking, 2, now).time ?? '', /16:00 提交/)
     const disputed = { ...checking, status: 'DISPUTED' as const }
-    assert.equal(collaborationStage(disputed, 2, now), '等待裁决')
+    assert.equal(collaborationStage(disputed, 2, now), '平台处理中')
     assert.ok(!Object.values(taskActions(disputed, now)).some(Boolean))
     assert.deepEqual(collaborationTiming(disputed), {})
+  })
+
+  it('平台介入只提示当前阶段和报酬方式实际涉及的暂停事项', () => {
+    assert.equal(disputePause({ ...working, rewardType: 'FREE' }), '处理期间，任务不会自动取消。')
+    assert.equal(disputePause({ ...checking, rewardType: 'ONLINE' }), '处理期间暂停自动验收和积分结算。')
+    assert.equal(disputePause({ ...checking, status: 'DISPUTED', rewardType: 'OFFLINE' }), '处理期间，任务不会自动验收。')
+    assert.equal(disputePause({ ...working, status: 'DISPUTED', rewardType: 'ONLINE',
+      submissions: [{ proof: { rejectedAt: '2026-12-17T11:00:00' } }] }), '处理期间暂停自动取消和积分结算。')
   })
 
   it('按实际托管状态说明资金去向，只有完成任务的双方可评价', () => {
     const task = { ...checking, rewardType: 'ONLINE' as const, rewardAmount: 12, status: 'COMPLETED' as const }
     assert.equal(settlementNote(task), undefined)
-    assert.equal(settlementNote({ ...task, escrowStatus: 'FROZEN' }), '已托管 12 积分')
-    assert.equal(settlementNote({ ...task, escrowStatus: 'SETTLED' }), '已结算给接单者 12 积分')
-    assert.equal(settlementNote({ ...task, status: 'CANCELLED', escrowStatus: 'REFUNDED' }), '已退回发布者 12 积分')
+    assert.equal(releaseEffect(task), '任务将取消，12 积分退回给你，双方不能互评。')
+    assert.equal(releaseEffect({ ...task, myRole: 'PROVIDER' }), '任务将取消，12 积分退回给发布人，双方不能互评。')
+    assert.equal(settlementNote({ ...task, escrowStatus: 'FROZEN' }), '已冻结 12 积分')
+    assert.equal(settlementNote({ ...task, escrowStatus: 'SETTLED' }), '12 积分已转给接单人')
+    assert.equal(settlementNote({ ...task, status: 'CANCELLED', escrowStatus: 'REFUNDED' }), '12 积分已退回发布人')
     assert.equal(settlementNote({ rewardType: 'OFFLINE' }), undefined)
     assert.ok(taskActions(task).review)
     assert.equal(collaborationPeer(task)?.id, 3)

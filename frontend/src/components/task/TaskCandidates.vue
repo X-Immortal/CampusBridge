@@ -25,7 +25,7 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
   const id = candidate.applicationId
   if (!id || !termsVersion || !props.recruiting) return
   try {
-    await ElMessageBox.confirm(`选定 ${candidate.nickname || '该申请人'} 后任务立即开始，其他申请将结束。接单后双方均不能单方面解除合作。`, '确认接单者', {
+    await ElMessageBox.confirm(`选定 ${candidate.nickname || '该申请人'} 后任务立即开始，其他申请将结束。之后取消任务需要双方同意。`, '确认接单人', {
       type: 'info', confirmButtonText: '选定并开始任务', cancelButtonText: '取消'
     })
   } catch {
@@ -37,19 +37,19 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
     } catch (error) {
       if (error instanceof ApiError && (error.status === 409 || error.status === 403)) {
         emit('refresh')
-        if (error.status === 409) throw new Error('任务约定或候选人已变化，请重新核对。')
+        if (error.status === 409) throw new Error('任务或申请人已更新，请重新核对。')
       }
       throw error
     }
-  }, '已选定接单者')) emit('selected')
+  }, '已选定接单人')) emit('selected')
 }
 </script>
 
 <template>
   <section class="candidates">
-    <h2 v-if="items.length">待选申请 <span>{{ items.length }}</span></h2>
-    <p v-else class="muted">暂无待选申请</p>
-    <p v-if="items.length && focusId && !items.some(item => item.applicationId === focusId)" class="muted">这条申请已不在待选列表中。</p>
+    <h2 v-if="items.length">接单申请 <span>{{ items.length }}</span></h2>
+    <p v-else class="muted">暂无接单申请</p>
+    <p v-if="items.length && focusId && !items.some(item => item.applicationId === focusId)" class="muted">目前无法选择这位申请人。</p>
     <article v-for="candidate in waiting" :key="candidate.applicationId" class="candidate" :class="{ focused: candidate.applicationId === focusId }">
       <TaskByline role="APPLICANT" :user-id="candidate.applicantId" :name="candidate.nickname" :avatar-url="candidate.avatarUrl" :reputation="candidate"
         :note="formatRelativeTime(candidate.createdAt) + ' 申请'">
@@ -58,7 +58,7 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
       </TaskByline>
       <div class="reply">
         <p class="preserve-lines" :title="formatDateTime(candidate.createdAt)">{{ candidate.message }}</p>
-        <el-button plain type="primary" :disabled="busy || !recruiting || !termsVersion" @click="select(candidate)">选为接单者</el-button>
+        <el-button plain type="primary" :disabled="busy || !recruiting || !termsVersion" @click="select(candidate)">选定此人</el-button>
       </div>
     </article>
   </section>

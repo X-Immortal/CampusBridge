@@ -77,7 +77,7 @@ public class ReviewServiceImpl implements ReviewService {
         } catch (DuplicateKeyException ex) {
             throw new BusinessException(ErrorCode.DUPLICATE_REVIEW);
         }
-        events.publishEvent(new NotificationRequested(recipient, NotificationType.REVIEW_RECEIVED, "收到履约评价",
+        events.publishEvent(new NotificationRequested(recipient, NotificationType.REVIEW_RECEIVED, "收到合作评价",
                 "对方给出了 " + rating + " 星评价", RelatedType.TASK, taskId,
                 reviewerId, null));
         return review;

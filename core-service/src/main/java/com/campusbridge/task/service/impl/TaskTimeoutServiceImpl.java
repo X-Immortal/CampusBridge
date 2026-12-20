@@ -85,7 +85,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
             var time = task.cancellationAt().format(DateTimeFormatter.ofPattern("MM月dd日 HH:mm:ss"));
             for (long user : new long[]{task.getRequesterId(), task.getProviderId()}) {
                 workflow.notify(task, null, user, NotificationType.DELIVERY_OVERDUE,
-                        "交付已逾期，未提交将在 " + time + " 自动取消", null);
+                        "任务已逾期。若仍未提交，任务将在 " + time + " 自动取消", null);
             }
             return true;
         }
@@ -108,7 +108,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
         proof.setConfirmationRemindedAt(now);
         TaskWorkflow.require(proofs.updateById(proof) == 1);
         workflow.notify(task, null, task.getRequesterId(), NotificationType.CONFIRMATION_TIMEOUT_REMINDER,
-                "请及时验收，提交满 48 小时将自动完成", proof.getId());
+                "请及时验收。提交满 48 小时后，系统会自动验收", proof.getId());
         return true;
     }
 }

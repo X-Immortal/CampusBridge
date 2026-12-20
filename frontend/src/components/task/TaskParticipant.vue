@@ -22,7 +22,7 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
         </span>
       </div>
       <div v-if="reputation" class="participant-card__stats tabular">
-        <span v-if="reputation.completedCount != null">完成 {{ reputation.completedCount }} 次</span>
+        <span v-if="reputation.completedCount != null">已完成 {{ reputation.completedCount }} 项任务</span>
         <span v-if="reputation.reviewCount">{{ Math.round((reputation.positiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewCount }} 条评价）</span>
         <span v-else-if="reputation.reviewCount === 0">暂无评价</span>
       </div>

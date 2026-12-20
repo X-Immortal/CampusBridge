@@ -11,8 +11,8 @@ it('合作记录按主页用户的角色分别统计，未收到评价时仍显�
   assert.equal(summary.averageRating, '4.0')
   assert.equal(summary.reviewCount, 3)
   assert.deepEqual(summary.roles, [
-    { role: '发布者', completed: 2, reviews: 0, positiveRate: undefined, breaches: 1 },
-    { role: '接单者', completed: 5, reviews: 3, positiveRate: '67%', breaches: 0 }
+    { role: '发布人', completed: 2, reviews: 0, positiveRate: undefined, breaches: 1 },
+    { role: '接单人', completed: 5, reviews: 3, positiveRate: '67%', breaches: 0 }
   ])
 })
 

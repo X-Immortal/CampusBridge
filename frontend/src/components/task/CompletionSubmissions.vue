@@ -29,16 +29,16 @@ function authorLabel(userId?: number) {
 <template>
   <section :class="route.meta.admin || title ? 'paper-surface task-subsection' : 'embedded'">
     <header v-if="route.meta.admin || title" class="task-subsection__heading">
-      <h2>{{ title || '交付凭证' }}</h2>
+      <h2>{{ title || '提交记录' }}</h2>
       <span v-if="submissions && submissions.length > 1" class="muted tabular">共 {{ submissions.length }} 次提交</span>
     </header>
 
-    <EmptyState v-if="!submissions?.length" text="暂无交付凭证" />
+    <EmptyState v-if="!submissions?.length" text="暂无提交记录" />
     <div v-else class="submission-list">
       <article v-for="{ proof, attachments } in visible" :key="proof?.id" class="submission-item"
         :data-notice-target="proof?.id === Number(route.query.proof) || undefined">
         <div class="submission-item__meta tabular">
-          <strong v-if="proof?.id === Number(route.query.proof)">通知关联的提交</strong>
+          <strong v-if="proof?.id === Number(route.query.proof)">这条通知对应的提交</strong>
           <template v-if="showAuthors && proof?.submitterId">
             <router-link
               class="link-title"

@@ -55,7 +55,7 @@ export function contentFilters(query: LocationQuery): Query<'listContent'> {
 }
 
 export const taskFilters = [
-  { key: 'category', name: '品类', choices: Object.entries(taskCategories) },
+  { key: 'category', name: '任务类型', choices: Object.entries(taskCategories) },
   { key: 'campus', name: '校区', choices: campusPresets.map(item => [item, item]) },
   { key: 'rewardType', name: '报酬', choices: Object.entries(rewardTypes) }
 ] as const

@@ -20,11 +20,12 @@ const requests = computed(() => new Map(props.negotiations?.map(item => [item.id
 function eventLabel(event: Schema<'TaskHistoryView'>) {
   if (!route.meta.admin) {
     switch (event.eventType) {
+      case 'CREATED': return event.toStatus === 'PENDING_REVIEW' ? '提交审核' : '发布任务'
       case 'COMPLETION_CONFIRMED': return '验收通过'
       case 'CONFIRMATION_TIMEOUT_COMPLETED': return '系统自动验收'
-      case 'PROOF_SUBMITTED': return '提交了交付凭证'
-      case 'COMPLETION_REJECTED': return '退回补交'
-      case 'DISPUTE_RESOLVED': return '平台已作出裁决'
+      case 'PROOF_SUBMITTED': return '提交了完成说明'
+      case 'COMPLETION_REJECTED': return '退回修改'
+      case 'DISPUTE_RESOLVED': return '平台已处理'
     }
   }
   return taskEvents[event.eventType]
@@ -45,11 +46,11 @@ function operatorLabel(userId?: number) {
 <template>
   <section :class="route.meta.admin ? 'paper-surface task-subsection' : 'progress-records'">
     <header v-if="route.meta.admin" class="task-subsection__heading">
-      <h2>履约记录</h2>
+      <h2>任务记录</h2>
       <span v-if="history?.length" class="muted tabular">共 {{ history.length }} 条动态</span>
     </header>
 
-    <EmptyState v-if="!history?.length" text="暂无履约记录" />
+    <EmptyState v-if="!history?.length" text="暂无任务进度" />
     <template v-else>
       <el-button
         v-if="visible.length < history.length"

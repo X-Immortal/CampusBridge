@@ -23,7 +23,8 @@ const emit = defineEmits<{
 const formRef = ref<FormInstance>()
 
 const categoryIcons = { ERRAND: Package, AGENCY: Files, TUTORING: BookOpen }
-const matchingOptions = Object.entries(matchingModes).map(([value, label]) => ({ value, label }))
+const publisherModes = { ...matchingModes, APPLICATION: '由我选人' }
+const matchingOptions = Object.entries(publisherModes).map(([value, label]) => ({ value, label }))
 const rewardOptions = Object.entries(rewardTypes).map(([value, label]) => ({ value, label }))
 const deadlinePresets = [
   { hours: 3, label: '3 小时后' }, { hours: 12, label: '12 小时后' },
@@ -51,14 +52,14 @@ const pointsEffect = computed(() => {
   const amount = form.value.rewardAmount
   if (form.value.rewardType !== 'ONLINE' || !amount) return ''
   if (props.original) return '沿用已冻结的 ' + amount + ' 积分。'
-  if (insufficientPoints.value) return '可用积分不足，请降低金额或补足积分。'
-  const remaining = props.availablePoints !== undefined ? '，剩余 ' + (props.availablePoints - amount) + ' 积分' : ''
-  return '发布后冻结 ' + amount + ' 积分' + remaining + '。'
+  if (insufficientPoints.value) return '可用积分不足，请调低报酬金额。'
+  const remaining = props.availablePoints !== undefined ? '，还可用 ' + (props.availablePoints - amount) + ' 积分' : ''
+  return '冻结 ' + amount + ' 积分' + remaining + '。'
 })
 
 const requiredText = (message: string) => ({ required: true, type: 'string' as const, whitespace: true, message })
 const rules = computed<FormRules<Draft>>(() => ({
-  category: [{ required: true, message: '请选择任务品类' }],
+  category: [{ required: true, message: '请选择任务类型' }],
   title: [requiredText('请填写标题')],
   description: [requiredText('请填写任务说明')],
   campus: [requiredText('请选择校区')],
@@ -161,7 +162,7 @@ function confirmPublish() {
     <div class="task-fields">
       <div class="task-content">
         <el-form-item prop="category" class="category">
-          <div class="choices" role="radiogroup" aria-label="任务品类">
+          <div class="choices" role="radiogroup" aria-label="任务类型">
             <label v-for="(label, value) in taskCategories" :key="value">
               <input v-model="form.category" name="task-category" type="radio" class="sr-only" :value="value" :disabled="busy" @change="selectCategory" />
               <component :is="categoryIcons[value]" :size="16" />{{ label }}
@@ -234,7 +235,7 @@ function confirmPublish() {
           <summary v-if="embedded">接单方式与时间</summary>
           <div class="field-heading">
             <h2>接单方式</h2>
-            <HelpTip label="接单方式" text="直接接单后任务立即开始。申请选人由你从申请者中选定一人，选定后开始。" />
+            <HelpTip label="接单方式" text="直接接单时，谁先接单就由谁完成。由你选人时，选定一位申请人后任务才开始。" />
           </div>
           <el-segmented v-model="form.matchingMode" :options="matchingOptions" block aria-label="接单方式" />
           <div class="field-heading timetable">
@@ -332,11 +333,11 @@ function confirmPublish() {
       <p><span>公开地点</span> {{ form.campus }} · {{ [form.location, form.deliveryLocation].filter(Boolean).join(' → ') }}</p>
       <p v-if="form.routeHint" class="private-hint"><LockKeyhole :size="15" /> <span>私密提示</span> {{ form.routeHint }}</p>
       <div class="timing">
-        <span v-if="form.matchingMode">{{ matchingModes[form.matchingMode] }}</span>
+        <span v-if="form.matchingMode">{{ publisherModes[form.matchingMode] }}</span>
         <span>招募截止 {{ formatRecordTime(form.deadline) }}</span>
         <span>交付截止 {{ formatRecordTime(form.deliveryDeadline) }}</span>
       </div>
-      <p v-if="form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }} · {{ pointsEffect }}</p>
+      <p v-if="form.rewardType === 'ONLINE'">报酬 ¥{{ form.rewardAmount }}，{{ pointsEffect }}</p>
       <p v-else-if="form.rewardType">{{ rewardTypes[form.rewardType] }} · 不冻结积分</p>
       <p v-if="form.rewardDescription">{{ form.rewardDescription }}</p>
       <strong>{{ original ? '保存后可能需要重新审核。' : '发布后报酬方式和金额将锁定。' }}</strong>

@@ -5,7 +5,7 @@ import type { Schema } from '@/api/types'
 import { confirmCompletion, openDispute, rejectCompletion } from '@/api/task'
 import { ApiError } from '@/api/http'
 import { useAction } from '@/composables/useRequest'
-import { taskActions, resubmissionDeadline } from '@/composables/task/taskState'
+import { taskActions, resubmissionDeadline, disputePause } from '@/composables/task/taskState'
 import { formatDateTime } from '@/composables/presentation'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
@@ -57,7 +57,8 @@ async function submitAction(request: () => Promise<unknown>) {
     await request()
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) {
-      const message = dispute.value ? '任务状态已变化，请核对最新进度。' : '任务或凭证已变化，请核对最新交付。'
+      const message = error.code === 'INSUFFICIENT_POINTS' || error.code === 'DISPUTE_ALREADY_EXISTS'
+        ? error.message : '任务状态已更新，请查看最新进度。'
       dispute.value = false
       emit('updated')
       throw new Error(message)
@@ -73,7 +74,7 @@ async function confirm() {
   const { rewardType, rewardAmount, providerName } = props.task
   const reward = rewardAmount == null ? '托管报酬' : rewardAmount + ' 积分'
   const message = rewardType === 'ONLINE'
-    ? '验收后任务完成，' + reward + '将结算给' + (providerName || '接单者') + '。'
+    ? '验收后任务完成，' + reward + '将转给' + (providerName || '接单人') + '。'
     : '验收后任务完成，双方可互相评价。'
   try {
     await ElMessageBox.confirm(message, '确认验收？', {
@@ -83,7 +84,7 @@ async function confirm() {
     return
   }
   if (props.task.id !== taskId || pendingProof.value?.proofId !== target.proofId || !actions.value.confirm) return
-  if (await run(() => submitAction(() => confirmCompletion(taskId, target)), rewardType === 'ONLINE' ? '已验收并结算报酬' : '任务已验收完成')) {
+  if (await run(() => submitAction(() => confirmCompletion(taskId, target)), rewardType === 'ONLINE' ? '已验收并结算报酬' : '验收通过，任务已完成')) {
     resetReturn()
     emit('updated')
   }
@@ -95,7 +96,7 @@ async function reject() {
   const reason = rejectReason.value.trim()
   if (!taskId || !target || !actions.value.confirm || !props.remainingReturns || !reason) return
   const request = () => submitAction(() => rejectCompletion(taskId, { ...target, reason }))
-  if (await run(request, '已退回交付，等待接单者补交')) {
+  if (await run(request, '已退回，等待对方补交')) {
     resetReturn()
     emit('updated')
   }
@@ -108,7 +109,7 @@ async function startDispute(reason: string, files: File[]) {
     await submitAction(() => openDispute(taskId, { reason }, files))
     dispute.value = false
     emit('updated')
-  }, '已发起履约争议')
+  }, '已申请平台介入')
 }
 defineExpose({
   actions, busy, returning, hasReason: computed(() => !!rejectReason.value.trim()),
@@ -118,10 +119,10 @@ defineExpose({
 
 <template>
   <el-button v-if="actions.submit" :type="negotiating ? 'default' : 'primary'" :disabled="busy" @click="emit('compose')">
-    {{ proof?.rejectedAt ? '重新提交' : '提交交付说明' }}
+    {{ proof?.rejectedAt ? '重新提交' : '我已完成' }}
   </el-button>
   <template v-if="actions.confirm">
-    <el-alert v-if="!pendingProof" type="warning" :closable="false" title="未能读取待验凭证">
+    <el-alert v-if="!pendingProof" type="warning" :closable="false" title="暂时无法加载这次提交的内容">
       <el-button link @click="emit('updated')">重新加载</el-button>
     </el-alert>
     <form v-else-if="returning" ref="editor" class="return-editor" @submit.prevent="reject" @keydown.esc.stop="!busy && toggleReturn()">
@@ -138,12 +139,17 @@ defineExpose({
     </form>
     <template v-else>
       <el-button v-if="remainingReturns" ref="returnButton" :disabled="busy"
-        :aria-expanded="returning" @click="toggleReturn">{{ rejectReason.trim() ? '继续填写退回原因' : '退回补交' }}</el-button>
-      <el-button v-else :disabled="busy" @click="dispute = true">发起争议</el-button>
+        :aria-expanded="returning" @click="toggleReturn">{{ rejectReason.trim() ? '继续填写退回原因' : '退回修改' }}</el-button>
+      <el-button v-else :disabled="busy" @click="dispute = true">申请平台介入</el-button>
       <el-button type="primary" :loading="busy" @click="confirm">确认验收</el-button>
     </template>
   </template>
-  <TextAndImagesDialog v-model="dispute" title="发起争议" submit-label="提交争议" notice="提交后暂停自动验收与结算，由管理员作出最终裁决。" label="争议原因" :limit="500" :busy="busy" @submit="startDispute" />
+  <TextAndImagesDialog
+    v-model="dispute" title="申请平台介入" submit-label="提交申请" label="问题描述"
+    help="平台会根据双方提供的材料作出最终决定。处理结束前，双方都可以补充材料。"
+    :notice="'每个任务只能申请一次。' + disputePause(task) + (negotiating ? '提交后，取消申请将失效。' : '')"
+    :limit="500" :busy="busy" @submit="startDispute"
+  />
 </template>
 
 <style scoped>

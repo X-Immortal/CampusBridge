@@ -28,7 +28,7 @@ function reload() {
   return load(async () => {
     const detail = await getTaskDetail(taskId)
     if (!taskActions(detail).review) {
-      throw new Error('协作完成后，双方才可以互相评价。')
+      throw new Error('任务完成后，双方可以互相评价。')
     }
     const reviews = await listReviews(taskId)
     return { detail, reviewed: reviews.some(review => review.reviewerId === session.identity?.id) }
@@ -47,12 +47,12 @@ watch([id, () => session.identity?.id], () => {
 </script>
 
 <template>
-  <TaskPage title="评价" :fallback="taskLink" back-label="本次协作">
+  <TaskPage title="评价" :fallback="taskLink" back-label="这次合作">
     <LoadState :loading="loading" :error="error" @retry="reload">
       <article v-if="data" class="task-article">
         <h1>{{ data.detail.title }}</h1>
         <TaskByline v-if="peer" :role="peer.role" :name="peer.name" :user-id="peer.id" :reputation="peer.reputation" />
-        <p v-if="data.reviewed">你已评价过本次协作。<router-link class="action-link" :to="taskLink">查看评价</router-link></p>
+        <p v-if="data.reviewed">你已评价过这次合作。<router-link class="action-link" :to="taskLink">查看评价</router-link></p>
         <TaskReviewForm v-else :key="id" :task-id="id" cancelable @cancel="returnToTask" @updated="returnToTask" />
       </article>
     </LoadState>

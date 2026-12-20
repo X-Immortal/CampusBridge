@@ -159,7 +159,7 @@ watch(draft, restoreDetail, { flush: 'post' })
         {{ item.label }} <span v-if="item.key === 'overview' && overview.pending" class="tabular">{{ overview.pending }}</span>
       </button>
       <router-link v-if="wide && selection" class="separate" :to="{ name: 'task-detail', params: { taskId: selection } }">
-        <Maximize2 :size="14" />单独查看
+        <Maximize2 :size="14" />打开任务详情
       </router-link>
     </nav>
 
@@ -189,9 +189,9 @@ watch(draft, restoreDetail, { flush: 'post' })
         </header>
 
         <section v-if="needsVerification" class="verify-prompt">
-          <span>完成校园实名认证后可保存和发布任务草稿。</span>
+          <span>完成校园实名后可以保存草稿和发布任务。</span>
           <router-link :to="{ name: 'account', query: { section: 'verification', resume: route.fullPath } }">
-            <el-button type="primary" size="small">前往实名认证</el-button>
+            <el-button type="primary" size="small">去实名</el-button>
           </router-link>
         </section>
 
@@ -242,9 +242,9 @@ watch(draft, restoreDetail, { flush: 'post' })
           <ArrowLeft :size="15" />返回列表
         </router-link>
         <div v-if="wide && records && !current && !error" class="retained">
-          <span>{{ board === 'overview' ? '这件任务已不在待办中' : '这件任务已不在当前列表中' }}</span>
+          <span>{{ board === 'overview' ? '这项任务已不在待办中' : '这项任务已不在当前列表中' }}</span>
           <router-link class="action-link" replace :to="{ query: taskRecordQuery(route.query, rows[0]) }">
-            {{ rows.length ? (board === 'overview' ? '处理下一件' : '查看第一条') : '返回列表' }}
+            {{ rows.length ? (board === 'overview' ? '处理下一项' : '查看第一条') : '返回列表' }}
           </router-link>
         </div>
         <TaskDetail :task-id="selection" embedded @loaded="restoreDetail" />

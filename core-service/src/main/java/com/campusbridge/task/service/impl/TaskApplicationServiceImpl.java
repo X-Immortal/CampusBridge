@@ -156,7 +156,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
             throw new BusinessException(ErrorCode.ACCESS_DENIED, "双方账号均须处于可用状态");
         }
         if (!pair.peerAvailable()) {
-            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "该申请已失效，请刷新候选人列表");
+            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "这条申请已失效，请重新选择");
         }
         var now = pair.checkedAt();
         workflow.recruitmentTime(task, now);
@@ -168,7 +168,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
                 : TaskEventType.APPLICATION_ACCEPTED, null, now);
         workflow.notify(task, actor, direct ? task.getRequesterId() : provider,
                 direct ? NotificationType.DIRECT_ACCEPTED : NotificationType.APPLICATION_ACCEPTED,
-                "任务已确定接单者", applicationId);
+                "发布人已选定接单人", applicationId);
         workflow.remindDelivery(task, now);
     }
 }

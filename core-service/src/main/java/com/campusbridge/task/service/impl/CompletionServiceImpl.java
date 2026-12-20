@@ -62,7 +62,7 @@ public class CompletionServiceImpl implements CompletionService {
         workflow.record(task, TaskStatus.IN_PROGRESS, user, TaskEventType.PROOF_SUBMITTED,
                 null, proof.getSubmittedAt());
         workflow.notify(task, user, task.getRequesterId(), NotificationType.PROOF_SUBMITTED,
-                "完成凭证待确认", proof.getId());
+                "对方已提交完成说明，请验收", proof.getId());
         return proof;
     }
 
@@ -95,7 +95,7 @@ public class CompletionServiceImpl implements CompletionService {
         Task task = workflow.lock(id);
         pendingProof(task, user, proofId);
         if (proofs.rejectedCount(id) >= 2) {
-            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "已退回两次，请确认交付或发起争议");
+            throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "已退回两次，请确认验收或申请平台介入");
         }
         var now = LocalDateTime.now().withNano(0);
         TaskWorkflow.require(proofs.reject(id, proofId, reason, now) == 1);
@@ -106,6 +106,6 @@ public class CompletionServiceImpl implements CompletionService {
         workflow.save(task, TaskStatus.PENDING_CONFIRMATION);
         workflow.record(task, TaskStatus.PENDING_CONFIRMATION, user, TaskEventType.COMPLETION_REJECTED, reason,
                 now, null, original);
-        workflow.notify(task, user, task.getProviderId(), NotificationType.COMPLETION_REJECTED, "请补交完成凭证", proofId);
+        workflow.notify(task, user, task.getProviderId(), NotificationType.COMPLETION_REJECTED, "请修改后重新提交", proofId);
     }
 }

@@ -26,16 +26,16 @@ const rules: FormRules<Ruling> = {
 const { busy, run } = useAction()
 
 const outcomes = {
-  NO_FAULT_RELEASE: '任务取消，不开放互评。请先核实双方均无过错、无需结算且实物已妥善交接。',
-  FAVOR_PROVIDER: '任务完成，可互评。',
-  PROVIDER_BREACH: '任务取消，记录接单者违约，不开放互评。',
-  REQUESTER_BREACH_SETTLED: '任务完成，记录发布者违约，可互评。',
-  REQUESTER_BREACH_REFUNDED: '任务取消，记录发布者违约，不开放互评。'
+  NO_FAULT_RELEASE: '任务将取消，双方不能互评。请先核实双方均无过错、无需结算且实物已妥善交接。',
+  FAVOR_PROVIDER: '任务将完成，可互评。',
+  PROVIDER_BREACH: '任务将取消，记录接单人违约，双方不能互评。',
+  REQUESTER_BREACH_SETTLED: '任务将完成，记录发布人违约，可互评。',
+  REQUESTER_BREACH_REFUNDED: '任务将取消，记录发布人违约，双方不能互评。'
 } satisfies Record<Ruling['ruling'], string>
 const outcome = computed(() => {
   if (!model.ruling) return ''
   const settlement = props.rewardType === 'ONLINE'
-    ? (['FAVOR_PROVIDER', 'REQUESTER_BREACH_SETTLED'].includes(model.ruling) ? '托管报酬结算给接单者。' : '托管报酬退回发布者。') : ''
+    ? (['FAVOR_PROVIDER', 'REQUESTER_BREACH_SETTLED'].includes(model.ruling) ? '积分将转给接单人。' : '积分将退回发布人。') : ''
   return settlement + outcomes[model.ruling]
 })
 const { confirmDiscard } = useUnsavedChanges(() => visible.value && (!!model.note?.trim() || !!model.ruling), () => visible.value && busy.value)
@@ -68,7 +68,7 @@ async function submit() {
 <template>
   <el-button type="primary"  @click="open">提交裁决</el-button>
   <el-dialog
-    v-model="visible" append-to-body align-center title="裁决履约争议" width="min(94vw, 560px)"
+    v-model="visible" append-to-body align-center title="处理任务争议" width="min(94vw, 560px)"
     destroy-on-close :close-on-click-modal="false" :before-close="close" :show-close="!busy" :close-on-press-escape="!busy"
   >
     <el-form :id="formId" ref="form" :model="model" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">

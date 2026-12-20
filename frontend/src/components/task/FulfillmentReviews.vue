@@ -10,7 +10,7 @@ defineProps<{ items: Schema<'ReviewView'>[] }>()
 
 <template>
   <section class="review-list">
-    <h2>协作评价</h2>
+    <h2>合作评价</h2>
     <article v-for="review in items" :key="review.id" class="review-item">
       <div class="review-item__head">
         <div class="actions">

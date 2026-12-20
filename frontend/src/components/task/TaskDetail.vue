@@ -63,7 +63,7 @@ const stateBadge = computed<{ label: string; tone: 'brand' | 'info' | 'success' 
     case 'REJECTED': return { label: '未通过审核', tone: 'danger' }
     case 'CANCELLED': return { label: '已取消', tone: 'muted' }
     case 'PENDING_CONFIRMATION': return { label: '待验收', tone: 'info' }
-    case 'DISPUTED': return { label: '争议中', tone: 'warning' }
+    case 'DISPUTED': return { label: '平台处理中', tone: 'warning' }
     default: return { label: taskStatuses[status], tone: 'muted' }
   }
 })
@@ -100,12 +100,12 @@ async function cancel(rewrite = false) {
   if (!current?.id || !owner.value) return
   const taskId = current.id
   const withdraw = current.status === 'PENDING_REVIEW'
-  const refund = current.escrowStatus === 'FROZEN' ? `托管的 ${current.rewardAmount} 积分将退回。` : ''
+  const refund = current.escrowStatus === 'FROZEN' ? `冻结的 ${current.rewardAmount} 积分将退回。` : ''
   try {
     await ElMessageBox.confirm(
-      '原任务将取消。' + refund + (rewrite ? '接下来将预填新任务，退出编辑也不会恢复原任务。' : ''),
+      '原任务将取消。' + refund + (rewrite ? '内容会复制到新任务中，退出编辑也无法恢复原任务。' : ''),
       withdraw ? '撤回待审任务' : '取消招募',
-      { type: 'warning', confirmButtonText: rewrite ? '撤回并修改' : '确认取消', cancelButtonText: '保留任务' }
+      { type: 'warning', confirmButtonText: rewrite ? '撤回并重新编辑' : withdraw ? '确认撤回' : '取消招募', cancelButtonText: '保留任务' }
     )
   } catch {
     return
@@ -143,7 +143,7 @@ watch(candidates, () => emit('loaded'))
     <nav v-if="!embedded" class="detail-bar" aria-label="任务导航">
       <BackLink v-if="task?.myRole || route.name === 'task-candidates'" :fallback="{ name: 'my-tasks' }" label="我的任务" />
       <BackLink v-else :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />
-      <TaskOptions v-if="task && !owner && !collaborating" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布者" />
+      <TaskOptions v-if="task && !owner && !collaborating" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布人" />
     </nav>
     <LoadState :loading="loading && !task" :error="error" @retry="reload">
       <FulfillmentPanel v-if="task && collaborating" :task="task" :now="now" @updated="afterUpdate" />
@@ -178,7 +178,7 @@ watch(candidates, () => emit('loaded'))
         <p v-if="task.rewardDescription" class="preserve-lines">报酬约定 · {{ task.rewardDescription }}</p>
         <div v-if="recruiting || owner && (canRepost || task.status === 'PENDING_REVIEW')" class="recruit">
           <div v-if="recruiting" class="dates tabular">
-            <span>{{ task.matchingMode === 'DIRECT_ACCEPT' ? '直接接单' : '申请选人' }}</span>
+            <span>{{ task.matchingMode === 'DIRECT_ACCEPT' ? '直接接单' : owner ? '由我选人' : '需申请' }}</span>
             <span v-if="task.deadline">{{ formatDeadlineMoment(task.deadline) }} 停止招募</span>
             <span v-if="recruitCountdown?.urgent && !recruitCountdown.expired" class="urgent">{{ recruitCountdown.text }}</span>
           </div>
@@ -187,7 +187,7 @@ watch(candidates, () => emit('loaded'))
             <router-link v-if="canRepost" class="action-link" :to="{ name: 'task-repost', params: { taskId: id } }">
               {{ task.status === 'REJECTED' ? '修改后重新发布' : '再发类似任务' }}
             </router-link>
-            <el-button v-if="task.status === 'PENDING_REVIEW'" :loading="busy" @click="cancel(true)">撤回并修改</el-button>
+            <el-button v-if="task.status === 'PENDING_REVIEW'" :loading="busy" @click="cancel(true)">撤回并重新编辑</el-button>
             <TaskOptions v-if="recruiting || task.status === 'PENDING_REVIEW'" label="更多任务操作">
               <el-dropdown-item :disabled="busy" @click="cancel()">
                 {{ task.status === 'PENDING_REVIEW' ? '撤回待审任务' : '取消招募' }}
@@ -200,13 +200,13 @@ watch(candidates, () => emit('loaded'))
             :items="candidates ?? []" @selected="afterUpdate" @refresh="afterUpdate" />
         </LoadState>
         <TaskAgreement :task="task" :folded="choosing && !!count">
-          <p v-if="choosing && count" class="muted">已有待选申请，修改约定需先取消任务再发布。</p>
+          <p v-if="choosing && count" class="muted">已有同学申请接单。如需修改，请取消招募后重新发布。</p>
         </TaskAgreement>
         <template v-if="!owner">
           <TaskByline class="requester" role="REQUESTER" public-task :user-id="task.requesterId"
             :name="task.requesterName" :reputation="task.requesterReputation">
             <ChatStartButton :peer-id="task.requesterId" :context="{ type: 'TASK', id }" />
-            <TaskOptions v-if="embedded" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布者" />
+            <TaskOptions v-if="embedded" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布人" />
           </TaskByline>
           <TaskMatchingActions v-model:message="applicationMessage" :task="task" :recruiting="recruiting" @updated="afterUpdate" />
         </template>

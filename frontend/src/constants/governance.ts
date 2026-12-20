@@ -19,10 +19,10 @@ export const disputeStatuses = {
   OPEN: '处理中', RESOLVED: '已裁决'
 } satisfies Record<NonNullable<Schema<'TaskDisputeView'>['status']>, string>
 export const disputeRulings = {
-  NO_FAULT_RELEASE: '双方无过错，解除合作',
-  FAVOR_PROVIDER: '支持接单者并结算', PROVIDER_BREACH: '接单者违约并退款',
-  REQUESTER_BREACH_SETTLED: '发布者违约，已履约并结算',
-  REQUESTER_BREACH_REFUNDED: '发布者违约，未履约并退款'
+  NO_FAULT_RELEASE: '双方均无过错，任务已取消',
+  FAVOR_PROVIDER: '接单人已完成任务', PROVIDER_BREACH: '接单人违约，任务已取消',
+  REQUESTER_BREACH_SETTLED: '发布人违约，接单人已完成任务',
+  REQUESTER_BREACH_REFUNDED: '发布人违约，任务已取消'
 } satisfies Record<Schema<'ResolveDisputeRequest'>['ruling'], string>
 export const moderationActions = {
   DISMISSED: '举报驳回', PUNISHED: '已处分'

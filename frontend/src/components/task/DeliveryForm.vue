@@ -29,12 +29,12 @@ async function submit() {
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
         emit('updated')
-        throw new Error('任务状态已变化，请核对最新交付记录。')
+        throw new Error('任务状态已更新，请查看最新提交记录。')
       }
       throw cause
     }
     emit('updated')
-  }, '交付已提交，等待对方验收')
+  }, '已提交，等待对方确认')
 }
 
 async function cancel() {
@@ -44,15 +44,15 @@ async function cancel() {
 
 <template>
   <form ref="editor" @submit.prevent="submit">
-    <label for="delivery-description">{{ revision ? '补交说明' : '交付说明' }}</label>
+    <label for="delivery-description">{{ revision ? '补交说明' : '完成说明' }}</label>
     <LimitedInput id="delivery-description" v-model="description" type="textarea" :disabled="busy" :rows="4" maxlength="1000"
-      :placeholder="revision ? '说明本次补充了哪些内容' : '说明完成情况，方便对方验收'" />
-    <span class="muted">{{ requiresProof ? '建议附上交付图片' : '添加图片（选填）' }}，最多 9 张</span>
+      :placeholder="revision ? '说明本次补充了哪些内容' : '说说你完成了哪些内容'" />
+    <span class="muted">{{ requiresProof ? '建议附图' : '图片（选填）' }}，最多 9 张</span>
     <ImagePicker v-model="files" :limit="9" :disabled="busy" />
-    <span v-if="pending" class="muted">交付后，尚未答复的申请会失效。</span>
+    <span v-if="pending" class="muted">提交后，取消任务的申请将失效。</span>
     <div class="actions">
       <el-button :disabled="busy" @click="cancel">取消</el-button>
-      <el-button type="primary" native-type="submit" :loading="busy" :disabled="expired || !description.trim()">{{ revision ? '重新提交' : '提交交付' }}</el-button>
+      <el-button type="primary" native-type="submit" :loading="busy" :disabled="expired || !description.trim()">{{ revision ? '重新提交' : '提交' }}</el-button>
     </div>
   </form>
 </template>

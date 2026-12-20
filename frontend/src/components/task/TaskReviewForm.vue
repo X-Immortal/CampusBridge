@@ -37,7 +37,7 @@ async function submit() {
     <el-form-item :label="form.rating > 0 && form.rating < 3 ? '差评原因' : '评语（选填）'" prop="comment">
       <LimitedInput v-model="form.comment" type="textarea" :rows="3" maxlength="500" placeholder="这次合作中，对方有哪些做得好或可以改进的地方？" />
     </el-form-item>
-    <p class="muted">评价提交后不能修改。请勿留联系方式，可通过私信沟通。</p>
+    <p class="muted">评价提交后不能修改。</p>
     <div class="actions">
       <el-button v-if="cancelable" :disabled="busy" @click="$emit('cancel')">取消</el-button>
       <el-button type="primary" native-type="submit" :loading="busy">提交评价</el-button>

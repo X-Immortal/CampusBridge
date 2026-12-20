@@ -21,11 +21,11 @@ function uploaderLabel(userId?: number) {
 <template>
   <section :class="route.meta.admin ? 'paper-surface task-subsection' : 'attachments'">
     <header v-if="route.meta.admin" class="task-subsection__heading">
-      <h2>图片与补充举证</h2>
+      <h2>补充图片</h2>
       <span v-if="images?.length" class="muted tabular">共 {{ images.length }} 份材料</span>
     </header>
 
-    <EmptyState v-if="!images?.length" text="暂无图片举证" />
+    <EmptyState v-if="!images?.length" text="暂无图片" />
     <div v-else class="evidence-grid">
       <article v-for="image in images" :key="image.file?.id" class="evidence-card">
         <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" fit="contain" class="evidence-card__img" />

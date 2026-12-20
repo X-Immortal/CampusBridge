@@ -6,7 +6,7 @@ import { campusTimestamp, formatDeadlineMoment, formatDeadlineStatus, formatRela
 type Item = Schema<'TaskOverviewItem'>
 
 const pendingStatuses = {
-  SELECT_PROVIDER: '待我选人', SUBMIT: '待我交付', RESUBMIT: '待我补交', CONFIRM: '待我验收', RESPOND: '待我答复'
+  SELECT_PROVIDER: '待我选人', SUBMIT: '待我完成', RESUBMIT: '待我补交', CONFIRM: '待我验收', RESPOND: '待处理取消申请'
 } satisfies Record<NonNullable<Item['nextAction']>, string>
 
 export function taskPeer(item: Item) {

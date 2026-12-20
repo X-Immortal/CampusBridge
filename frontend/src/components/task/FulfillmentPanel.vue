@@ -10,7 +10,7 @@ import { cancellationReasons, taskCategories } from '@/constants/task'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
-import { collaborationStage, collaborationTiming, pendingRelease, taskActions, collaborationPeer, releaseEffect, settlementNote } from '@/composables/task/taskState'
+import { collaborationStage, collaborationTiming, pendingRelease, taskActions, collaborationPeer, releaseEffect, settlementNote, disputePause } from '@/composables/task/taskState'
 import ChatAvatar from '@/components/chat/ChatAvatar.vue'
 import TaskReviewForm from './TaskReviewForm.vue'
 import CollaborationDispute from '@/components/task/CollaborationDispute.vue'
@@ -63,7 +63,7 @@ const paymentStatus = computed(() => {
   switch (props.task.escrowStatus) {
     case 'SETTLED': return '已结算'
     case 'REFUNDED': return '已退回'
-    case 'FROZEN': return '已托管'
+    case 'FROZEN': return isRequester.value ? '已冻结' : '已托管'
     default: return '查看约定'
   }
 })
@@ -170,7 +170,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <span v-if="timing.deadline || timing.time" class="tabular"
           :title="timing.time ? formatDateTime(latest?.submittedAt) : undefined">{{ timing.deadline || timing.time }}</span>
         <time v-else-if="mayReview && task.completedAt" :datetime="task.completedAt" :title="formatDateTime(task.completedAt)">
-          {{ noticeTime(task.completedAt) }}{{ dispute?.ruling ? ' 裁决完成' : '' }}
+          {{ noticeTime(task.completedAt) }}{{ dispute?.ruling ? ' 平台已处理' : '' }}
         </time>
       </div>
     </header>
@@ -180,12 +180,15 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <p>{{ working ? '交付逾期已满 24 小时，等待系统取消。' : '已到自动验收时间，等待系统处理。' }}</p>
         <el-button v-if="!composing" @click="afterUpdate">刷新进度</el-button>
       </section>
-      <p v-else-if="overdue" class="overdue">已过交付时间。{{ formatDateTime(task.cancellationAt) }} 前未提交将自动取消。自动取消前仍可交付、延期或协商解除。</p>
+      <p v-else-if="overdue" class="overdue">
+        已逾期。<template v-if="pending">{{ formatDeadlineMoment(task.cancellationAt) }} 前未提交，任务将自动取消。</template>
+        <template v-else>{{ isRequester ? '你仍可以延长交付时间。' : '自动取消前仍可提交。' }}</template>
+      </p>
       <section v-if="permissions.negotiate" v-show="pending" class="negotiation inset">
         <template v-if="pending">
           <NegotiationSummary :item="pending" :data-notice-target="pending.id === Number(route.query.negotiation) || undefined" :initiator="author(pending.initiatorId)" />
-          <p>同意后将{{ releaseEffect(task) }}，双方不能互评。</p>
-          <p class="muted">交付截止为 {{ formatDateTime(task.deliveryDeadline) }}。提交凭证或发起争议后，申请失效。</p>
+          <p>同意后，{{ releaseEffect(task) }}</p>
+          <p class="muted"><template v-if="!overdue">仍需在 {{ formatDeadlineMoment(task.deliveryDeadline) }} 前交付。</template>接单人提交完成说明或平台介入后，取消申请将失效。</p>
         </template>
         <div v-if="!composing" class="actions">
           <FulfillmentNegotiations ref="negotiations" :task="task" :now="now" :pending="pending" @updated="afterUpdate" />
@@ -210,11 +213,11 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
             <span v-if="latest?.deliveryDeadline" class="muted">约定 {{ formatDeadlineMoment(latest.deliveryDeadline) }} 前交付</span>
           </div>
         </section>
-        <p v-if="checking && isRequester && !remainingReturns" class="muted">已用完两次退回机会。</p>
+        <p v-if="checking && isRequester && !remainingReturns" class="muted">已退回两次，不能再退回。</p>
         <div class="decision">
           <div v-if="checking">
             {{ task.autoConfirmAt ? formatDateTime(task.autoConfirmAt) + ' 自动验收' : '自动验收规则' }}<HelpTip
-              label="自动验收" text="提交凭证满 24 小时提醒发布者，满 48 小时仍未处理将自动验收。"
+              label="自动验收" text="提交 24 小时后提醒发布人。48 小时内未处理，系统会自动验收。"
             />
           </div>
           <div class="actions" :class="{ 'is-returning': controls?.returning }">
@@ -226,18 +229,18 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
 
       <CollaborationDispute v-if="dispute?.id" :dispute="dispute" :evidence="evidence" :author="author" />
       <div v-if="dispute?.id && dispute.status === 'OPEN'" class="decision">
-        <p class="muted">{{ formatDateTime(dispute.createdAt) }} 发起争议。自动取消、自动验收和结算已暂停。</p>
+        <p class="muted">{{ disputePause(task) }}</p>
         <DisputeEvidenceAction v-if="peer" :dispute-id="dispute.id" @updated="afterUpdate" />
       </div>
       <section v-if="ended" class="outcome">
         <template v-if="!dispute && !mayReview">
           <h2 v-if="task.cancellationReason">{{ cancellationReasons[task.cancellationReason] }}</h2>
-          <TaskExcerpt v-if="release?.reason && !previous" :text="release.reason" label="解除原因" />
+          <TaskExcerpt v-if="release?.reason && !previous" :text="release.reason" label="取消原因" />
           <p v-if="task.cancelledAt" class="muted">{{ formatDateTime(task.cancelledAt) }} 结束</p>
         </template>
         <p v-if="settlement && (!mayReview || dispute)">{{ settlement }}</p>
         <el-alert v-if="reviewError" type="error" :title="reviewError" :closable="false">
-          <el-button link @click="reloadReviews">重试加载评价</el-button>
+          <el-button link @click="reloadReviews">重新加载评价</el-button>
         </el-alert>
         <TaskReviewForm v-if="id && mayReview && !reviewed && reviews && !reviewError" :task-id="id" @updated="afterUpdate" />
         <FulfillmentReviews v-if="mayReview && reviews?.length" :items="reviews" :data-notice-target="route.query.focus === 'reviews' || undefined" />
@@ -245,9 +248,9 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
       <DeliveryReceipt v-if="!checking && task.submissions?.length" compact :submissions="task.submissions"
         :expanded="!!linkedSubmission" />
       <CompletionSubmissions v-else-if="checking && linkedSubmission && linkedSubmission.proof !== latest"
-        title="通知中的历史凭证" :submissions="[linkedSubmission]" />
+        title="通知对应的提交记录" :submissions="[linkedSubmission]" />
       <details v-if="!working && task.routeHint && (task.status !== 'CANCELLED' || isRequester)" class="private">
-        <summary>私密交付提示</summary>
+        <summary>私密提示</summary>
         <p class="preserve-lines">{{ task.routeHint }}</p>
       </details>
 
@@ -256,13 +259,13 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
           <FileText :size="15" />{{ expanded === 'terms' ? '收起约定' : '原任务约定' }}
         </button>
         <button type="button" :aria-expanded="expanded === 'history'" @click="toggleDetails('history')">
-          <History :size="15" />{{ expanded === 'history' ? '收起记录' : '进度记录' }}
+          <History :size="15" />{{ expanded === 'history' ? '收起记录' : '任务进度' }}
         </button>
-        <TaskOptions v-if="peer?.id" label="更多协作操作" :user-id="peer.id" :user-name="peer.name" :task-title="task.title" :task-id="!isRequester ? task.id : undefined">
+        <TaskOptions v-if="peer?.id" label="更多任务操作" :user-id="peer.id" :user-name="peer.name" :task-title="task.title" :task-id="!isRequester ? task.id : undefined">
           <el-dropdown-item v-if="isRequester && ended" @click="router.push({ name: 'task-repost', params: { taskId: id } })">再发类似任务</el-dropdown-item>
           <el-dropdown-item v-if="negotiations && permissions.extend" :disabled="negotiations.busy || !negotiations.canExtend" @click="negotiations.openExtend()">{{ negotiations.canExtend ? '延长交付期限' : '已达延期上限' }}</el-dropdown-item>
-          <el-dropdown-item v-if="negotiations && !pending" :disabled="negotiations.busy" @click="negotiations.openRelease()">申请解除合作</el-dropdown-item>
-          <el-dropdown-item v-if="controls?.actions.dispute" :disabled="controls.busy" @click="controls.openDispute()">发起争议</el-dropdown-item>
+          <el-dropdown-item v-if="negotiations && !pending" :disabled="negotiations.busy" @click="negotiations.openRelease()">申请取消任务</el-dropdown-item>
+          <el-dropdown-item v-if="controls?.actions.dispute" :disabled="controls.busy" @click="controls.openDispute()">申请平台介入</el-dropdown-item>
         </TaskOptions>
       </footer>
       <section v-if="expanded === 'terms' && !working" class="inset agreement">

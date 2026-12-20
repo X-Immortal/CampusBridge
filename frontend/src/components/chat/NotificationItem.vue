@@ -5,7 +5,7 @@ import {
   MessageSquare, MoreHorizontal, Plus, Reply, Trash2
 } from '@lucide/vue'
 import type { Schema } from '@/api/types'
-import { noticeTime } from '@/composables/presentation'
+import { noticeTime, notificationTitle } from '@/composables/presentation'
 import ChatAvatar from './ChatAvatar.vue'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 
@@ -30,30 +30,38 @@ const activity: Partial<Record<NonNullable<Notice['type']>, string>> = {
   APPLICATION_ACCEPTED: '选中了你的申请',
   APPLICATION_REJECTED: '这次没有选中你的申请',
   DIRECT_ACCEPTED: '接下了你的任务',
-  PROOF_SUBMITTED: '提交了完成凭证，请验收',
-  COMPLETION_CONFIRMED: '确认了你的交付',
-  COMPLETION_REJECTED: '退回了你的交付',
+  PROOF_SUBMITTED: '已提交完成说明，请验收',
+  COMPLETION_CONFIRMED: '已验收，任务完成',
+  COMPLETION_REJECTED: '退回了你的提交，请修改后补交',
   DELIVERY_EXTENDED: '延长了交付期限',
-  DISPUTE_OPENED: '发起了争议',
-  REVIEW_RECEIVED: '评价了这次协作'
+  DISPUTE_OPENED: '申请了平台介入',
+  NEGOTIATION_REQUESTED: '申请取消任务',
+  NEGOTIATION_ACCEPTED: '同意了你的申请，任务已取消',
+  NEGOTIATION_REJECTED: '拒绝了你的取消申请',
+  NEGOTIATION_WITHDRAWN: '撤回了取消申请',
+  REVIEW_RECEIVED: '评价了这次合作'
 }
+const reviewAction = computed(() => {
+  const { type, content, actor } = props.notice
+  if (type === 'REVIEW_RECEIVED' && actor && content?.startsWith('对方给出了')) {
+    return content.replace(/^对方给出了/, '给了你')
+  }
+})
 const action = computed(() => {
-  if (props.notice.negotiationId) return props.notice.title
+  if (reviewAction.value) return reviewAction.value
   if (props.notice.type === 'POST_REPLY') {
     if (!reply.value) return
     return reply.value.parentId ? '回复了你的评论' : '评论了你的帖子'
   }
   return props.notice.type && activity[props.notice.type]
 })
-const title = computed(() => automatic.value && props.notice.subjectTitle
-  ? '《' + props.notice.subjectTitle + '》已自动验收'
-  : props.notice.title)
+const title = computed(() => notificationTitle(props.notice))
 const body = computed(() => {
   const { type, subjectTitle, content, title } = props.notice
   if (automatic.value) return '提交满 48 小时，系统已自动验收。'
   if (reply.value) return reply.value.content
-  if (isFollow.value && actor.value) return ''
-  if (isTask.value && type !== 'CONTENT_REVIEWED' && type !== 'REVIEW_RECEIVED' && subjectTitle) return subjectTitle
+  if (actor.value && (isFollow.value || reviewAction.value && !subjectTitle)) return ''
+  if (isTask.value && type !== 'CONTENT_REVIEWED' && (type !== 'REVIEW_RECEIVED' || reviewAction.value) && subjectTitle) return subjectTitle
   return content === title ? '' : content
 })
 const source = computed(() => {
@@ -66,7 +74,7 @@ const linkLabel = computed(() => {
   switch (props.notice.relatedType) {
     case 'POST': return '查看讨论'
     case 'TASK': return props.notice.type === 'APPLICATION_CREATED' ? '查看申请人' : '查看任务'
-    case 'DISPUTE': return '查看争议'
+    case 'DISPUTE': return props.notice.type === 'DISPUTE_RESOLVED' ? '查看处理结果' : '查看处理进度'
     case 'VERIFICATION': return '查看审核结果'
     case 'REPORT': return '查看处理结果'
     default: return '查看详情'

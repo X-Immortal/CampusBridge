@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, ref, useId, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -10,6 +11,7 @@ const props = defineProps<{
   title: string
   submitLabel: string
   notice?: string
+  help?: string
   label: string
   limit: number
   busy?: boolean
@@ -25,7 +27,7 @@ const rules = computed<FormRules>(() => ({
     required: !(props.optionalTextWithImages && files.value.length),
     type: 'string',
     whitespace: true,
-    message: `请填写${props.label}`
+    message: props.optionalTextWithImages ? '请填写说明或添加图片' : `请填写${props.label}`
   }]
 }))
 
@@ -51,7 +53,10 @@ async function submit() {
     v-model="visible" append-to-body align-center :title="title" width="min(92vw, 560px)"
     :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" :before-close="close" destroy-on-close
   >
-    <p v-if="notice" class="dialog-consequence">{{ notice }}</p>
+    <template #header="{ titleId, titleClass }">
+      <span :id="titleId" :class="titleClass">{{ title }}</span>
+      <HelpTip v-if="help" :label="title" :text="help" />
+    </template>
     <el-form :id="formId" ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="busy" @submit.prevent="submit">
       <el-form-item prop="text" :label="label">
         <LimitedInput v-model="form.text" type="textarea" :rows="4" :maxlength="limit" />
@@ -61,6 +66,7 @@ async function submit() {
       </el-form-item>
     </el-form>
     <template #footer>
+      <p v-if="notice" class="notice">{{ notice }}</p>
       <div class="actions">
         <el-button :disabled="busy" @click="close()">取消</el-button>
         <el-button type="primary" :form="formId" native-type="submit" :loading="busy">{{ submitLabel }}</el-button>
@@ -68,3 +74,7 @@ async function submit() {
     </template>
   </el-dialog>
 </template>
+
+<style scoped>
+.notice { margin: 0 0 12px; color: var(--color-text-secondary); text-align: left; line-height: 1.6; }
+</style>

@@ -20,7 +20,7 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listD
 const { busy, run } = useAction()
 
 async function claim(id: number) {
-  const confirmed = await ElMessageBox.confirm('认领后由当前账号查阅履约材料并作出一次性终局裁决，是否继续？', '认领履约争议', {
+  const confirmed = await ElMessageBox.confirm('认领后由你核对材料并作出裁决。裁决只能提交一次。', '认领争议', {
     confirmButtonText: '确认认领', cancelButtonText: '取消'
   }).then(() => true, () => false)
   if (!confirmed) return
