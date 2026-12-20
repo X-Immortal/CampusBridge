@@ -73,7 +73,7 @@ const itemLabel = computed(() => taskScoped.value ? '项任务' : search.view ==
   </div>
 
   <LoadState v-if="!guestBlocked && !onlyPeople" :loading="feed.loading.value" :error="feed.error.value"
-    :empty="feed.empty.value" :empty-text="emptyText" @retry="feed.reload">
+    :empty="feed.empty.value" :empty-text="emptyText" illustrate-empty @retry="feed.reload">
     <template #empty><slot name="empty" /></template>
     <div class="feed-list">
       <FeedPostCard v-for="item in feed.items.value" :key="`${item.itemType}-${item.sourceId}`"

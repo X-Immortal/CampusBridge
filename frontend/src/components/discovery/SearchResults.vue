@@ -44,7 +44,7 @@ watch([showPeople, () => search.keyword, page, () => session.identity?.id], relo
     <div class="results-list">
       <router-link v-if="peopleOnly && !session.identity" class="action-link"
         :to="{ name: 'login', query: { redirect: route.fullPath } }">登录后按昵称找同学</router-link>
-      <LoadState v-if="showMatches" :loading="loading" :error="error" :empty="!people?.total"
+      <LoadState v-if="showMatches" :loading="loading" :error="error" :empty="!people?.total" illustrate-empty
         :empty-text="'没找到昵称含「' + search.keywordLabel + '」的同学'" @retry="reloadPeople">
         <template #empty>
           <router-link class="action-link" :to="{ query: { q: search.keyword } }">查看相关内容</router-link>
@@ -68,8 +68,19 @@ watch([showPeople, () => search.keyword, page, () => session.identity?.id], relo
 </template>
 
 <style scoped>
-.search-results { --search-gutter: 30px; --feed-inset: 20px; overflow-wrap: anywhere; }
+.search-results {
+  --search-gutter: 30px;
+  --feed-inset: 20px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow-wrap: anywhere;
+}
 .results-list { padding: 0 calc(var(--search-gutter) - var(--feed-inset)) 18px; }
+.results-list:has(> .load-empty) {
+  display: grid;
+  align-items: center;
+  padding-bottom: min(14dvh, 120px);
+}
 .results-list :deep(.el-pagination) { flex-wrap: wrap; row-gap: 6px; }
 @media (max-width: 700px) {
   .search-results { --search-gutter: 16px; --feed-inset: 4px; }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Inbox, Maximize2, Search } from '@lucide/vue'
+import { ArrowLeft, Maximize2, Search } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { useTaskRecords, type TaskBoard } from '@/composables/task/useTaskRecords'
 import { useTaskOverviewStore } from '@/stores/task-overview'
+import EmptyState from '@/components/shared/EmptyState.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskEmptyOverview from '@/components/task/TaskEmptyOverview.vue'
 import TaskDetail from '@/components/task/TaskDetail.vue'
@@ -195,7 +196,8 @@ watch(draft, restoreDetail, { flush: 'post' })
         </section>
 
         <template v-else>
-          <LoadState :loading="loading && !records" :error="error" :empty="empty && (!split || !!selection || !!draft)" :empty-text="emptyText" @retry="reload">
+          <LoadState :loading="loading && !records" :error="error" :empty="empty && (!split || !!selection || !!draft)"
+            :empty-text="emptyText" :illustrate-empty="!split" @retry="reload">
             <template #empty>
               <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
               <router-link v-else-if="board === 'drafts' || board === 'published'" class="action-link" :to="{ name: 'task-publish' }">发布任务</router-link>
@@ -215,16 +217,16 @@ watch(draft, restoreDetail, { flush: 'post' })
         </template>
       </div>
 
-      <div v-if="split && empty && !selection && !draft && !error" class="no-results">
-        <Inbox :size="30" aria-hidden="true" />
-        <p>{{ emptyText }}</p>
-        <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
-        <router-link v-else-if="board === 'published' || board === 'drafts'" class="action-link" :to="{ name: 'task-publish' }">发布任务</router-link>
-        <div v-else class="actions">
-          <router-link v-if="board === 'accepted'" class="action-link" replace :to="{ query: { board: 'applications' } }">查看申请记录</router-link>
-          <router-link class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去找任务</router-link>
-        </div>
-      </div>
+      <EmptyState v-if="split && empty && !selection && !draft && !error" class="no-results" :text="emptyText" illustrated>
+        <template #action>
+          <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
+          <router-link v-else-if="board === 'published' || board === 'drafts'" class="action-link" :to="{ name: 'task-publish' }">发布任务</router-link>
+          <div v-else class="actions">
+            <router-link v-if="board === 'accepted'" class="action-link" replace :to="{ query: { board: 'applications' } }">查看申请记录</router-link>
+            <router-link class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去找任务</router-link>
+          </div>
+        </template>
+      </EmptyState>
       <div v-if="draft" :key="draft.id" ref="detail" class="draft-pane" role="region" aria-label="编辑草稿">
         <router-link v-if="!wide" class="crumb-back" replace :to="{ query: taskRecordQuery(route.query) }">
           <ArrowLeft :size="15" />返回列表
@@ -291,12 +293,9 @@ watch(draft, restoreDetail, { flush: 'post' })
 .draft-pane { display: flex; flex-direction: column; padding: 22px 24px 0 32px; scrollbar-gutter: stable; scroll-padding-block: 16px 86px; }
 .work-list { padding: 22px var(--task-gutter); }
 .no-results, .workspace-body:not(.split) .verify-prompt { margin: auto; text-align: center; color: var(--color-text-secondary); }
-.no-results { display: grid; justify-items: center; gap: 10px; }
-.no-results svg { color: var(--color-text-muted); }
-.no-results p { margin: 0; }
 .workspace-body:not(.split) .work-list { display: flex; flex-direction: column; }
 .workspace-body:not(.split) .work-list :deep(.load-empty) { margin: auto; padding-bottom: 10%; }
-.work-list :deep(.empty-state__text) { color: var(--color-text-secondary); font-size: var(--font-size-base); }
+:is(.work-list, .no-results) :deep(.empty-state__text) { color: var(--color-text-secondary); font-size: var(--font-size-base); }
 .split .work-list {
   padding: 12px 10px; background: var(--color-surface-subtle);
   border-right: 1px solid var(--color-divider);

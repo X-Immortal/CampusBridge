@@ -87,7 +87,7 @@ watch([notificationId, loading], ([id, pending]) => {
         <ReportResult :report-id="notificationId" standalone />
       </div>
       <LoadState
-        :loading="loading" :error="error" :empty="!reports.length && !standalone"
+        :loading="loading" :error="error" :empty="!reports.length && !standalone" illustrate-empty
         :empty-text="status ? '暂无符合条件的举报' : '暂无举报记录'" @retry="reload"
       >
         <article v-for="row in reports" :id="'report-' + row.id" :key="row.id" class="report">

@@ -418,6 +418,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
             :loading="noticeFeed.loading.value && !noticeFeed.data.value"
             :error="noticeFeed.error.value"
             :empty="!channelNotices.length"
+            illustrate-empty
             :empty-text="keyword ? '没有符合条件的通知' : '还没有通知'"
             @retry="reloadChannel"
           >
@@ -627,6 +628,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 .notice-search { display: grid; place-items: center; background: none; border: 0; padding: 0; color: var(--color-text-muted); }
 .notice-search:hover { color: var(--color-brand); }
 .notice-flow__scroll { flex: 1; min-height: 0; overflow-y: auto; padding-inline: 28px; scrollbar-width: thin; }
+.notice-flow__scroll:has(> .load-empty) { display: grid; align-items: center; }
 
 @media (max-width: 1023px) {
   .channel-nav {

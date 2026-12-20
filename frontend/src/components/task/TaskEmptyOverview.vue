@@ -27,6 +27,7 @@ watch(() => overview.revision, reload, { immediate: true })
 <template>
   <div class="empty-overview">
     <section>
+      <img v-if="!error && data?.length === 0" src="@/assets/illustrations/paper-boat.svg" alt="" width="180" height="100" />
       <h1>暂无待处理任务</h1>
       <LoadState :loading="loading && !data" :error="error" @retry="reload">
         <template v-if="data?.length">

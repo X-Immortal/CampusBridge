@@ -105,6 +105,23 @@ body {
   background-repeat: no-repeat;
 }
 
+@media screen and (min-width: 901px) {
+  body {
+    isolation: isolate;
+    background-attachment: fixed;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: url('../assets/illustrations/campus-lake.svg') center 65% / 100% auto no-repeat;
+    opacity: .46;
+  }
+}
+
 /* 现代版式靠留白分组，不靠墨线；行与行之间松开 */
 .task-group__head {
   padding-top: 22px;

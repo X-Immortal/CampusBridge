@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import EmptyState from './EmptyState.vue'
 
-defineProps<{ loading?: boolean; error?: string; empty?: boolean; emptyText?: string }>()
+defineProps<{ loading?: boolean; error?: string; empty?: boolean; emptyText?: string; illustrateEmpty?: boolean }>()
 defineEmits<{ retry: [] }>()
 </script>
 
@@ -17,7 +17,7 @@ defineEmits<{ retry: [] }>()
     <el-skeleton :rows="3" animated />
   </div>
   <div v-else-if="empty" class="load-empty">
-    <EmptyState :text="emptyText ?? '暂无相关记录'">
+    <EmptyState :text="emptyText ?? '暂无相关记录'" :illustrated="illustrateEmpty">
       <template #action><slot name="empty" /></template>
     </EmptyState>
   </div>

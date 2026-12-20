@@ -199,7 +199,6 @@ function handlePublish(command: string) {
 
 .user-shell--tasks {
   min-height: 100dvh;
-  background: #e6e9f1;
 }
 :is(.user-shell--search, .user-shell--profile) .app-main {
   flex: 1;
@@ -208,6 +207,7 @@ function handlePublish(command: string) {
   padding: 0;
   border-radius: 14px;
 }
+.user-shell--search .app-main { display: grid; }
 .user-shell--profile .app-main {
   display: flex;
   flex-direction: column;
@@ -265,7 +265,6 @@ function handlePublish(command: string) {
 .user-shell--messages {
   height: 100dvh;
   min-height: 0;
-  background: #e6e9f1;
 }
 .user-shell--messages .site-header { flex: none; }
 .user-shell--messages .app-main {
