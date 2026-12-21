@@ -21,7 +21,10 @@ const routes: RouteRecordRaw[] = [
   },
   { path: 'workspace/drafts/:draftId(\\d+)', name: 'task-draft-edit', component: () => import('@/views/task/TaskPublishView.vue'), meta: { auth: true } },
   { path: 'tasks/:taskId(\\d+)/edit', name: 'task-edit', component: () => import('@/views/task/TaskPublishView.vue'), meta: { auth: true } },
-  { path: 'tasks/:taskId(\\d+)/review', name: 'task-review', component: () => import('@/views/task/TaskReviewView.vue'), meta: { auth: true } },
+  {
+    path: 'tasks/:taskId(\\d+)/review', name: 'task-review', children: [], meta: { auth: true },
+    beforeEnter: to => ({ name: 'task-detail', params: to.params, query: { ...to.query, focus: 'review' } })
+  },
   { path: 'disputes/:disputeId(\\d+)', name: 'dispute-detail', component: () => import('@/views/task/DisputeDetailView.vue'), meta: { auth: true } }
 ]
 

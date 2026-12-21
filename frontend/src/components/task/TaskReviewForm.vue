@@ -11,8 +11,8 @@ import { useAction } from '@/composables/useRequest'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
-const props = defineProps<{ taskId: number; cancelable?: boolean }>()
-const emit = defineEmits<{ updated: []; cancel: [] }>()
+const props = defineProps<{ taskId: number }>()
+const emit = defineEmits<{ updated: [] }>()
 const { busy, run } = useAction()
 const formRef = ref<FormInstance>()
 const form = ref<Pick<Schema<'CreateReviewRequest'>, 'rating' | 'comment'>>({ rating: 0, comment: '' })
@@ -54,15 +54,12 @@ async function submit() {
     </el-form-item>
     <div class="actions">
       <ActionWarning>评价提交后不能修改。</ActionWarning>
-      <div class="actions">
-        <el-button v-if="cancelable" :disabled="busy" @click="$emit('cancel')">取消</el-button>
-        <el-button type="primary" native-type="submit" :loading="busy">提交评价</el-button>
-      </div>
+      <el-button type="primary" native-type="submit" :loading="busy">提交评价</el-button>
     </div>
   </el-form>
 </template>
 
 <style scoped>
-.el-form { padding-top: 18px; border-top: 1px solid var(--color-divider); }
+.el-form { padding-top: 12px; }
 .actions { justify-content: flex-end; }
 </style>

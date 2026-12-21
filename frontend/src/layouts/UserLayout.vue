@@ -88,7 +88,7 @@ const primaryLinks = computed(() => [
 ])
 
 const messageRoutes = ['messages', 'message-thread', 'message-notifications']
-const collaborationRoutes = ['dispute-detail', 'task-candidates', 'task-review', 'task-edit']
+const collaborationRoutes = ['dispute-detail', 'task-candidates', 'task-edit']
 const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', ...collaborationRoutes]
 const taskDetail = computed(() => route.name === 'task-detail' || route.name === 'task-candidates')
 const taskEditor = computed(() => ['task-publish', 'task-edit', 'task-repost', 'task-draft-edit'].includes(String(route.name)))

@@ -105,7 +105,7 @@ const overview = useTaskOverviewStore()
 overview.deferWhileEditing(() => composing.value || controls.value?.returning || controls.value?.hasReason ||
   controls.value?.dispute || !!negotiations.value?.mode)
 
-watch([panel, () => route.fullPath, () => !!reviews.value?.length], () => {
+watch([panel, () => route.fullPath, () => reviews.value?.length], () => {
   panel.value?.querySelector('[data-notice-target]')?.scrollIntoView({ block: 'center' })
 }, { flush: 'post' })
 
@@ -226,8 +226,10 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <StatusBanner v-if="reviewError" tone="danger" :text="reviewError">
           <el-button link @click="reloadReviews">重新加载评价</el-button>
         </StatusBanner>
-        <TaskReviewForm v-if="id && mayReview && !reviewed && reviews && !reviewError" :task-id="id" @updated="afterUpdate" />
-        <FulfillmentReviews v-if="mayReview && reviews?.length" :items="reviews" :data-notice-target="route.query.focus === 'reviews' || undefined" />
+        <TaskReviewForm v-if="id && mayReview && !reviewed && reviews && !reviewError" :task-id="id"
+          :data-notice-target="route.query.focus === 'review' || undefined" @updated="afterUpdate" />
+        <FulfillmentReviews v-if="mayReview && reviews?.length" :items="reviews"
+          :data-notice-target="route.query.focus === 'reviews' || (route.query.focus === 'review' && reviewed) || undefined" />
       </section>
       <CompletionSubmissions v-if="checking && linkedSubmission && linkedSubmission.proof !== latest"
         title="通知对应的提交记录" :submissions="[linkedSubmission]" />
