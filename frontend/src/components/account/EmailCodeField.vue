@@ -28,7 +28,16 @@ const code = defineModel<string>({ required: true })
 const remaining = ref(0)
 const { busy, run } = useAction()
 const key = computed(() => props.purpose + ':' + props.email.trim().toLowerCase())
-watch(key, () => { code.value = '' })
+const sentTo = ref('')
+watch(key, () => {
+  code.value = ''
+  sentTo.value = ''
+})
+watch(sentTo, (target, _, cleanup) => {
+  if (!target) return
+  const message = notify('success', '验证码已发送')
+  cleanup(() => message.close())
+})
 watch(() => deadlines.get(key.value), (end, _, cleanup) => {
   const update = () => { remaining.value = end ? Math.max(0, Math.ceil((end - Date.now()) / 1000)) : 0 }
   update()
@@ -40,6 +49,7 @@ watch(() => deadlines.get(key.value), (end, _, cleanup) => {
 async function sendCode() {
   const target = key.value
   if (remaining.value || !(await props.validateEmail()) || target !== key.value) return
+  sentTo.value = ''
   const sent = await run(async () => {
     try {
       await props.send({ email: props.email })
@@ -49,7 +59,7 @@ async function sendCode() {
       throw error
     }
   })
-  if (sent && target === key.value) notify('success', '验证码已发送')
+  if (sent && target === key.value) sentTo.value = target
 }
 </script>
 
