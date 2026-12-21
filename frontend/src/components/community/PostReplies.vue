@@ -289,6 +289,9 @@ async function removeReply(row: Reply) {
     <header class="replies-head">
       <h2 id="replies-heading">评论</h2>
       <span class="muted tabular">{{ post.replyCount ?? data?.total ?? 0 }}</span>
+      <span v-if="post.status === 'CLOSED'" class="closed muted">
+        <slot name="closed">作者已关闭评论</slot>
+      </span>
     </header>
     <template v-if="post.status === 'PUBLISHED'">
       <div v-if="session.identity" class="top-entry">
@@ -361,11 +364,14 @@ async function removeReply(row: Reply) {
 
 .replies-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 15px;
   font-size: 0.875rem;
 }
+
+.closed { margin-left: auto; }
 
 .replies-head h2 {
   margin: 0;

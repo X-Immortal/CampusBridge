@@ -86,11 +86,11 @@ async function handlePostCommand(command: string) {
 const statusNotice = computed<{ tone: 'warning' | 'danger' | 'info'; text: string } | undefined>(() => {
   switch (post.value?.status) {
     case 'PENDING_REVIEW':
-      return { tone: 'warning', text: '帖子已提交审核，暂未公开。可在“个人主页 · 帖子”查看结果。' }
+      return { tone: 'warning', text: '帖子审核中，暂未公开。' }
     case 'REJECTED':
       return { tone: 'danger', text: '帖子未通过审核，可修改后重新提交。' }
-    case 'CLOSED':
-      return { tone: 'info', text: '作者已关闭评论。' }
+    case 'HIDDEN':
+      return { tone: 'warning', text: '帖子已隐藏，其他人无法查看。' }
     default:
       return undefined
   }
@@ -290,9 +290,7 @@ async function remove() {
                     <template #dropdown>
                       <el-dropdown-menu>
                         <el-dropdown-item v-if="canEdit" command="edit">编辑帖子</el-dropdown-item>
-                        <el-dropdown-item v-if="publicPost" command="toggle-open">
-                          {{ post.status === 'CLOSED' ? '恢复评论' : '关闭评论' }}
-                        </el-dropdown-item>
+                        <el-dropdown-item v-if="post.status === 'PUBLISHED'" command="toggle-open">关闭评论</el-dropdown-item>
                         <el-dropdown-item command="delete" divided>
                           <span class="is-danger">删除帖子</span>
                         </el-dropdown-item>
@@ -307,7 +305,11 @@ async function remove() {
               v-if="post.id && (publicPost || post.replyCount)"
               :key="post.id" :post="post" :pinned-reply="data?.pinnedReply"
               @changed="reload" @locate="locateComment"
-            />
+            >
+              <template v-if="owner" #closed>
+                <el-button link type="primary" :loading="busy" @click="changeOpenStatus">恢复评论</el-button>
+              </template>
+            </PostReplies>
           </div>
         </LoadState>
       </div>
