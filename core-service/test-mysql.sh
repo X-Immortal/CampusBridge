@@ -87,6 +87,9 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
   AND EXISTS (SELECT 1 FROM flyway_schema_history WHERE version='1' AND success=1)
   AND (SELECT COUNT(*) FROM users) > 0
   AND (SELECT COUNT(DISTINCT status) FROM tasks)=8
+  AND (SELECT COUNT(DISTINCT campus, category) FROM tasks WHERE status='OPEN' AND deadline>NOW())=12
+  AND (SELECT COUNT(DISTINCT status) FROM task_applications)=5
+  AND (SELECT COUNT(DISTINCT target_type) FROM reports)=5
   AND NOT EXISTS (
     SELECT 1 FROM tasks t
     WHERE NOT (t.status <=> (SELECT h.to_status FROM task_histories h WHERE h.task_id=t.id
@@ -160,6 +163,17 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
     SELECT 1 FROM conversations c JOIN messages m ON m.id=c.last_message_id
     WHERE m.conversation_id<>c.id OR m.created_at<>c.last_message_at
        OR m.id<>(SELECT MAX(t.id) FROM messages t WHERE t.conversation_id=c.id))
+  AND NOT EXISTS (
+    SELECT 1 FROM messages m JOIN conversations c ON c.id=m.conversation_id
+    LEFT JOIN posts p ON m.context_type='POST' AND p.id=m.context_id
+    LEFT JOIN tasks t ON m.context_type='TASK' AND t.id=m.context_id
+    WHERE m.sender_id NOT IN (c.user_a_id,c.user_b_id) OR m.created_at<c.created_at
+       OR (m.context_type IS NOT NULL AND (COALESCE(p.id,t.id) IS NULL OR m.created_at<COALESCE(p.created_at,t.created_at))))
+  AND NOT EXISTS (
+    SELECT 1 FROM conversations c WHERE 2<>(
+      SELECT COUNT(*) FROM conversation_participants cp JOIN messages m ON cp.last_read_message_id=m.id
+      WHERE cp.conversation_id=c.id AND cp.user_id IN (c.user_a_id,c.user_b_id)
+        AND m.conversation_id=c.id AND cp.last_read_at>=m.created_at))
   AND NOT EXISTS (
     SELECT 1 FROM tasks t LEFT JOIN payment_orders o ON o.biz_type='TASK_ESCROW' AND o.biz_id=t.id
     WHERE (t.reward_type='ONLINE' AND (o.id IS NULL OR o.amount<>t.reward_amount OR o.channel<>'POINT'))
