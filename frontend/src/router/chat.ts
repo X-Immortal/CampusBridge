@@ -4,10 +4,10 @@ const messages = () => import('@/views/chat/MessagesView.vue')
 
 export default [
   { path: 'conversations', redirect: { name: 'messages', query: { tab: 'private' } } },
-  { path: 'workspace/messages', name: 'messages', component: messages, meta: { auth: true } },
+  { path: 'workspace/messages', name: 'messages', component: messages, meta: { title: '私信', auth: true } },
   {
     path: 'workspace/messages/notifications', name: 'message-notifications',
-    component: messages, meta: { auth: true }
+    component: messages, meta: { title: '通知', auth: true }
   },
   {
     path: 'workspace/messages/channel/:channel(task|social|system)', name: 'message-channel',
@@ -15,7 +15,7 @@ export default [
   },
   {
     path: 'workspace/messages/:conversationId(\\d+)', name: 'message-thread',
-    component: messages, meta: { auth: true }
+    component: messages, meta: { title: '私信', auth: true }
   },
   {
     path: 'conversations/:conversationId(\\d+)', redirect: to => ({ name: 'message-thread', params: to.params })

@@ -31,13 +31,13 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
         path: '/',
         component: UserLayout,
         children: [
-          { path: '', alias: '/discover', name: 'home', component: () => import('@/views/discovery/DiscoveryView.vue') },
+          { path: '', alias: '/discover', name: 'home', meta: { title: '发现' }, component: () => import('@/views/discovery/DiscoveryView.vue') },
           { path: 'home', redirect: '/workspace' },
           ...accountRoutes, ...taskRoutes, ...communityRoutes, ...notificationRoutes, ...chatRoutes
         ]
       },
       { path: '/admin', component: AdminLayout, meta: { auth: true, admin: true }, children: adminRoutes },
-      { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/system/NotFound.vue') }
+      { path: '/:pathMatch(.*)*', name: 'not-found', meta: { title: '页面不存在' }, component: () => import('@/views/system/NotFound.vue') }
     ],
     scrollBehavior: (to, from, saved) => {
       if (saved) return saved

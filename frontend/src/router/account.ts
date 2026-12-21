@@ -8,23 +8,23 @@ export const authRoutes: RouteRecordRaw[] = [
     path: '/auth',
     alias: '/login',
     component: AuthLayout,
-    children: [{ path: '', name: 'login', component: authView, props: { mode: 'login' } }]
+    children: [{ path: '', name: 'login', meta: { title: '登录' }, component: authView, props: { mode: 'login' } }]
   },
   {
     path: '/register',
     component: AuthLayout,
-    children: [{ path: '', name: 'register', component: authView, props: { mode: 'register' } }]
+    children: [{ path: '', name: 'register', meta: { title: '注册账号' }, component: authView, props: { mode: 'register' } }]
   },
   {
     path: '/reset-password',
     component: AuthLayout,
-    children: [{ path: '', name: 'reset-password', component: authView, props: { mode: 'reset' } }]
+    children: [{ path: '', name: 'reset-password', meta: { title: '重置密码' }, component: authView, props: { mode: 'reset' } }]
   }
 ]
 
 export default [
-  { path: 'workspace/profile', alias: '/account', name: 'account', component: () => import('@/views/account/AccountView.vue'), meta: { auth: true } },
+  { path: 'workspace/profile', alias: '/account', name: 'account', component: () => import('@/views/account/AccountView.vue'), meta: { title: '个人资料', auth: true } },
   { path: 'workspace/settings', redirect: { name: 'account', query: { section: 'security' } } },
-  { path: 'workspace/points', name: 'points', component: () => import('@/views/account/PointsView.vue'), meta: { auth: true } },
-  { path: 'users/:userId(\\d+)', name: 'user-profile', component: () => import('@/views/account/PublicProfileView.vue'), props: route => ({ userId: Number(route.params.userId) }) }
+  { path: 'workspace/points', name: 'points', component: () => import('@/views/account/PointsView.vue'), meta: { title: '积分账户', auth: true } },
+  { path: 'users/:userId(\\d+)', name: 'user-profile', meta: { title: '个人主页' }, component: () => import('@/views/account/PublicProfileView.vue'), props: route => ({ userId: Number(route.params.userId) }) }
 ] satisfies RouteRecordRaw[]
