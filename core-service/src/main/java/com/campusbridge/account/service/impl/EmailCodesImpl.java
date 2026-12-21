@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class EmailCodesImpl implements EmailCodes {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(5);
     private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
     private final EmailCodeStore store;
     private final EmailSender sender;
@@ -76,12 +77,28 @@ public class EmailCodesImpl implements EmailCodes {
         }
     }
 
-    @Override
-    public String issueResetToken(User user) {
+    private static String newToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        store.saveResetToken(user.getId(), resetDigest(user, token), Duration.ofMinutes(5));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    @Override
+    public String issueRegistrationToken(String email) {
+        String token = newToken();
+        store.saveRegistrationToken(email, AccountDigest.sha256(token), TOKEN_LIFETIME);
+        return token;
+    }
+
+    @Override
+    public boolean consumeRegistrationToken(String email, String token) {
+        return store.consumeRegistrationToken(email, AccountDigest.sha256(token));
+    }
+
+    @Override
+    public String issueResetToken(User user) {
+        String token = newToken();
+        store.saveResetToken(user.getId(), resetDigest(user, token), TOKEN_LIFETIME);
         return token;
     }
 

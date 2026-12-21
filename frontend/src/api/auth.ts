@@ -29,8 +29,12 @@ export function refresh() {
   return request<NonNullable<Schema<'ApiResponseLoginView'>['data']>>({ method: 'POST', url: '/auth/refresh', session: false, csrf: true })
 }
 
-export function register(data: Schema<'RegisterRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseLong'>['data']>>({ method: 'POST', url: '/auth/register', data, session: false })
+export function verifyRegistrationCode(data: Schema<'EmailCodeRequest'>) {
+  return request<Schema<'RegistrationTokenView'>>({ method: 'POST', url: '/auth/register/verify-code', data, session: false })
+}
+
+export function confirmRegistration(data: Schema<'ConfirmRegistrationRequest'>) {
+  return request<NonNullable<Schema<'ApiResponseLong'>['data']>>({ method: 'POST', url: '/auth/register/confirm', data, session: false })
 }
 
 export function sendRegistrationCode(data: Schema<'EmailRequest'>) {

@@ -106,6 +106,7 @@ from .api_response_read_all_conversations_view import (
 from .api_response_read_all_notifications_view import (
     ApiResponseReadAllNotificationsView,
 )
+from .api_response_registration_token_view import ApiResponseRegistrationTokenView
 from .api_response_reply_location import ApiResponseReplyLocation
 from .api_response_reply_view import ApiResponseReplyView
 from .api_response_report_decision_view import ApiResponseReportDecisionView
@@ -151,6 +152,7 @@ from .completion_reason_request import CompletionReasonRequest
 from .completion_submission_view import CompletionSubmissionView
 from .confirm_completion_request import ConfirmCompletionRequest
 from .confirm_password_reset_request import ConfirmPasswordResetRequest
+from .confirm_registration_request import ConfirmRegistrationRequest
 from .content_item_view import ContentItemView
 from .content_item_view_campus import ContentItemViewCampus
 from .content_item_view_category import ContentItemViewCategory
@@ -317,6 +319,7 @@ from .read_all_notifications_event import ReadAllNotificationsEvent
 from .read_all_notifications_view import ReadAllNotificationsView
 from .reason_request import ReasonRequest
 from .register_request import RegisterRequest
+from .registration_token_view import RegistrationTokenView
 from .reply_location import ReplyLocation
 from .reply_view import ReplyView
 from .reply_view_status import ReplyViewStatus
@@ -508,6 +511,7 @@ __all__ = (
     "ApiResponsePostView",
     "ApiResponseReadAllConversationsView",
     "ApiResponseReadAllNotificationsView",
+    "ApiResponseRegistrationTokenView",
     "ApiResponseReplyLocation",
     "ApiResponseReplyView",
     "ApiResponseReportDecisionView",
@@ -549,6 +553,7 @@ __all__ = (
     "CompletionSubmissionView",
     "ConfirmCompletionRequest",
     "ConfirmPasswordResetRequest",
+    "ConfirmRegistrationRequest",
     "ContentItemView",
     "ContentItemViewCampus",
     "ContentItemViewCategory",
@@ -715,6 +720,7 @@ __all__ = (
     "ReadAllNotificationsView",
     "ReasonRequest",
     "RegisterRequest",
+    "RegistrationTokenView",
     "ReplyLocation",
     "ReplyView",
     "ReplyViewStatus",

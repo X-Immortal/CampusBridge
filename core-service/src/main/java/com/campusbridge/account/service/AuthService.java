@@ -1,6 +1,7 @@
 package com.campusbridge.account.service;
 
 import com.campusbridge.account.channel.CodePurpose;
+import com.campusbridge.account.dto.request.ConfirmRegistrationRequest;
 import com.campusbridge.account.dto.request.RegisterRequest;
 import com.campusbridge.account.dto.view.LoginView;
 import com.campusbridge.account.service.RefreshSessions.Credential;
@@ -11,6 +12,8 @@ public interface AuthService {
     }
 
     void sendCode(CodePurpose purpose, long actorId, String email, String ip);
+    String verifyRegistrationCode(String email, String code);
+    long confirmRegistration(ConfirmRegistrationRequest request);
     long register(RegisterRequest request);
     default Session login(String email, String password) {
         return login(email, password, null);

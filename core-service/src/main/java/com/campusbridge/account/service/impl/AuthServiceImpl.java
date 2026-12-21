@@ -2,6 +2,7 @@ package com.campusbridge.account.service.impl;
 
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.account.channel.CodePurpose;
+import com.campusbridge.account.dto.request.ConfirmRegistrationRequest;
 import com.campusbridge.account.dto.request.RegisterRequest;
 import com.campusbridge.account.dto.view.LoginView;
 import com.campusbridge.account.entity.User;
@@ -72,19 +73,51 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    public String verifyRegistrationCode(String email, String code) {
+        String address = availableEmail(email);
+        codes.verify(CodePurpose.REGISTER, 0, address, code);
+        return codes.issueRegistrationToken(address);
+    }
+
+    @Override
+    @Transactional
+    public long confirmRegistration(ConfirmRegistrationRequest request) {
+        String email = availableEmail(request.email());
+        String nickname = registrationNickname(request.nickname());
+        if (!codes.consumeRegistrationToken(email, request.registrationToken())) {
+            throw new BusinessException(ErrorCode.INVALID_REGISTRATION_TOKEN);
+        }
+        return createAccount(email, request.password(), nickname);
+    }
+
+    @Override
     @Transactional
     public long register(RegisterRequest request) {
-        String email = normalizedEmail(request.email());
-        if (users.byEmail(email) != null) {
+        String email = availableEmail(request.email());
+        String nickname = registrationNickname(request.nickname());
+        codes.verify(CodePurpose.REGISTER, 0, email, request.code());
+        return createAccount(email, request.password(), nickname);
+    }
+
+    private String availableEmail(String email) {
+        String address = normalizedEmail(email);
+        if (users.byEmail(address) != null) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
-        String nickname = request.nickname() == null
-                ? String.format(Locale.ROOT, "同学%06d", RANDOM.nextInt(1_000_000)) : request.nickname();
+        return address;
+    }
+
+    private String registrationNickname(String requested) {
+        String nickname = requested == null
+                ? String.format(Locale.ROOT, "同学%06d", RANDOM.nextInt(1_000_000)) : requested;
         checker.check(ContentChecker.Mode.IMMEDIATE, nickname).requireAllowed();
-        codes.verify(CodePurpose.REGISTER, 0, email, request.code());
+        return nickname;
+    }
+
+    private long createAccount(String email, String password, String nickname) {
         var user = new User();
         user.setEmail(email);
-        user.setPasswordHash(passwords.encode(request.password()));
+        user.setPasswordHash(passwords.encode(password));
         user.setRole(UserRole.USER);
         user.setEnabled(1);
         if (users.insert(user) != 1) {

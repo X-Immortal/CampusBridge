@@ -41,11 +41,22 @@ public class EmailCodeStoreImpl implements EmailCodeStore {
     }
 
     @Override
+    public void saveRegistrationToken(String email, String digest, Duration lifetime) {
+        saveDigest(registrationKey(email), digest, lifetime);
+    }
+
+    @Override
+    public boolean consumeRegistrationToken(String email, String digest) {
+        return consumeDigest(registrationKey(email), digest);
+    }
+
+    private static String registrationKey(String email) {
+        return "cb:registration:" + AccountDigest.sha256(email);
+    }
+
+    @Override
     public void saveResetToken(long userId, String digest, Duration lifetime) {
-        RedisCommand.execute(() -> {
-            redis.opsForValue().set(resetKey(userId), digest, lifetime);
-            return null;
-        });
+        saveDigest(resetKey(userId), digest, lifetime);
     }
 
     @Override
@@ -55,6 +66,13 @@ public class EmailCodeStoreImpl implements EmailCodeStore {
 
     private static String resetKey(long userId) {
         return "cb:password-reset:" + userId;
+    }
+
+    private void saveDigest(String key, String digest, Duration lifetime) {
+        RedisCommand.execute(() -> {
+            redis.opsForValue().set(key, digest, lifetime);
+            return null;
+        });
     }
 
     private boolean consumeDigest(String key, String digest) {

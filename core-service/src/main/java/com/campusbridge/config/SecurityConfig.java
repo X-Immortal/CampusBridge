@@ -39,6 +39,8 @@ public class SecurityConfig {
             PATH.matcher(HttpMethod.POST, "/auth/token/logout"),
             PATH.matcher(HttpMethod.POST, "/auth/register"),
             PATH.matcher(HttpMethod.POST, "/auth/register/send-code"),
+            PATH.matcher(HttpMethod.POST, "/auth/register/verify-code"),
+            PATH.matcher(HttpMethod.POST, "/auth/register/confirm"),
             PATH.matcher(HttpMethod.POST, "/auth/password/send-code"),
             PATH.matcher(HttpMethod.POST, "/auth/password/verify-code"),
             PATH.matcher(HttpMethod.POST, "/auth/password/confirm"),

@@ -808,6 +808,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/register/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 使用一次性注册凭证创建账号 */
+        post: operations["confirmRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/register/send-code": {
         parameters: {
             query?: never;
@@ -819,6 +836,23 @@ export interface paths {
         put?: never;
         /** 发送注册验证码 */
         post: operations["registrationCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/register/verify-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 验证邮箱并签发一次性注册凭证 */
+        post: operations["verifyRegistrationCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2899,6 +2933,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponseRegistrationTokenView: {
+            code?: string;
+            data?: components["schemas"]["RegistrationTokenView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponseReplyLocation: {
             code?: string;
             data?: components["schemas"]["ReplyLocation"];
@@ -3167,6 +3208,13 @@ export interface components {
             email: string;
             newPassword: string;
             resetToken: string;
+        };
+        ConfirmRegistrationRequest: {
+            /** Format: email */
+            email: string;
+            nickname?: string;
+            password: string;
+            registrationToken: string;
         };
         /** @description 公开帖子或招募任务的摘要 */
         ContentItemView: {
@@ -3479,7 +3527,7 @@ export interface components {
         /** @description 接口错误响应 */
         ErrorResponse: {
             /** @enum {string} */
-            code?: "INVALID_REQUEST" | "VALIDATION_FAILED" | "AUTHENTICATION_REQUIRED" | "INVALID_CREDENTIALS" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "LOGIN_RATE_LIMITED" | "ACCESS_DENIED" | "CSRF_VALIDATION_FAILED" | "AUTH_SERVICE_UNAVAILABLE" | "RESOURCE_NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "REQUEST_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RESOURCE_CONFLICT" | "INTERNAL_ERROR" | "ALREADY_CHECKED_IN_TODAY" | "APPLICATION_NOT_FOUND" | "CONTENT_BLOCKED" | "CONVERSATION_BLOCKED" | "CONVERSATION_NOT_FOUND" | "DISPUTE_ALREADY_EXISTS" | "DUPLICATE_REVIEW" | "EMAIL_ALREADY_EXISTS" | "EMAIL_CODE_DAILY_LIMIT_REACHED" | "EMAIL_CODE_RATE_LIMITED" | "EMAIL_SEND_FAILED" | "FILE_NOT_FOUND" | "FILE_SAVE_FAILED" | "INSUFFICIENT_POINTS" | "INVALID_EMAIL_CODE" | "INVALID_PASSWORD_RESET_TOKEN" | "NOTIFICATION_NOT_FOUND" | "POST_NOT_FOUND" | "REPLY_NOT_FOUND" | "REPORT_NOT_FOUND" | "STUDENT_NUMBER_ALREADY_VERIFIED" | "TASK_DEADLINE_EXPIRED" | "TASK_NOT_FOUND" | "TASK_STATE_CONFLICT" | "USER_NOT_FOUND" | "VERIFICATION_CANCELLATION_NOT_ALLOWED" | "VERIFICATION_NOT_FOUND" | "VERIFICATION_REQUIRED" | "VERIFICATION_SAVE_FAILED" | "VERIFICATION_SUBMISSION_NOT_ALLOWED";
+            code?: "INVALID_REQUEST" | "VALIDATION_FAILED" | "AUTHENTICATION_REQUIRED" | "INVALID_CREDENTIALS" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "LOGIN_RATE_LIMITED" | "ACCESS_DENIED" | "CSRF_VALIDATION_FAILED" | "AUTH_SERVICE_UNAVAILABLE" | "RESOURCE_NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "REQUEST_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RESOURCE_CONFLICT" | "INTERNAL_ERROR" | "ALREADY_CHECKED_IN_TODAY" | "APPLICATION_NOT_FOUND" | "CONTENT_BLOCKED" | "CONVERSATION_BLOCKED" | "CONVERSATION_NOT_FOUND" | "DISPUTE_ALREADY_EXISTS" | "DUPLICATE_REVIEW" | "EMAIL_ALREADY_EXISTS" | "EMAIL_CODE_DAILY_LIMIT_REACHED" | "EMAIL_CODE_RATE_LIMITED" | "EMAIL_SEND_FAILED" | "FILE_NOT_FOUND" | "FILE_SAVE_FAILED" | "INSUFFICIENT_POINTS" | "INVALID_EMAIL_CODE" | "INVALID_REGISTRATION_TOKEN" | "INVALID_PASSWORD_RESET_TOKEN" | "NOTIFICATION_NOT_FOUND" | "POST_NOT_FOUND" | "REPLY_NOT_FOUND" | "REPORT_NOT_FOUND" | "STUDENT_NUMBER_ALREADY_VERIFIED" | "TASK_DEADLINE_EXPIRED" | "TASK_NOT_FOUND" | "TASK_STATE_CONFLICT" | "USER_NOT_FOUND" | "VERIFICATION_CANCELLATION_NOT_ALLOWED" | "VERIFICATION_NOT_FOUND" | "VERIFICATION_REQUIRED" | "VERIFICATION_SAVE_FAILED" | "VERIFICATION_SUBMISSION_NOT_ALLOWED";
             errors?: components["schemas"]["ValidationError"][];
             message?: string;
             meta?: components["schemas"]["ResponseMeta"];
@@ -4201,6 +4249,10 @@ export interface components {
             email: string;
             nickname?: string;
             password: string;
+        };
+        RegistrationTokenView: {
+            /** @description 一次性注册凭证，5 分钟内有效 */
+            registrationToken: string;
         };
         /** @description 回复在公开讨论中的位置，偏移量从 0 开始，一级回复没有楼内偏移量 */
         ReplyLocation: {
@@ -7084,8 +7136,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 信息已更新，请刷新后重试 */
+            /** @description 邮箱已注册 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 内容不符合平台规定，请修改后再提交 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7095,6 +7156,66 @@ export interface operations {
             };
             /** @description 服务器内部错误 */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 认证服务暂时不可用，请稍后重试 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirmRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseLong"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 邮箱已注册 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 内容不符合平台规定，请修改后再提交 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7144,6 +7265,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 邮箱已注册 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 请求过于频繁，请稍后重试 */
             429: {
                 headers: {
@@ -7157,6 +7287,58 @@ export interface operations {
             };
             /** @description 验证码邮件发送失败 */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 认证服务暂时不可用，请稍后重试 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    verifyRegistrationCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseRegistrationTokenView"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 邮箱已注册 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

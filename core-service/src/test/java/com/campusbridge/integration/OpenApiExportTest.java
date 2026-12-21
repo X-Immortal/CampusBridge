@@ -62,6 +62,7 @@ class OpenApiExportTest {
         assertNewSuccessResponses(contract);
         assertSuccessMediaTypes(contract);
         assertTokenAuthContract(contract);
+        assertRegistrationContract(contract);
         assertPasswordResetContract(contract);
         assertCommunityAndAccountContract(contract);
         assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("termsVersion"));
@@ -158,6 +159,24 @@ class OpenApiExportTest {
         }
         assertTrue(paths.path("/auth/token/refresh").at("/post/responses").has("401"));
         assertTrue(paths.path("/auth/token/login").at("/post/responses").has("429"));
+    }
+
+    private void assertRegistrationContract(JsonNode contract) {
+        var paths = contract.path("paths");
+        var verify = paths.path("/auth/register/verify-code").path("post");
+        assertFalse(verify.has("security"));
+        assertEquals("no-store", verify.at("/responses/200/headers/Cache-Control/schema/enum/0").asText());
+        assertSuccessSchema(contract, "/auth/register/verify-code", "post", "200");
+        assertSuccessSchema(contract, "/auth/register/confirm", "post", "201");
+        var confirm = paths.path("/auth/register/confirm").path("post");
+        assertFalse(confirm.has("security"));
+        assertTrue(confirm.path("responses").has("422"));
+        var schemas = contract.at("/components/schemas");
+        var request = schemas.at("/ConfirmRegistrationRequest/properties");
+        assertEquals("[A-Za-z0-9_-]{43}", request.at("/registrationToken/pattern").asText());
+        for (String field : List.of("email", "password", "nickname")) {
+            assertEquals(schemas.at("/RegisterRequest/properties").path(field), request.path(field));
+        }
     }
 
     private void assertPasswordResetContract(JsonNode contract) {

@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.account.channel.CodePurpose;
 import com.campusbridge.account.dto.request.ConfirmPasswordResetRequest;
+import com.campusbridge.account.dto.request.ConfirmRegistrationRequest;
 import com.campusbridge.account.dto.request.EmailCodeRequest;
 import com.campusbridge.account.dto.request.EmailRequest;
 import com.campusbridge.account.dto.request.LoginRequest;
@@ -17,6 +18,7 @@ import com.campusbridge.account.dto.request.TokenLogoutRequest;
 import com.campusbridge.account.dto.request.TokenRefreshRequest;
 import com.campusbridge.account.dto.view.LoginView;
 import com.campusbridge.account.dto.view.PasswordResetView;
+import com.campusbridge.account.dto.view.RegistrationTokenView;
 import com.campusbridge.account.dto.view.TokenLoginView;
 import com.campusbridge.account.security.SessionCookie;
 import com.campusbridge.account.service.AuthService;
@@ -59,6 +61,7 @@ public class AuthController {
     @Operation(summary = "发送注册验证码")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "邮箱已注册")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "429")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
@@ -67,11 +70,38 @@ public class AuthController {
         return ApiResponse.success();
     }
 
+    @PostMapping("/register/verify-code")
+    @Operation(summary = "验证邮箱并签发一次性注册凭证")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true,
+            headers = @Header(name = HttpHeaders.CACHE_CONTROL,
+                    schema = @Schema(type = "string", allowableValues = "no-store")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "邮箱已注册")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
+    public ApiResponse<RegistrationTokenView> verifyRegistrationCode(@Valid @RequestBody EmailCodeRequest body,
+                                                                    HttpServletResponse response) {
+        noStore(response);
+        return ApiResponse.success(new RegistrationTokenView(auth.verifyRegistrationCode(body.email(), body.code())));
+    }
+
+    @PostMapping("/register/confirm")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "使用一次性注册凭证创建账号")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "邮箱已注册")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
+    public ApiResponse<Long> confirmRegistration(@Valid @RequestBody ConfirmRegistrationRequest body) {
+        return ApiResponse.success(auth.confirmRegistration(body));
+    }
+
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "注册账号")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "邮箱已注册")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
     public ApiResponse<Long> register(@Valid @RequestBody RegisterRequest body) {

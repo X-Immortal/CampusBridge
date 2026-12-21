@@ -1,6 +1,7 @@
 package com.campusbridge.integration;
 
 import com.campusbridge.account.channel.CodePurpose;
+import com.campusbridge.account.dto.request.ConfirmRegistrationRequest;
 import com.campusbridge.account.dto.request.CreateVerificationRequest;
 import com.campusbridge.account.dto.request.RegisterRequest;
 import com.campusbridge.account.enums.UserRole;
@@ -13,6 +14,7 @@ import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.account.service.UserFollowService;
 import com.campusbridge.account.service.UserProfileService;
 import com.campusbridge.account.service.VerificationService;
+import com.campusbridge.account.session.AccountDigest;
 import com.campusbridge.account.task.AccountDisableExpiryTask;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
@@ -526,6 +528,81 @@ class AuthenticationFlowIntegrationTest {
     }
 
     @Test
+    void registrationChecksTheEmailBeforeCreatingTheAccountAndAllowsNicknameCorrection() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        String code = captureCode(CodePurpose.REGISTER, 0, email);
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        registrationRequest("/verify-code", Map.of("email", email, "code", wrong))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_EMAIL_CODE"));
+        var verified = registrationRequest("/verify-code", Map.of("email", email.toUpperCase(java.util.Locale.ROOT),
+                "code", code)).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
+        String token = json.readTree(verified.andReturn().getResponse().getContentAsByteArray())
+                .at("/data/registrationToken").asText();
+        assertThat(token).matches("[A-Za-z0-9_-]{43}");
+        registrationRequest("", Map.of("email", email, "code", code, "password", "passwordTest1"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_EMAIL_CODE"));
+        registrationRequest("/confirm", Map.of("email", email, "registrationToken", code, "password", "passwordTest1"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        registrationRequest("/confirm", Map.of("email", email, "registrationToken", token,
+                "password", "passwordTest1", "nickname", "代考"))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("CONTENT_BLOCKED"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email=?", Integer.class, email)).isZero();
+
+        var body = Map.of("email", email, "registrationToken", token, "password", "passwordTest1");
+        var created = registrationRequest("/confirm", body).andExpect(status().isCreated());
+        long owner = json.readTree(created.andReturn().getResponse().getContentAsByteArray()).path("data").asLong();
+        assertThat(jdbc.queryForObject("SELECT nickname FROM user_profiles WHERE user_id=?", String.class, owner))
+                .matches("同学[0-9]{6}");
+        assertThat(jdbc.queryForObject("SELECT balance FROM point_accounts WHERE user_id=?", Integer.class, owner))
+                .isZero();
+        assertThat(redis.hasKey("cb:registration:" + AccountDigest.sha256(email))).isFalse();
+        registrationRequest("/confirm", body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
+        assertThat(auth.login(email, "passwordTest1")).isNotNull();
+    }
+
+    private ResultActions registrationRequest(String suffix, Map<String, String> body) throws Exception {
+        return mvc.perform(post("/auth/register" + suffix).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body)));
+    }
+
+    @Test
+    void registrationTokenIsBoundToEmailPurposeAndExpiry() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        String token = auth.verifyRegistrationCode(email, captureCode(CodePurpose.REGISTER, 0, email));
+        String key = "cb:registration:" + AccountDigest.sha256(email);
+        assertThat(redis.getExpire(key)).isBetween(290L, 300L);
+        assertThat(redis.opsForValue().get(key)).isNotNull().doesNotContain(token);
+        String other = UUID.randomUUID() + "@example.test";
+        registrationRequest("/confirm", Map.of("email", other, "registrationToken", token, "password", "passwordTest1"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REGISTRATION_TOKEN"));
+        register(other);
+        String reset = auth.verifyResetCode(other, captureCode(CodePurpose.RESET_PASSWORD, 0, other));
+        registrationRequest("/confirm", Map.of("email", email, "registrationToken", reset, "password", "passwordTest1"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REGISTRATION_TOKEN"));
+        passwordRequest("confirm", Map.of("email", other, "resetToken", token, "newPassword", "passwordTest2"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PASSWORD_RESET_TOKEN"));
+        assertThat(redis.expire(key, Duration.ofMillis(1))).isTrue();
+        await().until(() -> !redis.hasKey(key));
+        registrationRequest("/confirm", Map.of("email", email, "registrationToken", token, "password", "passwordTest1"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REGISTRATION_TOKEN"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email=?", Integer.class, email)).isZero();
+    }
+
+    @Test
+    void concurrentRegistrationCreatesExactlyOneAccount() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        String token = auth.verifyRegistrationCode(email, captureCode(CodePurpose.REGISTER, 0, email));
+        var body = new ConfirmRegistrationRequest(email, token, "passwordTest1", "测试同学");
+        assertOnlyOneConfirmationSucceeds(() -> auth.confirmRegistration(body),
+                ErrorCode.INVALID_REGISTRATION_TOKEN, ErrorCode.EMAIL_ALREADY_EXISTS);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM users u JOIN user_profiles p ON p.user_id=u.id
+                JOIN point_accounts a ON a.user_id=u.id WHERE u.email=? AND p.nickname='测试同学'
+                """, Integer.class, email)).isOne();
+    }
+
+    @Test
     void verifyingEmailConsumesOnlyTheCodeAndConfirmingResetsThePassword() throws Exception {
         String email = UUID.randomUUID() + "@example.test";
         long owner = register(email);
@@ -599,14 +676,19 @@ class AuthenticationFlowIntegrationTest {
         String email = UUID.randomUUID() + "@example.test";
         register(email);
         String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
+        assertOnlyOneConfirmationSucceeds(() -> auth.confirmPasswordReset(email, token, "newPassword2"),
+                ErrorCode.INVALID_PASSWORD_RESET_TOKEN);
+    }
+
+    private void assertOnlyOneConfirmationSucceeds(Runnable action, ErrorCode... rejections) throws Exception {
         var start = new CountDownLatch(1);
         Callable<Boolean> confirm = () -> {
             start.await();
             try {
-                auth.confirmPasswordReset(email, token, "newPassword2");
+                action.run();
                 return true;
             } catch (BusinessException ex) {
-                assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_PASSWORD_RESET_TOKEN);
+                assertThat(ex.getErrorCode()).isIn((Object[]) rejections);
                 return false;
             }
         };

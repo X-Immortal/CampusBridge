@@ -1,12 +1,12 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.22 · **更新日期：** 2026-12-21
+**版本：** 1.23 · **更新日期：** 2026-12-21
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
 ## 登录、刷新与实名
 
-1. 向 `POST /auth/register/send-code` 提交邮箱，再向 `POST /auth/register` 提交 `email`、`password`、六位 `code` 及可选的 `nickname`。验证码按用途、邮箱和有效期校验。注册成功返回用户编号，同时开立零余额积分账户。欢迎通知在事务提交后写入。
+1. 向 `POST /auth/register/send-code` 提交 `email`，再向 `POST /auth/register/verify-code` 提交 `email` 和六位 `code`。验证成功即消耗验证码，返回的 `data.registrationToken` 仅保存在当前页面内存。5 分钟内向 `POST /auth/register/confirm` 提交同一 `email`、`registrationToken`、`password` 及可选的 `nickname`。收到 `INVALID_REGISTRATION_TOKEN` 时重新验证邮箱。注册成功返回用户编号，同时开立零余额积分账户。欢迎通知在事务提交后写入。原 `POST /auth/register` 仍接受 `email`、未使用的 `code`、`password` 及可选的 `nickname` 一次提交。
 2. 先调用 `GET /auth/csrf`，保存响应的 `XSRF-TOKEN` Cookie。向 `POST /auth/login` 提交邮箱与密码，同时发送该 Cookie 并把同一值放入 `X-XSRF-TOKEN` 请求头。登录和续期成功时，`data` 只含 `accessToken` 和 `expiresIn`（秒，值为 `900`）。设备刷新凭据存入 `HttpOnly; SameSite=Strict` 的 `CB-REFRESH` Cookie。默认同时为刷新和 CSRF Cookie 设置 `Secure`，可按[运行配置](development.md#运行配置)进行本地 HTTP 联调。同一浏览器再次登录时，服务端在完成账号复核和访问令牌签发后建立新会话，并撤销原刷新 Cookie 对应的会话。登录成功后先重新调用 `GET /auth/csrf`，再执行下一次认证写请求。
 3. 受保护资源使用 `Authorization: Bearer <accessToken>`。访问令牌过期时，以同样的 CSRF 头和 Cookie 调用 `POST /auth/refresh`。一次只发起一次刷新，所有等待请求复用刷新结果。刷新凭据每次轮换，已消费的凭据被再次使用会撤销该设备会话。刷新期限从登录算起为七天。普通 HTTP 请求按访问令牌中签发时的角色和实名资格授权。账号封禁后，新登录和续期均被拒绝，当前访问令牌按原定时间到期；若为限时封禁且已到达 `disabled_until`，登录或续期时自动恢复账号启用状态并清空到期时间与封禁原因。
 4. `POST /auth/logout` 使用刷新 Cookie 和 CSRF 凭据，撤销本设备会话并清除刷新和 CSRF Cookie。刷新 Cookie 缺失、无效或过期时仍返回 200。原刷新会话关联的 SSE 与 WebSocket 随撤销断开。已签发的访问令牌仍可用于普通 HTTP 请求直至到期。改密用 `PUT /account/password`，换绑邮箱使用 `PUT /account/email`、`PUT /account/email/confirm`。验证码只通过配置的邮件通道投递。
