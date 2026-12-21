@@ -912,6 +912,58 @@ INSERT INTO post_tags(post_id,tag,slot) VALUES
   (198,'哲学',0),
   (198,'数学',1);
 
+INSERT INTO posts(id,author_id,title,content,status,comments_closed,created_at,updated_at) VALUES
+  (199,32,'看完 GPT-Ada，建议给《具身智能前沿技术》改个名','《具身智能科技发展史》
+刚看完 GPT-Ada，打开第一周的课件，第一页写着“目前还很难做到以下几点”。好消息是这页老师画了重点。','PUBLISHED',0,@seed_time - INTERVAL 4 MINUTE,@seed_time - INTERVAL 4 MINUTE),
+  (200,40,'看完 gpt-ada，突然觉得学医也挺好','本来想在宿舍群说医生总得有人当吧，病人问这事你能负责吗，起码得有人坐对面。
+打到这里突然发现，我对自己未来职业的信心居然来自我能背锅','PUBLISHED',0,@seed_time - INTERVAL 9 MINUTE,@seed_time - INTERVAL 9 MINUTE),
+  (201,13,'GPT-Ada 拿花瓶时把另一只手抬起来，我以为是要扶一下','结果是拿手腕上的摄像头从侧面看一眼。刚才把那两秒来回拖了四五次。我们做抓取的时候视野一挡住，组里第一反应是再买个摄像头','PUBLISHED',0,@seed_time - INTERVAL 27 MINUTE,@seed_time - INTERVAL 27 MINUTE),
+  (202,34,'我的 CPU 还在数码管上显示学号','GPT-Ada 那个 64 位乱序核已经在仿真里起 Linux 了。我下楼拿外卖前给自己的板子按了下复位，回来数码管上依然是去年的学长的学号。','PUBLISHED',0,@seed_time - INTERVAL 46 MINUTE,@seed_time - INTERVAL 46 MINUTE),
+  (203,38,'今天琴房多了个我比不过的','GPT-Ada 弹糖梅仙子那段，59个音漏了12个，练了不到二十分钟全按对了。看完第一反应是这琴凳还能不能再往前挪点。第二反应是我怎么开始替机械臂操心坐姿了','PUBLISHED',0,@seed_time - INTERVAL 34 MINUTE,@seed_time - INTERVAL 34 MINUTE),
+  (204,3,'先别卸载重装了，模型列表里找不到 GPT-Ada','我对着室友的电脑看了十分钟，又去看了一眼公告，Voyager 是给合作机构的。刚才群里那个说已经用上的同学，点开是他自己建的项目，项目名叫 Ada','PUBLISHED',0,@seed_time - INTERVAL 67 MINUTE,@seed_time - INTERVAL 67 MINUTE),
+  (205,25,'我妈发来 GPT-Ada 和宇宙加速膨胀的新闻，问我毕设还做不做','我说我在研究怎么把望远镜拍糊了的几张图挑出去。她说，那你把没糊的都发给它啊。
+挺好，第一次有人在我介绍完毕设以后提出这么具体的建议。','PUBLISHED',0,@seed_time - INTERVAL 73 MINUTE,@seed_time - INTERVAL 73 MINUTE),
+  (206,5,'有没有人也把那行小字看成了“58秒拿出花瓶”','好险，差点往推送里这么写。回去放大看了，是四次加起来大约73分钟剪成58秒，里面还有连接中断。关于 GPT-Ada 的那张时间轴我先撤了，转过的朋友帮忙说下','PUBLISHED',0,@seed_time - INTERVAL 55 MINUTE,@seed_time - INTERVAL 55 MINUTE),
+  (207,42,'GPT-Ada 那个游戏演示下面有一行“除了音乐”','我把截图发给了做配乐的高中同桌。他回了我一张图，是我前两天刚发给他的 Lyria 4','PUBLISHED',0,@seed_time - INTERVAL 90 MINUTE,@seed_time - INTERVAL 90 MINUTE),
+  (208,22,'本质哥群名后续','看完 GPT-Ada，组长把「具身智能天使轮」改成了「南京大学生具身智能考古队」。他说明早开会各自带一个短期内还做不了的事。我准备带小车去，让它当他面再飞出去一次。','PUBLISHED',0,@seed_time - INTERVAL 21 MINUTE,@seed_time - INTERVAL 21 MINUTE),
+  (209,21,'看完那辆林子里的拉力车，决定不删周五的翻车片了','Voyager 里那段在 Blender 里算车轮碰到路面以后镜头怎么抖。我的漫游镜头从门口进来莫名其妙往下沉了一截，找了一晚上才发现地板低了十五公分。明天正好拿去讲无障碍','PUBLISHED',0,@seed_time - INTERVAL 103 MINUTE,@seed_time - INTERVAL 103 MINUTE),
+  (210,11,'看隔壁医学生说签字想起我们模拟法庭了','上次模拟法庭对方问我们引用的判例到底在哪儿，组里最先看向我的居然是把那条复制进来的人。晚上看 GPT-Ada 刷屏，先把周四要用的三个案号又查了一遍','PUBLISHED',0,@seed_time - INTERVAL 7 MINUTE,@seed_time - INTERVAL 7 MINUTE),
+  (211,23,'老师在课件最后新添了一页 GPT-Ada','群里安静了七分钟。终于有人替全班问了“请问老师这页需要掌握到什么程度”','PUBLISHED',0,@seed_time - INTERVAL 115 MINUTE,@seed_time - INTERVAL 115 MINUTE);
+
+INSERT INTO post_tags(post_id,tag,slot) VALUES
+  (199,'GPT-Ada',0),
+  (199,'具身智能',1),
+  (199,'期末周',2),
+  (200,'GPT-Ada',0),
+  (200,'树洞',1),
+  (200,'学医',2),
+  (201,'GPT-Ada',0),
+  (201,'机器人',1),
+  (202,'GPT-Ada',0),
+  (202,'计组',1),
+  (202,'RISC-V',2),
+  (203,'GPT-Ada',0),
+  (203,'浦口',1),
+  (203,'音乐',2),
+  (204,'Voyager',0),
+  (204,'GPT-Ada',1),
+  (205,'GPT-Ada',0),
+  (205,'物理',1),
+  (205,'科研',2),
+  (206,'具身智能',0),
+  (206,'校报',1),
+  (207,'游戏开发',0),
+  (207,'实习',1),
+  (208,'GPT-Ada',0),
+  (208,'课设',1),
+  (209,'建筑',0),
+  (209,'渲染',1),
+  (210,'AI',0),
+  (210,'法学',1),
+  (211,'GPT-Ada',0),
+  (211,'期末周',1),
+  (211,'选课',2);
+
 INSERT INTO replies(id,post_id,author_id,parent_reply_id,root_reply_id,content,created_at) VALUES
   (301,1,3,NULL,NULL,'我今天坐的那张长桌，底下有个开关，得弯腰看',@seed_time - INTERVAL 6162 MINUTE),
   (302,1,2,301,301,'！！一直以为是坏的',@seed_time - INTERVAL 4868 MINUTE),
@@ -1331,6 +1383,69 @@ INSERT INTO replies(id,post_id,author_id,parent_reply_id,root_reply_id,content,c
   (579,198,20,578,578,'这句借我放最后一页行吗',@seed_time - INTERVAL 111 MINUTE),
   (580,198,3,579,578,'可以，留个空白让他们自己答',@seed_time - INTERVAL 88 MINUTE);
 
+INSERT INTO replies(id,post_id,author_id,parent_reply_id,root_reply_id,content,created_at) VALUES
+  (581,199,42,NULL,NULL,'发展史也行，能不能算人文通识',@seed_time - INTERVAL 219 SECOND),
+  (582,199,34,NULL,NULL,'副标题就叫“错误的探索与拨乱反正”',@seed_time - INTERVAL 208 SECOND),
+  (583,199,32,582,582,'你来当课代表',@seed_time - INTERVAL 196 SECOND),
+  (584,199,22,NULL,NULL,'我比较关心考试写课件的还是写昨晚的',@seed_time - INTERVAL 171 SECOND),
+  (585,199,23,584,584,'闭卷按老师的，开卷按打印店关门前的',@seed_time - INTERVAL 149 SECOND),
+  (586,199,3,NULL,NULL,'别改了 你们下一届师弟师妹搜不到往年题了',@seed_time - INTERVAL 108 SECOND),
+  (587,199,17,584,584,'我们老师刚在群里回了四个字',@seed_time - INTERVAL 91 SECOND),
+  (588,199,22,587,584,'展开说说',@seed_time - INTERVAL 64 SECOND),
+  (589,199,17,588,584,'言之有理',@seed_time - INTERVAL 47 SECOND),
+  (590,199,32,589,584,'那四个字是不是本来就是在回你们改名的建议',@seed_time - INTERVAL 16 SECOND),
+  (591,200,7,NULL,NULL,'我室友刚也这么说',@seed_time - INTERVAL 506 SECOND),
+  (592,200,11,NULL,NULL,'你这话让法学生也短暂地安心了一下',@seed_time - INTERVAL 483 SECOND),
+  (593,200,18,NULL,NULL,'所以我辛辛苦苦读到毕业，换来的是一个签字位吗',@seed_time - INTERVAL 462 SECOND),
+  (594,200,40,593,593,'我发完也觉得哪里不对',@seed_time - INTERVAL 429 SECOND),
+  (595,200,7,594,593,'我今天见习碰到个阿姨，她其实早就听明白了，等老师回来又问了一遍，主要想让她女儿也听到。这个我还挺想学的',@seed_time - INTERVAL 384 SECOND),
+  (596,200,2,NULL,NULL,'计科这边也有人签字，叫同意上线',@seed_time - INTERVAL 309 SECOND),
+  (597,200,3,596,596,'你签完下班，半夜打给我',@seed_time - INTERVAL 254 SECOND),
+  (598,200,2,597,596,'你刚才不是还说没睡吗',@seed_time - INTERVAL 214 SECOND),
+  (599,200,40,595,593,'这条留一下。比我寝室那三个“锅”有用多了',@seed_time - INTERVAL 165 SECOND),
+  (600,201,22,NULL,NULL,'我也看了两遍，第一次以为左手没抓到哈哈',@seed_time - INTERVAL 25 MINUTE),
+  (601,201,32,NULL,NULL,'求个进度条 我只找到左右两边同时放的那个',@seed_time - INTERVAL 23 MINUTE),
+  (602,201,13,601,601,'再往下翻，单独一段从 3D 打印机里往外拿花瓶的',@seed_time - INTERVAL 20 MINUTE),
+  (603,201,34,NULL,NULL,'我们组有个人干过这个。拿手机开着前置伸进柜子里看后面的线插对没有',@seed_time - INTERVAL 19 MINUTE),
+  (604,201,9,603,603,'最后相册里全是自己的下巴',@seed_time - INTERVAL 15 MINUTE),
+  (605,201,13,NULL,NULL,'晚上想拍两段给答辩用，用纸杯就行。有闲的手机夹出借吗',@seed_time - INTERVAL 11 MINUTE),
+  (606,201,22,605,605,'我有个夹床头的，弹簧有点紧',@seed_time - INTERVAL 8 MINUTE),
+  (607,202,3,NULL,NULL,'你确定下进去的是你这次生成的文件吗',@seed_time - INTERVAL 43 MINUTE),
+  (608,202,34,607,607,'我刚才也这么想的，所以把学号最后一位改成了 F',@seed_time - INTERVAL 40 MINUTE),
+  (609,202,42,608,607,'变了吗',@seed_time - INTERVAL 36 MINUTE),
+  (610,202,34,609,607,'变了，我自己的学号前七位和他一样',@seed_time - INTERVAL 28 MINUTE),
+  (611,202,15,610,607,'我读了三遍，决定把对你们院的担心收回来一点',@seed_time - INTERVAL 22 MINUTE),
+  (612,202,22,NULL,NULL,'看见你写了仿真很欣慰，我们群里已经传成流片开机了',@seed_time - INTERVAL 17 MINUTE),
+  (613,203,31,NULL,NULL,'我在听它最后几下的轻重。按对了，跟我想听的还是有点差别',@seed_time - INTERVAL 32 MINUTE),
+  (614,203,38,613,613,'要不你弹一遍同一段我背过身听听',@seed_time - INTERVAL 28 MINUTE),
+  (615,203,33,NULL,NULL,'真要盲听吗，我可以录。别一条现场一条手机外放啊',@seed_time - INTERVAL 25 MINUTE),
+  (616,203,31,615,615,'我带电钢，先说好我也不保证全对',@seed_time - INTERVAL 21 MINUTE),
+  (617,203,38,616,615,'那就这周排练完试一次，谁都不许提前笑',@seed_time - INTERVAL 17 MINUTE),
+  (618,204,2,NULL,NULL,'你可以直接报我名字',@seed_time - INTERVAL 64 MINUTE),
+  (619,204,17,NULL,NULL,'那你为什么还截了半张图',@seed_time - INTERVAL 58 MINUTE),
+  (620,204,2,619,619,'下面是我写到一半的年终总结啊',@seed_time - INTERVAL 56 MINUTE),
+  (621,205,6,NULL,NULL,'我爸问得简单些，他问我那两篇看完没有',@seed_time - INTERVAL 71 MINUTE),
+  (622,205,25,621,621,'你看到哪了',@seed_time - INTERVAL 65 MINUTE),
+  (623,205,6,622,621,'刚把两个预印本的标签页固定好了',@seed_time - INTERVAL 62 MINUTE),
+  (624,206,13,NULL,NULL,'就说我怎么等那扇门开等了这么久',@seed_time - INTERVAL 51 MINUTE),
+  (625,206,33,NULL,NULL,'那也别拿73除以4吧 不知道断了多久',@seed_time - INTERVAL 44 MINUTE),
+  (626,206,5,625,625,'嗯，我把用时那栏整个删了',@seed_time - INTERVAL 39 MINUTE),
+  (627,207,31,NULL,NULL,'你俩这关系还挺好',@seed_time - INTERVAL 76 MINUTE),
+  (628,208,17,NULL,NULL,'我出一个，准时散会',@seed_time - INTERVAL 19 MINUTE),
+  (629,208,6,NULL,NULL,'先别飞，我还没给你讲完上回那张图',@seed_time - INTERVAL 18 MINUTE),
+  (630,208,13,NULL,NULL,'所以你们最后那两个弯过了吗',@seed_time - INTERVAL 13 MINUTE),
+  (631,208,22,630,630,'过了。把黑胶带撕下来重新贴，弯改大了一点',@seed_time - INTERVAL 11 MINUTE),
+  (632,209,36,NULL,NULL,'等一下 你上周借我的那版里也有这十五公分吗',@seed_time - INTERVAL 94 MINUTE),
+  (633,209,21,632,632,'……你把文件名发我一下',@seed_time - INTERVAL 89 MINUTE),
+  (634,210,40,NULL,NULL,'同为签字人，下课一起去吃个饭吧',@seed_time - INTERVAL 219 SECOND),
+  (635,210,11,634,634,'周四可以，你们几点下',@seed_time - INTERVAL 95 SECOND),
+  (636,211,28,NULL,NULL,'回了吗',@seed_time - INTERVAL 112 MINUTE),
+  (637,211,23,636,636,'回了个收到',@seed_time - INTERVAL 104 MINUTE);
+
+UPDATE posts SET pinned_reply_id=582 WHERE id=199;
+UPDATE posts SET pinned_reply_id=600 WHERE id=201;
+UPDATE posts SET pinned_reply_id=607 WHERE id=202;
+
 UPDATE posts SET pinned_reply_id=465 WHERE id=161;
 UPDATE posts SET pinned_reply_id=473 WHERE id=162;
 UPDATE posts SET pinned_reply_id=478 WHERE id=163;
@@ -1358,8 +1473,10 @@ SELECT u.id,'POST',p.id,kind.action,
 FROM posts p CROSS JOIN users u CROSS JOIN (SELECT 'LIKE' action UNION ALL SELECT 'MARK') kind
 WHERE p.status='PUBLISHED' AND u.id>1 AND u.id<>p.author_id
   AND MOD(CRC32(CONCAT(p.id,kind.action,u.id)),100) <
-      CASE WHEN kind.action='MARK' THEN IF(p.id IN (1,6,7,18,19,23,35,45,95,99,112,120,136,144,164,165,166,170,173,192),20,MOD(p.id*11,6))
+      CASE WHEN kind.action='MARK' THEN IF(p.id IN (1,6,7,18,19,23,35,45,95,99,112,120,136,144,164,165,166,170,173,192,201,204,206),20,MOD(p.id*11,6))
            WHEN p.id IN (5,6,8,15,17,25,37,51,90,94,98,112,115,116,123,128,134,161,162,163,164,168,169,171,175,181,184,198) THEN 36
+           WHEN p.id IN (199,200) THEN 18
+           WHEN p.id IN (201,202,203,208) THEN 30
            ELSE MOD(p.id*13,12) END;
 INSERT INTO post_interactions(user_id,target_type,target_id,type,created_at)
 SELECT u.id,'REPLY',r.id,'LIKE',
@@ -1505,6 +1622,11 @@ INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campu
   (139,34,'AGENCY','APPLICATION','学术人格一页纸，有人愿意读十秒吗','今晚截止。我们想知道不听介绍的话，你读十秒能不能看出我们做了个什么。手机上看就好，不用到现场','苏州','西区教学楼',NULL,@seed_time + INTERVAL 9 HOUR,@seed_time + INTERVAL 15 HOUR,'FREE',NULL,NULL,'看完跟我说第一眼记住的东西，别再翻回去看',0,'OPEN',@seed_time - INTERVAL 390 MINUTE,@seed_time - INTERVAL 390 MINUTE),
   (140,25,'TUTORING','DIRECT_ACCEPT','求捋一下黎曼积分这章的上下和','复习讲义上一张图画了两排小矩形。看懂图了，换成式子就不知道该把上下界写在哪。求借白板讲一道，我可以教你拍星轨','仙林','天文楼',NULL,@seed_time + INTERVAL 17 HOUR,@seed_time + INTERVAL 38 HOUR,'FREE',NULL,NULL,'我自己再画一次，能写出对应的两个和',0,'OPEN',@seed_time - INTERVAL 370 MINUTE,@seed_time - INTERVAL 370 MINUTE);
 
+INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,delivery_location,deadline,delivery_deadline,reward_type,reward_amount,reward_description,completion_standard,requires_proof,status,created_at,updated_at) VALUES
+  (141,13,'AGENCY','APPLICATION','借个能夹桌沿的手机架，拍一下纸杯侧面','想给组里讲 GPT-Ada 拿花瓶那一下。正面拍看不出来杯子歪了多少，想再架个旧手机从侧面拍。就拿手比划，不上机器。','仙林','工程楼一楼',NULL,@seed_time + INTERVAL 15 HOUR,@seed_time + INTERVAL 22 HOUR,'FREE',NULL,NULL,'能夹在两指厚的桌边，拍完当场还',0,'OPEN',@seed_time - INTERVAL 10 MINUTE,@seed_time - INTERVAL 10 MINUTE),
+  (142,38,'AGENCY','APPLICATION','钢琴盲听缺双耳朵，十分钟','我们打算录一小段糖梅仙子，跟 Ada 那条放一起听。弹的人和剪的人都知道顺序，求一个没看过视频的，听完说说你是从哪里听出来的。','浦口','浦口琴房',NULL,@seed_time + INTERVAL 40 HOUR,@seed_time + INTERVAL 49 HOUR,'OFFLINE',NULL,'排练结束请你喝杯热巧','听两段各选一次，猜错也可以',0,'OPEN',@seed_time - INTERVAL 17 MINUTE,@seed_time - INTERVAL 17 MINUTE),
+  (143,5,'TUTORING','APPLICATION','找个做过机器人展示的帮忙看下采访提纲','准备写一篇 GPT-Ada 和大家手上课设的对照。剪辑过的片段能看出什么，哪些还得问演示的人？想先拿自己社团去年的视频过一遍。','仙林','校报编辑室',NULL,@seed_time + INTERVAL 21 HOUR,@seed_time + INTERVAL 37 HOUR,'FREE',NULL,NULL,'帮我把最容易问偏的两个问题改掉，线上也行',0,'OPEN',@seed_time - INTERVAL 41 MINUTE,@seed_time - INTERVAL 41 MINUTE);
+
 INSERT INTO tasks(id,requester_id,provider_id,category,matching_mode,title,description,campus,location,deadline,delivery_deadline,reward_type,reward_amount,reward_description,completion_standard,status,created_at,accepted_at,completed_at,cancelled_at,cancellation_reason,updated_at) VALUES
   (77,2,5,'AGENCY','DIRECT_ACCEPT','翻拍四页老书给我做汇报','四本书都夹了纸条，只拍里面那两行手写的题词，下面署名别放进去','仙林','图书馆',@seed_time - INTERVAL 180 HOUR,@seed_time - INTERVAL 156 HOUR,'ONLINE',20,NULL,'四张原图，投到大屏还能看清','COMPLETED',@seed_time - INTERVAL 192 HOUR,@seed_time - INTERVAL 190 HOUR,@seed_time - INTERVAL 184 HOUR,NULL,NULL,@seed_time - INTERVAL 184 HOUR),
   (78,3,2,'AGENCY','DIRECT_ACCEPT','借台苹果电脑试一下我们组的网站','全组都是Windows，老师平时用Safari。想在答辩前找个人帮点一遍登录和上传','仙林','计科楼',@seed_time - INTERVAL 270 HOUR,@seed_time - INTERVAL 246 HOUR,'FREE',NULL,NULL,'告诉我哪个页面没反应，截个图','COMPLETED',@seed_time - INTERVAL 282 HOUR,@seed_time - INTERVAL 280 HOUR,@seed_time - INTERVAL 274 HOUR,NULL,NULL,@seed_time - INTERVAL 274 HOUR),
@@ -1620,6 +1742,13 @@ INSERT INTO task_applications(id,task_id,applicant_id,message,status,created_at)
   (49,135,4,'我投商分的，今晚能帮看排版和项目描述','PENDING',@seed_time - INTERVAL 92 MINUTE),
   (50,137,33,'我剪舞蹈视频调过拍子，可以一段段帮你找','PENDING',@seed_time - INTERVAL 21 MINUTE),
   (51,139,32,'之前只试了原型，你们那页我还没见过','PENDING',@seed_time - INTERVAL 301 MINUTE);
+
+INSERT INTO task_applications(id,task_id,applicant_id,message,status,created_at) VALUES
+  (52,141,22,'我那个床头支架能掰弯，夹子大概能张开五厘米','PENDING',@seed_time - INTERVAL 6 MINUTE),
+  (53,141,9,'桌面三脚架行不行？可以带去试一下','PENDING',@seed_time - INTERVAL 3 MINUTE),
+  (54,142,33,'我能帮录，但录完就不方便猜了。能带室友一起来听吗','PENDING',@seed_time - INTERVAL 13 MINUTE),
+  (55,142,31,'我去隔壁班问了个学妹，可以让她只听不看','PENDING',@seed_time - INTERVAL 8 MINUTE),
+  (56,143,32,'我有上次演示的三条失败录像，跟剪完那版放一起特别明显','PENDING',@seed_time - INTERVAL 26 MINUTE);
 
 INSERT INTO completion_proofs(id,delivery_deadline,task_id,submitter_id,description,submitted_at) VALUES
   (1,(SELECT delivery_deadline FROM tasks WHERE id=1),1,3,'六张都在，逸夫楼连廊交的。清单拍给你了。',@seed_time - INTERVAL 149 HOUR),
@@ -2014,6 +2143,24 @@ INSERT INTO messages(id,conversation_id,sender_id,type,content,context_type,cont
   (147,37,34,'TEXT','那咱俩数据别放一列了',NULL,NULL,@seed_time - INTERVAL 11 MINUTE),
   (148,37,17,'TEXT','嗯 我组会第一页先放 I-JEPA 原图',NULL,NULL,@seed_time - INTERVAL 8 MINUTE);
 
+INSERT INTO conversations(id,user_a_id,user_b_id,created_at) VALUES
+  (38,13,22,@seed_time - INTERVAL 7 MINUTE),
+  (39,33,38,@seed_time - INTERVAL 15 MINUTE),
+  (40,11,40,@seed_time - INTERVAL 3 MINUTE);
+
+INSERT INTO messages(id,conversation_id,sender_id,type,content,context_type,context_id,created_at) VALUES
+  (149,38,22,'TEXT','你是要拍杯子口还是杯子底？','POST',201,@seed_time - INTERVAL 7 MINUTE),
+  (150,38,13,'TEXT','得连着桌面一起拍，我想让大家看到它其实歪着',NULL,NULL,@seed_time - INTERVAL 6 MINUTE),
+  (151,38,22,'TEXT','那你坐靠过道那头，靠墙这边夹子掰不开','TASK',141,@seed_time - INTERVAL 4 MINUTE),
+  (152,38,13,'TEXT','好，和你上次切小车底盘那张桌子一样厚',NULL,NULL,@seed_time - INTERVAL 2 MINUTE),
+  (153,39,33,'TEXT','如果从你第一次按键就开始录，那肯定能听到琴房门响','POST',203,@seed_time - INTERVAL 15 MINUTE),
+  (154,39,38,'TEXT','哈哈哈哈那你留两秒空的把前面切掉',NULL,NULL,@seed_time - INTERVAL 12 MINUTE),
+  (155,39,33,'TEXT','我室友说她从来没听过这首，能来玩吗','TASK',142,@seed_time - INTERVAL 10 MINUTE),
+  (156,39,38,'TEXT','太能了！先别给她看帖子',NULL,NULL,@seed_time - INTERVAL 7 MINUTE),
+  (157,40,11,'TEXT','周四十一点四十下课，还是汉口路？','POST',210,@seed_time - INTERVAL 3 MINUTE),
+  (158,40,40,'TEXT','好，我想吃上次那家锅贴',NULL,NULL,@seed_time - INTERVAL 2 MINUTE),
+  (159,40,11,'TEXT','行。这顿我来背',NULL,NULL,@seed_time - INTERVAL 1 MINUTE);
+
 UPDATE conversations c SET last_message_id=(SELECT MAX(m.id) FROM messages m WHERE m.conversation_id=c.id),
   last_message_at=(SELECT MAX(m.created_at) FROM messages m WHERE m.conversation_id=c.id);
 INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_id,last_read_at)
@@ -2091,6 +2238,14 @@ INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_
   (36,40,143,@seed_time - INTERVAL 53 MINUTE),
   (37,17,148,@seed_time - INTERVAL 8 MINUTE),
   (37,34,148,@seed_time - INTERVAL 8 MINUTE);
+
+INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_id,last_read_at) VALUES
+  (38,13,152,@seed_time - INTERVAL 2 MINUTE),
+  (38,22,151,@seed_time - INTERVAL 4 MINUTE),
+  (39,33,156,@seed_time - INTERVAL 7 MINUTE),
+  (39,38,156,@seed_time - INTERVAL 7 MINUTE),
+  (40,11,159,@seed_time - INTERVAL 1 MINUTE),
+  (40,40,158,@seed_time - INTERVAL 2 MINUTE);
 
 INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(29,30),(2,44);
 
