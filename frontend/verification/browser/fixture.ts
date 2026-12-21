@@ -1,4 +1,4 @@
-import { after, before, it } from 'node:test'
+import { after, it } from 'node:test'
 import { chromium, type Browser, type Page, type Route } from 'playwright'
 import { preview, type PreviewServer } from 'vite'
 
@@ -7,6 +7,7 @@ let browser: Browser
 
 export const me = { id: 2, userId: 2, role: 'USER', nickname: '小陈', verified: true }
 const token = 'test.' + btoa(JSON.stringify({ sub: '2', sid: 'test', role: me.role, verified: true })) + '.test'
+export const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yWhsAAAAASUVORK5CYII=', 'base64')
 export const post = { id: 1, authorId: 2, authorName: me.nickname, title: '同学们在哪里自习', content: '有没有推荐的地方？',
   status: 'PUBLISHED', viewerLiked: false, viewerMarked: false, likeCount: 3, markCount: 0, replyCount: 0 }
 export const result = (route: Route, data: unknown) => route.fulfill({ json: { code: 'SUCCESS', data } })
@@ -16,10 +17,6 @@ const fixtures: Record<string, unknown> = {
   '/posts/tags/recommended': [], '/points': { balance: 80, frozenBalance: 0 }
 }
 
-before(async () => {
-  server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false, proxy: {} } })
-  browser = await chromium.launch()
-})
 after(async () => {
   await browser?.close()
   await server?.close()
@@ -31,6 +28,8 @@ export function siteUrl(path = '/') {
 
 export function browserTest(name: string, run: (page: Page) => Promise<void>) {
   it(name, async t => {
+    server ??= await preview({ preview: { host: '127.0.0.1', port: 0, open: false, proxy: {} } })
+    browser ??= await chromium.launch()
     const context = await browser.newContext({ baseURL: siteUrl(), locale: 'zh-CN' })
     t.after(() => context.close())
     context.setDefaultTimeout(5000)
@@ -41,4 +40,14 @@ export function browserTest(name: string, run: (page: Page) => Promise<void>) {
     })
     await run(await context.newPage())
   })
+}
+
+export async function mockOpenDispute(page: Page) {
+  const detail = { dispute: { id: 3, taskId: 1, status: 'OPEN', handlerId: 9 }, latestEvidenceId: 4 }
+  await page.route('**/api/v1/disputes/3', route => result(route, detail))
+  await page.route('**/api/v1/tasks/1', route => result(route, {
+    id: 1, title: '帮忙搬桌子', requesterId: 2, myRole: 'REQUESTER', providerId: 4, providerName: '小林',
+    rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN', status: 'DISPUTED'
+  }))
+  return detail
 }

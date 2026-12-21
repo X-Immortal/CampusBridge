@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browserTest, me, result } from './fixture'
+import { browserTest, me, mockOpenDispute, result } from './fixture'
 
 async function signInAdmin(page: Page) {
   const accessToken = 'test.' + btoa(JSON.stringify({ sub: '9', sid: 'admin', role: 'ADMIN' })) + '.test'
@@ -126,4 +126,62 @@ browserTest('实名审核只提交确认的关键词，切换状态保留搜索�
   assert.deepEqual(queries, [
     [null, 'PENDING', '1'], ['小林', 'PENDING', '1'], ['小林', null, '1'], [null, null, '1']
   ])
+})
+
+browserTest('合并处分携带原举报范围，取消封禁后不再提交天数', async page => {
+  await signInAdmin(page)
+  const scope = { latestReportId: 8, reportCount: 2 }
+  await page.route('**/api/v1/admin/reports/7', route => result(route, {
+    id: 7, targetType: 'POST', targetId: 10, targetOwnerId: 4, status: 'PENDING', scope
+  }))
+  let submitted: unknown
+  await page.route('**/api/v1/admin/reports/7/punish', route => {
+    submitted = route.request().postDataJSON()
+    return result(route, null)
+  })
+  await page.goto('/admin/reports/7')
+  await page.getByRole('button', { name: '合并处分' }).click()
+  const dialog = page.getByRole('dialog', { name: '合并处分' })
+  await dialog.getByText('一般', { exact: true }).click()
+  await page.getByRole('option', { name: '严重' }).click()
+  const ban = dialog.getByText(/同时封禁责任账号/)
+  await ban.click()
+  const days = dialog.getByRole('spinbutton')
+  await days.fill('14')
+  await days.blur()
+  await dialog.getByRole('button', { name: '处分并封禁 14 天' }).waitFor()
+  await ban.click()
+  await dialog.getByRole('textbox').fill('  重复发布违规广告  ')
+  await dialog.getByRole('button', { name: '确认合并处分' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.deepEqual(submitted, { scope, severity: 'SEVERE', decisionNote: '重复发布违规广告', disableAccount: false })
+})
+
+browserTest('裁决时发现新材料，保留说明并按最新材料重新选择结论', async page => {
+  await signInAdmin(page)
+  const detail = await mockOpenDispute(page)
+  const submissions: unknown[] = []
+  await page.route('**/api/v1/admin/disputes/3/ruling', route => {
+    submissions.push(route.request().postDataJSON())
+    if (submissions.length === 1) {
+      detail.latestEvidenceId = 5
+      return route.fulfill({ status: 409, json: { code: 'RESOURCE_CONFLICT', message: '有新的补充材料' } })
+    }
+    return result(route, null)
+  })
+  await page.goto('/admin/disputes/3')
+  const open = page.getByRole('button', { name: '提交裁决' })
+  const dialog = page.getByRole('dialog', { name: '处理任务争议' })
+  const explanation = dialog.getByRole('textbox')
+  const note = '双方均已确认完成搬运'
+  for (const attempt of [1, 2]) {
+    await open.click()
+    await dialog.getByText('请选择', { exact: true }).click()
+    await page.getByRole('option', { name: '认定接单人已完成任务' }).click()
+    if (attempt === 1) await explanation.fill(note)
+    else assert.equal(await explanation.inputValue(), note)
+    await dialog.getByRole('button', { name: '提交最终裁决' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+  }
+  assert.deepEqual(submissions, [4, 5].map(latestEvidenceId => ({ ruling: 'FAVOR_PROVIDER', note, latestEvidenceId })))
 })

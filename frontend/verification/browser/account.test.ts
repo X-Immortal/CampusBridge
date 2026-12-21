@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { browserTest, me, result } from './fixture'
+import { browserTest, image, me, result } from './fixture'
 
 for (const flow of ['注册', '重置密码', '修改密码']) {
   browserTest(`${flow}校验两次密码并仅提交对应凭据`, async page => {
@@ -52,7 +52,6 @@ browserTest('资料编辑和头像卡片共用一次查询，上传头像及跨�
     else reads++
     return result(route, profile)
   })
-  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yWhsAAAAASUVORK5CYII=', 'base64')
   await context.route('**/api/v1/users/me/avatar', route => {
     profile.avatarUrl = '/api/v1/users/2/avatar'
     return result(route, { avatarUrl: profile.avatarUrl })

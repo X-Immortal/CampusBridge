@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { browserTest, post, result } from './fixture'
+import { browserTest, image, mockOpenDispute, post, result } from './fixture'
 
 browserTest('私信拉黑后收起输入框，解除后恢复输入', async page => {
   await page.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
@@ -147,4 +147,56 @@ browserTest('从帖子和同学搜索进入同一会话，只有帖子入口带�
   assert.equal(await search.inputValue(), '')
   assert.equal(await quote.count(), 0)
   assert.deepEqual(requests, [{ peerUserId: 4 }, { peerUserId: 4 }])
+})
+
+for (const [title, endpoint] of [['申请取消任务', 'negotiations'], ['申请平台介入', 'disputes']]) {
+  browserTest(`${title}只提交当前弹窗中的原因`, async page => {
+    await page.route('**/api/v1/tasks/1', route => result(route, {
+      id: 1, title: '帮忙搬桌子', requesterId: 2, myRole: 'REQUESTER', providerId: 4, providerName: '小林',
+      rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN', status: 'IN_PROGRESS',
+      deliveryDeadline: '2099-03-05T12:00:00', cancellationAt: '2099-03-06T12:00:00'
+    }))
+    const requests: unknown[] = []
+    await page.route('**/api/v1/tasks/1/{negotiations,disputes}', route => {
+      const request = route.request()
+      requests.push([new URL(request.url()).pathname, request.postDataJSON()])
+      return result(route, { id: 3 })
+    })
+    await page.goto('/tasks/1')
+    await page.getByRole('button', { name: '更多任务操作' }).click()
+    await page.getByRole('menuitem', { name: title }).click()
+    const dialog = page.getByRole('dialog', { name: title })
+    const submit = dialog.getByRole('button', { name: '提交申请' })
+    await submit.click()
+    await dialog.getByText(/请填写(取消原因|问题描述)/).waitFor()
+    assert.deepEqual(requests, [])
+    await dialog.getByRole('textbox').fill('  活动时间有变  ')
+    await submit.click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.deepEqual(requests, [[`/api/v1/tasks/1/${endpoint}`, { reason: '活动时间有变' }]])
+  })
+}
+
+browserTest('平台介入后可仅上传图片补充材料', async page => {
+  await mockOpenDispute(page)
+  const endpoint = '**/api/v1/disputes/3/evidence/images'
+  await page.route(endpoint, route => result(route, null))
+  await page.goto('/disputes/3')
+  await page.getByRole('button', { name: '补充材料' }).click()
+  const dialog = page.getByRole('dialog', { name: '补充材料' })
+  const submit = dialog.getByRole('button', { name: '提交材料' })
+  await submit.click()
+  await dialog.getByText('请填写说明或添加图片').waitFor()
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'evidence.png', mimeType: 'image/png', buffer: image })
+  await dialog.getByRole('button', { name: '预览 evidence.png', exact: true }).waitFor()
+  const [request] = await Promise.all([page.waitForRequest(endpoint), submit.click()])
+  await dialog.waitFor({ state: 'hidden' })
+  const body = request.postDataBuffer()
+  assert.ok(body)
+  const data = await new Response(new Uint8Array(body), { headers: request.headers() }).formData()
+  const file = data.get('files')
+  assert.ok(file instanceof File)
+  assert.equal(file.name, 'evidence.png')
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), image)
+  assert.equal(data.has('note'), false)
 })
