@@ -145,7 +145,6 @@ async function saveAvatar() {
   gap: 14px;
 }
 
-.avatar-row :deep(.el-upload-list:empty) { display: none; }
 .avatar-row .el-button + .el-button { margin-left: 0; }
 .profile-grid :deep(.el-tag) {
   --el-tag-bg-color: var(--color-brand-soft);

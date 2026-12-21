@@ -2,6 +2,7 @@
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
 import { Image as ImageIcon, X } from '@lucide/vue'
 import { sendImageMessage, sendMessage } from '@/api/chat'
@@ -42,10 +43,8 @@ function selectImage(files?: FileList | null) {
     return
   }
   const file = files[0]
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-    notify('warning', '请选择不超过 5 MB 的 PNG、JPEG 或 WebP 图片')
-    return
-  }
+  const error = imageError(file)
+  if (error) return notify('warning', error)
   image.value = file
   editor.value?.focus()
 }
@@ -131,7 +130,7 @@ function keydown(event: KeyboardEvent) {
       <img :src="preview" alt="待发送图片" />
       <button type="button" :disabled="busy" aria-label="移除图片" @click="image = undefined"><X :size="15" /></button>
     </div>
-    <input ref="picker" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="pickImage" />
+    <input ref="picker" type="file" :accept="imageAccept" hidden @change="pickImage" />
     <button class="pick-image" type="button" :disabled="busy || !!image" aria-label="选择图片" title="选择图片，也可粘贴或拖入"
       @click="picker?.click()"><ImageIcon :size="21" :stroke-width="1.8" /></button>
     <textarea ref="editor" v-model="text" aria-label="私信消息" placeholder="发消息…" rows="1" maxlength="2000"

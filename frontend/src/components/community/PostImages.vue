@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
 import { ChevronLeft, ChevronRight, Plus, X } from '@lucide/vue'
 import type { Schema } from '@/api/types'
@@ -10,7 +11,6 @@ defineProps<{ disabled: boolean }>()
 const kept = defineModel<Schema<'FileView'>[]>('kept', { required: true })
 const files = defineModel<File[]>('files', { required: true })
 const picker = ref<HTMLInputElement>()
-const formats = ['image/png', 'image/jpeg', 'image/webp']
 const previews = new Map<File, string>()
 
 function refreshPreviews(images: File[]) {
@@ -59,11 +59,9 @@ function select(event: Event) {
   const input = event.target as HTMLInputElement
   const selected = Array.from(input.files ?? [])
   input.value = ''
-  if (selected.some(file => !formats.includes(file.type))) {
-    return notify('warning', '请选择 PNG、JPEG 或 WebP 图片')
-  }
-  if (selected.some(file => file.size > 5 * 1024 * 1024)) {
-    return notify('warning', '请选择单张不超过 5 MB 的图片')
+  for (const file of selected) {
+    const error = imageError(file)
+    if (error) return notify('warning', error)
   }
   if (kept.value.length + files.value.length + selected.length > maxPostImages) {
     return notify('warning', '最多添加 ' + maxPostImages + ' 张图片')
@@ -79,7 +77,7 @@ defineExpose({ choose })
 </script>
 
 <template>
-  <input ref="picker" type="file" hidden :accept="formats.join(',')" multiple :disabled="disabled" @change="select" />
+  <input ref="picker" type="file" hidden :accept="imageAccept" multiple :disabled="disabled" @change="select" />
   <div v-if="thumbnails.length" class="post-images">
     <div v-for="(image, index) in thumbnails" :key="image.key" class="thumbnail">
       <BusinessImage v-if="image.saved" :src="image.src" :alt="image.alt" :preview="false" />

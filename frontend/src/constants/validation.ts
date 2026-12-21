@@ -12,3 +12,11 @@ export const passwordRules: FormItemRule[] = [
 export const nicknameRules: FormItemRule[] = [
   { max: 20, pattern: /^(?!\s)(?!.*\s$)[^\p{Cc}]+$/u, message: '昵称最多 20 字，首尾不能有空白' }
 ]
+
+const imageTypes = ['image/png', 'image/jpeg', 'image/webp']
+export const imageAccept = imageTypes.join(',')
+
+export function imageError(file: File) {
+  if (!imageTypes.includes(file.type)) return '请选择 PNG、JPEG 或 WebP 图片'
+  if (file.size > 5 * 1024 * 1024) return '单张图片不能超过 5 MB'
+}
