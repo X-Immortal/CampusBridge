@@ -1,22 +1,19 @@
 <script setup lang="ts">
 import { announceChange } from '@/composables/tabChanges'
 import DeadlinePicker from './DeadlinePicker.vue'
-import ActionWarning from '@/components/shared/ActionWarning.vue'
-import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { ApiError } from '@/api/http'
 import { extendTask, handleNegotiation, proposeNegotiation } from '@/api/task'
 import { campusTimestamp, formatDateTime } from '@/composables/presentation'
 import { deliveryLimit, deliveryTimeError, releaseEffect } from '@/composables/task/taskState'
-import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
+import FormDialog from '@/components/shared/FormDialog.vue'
 import { useAction } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 
 type Decision = Schema<'HandleNegotiationRequest'>
-const formId = useId()
 const props = defineProps<{
   task: Schema<'TaskDetailView'>
   pending?: Schema<'NegotiationView'>
@@ -34,18 +31,13 @@ const reason = ref('')
 const proposed = ref<string>()
 const error = ref('')
 const labels = { EXTEND: '延长交付期限', RELEASE: '申请取消任务', REJECT: '拒绝申请' }
-const title = computed(() => mode.value ? labels[mode.value] : '')
-
-const { confirmDiscard } = useUnsavedChanges(
-  () => !!mode.value && (!!reason.value.trim() || !!proposed.value),
-  () => busy.value
-)
-
-async function close(done?: () => void) {
-  if (!await confirmDiscard()) return
-  mode.value = undefined
-  done?.()
+const submitLabels = { EXTEND: '确认延期', RELEASE: '提交申请', REJECT: '确认拒绝' }
+const help = {
+  EXTEND: '确认后立即生效。',
+  RELEASE: '申请 24 小时内有效。对方同意前，交付截止时间不变。提交完成说明或申请平台介入后，取消申请会失效。',
+  REJECT: undefined
 }
+const title = computed(() => mode.value ? labels[mode.value] : '')
 
 watch(() => props.pending?.id, () => { mode.value = undefined })
 
@@ -123,13 +115,12 @@ defineExpose({ busy, canExtend, mode, openExtend: () => open('EXTEND'), openRele
       <el-button type="primary" :loading="busy" @click="decide('ACCEPT')">同意取消任务</el-button>
     </template>
   </template>
-  <el-dialog :model-value="!!mode" :title="title" width="min(94vw, 480px)" append-to-body align-center destroy-on-close
-    :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy" :before-close="close">
-    <template #header="{ titleId, titleClass }">
-      <span :id="titleId" :class="titleClass">{{ title }}</span>
-      <HelpTip v-if="mode === 'RELEASE'" :label="title" text="申请 24 小时内有效。对方同意前，交付截止时间不变。提交完成说明或申请平台介入后，取消申请会失效。" />
-      <HelpTip v-else-if="mode === 'EXTEND'" :label="title" text="确认后立即生效。" />
-    </template>
+  <FormDialog
+    v-slot="{ formId }" :model-value="!!mode" @update:model-value="mode = undefined"
+    :title="title" width="min(94vw, 480px)" :busy="busy" :dirty="!!reason.trim() || !!proposed"
+    :help="mode && help[mode]" :warning="mode === 'RELEASE' ? '对方同意后，' + releaseEffect(task) : undefined"
+    :cancel-label="mode === 'RELEASE' ? '返回' : '取消'" :submit-label="mode ? submitLabels[mode] : ''"
+  >
     <el-form hide-required-asterisk :id="formId" label-position="top" :disabled="busy" @submit.prevent="submit">
       <template v-if="mode === 'EXTEND'">
         <dl class="deadlines tabular">
@@ -148,16 +139,7 @@ defineExpose({ busy, canExtend, mode, openExtend: () => open('EXTEND'), openRele
       </el-form-item>
       <p v-if="error" role="alert">{{ error }}</p>
     </el-form>
-    <template #footer>
-      <div class="actions">
-        <ActionWarning v-if="mode === 'RELEASE'">对方同意后，{{ releaseEffect(task) }}</ActionWarning>
-        <div class="actions">
-          <el-button :disabled="busy" @click="close()">{{ mode === 'RELEASE' ? '返回' : '取消' }}</el-button>
-          <el-button type="primary" :form="formId" native-type="submit" :loading="busy">{{ mode === 'EXTEND' ? '确认延期' : mode === 'REJECT' ? '确认拒绝' : '提交申请' }}</el-button>
-        </div>
-      </div>
-    </template>
-  </el-dialog>
+  </FormDialog>
 </template>
 
 <style scoped>

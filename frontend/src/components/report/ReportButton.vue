@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import LimitedInput from '@/components/shared/LimitedInput.vue'
-import { computed, reactive, ref, useId } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, reactive, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { reportTargets } from '@/constants/governance'
 import { submitReport } from '@/api/report'
 import type { Schema } from '@/api/types'
-import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
+import FormDialog from '@/components/shared/FormDialog.vue'
 import { useAction } from '@/composables/useRequest'
-import { useSessionStore } from '@/stores/session'
+import { useBrowsing } from '@/stores/browsing'
 
 const props = defineProps<{
   targetType: Schema<'CreateReport'>['targetType']
@@ -23,12 +22,10 @@ const title = computed(() => {
   if (props.targetType === 'REPLY' && props.isReply) return '举报回复'
   return '举报' + reportTargets[props.targetType]
 })
-const formId = useId()
 const other = '其他'
 const quickReasons = ['广告引流 / 联系方式违规', '虚假或误导信息', '言语骚扰 / 人身攻击', other]
-const session = useSessionStore()
-const route = useRoute()
-const router = useRouter()
+const browsing = useBrowsing()
+const discardPrompt = { title: '放弃这次举报？', message: '已填写的内容将丢失。', keep: '继续填写', discard: '放弃举报' }
 const form = ref<FormInstance>()
 const visible = ref(false)
 const data = reactive({ reason: '', customReason: '', description: '' })
@@ -39,24 +36,8 @@ const rules: FormRules<typeof data> = {
 }
 const { busy, run } = useAction()
 
-const { confirmDiscard } = useUnsavedChanges(
-  () => visible.value && !!(data.description.trim() || data.customReason.trim()),
-  () => visible.value && busy.value,
-  { prompt: { title: '放弃这次举报？', message: '已填写的内容将丢失。', keep: '继续填写', discard: '放弃举报' } }
-)
-
-async function close(done?: () => void) {
-  if (await confirmDiscard()) {
-    visible.value = false
-    done?.()
-  }
-}
-
 function open() {
-  if (!session.identity) {
-    if (router.hasRoute('login')) void router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
+  if (!browsing.requireLogin()) return
   data.reason = ''
   data.customReason = ''
   data.description = ''
@@ -81,9 +62,11 @@ defineExpose({ open })
 
 <template>
   <el-button v-if="targetId && !hideTrigger" link @click="open">举报</el-button>
-  <el-dialog v-model="visible" append-to-body align-center destroy-on-close width="min(94vw, 540px)"
-    :title="title" :close-on-click-modal="false"
-    :before-close="close" :show-close="!busy" :close-on-press-escape="!busy">
+  <FormDialog
+    v-model="visible" v-slot="{ formId }" :title="title" width="min(94vw, 540px)"
+    :busy="busy" :dirty="!!(data.description.trim() || data.customReason.trim())"
+    :prompt="discardPrompt" submit-label="提交举报"
+  >
     <p v-if="targetType !== 'USER' && summary" class="report-target">{{ summary }}</p>
     <el-form hide-required-asterisk :id="formId" ref="form" :model="data" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item prop="reason" label="举报原因">
@@ -108,13 +91,7 @@ defineExpose({ open })
         />
       </el-form-item>
     </el-form>
-    <template #footer>
-      <div class="actions">
-        <el-button :disabled="busy" @click="close()">取消</el-button>
-        <el-button type="primary" native-type="submit" :form="formId" :loading="busy">提交举报</el-button>
-      </div>
-    </template>
-  </el-dialog>
+  </FormDialog>
 </template>
 
 <style scoped>

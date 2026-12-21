@@ -411,3 +411,73 @@ it('新任务离开时可继续编辑，再选择保存并离开只保存一次'
   await page.waitForURL(url => url.pathname === '/')
   assert.deepEqual(titles, ['代取快递'])
 })
+
+it('举报弹窗保护未提交内容，提交期间禁止取消和重复提交', async () => {
+  await page.route('**/api/v1/posts/1', route => result(route, { post: { ...post, authorId: 4, authorName: '小林' } }))
+  let finish!: () => void
+  const submitted = new Promise<void>(resolve => { finish = resolve })
+  await page.route('**/api/v1/reports', async route => {
+    await submitted
+    await result(route, { id: 42 })
+  })
+  await page.goto('/posts/1')
+  const open = page.getByRole('button', { name: '举报', exact: true })
+  const dialog = page.getByRole('dialog', { name: '举报帖子' })
+  const input = dialog.getByRole('textbox')
+  const cancel = dialog.getByRole('button', { name: '取消' })
+  const submit = dialog.getByRole('button', { name: '提交举报' })
+  await open.click()
+  await input.waitFor()
+  await page.mouse.click(5, 5)
+  await input.fill('测试说明')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '继续填写' }).click()
+  assert.equal(await input.inputValue(), '测试说明')
+  await cancel.click()
+  await page.getByRole('button', { name: '放弃举报' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+
+  await open.click()
+  assert.equal(await input.inputValue(), '')
+  await dialog.getByText('虚假或误导信息').click()
+  await input.fill('内容与事实不符')
+  const request = page.waitForRequest('**/api/v1/reports')
+  await submit.click()
+  try {
+    assert.deepEqual((await request).postDataJSON(), {
+      targetType: 'POST', targetId: 1, reason: '虚假或误导信息', description: '内容与事实不符'
+    })
+    await page.keyboard.press('Escape')
+    assert.equal(await submit.isDisabled(), true)
+    assert.equal(await cancel.isDisabled(), true)
+  } finally {
+    finish()
+  }
+  await dialog.waitFor({ state: 'hidden' })
+})
+
+async function signInAdmin() {
+  const accessToken = 'test.' + btoa(JSON.stringify({ sub: '9', sid: 'admin', role: 'ADMIN' })) + '.test'
+  await page.route('**/api/v1/auth/refresh', route => result(route, { accessToken }))
+}
+
+it('用户封禁只在限时封禁时提交天数，再次打开恢复默认值', async () => {
+  await signInAdmin()
+  await page.route('**/api/v1/admin/users?*', route => result(route, { items: [{ ...me, enabled: true }], total: 1 }))
+  const payloads: unknown[] = []
+  await page.route('**/api/v1/admin/users/2/disable', route => {
+    payloads.push(route.request().postDataJSON())
+    return result(route, null)
+  })
+  await page.goto('/admin/users')
+  const open = page.getByRole('button', { name: '封禁', exact: true })
+  const dialog = page.getByRole('dialog', { name: /封禁用户/ })
+  await open.click()
+  await dialog.getByText('永久封禁', { exact: true }).click()
+  await dialog.getByRole('button', { name: '永久封禁该用户' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  await open.click()
+  await dialog.getByRole('button', { name: '封禁 7 天' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.deepEqual(payloads, [{}, { days: 7 }])
+})

@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
-import { computed, reactive, ref, useId } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { ruleDispute } from '@/api/admin'
 import { ApiError } from '@/api/http'
 import type { Schema } from '@/api/types'
-import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
+import FormDialog from '@/components/shared/FormDialog.vue'
 import { useAction } from '@/composables/useRequest'
 import HelpTip from '@/components/shared/HelpTip.vue'
 
 type Ruling = Schema<'ResolveDisputeRequest'>
-const formId = useId()
 const props = defineProps<{ id: number; latestEvidenceId: number; initialNote: string; rewardType?: Schema<'TaskView'>['rewardType'] }>()
 const emit = defineEmits<{ decided: []; conflict: [note: string] }>()
 const visible = ref(false)
@@ -42,9 +41,6 @@ const outcome = computed(() => {
   const review = completed ? '双方可以互评。' : '双方不能互评。'
   return record + settlement + review
 })
-const { confirmDiscard } = useUnsavedChanges(() => visible.value && (!!model.note?.trim() || !!model.ruling), () => visible.value && busy.value)
-async function close(done?: () => void) { if (await confirmDiscard()) { visible.value = false; done?.() } }
-
 function open() {
   model.ruling = undefined
   model.note = props.initialNote
@@ -71,9 +67,9 @@ async function submit() {
 
 <template>
   <el-button type="primary"  @click="open">提交裁决</el-button>
-  <el-dialog
-    v-model="visible" append-to-body align-center title="处理任务争议" width="min(94vw, 560px)"
-    destroy-on-close :close-on-click-modal="false" :before-close="close" :show-close="!busy" :close-on-press-escape="!busy"
+  <FormDialog
+    v-model="visible" v-slot="{ formId }" title="处理任务争议" submit-label="提交最终裁决"
+    :busy="busy" :dirty="!!model.note?.trim() || !!model.ruling"
   >
     <el-form hide-required-asterisk :id="formId" ref="form" :model="model" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item label="裁决结论" prop="ruling">
@@ -89,11 +85,5 @@ async function submit() {
         <LimitedInput v-model="model.note" aria-required="true" type="textarea" :rows="4" maxlength="500" />
       </el-form-item>
     </el-form>
-    <template #footer>
-      <div class="actions">
-        <el-button :disabled="busy" @click="close()">取消</el-button>
-        <el-button type="primary" :form="formId" native-type="submit" :loading="busy">提交最终裁决</el-button>
-      </div>
-    </template>
-  </el-dialog>
+  </FormDialog>
 </template>

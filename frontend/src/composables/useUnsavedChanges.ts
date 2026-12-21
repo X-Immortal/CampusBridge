@@ -2,12 +2,14 @@ import { onBeforeUnmount, onMounted } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 
+export type DiscardPrompt = { title: string; message: string; keep: string; discard: string }
+
 export function useUnsavedChanges(
   dirty: () => boolean,
   busy: () => boolean = () => false,
   options: {
     preserveOnQueryChange?: boolean
-    prompt?: { title: string; message: string; keep: string; discard: string }
+    prompt?: DiscardPrompt
   } = {}
 ) {
   const prompt = options.prompt ?? {
