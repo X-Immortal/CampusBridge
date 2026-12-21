@@ -25,8 +25,7 @@ const page = computed(() => {
   const value = Number(route.query.page)
   return Number.isSafeInteger(value) && value > 0 ? value : 1
 })
-const notificationId = computed(() => Number(route.params.reportId) || 0)
-const expandedId = computed(() => notificationId.value || Number(route.query.expanded) || 0)
+const expandedId = computed(() => Number(route.query.expanded) || 0)
 
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listMyReports>>>()
 const reload = () => load(() => listMyReports({ status: status.value, page: page.value }))
@@ -47,17 +46,9 @@ const reports = computed(() => (data.value?.items ?? []).map(row => {
   return { ...row, source, expandable }
 }))
 
-// 通知也会发送给被处分人，处理结果可能不在当前用户的举报列表中。
-const standalone = computed(() => notificationId.value > 0 && !loading.value &&
-  (Boolean(error.value) || !reports.value.some(row => row.id === notificationId.value)))
-
 function showList(filter?: Status, current = 1, expanded?: number) {
   void router.replace({ name: 'reports', query: { status: filter, page: current > 1 ? current : undefined, expanded } })
 }
-
-watch([notificationId, loading], ([id, pending]) => {
-  if (id && !pending) document.getElementById('report-' + id)?.scrollIntoView({ block: 'nearest' })
-}, { flush: 'post' })
 </script>
 
 <template>
@@ -80,18 +71,11 @@ watch([notificationId, loading], ([id, pending]) => {
       </button>
     </div>
     <section class="reports" aria-label="举报记录">
-      <div v-if="standalone" class="report-detail report-detail--standalone">
-        <header>
-          <strong>处理结果</strong>
-          <button type="button" class="action-link" @click="showList(status, page)">收起</button>
-        </header>
-        <ReportResult :report-id="notificationId" standalone />
-      </div>
       <LoadState skeleton="list"
-        :loading="loading" :error="error" :empty="!reports.length && !standalone" illustration="boat"
+        :loading="loading" :error="error" :empty="!reports.length" illustration="boat"
         :empty-text="status ? '暂无符合条件的举报' : '暂无举报记录'" @retry="reload"
       >
-        <article v-for="row in reports" :id="'report-' + row.id" :key="row.id" class="report">
+        <article v-for="row in reports" :key="row.id" class="report">
           <button
             type="button"
             class="report-summary"
@@ -196,7 +180,6 @@ watch([notificationId, loading], ([id, pending]) => {
   font-size: var(--font-size-sm);
   line-height: 1.7;
 }
-.report-detail--standalone { margin-top: 16px; }
 .report-detail header { flex-wrap: wrap; font-size: 0.8125rem; }
 .report-detail p { margin: 4px 0 0; }
 .report-detail .action-link {

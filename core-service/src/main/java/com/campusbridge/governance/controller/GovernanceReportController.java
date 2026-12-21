@@ -54,6 +54,6 @@ public class GovernanceReportController {
     public ApiResponse<ReportDecisionView> result(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal viewer,
             @PathVariable @Positive long id) {
-        return ApiResponse.success(ReportDecisionView.from(reports.visibleDecision(id, viewer.getUserId())));
+        return ApiResponse.success(reports.visibleDecision(id, viewer.getUserId()));
     }
 }

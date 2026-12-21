@@ -147,7 +147,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         assertThat(reports.get(second).getModerationDecisionId()).isEqualTo(decision);
         assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).items()).singleElement()
                 .satisfies(row -> assertThat(row.targetSummary()).isEqualTo("Owner"));
-        assertThat(reports.visibleDecision(first, reporter).getId()).isEqualTo(decision);
+        assertThat(reports.visibleDecision(first, reporter).id()).isEqualTo(decision);
         assertThat(reports.decision(decision).getAccountDisabled()).isFalse();
         assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         assertThatThrownBy(() -> reports.visibleDecision(first, secondReporter)).isInstanceOf(BusinessException.class);
@@ -201,6 +201,9 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].content").value("原文\n第二行"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].createdAt").value("2026-01-01T08:10:00"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[2].content").value("后一条"));
+        reports.punish(report, admin, new PunishReportRequest(reports.detail(report).scope(),
+                Severity.MODERATE, "核实私信违规", false, null));
+        assertThat(reports.visibleDecision(report, owner).targetSummary()).isEqualTo("原文 第二行");
     }
 
     @Test
@@ -269,6 +272,9 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
             mvc.perform(get(decisionPath).header("Authorization", bearer(viewer, UserRole.USER)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.id").value(result.getId()))
+                    .andExpect(jsonPath("$.data.targetSummary").value("Owner"))
+                    .andExpect(jsonPath("$.data.reporterId").doesNotHaveJsonPath())
+                    .andExpect(jsonPath("$.data.evidenceSnapshot").doesNotHaveJsonPath())
                     .andExpect(jsonPath("$.data.action").value("PUNISHED"))
                     .andExpect(jsonPath("$.data.creditDeducted").doesNotExist())
                     .andExpect(jsonPath("$.data.handlerId").doesNotHaveJsonPath());

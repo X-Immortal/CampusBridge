@@ -126,7 +126,7 @@ function isPrimaryActive(name: string) {
     if (['user-profile', 'reports', 'points', 'account'].includes(from)) return false
   }
   if (name === 'home') return !search.keyword && ['home', 'post-detail', 'task-detail'].includes(current)
-  if (name === 'messages') return messageRoutes.includes(current)
+  if (name === 'messages') return current === 'report-decision' || messageRoutes.includes(current)
   return mineRoutes.includes(current)
 }
 

@@ -17,6 +17,7 @@ import com.campusbridge.governance.dto.request.CreateReport;
 import com.campusbridge.governance.dto.request.DismissReportRequest;
 import com.campusbridge.governance.dto.request.PunishReportRequest;
 import com.campusbridge.governance.dto.view.MyReport;
+import com.campusbridge.governance.dto.view.ReportDecisionView;
 import com.campusbridge.governance.dto.view.ReportGroup;
 import com.campusbridge.governance.dto.view.ReportView;
 import com.campusbridge.governance.entity.ContentReport;
@@ -226,13 +227,13 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public ModerationDecision visibleDecision(long reportId, long viewer) {
+    public ReportDecisionView visibleDecision(long reportId, long viewer) {
         var report = get(reportId);
         boolean responsible = report.getStatus() == ReportState.PUNISHED && report.getTargetOwnerId() == viewer;
         if (report.getModerationDecisionId() == null || (report.getReporterId() != viewer && !responsible)) {
             throw new BusinessException(ErrorCode.REPORT_NOT_FOUND);
         }
-        return decision(report.getModerationDecisionId());
+        return ReportDecisionView.from(report, decision(report.getModerationDecisionId()));
     }
 
     @Override

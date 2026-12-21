@@ -4308,6 +4308,7 @@ export interface components {
             severity?: "MODERATE" | "SEVERE";
             /** Format: int64 */
             targetId?: number;
+            targetSummary?: string;
             /** @enum {string} */
             targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
             /** Format: int64 */

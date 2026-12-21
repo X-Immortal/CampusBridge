@@ -5,7 +5,7 @@ import com.campusbridge.governance.entity.ContentReport;
 import java.util.List;
 import java.util.Map;
 
-/** 从举报快照里取出可读的目标摘要，供举报人列表与后台聚合共用的同一套规则。 */
+/** 从举报快照中提取目标摘要，私信只取被举报的那一条。 */
 final class ReportTargetSummary {
     private static final int SUMMARY_LENGTH = 80;
 

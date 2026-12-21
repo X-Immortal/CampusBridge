@@ -22,5 +22,5 @@ export default [
   { path: 'workspace/marked-posts', name: 'marked-posts', redirect: to => ({ name: 'my-posts', query: { ...to.query, board: 'marked' } }) },
   { path: 'workspace/replies', name: 'replied-posts', redirect: to => ({ name: 'my-posts', query: { ...to.query, board: 'replied' } }) },
   { path: 'workspace/reports', name: 'reports', component: reports, meta: { auth: true } },
-  { path: 'workspace/reports/:reportId(\\d+)/decision', name: 'report-decision', component: reports, meta: { auth: true } }
+  { path: 'workspace/reports/:reportId(\\d+)/decision', name: 'report-decision', component: () => import('@/views/report/ReportDecisionView.vue'), meta: { auth: true } }
 ] satisfies RouteRecordRaw[]

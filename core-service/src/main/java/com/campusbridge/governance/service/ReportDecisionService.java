@@ -7,6 +7,7 @@ import com.campusbridge.governance.dto.request.CreateReport;
 import com.campusbridge.governance.dto.request.DismissReportRequest;
 import com.campusbridge.governance.dto.request.PunishReportRequest;
 import com.campusbridge.governance.dto.view.MyReport;
+import com.campusbridge.governance.dto.view.ReportDecisionView;
 import com.campusbridge.governance.dto.view.ReportGroup;
 import com.campusbridge.governance.dto.view.ReportView;
 import com.campusbridge.governance.entity.ContentReport;
@@ -33,7 +34,7 @@ public interface ReportDecisionService {
 
     PagedResult<ReportGroup> groups(ReportState status, ReportTarget type, int page, int size);
 
-    ModerationDecision visibleDecision(long reportId, long viewer);
+    ReportDecisionView visibleDecision(long reportId, long viewer);
 
     ModerationDecision decision(long id);
 }

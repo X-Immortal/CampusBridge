@@ -14,7 +14,6 @@ const items = [
 
 const route = useRoute()
 const active = computed(() => {
-  if (route.name === 'report-decision') return 'reports'
   if (route.name !== 'account') return route.name
   if (route.query.section === 'password' || route.query.section === 'email') return 'security'
   return items.find(item => item.name === 'account' && item.section === route.query.section)?.section ?? 'profile'
