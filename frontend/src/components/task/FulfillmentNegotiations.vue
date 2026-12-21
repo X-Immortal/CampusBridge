@@ -126,7 +126,7 @@ defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: (
       <HelpTip v-if="mode === 'RELEASE'" :label="title" text="申请 24 小时内有效。对方同意前，交付截止时间不变。提交完成说明或申请平台介入后，取消申请会失效。" />
       <HelpTip v-else-if="mode === 'EXTEND'" :label="title" text="确认后立即生效。" />
     </template>
-    <el-form :id="formId" label-position="top" :disabled="busy" @submit.prevent="submit">
+    <el-form hide-required-asterisk :id="formId" label-position="top" :disabled="busy" @submit.prevent="submit">
       <template v-if="mode === 'EXTEND'">
         <dl class="deadlines tabular">
           <dt>原截止时间</dt>
@@ -135,12 +135,12 @@ defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: (
           <dd>{{ formatDateTime(new Date(limit).toISOString()) }}</dd>
         </dl>
         <el-form-item label="新的截止时间（北京时间）" required>
-          <el-date-picker v-model="proposed" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss"
+          <el-date-picker v-model="proposed" aria-label="新的截止时间（北京时间），必填" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss"
             :disabled-date="(date: Date) => date.getTime() > limit || date.getTime() + 86400000 <= Math.max(now, campusTimestamp(task.deliveryDeadline))" />
         </el-form-item>
       </template>
-      <el-form-item v-if="mode !== 'EXTEND'" :label="mode === 'REJECT' ? '拒绝理由（选填）' : '取消原因'" :required="mode !== 'REJECT'">
-        <LimitedInput v-model="reason" type="textarea" :rows="3" maxlength="300" />
+      <el-form-item v-if="mode !== 'EXTEND'" :label="mode === 'REJECT' ? '拒绝理由' : '取消原因'" :required="mode !== 'REJECT'">
+        <LimitedInput v-model="reason" :aria-required="mode !== 'REJECT'" type="textarea" :rows="3" maxlength="300" />
       </el-form-item>
       <p v-if="error" role="alert">{{ error }}</p>
     </el-form>

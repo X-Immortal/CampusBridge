@@ -45,9 +45,9 @@ async function cancel() {
 
 <template>
   <form ref="editor" @submit.prevent="submit">
-    <label for="delivery-description">{{ revision ? '补交说明' : '完成说明' }}</label>
-    <LimitedInput id="delivery-description" v-model="description" type="textarea" :disabled="busy" :rows="4" maxlength="1000" />
-    <span class="muted">{{ requiresProof ? '建议附图' : '图片（选填）' }}，最多 9 张</span>
+    <label class="required-label" for="delivery-description">{{ revision ? '补交说明' : '完成说明' }}</label>
+    <LimitedInput id="delivery-description" v-model="description" aria-required="true" type="textarea" :disabled="busy" :rows="4" maxlength="1000" />
+    <span class="muted">{{ requiresProof ? '建议附图' : '图片' }}（最多 9 张）</span>
     <ImagePicker v-model="files" :limit="9" :disabled="busy" />
     <div class="actions">
       <ActionWarning v-if="pending">提交后，当前的取消申请会失效。</ActionWarning>

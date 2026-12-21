@@ -128,7 +128,7 @@ defineExpose({
     </el-alert>
     <form v-else-if="returning" ref="editor" class="return-editor" @submit.prevent="reject" @keydown.esc.stop="!busy && toggleReturn()">
       <label for="return-reason">退回原因</label>
-      <LimitedInput id="return-reason" v-model="rejectReason" type="textarea" :rows="3" maxlength="300"
+      <LimitedInput id="return-reason" v-model="rejectReason" aria-required="true" type="textarea" :rows="3" maxlength="300"
         :disabled="busy" />
       <div class="return-footer">
         <ActionWarning>还可退回 {{ remainingReturns }} 次，补交截止约为 {{ formatDateTime(resubmissionDeadline(task.deliveryDeadline, now)) }}</ActionWarning>

@@ -96,7 +96,7 @@ async function submit() {
     </template>
     <ActionWarning v-if="scope.reportCount > 1" class="report-scope">将一并处理针对「{{ targetLabel }}」的 {{ scope.reportCount }} 条举报。</ActionWarning>
     <p v-else class="report-scope">举报对象 <strong>{{ targetLabel }}</strong></p>
-    <el-form :id="formId" ref="form" :model="fields" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
+    <el-form hide-required-asterisk :id="formId" ref="form" :model="fields" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item v-if="mode === 'punish'" label="处分等级" prop="severity">
         <el-select v-model="fields.severity" style="width: 100%">
           <el-option
@@ -122,7 +122,7 @@ async function submit() {
         />
       </el-form-item>
       <el-form-item label="处理说明" prop="decisionNote">
-        <LimitedInput v-model="fields.decisionNote" type="textarea" :rows="4" maxlength="500" />
+        <LimitedInput v-model="fields.decisionNote" :aria-required="mode === 'punish'" type="textarea" :rows="4" maxlength="500" />
       </el-form-item>
     </el-form>
     <template #footer>

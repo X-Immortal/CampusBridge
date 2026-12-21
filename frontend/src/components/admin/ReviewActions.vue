@@ -57,6 +57,7 @@ function submitReject() {
       <LimitedInput
         :id="reasonId"
         v-model="reason"
+        aria-required="true"
         type="textarea"
         :rows="2"
         :maxlength="reasonLimit"

@@ -162,7 +162,7 @@ function confirmPublish() {
     <div class="task-fields">
       <div class="task-content">
         <el-form-item prop="category" class="category">
-          <div class="choices" role="radiogroup" aria-label="任务类型">
+          <div class="choices" role="radiogroup" aria-label="任务类型" aria-required="true">
             <label v-for="(label, value) in taskCategories" :key="value">
               <input v-model="form.category" name="task-category" type="radio" class="sr-only" :value="value" :disabled="busy" @change="selectCategory" />
               <component :is="categoryIcons[value]" :size="16" />{{ label }}
@@ -175,12 +175,12 @@ function confirmPublish() {
           :maxlength="2000" :min-rows="embedded ? 2 : 4"
         />
         <div class="field-heading">
-          <h2>验收要求</h2>
+          <h2 class="required-label">验收要求</h2>
           <el-checkbox v-model="form.requiresProof">建议交付时附图</el-checkbox>
         </div>
         <el-form-item prop="completionStandard" class="standard">
           <LimitedInput
-            v-model="form.completionStandard" aria-label="验收要求" type="textarea" resize="none"
+            v-model="form.completionStandard" aria-label="验收要求" aria-required="true" type="textarea" resize="none"
             :autosize="{ minRows: 2 }" maxlength="500"
           />
         </el-form-item>
@@ -190,7 +190,7 @@ function confirmPublish() {
           <div class="field-heading">
             <h2>公开地点</h2>
             <el-form-item prop="campus">
-              <div class="choices campuses" role="radiogroup" aria-label="所在校区">
+              <div class="choices campuses" role="radiogroup" aria-label="所在校区" aria-required="true">
                 <label v-for="campus in campusPresets" :key="campus">
                   <input
                     v-model="form.campus" name="task-campus" type="radio" class="sr-only" :value="campus" :disabled="busy"
@@ -201,19 +201,12 @@ function confirmPublish() {
             </el-form-item>
           </div>
           <div class="locations">
-            <el-form-item prop="location">
-              <el-input
-                v-model="form.location" maxlength="120" :prefix-icon="MapPin"
-                :aria-label="form.category === 'ERRAND' ? '取件地点' : '任务地点'"
-                :placeholder="form.category === 'ERRAND' ? '取件地点' : '任务地点'"
-              />
+            <el-form-item prop="location" label-position="top" :label="form.category === 'ERRAND' ? '取件地点' : '任务地点'">
+              <el-input v-model="form.location" aria-required="true" maxlength="120" :prefix-icon="MapPin" />
             </el-form-item>
             <ArrowRight :size="17" aria-hidden="true" />
-            <el-form-item prop="deliveryLocation">
-              <el-input
-                v-model="form.deliveryLocation" :prefix-icon="Flag" maxlength="120"
-                aria-label="交付地点" placeholder="交付地点（选填）"
-              />
+            <el-form-item prop="deliveryLocation" label-position="top" label="交付地点">
+              <el-input v-model="form.deliveryLocation" :prefix-icon="Flag" maxlength="120" />
             </el-form-item>
           </div>
           <div class="hint-control">
@@ -243,10 +236,10 @@ function confirmPublish() {
             <span>北京时间</span>
           </div>
           <el-form-item prop="deadline" class="time-input">
-            <span>招募截止</span>
+            <span class="required-label">招募截止</span>
             <el-date-picker
               v-model="form.deadline" type="datetime" format="YYYY/MM/DD HH:mm"
-              value-format="YYYY-MM-DDTHH:mm:ss" aria-label="招募截止"
+              value-format="YYYY-MM-DDTHH:mm:ss" aria-label="招募截止，必填"
             />
           </el-form-item>
           <div class="deadline-presets">
@@ -256,10 +249,10 @@ function confirmPublish() {
             >{{ preset.label }}</button>
           </div>
           <el-form-item prop="deliveryDeadline" class="time-input">
-            <span>交付截止<HelpTip label="交付截止时间" text="须晚于招募截止，最迟为发布后 30 天。" /></span>
+            <span class="required-label">交付截止<HelpTip label="交付截止时间" text="须晚于招募截止，最迟为发布后 30 天。" /></span>
             <el-date-picker
               v-model="form.deliveryDeadline" type="datetime" format="YYYY/MM/DD HH:mm"
-              value-format="YYYY-MM-DDTHH:mm:ss" aria-label="交付截止"
+              value-format="YYYY-MM-DDTHH:mm:ss" aria-label="交付截止，必填"
               :disabled-date="disableDeliveryDate"
             />
           </el-form-item>
@@ -283,10 +276,10 @@ function confirmPublish() {
                 @change="changeReward"
               />
             </el-form-item>
-            <el-form-item v-if="form.rewardType === 'ONLINE'" prop="rewardAmount" class="amount">
+            <el-form-item v-if="form.rewardType === 'ONLINE'" prop="rewardAmount" class="amount" label-position="top" label="报酬金额">
               <el-input-number
-                v-model="form.rewardAmount" aria-label="报酬金额（元）" :precision="0"
-                :controls="false" :min="1" :max="2147483647" placeholder="报酬金额"
+                v-model="form.rewardAmount" aria-label="报酬金额（元），必填" :precision="0"
+                :controls="false" :min="1" :max="2147483647"
               >
                 <template #prefix>¥</template>
                 <template #suffix>站内积分支付</template>
@@ -303,11 +296,13 @@ function confirmPublish() {
             >
               <component :is="showExtra ? ChevronDown : Plus" :size="16" />补充说明
             </button>
-            <el-form-item v-if="form.rewardType === 'OFFLINE' || showExtra" prop="rewardDescription" class="reward-note">
+            <el-form-item
+              v-if="form.rewardType === 'OFFLINE' || showExtra" prop="rewardDescription" class="reward-note"
+              label-position="top" :label="form.rewardType === 'OFFLINE' ? '线下报酬和支付方式' : undefined"
+            >
               <LimitedInput
                 v-model="form.rewardDescription" maxlength="200" type="textarea" resize="none" :autosize="{ minRows: 2 }"
-                :aria-label="form.rewardType === 'OFFLINE' ? '线下报酬说明' : '补充说明'"
-                :placeholder="form.rewardType === 'OFFLINE' ? '线下报酬和支付方式' : ''"
+                :aria-required="form.rewardType === 'OFFLINE'" :aria-label="form.rewardType === 'OFFLINE' ? undefined : '补充说明'"
               />
             </el-form-item>
           </template>
@@ -420,7 +415,8 @@ h2 { font-size: var(--font-size-base); line-height: 1.5; margin: 0; }
   gap: 10px;
   color: var(--color-text-muted);
 }
-.locations > svg { margin-top: 10px; }
+.task-editor :deep(.el-form-item__label) { line-height: 20px; margin-bottom: 5px; }
+.locations > svg { margin-top: 35px; }
 .hint-control, .locked-reward, .locked-reward span { display: flex; align-items: center; gap: 6px; color: var(--color-text-secondary); }
 .hint-control { margin-top: 12px; flex-wrap: wrap; gap: 4px 14px; }
 .hint-control button, .extra-control, .deadline-presets button {

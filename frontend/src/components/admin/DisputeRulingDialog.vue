@@ -75,7 +75,7 @@ async function submit() {
     v-model="visible" append-to-body align-center title="处理任务争议" width="min(94vw, 560px)"
     destroy-on-close :close-on-click-modal="false" :before-close="close" :show-close="!busy" :close-on-press-escape="!busy"
   >
-    <el-form :id="formId" ref="form" :model="model" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
+    <el-form hide-required-asterisk :id="formId" ref="form" :model="model" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item label="裁决结论" prop="ruling">
         <el-select v-model="model.ruling" placeholder="请选择" style="width: 100%">
           <el-option v-for="(option, value) in rulingOptions" :key="value" :label="option.label" :value="value" />
@@ -86,7 +86,7 @@ async function submit() {
         <HelpTip v-if="model.ruling === 'NO_FAULT_RELEASE'" label="无责取消" text="请先核实双方均无过错、无需结算且实物已妥善交接。" />
       </ActionWarning>
       <el-form-item label="裁决说明" prop="note">
-        <LimitedInput v-model="model.note" type="textarea" :rows="4" maxlength="500" />
+        <LimitedInput v-model="model.note" aria-required="true" type="textarea" :rows="4" maxlength="500" />
       </el-form-item>
     </el-form>
     <template #footer>

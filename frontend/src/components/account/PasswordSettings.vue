@@ -23,12 +23,12 @@ async function submit() {
 </script>
 
 <template>
-  <el-form ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="submit">
+  <el-form hide-required-asterisk ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="submit">
     <el-form-item label="当前密码" prop="oldPassword" :rules="[{ required: true, message: '请输入当前密码' }]">
-      <el-input v-model="values.oldPassword" type="password" show-password autocomplete="current-password" />
+      <el-input v-model="values.oldPassword" aria-required="true" type="password" show-password autocomplete="current-password" />
     </el-form-item>
     <el-form-item label="新密码" prop="newPassword" :rules="passwordRules">
-      <el-input v-model="values.newPassword" placeholder="8～32 位，包含字母和数字" type="password" show-password autocomplete="new-password" />
+      <el-input v-model="values.newPassword" aria-required="true" placeholder="8～32 位，包含字母和数字" type="password" show-password autocomplete="new-password" />
     </el-form-item>
     <div class="actions">
       <ActionWarning>修改后，其他设备需要重新登录。</ActionWarning>

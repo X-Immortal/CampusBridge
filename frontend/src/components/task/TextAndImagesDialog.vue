@@ -24,12 +24,9 @@ const formRef = ref<FormInstance>()
 const form = ref({ text: '' })
 const files = ref<File[]>([])
 const rules = computed<FormRules>(() => ({
-  text: [{
-    required: !(props.optionalTextWithImages && files.value.length),
-    type: 'string',
-    whitespace: true,
-    message: props.optionalTextWithImages ? '请填写说明或添加图片' : `请填写${props.label}`
-  }]
+  text: props.optionalTextWithImages
+    ? [{ validator: (_, value: string) => !!value.trim() || files.value.length > 0, message: '请填写说明或添加图片' }]
+    : [{ required: true, whitespace: true, message: `请填写${props.label}` }]
 }))
 
 const { confirmDiscard } = useUnsavedChanges(() => visible.value && (!!form.value.text.trim() || files.value.length > 0), () => visible.value && !!props.busy)
@@ -60,10 +57,13 @@ async function submit() {
     </template>
     <el-form :id="formId" ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="busy" @submit.prevent="submit">
       <el-form-item prop="text" :label="label">
-        <LimitedInput v-model="form.text" type="textarea" :rows="4" :maxlength="limit" />
+        <LimitedInput v-model="form.text" :aria-required="!optionalTextWithImages" type="textarea" :rows="4" :maxlength="limit" />
       </el-form-item>
       <el-form-item label="图片（最多 9 张）">
-        <ImagePicker v-model="files" :limit="9" :disabled="busy" />
+        <ImagePicker
+          v-model="files" :limit="9" :disabled="busy"
+          @update:model-value="optionalTextWithImages && $event.length && formRef?.clearValidate('text')"
+        />
       </el-form-item>
     </el-form>
     <template #footer>

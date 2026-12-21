@@ -14,9 +14,10 @@ const emit = defineEmits<{ updated: []; cancel: [] }>()
 const { busy, run } = useAction()
 const formRef = ref<FormInstance>()
 const form = ref<Pick<Schema<'CreateReviewRequest'>, 'rating' | 'comment'>>({ rating: 0, comment: '' })
+const needsReason = computed(() => form.value.rating > 0 && form.value.rating < 3)
 const rules = computed<FormRules>(() => ({
   rating: [{ type: 'integer', min: 1, max: 5, required: true, message: '请选择 1～5 星' }],
-  comment: [{ required: form.value.rating > 0 && form.value.rating < 3, whitespace: true, message: '请填写差评原因' }]
+  comment: needsReason.value ? [{ required: true, whitespace: true, message: '请填写差评原因' }] : []
 }))
 useUnsavedChanges(() => !!form.value.rating || !!form.value.comment?.trim(), () => busy.value)
 
@@ -32,13 +33,19 @@ async function submit() {
 </script>
 
 <template>
-  <el-form ref="formRef" :model="form" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
+  <el-form
+    ref="formRef" :model="form" :rules="rules" :validate-on-rule-change="false"
+    :disabled="busy" label-position="top" @submit.prevent="submit"
+  >
     <el-form-item label="这次合作怎么样？" prop="rating">
-      <el-rate v-model="form.rating" size="large" show-text :texts="['很不满意', '不满意', '一般', '满意', '很满意']" />
+      <el-rate
+        v-model="form.rating" size="large" show-text :texts="['很不满意', '不满意', '一般', '满意', '很满意']"
+        @change="formRef?.clearValidate('comment')"
+      />
       <HelpTip label="合作评价" text="评价会显示在对方的主页上。请通过私信交换联系方式。" />
     </el-form-item>
-    <el-form-item :label="form.rating > 0 && form.rating < 3 ? '差评原因' : '评语（选填）'" prop="comment">
-      <LimitedInput v-model="form.comment" type="textarea" :rows="3" maxlength="500" />
+    <el-form-item :label="needsReason ? '差评原因' : '评语'" prop="comment">
+      <LimitedInput v-model="form.comment" :aria-required="needsReason" type="textarea" :rows="3" maxlength="500" />
     </el-form-item>
     <div class="actions">
       <ActionWarning>评价提交后不能修改。</ActionWarning>

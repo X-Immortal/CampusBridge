@@ -121,17 +121,17 @@ async function refreshQualification() {
       <el-form v-else ref="detailForm" :model="form" :disabled="busy" label-position="top" @submit.prevent="submit">
         <div class="verify-grid">
           <el-form-item label="真实姓名" prop="realName" :rules="[{ required: true, min: 2, max: 20, message: '请输入 2 至 20 字的真实姓名' }]">
-            <el-input v-model.trim="form.realName" maxlength="20" />
+            <el-input v-model.trim="form.realName" aria-required="true" maxlength="20" />
           </el-form-item>
           <el-form-item label="学号" prop="studentNumber" :rules="[{ required: true, pattern: /^[0-9]{6,20}$/, message: '请输入 6 至 20 位数字学号' }]">
-            <el-input v-model.trim="form.studentNumber" inputmode="numeric" maxlength="20" placeholder="6～20 位数字" />
+            <el-input v-model.trim="form.studentNumber" aria-required="true" inputmode="numeric" maxlength="20" placeholder="6～20 位数字" />
           </el-form-item>
         </div>
         <div class="verify-grid">
           <el-form-item label="学校" prop="school" :rules="[{ required: true, message: '请输入学校' }]">
-            <el-input v-model.trim="form.school" maxlength="100" />
+            <el-input v-model.trim="form.school" aria-required="true" maxlength="100" />
           </el-form-item>
-          <el-form-item label="院系（选填）">
+          <el-form-item label="院系">
             <el-input v-model.trim="form.department" maxlength="100" />
           </el-form-item>
         </div>

@@ -184,10 +184,10 @@ async function unban(user: AdminUser) {
     >
       <div v-if="banTarget" class="stack">
         <el-form :id="formId" label-position="top" :disabled="busy" @submit.prevent="confirmBan">
-          <el-form-item label="封禁时长">
+          <el-form-item label="封禁时长" required>
             <el-radio-group v-model="banDuration"><el-radio-button value="temporary">限时封禁</el-radio-button><el-radio-button value="permanent">永久封禁</el-radio-button></el-radio-group>
           </el-form-item>
-          <el-form-item v-if="banDuration === 'temporary'" label="封禁天数">
+          <el-form-item v-if="banDuration === 'temporary'" label="封禁天数" required>
             <el-input-number
               v-model="banForm.days"
               :min="1"
@@ -197,7 +197,7 @@ async function unban(user: AdminUser) {
               style="width: 100%"
             />
           </el-form-item>
-          <el-form-item label="封禁原因（选填）">
+          <el-form-item label="封禁原因">
             <LimitedInput
               v-model="banForm.reason"
               type="textarea"

@@ -17,14 +17,14 @@ const body = defineModel<string>('body')
   <el-form-item class="writing writing--title" prop="title">
     <LimitedInput
       v-model="title" type="textarea" resize="none" :autosize="{ minRows: 1 }" maxlength="100"
-      :aria-label="titleLabel" :placeholder="titleLabel"
+      :aria-label="titleLabel" aria-required="true" :placeholder="titleLabel"
       @keydown.enter="!$event.isComposing && $event.preventDefault()"
     />
   </el-form-item>
   <el-form-item class="writing writing--body" :prop="bodyField">
     <LimitedInput
       v-model="body" type="textarea" resize="none" :autosize="{ minRows }"
-      :maxlength="maxlength" :aria-label="bodyLabel" :placeholder="placeholder"
+      :maxlength="maxlength" :aria-label="bodyLabel" aria-required="true" :placeholder="placeholder"
     />
   </el-form-item>
 </template>

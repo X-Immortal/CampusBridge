@@ -94,6 +94,23 @@
   color: var(--color-text);
 }
 
+.el-form-item__label,
+.required-label {
+  position: relative;
+}
+
+.el-form-item.asterisk-left > .el-form-item__label::before,
+.required-label::before {
+  position: absolute;
+  right: 100%;
+}
+
+.required-label::before {
+  content: '*';
+  margin-right: 4px;
+  color: var(--el-color-danger);
+}
+
 /* 标签 */
 .el-tag {
   border-radius: var(--radius-sm);

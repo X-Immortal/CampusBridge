@@ -85,9 +85,9 @@ defineExpose({ open })
     :title="title" :close-on-click-modal="false"
     :before-close="close" :show-close="!busy" :close-on-press-escape="!busy">
     <p v-if="targetType !== 'USER' && summary" class="report-target">{{ summary }}</p>
-    <el-form :id="formId" ref="form" :model="data" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
+    <el-form hide-required-asterisk :id="formId" ref="form" :model="data" :rules="rules" :disabled="busy" label-position="top" @submit.prevent="submit">
       <el-form-item prop="reason" label="举报原因">
-        <div class="reason-presets" role="radiogroup" aria-label="举报原因">
+        <div class="reason-presets" role="radiogroup" aria-label="举报原因" aria-required="true">
           <label v-for="preset in quickReasons" :key="preset" class="filter-chip" :class="{ 'is-active': data.reason === preset }">
             <input v-model="data.reason" class="sr-only" type="radio" :name="formId" :value="preset"
               :disabled="busy" @change="form?.clearValidate('reason')" />
@@ -96,11 +96,12 @@ defineExpose({ open })
         </div>
       </el-form-item>
       <el-form-item v-if="data.reason === other" prop="customReason" label="原因简述">
-        <LimitedInput v-model="data.customReason" maxlength="100" />
+        <LimitedInput v-model="data.customReason" aria-required="true" maxlength="100" />
       </el-form-item>
       <el-form-item prop="description" label="具体情况">
         <LimitedInput
           v-model="data.description"
+          aria-required="true"
           maxlength="1000"
           type="textarea"
           :rows="4"

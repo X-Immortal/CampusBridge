@@ -142,7 +142,7 @@ async function submit() {
     <h1 id="auth-title" class="sr-only">{{ stage === 'verify' ? '验证邮箱' : submitLabels[stage] }}</h1>
 
     <el-form
-      :key="mode + stage" ref="form" :model="values" label-position="top" :hide-required-asterisk="mode !== 'register'"
+      :key="mode + stage" ref="form" :model="values" label-position="top" :hide-required-asterisk="stage !== 'register'"
       novalidate :disabled="busy" @submit.prevent="submit"
     >
       <el-form-item v-if="stage === 'login' || stage === 'verify'" label="邮箱" prop="email" :rules="emailRules">
@@ -248,8 +248,7 @@ a { color: var(--color-brand); }
 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .auth-panel :deep(.el-form-item) { margin-bottom: 24px; }
-.auth-panel :deep(.el-form-item__label) { position: relative; font-size: var(--font-size-base); }
-.auth-panel :deep(.el-form-item__label::before) { position: absolute; right: 100%; }
+.auth-panel :deep(.el-form-item__label) { font-size: var(--font-size-base); }
 .auth-panel :deep(.el-form-item__error) { line-height: 1.3; }
 .auth-panel :deep(.code-field .el-button) { height: var(--el-component-size); }
 

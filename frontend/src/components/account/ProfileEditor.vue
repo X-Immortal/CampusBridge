@@ -81,7 +81,7 @@ async function saveAvatar() {
       <el-form ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="saveProfile">
         <div class="profile-grid">
           <el-form-item label="昵称" prop="nickname" :rules="[{ required: true, message: '请输入昵称' }, ...nicknameRules]">
-            <LimitedInput v-model.trim="values.nickname" maxlength="20" />
+            <LimitedInput v-model.trim="values.nickname" aria-required="true" maxlength="20" />
           </el-form-item>
           <el-form-item label="所属院系" prop="college">
             <el-input v-model.trim="values.college" maxlength="100" />
