@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getTaskDetail, listReviews } from '@/api/task'
@@ -52,7 +53,7 @@ watch([id, () => session.identity?.id], () => {
       <article v-if="data" class="task-article">
         <h1>{{ data.detail.title }}</h1>
         <TaskByline v-if="peer" :role="peer.role" :name="peer.name" :user-id="peer.id" :reputation="peer.reputation" />
-        <p v-if="data.reviewed">你已评价过这次合作。<router-link class="action-link" :to="taskLink">查看评价</router-link></p>
+        <p v-if="data.reviewed">你已评价过这次合作。<BrowseLink class="action-link" :to="taskLink">查看评价</BrowseLink></p>
         <TaskReviewForm v-else :key="id" :task-id="id" cancelable @cancel="returnToTask" @updated="returnToTask" />
       </article>
     </LoadState>

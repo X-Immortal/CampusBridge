@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { watch } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import { listUserPosts, publicTasks } from '@/api/account'
@@ -30,13 +31,13 @@ watch(() => props.userId, id => { void load(() => recent(id)) }, { immediate: tr
   <section v-if="entries?.length" class="publications">
     <header>
       <h2>最近发布</h2>
-      <router-link :to="{ name: 'user-profile', params: { userId } }">查看主页 <ChevronRight :size="14" /></router-link>
+      <BrowseLink :to="{ name: 'user-profile', params: { userId } }">查看主页 <ChevronRight :size="14" /></BrowseLink>
     </header>
-    <router-link v-for="entry in entries" :key="entry.key" class="entry" :to="entry.to">
+    <BrowseLink v-for="entry in entries" :key="entry.key" class="entry" :to="entry.to">
       <span class="muted">{{ entry.type }}</span>
       <span class="title">{{ entry.title }}</span>
       <time v-if="entry.date" :datetime="entry.date" class="muted">{{ formatRelativeTime(entry.date) }}</time>
-    </router-link>
+    </BrowseLink>
   </section>
 </template>
 

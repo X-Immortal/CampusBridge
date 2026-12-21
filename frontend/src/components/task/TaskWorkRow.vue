@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { CheckCircle2, ChevronRight, CircleDot, CircleMinus, Clock3, TriangleAlert } from '@lucide/vue'
@@ -34,7 +35,7 @@ const tone = computed(() => {
 </script>
 
 <template>
-  <router-link :to="to" :replace="replace" class="work-row" :class="{ recent, selected }"
+  <BrowseLink :to="to" :replace="replace" class="work-row" :class="{ recent, selected }"
     :aria-current="selected ? 'true' : undefined">
     <ChatAvatar v-if="recent" :name="item.peerName || item.title" :user-id="item.peerId" />
     <div class="subject">
@@ -59,7 +60,7 @@ const tone = computed(() => {
       </span>
     </div>
     <ChevronRight v-if="recent" :size="15" />
-  </router-link>
+  </BrowseLink>
 </template>
 
 <style scoped>

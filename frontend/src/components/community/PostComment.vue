@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, ref } from 'vue'
 import { MoreHorizontal, Pin, ThumbsUp } from '@lucide/vue'
 import type { Schema } from '@/api/types'
@@ -37,9 +38,9 @@ const name = computed(() => props.row.authorName || '同学')
   <article :id="`reply-${row.id}`" class="comment" :class="{ 'is-child': row.rootReplyId }">
     <header class="byline">
       <UserAvatar :src="row.authorAvatarUrl" :name="name" size="xs" />
-      <router-link v-if="row.authorId" class="link-title" :to="{ name: 'user-profile', params: { userId: row.authorId } }">
+      <BrowseLink v-if="row.authorId" class="link-title" :to="{ name: 'user-profile', params: { userId: row.authorId } }">
         {{ name }}
-      </router-link>
+      </BrowseLink>
       <strong v-else>{{ name }}</strong>
       <span v-if="row.authorId === post.authorId" class="cb-badge cb-badge--neutral">楼主</span>
       <span v-if="pinned" class="cb-badge cb-badge--brand">

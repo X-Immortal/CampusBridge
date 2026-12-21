@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import EditorHeader from '@/components/shared/EditorHeader.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
@@ -257,7 +258,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
           <p v-if="latest">{{ latest.title }} · {{ canEditTask(latest) ? '仍可编辑' : '当前无法编辑' }}</p>
           <p v-if="refreshError">{{ refreshError }}</p>
           <div class="actions">
-            <router-link class="action-link" :to="{ name: 'task-detail', params: { taskId: previousTaskId } }" target="_blank">查看最新任务</router-link>
+            <BrowseLink class="action-link" :to="{ name: 'task-detail', params: { taskId: previousTaskId } }">查看最新任务</BrowseLink>
             <el-button v-if="refreshError" :loading="refreshingTask" @click="checkLatestTask">重试</el-button>
             <el-button v-if="latest && canEditTask(latest)" :disabled="busy" @click="loadLatest">使用最新版本</el-button>
             <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>

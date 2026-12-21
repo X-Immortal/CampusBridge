@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useBrowsing } from '@/stores/browsing'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -7,6 +8,7 @@ import { cancelTask, getTaskDetail, listApplications } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useAction, useRequest } from '@/composables/useRequest'
+import { usePageTitle } from '@/composables/usePageTitle'
 import {
   campusTimestamp,
   formatDateTime,
@@ -31,8 +33,11 @@ const props = defineProps<{ taskId: number; embedded?: boolean }>()
 const emit = defineEmits<{ loaded: [] }>()
 const route = useRoute()
 const router = useRouter()
+const browsing = useBrowsing()
 const id = computed(() => props.taskId)
+const showNavigation = computed(() => !props.embedded && (!browsing.wide || route.name === 'task-candidates'))
 const { data: task, loading, error, load } = useRequest<Schema<'TaskDetailView'>>()
+usePageTitle(() => props.embedded ? undefined : task.value?.title)
 const owner = computed(() => task.value?.myRole === 'REQUESTER')
 const collaborating = computed(() => !!task.value?.myRole && !!task.value.providerId)
 const canRepost = computed(() => owner.value && ['REJECTED', 'CANCELLED', 'COMPLETED'].includes(task.value?.status ?? ''))
@@ -136,7 +141,7 @@ watch(candidates, () => emit('loaded'))
 
 <template>
   <article class="task-detail" :class="{ embedded }">
-    <nav v-if="!embedded" class="detail-bar" aria-label="任务导航">
+    <nav v-if="showNavigation" class="detail-bar" aria-label="任务导航">
       <BackLink v-if="task?.myRole || route.name === 'task-candidates'" :fallback="{ name: 'my-tasks' }" label="我的任务" />
       <BackLink v-else :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />
       <TaskOptions v-if="task && !owner && !collaborating" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布人" />
@@ -201,7 +206,7 @@ watch(candidates, () => emit('loaded'))
           <TaskByline class="requester" role="REQUESTER" public-task :user-id="task.requesterId"
             :name="task.requesterName" :reputation="task.requesterReputation">
             <ChatStartButton :peer-id="task.requesterId" :context="{ type: 'TASK', id }" />
-            <TaskOptions v-if="embedded" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布人" />
+            <TaskOptions v-if="!showNavigation" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布人" />
           </TaskByline>
           <TaskMatchingActions v-model:message="applicationMessage" :task="task" :recruiting="recruiting" @updated="afterUpdate" />
         </template>

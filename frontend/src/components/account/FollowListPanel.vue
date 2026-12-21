@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { ref, watch } from 'vue'
 import { ArrowLeftRight, BadgeCheck } from '@lucide/vue'
 import { listUserFollowers, listUserFollowing } from '@/api/account'
@@ -37,7 +38,7 @@ watch(page, reload)
       @retry="reload"
     >
       <div v-for="item in data?.items" :key="item.userId" class="person">
-        <router-link
+        <BrowseLink
           class="follow-card"
           :to="{ name: 'user-profile', params: { userId: item.userId } }"
         >
@@ -55,7 +56,7 @@ watch(page, reload)
               {{ formatRelativeTime(item.followedAt) }} 关注
             </time>
           </div>
-        </router-link>
+        </BrowseLink>
         <ChatStartButton :peer-id="item.userId" size="small" />
       </div>
     </LoadState>

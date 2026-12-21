@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { useRoute } from 'vue-router'
 import { formatDateTime } from '@/composables/presentation'
 import type { Schema } from '@/api/types'
@@ -30,13 +31,13 @@ function uploaderLabel(userId?: number) {
       <article v-for="image in images" :key="image.file?.id" class="evidence-card">
         <BusinessImage :src="image.file?.fileUrl" :alt="image.file?.fileName" fit="contain" class="evidence-card__img" />
         <div class="evidence-card__meta tabular">
-          <router-link
+          <BrowseLink
             v-if="image.uploaderId"
             class="link-title"
             :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId: image.uploaderId } }"
           >
             {{ uploaderLabel(image.uploaderId) }}
-          </router-link>
+          </BrowseLink>
           <strong v-else>{{ uploaderLabel(image.uploaderId) }}</strong>
           <span class="muted">{{ formatDateTime(image.createdAt) }}</span>
         </div>

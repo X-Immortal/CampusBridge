@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowUpRight, ChevronDown, ClipboardList, FileText, Mail, MessageSquare, UserRound } from '@lucide/vue'
@@ -117,9 +118,9 @@ watch([notificationId, loading], ([id, pending]) => {
             <div v-if="row.description || row.source">
               <header>
                 <strong v-if="row.description">具体情况</strong>
-                <router-link v-if="row.source" class="action-link" :to="row.source.to">
+                <BrowseLink v-if="row.source" class="action-link" :to="row.source.to">
                   {{ row.source.label }}<ArrowUpRight :size="14" aria-hidden="true" />
-                </router-link>
+                </BrowseLink>
               </header>
               <p v-if="row.description" class="preserve-lines">{{ row.description }}</p>
             </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, nextTick, ref, toRef, watch } from 'vue'
@@ -133,17 +134,17 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
 <template>
   <div ref="panel" class="collaboration">
     <header class="heading">
-      <router-link v-if="peer?.id" class="peer" :to="{ name: 'user-profile', params: { userId: peer.id } }"
+      <BrowseLink v-if="peer?.id" class="peer" :to="{ name: 'user-profile', params: { userId: peer.id } }"
         :aria-label="'查看' + peer.name + '的主页'">
         <ChatAvatar :user-id="peer.id" :name="peer.name" />
-      </router-link>
+      </BrowseLink>
       <div class="subject">
         <h1>{{ task.title }}</h1>
         <div class="meta">
           <template v-if="peer?.id">
-            <router-link :to="{ name: 'user-profile', params: { userId: peer.id } }">
+            <BrowseLink :to="{ name: 'user-profile', params: { userId: peer.id } }">
               {{ isRequester ? '接单人' : '发布人' }} {{ peer.name }}
-            </router-link>
+            </BrowseLink>
             <ChatStartButton v-if="task.id" :peer-id="peer.id" :context="{ type: 'TASK', id: task.id }" link />
           </template>
           <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, ref, watch } from 'vue'
 import { CalendarCheck, CheckCircle2, ChevronRight, Coins, Lock } from '@lucide/vue'
@@ -109,9 +110,9 @@ function more() {
       >
         <article v-for="row in frozen.data.value?.items" :key="row.taskId" class="ledger-row">
           <div>
-            <router-link v-if="row.taskId" class="card-link" :to="{ name: 'task-detail', params: { taskId: row.taskId } }">
+            <BrowseLink v-if="row.taskId" class="card-link" :to="{ name: 'task-detail', params: { taskId: row.taskId } }">
               <strong>{{ row.title }}</strong>
-            </router-link>
+            </BrowseLink>
             <strong v-else>{{ row.title }}</strong>
             <time v-if="row.createdAt" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
           </div>
@@ -126,10 +127,10 @@ function more() {
               <strong>{{ row.type ? pointTransactionTypes[row.type] : '积分变动' }}</strong>
               <div class="ledger-meta">
                 <time v-if="row.createdAt" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
-                <router-link
+                <BrowseLink
                   v-if="row.bizType === 'TASK' && row.bizId" class="action-link"
                   :to="{ name: 'task-detail', params: { taskId: row.bizId } }"
-                >查看任务</router-link>
+                >查看任务</BrowseLink>
               </div>
             </div>
             <div class="ledger-amount">

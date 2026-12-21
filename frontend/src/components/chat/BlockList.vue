@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { ShieldBan } from '@lucide/vue'
 import { getBlockedUsers, unblockUser } from '@/api/chat'
 import { formatRecordTime } from '@/composables/presentation'
@@ -26,7 +27,7 @@ async function remove(id?: number) {
   <LoadState :loading="loading" :error="error" @retry="reload">
     <div v-if="data?.length" class="block-list">
       <article v-for="row in data" :key="row.id ?? row.blockedId" class="block-row">
-        <router-link class="block-user" :to="{ name: 'user-profile', params: { userId: row.blockedId } }">
+        <BrowseLink class="block-user" :to="{ name: 'user-profile', params: { userId: row.blockedId } }">
           <UserAvatar class="block-avatar" :src="row.blockedAvatarUrl" :name="row.blockedNickname" />
           <span class="block-info">
             <strong>{{ row.blockedNickname || '已拉黑用户' }}</strong>
@@ -34,7 +35,7 @@ async function remove(id?: number) {
               拉黑于 {{ formatRecordTime(row.createdAt) }}
             </time>
           </span>
-        </router-link>
+        </BrowseLink>
         <el-popconfirm
           :title="'解除对「' + (row.blockedNickname || '该用户') + '」的拉黑？'"
           :width="250"

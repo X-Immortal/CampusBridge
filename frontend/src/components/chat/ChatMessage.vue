@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed } from 'vue'
 import { ChevronRight, ClipboardList, FileText, Flag } from '@lucide/vue'
 import type { Schema } from '@/api/types'
@@ -27,18 +28,18 @@ const source = computed(() => props.message.contextType === 'POST' ? '帖子' : 
 
 <template>
   <article class="msg-row" :class="{ 'msg-row--own': own }" :aria-label="own ? '我' : name">
-    <router-link v-if="message.senderId" class="msg-avatar" :to="{ name: 'user-profile', params: { userId: message.senderId } }"
+    <BrowseLink v-if="message.senderId" class="msg-avatar" :to="{ name: 'user-profile', params: { userId: message.senderId } }"
       :aria-label="own ? '我的主页' : (name || '同学') + '的主页'">
       <ChatAvatar :src="avatar" :name="name" :user-id="message.senderId" :own="own" />
-    </router-link>
+    </BrowseLink>
     <div class="msg-bubble" :class="{ 'msg-bubble--image': message.type === 'IMAGE' }">
       <template v-if="contextTarget">
         <span v-if="contextTitle === null" class="msg-context muted">该{{ source }}暂不可见</span>
-        <router-link v-else class="msg-context" :to="contextTarget" :title="contextTitle || '查看' + source">
+        <BrowseLink v-else class="msg-context" :to="contextTarget" :title="contextTitle || '查看' + source">
           <component :is="message.contextType === 'POST' ? FileText : ClipboardList" :size="15" />
           <span>{{ contextTitle || '查看' + source }}</span>
           <ChevronRight :size="15" />
-        </router-link>
+        </BrowseLink>
       </template>
       <BusinessImage v-if="message.type === 'IMAGE'" :src="message.imageUrl" alt="私信图片" class="msg-image" fit="contain" />
       <p v-else class="preserve-lines msg-text">{{ message.content }}</p>

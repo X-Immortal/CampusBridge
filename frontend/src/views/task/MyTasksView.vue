@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import BrowseLink from '@/components/shared/BrowseLink.vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useBrowsing } from '@/stores/browsing'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Maximize2, Search } from '@lucide/vue'
 import type { Schema } from '@/api/types'
@@ -48,11 +51,7 @@ const searchHint = computed(() => {
   return board.value === 'drafts' ? '搜索草稿' : '搜索任务'
 })
 
-const desktop = window.matchMedia('(min-width: 881px)')
-const wide = ref(desktop.matches)
-function resize() { wide.value = desktop.matches }
-desktop.addEventListener('change', resize)
-onScopeDispose(() => desktop.removeEventListener('change', resize))
+const { wide } = storeToRefs(useBrowsing())
 
 const selection = computed(() => board.value === 'drafts' ? undefined : recordSelection(route.query))
 const current = computed(() => selectedRecord(rows.value, route.query))
@@ -158,9 +157,9 @@ watch(draft, restoreDetail, { flush: 'post' })
       >
         {{ item.label }} <span v-if="item.key === 'overview' && overview.pending" class="tabular">{{ overview.pending }}</span>
       </button>
-      <router-link v-if="wide && selection" class="separate" :to="{ name: 'task-detail', params: { taskId: selection } }">
+      <BrowseLink v-if="wide && selection" class="separate" :to="{ name: 'task-detail', params: { taskId: selection } }">
         <Maximize2 :size="14" />打开任务详情
-      </router-link>
+      </BrowseLink>
     </nav>
 
     <TaskEmptyOverview v-if="emptyOverview" />

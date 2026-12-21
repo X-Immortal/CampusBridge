@@ -106,11 +106,15 @@ onUnmounted(() => window.removeEventListener('resize', resetPaper))
 
 const taskPage = computed(() => !taskEditor.value && !taskDetail.value && ['my-tasks', ...collaborationRoutes].includes(String(route.name)))
 
+// 新标签页没有站内后退记录，只从同站来源判断所属栏目。
+const referrer = document.referrer.startsWith(location.origin + '/') ? new URL(document.referrer).pathname : undefined
+
 function isPrimaryActive(name: string) {
   const current = String(route.name ?? '')
   if (['task-detail', 'post-detail', ...collaborationRoutes].includes(current)) {
     const back = router.options.history.state.back
-    const from = typeof back === 'string' ? String(router.resolve(back).name) : ''
+    const source = typeof back === 'string' ? back : referrer
+    const from = source ? String(router.resolve(source).name) : ''
     if (from.startsWith('message')) return name === 'messages'
     if (mineRoutes.includes(from)) return name === 'my-tasks'
     if (['user-profile', 'reports', 'points', 'account'].includes(from)) return false

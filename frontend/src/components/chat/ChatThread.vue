@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useBrowsing } from '@/stores/browsing'
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
@@ -23,6 +25,7 @@ const session = useSessionStore()
 const inbox = useInboxStore()
 const route = useRoute()
 const router = useRouter()
+const browsing = useBrowsing()
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof markConversationRead>>>()
 const { busy, run } = useAction()
 const id = props.conversationId
@@ -118,7 +121,8 @@ async function toggleBlock() {
 
 function handleCommand(command: string) {
   if (command === 'profile' && data.value?.peerUserId && router.hasRoute('user-profile')) {
-    void router.push({ name: 'user-profile', params: { userId: data.value.peerUserId } })
+    const target = { name: 'user-profile', params: { userId: data.value.peerUserId } }
+    if (!browsing.openTab(target)) void router.push(target)
   } else if (command === 'read') {
     void markRead()
   } else if (command === 'report') {
@@ -172,9 +176,9 @@ void reload()
         <router-link class="mobile-back" :to="{ name: 'messages', query: { tab: 'private' } }" aria-label="返回会话列表">
           <ArrowLeft :size="20" />
         </router-link>
-        <router-link v-if="data.peerUserId" class="peer-name" :to="{ name: 'user-profile', params: { userId: data.peerUserId } }">
+        <BrowseLink v-if="data.peerUserId" class="peer-name" :to="{ name: 'user-profile', params: { userId: data.peerUserId } }">
           {{ data.peerNickname || '同学' }}
-        </router-link>
+        </BrowseLink>
         <span v-if="blocked" class="cb-badge cb-badge--danger">已拉黑</span>
         <span v-else-if="typingLabel" :class="{ online: peerOnline }" class="peer-status">{{ typingLabel }}</span>
         <div class="thread-header__tools">

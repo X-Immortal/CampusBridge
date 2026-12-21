@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useBrowsing } from '@/stores/browsing'
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import ReviewReason from '@/components/shared/ReviewReason.vue'
 import BackLink from '@/components/shared/BackLink.vue'
 import { computed, ref, watch } from 'vue'
@@ -17,15 +19,18 @@ import RecommendationsPanel from '@/components/discovery/RecommendationsPanel.vu
 import ReportButton from '@/components/report/ReportButton.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import { useAction, useRequest } from '@/composables/useRequest'
+import { usePageTitle } from '@/composables/usePageTitle'
 import { useSessionStore } from '@/stores/session'
 
 const router = useRouter()
+const browsing = useBrowsing()
 const route = useRoute()
 const session = useSessionStore()
 const id = computed(() => Number(route.params.postId))
 const { data, loading, error, load } = useRequest<Awaited<ReturnType<typeof getPostDetail>>>()
 const { busy, run } = useAction()
 const post = computed(() => data.value?.post)
+usePageTitle(() => post.value?.title)
 const owner = computed(() => !!session.identity && session.identity.id === post.value?.authorId)
 const publicPost = computed(() => post.value?.status === 'PUBLISHED' || post.value?.status === 'CLOSED')
 const canEdit = computed(() => owner.value && (publicPost.value || post.value?.status === 'REJECTED'))
@@ -129,7 +134,7 @@ async function remove() {
     <h1 class="sr-only">{{ post?.title || '帖子详情' }}</h1>
 
     <div class="focus-shell">
-      <nav class="detail-crumb" aria-label="帖子导航">
+      <nav v-if="!browsing.wide" class="detail-crumb" aria-label="帖子导航">
         <BackLink :fallback="{ name: 'home', query: { view: 'posts' } }" label="帖子" />
       </nav>
 
@@ -148,19 +153,19 @@ async function remove() {
             <article class="post-article">
               <header class="post-article__head">
                 <div class="post-byline">
-                  <router-link
+                  <BrowseLink
                     v-if="authorRoute"
                     class="post-byline__avatar"
                     :to="authorRoute"
                     :aria-label="`查看 ${post.authorName || '同学'} 的主页`"
                   >
                     <UserAvatar :src="post.authorAvatarUrl" :name="post.authorName" size="md" />
-                  </router-link>
+                  </BrowseLink>
                   <UserAvatar v-else :src="post.authorAvatarUrl" :name="post.authorName" size="md" />
 
                   <div class="post-byline__identity">
                     <p class="post-byline__line">
-                      <router-link v-if="authorRoute" class="post-byline__name" :to="authorRoute" :title="post.authorName">{{ post.authorName || '同学' }}</router-link>
+                      <BrowseLink v-if="authorRoute" class="post-byline__name" :to="authorRoute" :title="post.authorName">{{ post.authorName || '同学' }}</BrowseLink>
                       <strong v-else :title="post.authorName">{{ post.authorName || '同学' }}</strong>
                       <BadgeCheck
                         v-if="authorProfile?.verified"
@@ -288,25 +293,7 @@ async function remove() {
 @media (min-width: 901px) {
   .focus-shell {
     grid-template-columns: minmax(0, 760px) minmax(0, 260px);
-    grid-template-rows: auto 1fr;
     justify-content: center;
-  }
-
-  .detail-crumb {
-    grid-column: 1;
-    grid-row: 1;
-    padding-inline-start: 18px;
-    margin-bottom: 2px;
-  }
-
-  .focus-main {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .focus-rail {
-    grid-column: 2;
-    grid-row: 1 / span 2;
   }
 }
 
@@ -324,7 +311,7 @@ async function remove() {
 .post-article__head {
   display: grid;
   gap: 16px;
-  padding: 20px var(--reading-pad) 0;
+  padding: 0 var(--reading-pad);
 }
 
 .post-article__title {
@@ -511,11 +498,8 @@ a.post-byline__name:hover {
     --reading-pad: 16px;
   }
 
-  .post-article__head {
-    padding-top: 14px;
-  }
-
-  .detail-crumb { padding-inline-start: 6px; }
+  .focus-main { margin-top: 0; }
+  .detail-crumb { padding-inline-start: 6px; margin-bottom: 24px; }
 }
 
 @media (max-width: 480px) {

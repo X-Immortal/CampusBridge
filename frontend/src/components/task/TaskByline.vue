@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed } from 'vue'
 import { BadgeCheck } from '@lucide/vue'
 import type { Schema } from '@/api/types'
@@ -19,7 +20,7 @@ const requester = computed(() => props.role === 'REQUESTER')
 
 <template>
   <div v-if="userId" class="byline">
-    <router-link :to="{ name: 'user-profile', params: { userId } }" class="identity">
+    <BrowseLink :to="{ name: 'user-profile', params: { userId } }" class="identity">
       <UserAvatar v-if="publicTask" :name="name" :src="avatarUrl" />
       <ChatAvatar v-else :src="avatarUrl" :user-id="userId" :name="name" />
       <div>
@@ -36,7 +37,7 @@ const requester = computed(() => props.role === 'REQUESTER')
           <span v-else>暂无评价</span>
         </div>
       </div>
-    </router-link>
+    </BrowseLink>
     <div v-if="$slots.default" class="actions"><slot /></div>
   </div>
 </template>

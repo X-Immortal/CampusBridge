@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -62,9 +63,9 @@ useProfileScroll(loading)
               <UserAvatar :src="item.reviewerAvatarUrl" :name="item.reviewerNickname" size="sm" />
               <div class="review-row__meta">
                 <div class="actions">
-                  <router-link v-if="item.reviewerId" class="link-title" :to="{ name: 'user-profile', params: { userId: item.reviewerId } }">
+                  <BrowseLink v-if="item.reviewerId" class="link-title" :to="{ name: 'user-profile', params: { userId: item.reviewerId } }">
                     {{ item.reviewerNickname || '同学' }}
-                  </router-link>
+                  </BrowseLink>
                   <strong v-else>{{ item.reviewerNickname || '同学' }}</strong>
                   <span v-if="item.reviewerVerified" class="verified-chip">
                     <BadgeCheck :size="13" aria-hidden="true" />
@@ -82,9 +83,9 @@ useProfileScroll(loading)
           <p v-if="item.comment" class="preserve-lines review-row__comment">{{ item.comment }}</p>
           <p v-if="item.taskTitle || item.revieweeRole" class="review-row__task">
             <span v-if="item.revieweeRole" class="muted">{{ nickname }}作为{{ taskRoles[item.revieweeRole] }}{{ item.taskTitle ? ' · ' : '' }}</span>
-            <router-link v-if="item.taskId && router.hasRoute('task-detail')" class="task-link" :to="{ name: 'task-detail', params: { taskId: item.taskId } }">
+            <BrowseLink v-if="item.taskId && router.hasRoute('task-detail')" class="task-link" :to="{ name: 'task-detail', params: { taskId: item.taskId } }">
               {{ item.taskTitle }}
-            </router-link>
+            </BrowseLink>
             <span v-else>{{ item.taskTitle }}</span>
           </p>
         </article>

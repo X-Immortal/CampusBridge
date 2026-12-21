@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, watch } from 'vue'
 import { getRecommendations, listContent } from '@/api/discovery'
 import { useRequest } from '@/composables/useRequest'
@@ -26,7 +27,7 @@ const heading = computed(() => props.tag || props.following ? '更多帖子' : '
     <h2>{{ heading }}</h2>
     <ul>
       <li v-for="post in posts" :key="post.id">
-        <router-link :to="{ name: 'post-detail', params: { postId: post.id } }">{{ post.title }}</router-link>
+        <BrowseLink :to="{ name: 'post-detail', params: { postId: post.id } }">{{ post.title }}</BrowseLink>
       </li>
     </ul>
   </section>

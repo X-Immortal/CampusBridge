@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { formatDateTime, noticeTime } from '@/composables/presentation'
@@ -75,10 +76,10 @@ function operatorLabel(userId?: number) {
             </div>
             <div v-else class="progress-event">
               <div>
-                <router-link v-if="showAuthors && event.operatorId && userNames?.[event.operatorId]"
+                <BrowseLink v-if="showAuthors && event.operatorId && userNames?.[event.operatorId]"
                   class="link-title" :to="{ name: 'user-profile', params: { userId: event.operatorId } }">
                   {{ operatorLabel(event.operatorId) }}
-                </router-link>
+                </BrowseLink>
                 {{ eventLabel(event) }}
               </div>
               <time :datetime="event.createdAt" :title="formatDateTime(event.createdAt)">{{ noticeTime(event.createdAt) }}</time>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -91,9 +92,9 @@ watch(data, value => {
             </p>
           </template>
           <p v-if="fromOrder" class="muted">{{ task?.title }}</p>
-          <router-link v-else-if="dispute.taskId" class="action-link" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
+          <BrowseLink v-else-if="dispute.taskId" class="action-link" :to="{ name: 'task-detail', params: { taskId: dispute.taskId } }">
             {{ task?.title || '查看任务' }} ↗
-          </router-link>
+          </BrowseLink>
         </header>
         <el-alert v-if="taskError" type="error" :title="taskError" :closable="false">
           <el-button v-if="taskError && dispute.taskId" link @click="loadTaskDetail(() => getTaskDetail(dispute!.taskId!))">重新加载任务</el-button>

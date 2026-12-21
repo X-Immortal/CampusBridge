@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { campusTimestamp, formatDateTime } from '@/composables/presentation'
@@ -40,12 +41,12 @@ function authorLabel(userId?: number) {
         <div class="submission-item__meta tabular">
           <strong v-if="proof?.id === Number(route.query.proof)">这条通知对应的提交</strong>
           <template v-if="showAuthors && proof?.submitterId">
-            <router-link
+            <BrowseLink
               class="link-title"
               :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId: proof.submitterId } }"
             >
               {{ authorLabel(proof.submitterId) }}
-            </router-link>
+            </BrowseLink>
             <span class="muted">·</span>
           </template>
           <span v-if="proof?.deliveryDeadline" class="muted">本轮截止 {{ formatDateTime(proof.deliveryDeadline) }}</span>

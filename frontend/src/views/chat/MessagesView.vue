@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useBrowsing } from '@/stores/browsing'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -43,6 +44,7 @@ const categoryFilters = { task: 'TASK', social: 'SOCIAL', system: 'SYSTEM' } as 
 
 const route = useRoute()
 const router = useRouter()
+const browsing = useBrowsing()
 const session = useSessionStore()
 const inbox = useInboxStore()
 const socket = useChatConnection()
@@ -186,6 +188,7 @@ async function readConversations() {
 async function readNotice(notice: Notification, reply = false) {
   if (!notice.id || busy.value) return
   const target = destination(notice, reply)
+  const opened = target && browsing.openTab(target)
   const origin = route.fullPath
   const ok = await run(async () => {
     if (visit.needsRead(notice)) {
@@ -194,7 +197,7 @@ async function readNotice(notice: Notification, reply = false) {
     }
     visit.dismiss(notice.id!)
   })
-  if (ok && target && route.fullPath === origin) {
+  if (ok && target && !opened && route.fullPath === origin) {
     visit.rememberList(Number(router.options.history.state.position), noticeScroll.value?.scrollTop ?? 0)
     await router.push(target)
   }

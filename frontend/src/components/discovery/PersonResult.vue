@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, inject } from 'vue'
 import { BadgeCheck, Check, Plus } from '@lucide/vue'
 import type { Schema } from '@/api/types'
@@ -18,7 +19,7 @@ const following = computed(() => !!props.person.userId && !!follows.following(pr
 
 <template>
   <article v-if="person.userId" class="person" :class="{ featured }">
-    <router-link :to="{ name: 'user-profile', params: { userId: person.userId } }" class="identity">
+    <BrowseLink :to="{ name: 'user-profile', params: { userId: person.userId } }" class="identity">
       <UserAvatar size="lg" :src="person.avatarUrl" :name="person.nickname" />
       <strong :title="person.nickname">
         <span class="nickname"><SearchText :text="person.nickname ?? '同学'" :keyword="search.keyword" /></span>
@@ -26,7 +27,7 @@ const following = computed(() => !!props.person.userId && !!follows.following(pr
           <BadgeCheck :size="15" aria-hidden="true" /><span v-if="featured">已实名</span>
         </span>
       </strong>
-    </router-link>
+    </BrowseLink>
     <div v-if="person.userId !== session.identity?.id" class="actions">
       <el-button :type="following ? 'info' : 'primary'" :plain="!following" :text="following" :bg="following"
         :loading="follows.pending.has(person.userId)" :aria-pressed="following" @click="follows.setFollowing(person.userId, !following)">

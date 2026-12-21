@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, CornerDownRight } from '@lucide/vue'
 import type { Schema } from '@/api/types'
@@ -27,7 +28,7 @@ function excerpt(content?: string) {
 
 <template>
   <article v-if="post?.id && replies.length" class="reply-group">
-    <router-link
+    <BrowseLink
       v-for="reply in visibleReplies" :key="reply.id" class="reply"
       :to="{ name: 'post-detail', params: { postId: post.id }, query: { reply: reply.id }, hash: '#post-replies' }"
     >
@@ -43,9 +44,9 @@ function excerpt(content?: string) {
         </span>
         <span v-else>原评论已不可见</span>
       </span>
-    </router-link>
+    </BrowseLink>
 
-    <router-link class="original" :class="{ compact: compactPost }" :to="{ name: 'post-detail', params: { postId: post.id } }">
+    <BrowseLink class="original" :class="{ compact: compactPost }" :to="{ name: 'post-detail', params: { postId: post.id } }">
       <div class="original-text">
         <div class="original-title">
           <span v-if="post.authorName">{{ post.authorName }} · </span>
@@ -54,7 +55,7 @@ function excerpt(content?: string) {
         <div class="original-body"><SearchText :text="excerpt(post.content)" :keyword="keyword" /></div>
       </div>
       <BusinessImage v-if="post.coverUrl" class="cover" :src="post.coverUrl" alt="原帖配图" direct :preview="false" />
-    </router-link>
+    </BrowseLink>
 
     <button v-if="replies.length > 1" type="button" class="toggle" :aria-expanded="expanded" @click="expanded = !expanded">
       {{ expanded ? '收起' : `展开另外 ${replies.length - 1} 条评论` }}

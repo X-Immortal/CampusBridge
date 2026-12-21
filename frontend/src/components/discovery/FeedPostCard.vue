@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, Clock, MapPin, MessageSquare, Plus, Star, ThumbsUp } from '@lucide/vue'
@@ -113,26 +114,26 @@ async function toggle(kind: 'LIKE' | 'MARK') {
 <template>
   <article class="feed-card" :class="{ 'feed-card--compact': compact }">
     <header v-if="showHeader" class="feed-card__head">
-      <router-link
+      <BrowseLink
         v-if="!hideAuthor && item.authorId"
         class="feed-card__avatar"
         :to="{ name: 'user-profile', params: { userId: item.authorId } }"
         :aria-label="`查看 ${item.authorName || '同学'} 的个人主页`"
       >
         <UserAvatar :src="item.authorAvatarUrl" :name="item.authorName" size="md" />
-      </router-link>
+      </BrowseLink>
       <UserAvatar v-else-if="!hideAuthor" :src="item.authorAvatarUrl" :name="item.authorName" size="md" />
 
       <div class="feed-card__byline" :class="{ 'feed-card__byline--inline': hideAuthor }">
         <div class="feed-card__name-row">
-          <router-link
+          <BrowseLink
             v-if="!hideAuthor && item.authorId"
             class="feed-card__name"
             :title="item.authorName"
             :to="{ name: 'user-profile', params: { userId: item.authorId } }"
           >
             {{ item.authorName || '同学' }}
-          </router-link>
+          </BrowseLink>
           <strong v-else-if="!hideAuthor" class="feed-card__name">{{ item.authorName || '同学' }}</strong>
           <span v-if="isTask" class="feed-card__kind">{{ categoryLabel }}</span>
           <button
@@ -161,16 +162,16 @@ async function toggle(kind: 'LIKE' | 'MARK') {
     </header>
 
     <h3 class="feed-card__title" :class="{ 'feed-card__title--dated': !showHeader }">
-      <router-link v-if="destination" :to="destination"><SearchText :text="title" :keyword="keyword" /></router-link>
+      <BrowseLink v-if="destination" :to="destination"><SearchText :text="title" :keyword="keyword" /></BrowseLink>
       <template v-else>{{ title }}</template>
       <time v-if="!showHeader && item.createdAt" :datetime="item.createdAt" :title="formatDateTime(item.createdAt)">
         {{ formatRelativeTime(item.createdAt) }}
       </time>
     </h3>
 
-    <router-link v-if="compact && body && destination" class="feed-card__body" :to="destination">
+    <BrowseLink v-if="compact && body && destination" class="feed-card__body" :to="destination">
       <span v-if="intro" class="feed-card__intro">{{ intro }}</span><SearchText :text="excerpt" :keyword="keyword" />
-    </router-link>
+    </BrowseLink>
     <p v-else-if="body" class="feed-card__body">{{ body }}</p>
 
     <div v-if="images.length" class="feed-card__media" :class="`feed-card__media--${share}`">
@@ -192,9 +193,9 @@ async function toggle(kind: 'LIKE' | 'MARK') {
 
     <footer v-if="!isTask || !compact" class="feed-card__foot">
       <template v-if="isTask">
-        <router-link v-if="destination" class="feed-card__detail-link" :to="destination">
+        <BrowseLink v-if="destination" class="feed-card__detail-link" :to="destination">
           查看任务 <ArrowRight :size="14" aria-hidden="true" />
-        </router-link>
+        </BrowseLink>
       </template>
 
       <template v-else-if="canInteract">
@@ -226,7 +227,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           <span class="tabular">{{ markCount }}</span>
         </button>
 
-        <router-link
+        <BrowseLink
           v-if="destination"
           class="feed-card__action"
           :to="{ ...destination, hash: '#post-replies' }"
@@ -235,7 +236,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
         >
           <MessageSquare :size="15" aria-hidden="true" />
           <span class="tabular">{{ replyCount }}</span>
-        </router-link>
+        </BrowseLink>
 
         <button
           v-for="tag in tags"
@@ -248,9 +249,9 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           #{{ tag }}
         </button>
 
-        <router-link v-if="destination && !compact" class="feed-card__detail-link" :to="destination">
+        <BrowseLink v-if="destination && !compact" class="feed-card__detail-link" :to="destination">
           查看帖子 <ArrowRight :size="14" aria-hidden="true" />
-        </router-link>
+        </BrowseLink>
       </template>
       <span v-if="postStatus && postStatus !== 'PUBLISHED'" class="cb-badge cb-badge--neutral">
         {{ postStatuses[postStatus] }}

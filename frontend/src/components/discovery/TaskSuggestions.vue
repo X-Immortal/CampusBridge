@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { ArrowUpRight } from '@lucide/vue'
 import { listContent } from '@/api/discovery'
@@ -45,14 +46,14 @@ const tasks = computed(() => data.value?.items?.filter(item => {
     </header>
     <ul>
       <li v-for="task in tasks" :key="task.sourceId">
-        <router-link :to="{ name: 'task-detail', params: { taskId: task.sourceId } }">
+        <BrowseLink :to="{ name: 'task-detail', params: { taskId: task.sourceId } }">
           <span v-if="urgent" class="suggestions__time tabular">{{ formatDeadlineStatus(task.deadline, now, '招募').text }}</span>
           <span class="suggestions__title">{{ task.title }}</span>
           <span class="suggestions__meta">
             {{ task.campus || '校内' }}
             <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
           </span>
-        </router-link>
+        </BrowseLink>
       </li>
     </ul>
   </section>

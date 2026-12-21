@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { useRoute } from 'vue-router'
 import { BadgeCheck } from '@lucide/vue'
 import type { Schema } from '@/api/types'
@@ -13,9 +14,9 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
     <UserAvatar :src="avatarUrl" :name="name || `用户 ${userId}`" size="sm" />
     <div class="participant-card__body">
       <div class="participant-card__head">
-        <router-link class="link-title" :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId } }">
+        <BrowseLink class="link-title" :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId } }">
           {{ name || `用户 ${userId}` }}
-        </router-link>
+        </BrowseLink>
         <span v-if="reputation?.verified" class="verified-chip">
           <BadgeCheck :size="13" aria-hidden="true" />
           已实名

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useBrowsing } from '@/stores/browsing'
+import BackLink from '@/components/shared/BackLink.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import { Bookmark, MessageSquare, Star } from '@lucide/vue'
@@ -7,6 +9,7 @@ import type { Result } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { profileReviewSummary } from '@/composables/profile'
 import { useRequest } from '@/composables/useRequest'
+import { usePageTitle } from '@/composables/usePageTitle'
 import MyPostsView from '@/views/community/MyPostsView.vue'
 import ProfileHeader from '@/components/account/ProfileHeader.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -31,7 +34,9 @@ const props = defineProps<{ userId: number }>()
 const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
+const browsing = useBrowsing()
 const { data: profile, loading, error, load } = useRequest<Result<'getUserHomepage'>>()
+usePageTitle(() => profile.value?.nickname)
 const isSelf = computed(() => session.identity?.id === props.userId)
 const summary = computed(() => profile.value?.reviewSummary && profileReviewSummary(profile.value.reviewSummary))
 const people = ref<People>()
@@ -78,6 +83,7 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
 
 <template>
   <section class="profile-page">
+    <BackLink v-if="!browsing.wide && !isSelf" class="profile-back" :fallback="{ name: 'home' }" label="返回发现" />
     <LoadState :loading="loading && !profile" :error="error" @retry="reload">
       <template v-if="profile">
         <ProfileHeader :user-id="userId" :profile="profile" :is-self="isSelf" @refresh="reload" @people="people = $event" />
@@ -134,6 +140,7 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
   flex: 1;
   min-width: 0;
 }
+.profile-back { align-self: start; margin: 10px 0 0 calc(var(--profile-gutter) - 8px); }
 .profile-content { padding: 0 var(--profile-gutter) 16px; }
 .profile-tabs, .private-tabs, .profile-tabs button {
   display: flex;
