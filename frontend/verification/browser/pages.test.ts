@@ -569,3 +569,36 @@ it('调整视口时发现页同步切换新标签打开方式和推荐栏', asyn
   await recommendation.waitFor()
   assert.equal(await link.getAttribute('target'), '_blank')
 })
+
+it('举报列表只请求当前视图，返回时刷新原页，切换视图后回到第一页', async () => {
+  await signInAdmin()
+  const queries: string[] = []
+  const report = { id: 7, targetType: 'POST', targetId: 10, status: 'PENDING', reason: '重复信息' }
+  await page.route('**/api/v1/admin/reports/7', route => result(route, report))
+  await page.route('**/api/v1/admin/reports/targets?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    queries.push(`对象/${params.get('page')}`)
+    const group = { targetType: 'POST', targetId: 10, reportCount: 1, latestReportId: 7, targetSummary: '帖子摘要' }
+    return result(route, { items: [group], total: 1, size: 20 })
+  })
+  await page.route('**/api/v1/admin/reports?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    queries.push(`工单/${params.get('page')}`)
+    return result(route, { items: [{ ...report, reason: `工单内容 ${queries.length}` }], total: 23, size: 20 })
+  })
+  await page.goto('/admin/reports')
+  await page.getByText('帖子摘要').waitFor()
+  assert.deepEqual(queries, ['对象/1'])
+  await page.getByText('全部工单', { exact: true }).click()
+  await page.getByText('工单内容 2').waitFor()
+  await page.locator('.el-pager').getByText('2', { exact: true }).click()
+  await page.getByText('工单内容 3').waitFor()
+  await page.getByRole('link', { name: '处理工单' }).click()
+  await page.getByRole('heading', { name: '举报工单 #7' }).waitFor()
+  await page.goBack()
+  await page.getByText('工单内容 4').waitFor()
+  await page.setViewportSize({ width: 390, height: 780 })
+  await page.getByText('按举报对象', { exact: true }).click()
+  await page.getByText('帖子摘要').waitFor()
+  assert.deepEqual(queries, ['对象/1', '工单/1', '工单/2', '工单/2', '对象/1'])
+})

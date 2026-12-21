@@ -18,24 +18,17 @@ const compact = useCompactReportList()
 const viewMode = ref<ViewMode>('targets')
 const filters = reactive<Query<'reports'>>({ status: 'PENDING' })
 
-const ticketPage = useAdminPage(page => listReports({
-  status: filters.status,
-  targetType: filters.targetType,
-  page
-}))
+const { data, loading, error, page, reload, reset } = useAdminPage(async page => {
+  const query = { status: filters.status, targetType: filters.targetType, page }
+  return viewMode.value === 'tickets'
+    ? { kind: 'tickets' as const, ...await listReports(query) }
+    : { kind: 'targets' as const, ...await listReportTargets(query) }
+})
 
-const targetPage = useAdminPage(page => listReportTargets({
-  status: filters.status,
-  targetType: filters.targetType,
-  page
-}))
-
-function resetActive() {
-  if (viewMode.value === 'tickets') ticketPage.reset()
-  else targetPage.reset()
-}
-
-watch(viewMode, resetActive)
+watch(viewMode, () => {
+  data.value = undefined
+  reset()
+})
 
 async function openTarget(row: Schema<'ReportGroup'>) {
   if (!row.targetType || !row.targetId) return
@@ -76,23 +69,26 @@ async function openTarget(row: Schema<'ReportGroup'>) {
           role="tab"
           class="tab-strip__btn"
           :class="{ 'is-active': filters.status === value }"
-          @click="filters.status = value as Query<'reports'>['status']; resetActive()"
+          @click="filters.status = value as Query<'reports'>['status']; reset()"
         >
           {{ label }}
         </button>
       </div>
-      <el-select v-model="filters.targetType" size="small" clearable placeholder="全部对象类型" aria-label="举报对象类型" class="admin-filter" @change="resetActive">
+      <el-select v-model="filters.targetType" size="small" clearable placeholder="全部对象类型" aria-label="举报对象类型" class="admin-filter" @change="reset">
         <el-option v-for="(label, value) in reportTargets" :key="value" :label="label" :value="value" />
       </el-select>
     </div>
 
-    <section v-if="viewMode === 'tickets'" class="paper-surface" :class="{ 'task-subsection': !compact }">
+    <section class="paper-surface" :class="{ 'task-subsection': !compact }">
       <LoadState
-        skeleton="table" :loading="ticketPage.loading.value" :error="ticketPage.error.value" @retry="ticketPage.reload"
-        :empty="!ticketPage.data.value?.items?.length" empty-text="暂无匹配的举报工单"
+        skeleton="table" :loading="loading" :error="error" @retry="reload"
+        :empty="!data?.items?.length"
+        :empty-text="viewMode === 'tickets' ? '暂无匹配的举报工单' : '没有符合条件的举报对象'"
       >
-        <CompactReportList v-if="compact" :tickets="ticketPage.data.value?.items" :status="filters.status" />
-        <el-table v-else :data="ticketPage.data.value?.items ?? []" row-key="id">
+        <CompactReportList v-if="compact" :status="filters.status" @open-target="openTarget"
+          :tickets="data?.kind === 'tickets' ? data.items : undefined"
+          :groups="data?.kind === 'targets' ? data.items : undefined" />
+        <el-table v-else-if="data?.kind === 'tickets'" :data="data.items ?? []" row-key="id">
           <el-table-column label="工单" width="90">
             <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
           </el-table-column>
@@ -119,17 +115,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
             </template>
           </el-table-column>
         </el-table>
-      </LoadState>
-      <PagePagination v-model="ticketPage.page.value" :total="ticketPage.data.value?.total" :size="ticketPage.data.value?.size" />
-    </section>
-
-    <section v-else class="paper-surface" :class="{ 'task-subsection': !compact }">
-      <LoadState
-        skeleton="table" :loading="targetPage.loading.value" :error="targetPage.error.value" @retry="targetPage.reload"
-        :empty="!targetPage.data.value?.items?.length" empty-text="没有符合条件的举报对象"
-      >
-        <CompactReportList v-if="compact" :groups="targetPage.data.value?.items" :status="filters.status" @open-target="openTarget" />
-        <el-table v-else :data="targetPage.data.value?.items ?? []">
+        <el-table v-else :data="data?.items ?? []">
           <el-table-column label="举报对象" min-width="220">
             <template #default="{ row }">
               <div class="target-cell">
@@ -158,7 +144,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
           </el-table-column>
         </el-table>
       </LoadState>
-      <PagePagination v-model="targetPage.page.value" :total="targetPage.data.value?.total" :size="targetPage.data.value?.size" />
+      <PagePagination v-model="page" :total="data?.total" :size="data?.size" />
     </section>
   </section>
 </template>
