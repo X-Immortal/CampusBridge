@@ -41,8 +41,8 @@ cp deploy/demo-files/*.{png,jpg} core-service/runtime/uploads/demo/
 | 梁帆 · `liangfan@campusbridge.test` | 在和陈月的会话里回看数据库答疑、送书和试投影的消息，对照已完成任务的评价与积分到账记录 |
 | rk · `renke@campusbridge.test` | 搜索“表征王”，从 JEPA 组会帖查看楼中楼，到私信核对第三方复现的出处，再到待办比较两位申请人 |
 | ker · `duzhe@campusbridge.test` | 查看 Claude 数学证明核验帖中的置顶回复，跟进 Lean 读书会的申请和投影安排 |
-| 叶欣 · `yexin@campusbridge.test` | 查看蜂鸟和鲨鱼猜想的讨论、与校报的选题私信，以及两位申请试读导语的同学 |
-| 楠 · `jiangnan@campusbridge.test` | 查看“本质哥”帖的小车接线讨论，再核对机器人评测图答疑申请和电子楼碰面的私信 |
+| 叶欣 · `yexin@campusbridge.test` | 查看蜂鸟猜想的讨论和校报催稿私信，在待办中挑选帮忙校对的同学 |
+| 楠 · `jiangnan@campusbridge.test` | 查看“本质哥”帖的楼中楼、机器人评测图答疑申请和电子楼见面的私信 |
 | 77不早八 · `sunqi@campusbridge.test` | 在显示器转让帖查看议价和候补，切到私信确认面交约定，查看南园搬运任务 |
 | 江知夏 · `jiangzhixia@campusbridge.test` | 核对话筒编号补交记录，查看分轨录音争议和浦口排练私信 |
 | 徐畅 · `xuchang@campusbridge.test` | 从 Skydive 机械臂讨论查看模拟界面的试用申请，也可查看学术人格比赛原型试用延期和试车任务无责解除后的积分退款 |
@@ -56,7 +56,7 @@ cp deploy/demo-files/*.{png,jpg} core-service/runtime/uploads/demo/
 
 用空库验证 Flyway 建表、演示数据和测试夹具采用同一任务结构。核对接单、交付、争议、评价和积分流水时按任务编号追溯，验证多次送审只冻结一次，并核对审核驳回或协商解除后复制另发的任务和账目。
 
-演示身份、邮箱与业务记录均为虚构数据。头像与帖子中的实拍配图来自 [Pexels](https://www.pexels.com/license/)，仅作场景示意。文件名 `pexels-<编号>.jpg` 对应原图页面 `https://www.pexels.com/photo/<编号>/`。测试 Compose 只读挂载 `deploy/demo-files` 至上传卷的 `demo/` 子目录。帖子配图、交接清单和聊天签收存根与演示库配套。
+演示身份、邮箱与业务记录均为虚构数据。部分帖子和回复取材于匿名化的截图与公开讨论，外链指向话题原文或参考资料。头像与帖子中的实拍配图来自 [Pexels](https://www.pexels.com/license/)，仅作场景示意。文件名 `pexels-<编号>.jpg` 对应原图页面 `https://www.pexels.com/photo/<编号>/`。测试 Compose 只读挂载 `deploy/demo-files` 至上传卷的 `demo/` 子目录。帖子配图、交接清单和聊天签收存根与演示库配套。
 
 `docker compose down` 保留数据卷。需要重建可丢弃的本地演示环境时，先核对当前 Compose 项目名及数据卷，再在对应目录执行 `docker compose down -v` 和 `docker compose up -d --build --wait`。此操作清空该项目的 MySQL、Redis 和容器上传卷。单独执行演示数据脚本也会清空目标库原有业务数据。
 
