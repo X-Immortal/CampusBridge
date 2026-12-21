@@ -461,8 +461,21 @@ a.feed-card__name:hover {
 }
 
 .feed-card__media--single :deep(.gallery-image) {
+  width: fit-content;
+  max-width: 100%;
   aspect-ratio: auto;
-  max-height: 340px;
+}
+
+.feed-card__media--single :deep(.gallery-image img) {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 338px;
+}
+
+.feed-card__media--single :deep(.gallery-image:has(.el-image__wrapper)) {
+  width: 100%;
+  aspect-ratio: 12 / 7;
 }
 
 .feed-card__task-meta {
@@ -591,7 +604,6 @@ a.feed-card__name:hover {
   -webkit-line-clamp: 2;
 }
 .feed-card--compact .feed-card__body:hover { color: var(--color-text); }
-.feed-card--compact .feed-card__media--single :deep(.gallery-image) { aspect-ratio: 12 / 7; }
 .feed-card--compact .feed-card__task-meta {
   grid-row: 3;
   font-size: 0.84rem;
