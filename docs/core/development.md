@@ -39,11 +39,13 @@ cp deploy/demo-files/*.{png,jpg} core-service/runtime/uploads/demo/
 | --- | --- |
 | 陈月 · `chenyue@campusbridge.test` | 在待办中挑选帮忙排版开卷笔记的同学、确认三本书送达、答复归还露营车的取消申请，或补交试投影的教室号 |
 | 梁帆 · `liangfan@campusbridge.test` | 在和陈月的会话里回看数据库答疑、送书和试投影的消息，对照已完成任务的评价与积分到账记录 |
-| rk · `renke@campusbridge.test` | 搜索 `JEPA`，从组会讨论查看楼中楼，到私信核对梁帆的时间，再到待办比较两位申请人 |
-| 楠 · `jiangnan@campusbridge.test` | 在“本质哥”帖查找小车接线的回复，查看自己发布的循迹小车调参求助 |
+| rk · `renke@campusbridge.test` | 搜索“表征王”，从 JEPA 组会帖查看楼中楼，到私信核对第三方复现的出处，再到待办比较两位申请人 |
+| ker · `duzhe@campusbridge.test` | 查看 Claude 数学证明核验帖中的置顶回复，跟进 Lean 读书会的申请和投影安排 |
+| 叶欣 · `yexin@campusbridge.test` | 查看蜂鸟和鲨鱼猜想的讨论、与校报的选题私信，以及两位申请试读导语的同学 |
+| 楠 · `jiangnan@campusbridge.test` | 查看“本质哥”帖的小车接线讨论，再核对机器人评测图答疑申请和电子楼碰面的私信 |
 | 77不早八 · `sunqi@campusbridge.test` | 在显示器转让帖查看议价和候补，切到私信确认面交约定，查看南园搬运任务 |
 | 江知夏 · `jiangzhixia@campusbridge.test` | 核对话筒编号补交记录，查看分轨录音争议和浦口排练私信 |
-| 徐畅 · `xuchang@campusbridge.test` | 查看苏州校区拼车、绘图求助、学术人格比赛原型试用延期，以及试车任务无责解除后的积分退款 |
+| 徐畅 · `xuchang@campusbridge.test` | 从 Skydive 机械臂讨论查看模拟界面的试用申请，也可查看学术人格比赛原型试用延期和试车任务无责解除后的积分退款 |
 | 依然 · `yiran@campusbridge.test` | 查看待审核的校园认证，体验认证前后的权限差异 |
 | cy · `caixi@campusbridge.test` | 核对认证驳回原因，再查看讲座代签帖的审核结果 |
 | 管理员 · `admin@campusbridge.test` | 核对教室回执和录音争议，查看同一拼单帖的两份举报，处理志愿者签到相关的帖子和任务审核 |
