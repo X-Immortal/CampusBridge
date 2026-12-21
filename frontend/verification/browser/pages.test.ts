@@ -151,3 +151,57 @@ it('头像卡片签到后，当前积分页同时更新余额和签到按钮', a
   await wallet.getByText('85', { exact: true }).waitFor()
   assert.ok(await wallet.getByRole('button', { name: '今日已签到' }).isDisabled())
 })
+
+it('私信搜索按回车只查一次，更换关键词后立即移除旧候选人', async () => {
+  const queries: string[] = []
+  await page.route('**/api/v1/users/search?*', route => {
+    const keyword = new URL(route.request().url()).searchParams.get('keyword')!
+    queries.push(keyword)
+    return result(route, { items: [{ userId: 4, nickname: keyword + '同学' }], total: 1 })
+  })
+  await page.goto('/workspace/messages?tab=private')
+  const field = page.getByPlaceholder('搜索同学昵称')
+  await field.waitFor()
+  await page.clock.install()
+  await field.fill('小林')
+  await field.press('Enter')
+  await page.getByText('小林同学').waitFor()
+  await page.clock.fastForward(500)
+  await field.fill('小刘')
+  assert.equal(await page.getByText('小林同学').count(), 0)
+  await page.clock.fastForward(500)
+  await page.getByText('小刘同学').waitFor()
+  assert.deepEqual(queries, ['小林', '小刘'])
+})
+
+it('切换私信和通知时分别保留栏宽，通知页按分类检索', async () => {
+  const requests: URLSearchParams[] = []
+  await page.route('**/api/v1/notifications?*', route => {
+    requests.push(new URL(route.request().url()).searchParams)
+    return result(route, { items: [], total: 0 })
+  })
+  await page.goto('/workspace/messages?tab=private')
+  const handle = page.getByRole('separator', { name: '调整会话列表宽度' })
+  await handle.hover()
+  const start = Number(await handle.getAttribute('aria-valuenow'))
+  const box = (await handle.boundingBox())!
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2)
+  await page.mouse.up()
+  const resized = await handle.getAttribute('aria-valuenow')
+  assert.ok(Number(resized) > start)
+  const navigation = page.getByLabel('消息分类')
+  await navigation.getByText('通知', { exact: true }).click()
+  const noticeHandle = page.getByRole('separator', { name: '调整通知分类宽度' })
+  await noticeHandle.press('ArrowRight')
+  await page.getByRole('button', { name: '任务进展' }).click()
+  await page.getByRole('heading', { name: '任务进展' }).waitFor()
+  const search = page.getByPlaceholder('搜索通知')
+  await search.fill('取书')
+  await search.press('Enter')
+  await page.getByText('没有符合条件的通知').waitFor()
+  assert.equal(requests.at(-1)?.get('category'), 'TASK')
+  assert.equal(requests.at(-1)?.get('keyword'), '取书')
+  await navigation.getByText('私信', { exact: true }).click()
+  assert.equal(await handle.getAttribute('aria-valuenow'), resized)
+})

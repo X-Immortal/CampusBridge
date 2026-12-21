@@ -1,37 +1,18 @@
 <script setup lang="ts">
 import StatusBanner from '@/components/shared/StatusBanner.vue'
-import { announceChange, refreshOnChange } from '@/composables/tabChanges'
-import { useBrowsing } from '@/stores/browsing'
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Bell, ClipboardList, Inbox, MessageSquare } from '@lucide/vue'
+import ConversationList from '@/components/chat/ConversationList.vue'
+import NotificationList from '@/components/chat/NotificationList.vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { RouteLocationRaw } from 'vue-router'
-import {
-  BadgeCheck, Bell, CheckCheck, ClipboardList, Inbox, MapPin, MoreHorizontal,
-  MessageSquare, MessageSquarePlus, Search, ShieldBan
-} from '@lucide/vue'
-import { ElMessageBox } from 'element-plus'
-import { taskNoticeDestination } from '@/composables/task/taskOverview'
-import { followUser, searchUsers } from '@/api/account'
-import { createConversation, listConversations, markAllConversationsRead } from '@/api/chat'
-import { deleteNotification, listNotifications, markNotificationRead } from '@/api/notification'
-import type { Schema } from '@/api/types'
-import { formatRelativeTime } from '@/composables/presentation'
-import { useAction, useRequest } from '@/composables/useRequest'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useInboxStore } from '@/stores/inbox'
-import { useNotificationStore } from '@/stores/notification'
-import { useNotificationVisitStore } from '@/stores/notification-visit'
 import { useSessionStore } from '@/stores/session'
 import BlockListDrawer from '@/components/chat/BlockListDrawer.vue'
 import ChatThread from '@/components/chat/ChatThread.vue'
 import MessageSidebar from '@/components/chat/MessageSidebar.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
-import LoadState from '@/components/shared/LoadState.vue'
-import PagePagination from '@/components/shared/PagePagination.vue'
-import ChatAvatar from '@/components/chat/ChatAvatar.vue'
-import NotificationItem from '@/components/chat/NotificationItem.vue'
 
-type Notification = Schema<'NotificationView'>
 type Channel = keyof typeof channels
 const channels = {
   messages: { label: '私信', icon: MessageSquare },
@@ -43,16 +24,12 @@ const categories = {
   social: { name: '互动', label: '社区互动', icon: MessageSquare },
   system: { name: '系统', label: '系统通知', icon: Bell }
 }
-const categoryFilters = { task: 'TASK', social: 'SOCIAL', system: 'SYSTEM' } as const
 
 const route = useRoute()
 const router = useRouter()
-const browsing = useBrowsing()
 const session = useSessionStore()
 const inbox = useInboxStore()
 const socket = useChatConnection()
-const notifications = useNotificationStore()
-const visit = useNotificationVisitStore()
 
 const conversationId = computed(() => Number(route.params.conversationId) || 0)
 const channel = computed<Channel>(() => route.name === 'message-notifications' ? 'notifications' : 'messages')
@@ -63,8 +40,6 @@ const category = computed(() => {
 const keyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim() : '')
 const search = ref('')
 watch(keyword, value => { search.value = value }, { immediate: true })
-const noticeScroll = ref<HTMLElement>()
-let restoreTop = 0
 
 function filterNotices(kind = category.value, q = search.value.trim()) {
   void router.replace({ name: 'message-notifications', query: {
@@ -73,184 +48,14 @@ function filterNotices(kind = category.value, q = search.value.trim()) {
 }
 
 const page = ref(1)
-const channelPage = computed({
-  get: () => Math.max(1, Math.floor(Number(route.query.page) || 1)),
-  set: value => { void router.replace({ query: { ...route.query, page: value > 1 ? value : undefined } }) }
-})
-
 const blockDrawer = ref(false)
 const blockRevision = ref(0)
 const searchKeyword = ref('')
 
-const conversations = useRequest<Awaited<ReturnType<typeof listConversations>>>()
-const userSearch = useRequest<Schema<'PagedResultUserSearchView'>>()
-const noticeFeed = useRequest<Awaited<ReturnType<typeof listNotifications>>>()
-const { busy, run } = useAction()
-let refreshTimer: ReturnType<typeof setTimeout> | undefined
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-
-const trimmedSearch = computed(() => searchKeyword.value.trim())
-const isSearching = computed(() => trimmedSearch.value.length > 0)
-const searchCandidates = computed(() =>
-  (userSearch.data.value?.items ?? []).filter(user => user.userId && user.userId !== session.identity?.id)
-)
-
-const refreshConversations = () => conversations.load(() => listConversations({ page: page.value }))
-
-function synchronize() {
-  clearTimeout(refreshTimer)
-  refreshTimer = setTimeout(() => void refreshConversations(), 100)
-}
-
-async function reloadChannel() {
-  await noticeFeed.load(() => listNotifications({
-    category: category.value === 'all' ? undefined : categoryFilters[category.value],
-    keyword: keyword.value || undefined,
-    page: channelPage.value, size: 20
-  }))
-  if (restoreTop && !noticeFeed.loading.value && !noticeFeed.error.value) {
-    await nextTick()
-    noticeScroll.value?.scrollTo(0, restoreTop)
-    restoreTop = 0
-  }
-  if (channel.value === 'notifications' && !noticeFeed.error.value && !noticeFeed.loading.value
-    && channelPage.value > 1 && !channelNotices.value.length) {
-    channelPage.value = Math.max(1, Math.ceil((noticeFeed.data.value?.total ?? 0) / 20))
-  }
-}
-
-const channelNotices = computed(() => noticeFeed.data.value?.items ?? [])
-refreshOnChange(change => change.kind === 'follow' && channel.value === 'notifications' &&
-  channelNotices.value.some(row => row.actor?.id === change.userId), () => reloadChannel())
-
-async function runUserSearch() {
-  const q = trimmedSearch.value
-  if (!q) {
-    userSearch.data.value = undefined
-    userSearch.error.value = ''
-    return
-  }
-  await userSearch.load(() => searchUsers({ keyword: q, page: 1, size: 20 }))
-}
-
-watch([page, () => session.sessionVersion], refreshConversations, { immediate: true })
-watch([channel, channelPage, category, keyword], ([current], [previous]) => {
-  if (current !== 'notifications') return
-  if (previous !== current) {
-    noticeFeed.data.value = undefined
-    restoreTop = visit.openList(Number(router.options.history.state.position))
-  }
-  noticeScroll.value?.scrollTo(0, 0)
-  void reloadChannel()
-}, { immediate: true })
-watch(() => socket.synchronization, synchronize)
-watch(() => socket.latest, frame => {
-  if (frame?.type === 'MESSAGE') synchronize()
-})
-watch(() => notifications.revision, () => {
-  if (channel.value === 'notifications') void reloadChannel()
-})
-watch(searchKeyword, () => {
-  clearTimeout(searchTimer)
-  if (!trimmedSearch.value) {
-    userSearch.data.value = undefined
-    userSearch.error.value = ''
-    return
-  }
-  searchTimer = setTimeout(() => void runUserSearch(), 220)
-})
-onScopeDispose(() => {
-  clearTimeout(refreshTimer)
-  clearTimeout(searchTimer)
-})
-
+const conversationList = ref<InstanceType<typeof ConversationList>>()
 function selectChannel(next: Channel) {
   if (next === channel.value) return
   void router.replace(next === 'messages' ? { name: 'messages', query: { tab: 'private' } } : { name: 'message-notifications' })
-}
-
-async function startChat(user: Schema<'UserSearchView'>) {
-  if (!user.userId) return
-  let createdId: number | undefined
-  const ok = await run(async () => {
-    const conversation = await createConversation({ peerUserId: user.userId! })
-    createdId = conversation.id
-  })
-  if (ok && createdId) {
-    searchKeyword.value = ''
-    synchronize()
-    await router.push({ name: 'message-thread', params: { conversationId: createdId } })
-  }
-}
-
-async function readConversations() {
-  await run(async () => {
-    await markAllConversationsRead()
-    await Promise.all([refreshConversations(), inbox.refreshMessages()])
-  }, '全部私信已标为已读')
-}
-
-async function readNotice(notice: Notification, reply = false) {
-  if (!notice.id || busy.value) return
-  const target = destination(notice, reply)
-  const opened = target && browsing.openTab(target)
-  const origin = route.fullPath
-  const ok = await run(async () => {
-    if (visit.needsRead(notice)) {
-      await markNotificationRead(notice.id!)
-      notifications.synchronize()
-    }
-    visit.dismiss(notice.id!)
-  })
-  if (ok && target && !opened && route.fullPath === origin) {
-    visit.rememberList(Number(router.options.history.state.position), noticeScroll.value?.scrollTop ?? 0)
-    await router.push(target)
-  }
-}
-
-async function follow(notice: Notification) {
-  const actorId = notice.actor?.id
-  if (!actorId || !notice.actor?.canFollow) return
-  await run(async () => {
-    await followUser(actorId)
-    announceChange({ kind: 'follow', userId: actorId, following: true })
-    if (notice.id && visit.needsRead(notice)) await markNotificationRead(notice.id)
-    if (notice.id) visit.dismiss(notice.id)
-  })
-  notifications.synchronize()
-}
-
-async function removeNotice(id: number) {
-  const confirmed = await ElMessageBox.confirm('删除这条通知？相关记录会保留。', '删除通知', {
-    confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning'
-  }).then(() => true, () => false)
-  if (!confirmed) return
-  await run(async () => {
-    await deleteNotification(id)
-    visit.dismiss(id)
-    notifications.synchronize()
-  }, '通知已删除')
-}
-
-function destination(notice: Notification, reply = false): RouteLocationRaw | undefined {
-  if (notice.targetUnavailable || ['WELCOME', 'ACCOUNT_ENABLED', 'ACCOUNT_DISABLED'].includes(notice.type ?? '')) return
-  const id = notice.relatedId
-  const type = notice.relatedType
-  if (!id || !type || type === 'REVIEW' || type === 'CONTENT_REVIEW') return undefined
-  if (type === 'TASK') return taskNoticeDestination(notice)
-  const targets = {
-    USER: { name: 'user-profile', params: { userId: id } },
-    VERIFICATION: { name: 'account', query: { section: 'verification' } },
-    POST: {
-      name: 'post-detail', params: { postId: id },
-      query: { reply: notice.reply?.id, compose: reply && notice.reply?.canReply ? '1' : undefined },
-      hash: notice.type === 'CONTENT_REVIEWED' ? '' : '#post-replies'
-    },
-    DISPUTE: { name: 'dispute-detail', params: { disputeId: id } },
-    REPORT: { name: 'report-decision', params: { reportId: id } }
-  } as const
-  const target = targets[type]
-  return router.hasRoute(target.name) ? target : undefined
 }
 
 const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: inbox.notifications }))
@@ -279,105 +84,11 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
           </nav>
         </template>
 
-        <template v-if="channel === 'messages'">
-          <div class="thread-sidebar__top">
-            <el-input
-              v-model="searchKeyword"
-              placeholder="搜索同学昵称"
-              clearable
-              aria-label="按昵称搜索同学"
-              @keydown.enter.prevent="runUserSearch"
-            >
-              <template #prefix><Search :size="16" aria-hidden="true" /></template>
-            </el-input>
-            <el-dropdown trigger="click" placement="bottom-end">
-              <button type="button" class="list-action" aria-label="更多私信操作"><MoreHorizontal :size="20" /></button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item :disabled="!inbox.messages || busy" @click="readConversations">
-                    <CheckCheck :size="15" />全部私信标为已读
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="blockDrawer = true"><ShieldBan :size="15" />黑名单</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </div>
-
-          <div class="thread-sidebar__scroll" aria-label="会话列表">
-            <template v-if="isSearching">
-              <LoadState skeleton="people"
-                :loading="userSearch.loading.value"
-                :error="userSearch.error.value"
-                :empty="!searchCandidates.length"
-                empty-text="未找到匹配的同学"
-                @retry="runUserSearch"
-              >
-                <div class="conversation-list">
-                  <button
-                    v-for="user in searchCandidates"
-                    :key="user.userId"
-                    type="button"
-                    class="conversation-link"
-                    :disabled="busy"
-                    @click="startChat(user)"
-                  >
-                    <ChatAvatar :src="user.avatarUrl" :name="user.nickname" :user-id="user.userId" />
-                    <div class="conversation-info">
-                      <div class="conversation-row-top">
-                        <span class="conversation-peer">
-                          {{ user.nickname || '同学' }}
-                          <BadgeCheck v-if="user.verified" :size="13" class="verified-icon" aria-label="已实名" />
-                        </span>
-                        <MessageSquarePlus :size="14" class="conversation-action" aria-hidden="true" />
-                      </div>
-                      <span v-if="user.campus" class="conversation-preview">
-                        <MapPin :size="11" style="vertical-align: -1px; margin-right: 2px" aria-hidden="true" />
-                        {{ user.campus }}
-                      </span>
-                    </div>
-                  </button>
-                </div>
-              </LoadState>
-            </template>
-
-            <template v-else>
-              <LoadState skeleton="people"
-                :loading="conversations.loading.value && !conversations.data.value"
-                :error="conversations.error.value"
-                :empty="!conversations.data.value?.items?.length"
-                empty-text="还没有私信" illustration="letter"
-                @retry="refreshConversations"
-              >
-                <div class="conversation-list">
-                  <router-link
-                    v-for="entry in conversations.data.value?.items ?? []"
-                    :key="entry.id"
-                    class="conversation-link"
-                    :class="{ 'conversation-link--selected': entry.id === conversationId }"
-                    :to="{ name: 'message-thread', params: { conversationId: entry.id } }"
-                  >
-                    <ChatAvatar :src="entry.peerAvatarUrl" :name="entry.peerNickname" :user-id="entry.peerUserId" />
-                    <div class="conversation-info">
-                      <div class="conversation-row-top">
-                        <strong class="conversation-peer">{{ entry.peerNickname || '同学' }}</strong>
-                        <span v-if="entry.lastMessageAt" class="conversation-time tabular">{{ formatRelativeTime(entry.lastMessageAt) }}</span>
-                      </div>
-                      <div class="conversation-row-bottom">
-                        <span class="conversation-preview">{{ entry.lastMessagePreview || '暂无消息' }}</span>
-                        <span v-if="entry.unreadCount" class="conversation-unread tabular">{{ entry.unreadCount > 99 ? '99+' : entry.unreadCount }}</span>
-                      </div>
-                    </div>
-                  </router-link>
-                </div>
-                <el-pagination
-                  v-if="(conversations.data.value?.total ?? 0) > (conversations.data.value?.size ?? 20)"
-                  v-model:current-page="page" size="small" layout="prev, pager, next" :pager-count="5"
-                  :total="conversations.data.value?.total" :page-size="conversations.data.value?.size"
-                />
-              </LoadState>
-            </template>
-          </div>
-        </template>
+        <ConversationList
+          v-if="channel === 'messages'" ref="conversationList"
+          v-model:page="page" v-model:search-keyword="searchKeyword"
+          :conversation-id="conversationId" @blocks="blockDrawer = true"
+        />
         <div v-else class="notice-categories" role="group" aria-label="通知分类">
           <button
             v-for="(item, key) in categories" :key="key" type="button"
@@ -400,44 +111,15 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
           :key="`${session.sessionVersion}:${conversationId}`"
           :conversation-id="conversationId"
           :block-revision="blockRevision"
-          @changed="synchronize"
+          @changed="conversationList?.synchronize()"
         />
         <EmptyState v-else class="stage-idle" illustration="letter" text="选择会话开始聊天" />
       </div>
 
-      <div v-else class="notice-flow">
-        <form class="notice-filters" @submit.prevent="filterNotices()">
-          <h1>{{ categories[category].label }}</h1>
-          <el-input
-            v-model="search" maxlength="100" placeholder="搜索通知" aria-label="搜索通知"
-            clearable @clear="filterNotices(category, '')"
-          >
-            <template #prefix>
-              <button type="submit" class="notice-search" aria-label="搜索通知"><Search :size="15" /></button>
-            </template>
-          </el-input>
-        </form>
-
-        <div ref="noticeScroll" class="notice-flow__scroll">
-          <LoadState skeleton="people"
-            :loading="noticeFeed.loading.value && !noticeFeed.data.value"
-            :error="noticeFeed.error.value"
-            :empty="!channelNotices.length"
-            illustration="letter"
-            :empty-text="keyword ? '没有符合条件的通知' : '还没有通知'"
-            @retry="reloadChannel"
-          >
-            <NotificationItem
-              v-for="notice in channelNotices" :key="notice.id" :notice="notice"
-              :busy="busy" :has-target="!!destination(notice)"
-              :highlighted="visit.highlighted(notice)"
-              @open="readNotice(notice, $event)" @follow="follow(notice)" @remove="removeNotice"
-            />
-          </LoadState>
-        </div>
-
-        <PagePagination v-model="channelPage" :total="noticeFeed.data.value?.total" :size="noticeFeed.data.value?.size" />
-      </div>
+      <NotificationList
+        v-else v-model:search="search" :category="category" :title="categories[category].label"
+        :keyword="keyword" @filter="filterNotices(category, $event)"
+      />
     </div>
 
     <BlockListDrawer v-model="blockDrawer" @changed="blockRevision++" />
@@ -461,7 +143,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   --chat-background: #f0f1f6;
   --chat-divider: #dfe2eb;
 }
-.channel-nav, .channel-nav__item, .list-action, .channel-nav__count {
+.channel-nav, .channel-nav__item, .channel-nav__count {
   display: flex;
   align-items: center;
 }
@@ -474,7 +156,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   background: #f7f7fb;
   border-right: 1px solid #e4e6ef;
 }
-.channel-nav__item, .category, .list-action {
+.channel-nav__item, .category {
   background: transparent;
   color: var(--color-text-muted);
   border: 0;
@@ -509,15 +191,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   border-radius: var(--radius-badge);
   box-shadow: 0 0 0 1.5px #f4f4fb;
 }
-.list-action { flex: none; justify-content: center; width: 32px; height: 32px; border-radius: var(--radius-control); }
-.list-action:enabled:hover { color: var(--color-brand); }
-.list-action:enabled:hover, .category:hover, .conversation-link:hover { background: var(--color-surface-hover); }
-.thread-sidebar__top { display: flex; align-items: center; gap: 7px; padding: 13px 10px 12px 14px; }
-.thread-sidebar__top .el-input { flex: 1; min-width: 0; }
-.thread-sidebar__top :deep(.el-dropdown) { flex: none; }
-.thread-sidebar__top :deep(.el-input__wrapper:not(.is-focus)) { box-shadow: none; background: #f1f2f7; }
-.thread-sidebar__top :deep(.el-input__wrapper) { min-height: 35px; }
-.thread-sidebar__scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.category:hover { background: var(--color-surface-hover); }
 .thread-stage { background: var(--chat-background); }
 .stage-idle {
   flex: 1;
@@ -525,82 +199,6 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   overflow: auto;
   align-content: safe center;
 }
-.conversation-list { padding: 0 4px; }
-.conversation-link {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  width: 100%;
-  padding: 13px;
-  border-radius: 5px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  transition: background-color var(--transition-fast);
-}
-.conversation-link--selected, .conversation-link--selected:hover { background: var(--color-brand-soft); }
-
-.conversation-info {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-
-.conversation-row-top,
-.conversation-row-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.conversation-peer {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-size-base);
-  color: var(--color-text);
-}
-.verified-icon {
-  color: var(--color-success-text);
-  flex-shrink: 0;
-}
-
-.conversation-action {
-  color: var(--color-brand);
-  flex-shrink: 0;
-}
-
-.conversation-time {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-}
-
-.conversation-preview {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: .8125rem;
-  color: var(--color-text-muted);
-}
-
-.conversation-unread {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.7rem;
-  font-weight: 700;
-  background: var(--color-brand);
-  color: var(--color-text-on-primary);
-  border-radius: var(--radius-badge);
-  flex-shrink: 0;
-}
-
 .notice-categories { display: grid; gap: 4px; padding: 14px 10px 0; overflow-y: auto; }
 .category {
   display: flex;
@@ -614,22 +212,6 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 .category-short { display: none; }
 .category.is-active { color: var(--color-brand); font-weight: 600; background: var(--color-brand-soft); }
 .category-count { margin-left: auto; color: var(--color-brand); font-size: .78rem; font-weight: 600; }
-.notice-flow { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.notice-filters {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 18px 28px;
-  border-bottom: 1px solid var(--color-divider);
-}
-.notice-filters h1 { margin: 0 auto 0 0; font-size: 1.13rem; font-weight: 650; white-space: nowrap; }
-.notice-filters .el-input { max-width: 216px; min-width: 0; flex: 1; font-size: .82rem; }
-.notice-filters :deep(.el-input__wrapper) { border-radius: 8px; background: #f4f5f9; }
-.notice-filters :deep(.el-input__wrapper:not(.is-focus)) { box-shadow: none; }
-.notice-search { display: grid; place-items: center; background: none; border: 0; padding: 0; color: var(--color-text-muted); }
-.notice-search:hover { color: var(--color-brand); }
-.notice-flow__scroll { flex: 1; min-height: 0; overflow-y: auto; padding-inline: 28px; scrollbar-width: thin; }
-.notice-flow__scroll:has(> .load-empty) { display: grid; align-items: center; }
 
 @media (max-width: 1023px) {
   .channel-nav {
@@ -654,11 +236,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   }
   .channel-nav__count { position: static; height: 17px; min-width: 17px; font-size: .7rem; box-shadow: none; }
 }
-@media (min-width: 781px) {
-  .thread-sidebar__scroll :deep(.load-empty img) { display: none; }
-}
 @media (max-width: 780px) {
-  .thread-sidebar__scroll:has(> .load-empty) { display: grid; align-items: center; padding-bottom: 10%; }
   .messages-layout { grid-template-columns: minmax(0, 1fr); }
   .messages-layout.has-notices { grid-template-rows: auto minmax(0, 1fr); }
   .has-thread .thread-sidebar, .messages-layout:not(.has-thread) .thread-stage { display: none; }
@@ -668,9 +246,5 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   .category svg, .category-label { display: none; }
   .category-short { display: inline; }
   .category-count { margin-left: 0; font-size: .7rem; }
-  .notice-filters { padding: 12px 15px; gap: 12px; }
-  .notice-filters h1 { display: none; }
-  .notice-filters .el-input { max-width: none; }
-  .notice-flow__scroll { padding-inline: 16px; }
 }
 </style>
