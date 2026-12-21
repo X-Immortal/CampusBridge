@@ -1,24 +1,24 @@
 import { getBusinessImage, jsonPart, multipart, request } from './http'
-import type { Query, Schema } from './types'
+import type { Query, Result, Schema } from './types'
 
 export function listPosts(params?: Query<'listPosts'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultPostView'>['data']>>({ method: 'GET', url: '/posts', params })
+  return request<Result<'listPosts'>>({ method: 'GET', url: '/posts', params })
 }
 
 export function createPost(data: Schema<'CreatePostRequest'>, files: readonly File[] = []) {
-  return request<NonNullable<Schema<'ApiResponsePostView'>['data']>>({ method: 'POST', url: '/posts', data: files.length ? multipart({ data: jsonPart(data), files }) : data })
+  return request<Result<'createPostWithImages'>>({ method: 'POST', url: '/posts', data: files.length ? multipart({ data: jsonPart(data), files }) : data })
 }
 
 export function getMarkedPosts(params?: Query<'getMarkedPosts'>) {
-  return request<NonNullable<Schema<'ApiResponseListPostView'>['data']>>({ method: 'GET', url: '/posts/marked', params })
+  return request<Result<'getMarkedPosts'>>({ method: 'GET', url: '/posts/marked', params })
 }
 
 export function getRecommendedTags() {
-  return request<string[]>({ method: 'GET', url: '/posts/tags/recommended' })
+  return request<Result<'recommendedTags'>>({ method: 'GET', url: '/posts/tags/recommended' })
 }
 
 export function listMyRepliedPosts(params?: Query<'listMyRepliedPosts'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultMyReplyPostView'>['data']>>({ method: 'GET', url: '/posts/replied', params })
+  return request<Result<'listMyRepliedPosts'>>({ method: 'GET', url: '/posts/replied', params })
 }
 
 export function deletePost(postId: number) {
@@ -26,11 +26,11 @@ export function deletePost(postId: number) {
 }
 
 export function getPostDetail(postId: number) {
-  return request<NonNullable<Schema<'ApiResponsePostDetailView'>['data']>>({ method: 'GET', url: `/posts/${postId}` })
+  return request<Result<'getPostDetail'>>({ method: 'GET', url: `/posts/${postId}` })
 }
 
 export function updatePost(postId: number, data: Schema<'UpdatePostRequest'>, files: readonly File[] = []) {
-  return request<NonNullable<Schema<'ApiResponsePostView'>['data']>>({
+  return request<Result<'updatePost'>>({
     method: 'PUT',
     url: `/posts/${postId}`,
     data: files.length ? multipart({ data: jsonPart(data), files }) : data
@@ -38,7 +38,7 @@ export function updatePost(postId: number, data: Schema<'UpdatePostRequest'>, fi
 }
 
 export function closePost(postId: number) {
-  return request<NonNullable<Schema<'ApiResponsePostView'>['data']>>({ method: 'POST', url: `/posts/${postId}/close` })
+  return request<Result<'closePost'>>({ method: 'POST', url: `/posts/${postId}/close` })
 }
 
 export function readImage_1(postId: number, fileId: number) {
@@ -50,27 +50,27 @@ export function cancelInteraction(postId: number, params: Query<'cancelInteracti
 }
 
 export function createInteraction(postId: number, data: Schema<'CreatePostInteractionRequest'>) {
-  return request<NonNullable<Schema<'ApiResponsePostInteractionView'>['data']>>({ method: 'POST', url: `/posts/${postId}/interactions`, data })
+  return request<Result<'createInteraction'>>({ method: 'POST', url: `/posts/${postId}/interactions`, data })
 }
 
 export function reopenPost(postId: number) {
-  return request<NonNullable<Schema<'ApiResponsePostView'>['data']>>({ method: 'POST', url: `/posts/${postId}/reopen` })
+  return request<Result<'reopenPost'>>({ method: 'POST', url: `/posts/${postId}/reopen` })
 }
 
 export function listReplies(postId: number, params?: Query<'listReplies'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultReplyView'>['data']>>({ method: 'GET', url: `/posts/${postId}/replies`, params })
+  return request<Result<'listReplies'>>({ method: 'GET', url: `/posts/${postId}/replies`, params })
 }
 
 export function locateReply(postId: number, replyId: number) {
-  return request<Schema<'ReplyLocation'>>({ method: 'GET', url: `/posts/${postId}/replies/${replyId}/location` })
+  return request<Result<'locateReply'>>({ method: 'GET', url: `/posts/${postId}/replies/${replyId}/location` })
 }
 
 export function listReplyChildren(postId: number, rootReplyId: number, params?: Query<'listChildren'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultReplyView'>['data']>>({ method: 'GET', url: `/posts/${postId}/replies/${rootReplyId}/children`, params })
+  return request<Result<'listChildren'>>({ method: 'GET', url: `/posts/${postId}/replies/${rootReplyId}/children`, params })
 }
 
 export function createReply(postId: number, data: Schema<'CreateReplyRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseReplyView'>['data']>>({ method: 'POST', url: `/posts/${postId}/replies`, data })
+  return request<Result<'createReply'>>({ method: 'POST', url: `/posts/${postId}/replies`, data })
 }
 
 export function deleteReply(postId: number, replyId: number) {
@@ -78,7 +78,7 @@ export function deleteReply(postId: number, replyId: number) {
 }
 
 export function likeReply(postId: number, replyId: number) {
-  return request<NonNullable<Schema<'ApiResponsePostInteractionView'>['data']>>({ method: 'POST', url: `/posts/${postId}/replies/${replyId}/like` })
+  return request<Result<'likeReply'>>({ method: 'POST', url: `/posts/${postId}/replies/${replyId}/like` })
 }
 
 export function unlikeReply(postId: number, replyId: number) {
@@ -86,7 +86,7 @@ export function unlikeReply(postId: number, replyId: number) {
 }
 
 export function pinReply(postId: number, replyId: number) {
-  return request<NonNullable<Schema<'ApiResponsePinnedReplyView'>['data']>>({ method: 'POST', url: `/posts/${postId}/replies/${replyId}/pin` })
+  return request<Result<'pinReply'>>({ method: 'POST', url: `/posts/${postId}/replies/${replyId}/pin` })
 }
 
 export function unpinReply(postId: number) {

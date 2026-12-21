@@ -1,14 +1,14 @@
 import { request } from './http'
-import type { Query, Schema } from './types'
+import type { Query, Result, Schema } from './types'
 
 export function listMyReports(params?: Query<'mine'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultMyReport'>['data']>>({ method: 'GET', url: '/reports', params })
+  return request<Result<'mine'>>({ method: 'GET', url: '/reports', params })
 }
 
 export function submitReport(data: Schema<'CreateReport'>) {
-  return request<NonNullable<Schema<'ApiResponseMyReport'>['data']>>({ method: 'POST', url: '/reports', data })
+  return request<Result<'submit'>>({ method: 'POST', url: '/reports', data })
 }
 
 export function getReportDecision(id: number) {
-  return request<NonNullable<Schema<'ApiResponseReportDecisionView'>['data']>>({ method: 'GET', url: `/reports/${id}/decision` })
+  return request<Result<'result'>>({ method: 'GET', url: `/reports/${id}/decision` })
 }

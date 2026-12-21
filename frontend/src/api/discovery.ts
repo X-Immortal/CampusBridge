@@ -1,8 +1,8 @@
 import { request } from './http'
-import type { Query, Result, Schema } from './types'
+import type { Query, Result } from './types'
 
 export function listContent(params?: Query<'listContent'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultContentItemView'>['data']>>({ method: 'GET', url: '/content', params })
+  return request<Result<'listContent'>>({ method: 'GET', url: '/content', params })
 }
 
 export function contentTitles(params: Query<'contentTitles'>) {
@@ -10,5 +10,5 @@ export function contentTitles(params: Query<'contentTitles'>) {
 }
 
 export function getRecommendations() {
-  return request<NonNullable<Schema<'ApiResponseHomeRecommendationsView'>['data']>>({ method: 'GET', url: '/home/recommendations' })
+  return request<Result<'getRecommendations'>>({ method: 'GET', url: '/home/recommendations' })
 }

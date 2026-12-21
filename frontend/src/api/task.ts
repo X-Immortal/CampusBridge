@@ -2,7 +2,7 @@ import { getBusinessImage, jsonPart, multipart, request } from './http'
 import type { Query, Result, Schema } from './types'
 
 export function getDispute(id: number) {
-  return request<NonNullable<Schema<'ApiResponseDisputeView'>['data']>>({ method: 'GET', url: `/disputes/${id}` })
+  return request<Result<'detail'>>({ method: 'GET', url: `/disputes/${id}` })
 }
 
 export function addEvidence(id: number, data: Schema<'DisputeEvidenceRequest'>) {
@@ -22,7 +22,7 @@ export function pageMyApplications(params: Query<'pageMyApplications'>) {
 }
 
 export function withdrawApplication(applicationId: number) {
-  return request<NonNullable<Schema<'ApiResponseTaskApplicationView'>['data']>>({ method: 'DELETE', url: `/task-applications/${applicationId}` })
+  return request<Result<'withdrawApplication'>>({ method: 'DELETE', url: `/task-applications/${applicationId}` })
 }
 
 export function pageTaskDrafts(params: Query<'pageTaskDrafts'>) {
@@ -30,7 +30,7 @@ export function pageTaskDrafts(params: Query<'pageTaskDrafts'>) {
 }
 
 export function createTaskDraft(data: Schema<'SaveTaskDraftRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseTaskDraftView'>['data']>>({ method: 'POST', url: '/task-drafts', data })
+  return request<Result<'createTaskDraft'>>({ method: 'POST', url: '/task-drafts', data })
 }
 
 export function deleteTaskDraft(draftId: number, draftVersion: number) {
@@ -38,23 +38,23 @@ export function deleteTaskDraft(draftId: number, draftVersion: number) {
 }
 
 export function getTaskDraft(draftId: number) {
-  return request<NonNullable<Schema<'ApiResponseTaskDraftView'>['data']>>({ method: 'GET', url: `/task-drafts/${draftId}` })
+  return request<Result<'getTaskDraft'>>({ method: 'GET', url: `/task-drafts/${draftId}` })
 }
 
 export function updateTaskDraft(draftId: number, draftVersion: number, data: Schema<'SaveTaskDraftRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseTaskDraftView'>['data']>>({ method: 'PUT', url: `/task-drafts/${draftId}`, params: { draftVersion }, data })
+  return request<Result<'updateTaskDraft'>>({ method: 'PUT', url: `/task-drafts/${draftId}`, params: { draftVersion }, data })
 }
 
 export function publishTaskDraft(draftId: number, draftVersion: number, data: Schema<'CreateTaskRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseTaskView'>['data']>>({ method: 'POST', url: `/task-drafts/${draftId}/publish`, params: { draftVersion }, data })
+  return request<Result<'publishTaskDraft'>>({ method: 'POST', url: `/task-drafts/${draftId}/publish`, params: { draftVersion }, data })
 }
 
 export function listTasks(params?: Query<'listTasks'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultTaskListItemView'>['data']>>({ method: 'GET', url: '/tasks', params })
+  return request<Result<'listTasks'>>({ method: 'GET', url: '/tasks', params })
 }
 
 export function createTask(data: Schema<'CreateTaskRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseTaskView'>['data']>>({ method: 'POST', url: '/tasks', data })
+  return request<Result<'createTask'>>({ method: 'POST', url: '/tasks', data })
 }
 
 export function getTaskDetail(taskId: number) {
@@ -70,15 +70,15 @@ export function acceptDirect(taskId: number, data: Schema<'TaskVersionRequest'>)
 }
 
 export function listApplications(taskId: number) {
-  return request<NonNullable<Schema<'ApiResponseListTaskCandidateView'>['data']>>({ method: 'GET', url: `/tasks/${taskId}/applications` })
+  return request<Result<'listApplications'>>({ method: 'GET', url: `/tasks/${taskId}/applications` })
 }
 
 export function createApplication(taskId: number, data: Schema<'CreateTaskApplicationRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseTaskApplicationView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/applications`, data })
+  return request<Result<'createApplication'>>({ method: 'POST', url: `/tasks/${taskId}/applications`, data })
 }
 
 export function acceptApplication(taskId: number, applicationId: number, data: Schema<'TaskVersionRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseTaskApplicationView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/applications/${applicationId}/accept`, data })
+  return request<Result<'acceptApplication'>>({ method: 'POST', url: `/tasks/${taskId}/applications/${applicationId}/accept`, data })
 }
 
 export function cancelTask(taskId: number) {
@@ -86,7 +86,7 @@ export function cancelTask(taskId: number) {
 }
 
 export function submitCompletion(taskId: number, data: Schema<'SubmitCompletionRequest'>, files: readonly File[] = []) {
-  return request<NonNullable<Schema<'ApiResponseCompletionProofView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/completion`, data: files.length ? multipart({ data: jsonPart(data), files }) : data })
+  return request<Result<'submitCompletionWithImages'>>({ method: 'POST', url: `/tasks/${taskId}/completion`, data: files.length ? multipart({ data: jsonPart(data), files }) : data })
 }
 
 export function confirmCompletion(taskId: number, data: Schema<'ConfirmCompletionRequest'>) {
@@ -102,7 +102,7 @@ export function readCompletionImage(taskId: number, proofId: number, fileId: num
 }
 
 export function openDispute(taskId: number, data: Schema<'OpenDisputeRequest'>, files: readonly File[] = []) {
-  return request<NonNullable<Schema<'ApiResponseTaskDisputeView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/disputes`, data: files.length ? multipart({ data: jsonPart(data), files }) : data })
+  return request<Result<'openWithImages'>>({ method: 'POST', url: `/tasks/${taskId}/disputes`, data: files.length ? multipart({ data: jsonPart(data), files }) : data })
 }
 
 export function extendTask(taskId: number, data: Schema<'ExtendTaskRequest'>) {
@@ -124,5 +124,5 @@ export function listReviews(taskId: number) {
 }
 
 export function createReview(taskId: number, data: Schema<'CreateReviewRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseReviewView'>['data']>>({ method: 'POST', url: `/tasks/${taskId}/reviews`, data })
+  return request<Result<'createReview'>>({ method: 'POST', url: `/tasks/${taskId}/reviews`, data })
 }

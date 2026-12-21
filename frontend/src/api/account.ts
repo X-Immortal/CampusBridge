@@ -18,31 +18,31 @@ export function frozenTasks(params: Query<'frozenTasks'>) {
 }
 
 export function getPointAccount() {
-  return request<NonNullable<Schema<'ApiResponsePointAccountView'>['data']>>({ method: 'GET', url: '/points' })
+  return request<Result<'account'>>({ method: 'GET', url: '/points' })
 }
 
 export function checkIn() {
-  return request<NonNullable<Schema<'ApiResponsePointAccountView'>['data']>>({ method: 'POST', url: '/points/check-ins' })
+  return request<Result<'checkIn'>>({ method: 'POST', url: '/points/check-ins' })
 }
 
 export function listTransactions(params?: Query<'transactions'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultPointTransactionView'>['data']>>({ method: 'GET', url: '/points/transactions', params })
+  return request<Result<'transactions'>>({ method: 'GET', url: '/points/transactions', params })
 }
 
 export function getCurrentUser() {
-  return request<NonNullable<Schema<'ApiResponseUserView'>['data']>>({ method: 'GET', url: '/users/me' })
+  return request<Result<'getCurrentUser'>>({ method: 'GET', url: '/users/me' })
 }
 
 export function uploadAvatar(file: File) {
-  return request<NonNullable<Schema<'ApiResponseAvatarView'>['data']>>({ method: 'POST', url: '/users/me/avatar', data: multipart({ file }) })
+  return request<Result<'uploadAvatar'>>({ method: 'POST', url: '/users/me/avatar', data: multipart({ file }) })
 }
 
 export function getMyProfile() {
-  return request<NonNullable<Schema<'ApiResponseUserProfileView'>['data']>>({ method: 'GET', url: '/users/me/profile' })
+  return request<Result<'getMyProfile'>>({ method: 'GET', url: '/users/me/profile' })
 }
 
 export function updateMyProfile(data: Schema<'UpdateUserProfileRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseUserProfileView'>['data']>>({ method: 'PUT', url: '/users/me/profile', data })
+  return request<Result<'updateMyProfile'>>({ method: 'PUT', url: '/users/me/profile', data })
 }
 
 export function listPendingTasks(params: Query<'taskOverview'>) {
@@ -54,15 +54,15 @@ export function pendingTaskCount() {
 }
 
 export function listMyTasks(params?: Query<'listMyTasks'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultTaskListItemView'>['data']>>({ method: 'GET', url: '/users/me/tasks', params })
+  return request<Result<'listMyTasks'>>({ method: 'GET', url: '/users/me/tasks', params })
 }
 
 export function listMyPosts(params?: Query<'listMyPosts'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultPostView'>['data']>>({ method: 'GET', url: '/users/me/posts', params })
+  return request<Result<'listMyPosts'>>({ method: 'GET', url: '/users/me/posts', params })
 }
 
 export function searchUsers(params?: Query<'searchUsers'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultUserSearchView'>['data']>>({ method: 'GET', url: '/users/search', params })
+  return request<Result<'searchUsers'>>({ method: 'GET', url: '/users/search', params })
 }
 
 export function readAvatar(userId: number) {
@@ -70,7 +70,7 @@ export function readAvatar(userId: number) {
 }
 
 export function getUserHomepage(userId: number) {
-  return request<NonNullable<Schema<'ApiResponseUserHomepageView'>['data']>>({ method: 'GET', url: `/users/${userId}/profile` })
+  return request<Result<'getUserHomepage'>>({ method: 'GET', url: `/users/${userId}/profile` })
 }
 
 export function followUser(userId: number) {
@@ -82,32 +82,32 @@ export function unfollowUser(userId: number) {
 }
 
 export function listUserFollowing(userId: number, params?: Query<'following'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultUserFollowView'>['data']>>({ method: 'GET', url: `/users/${userId}/following`, params })
+  return request<Result<'following'>>({ method: 'GET', url: `/users/${userId}/following`, params })
 }
 
 export function listUserFollowers(userId: number, params?: Query<'followers'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultUserFollowView'>['data']>>({ method: 'GET', url: `/users/${userId}/followers`, params })
+  return request<Result<'followers'>>({ method: 'GET', url: `/users/${userId}/followers`, params })
 }
 
 export function listUserPosts(userId: number, params?: Query<'publicPosts'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultPostView'>['data']>>({ method: 'GET', url: `/users/${userId}/posts`, params })
+  return request<Result<'publicPosts'>>({ method: 'GET', url: `/users/${userId}/posts`, params })
 }
 
 export function getReviewSummary(userId: number) {
-  return request<NonNullable<Schema<'ApiResponseReviewSummary'>['data']>>({ method: 'GET', url: `/users/${userId}/review-summary` })
+  return request<Result<'summary'>>({ method: 'GET', url: `/users/${userId}/review-summary` })
 }
 
 export function listUserReviews(userId: number, params?: Query<'list'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultPublicReviewView'>['data']>>({ method: 'GET', url: `/users/${userId}/reviews`, params })
+  return request<Result<'list'>>({ method: 'GET', url: `/users/${userId}/reviews`, params })
 }
 
 export function publicTasks(userId: number, params?: Query<'publicTasks'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultPublicTaskSummary'>['data']>>({ method: 'GET', url: `/users/${userId}/tasks`, params })
+  return request<Result<'publicTasks'>>({ method: 'GET', url: `/users/${userId}/tasks`, params })
 }
 
 export async function getMyVerification() {
   try {
-    return await request<NonNullable<Schema<'ApiResponseVerificationDetail'>['data']> | null>({ method: 'GET', url: '/verifications' })
+    return await request<Result<'getMyVerification'> | null>({ method: 'GET', url: '/verifications' })
   } catch (cause) {
     if (cause instanceof ApiError && cause.code === 'VERIFICATION_NOT_FOUND') return null
     throw cause
@@ -115,11 +115,11 @@ export async function getMyVerification() {
 }
 
 export function submitVerification(data: Schema<'CreateVerificationRequest'>, file: File) {
-  return request<NonNullable<Schema<'ApiResponseVerificationSubmissionView'>['data']>>({ method: 'POST', url: '/verifications', data: multipart({ data: jsonPart(data), file }) })
+  return request<Result<'submitVerificationImage'>>({ method: 'POST', url: '/verifications', data: multipart({ data: jsonPart(data), file }) })
 }
 
 export function cancelCurrentVerification(verificationId: number) {
-  return request<NonNullable<Schema<'ApiResponseVerificationCancelledView'>['data']>>({ method: 'DELETE', url: '/verifications/current', params: { verificationId } })
+  return request<Result<'cancelCurrentVerification'>>({ method: 'DELETE', url: '/verifications/current', params: { verificationId } })
 }
 
 export function readImage(verificationId: number) {

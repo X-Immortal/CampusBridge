@@ -1,12 +1,12 @@
 import { getBusinessImage, jsonPart, multipart, request } from './http'
-import type { Query, Schema } from './types'
+import type { Query, Result, Schema } from './types'
 
 export function getBlockedUsers() {
-  return request<NonNullable<Schema<'ApiResponseListUserBlockView'>['data']>>({ method: 'GET', url: '/blocks' })
+  return request<Result<'getBlockedUsers'>>({ method: 'GET', url: '/blocks' })
 }
 
 export function checkBlock(targetUserId: number) {
-  return request<NonNullable<Schema<'ApiResponseBlockStatusView'>['data']>>({ method: 'GET', url: `/blocks/check/${targetUserId}` })
+  return request<Result<'checkBlock'>>({ method: 'GET', url: `/blocks/check/${targetUserId}` })
 }
 
 export function unblockUser(blockedUserId: number) {
@@ -14,43 +14,43 @@ export function unblockUser(blockedUserId: number) {
 }
 
 export function blockUser(blockedUserId: number) {
-  return request<NonNullable<Schema<'ApiResponseBlockStatusView'>['data']>>({ method: 'POST', url: `/blocks/${blockedUserId}` })
+  return request<Result<'blockUser'>>({ method: 'POST', url: `/blocks/${blockedUserId}` })
 }
 
 export function createWsTicket() {
-  return request<NonNullable<Schema<'ApiResponseChatTicketView'>['data']>>({ method: 'POST', url: '/chat/ws-ticket' })
+  return request<Result<'issue'>>({ method: 'POST', url: '/chat/ws-ticket' })
 }
 
 export function listConversations(params?: Query<'listConversations'>) {
-  return request<NonNullable<Schema<'ApiResponsePagedResultConversationView'>['data']>>({ method: 'GET', url: '/conversations', params })
+  return request<Result<'listConversations'>>({ method: 'GET', url: '/conversations', params })
 }
 
 export function getConversation(conversationId: number) {
-  return request<NonNullable<Schema<'ApiResponseConversationView'>['data']>>({ method: 'GET', url: `/conversations/${conversationId}` })
+  return request<Result<'getConversation'>>({ method: 'GET', url: `/conversations/${conversationId}` })
 }
 
 export function createConversation(data: Schema<'CreateConversationRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseConversationView'>['data']>>({ method: 'POST', url: '/conversations', data })
+  return request<Result<'createConversation'>>({ method: 'POST', url: '/conversations', data })
 }
 
 export function markAllConversationsRead() {
-  return request<NonNullable<Schema<'ApiResponseReadAllConversationsView'>['data']>>({ method: 'POST', url: '/conversations/read-all' })
+  return request<Result<'markAllConversationsRead'>>({ method: 'POST', url: '/conversations/read-all' })
 }
 
 export function getUnreadSummary() {
-  return request<NonNullable<Schema<'ApiResponseUnreadCountView'>['data']>>({ method: 'GET', url: '/conversations/unread-count' })
+  return request<Result<'getUnreadSummary'>>({ method: 'GET', url: '/conversations/unread-count' })
 }
 
 export function listMessages(conversationId: number, params?: Query<'listMessages'>) {
-  return request<NonNullable<Schema<'ApiResponseMessagePage'>['data']>>({ method: 'GET', url: `/conversations/${conversationId}/messages`, params })
+  return request<Result<'listMessages'>>({ method: 'GET', url: `/conversations/${conversationId}/messages`, params })
 }
 
 export function sendMessage(conversationId: number, data: Schema<'SendMessageRequest'>) {
-  return request<NonNullable<Schema<'ApiResponseMessageView'>['data']>>({ method: 'POST', url: `/conversations/${conversationId}/messages`, data })
+  return request<Result<'sendMessage'>>({ method: 'POST', url: `/conversations/${conversationId}/messages`, data })
 }
 
 export function sendImageMessage(conversationId: number, file: File, context?: Schema<'MessageContext'>) {
-  return request<NonNullable<Schema<'ApiResponseMessageView'>['data']>>({ method: 'POST', url: `/conversations/${conversationId}/messages/image`, data: multipart({ file, context: context && jsonPart(context) }) })
+  return request<Result<'sendImageMessage'>>({ method: 'POST', url: `/conversations/${conversationId}/messages/image`, data: multipart({ file, context: context && jsonPart(context) }) })
 }
 
 export function readMessageImage(conversationId: number, messageId: number) {
@@ -58,5 +58,5 @@ export function readMessageImage(conversationId: number, messageId: number) {
 }
 
 export function markConversationRead(conversationId: number) {
-  return request<NonNullable<Schema<'ApiResponseConversationView'>['data']>>({ method: 'POST', url: `/conversations/${conversationId}/read` })
+  return request<Result<'markConversationRead'>>({ method: 'POST', url: `/conversations/${conversationId}/read` })
 }
