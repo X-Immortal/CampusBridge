@@ -32,7 +32,7 @@ refreshOnChange(change => change.kind === 'follow', reload)
 
 <template>
   <div class="stack people-list">
-    <LoadState
+    <LoadState skeleton="people"
       :loading="loading && !data"
       :error="error"
       :empty="!data?.items?.length"

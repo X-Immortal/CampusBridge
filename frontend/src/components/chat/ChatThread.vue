@@ -18,6 +18,7 @@ import { useChatThread } from '@/composables/useChatThread'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 import { useInboxStore } from '@/stores/inbox'
+import ContentSkeleton from '@/components/shared/ContentSkeleton.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{ conversationId: number; blockRevision: number }>()
@@ -171,7 +172,7 @@ void reload()
   <router-link v-if="!data && !loading" class="mobile-back" :to="{ name: 'messages', query: { tab: 'private' } }">
     <ArrowLeft :size="18" />返回会话列表
   </router-link>
-  <LoadState :loading="loading" :error="error" :empty="!data" @retry="reload">
+  <LoadState skeleton="chat" :loading="loading" :error="error" :empty="!data" @retry="reload">
     <div v-if="data" class="thread-pane">
       <header class="thread-header">
         <router-link class="mobile-back" :to="{ name: 'messages', query: { tab: 'private' } }" aria-label="返回会话列表">
@@ -224,7 +225,7 @@ void reload()
             </el-button>
             <span v-if="historyError" class="muted">{{ historyError }}</span>
           </div>
-          <el-skeleton v-if="historyLoading && !messages.length" :rows="2" animated />
+          <ContentSkeleton v-if="historyLoading && !messages.length" layout="chat" />
           <EmptyState v-else-if="!messages.length && !historyError" text="暂无消息，发一句打个招呼吧" />
           <template v-for="{ message, own, name, avatar, divider } in rows" :key="message.id">
             <time v-if="divider" class="chat-time" :datetime="message.createdAt">{{ divider }}</time>

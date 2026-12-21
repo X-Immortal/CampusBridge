@@ -85,7 +85,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
     </div>
 
     <section v-if="viewMode === 'tickets'" class="paper-surface task-subsection">
-      <LoadState :loading="ticketPage.loading.value" :error="ticketPage.error.value" @retry="ticketPage.reload">
+      <LoadState skeleton="table" :loading="ticketPage.loading.value" :error="ticketPage.error.value" @retry="ticketPage.reload">
         <el-table :data="ticketPage.data.value?.items ?? []" row-key="id" empty-text="暂无匹配的举报工单">
           <el-table-column label="工单" width="90">
             <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
@@ -118,7 +118,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
     </section>
 
     <section v-else class="paper-surface task-subsection">
-      <LoadState :loading="targetPage.loading.value" :error="targetPage.error.value" @retry="targetPage.reload">
+      <LoadState skeleton="table" :loading="targetPage.loading.value" :error="targetPage.error.value" @retry="targetPage.reload">
         <el-table :data="targetPage.data.value?.items ?? []" empty-text="没有符合条件的举报对象">
           <el-table-column label="举报对象" min-width="220">
             <template #default="{ row }">

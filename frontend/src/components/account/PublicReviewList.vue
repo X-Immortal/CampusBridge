@@ -57,7 +57,7 @@ refreshOnChange(change => change.kind === 'task' && change.action === 'reviewed'
         </div>
       </div>
     </section>
-    <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="暂无评价" @retry="reload">
+    <LoadState skeleton="people" :loading="loading && !data" :error="error" :empty="!data?.items?.length" illustration="letter" empty-text="暂无评价" @retry="reload">
       <div class="review-list">
         <article v-for="item in data?.items" :key="item.id" class="review-row">
           <div class="review-row__top">

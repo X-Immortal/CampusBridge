@@ -307,7 +307,7 @@ async function removeReply(row: Reply) {
       这条回复加载失败。<el-button link type="primary" @click="retryDiscussion">重试</el-button>
     </p>
     <p v-else-if="missingReply" class="muted">这条评论已不可见。</p>
-    <LoadState :loading="loading && !data" :error="error" @retry="retryDiscussion">
+    <LoadState skeleton="people" :loading="loading && !data" :error="error" @retry="retryDiscussion">
       <div v-for="row in threads" :key="row.id" class="thread">
         <PostComment
           v-model:active-id="activeId" :draft="replyDrafts.get(row.id!)?.text"

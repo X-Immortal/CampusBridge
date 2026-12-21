@@ -66,7 +66,7 @@ watch(id, () => {
       </router-link>
     </nav>
 
-    <LoadState :loading="loading" :error="error" @retry="reload">
+    <LoadState skeleton="article" :loading="loading" :error="error" @retry="reload">
       <div v-if="data" class="stack">
         <section class="paper-surface task-subsection">
           <header class="task-subsection__heading">

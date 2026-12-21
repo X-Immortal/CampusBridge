@@ -25,6 +25,7 @@ import { useSessionStore } from '@/stores/session'
 import BlockListDrawer from '@/components/chat/BlockListDrawer.vue'
 import ChatThread from '@/components/chat/ChatThread.vue'
 import MessageSidebar from '@/components/chat/MessageSidebar.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import ChatAvatar from '@/components/chat/ChatAvatar.vue'
@@ -304,7 +305,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 
           <div class="thread-sidebar__scroll" aria-label="会话列表">
             <template v-if="isSearching">
-              <LoadState
+              <LoadState skeleton="people"
                 :loading="userSearch.loading.value"
                 :error="userSearch.error.value"
                 :empty="!searchCandidates.length"
@@ -340,7 +341,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
             </template>
 
             <template v-else>
-              <LoadState
+              <LoadState skeleton="people"
                 :loading="conversations.loading.value && !conversations.data.value"
                 :error="conversations.error.value"
                 :empty="!conversations.data.value?.items?.length"
@@ -401,10 +402,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
           :block-revision="blockRevision"
           @changed="synchronize"
         />
-        <div v-else class="stage-idle">
-          <MessageSquare :size="38" :stroke-width="1.4" aria-hidden="true" />
-          <span>选择会话开始聊天</span>
-        </div>
+        <EmptyState v-else class="stage-idle" illustration="letter" text="选择会话开始聊天" />
       </div>
 
       <div v-else class="notice-flow">
@@ -421,11 +419,11 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
         </form>
 
         <div ref="noticeScroll" class="notice-flow__scroll">
-          <LoadState
+          <LoadState skeleton="people"
             :loading="noticeFeed.loading.value && !noticeFeed.data.value"
             :error="noticeFeed.error.value"
             :empty="!channelNotices.length"
-            illustrate-empty
+            illustration="letter"
             :empty-text="keyword ? '没有符合条件的通知' : '还没有通知'"
             @retry="reloadChannel"
           >
@@ -522,15 +520,11 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 .thread-sidebar__scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .thread-stage { background: var(--chat-background); }
 .stage-idle {
-  display: flex;
   flex: 1;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 14px;
-  color: var(--color-text-muted);
+  min-height: 0;
+  overflow: auto;
+  align-content: safe center;
 }
-.stage-idle svg { color: var(--color-brand-light-5); }
 .conversation-list { padding: 0 4px; }
 .conversation-link {
   display: flex;

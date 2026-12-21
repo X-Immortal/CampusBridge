@@ -67,7 +67,7 @@ async function saveAvatar() {
 </script>
 
 <template>
-  <LoadState :loading="loading" :error="error" @retry="reload">
+  <LoadState skeleton="form" :loading="loading" :error="error" @retry="reload">
     <div class="profile-editor">
       <div class="avatar-row">
         <UserAvatar :src="previewUrl || avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />

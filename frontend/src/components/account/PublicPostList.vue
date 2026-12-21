@@ -29,7 +29,7 @@ function openTopic(tag: string) {
 
 <template>
   <div class="profile-list">
-    <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="还没有发布帖子" @retry="reload">
+    <LoadState skeleton="list" :loading="loading && !data" :error="error" :empty="!data?.items?.length" illustration="notebook" empty-text="还没有发布帖子" @retry="reload">
       <div class="profile-stream">
         <FeedPostCard
           v-for="post in posts"

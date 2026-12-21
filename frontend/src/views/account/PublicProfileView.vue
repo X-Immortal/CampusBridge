@@ -87,7 +87,7 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
 <template>
   <section class="profile-page">
     <BackLink v-if="!browsing.wide && !isSelf" class="profile-back" :fallback="{ name: 'home' }" label="返回发现" />
-    <LoadState :loading="loading && !profile" :error="error" @retry="reload">
+    <LoadState skeleton="people" :loading="loading && !profile" :error="error" @retry="reload">
       <template v-if="profile">
         <ProfileHeader :user-id="userId" :profile="profile" :is-self="isSelf" @refresh="reload" @people="people = $event" />
         <nav class="profile-tabs" aria-label="主页栏目">
@@ -186,12 +186,6 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
 .profile-posts :deep(.feed-card__body) { font-size: 14px; line-height: 1.75; }
 .profile-posts :deep(.feed-card__foot) { padding-top: 4px; }
 .profile-content :deep(.load-empty) { flex: 1; display: grid; place-items: center; min-height: 160px; padding: 0 0 28px; }
-.profile-content :deep(.empty-state)::before {
-  content: "";
-  width: 86px;
-  height: 59px;
-  background: url('@/assets/profile-empty.svg') center / contain no-repeat;
-}
 @media (max-width: 800px) {
   .profile-page { --profile-gutter: 20px; }
   .profile-tabs, .private-tabs { gap: 17px; }

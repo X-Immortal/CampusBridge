@@ -29,7 +29,7 @@ watch(id, replies.reset)
       <BackLink :fallback="{ name: 'admin-content-reviews' }" label="返回内容审核" />
     </nav>
 
-    <LoadState :loading="loading" :error="error" @retry="reloadPost">
+    <LoadState skeleton="article" :loading="loading" :error="error" @retry="reloadPost">
       <section v-if="data?.post" class="paper-surface task-subsection">
         <header class="task-subsection__heading">
           <h2>{{ data.post.title ?? '帖子留档' }}</h2>
@@ -75,7 +75,7 @@ watch(id, replies.reset)
         <span v-if="replies.data.value?.total !== undefined" class="muted tabular">共 {{ replies.data.value.total }} 条</span>
       </header>
       <div class="stack">
-        <LoadState :loading="replies.loading.value" :error="replies.error.value" @retry="replies.reload">
+        <LoadState skeleton="people" :loading="replies.loading.value" :error="replies.error.value" @retry="replies.reload">
           <el-table :data="replies.data.value?.items ?? []" row-key="id" empty-text="暂无回复记录">
             <el-table-column label="编号" width="80">
               <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>

@@ -119,11 +119,12 @@ useProfileScroll(feed.loading)
       <button v-if="tag" type="button" class="filter-token" @click="topic()">#{{ tag }} ×</button>
     </form>
 
-    <LoadState
+    <LoadState skeleton="list"
       :loading="feed.loading.value"
       :error="feed.error.value"
       :empty="feed.empty.value"
       :empty-text="emptyText"
+      :illustration="board === 'replied' ? 'letter' : 'notebook'"
       @retry="feed.reload"
     >
       <template #empty>

@@ -42,7 +42,7 @@ defineProps<{ title: string; fallback: RouteLocationRaw; backLabel: string }>()
 .task-page :deep(.task-article > h1), .task-page :deep(.task-heading h1) { margin: 0; font-size: var(--font-size-xl); line-height: 1.4; letter-spacing: -.015em; }
 .task-page :deep(.task-heading) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .task-page :deep(.task-heading > :last-child) { flex: none; }
-.task-page :deep(.load-error) { margin: var(--task-gutter); }
+.task-page :deep(.load-error) { width: auto; margin: var(--task-gutter); }
 .task-page :deep(summary) {
   display: flex;
   align-items: center;

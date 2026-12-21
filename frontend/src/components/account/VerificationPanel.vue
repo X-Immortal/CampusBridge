@@ -102,7 +102,7 @@ async function refreshQualification() {
       {{ verificationStatuses[verification.status] }}
     </span>
   </header>
-  <LoadState :loading="loading" :error="error" @retry="reload">
+  <LoadState skeleton="form" :loading="loading" :error="error" @retry="reload">
     <div class="stack">
       <p v-if="verification?.status === 'REJECTED'" class="reject-reason">
         {{ verification.rejectReason || '请核对材料后重新提交' }}

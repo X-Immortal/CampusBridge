@@ -255,7 +255,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
         <el-dropdown-item :icon="Trash2" :disabled="busy || refreshing || conflict" @click="removeDraft">删除草稿</el-dropdown-item>
       </TaskOptions>
     </EditorHeader>
-    <LoadState :loading="loading" :error="error" @retry="reload">
+    <LoadState skeleton="form" :loading="loading" :error="error" @retry="reload">
       <div v-if="conflict" ref="warning" class="conflict">
         <StatusBanner v-if="editingTask" tone="warning" text="任务已变化，本页输入已保留。请核对最新任务后重新编辑。">
           <p v-if="latest">{{ latest.title }} · {{ canEditTask(latest) ? '仍可编辑' : '当前无法编辑' }}</p>

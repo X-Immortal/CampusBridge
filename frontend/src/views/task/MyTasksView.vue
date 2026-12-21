@@ -197,8 +197,8 @@ watch(draft, restoreDetail, { flush: 'post' })
         </section>
 
         <template v-else>
-          <LoadState :loading="loading && !records" :error="error" :empty="empty && (!split || !!selection || !!draft)"
-            :empty-text="emptyText" :illustrate-empty="!split" @retry="reload">
+          <LoadState skeleton="list" :loading="loading && !records" :error="error" :empty="empty && (!split || !!selection || !!draft)"
+            :empty-text="emptyText" :illustration="split ? undefined : 'boat'" @retry="reload">
             <template #empty>
               <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
               <router-link v-else-if="board === 'drafts' || board === 'published'" class="action-link" :to="{ name: 'task-publish' }">发布任务</router-link>
@@ -218,7 +218,7 @@ watch(draft, restoreDetail, { flush: 'post' })
         </template>
       </div>
 
-      <EmptyState v-if="split && empty && !selection && !draft && !error" class="no-results" :text="emptyText" illustrated>
+      <EmptyState v-if="split && empty && !selection && !draft && !error" class="no-results" :text="emptyText" illustration="boat">
         <template #action>
           <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
           <router-link v-else-if="board === 'published' || board === 'drafts'" class="action-link" :to="{ name: 'task-publish' }">发布任务</router-link>

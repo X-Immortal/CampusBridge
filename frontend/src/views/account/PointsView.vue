@@ -103,10 +103,10 @@ function more() {
           :aria-pressed="panel === 'frozen'" @click="panel = 'frozen'"
         >冻结明细</button>
       </div>
-      <LoadState
+      <LoadState skeleton="list"
         v-if="panel === 'frozen'"
         :loading="frozen.loading.value" :error="frozen.error.value"
-        :empty="!frozen.data.value?.items?.length" empty-text="暂无冻结积分" @retry="loadFrozen"
+        :empty="!frozen.data.value?.items?.length" illustration="notebook" empty-text="暂无冻结积分" @retry="loadFrozen"
       >
         <article v-for="row in frozen.data.value?.items" :key="row.taskId" class="ledger-row">
           <div>
@@ -121,7 +121,7 @@ function more() {
         <PagePagination v-model="page" :total="frozen.data.value?.total" :size="frozen.data.value?.size" :pager-count="5" />
       </LoadState>
       <template v-else>
-        <LoadState :loading="loading" :error="error" :empty="!entries.length" empty-text="暂无积分流水" @retry="reloadTransactions">
+        <LoadState skeleton="list" :loading="loading" :error="error" :empty="!entries.length" illustration="notebook" empty-text="暂无积分流水" @retry="reloadTransactions">
           <article v-for="row in entries" :key="row.id" class="ledger-row">
             <div>
               <strong>{{ row.type ? pointTransactionTypes[row.type] : '积分变动' }}</strong>

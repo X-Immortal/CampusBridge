@@ -114,7 +114,7 @@ async function unban(user: AdminUser) {
     </div>
 
     <section class="paper-surface task-subsection">
-      <LoadState :loading="loading" :error="error" @retry="reload">
+      <LoadState skeleton="table" :loading="loading" :error="error" @retry="reload">
         <el-table :data="data?.items ?? []" row-key="userId" empty-text="没有匹配的用户记录">
           <el-table-column label="用户" min-width="190">
             <template #default="{ row }">

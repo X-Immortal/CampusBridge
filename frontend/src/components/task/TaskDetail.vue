@@ -150,7 +150,7 @@ watch(candidates, () => emit('loaded'))
       <BackLink v-else :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />
       <TaskOptions v-if="task && !owner && !collaborating" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布人" />
     </nav>
-    <LoadState :loading="loading && !task" :error="error" @retry="reload">
+    <LoadState skeleton="article" :loading="loading && !task" :error="error" @retry="reload">
       <FulfillmentPanel v-if="task && collaborating" :task="task" :now="now" @updated="afterUpdate" />
       <div v-else-if="task" class="reading">
         <header class="task-header">
@@ -201,7 +201,7 @@ watch(candidates, () => emit('loaded'))
             </TaskOptions>
           </div>
         </div>
-        <LoadState v-if="choosing" :loading="looking && !candidates" :error="candidateError" @retry="reloadCandidates">
+        <LoadState skeleton="people" v-if="choosing" :loading="looking && !candidates" :error="candidateError" @retry="reloadCandidates">
           <TaskCandidates :task-id="id" :terms-version="task.termsVersion" :recruiting="recruiting"
             :items="candidates ?? []" @selected="afterUpdate" @refresh="afterUpdate" />
         </LoadState>

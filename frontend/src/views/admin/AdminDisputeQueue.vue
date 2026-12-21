@@ -58,7 +58,7 @@ async function claim(id: number) {
     </div>
 
     <section class="paper-surface task-subsection">
-      <LoadState :loading="loading" :error="error" @retry="reload">
+      <LoadState skeleton="table" :loading="loading" :error="error" @retry="reload">
         <el-table :data="data?.items ?? []" row-key="id" empty-text="暂无匹配的履约争议">
           <el-table-column label="争议编号" width="100">
             <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>

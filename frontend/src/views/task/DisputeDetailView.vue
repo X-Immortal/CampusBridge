@@ -74,7 +74,7 @@ watch(data, value => {
     <template #tools>
       <TaskOptions v-if="peer?.id && !loading && !error" label="更多操作" :user-id="peer.id" :user-name="peer.name" :task-title="task?.title" :task-id="!isRequester ? dispute?.taskId : undefined" />
     </template>
-    <LoadState :loading="loading" :error="error" @retry="reload">
+    <LoadState skeleton="article" :loading="loading" :error="error" @retry="reload">
       <article v-if="dispute" :key="id" class="task-article case-file">
         <header>
           <div class="section-head">

@@ -44,7 +44,7 @@ watch([showPeople, () => search.keyword, page, () => session.identity?.id], relo
     <div class="results-list">
       <router-link v-if="peopleOnly && !session.identity" class="action-link"
         :to="{ name: 'login', query: { redirect: route.fullPath } }">登录后按昵称找同学</router-link>
-      <LoadState v-if="showMatches" :loading="loading" :error="error" :empty="!people?.total" illustrate-empty
+      <LoadState skeleton="people" v-if="showMatches" :loading="loading" :error="error" :empty="!people?.total" illustration="boat"
         :empty-text="'没找到昵称里有「' + search.keywordLabel + '」的同学'" @retry="reloadPeople">
         <template #empty>
           <router-link class="action-link" :to="{ query: { q: search.keyword } }">查看相关内容</router-link>

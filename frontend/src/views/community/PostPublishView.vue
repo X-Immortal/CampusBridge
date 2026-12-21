@@ -38,7 +38,7 @@ watch(postId, reload, { immediate: true })
 
 <template>
   <EditorHeader :title="editing ? '编辑帖子' : '发布帖子'" :fallback="{ name: 'home', query: { view: 'posts' } }" />
-  <LoadState :loading="loading" :error="error" @retry="reload">
+  <LoadState skeleton="form" :loading="loading" :error="error" @retry="reload">
     <PostEditor ref="editor" :post="post" :existing-images="images" @saved="afterSave" />
   </LoadState>
 </template>

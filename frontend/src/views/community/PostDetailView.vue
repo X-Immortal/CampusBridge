@@ -173,7 +173,7 @@ async function remove() {
       </nav>
 
       <div class="focus-main">
-        <LoadState :loading="loading && !post" :error="error" :empty="!post" @retry="reload">
+        <LoadState skeleton="article" :loading="loading && !post" :error="error" :empty="!post" @retry="reload">
           <div v-if="post" class="detail-stack">
             <StatusBanner v-if="statusNotice" :tone="statusNotice.tone">
               <div>

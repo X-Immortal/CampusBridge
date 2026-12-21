@@ -23,7 +23,7 @@ refreshOnChange(change => change.kind === 'task' &&
 
 <template>
   <div class="profile-list">
-    <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="暂无任务" @retry="reload">
+    <LoadState skeleton="list" :loading="loading && !data" :error="error" :empty="!data?.items?.length" illustration="boat" empty-text="暂无任务" @retry="reload">
       <div class="profile-tasks">
         <FeedPostCard v-for="task in tasks" :key="task.sourceId" :item="task" compact hide-author />
       </div>

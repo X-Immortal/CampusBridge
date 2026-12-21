@@ -44,7 +44,7 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listC
     </div>
 
     <section class="paper-surface task-subsection">
-      <LoadState :loading="loading" :error="error" @retry="reload">
+      <LoadState skeleton="table" :loading="loading" :error="error" @retry="reload">
         <el-table :data="data?.items ?? []" row-key="id" empty-text="暂无匹配的审核工单">
           <el-table-column label="工单" width="90">
             <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>

@@ -24,7 +24,7 @@ async function remove(id?: number) {
 
 <template>
   <slot name="heading" :count="data?.length" />
-  <LoadState :loading="loading" :error="error" @retry="reload">
+  <LoadState skeleton="people" :loading="loading" :error="error" @retry="reload">
     <div v-if="data?.length" class="block-list">
       <article v-for="row in data" :key="row.id ?? row.blockedId" class="block-row">
         <BrowseLink class="block-user" :to="{ name: 'user-profile', params: { userId: row.blockedId } }">

@@ -112,7 +112,7 @@ async function review(reason?: string) {
     <ResizableColumns class="verif-workspace" :disabled="!selected" name="verification" label="调整实名材料宽度"
       right :min="320" :initial="380" :max="560" :reserve="580">
       <section class="paper-surface task-subsection verif-table-wrap">
-        <LoadState :loading="loading" :error="error" @retry="reload">
+        <LoadState skeleton="table" :loading="loading" :error="error" @retry="reload">
           <el-table :data="data?.items ?? []" row-key="id" empty-text="当前筛选下没有实名认证记录">
             <el-table-column prop="realName" label="申请人" min-width="96" show-overflow-tooltip />
             <el-table-column label="学号" min-width="116">
