@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { announceChange } from '@/composables/tabChanges'
 import { computed, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useBrowsing } from '@/stores/browsing'
+import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { ChevronDown, ChevronUp } from '@lucide/vue'
 import {
@@ -31,7 +32,7 @@ const emit = defineEmits<{ changed: []; locate: [id?: number] }>()
 const session = useSessionStore()
 const inbox = useInboxStore()
 const route = useRoute()
-const router = useRouter()
+const browsing = useBrowsing()
 const mainEditor = 0
 const commentDraft = ref('')
 const replyDrafts = reactive(new Map<number, { rootId?: number; text: string }>())
@@ -83,10 +84,7 @@ async function togglePin(root: Reply) {
 
 async function toggleLike(row: Reply) {
   if (!props.post.id || !row.id) return
-  if (!session.identity) {
-    await router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
+  if (!browsing.requireLogin()) return
   const liked = Boolean(row.likedByCurrentUser)
   await run(async () => {
     if (liked) await unlikeReply(props.post.id!, row.id!)

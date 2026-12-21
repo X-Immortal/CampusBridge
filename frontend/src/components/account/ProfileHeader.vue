@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import { announceChange } from '@/composables/tabChanges'
+import { setUserFollowing, useUserBlock } from '@/composables/userRelations'
 import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
+import { useBrowsing } from '@/stores/browsing'
 import { ArrowLeftRight, BadgeCheck, Flag, MapPin, MoreHorizontal, Pencil, ShieldBan, UserCheck, UserPlus } from '@lucide/vue'
-import { followUser, unfollowUser } from '@/api/account'
-import { blockUser, checkBlock, unblockUser } from '@/api/chat'
 import type { Result } from '@/api/types'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import ReportButton from '@/components/report/ReportButton.vue'
@@ -17,59 +14,22 @@ import ProfileLandscape from './ProfileLandscape.vue'
 const props = defineProps<{ userId: number; profile: Result<'getUserHomepage'>; isSelf: boolean }>()
 const emit = defineEmits<{ refresh: []; people: [kind: 'following' | 'followers'] }>()
 const session = useSessionStore()
-const route = useRoute()
-const router = useRouter()
+const browsing = useBrowsing()
 const { busy, run } = useAction()
-const blocked = ref(false)
+const { blocked, refreshBlock, toggleBlock: changeBlock } = useUserBlock(
+  () => session.identity && !props.isSelf ? props.userId : undefined, run
+)
 const reportRef = ref<InstanceType<typeof ReportButton>>()
 
-async function refreshBlock() {
-  if (!session.identity || props.isSelf) {
-    blocked.value = false
-    return
-  }
-  try {
-    blocked.value = Boolean((await checkBlock(props.userId)).blocked)
-  } catch {
-    blocked.value = false
-  }
-}
-
 async function toggleFollow() {
-  if (!session.identity) {
-    void router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  if (props.isSelf) return
-  const userId = props.userId
-  const currentlyFollowing = Boolean(props.profile.followedByCurrentUser)
-  const ok = await run(async () => {
-    if (currentlyFollowing) await unfollowUser(userId)
-    else await followUser(userId)
-    announceChange({ kind: 'follow', userId, following: !currentlyFollowing })
-  })
-  if (ok) emit('refresh')
+  if (props.isSelf || !browsing.requireLogin()) return
+  const { userId, profile } = props
+  if (await run(() => setUserFollowing(userId, !profile.followedByCurrentUser))) emit('refresh')
 }
 
 async function toggleBlock() {
-  if (!session.identity || props.isSelf) return
-  if (!blocked.value) {
-    const confirmed = await ElMessageBox.confirm('你们将无法互发私信，已有的关注关系也会解除。', props.profile.nickname ? `拉黑「${props.profile.nickname}」？` : '拉黑这位同学？', {
-      confirmButtonText: '确认拉黑', cancelButtonText: '取消', type: 'warning'
-    }).then(() => true, () => false)
-    if (!confirmed) return
-  }
-  const ok = await run(async () => {
-    if (blocked.value) {
-      await unblockUser(props.userId)
-      blocked.value = false
-    } else {
-      const result = await blockUser(props.userId)
-      blocked.value = Boolean(result.blocked)
-      if (blocked.value) announceChange({ kind: 'follow', userId: props.userId, following: false })
-    }
-  }, blocked.value ? '已解除拉黑' : '已拉黑该用户')
-  if (ok) emit('refresh')
+  const message = blocked.value ? '已解除拉黑' : '已拉黑该用户'
+  if (await changeBlock(props.profile.nickname, message)) emit('refresh')
 }
 
 function handleMoreCommand(command: string) {

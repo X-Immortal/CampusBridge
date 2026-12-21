@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { announceChange } from '@/composables/tabChanges'
+import { useUserBlock } from '@/composables/userRelations'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, CheckCheck, Flag, MoreHorizontal, ShieldBan, UserRound } from '@lucide/vue'
-import { blockUser, checkBlock, markConversationRead, unblockUser } from '@/api/chat'
+import { markConversationRead } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
 import { chatTimeDivider } from '@/composables/presentation'
@@ -36,7 +35,7 @@ const {
   messages, historyLoading, hasOlder, historyError, syncError, peerReadId, peerOnline, typingLabel,
   merge, history, catchUp, inspectPresence, indicateTyping
 } = useChatThread(id)
-const blocked = ref(false)
+const { blocked, refreshBlock, toggleBlock: changeBlock } = useUserBlock(() => data.value?.peerUserId, run)
 const threadPanel = ref<HTMLElement>()
 const chatLog = ref<HTMLElement>()
 const reportRef = ref<InstanceType<typeof ReportButton>>()
@@ -85,12 +84,6 @@ async function reload() {
   emit('changed')
 }
 
-async function refreshBlock() {
-  const peerId = data.value?.peerUserId
-  if (!peerId) return
-  try { blocked.value = Boolean((await checkBlock(peerId)).blocked) } catch { /* Server-side block checks still apply. */ }
-}
-
 watch(() => props.blockRevision, refreshBlock)
 
 async function markRead() {
@@ -102,25 +95,8 @@ async function markRead() {
 }
 
 async function toggleBlock() {
-  const peerId = data.value?.peerUserId
-  if (!peerId) return
-  if (!blocked.value) {
-    const confirmed = await ElMessageBox.confirm('你们将无法互发私信，已有的关注关系也会解除。', data.value?.peerNickname ? `拉黑「${data.value.peerNickname}」？` : '拉黑这位同学？', {
-      confirmButtonText: '确认拉黑', cancelButtonText: '取消', type: 'warning'
-    }).then(() => true, () => false)
-    if (!confirmed) return
-  }
-  await run(async () => {
-    if (blocked.value) {
-      await unblockUser(peerId)
-      blocked.value = false
-      inspectPresence()
-    } else {
-      const result = await blockUser(peerId)
-      blocked.value = Boolean(result.blocked)
-      if (blocked.value) announceChange({ kind: 'follow', userId: peerId, following: false })
-    }
-  })
+  const removing = blocked.value
+  if (await changeBlock(data.value?.peerNickname) && removing) inspectPresence()
 }
 
 function handleCommand(command: string) {

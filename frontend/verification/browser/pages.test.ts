@@ -171,6 +171,64 @@ it('头像卡片签到后，当前积分页同时更新余额和签到按钮', a
   assert.ok(await wallet.getByRole('button', { name: '今日已签到' }).isDisabled())
 })
 
+it('主页关注后在同一作者的两张卡片同步，拉黑后恢复未关注状态', async () => {
+  const context = page.context()
+  let following = false
+  let blocked = false
+  const author = { authorId: 4, authorName: '小林', viewerFollowsAuthor: false }
+  const items = [
+    { ...author, itemType: 'TASK', sourceId: 7, status: 'OPEN', title: '借一把伞' },
+    { ...post, ...author, itemType: 'POST', sourceId: 1 }
+  ]
+  await context.route('**/api/v1/content?*', route => result(route, { items, total: 2 }))
+  await context.route('**/api/v1/users/4/profile', route =>
+    result(route, { userId: 4, nickname: '小林', followedByCurrentUser: following }))
+  await context.route('**/api/v1/users/4/follow', route => {
+    following = route.request().method() === 'POST'
+    return result(route, null)
+  })
+  await context.route('**/api/v1/blocks/check/4', route => result(route, { blocked }))
+  await context.route('**/api/v1/blocks/4', route => {
+    blocked = route.request().method() === 'POST'
+    if (blocked) following = false
+    return result(route, { blocked })
+  })
+  await page.goto('/')
+  const buttons = page.getByRole('button', { name: '关注小林' })
+  await buttons.nth(1).waitFor()
+  const profile = await context.newPage()
+  await profile.goto('/users/4')
+  await profile.getByRole('button', { name: '关注', exact: true }).click()
+  await profile.getByRole('button', { name: '已关注' }).waitFor()
+  await buttons.first().waitFor({ state: 'detached' })
+  await profile.getByRole('button', { name: '更多操作' }).click()
+  await profile.getByText('拉黑该用户', { exact: true }).click()
+  await profile.getByRole('button', { name: '确认拉黑' }).click()
+  await buttons.nth(1).waitFor()
+  await profile.getByRole('button', { name: '解除拉黑' }).click()
+  await profile.getByRole('button', { name: '关注', exact: true }).waitFor()
+  assert.equal(blocked, false)
+  assert.equal(following, false)
+})
+
+it('私信拉黑后收起输入框，解除后恢复输入', async () => {
+  await page.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
+  await page.route('**/api/v1/blocks/check/4', route => result(route, { blocked: false }))
+  await page.route('**/api/v1/blocks/4', route => result(route, { blocked: route.request().method() === 'POST' }))
+  await page.goto('/workspace/messages/3')
+  const editor = page.getByRole('textbox', { name: '私信消息' })
+  const menu = page.getByRole('button', { name: '更多会话操作' })
+  await editor.waitFor()
+  await menu.click()
+  await page.getByText('拉黑对方', { exact: true }).click()
+  await page.getByRole('button', { name: '确认拉黑' }).click()
+  await page.getByText('已拉黑', { exact: true }).waitFor()
+  assert.equal(await editor.count(), 0)
+  await menu.click()
+  await page.getByText('解除拉黑', { exact: true }).click()
+  await editor.waitFor()
+})
+
 it('私信搜索按回车只查一次，更换关键词后立即移除旧候选人', async () => {
   const queries: string[] = []
   await page.route('**/api/v1/users/search?*', route => {

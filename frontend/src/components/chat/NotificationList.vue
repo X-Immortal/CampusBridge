@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { announceChange, refreshOnChange } from '@/composables/tabChanges'
+import { refreshOnChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
 import { computed, nextTick, ref, watch } from 'vue'
 import { Search } from '@lucide/vue'
-import { followUser } from '@/api/account'
+import { setUserFollowing } from '@/composables/userRelations'
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -88,8 +88,7 @@ async function follow(notice: Notification) {
   const actorId = notice.actor?.id
   if (!actorId || !notice.actor?.canFollow) return
   await run(async () => {
-    await followUser(actorId)
-    announceChange({ kind: 'follow', userId: actorId, following: true })
+    await setUserFollowing(actorId, true)
     if (notice.id && visit.needsRead(notice)) await markNotificationRead(notice.id)
     if (notice.id) visit.dismiss(notice.id)
   })

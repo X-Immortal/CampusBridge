@@ -12,7 +12,8 @@ import { BadgeCheck, MessageSquare, MoreHorizontal } from '@lucide/vue'
 import PostReactionButton from '@/components/community/PostReactionButton.vue'
 import { usePostReactions } from '@/composables/usePostReactions'
 import { closePost, deletePost, getPostDetail, reopenPost } from '@/api/community'
-import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
+import { getUserHomepage } from '@/api/account'
+import { setUserFollowing } from '@/composables/userRelations'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import PostGallery from '@/components/community/PostGallery.vue'
@@ -69,11 +70,7 @@ async function toggleFollow() {
   const target = authorId.value
   if (!target || owner.value) return
   const following = Boolean(authorProfile.value?.followedByCurrentUser)
-  const ok = await runFollow(async () => {
-    if (following) await unfollowUser(target)
-    else await followUser(target)
-    announceChange({ kind: 'follow', userId: target, following: !following })
-  })
+  const ok = await runFollow(() => setUserFollowing(target, !following))
   if (ok && target === authorId.value) await loadAuthor(() => getUserHomepage(target))
 }
 
