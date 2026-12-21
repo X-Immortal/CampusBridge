@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import TaskExcerpt from './TaskExcerpt.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
@@ -41,6 +42,11 @@ function reloadApplications() {
   }
 }
 
+function updated(taskId: number) {
+  announceChange({ kind: 'task', taskId, action: 'updated' })
+  emit('updated')
+}
+
 function refreshOnConflict(error: unknown): never {
   if (error instanceof ApiError && (error.status === 403 || error.status === 409)) {
     emit('updated')
@@ -62,7 +68,7 @@ async function take() {
     return
   }
   if (props.task.id !== id || props.task.termsVersion !== termsVersion || !props.recruiting) return
-  if (await run(() => acceptDirect(id, { termsVersion }).catch(refreshOnConflict), '已接单')) emit('updated')
+  if (await run(() => acceptDirect(id, { termsVersion }).catch(refreshOnConflict), '已接单')) updated(id)
 }
 
 function startApply() {
@@ -89,14 +95,15 @@ async function submitApply() {
   if (await run(() => createApplication(id, { message, termsVersion }).catch(refreshOnConflict), '申请已提交')) {
     applying.value = false
     applyMessage.value = ''
-    emit('updated')
+    updated(id)
   }
 }
 
 async function withdraw() {
   const id = ownApplication.value?.id
-  if (!id) return
-  if (await run(() => withdrawApplication(id).catch(refreshOnConflict), '申请已撤回')) emit('updated')
+  const taskId = props.task.id
+  if (!id || !taskId) return
+  if (await run(() => withdrawApplication(id).catch(refreshOnConflict), '申请已撤回')) updated(taskId)
 }
 
 watch(() => props.task, (current, previous) => {

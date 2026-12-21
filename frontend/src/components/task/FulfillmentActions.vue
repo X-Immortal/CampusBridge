@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
@@ -54,8 +55,10 @@ async function toggleReturn() {
 }
 
 async function submitAction(request: () => Promise<unknown>) {
+  const taskId = props.task.id
   try {
     await request()
+    if (taskId) announceChange({ kind: 'task', taskId, action: 'updated' })
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) {
       const message = error.code === 'INSUFFICIENT_POINTS' || error.code === 'DISPUTE_ALREADY_EXISTS'
@@ -113,7 +116,7 @@ async function startDispute(reason: string, files: File[]) {
   }, '已申请平台介入')
 }
 defineExpose({
-  actions, busy, returning, hasReason: computed(() => !!rejectReason.value.trim()),
+  actions, busy, returning, dispute, hasReason: computed(() => !!rejectReason.value.trim()),
   openDispute: () => { dispute.value = true }
 })
 </script>

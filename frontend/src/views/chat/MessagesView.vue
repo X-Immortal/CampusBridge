@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange, refreshOnChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -117,6 +118,8 @@ async function reloadChannel() {
 }
 
 const channelNotices = computed(() => noticeFeed.data.value?.items ?? [])
+refreshOnChange(change => change.kind === 'follow' && channel.value === 'notifications' &&
+  channelNotices.value.some(row => row.actor?.id === change.userId), () => reloadChannel())
 
 async function runUserSearch() {
   const q = trimmedSearch.value
@@ -208,6 +211,7 @@ async function follow(notice: Notification) {
   if (!actorId || !notice.actor?.canFollow) return
   await run(async () => {
     await followUser(actorId)
+    announceChange({ kind: 'follow', userId: actorId, following: true })
     if (notice.id && visit.needsRead(notice)) await markNotificationRead(notice.id)
     if (notice.id) visit.dismiss(notice.id)
   })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshOnChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { watch } from 'vue'
 import { ChevronRight } from '@lucide/vue'
@@ -24,7 +25,13 @@ async function recent(id: number) {
 }
 
 const { data: entries, load } = useRequest<Awaited<ReturnType<typeof recent>>>()
-watch(() => props.userId, id => { void load(() => recent(id)) }, { immediate: true })
+const reload = () => load(() => recent(props.userId))
+watch(() => props.userId, reload, { immediate: true })
+refreshOnChange(change => {
+  if (change.kind === 'post') return !!entries.value?.some(row => row.key === 'post-' + change.postId)
+  if (change.kind === 'task') return !!entries.value?.some(row => row.key === 'task-' + change.taskId)
+  return false
+}, reload)
 </script>
 
 <template>

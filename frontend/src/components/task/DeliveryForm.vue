@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { onMounted, ref } from 'vue'
@@ -22,11 +23,13 @@ onMounted(() => {
 })
 
 async function submit() {
+  const taskId = props.taskId
   const text = description.value.trim()
   if (!text || props.expired) return
   await run(async () => {
     try {
-      await submitCompletion(props.taskId, { description: text }, files.value)
+      await submitCompletion(taskId, { description: text }, files.value)
+      announceChange({ kind: 'task', taskId, action: 'updated' })
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
         emit('updated')

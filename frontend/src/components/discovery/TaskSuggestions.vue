@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshOnChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { ArrowUpRight } from '@lucide/vue'
@@ -19,15 +20,21 @@ const now = ref(Date.now())
 const timer = window.setInterval(() => { now.value = Date.now() }, 60_000)
 onUnmounted(() => window.clearInterval(timer))
 
-watch(() => props.filters, filters => {
-  data.value = undefined
-  void load(() => listContent({
-    ...filters,
+function reload() {
+  return load(() => listContent({
+    ...props.filters,
     itemTypes: ['TASK'],
     sortBy: urgent.value ? 'DEADLINE' : 'CREATED_AT',
     size: 8
   }))
+}
+
+watch(() => props.filters, () => {
+  data.value = undefined
+  void reload()
 }, { immediate: true })
+refreshOnChange(change => change.kind === 'follow' && !!props.filters.followingOnly ||
+  change.kind === 'task' && (change.action === 'published' || !!data.value?.items?.some(item => item.sourceId === change.taskId)), reload)
 
 const tasks = computed(() => data.value?.items?.filter(item => {
   if (!item.sourceId || props.exclude.includes(item.sourceId)) return false

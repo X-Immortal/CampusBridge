@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange, onTabChange, refreshOnChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -69,9 +70,28 @@ const liked = ref<boolean>()
 const marked = ref<boolean>()
 const likeCount = ref(0)
 const markCount = ref(0)
-const replyCount = computed(() => props.item.replyCount ?? 0)
+const replyCount = ref(0)
+onTabChange(change => {
+  if (change.kind !== 'reaction' || change.postId !== postId.value) return
+  if (change.type === 'LIKE') {
+    liked.value = change.active
+    likeCount.value = change.count
+  } else {
+    marked.value = change.active
+    markCount.value = change.count
+  }
+})
+
+refreshOnChange(change => change.kind === 'comments' && change.postId === postId.value &&
+  (change.action === 'created' || change.action === 'deleted'), async () => {
+  const target = postId.value
+  if (!target) return
+  const detail = await getPostDetail(target).catch(() => undefined)
+  if (target === postId.value && detail?.post) replyCount.value = detail.post.replyCount ?? 0
+})
 
 watch(() => props.item, item => {
+  replyCount.value = item.replyCount ?? 0
   liked.value = item.viewerLiked
   marked.value = item.viewerMarked
   likeCount.value = item.likeCount ?? 0
@@ -107,6 +127,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       active.value = true
       count.value += 1
     }
+    announceChange({ kind: 'reaction', postId: target, type: kind, active: active.value, count: count.value })
   })
 }
 </script>

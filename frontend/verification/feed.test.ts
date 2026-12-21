@@ -74,3 +74,50 @@ describe('浏览列表恢复', () => {
     assert.equal(getFeedSnapshot('1'), undefined)
   })
 })
+
+it('跨页更新保留已读范围，超过接口单次上限时分批取回并继续加载下一页', async () => {
+  setActivePinia(createPinia())
+  const rows = Array.from({ length: 160 }, (_, index) => index)
+  const calls: number[][] = []
+  const feed = useInfiniteFeed<number>({
+    pageSize: 12, getKey: item => item,
+    fetchPage: async (page, size) => {
+      calls.push([page, size])
+      return { items: rows.slice((page - 1) * size, page * size), total: rows.length }
+    }
+  })
+  await feed.reload()
+  for (let i = 1; i < 9; i++) await feed.loadMore()
+  calls.length = 0
+  rows.shift()
+  const refreshing = feed.refresh()
+  assert.equal(feed.loading.value, false)
+  assert.equal(feed.items.value.length, 108)
+  await refreshing
+  assert.deepEqual(calls, [[1, 100], [2, 100]])
+  assert.deepEqual(feed.items.value, rows.slice(0, 108))
+  await feed.loadMore()
+  assert.deepEqual(feed.items.value, rows.slice(0, 120))
+})
+
+it('同步响应晚于筛选切换时保留新结果，刷新失败后仍能在原处重试', async () => {
+  setActivePinia(createPinia())
+  let result = Promise.resolve({ items: [1], total: 1 })
+  const feed = useInfiniteFeed<number>({ getKey: n => n, fetchPage: () => result })
+  await feed.reload()
+  let resolve!: (data: { items: number[]; total: number }) => void
+  result = new Promise(done => { resolve = done })
+  const refreshing = feed.refresh()
+  result = Promise.resolve({ items: [2], total: 1 })
+  await feed.reload()
+  resolve({ items: [1, 3], total: 2 })
+  await refreshing
+  assert.deepEqual(feed.items.value, [2])
+  result = Promise.reject(new Error('网络暂不可用'))
+  await feed.refresh()
+  assert.deepEqual(feed.items.value, [2])
+  assert.ok(feed.loadMoreError.value)
+  result = Promise.resolve({ items: [4], total: 1 })
+  await feed.loadMore()
+  assert.deepEqual(feed.items.value, [4])
+})

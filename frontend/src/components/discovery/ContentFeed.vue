@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshOnChange } from '@/composables/tabChanges'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { X } from '@lucide/vue'
@@ -26,6 +27,18 @@ const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
   getKey: item => `${item.itemType}-${item.sourceId}`,
   fetchPage: (page, size) => listContent({ ...props.filters, page, size })
 })
+
+refreshOnChange(change => {
+  if (change.kind === 'follow') return !!props.filters.followingOnly
+  if (change.kind === 'post') {
+    if (props.filters.itemTypes && !props.filters.itemTypes.includes('POST')) return false
+    return change.action === 'created' || change.action === 'edited' ||
+      feed.items.value.some(item => item.itemType === 'POST' && item.sourceId === change.postId)
+  }
+  if (change.kind !== 'task' || change.action === 'reviewed') return false
+  return (props.filters.itemTypes?.includes('TASK') ?? true) && (change.action === 'published' ||
+    feed.items.value.some(item => item.itemType === 'TASK' && item.sourceId === change.taskId))
+}, feed.refresh, () => feed.loading.value || feed.loadingMore.value || !!guestBlocked.value)
 
 watch([key, guestBlocked], () => {
   if (!guestBlocked.value) void feed.restore()

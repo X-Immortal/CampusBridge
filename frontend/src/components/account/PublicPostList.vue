@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshOnChange } from '@/composables/tabChanges'
 import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listUserPosts } from '@/api/account'
@@ -19,6 +20,7 @@ const reload = () => load(() => listUserPosts(props.userId, { page: page.value, 
 
 watch([() => props.userId, page], reload, { immediate: true })
 useProfileScroll(loading)
+refreshOnChange(change => change.kind === 'post' && !!data.value?.items?.some(post => post.id === change.postId), reload)
 
 function openTopic(tag: string) {
   void router.push({ name: 'home', query: { view: 'posts', tag } })
@@ -27,7 +29,7 @@ function openTopic(tag: string) {
 
 <template>
   <div class="profile-list">
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="还没有发布帖子" @retry="reload">
+    <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="还没有发布帖子" @retry="reload">
       <div class="profile-stream">
         <FeedPostCard
           v-for="post in posts"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import EditorHeader from '@/components/shared/EditorHeader.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
@@ -197,6 +198,7 @@ async function publish(body: Schema<'CreateTaskRequest'>) {
     taskId = task?.id
   })
   if (!ok || !taskId) return
+  announceChange({ kind: 'task', taskId, action: 'published' })
   markClean()
   const back = router.options.history.state.back
   const destination = { name: 'task-detail', params: { taskId } }

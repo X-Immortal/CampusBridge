@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import EditorText from '@/components/shared/EditorText.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -82,6 +83,7 @@ async function save(): Promise<Schema<'PostView'> | undefined> {
       saved = await createPost(baseBody, files.value)
     }
     if (saved) {
+      if (saved.id) announceChange({ kind: 'post', postId: saved.id, action: props.post?.id ? 'edited' : 'created' })
       files.value = []
       initial.value = snapshot()
     }

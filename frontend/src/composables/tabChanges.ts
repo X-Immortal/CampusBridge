@@ -1,0 +1,61 @@
+import { getCurrentScope, onScopeDispose, ref, watch } from 'vue'
+import { clearFeedMemory } from './feedMemory'
+
+export type TabChange =
+  | { kind: 'reaction'; postId: number; type: 'LIKE' | 'MARK'; active: boolean; count: number }
+  | { kind: 'follow'; userId: number; following: boolean }
+  | { kind: 'post'; postId: number; action: 'created' | 'edited' | 'deleted' | 'status' }
+  | { kind: 'comments'; postId: number; action: 'created' | 'deleted' | 'pin' | 'like' }
+  | { kind: 'task'; taskId: number; action: 'published' | 'updated' | 'reviewed' }
+
+type Listener = (change: TabChange) => void
+const listeners = new Set<Listener>()
+const visible = ref(true)
+let channel: BroadcastChannel | undefined
+
+// 登录版本与会话同步共用，切换账号后丢弃旧标签页在途的通知。
+export function connectTabChanges(userId: number, version: string) {
+  if (typeof BroadcastChannel === 'undefined') return
+  const source = new BroadcastChannel(`campusbridge:changes:${userId}:${version}`)
+  channel = source
+  const updateVisibility = () => { visible.value = !document.hidden }
+  updateVisibility()
+  document.addEventListener('visibilitychange', updateVisibility)
+  source.onmessage = ({ data }: MessageEvent<TabChange>) => {
+    if (channel !== source) return
+    clearFeedMemory()
+    for (const listener of listeners) listener(data)
+  }
+  return () => {
+    document.removeEventListener('visibilitychange', updateVisibility)
+    source.close()
+    if (channel === source) channel = undefined
+  }
+}
+
+export function announceChange(change: TabChange) {
+  channel?.postMessage(change)
+}
+
+export function onTabChange(listener: Listener) {
+  if (!getCurrentScope()) return
+  listeners.add(listener)
+  onScopeDispose(() => listeners.delete(listener))
+}
+
+// 同一个区域在后台收到多次变更，恢复可见且结束编辑后只读一次。
+export function refreshOnChange(
+  matches: (change: TabChange) => boolean,
+  refresh: () => void,
+  paused: () => boolean = () => false
+) {
+  const pending = ref(false)
+  onTabChange(change => {
+    if (matches(change)) pending.value = true
+  })
+  watch(() => pending.value && visible.value && !paused(), ready => {
+    if (!ready) return
+    pending.value = false
+    refresh()
+  })
+}

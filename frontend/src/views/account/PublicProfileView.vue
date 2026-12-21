@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshOnChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
 import BackLink from '@/components/shared/BackLink.vue'
 import { computed, ref, watch } from 'vue'
@@ -70,6 +71,8 @@ function closePeople() {
 }
 
 const reload = () => load(() => getUserHomepage(props.userId))
+refreshOnChange(change => change.kind === 'follow' && (isSelf.value || change.userId === props.userId) ||
+  change.kind === 'task' && change.action === 'reviewed', reload)
 
 watch([() => props.userId, () => session.identity?.id], () => {
   profile.value = undefined

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshOnChange } from '@/composables/tabChanges'
 import { computed, watch } from 'vue'
 import { publicTasks } from '@/api/account'
 import type { Result } from '@/api/types'
@@ -16,11 +17,13 @@ const reload = () => load(() => publicTasks(props.userId, { page: page.value, si
 
 watch([() => props.userId, page], reload, { immediate: true })
 useProfileScroll(loading)
+refreshOnChange(change => change.kind === 'task' &&
+  (change.action === 'published' || !!data.value?.items?.some(task => task.id === change.taskId)), reload)
 </script>
 
 <template>
   <div class="profile-list">
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无任务" @retry="reload">
+    <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="暂无任务" @retry="reload">
       <div class="profile-tasks">
         <FeedPostCard v-for="task in tasks" :key="task.sourceId" :item="task" compact hide-author />
       </div>

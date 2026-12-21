@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
@@ -112,6 +113,7 @@ async function cancel(rewrite = false) {
     return
   }
   const ok = await run(() => cancelTask(taskId), '任务已取消')
+  if (ok) announceChange({ kind: 'task', taskId, action: 'updated' })
   if (id.value !== taskId) return
   if (ok && rewrite) {
     void overview.refresh()
@@ -132,6 +134,7 @@ function reload() {
 }
 
 watch(() => overview.revision, reload, { immediate: true })
+overview.deferWhileEditing(() => !!applicationMessage.value.trim())
 watch(task, () => {
   if (choosing.value) void reloadCandidates()
   else emit('loaded')

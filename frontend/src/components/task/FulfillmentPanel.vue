@@ -101,11 +101,8 @@ function author(user?: number) {
 const panel = ref<HTMLElement>()
 const overview = useTaskOverviewStore()
 
-watch(() => composing.value || controls.value?.returning || controls.value?.hasReason, (editing, _, onCleanup) => {
-  if (!editing) return
-  overview.editingDelivery = true
-  onCleanup(() => { overview.editingDelivery = false })
-}, { flush: 'sync' })
+overview.deferWhileEditing(() => composing.value || controls.value?.returning || controls.value?.hasReason ||
+  controls.value?.dispute || !!negotiations.value?.mode)
 
 watch([panel, () => route.fullPath, () => !!reviews.value?.length], () => {
   panel.value?.querySelector('[data-notice-target]')?.scrollIntoView({ block: 'center' })

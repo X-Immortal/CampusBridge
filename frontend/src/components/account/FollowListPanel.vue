@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshOnChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { ref, watch } from 'vue'
 import { ArrowLeftRight, BadgeCheck } from '@lucide/vue'
@@ -26,12 +27,13 @@ watch([() => props.userId, () => props.kind], () => {
   void reload()
 }, { immediate: true })
 watch(page, reload)
+refreshOnChange(change => change.kind === 'follow', reload)
 </script>
 
 <template>
   <div class="stack people-list">
     <LoadState
-      :loading="loading"
+      :loading="loading && !data"
       :error="error"
       :empty="!data?.items?.length"
       :empty-text="kind === 'following' ? '还没有关注任何人' : '还没有粉丝'"

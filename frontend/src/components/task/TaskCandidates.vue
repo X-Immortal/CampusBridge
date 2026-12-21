@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '@/api/http'
@@ -34,6 +35,7 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
   if (await run(async () => {
     try {
       await acceptApplication(taskId, id, { termsVersion })
+      announceChange({ kind: 'task', taskId, action: 'updated' })
     } catch (error) {
       if (error instanceof ApiError && (error.status === 409 || error.status === 403)) {
         emit('refresh')

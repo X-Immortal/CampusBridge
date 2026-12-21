@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { connectTabChanges, onTabChange } from '@/composables/tabChanges'
 import BrandLogo from '@/components/shared/BrandLogo.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -42,6 +43,9 @@ function refreshVisibleTasks() {
 onMounted(() => {
   document.addEventListener('visibilitychange', refreshVisibleTasks)
 })
+onTabChange(change => {
+  if (change.kind === 'task') refreshVisibleTasks()
+})
 const timer = window.setInterval(refreshVisibleTasks, 60_000)
 onUnmounted(() => {
   window.clearInterval(timer)
@@ -63,10 +67,12 @@ onUnmounted(() => {
 })
 
 watch(() => session.identity ? session.sessionVersion : undefined, (version, _, onCleanup) => {
-  if (version === undefined) return
+  if (version === undefined || !session.identity) return
+  const disconnect = connectTabChanges(session.identity.id, version)
   notifications.connect()
   chat.connect()
   onCleanup(() => {
+    disconnect?.()
     notifications.stop()
     chat.stop()
   })

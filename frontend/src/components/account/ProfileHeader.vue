@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -40,10 +41,12 @@ async function toggleFollow() {
     return
   }
   if (props.isSelf) return
+  const userId = props.userId
   const currentlyFollowing = Boolean(props.profile.followedByCurrentUser)
   const ok = await run(async () => {
-    if (currentlyFollowing) await unfollowUser(props.userId)
-    else await followUser(props.userId)
+    if (currentlyFollowing) await unfollowUser(userId)
+    else await followUser(userId)
+    announceChange({ kind: 'follow', userId, following: !currentlyFollowing })
   }, currentlyFollowing ? '已取消关注' : '已关注该同学')
   if (ok) emit('refresh')
 }

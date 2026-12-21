@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange, onTabChange, refreshOnChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import ReviewReason from '@/components/shared/ReviewReason.vue'
@@ -39,6 +40,23 @@ const reload = () => load(() => getPostDetail(id.value))
 const authorId = computed(() => post.value?.authorId)
 const { data: authorProfile, loading: loadingAuthor, load: loadAuthor } = useRequest<Awaited<ReturnType<typeof getUserHomepage>>>()
 const { busy: followBusy, run: runFollow } = useAction()
+const replies = ref<InstanceType<typeof PostReplies>>()
+onTabChange(change => {
+  if (change.kind !== 'reaction' || change.postId !== id.value || !data.value?.post) return
+  const { active, count } = change
+  data.value = change.type === 'LIKE'
+    ? { ...data.value, likedByCurrentUser: active, post: { ...data.value.post, likeCount: count } }
+    : { ...data.value, markedByCurrentUser: active, post: { ...data.value.post, markCount: count } }
+})
+
+refreshOnChange(change => (change.kind === 'post' || (change.kind === 'comments' && change.action !== 'like'))
+  && change.postId === id.value, reload, () => busy.value || !!replies.value?.editing)
+
+refreshOnChange(change => change.kind === 'follow' && change.userId === authorId.value, () => {
+  const current = authorId.value
+  if (current) void loadAuthor(() => getUserHomepage(current))
+}, () => followBusy.value)
+
 const authorRoute = computed(() => (authorId.value ? { name: 'user-profile', params: { userId: authorId.value } } : undefined))
 
 async function toggleFollow() {
@@ -52,6 +70,7 @@ async function toggleFollow() {
   const ok = await runFollow(async () => {
     if (following) await unfollowUser(target)
     else await followUser(target)
+    announceChange({ kind: 'follow', userId: target, following: !following })
   }, following ? '已取消关注' : '已关注该同学')
   if (ok && target === authorId.value) await loadAuthor(() => getUserHomepage(target))
 }
@@ -106,26 +125,40 @@ async function toggle(type: Schema<'CreatePostInteractionRequest'>['type']) {
     return
   }
   const active = type === 'LIKE' ? data.value?.likedByCurrentUser : data.value?.markedByCurrentUser
+  const postId = id.value
+  const previous = type === 'LIKE' ? post.value?.likeCount : post.value?.markCount
   await run(async () => {
-    if (active) await cancelInteraction(id.value, { type })
-    else await createInteraction(id.value, { type })
+    if (active) await cancelInteraction(postId, { type })
+    else await createInteraction(postId, { type })
+    const count = Math.max(0, (previous ?? 0) + (active ? -1 : 1))
+    announceChange({ kind: 'reaction', postId, type, active: !active, count })
+    if (id.value !== postId) return
     await reload()
+    if (id.value !== postId || error.value) return
+    const total = type === 'LIKE' ? post.value?.likeCount : post.value?.markCount
+    if (total != null && total !== count) announceChange({ kind: 'reaction', postId, type, active: !active, count: total })
   })
 }
 
 async function changeOpenStatus() {
+  const postId = id.value
   await run(async () => {
-    if (post.value?.status === 'CLOSED') await reopenPost(id.value)
-    else await closePost(id.value)
+    if (post.value?.status === 'CLOSED') await reopenPost(postId)
+    else await closePost(postId)
+    announceChange({ kind: 'post', postId, action: 'status' })
     await reload()
   })
 }
 
 async function remove() {
+  const postId = id.value
   const confirmed = await ElMessageBox.confirm('删除后，其他同学将看不到这篇帖子。', '删除帖子', {
     type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消'
   }).then(() => true, () => false)
-  if (confirmed && await run(() => deletePost(id.value), '帖子已删除')) await router.replace({ name: 'home', query: { view: 'posts' } })
+  if (confirmed && await run(() => deletePost(postId), '帖子已删除')) {
+    announceChange({ kind: 'post', postId, action: 'deleted' })
+    await router.replace({ name: 'home', query: { view: 'posts' } })
+  }
 }
 </script>
 
@@ -267,7 +300,7 @@ async function remove() {
               </footer>
             </article>
 
-            <PostReplies
+            <PostReplies ref="replies"
               v-if="post.id && (publicPost || post.replyCount)"
               :key="post.id" :post="post" :pinned-reply="data?.pinnedReply"
               @changed="reload" @locate="locateComment"

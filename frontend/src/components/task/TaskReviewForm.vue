@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
@@ -7,6 +8,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import type { Schema } from '@/api/types'
 import { createReview } from '@/api/task'
 import { useAction } from '@/composables/useRequest'
+import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
 const props = defineProps<{ taskId: number; cancelable?: boolean }>()
@@ -19,13 +21,16 @@ const rules = computed<FormRules>(() => ({
   rating: [{ type: 'integer', min: 1, max: 5, required: true, message: '请选择 1～5 星' }],
   comment: needsReason.value ? [{ required: true, whitespace: true, message: '请填写差评原因' }] : []
 }))
-useUnsavedChanges(() => !!form.value.rating || !!form.value.comment?.trim(), () => busy.value)
+const editing = () => !!form.value.rating || !!form.value.comment?.trim()
+useUnsavedChanges(editing, () => busy.value)
+useTaskOverviewStore().deferWhileEditing(editing)
 
 async function submit() {
   const taskId = props.taskId
   if (!taskId || !await formRef.value?.validate().catch(() => false)) return
   const body = { rating: form.value.rating, comment: form.value.comment?.trim() || undefined }
   if (await run(() => createReview(taskId, body), '评价已提交')) {
+    announceChange({ kind: 'task', taskId, action: 'reviewed' })
     form.value = { rating: 0, comment: '' }
     emit('updated')
   }

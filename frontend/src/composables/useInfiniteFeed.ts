@@ -29,22 +29,39 @@ export function useInfiniteFeed<T>(options: {
   const hasMore = ref(false)
   let requestSeq = 0
   let listRevision = feedRevision()
+  let retryRefresh = false
 
-  async function runFetch(nextPage: number, append: boolean) {
+  // 按接口上限合并已读页，全部到齐后再替换列表。收藏接口一次返回全部结果。
+  async function readLoaded(seq: number) {
+    const limit = Math.max(1, page.value) * pageSize
+    const size = Math.min(limit, 100)
+    const rows: T[] = []
+    for (let i = 1; ; i++) {
+      const result = await options.fetchPage(i, size)
+      const batch = result.items ?? []
+      if (seq !== requestSeq || batch.length > size) return result
+      rows.push(...batch)
+      if (batch.length < size || rows.length >= Math.min(limit, result.total ?? limit)) {
+        return { ...result, items: rows.slice(0, limit) }
+      }
+    }
+  }
+
+  async function runFetch(nextPage: number, mode: 'load' | 'append' | 'refresh') {
+    const append = mode === 'append'
+    const refreshing = mode === 'refresh'
     const seq = ++requestSeq
     const key = cacheKey()
-    if (append) {
-      loadingMore.value = true
-      loadMoreError.value = ''
-    } else {
+    if (!append) {
       listRevision = feedRevision()
-      loading.value = true
-      loadingMore.value = false
       error.value = ''
-      loadMoreError.value = ''
     }
+    retryRefresh = false
+    loading.value = mode === 'load'
+    loadingMore.value = !loading.value
+    loadMoreError.value = ''
     try {
-      const result = await options.fetchPage(nextPage, pageSize)
+      const result = refreshing ? await readLoaded(seq) : await options.fetchPage(nextPage, pageSize)
       if (seq !== requestSeq) return
       const incoming = result.items ?? []
       if (append) {
@@ -61,19 +78,20 @@ export function useInfiniteFeed<T>(options: {
       } else {
         items.value = incoming
       }
-      page.value = nextPage
+      page.value = refreshing ? Math.max(1, Math.ceil(incoming.length / pageSize)) : nextPage
       total.value = result.total
       if (result.total !== undefined) {
         hasMore.value = items.value.length < result.total && incoming.length > 0
       } else {
-        hasMore.value = incoming.length >= pageSize
+        hasMore.value = incoming.length >= (refreshing ? page.value * pageSize : pageSize)
       }
       // 追加新页时，不能把操作前已经失效的前几页重新写回缓存。
       if (key && listRevision === feedRevision()) saveFeedSnapshot(key, { items: items.value, total: total.value, page: page.value, hasMore: hasMore.value })
     } catch (err) {
       if (seq !== requestSeq) return
       const message = errorMessage(err)
-      if (append) loadMoreError.value = message
+      retryRefresh = refreshing
+      if ((append || refreshing) && items.value.length) loadMoreError.value = message
       else error.value = message
     } finally {
       if (seq === requestSeq) {
@@ -83,12 +101,16 @@ export function useInfiniteFeed<T>(options: {
     }
   }
 
+  function refresh() {
+    return runFetch(1, 'refresh')
+  }
+
   function reload() {
     items.value = []
     total.value = undefined
     page.value = 0
     hasMore.value = false
-    return runFetch(1, false)
+    return runFetch(1, 'load')
   }
 
   function restore() {
@@ -96,6 +118,7 @@ export function useInfiniteFeed<T>(options: {
     const snapshot = key ? getFeedSnapshot<T>(key) : undefined
     if (!snapshot) return reload()
     requestSeq++
+    retryRefresh = false
     listRevision = feedRevision()
     items.value = snapshot.items
     total.value = snapshot.total
@@ -108,8 +131,9 @@ export function useInfiniteFeed<T>(options: {
   watch(() => session.sessionVersion, () => { clearFeedMemory(); void reload() })
 
   function loadMore() {
-    if (loading.value || loadingMore.value || !hasMore.value) return
-    return runFetch(page.value + 1, true)
+    if (loading.value || loadingMore.value) return
+    if (retryRefresh) return refresh()
+    if (hasMore.value) return runFetch(page.value + 1, 'append')
   }
 
   const empty = computed(() => !loading.value && !error.value && items.value.length === 0)
@@ -124,6 +148,7 @@ export function useInfiniteFeed<T>(options: {
     hasMore,
     empty,
     reload,
+    refresh,
     restore,
     loadMore
   }

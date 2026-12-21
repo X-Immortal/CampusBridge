@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
@@ -55,9 +56,11 @@ function open(value: NonNullable<typeof mode.value>) {
 }
 
 async function update(action: () => Promise<unknown>, message: string) {
+  const taskId = props.task.id
   if (await run(async () => {
     try {
       await action()
+      if (taskId) announceChange({ kind: 'task', taskId, action: 'updated' })
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
         mode.value = undefined
@@ -108,7 +111,7 @@ function submit() {
   return update(() => proposeNegotiation(id, { reason: input }), '已申请取消任务，等待对方答复')
 }
 
-defineExpose({ busy, canExtend, openExtend: () => open('EXTEND'), openRelease: () => open('RELEASE') })
+defineExpose({ busy, canExtend, mode, openExtend: () => open('EXTEND'), openRelease: () => open('RELEASE') })
 </script>
 
 <template>

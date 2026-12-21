@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshOnChange } from '@/composables/tabChanges'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search } from '@lucide/vue'
@@ -67,6 +68,12 @@ const feed = useInfiniteFeed<PostFeedRow>({
   }
 })
 
+refreshOnChange(change => {
+  if (change.kind === 'reaction') return board.value === 'marked' && change.type === 'MARK'
+  if (change.kind === 'comments') return board.value === 'replied' && (change.action === 'created' || change.action === 'deleted')
+  return change.kind === 'post' && (board.value === 'mine' || feed.items.value.some(row => row.post?.id === change.postId))
+}, feed.refresh, () => feed.loading.value || feed.loadingMore.value)
+
 const placeholder = computed(() => ({
   marked: '搜索收藏的帖子', replied: '搜索评论或原帖', mine: '搜索我的帖子'
 })[board.value])
@@ -133,7 +140,7 @@ useProfileScroll(feed.loading)
           :hide-author="board === 'mine'"
           :active-tag="tag"
           @topic="topic"
-          @unmarked="board === 'marked' && feed.reload()"
+          @unmarked="board === 'marked' && feed.refresh()"
         />
       </div>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshOnChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { watch } from 'vue'
@@ -25,6 +26,7 @@ const { data, loading, error, load } = useRequest<Result<'list'>>()
 const reload = () => load(() => listUserReviews(props.userId, { page: page.value, size: 10 }))
 watch([() => props.userId, page], reload, { immediate: true })
 useProfileScroll(loading)
+refreshOnChange(change => change.kind === 'task' && change.action === 'reviewed', reload)
 </script>
 
 <template>
@@ -55,7 +57,7 @@ useProfileScroll(loading)
         </div>
       </div>
     </section>
-    <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无评价" @retry="reload">
+    <LoadState :loading="loading && !data" :error="error" :empty="!data?.items?.length" empty-text="暂无评价" @retry="reload">
       <div class="review-list">
         <article v-for="item in data?.items" :key="item.id" class="review-row">
           <div class="review-row__top">

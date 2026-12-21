@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange, refreshOnChange } from '@/composables/tabChanges'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -51,8 +52,10 @@ const activeId = ref<number>()
 const commentDraft = ref('')
 const replyDrafts = reactive(new Map<number, { rootId?: number; text: string }>())
 const { busy, run } = useAction()
+const editing = computed(() => !!commentDraft.value.trim() || [...replyDrafts.values()].some(draft => !!draft.text.trim()))
+defineExpose({ editing })
 useUnsavedChanges(
-  () => !!commentDraft.value.trim() || [...replyDrafts.values()].some(draft => !!draft.text.trim()),
+  () => editing.value,
   () => busy.value,
   { preserveOnQueryChange: true }
 )
@@ -78,6 +81,26 @@ async function readPage(current: number) {
   }
   return reactive({ ...result, extra })
 }
+
+// 保留当前页和展开范围，不重新执行从通知进入评论区时的定位。
+refreshOnChange(change => change.kind === 'comments' && change.postId === props.post.id, async () => {
+  const postId = props.post.id!
+  const current = page.value
+  await load(() => readPage(current))
+  if (error.value || current !== page.value || postId !== props.post.id) return
+  for (const [key, state] of Object.entries(expanded)) {
+    const rootId = Number(key)
+    if (!state.page || state.loading || !threads.value.some(root => root.id === rootId)) continue
+    const items: Reply[] = []
+    for (let i = state.firstPage; i <= state.page; i++) {
+      const result = await listReplyChildren(postId, rootId, { page: i, size: pageSize }).catch(() => undefined)
+      if (!result || state !== expanded[rootId] || state.loading) return
+      items.push(...(result.items ?? []))
+      state.total = result.total ?? items.length
+    }
+    state.items = items
+  }
+}, () => editing.value || busy.value || loading.value || Object.values(expanded).some(state => state.loading))
 
 function resetThreads() {
   activeId.value = undefined
@@ -194,6 +217,7 @@ async function saveReply(parent?: Reply) {
   if (!props.post.id || !content || id !== activeId.value) return
   await run(async () => {
     const created = await createReply(props.post.id!, { content, parentReplyId: parent?.id })
+    announceChange({ kind: 'comments', postId: props.post.id!, action: 'created' })
     if (parent) replyDrafts.delete(id)
     else commentDraft.value = ''
     emit('changed')
@@ -207,6 +231,7 @@ async function togglePin(root: Reply) {
   await run(async () => {
     if (isPinned) await unpinReply(props.post.id!)
     else await pinReply(props.post.id!, root.id!)
+    announceChange({ kind: 'comments', postId: props.post.id!, action: 'pin' })
     emit('changed')
   }, isPinned ? '已取消置顶' : '已置顶该评论')
 }
@@ -221,6 +246,7 @@ async function toggleLike(row: Reply) {
   await run(async () => {
     if (liked) await unlikeReply(props.post.id!, row.id!)
     else await likeReply(props.post.id!, row.id!)
+    announceChange({ kind: 'comments', postId: props.post.id!, action: 'like' })
     row.likedByCurrentUser = !liked
     row.likeCount = Math.max(0, (row.likeCount ?? 0) + (liked ? -1 : 1))
   })
@@ -238,6 +264,7 @@ async function removeReply(row: Reply) {
   const id = row.id
   await run(async () => {
     await deleteReply(props.post.id!, id)
+    announceChange({ kind: 'comments', postId: props.post.id!, action: 'deleted' })
     for (const [target, draft] of replyDrafts) {
       if (target === id || draft.rootId === id) replyDrafts.delete(target)
     }
