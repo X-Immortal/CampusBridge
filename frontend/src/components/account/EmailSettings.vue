@@ -13,9 +13,8 @@ const values = reactive({ email: '', code: '' })
 const { busy, run } = useAction()
 useUnsavedChanges(() => Object.values(values).some(value => !!value), () => busy.value)
 
-async function send() {
-  await form.value?.validateField('email').catch(() => { throw new Error('请先填写有效的新邮箱') })
-  await sendEmailChangeCode({ email: values.email })
+async function validateEmail() {
+  return form.value?.validateField('email').catch(() => false) ?? false
 }
 
 async function confirm() {
@@ -28,12 +27,16 @@ async function confirm() {
 </script>
 
 <template>
-  <el-form hide-required-asterisk ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="confirm">
+  <el-form novalidate hide-required-asterisk ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="confirm">
     <el-form-item label="新邮箱" prop="email" :rules="emailRules">
-      <el-input v-model.trim="values.email" aria-required="true" maxlength="120" type="email" autocomplete="email" />
+      <el-input v-model.trim="values.email" aria-required="true" maxlength="120" type="email" autocomplete="email"
+        :validate-event="false" @input="form?.clearValidate('email')" />
     </el-form-item>
     <el-form-item label="新邮箱验证码" prop="code" :rules="codeRules">
-      <EmailCodeField v-model="values.code" :send="send" />
+      <EmailCodeField
+        v-model="values.code" :email="values.email" purpose="change" :send="sendEmailChangeCode"
+        :validate-email="validateEmail" @update:model-value="form?.clearValidate('code')"
+      />
     </el-form-item>
     <el-button type="primary" native-type="submit" :loading="busy">确认更换</el-button>
   </el-form>

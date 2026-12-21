@@ -2,12 +2,12 @@
 import { ApiError } from '@/api/http'
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { FormInstance, FormItemRule, InputInstance } from 'element-plus'
+import type { FormInstance, InputInstance } from 'element-plus'
 import {
   confirmPasswordReset, confirmRegistration, sendRegistrationCode, sendResetCode, verifyRegistrationCode, verifyResetCode
 } from '@/api/auth'
 import { useSessionStore } from '@/stores/session'
-import { codeRules, emailRules, nicknameRules, passwordRules } from '@/constants/validation'
+import { codeRules, emailRules, nicknameRules, passwordConfirmation, passwordRules } from '@/constants/validation'
 import { useAction } from '@/composables/useRequest'
 import { safeRedirect } from '@/router'
 import EmailCodeField from '@/components/account/EmailCodeField.vue'
@@ -24,10 +24,7 @@ const verificationToken = ref('')
 const stage = computed(() => props.mode !== 'login' && !verificationToken.value ? 'verify' : props.mode)
 const submitLabels = { login: '登录', register: '注册', verify: '下一步', reset: '重置密码' }
 const loginPasswordRules = [{ required: true, message: '请输入密码' }]
-const confirmPasswordRules: FormItemRule[] = [
-  { required: true, message: '请再次输入密码' },
-  { validator: (_, value: string) => value === values.password, message: '两次输入的密码不一致' }
-]
+const confirmPasswordRules = passwordConfirmation(() => values.password)
 
 const backToLogin = computed(() => ({ name: 'login', query: route.query }))
 const { busy, run } = useAction()
@@ -51,11 +48,6 @@ function checkPasswordMatch() {
 
 async function validateEmail() {
   return form.value?.validateField('email').catch(() => false) ?? false
-}
-
-async function sendCode() {
-  const send = props.mode === 'register' ? sendRegistrationCode : sendResetCode
-  await send({ email: values.email })
 }
 
 const remaining = ref(0)
@@ -154,8 +146,9 @@ async function submit() {
 
       <el-form-item v-if="stage === 'verify'" label="邮箱验证码" prop="code" :rules="codeRules">
         <EmailCodeField
-          v-model="values.code" :send="sendCode" :validate-email="validateEmail"
-          :validate-event="false" @update:model-value="form?.clearValidate('code')"
+          v-model="values.code" :email="values.email" :purpose="mode === 'register' ? 'register' : 'reset'"
+          :send="mode === 'register' ? sendRegistrationCode : sendResetCode" :validate-email="validateEmail"
+          @update:model-value="form?.clearValidate('code')"
         />
       </el-form-item>
 
