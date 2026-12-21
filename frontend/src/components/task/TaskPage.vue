@@ -43,24 +43,6 @@ defineProps<{ title: string; fallback: RouteLocationRaw; backLabel: string }>()
 .task-page :deep(.task-heading) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .task-page :deep(.task-heading > :last-child) { flex: none; }
 .task-page :deep(.load-error) { width: auto; margin: var(--task-gutter); }
-.task-page :deep(summary) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  list-style: none;
-  width: fit-content;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-  line-height: 1.6;
-}
-.task-page :deep(summary::-webkit-details-marker) { display: none; }
-.task-page :deep(summary::before) {
-  content: ''; flex: none; width: 6px; height: 6px; margin: 0 4px 0 2px;
-  border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(-45deg);
-}
-.task-page :deep(details[open] > summary::before) { transform: translateY(-1px) rotate(45deg); }
-.task-page :deep(summary:hover) { color: var(--color-brand); }
 @media (min-width: 881px) {
   .task-page { --task-gutter: 40px; }
 }

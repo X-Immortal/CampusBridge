@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeadlinePicker from './DeadlinePicker.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { ArrowRight, BookOpen, ChevronDown, Files, Flag, FolderOpen, LockKeyhole, MapPin, Package, Plus } from '@lucide/vue'
 import EditorText from '@/components/shared/EditorText.vue'
@@ -237,9 +238,8 @@ function confirmPublish() {
           </div>
           <el-form-item prop="deadline" class="time-input">
             <span class="required-label">招募截止</span>
-            <el-date-picker
-              v-model="form.deadline" type="datetime" format="YYYY/MM/DD HH:mm"
-              value-format="YYYY-MM-DDTHH:mm:ss" aria-label="招募截止，必填"
+            <DeadlinePicker
+              v-model="form.deadline" aria-label="招募截止，必填"
             />
           </el-form-item>
           <div class="deadline-presets">
@@ -250,9 +250,8 @@ function confirmPublish() {
           </div>
           <el-form-item prop="deliveryDeadline" class="time-input">
             <span class="required-label">交付截止<HelpTip label="交付截止时间" text="须晚于招募截止，最迟为发布后 30 天。" /></span>
-            <el-date-picker
-              v-model="form.deliveryDeadline" type="datetime" format="YYYY/MM/DD HH:mm"
-              value-format="YYYY-MM-DDTHH:mm:ss" aria-label="交付截止，必填"
+            <DeadlinePicker
+              v-model="form.deliveryDeadline" aria-label="交付截止，必填"
               :disabled-date="disableDeliveryDate"
             />
           </el-form-item>
@@ -492,8 +491,7 @@ h2 { font-size: var(--font-size-base); line-height: 1.5; margin: 0; }
 .compact .form-section { margin: 0; padding: 0; border-top: 1px solid var(--color-divider); }
 .compact .task-content .form-section { margin-top: 10px; border-top: 0; }
 .compact .form-section[open] { padding-bottom: 14px; }
-.compact summary { padding: 12px 0; cursor: pointer; color: var(--color-text-secondary); font-weight: 600; font-size: 14px; }
-.compact summary:hover { color: var(--color-brand); }
+.compact summary { padding: 12px 0; font-weight: 600; font-size: 14px; }
 .compact .editor-footer {
   position: sticky;
   z-index: 2;

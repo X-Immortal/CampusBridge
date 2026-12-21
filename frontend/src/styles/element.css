@@ -55,13 +55,13 @@
   border-color: var(--color-brand-hover);
 }
 
-.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text) {
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text):not(.el-picker-panel__link-btn) {
   background: var(--color-surface);
   color: var(--color-text);
   border-color: var(--control-border);
 }
 
-.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text):hover {
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text):not(.el-picker-panel__link-btn):hover {
   background: var(--color-surface-hover);
   color: var(--color-brand);
   border-color: var(--control-border-hover);

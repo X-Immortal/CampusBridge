@@ -62,6 +62,25 @@ a {
   text-decoration: none;
 }
 
+summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  width: fit-content;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: ''; flex: none; width: 6px; height: 6px; margin: 0 4px 0 2px;
+  border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(-45deg);
+}
+details[open] > summary::before { transform: translateY(-1px) rotate(45deg); }
+summary:hover { color: var(--color-brand); }
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

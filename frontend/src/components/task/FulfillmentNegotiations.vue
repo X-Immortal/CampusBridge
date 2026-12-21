@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { announceChange } from '@/composables/tabChanges'
+import DeadlinePicker from './DeadlinePicker.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
@@ -138,7 +139,7 @@ defineExpose({ busy, canExtend, mode, openExtend: () => open('EXTEND'), openRele
           <dd>{{ formatDateTime(new Date(limit).toISOString()) }}</dd>
         </dl>
         <el-form-item label="新的截止时间（北京时间）" required>
-          <el-date-picker v-model="proposed" aria-label="新的截止时间（北京时间），必填" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss"
+          <DeadlinePicker v-model="proposed" aria-label="新的截止时间（北京时间），必填"
             :disabled-date="(date: Date) => date.getTime() > limit || date.getTime() + 86400000 <= Math.max(now, campusTimestamp(task.deliveryDeadline))" />
         </el-form-item>
       </template>
