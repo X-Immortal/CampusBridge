@@ -15,6 +15,7 @@ import com.campusbridge.account.service.UserProfileService;
 import com.campusbridge.account.service.VerificationService;
 import com.campusbridge.account.task.AccountDisableExpiryTask;
 import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.SessionRevoked;
 import com.campusbridge.common.spi.EmailSender;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -522,6 +523,103 @@ class AuthenticationFlowIntegrationTest {
                     request.setRemoteAddr(ip);
                     return request;
                 }).contentType(MediaType.APPLICATION_JSON).content("{}"));
+    }
+
+    @Test
+    void verifyingEmailConsumesOnlyTheCodeAndConfirmingResetsThePassword() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long owner = register(email);
+        var session = auth.login(email, "passwordTest1").credential();
+        String code = captureCode(CodePurpose.RESET_PASSWORD, 0, email);
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        passwordRequest("verify-code", Map.of("email", email, "code", wrong))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_EMAIL_CODE"));
+        var verified = passwordRequest("verify-code", Map.of("email", email.toUpperCase(java.util.Locale.ROOT),
+                "code", code)).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
+        String token = json.readTree(verified.andReturn().getResponse().getContentAsByteArray())
+                .at("/data/resetToken").asText();
+        assertThat(token).matches("[A-Za-z0-9_-]{43}");
+        assertThat(sessions.active(owner, session.sid())).isTrue();
+        passwordRequest("reset", Map.of("email", email, "code", code, "newPassword", "invalidReuse3"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_EMAIL_CODE"));
+        passwordRequest("confirm", Map.of("email", email, "resetToken", code, "newPassword", "invalidReuse3"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        passwordRequest("confirm", Map.of("email", email, "resetToken", token, "newPassword", "short"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        String other = UUID.randomUUID() + "@example.test";
+        register(other);
+        passwordRequest("confirm", Map.of("email", other, "resetToken", token, "newPassword", "invalidReuse3"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PASSWORD_RESET_TOKEN"));
+        assertThat(auth.login(email, "passwordTest1")).isNotNull();
+        var confirm = Map.of("email", email, "resetToken", token, "newPassword", "newPassword2");
+        passwordRequest("confirm", confirm).andExpect(status().isOk());
+        assertThat(sessions.active(owner, session.sid())).isFalse();
+        passwordRequest("confirm", confirm).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PASSWORD_RESET_TOKEN"));
+        assertThatThrownBy(() -> auth.login(email, "passwordTest1")).isInstanceOf(BusinessException.class);
+        assertThat(auth.login(email, "newPassword2")).isNotNull();
+    }
+
+    private ResultActions passwordRequest(String operation, Map<String, String> body) throws Exception {
+        return mvc.perform(post("/auth/password/" + operation).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body)));
+    }
+
+    @Test
+    void expiredPasswordResetTokenRequiresFreshVerification() {
+        String email = UUID.randomUUID() + "@example.test";
+        long owner = register(email);
+        String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
+        String key = "cb:password-reset:" + owner;
+        assertThat(redis.getExpire(key)).isBetween(290L, 300L);
+        assertThat(redis.opsForValue().get(key)).isNotNull().doesNotContain(token);
+        assertThat(redis.expire(key, Duration.ofMillis(1))).isTrue();
+        await().until(() -> !redis.hasKey(key));
+        assertThatThrownBy(() -> auth.confirmPasswordReset(email, token, "newPassword2"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_PASSWORD_RESET_TOKEN));
+        assertThat(auth.login(email, "passwordTest1")).isNotNull();
+    }
+
+    @Test
+    void changingPasswordInvalidatesOutstandingResetToken() {
+        String email = UUID.randomUUID() + "@example.test";
+        long owner = register(email);
+        var session = auth.login(email, "passwordTest1").credential();
+        String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
+        auth.changePassword(owner, session.sid(), "passwordTest1", "otherPassword2");
+        assertThatThrownBy(() -> auth.confirmPasswordReset(email, token, "newPassword3"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_PASSWORD_RESET_TOKEN));
+        assertThat(auth.login(email, "otherPassword2")).isNotNull();
+    }
+
+    @Test
+    void concurrentPasswordResetsCanUseTheTokenOnlyOnce() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        register(email);
+        String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
+        var start = new CountDownLatch(1);
+        Callable<Boolean> confirm = () -> {
+            start.await();
+            try {
+                auth.confirmPasswordReset(email, token, "newPassword2");
+                return true;
+            } catch (BusinessException ex) {
+                assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_PASSWORD_RESET_TOKEN);
+                return false;
+            }
+        };
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(confirm);
+            var second = pool.submit(confirm);
+            start.countDown();
+            assertThat(List.of(first.get(8, TimeUnit.SECONDS), second.get(8, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true, false);
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

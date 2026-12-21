@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.account.channel.CodePurpose;
+import com.campusbridge.account.dto.request.ConfirmPasswordResetRequest;
+import com.campusbridge.account.dto.request.EmailCodeRequest;
 import com.campusbridge.account.dto.request.EmailRequest;
 import com.campusbridge.account.dto.request.LoginRequest;
 import com.campusbridge.account.dto.request.RegisterRequest;
@@ -14,6 +16,7 @@ import com.campusbridge.account.dto.request.TokenLoginRequest;
 import com.campusbridge.account.dto.request.TokenLogoutRequest;
 import com.campusbridge.account.dto.request.TokenRefreshRequest;
 import com.campusbridge.account.dto.view.LoginView;
+import com.campusbridge.account.dto.view.PasswordResetView;
 import com.campusbridge.account.dto.view.TokenLoginView;
 import com.campusbridge.account.security.SessionCookie;
 import com.campusbridge.account.service.AuthService;
@@ -185,6 +188,29 @@ public class AuthController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
     public ApiResponse<Void> resetCode(@Valid @RequestBody EmailRequest body, HttpServletRequest request) {
         auth.sendCode(CodePurpose.RESET_PASSWORD, 0, body.email(), request.getRemoteAddr());
+        return ApiResponse.success();
+    }
+
+    @PostMapping("/password/verify-code")
+    @Operation(summary = "验证邮箱并签发一次性密码重置凭证")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true,
+            headers = @Header(name = HttpHeaders.CACHE_CONTROL,
+                    schema = @Schema(type = "string", allowableValues = "no-store")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
+    public ApiResponse<PasswordResetView> verifyResetCode(@Valid @RequestBody EmailCodeRequest body,
+                                                          HttpServletResponse response) {
+        noStore(response);
+        return ApiResponse.success(new PasswordResetView(auth.verifyResetCode(body.email(), body.code())));
+    }
+
+    @PostMapping("/password/confirm")
+    @Operation(summary = "使用一次性凭证设置新密码")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
+    public ApiResponse<Void> confirmPasswordReset(@Valid @RequestBody ConfirmPasswordResetRequest body) {
+        auth.confirmPasswordReset(body.email(), body.resetToken(), body.newPassword());
         return ApiResponse.success();
     }
 

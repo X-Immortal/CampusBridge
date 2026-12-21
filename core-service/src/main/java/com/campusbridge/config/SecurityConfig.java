@@ -40,6 +40,8 @@ public class SecurityConfig {
             PATH.matcher(HttpMethod.POST, "/auth/register"),
             PATH.matcher(HttpMethod.POST, "/auth/register/send-code"),
             PATH.matcher(HttpMethod.POST, "/auth/password/send-code"),
+            PATH.matcher(HttpMethod.POST, "/auth/password/verify-code"),
+            PATH.matcher(HttpMethod.POST, "/auth/password/confirm"),
             PATH.matcher(HttpMethod.POST, "/auth/password/reset"));
 
     private final JwtUserAuthenticationConverter jwtAuthenticationConverter;

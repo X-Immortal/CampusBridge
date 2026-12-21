@@ -13,8 +13,12 @@ export function logout() {
   return request<void>({ method: 'POST', url: '/auth/logout', session: false, csrf: true })
 }
 
-export function resetPassword(data: Schema<'ResetPasswordRequest'>) {
-  return request<void>({ method: 'POST', url: '/auth/password/reset', data, session: false })
+export function verifyResetCode(data: Schema<'EmailCodeRequest'>) {
+  return request<Schema<'PasswordResetView'>>({ method: 'POST', url: '/auth/password/verify-code', data, session: false })
+}
+
+export function confirmPasswordReset(data: Schema<'ConfirmPasswordResetRequest'>) {
+  return request<void>({ method: 'POST', url: '/auth/password/confirm', data, session: false })
 }
 
 export function sendResetCode(data: Schema<'EmailRequest'>) {

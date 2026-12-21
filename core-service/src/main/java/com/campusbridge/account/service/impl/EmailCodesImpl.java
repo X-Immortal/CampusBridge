@@ -1,7 +1,9 @@
 package com.campusbridge.account.service.impl;
 
 import com.campusbridge.account.channel.CodePurpose;
+import com.campusbridge.account.entity.User;
 import com.campusbridge.account.service.EmailCodes;
+import com.campusbridge.account.session.AccountDigest;
 import com.campusbridge.account.store.EmailCodeStore.Reservation;
 import com.campusbridge.account.store.EmailCodeStore;
 import com.campusbridge.common.error.BusinessException;
@@ -14,6 +16,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
@@ -71,6 +74,24 @@ public class EmailCodesImpl implements EmailCodes {
         if (!store.consume(purpose, email, mac(purpose, actor, email, code))) {
             throw new BusinessException(ErrorCode.INVALID_EMAIL_CODE);
         }
+    }
+
+    @Override
+    public String issueResetToken(User user) {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        store.saveResetToken(user.getId(), resetDigest(user, token), Duration.ofMinutes(5));
+        return token;
+    }
+
+    @Override
+    public boolean consumeResetToken(User user, String token) {
+        return store.consumeResetToken(user.getId(), resetDigest(user, token));
+    }
+
+    private static String resetDigest(User user, String token) {
+        return AccountDigest.sha256(user.getId() + ":" + user.getEmail() + ":" + user.getPasswordHash() + ":" + token);
     }
 
     private String mac(CodePurpose purpose, long actor, String email, String code) {

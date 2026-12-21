@@ -40,6 +40,7 @@ public enum ErrorCode {
     FILE_SAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "文件保存失败"),
     INSUFFICIENT_POINTS(HttpStatus.CONFLICT, "可用积分不足"),
     INVALID_EMAIL_CODE(HttpStatus.BAD_REQUEST, "验证码无效或已过期"),
+    INVALID_PASSWORD_RESET_TOKEN(HttpStatus.BAD_REQUEST, "验证已失效，请重新验证邮箱"),
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "通知不存在"),
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "帖子不存在"),
     REPLY_NOT_FOUND(HttpStatus.NOT_FOUND, "回复不存在"),

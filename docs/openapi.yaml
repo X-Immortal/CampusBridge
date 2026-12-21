@@ -681,7 +681,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 裁决履约争议
@@ -1079,7 +1079,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 驳回同一目标的待处理举报
@@ -1183,7 +1183,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 合并裁决同一目标的待处理举报
@@ -1499,7 +1499,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "500":
           content:
             application/json:
@@ -1565,7 +1565,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "500":
           content:
             application/json:
@@ -1688,6 +1688,37 @@ paths:
       summary: 退出登录并撤销刷新会话
       tags:
       - 登录与注册
+  /auth/password/confirm:
+    post:
+      operationId: confirmPasswordReset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmPasswordResetRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
+      summary: 使用一次性凭证设置新密码
+      tags:
+      - 登录与注册
   /auth/password/reset:
     post:
       operationId: reset
@@ -1768,6 +1799,44 @@ paths:
       summary: 发送密码重置验证码
       tags:
       - 登录与注册
+  /auth/password/verify-code:
+    post:
+      operationId: verifyResetCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailCodeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePasswordResetView"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 认证服务暂时不可用，请稍后重试
+      summary: 验证邮箱并签发一次性密码重置凭证
+      tags:
+      - 登录与注册
   /auth/refresh:
     post:
       operationId: refresh
@@ -1836,7 +1905,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "500":
           content:
             application/json:
@@ -2805,7 +2874,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 提交文字举证
@@ -2877,7 +2946,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "413":
           content:
             application/json:
@@ -3074,7 +3143,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 标记全部通知已读
@@ -3711,7 +3780,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 关闭评论
@@ -3885,7 +3954,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 恢复评论
@@ -4078,7 +4147,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 点赞回复
@@ -4618,7 +4687,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 删除本人任务草稿
@@ -4729,7 +4798,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 更新本人任务草稿
@@ -4795,13 +4864,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "422":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 内容命中平台规则，已拦截
+          description: 内容不符合平台规定，请修改后再提交
       security:
       - bearerAuth: []
       summary: 发布本人任务草稿
@@ -4926,13 +4995,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "422":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 内容命中平台规则，已拦截
+          description: 内容不符合平台规定，请修改后再提交
       security:
       - bearerAuth: []
       summary: 发布任务
@@ -5023,13 +5092,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "422":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 内容命中平台规则，已拦截
+          description: 内容不符合平台规定，请修改后再提交
       security:
       - bearerAuth: []
       summary: 修改招募中的任务约定
@@ -5088,7 +5157,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 直接接单
@@ -5193,7 +5262,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 提交接单申请
@@ -5259,7 +5328,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 选定任务接单者
@@ -5308,7 +5377,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 取消待审或招募中的任务
@@ -5381,7 +5450,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "413":
           content:
             application/json:
@@ -5434,7 +5503,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 确认履约完成
@@ -5481,7 +5550,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 退回完成凭证
@@ -5639,7 +5708,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 延长交付期限
@@ -5698,7 +5767,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 申请解除合作
@@ -5764,7 +5833,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
       security:
       - bearerAuth: []
       summary: 同意、拒绝或撤回协商申请
@@ -5869,13 +5938,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "422":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 内容命中平台规则，已拦截
+          description: 内容不符合平台规定，请修改后再提交
       security:
       - bearerAuth: []
       summary: 提交履约评价
@@ -6828,7 +6897,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "413":
           content:
             application/json:
@@ -6881,7 +6950,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 资源状态冲突
+          description: 信息已更新，请刷新后重试
         "500":
           content:
             application/json:
@@ -7627,6 +7696,18 @@ components:
           type: string
         meta:
           $ref: "#/components/schemas/ResponseMeta"
+    ApiResponsePasswordResetView:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+        data:
+          $ref: "#/components/schemas/PasswordResetView"
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
     ApiResponsePinnedReplyView:
       type: object
       description: 接口成功响应
@@ -8178,6 +8259,26 @@ components:
           exclusiveMinimum: 0
       required:
       - proofId
+    ConfirmPasswordResetRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 120
+          minLength: 0
+        newPassword:
+          type: string
+          minLength: 1
+          pattern: "^(?=.*[a-zA-Z])(?=.*[0-9]).{8,32}$"
+        resetToken:
+          type: string
+          minLength: 1
+          pattern: "[A-Za-z0-9_-]{43}"
+      required:
+      - email
+      - newPassword
+      - resetToken
     ContentItemView:
       type: object
       description: 公开帖子或招募任务的摘要
@@ -8861,6 +8962,7 @@ components:
           - FILE_SAVE_FAILED
           - INSUFFICIENT_POINTS
           - INVALID_EMAIL_CODE
+          - INVALID_PASSWORD_RESET_TOKEN
           - NOTIFICATION_NOT_FOUND
           - POST_NOT_FOUND
           - REPLY_NOT_FOUND
@@ -9812,6 +9914,14 @@ components:
         total:
           type: integer
           format: int64
+    PasswordResetView:
+      type: object
+      properties:
+        resetToken:
+          type: string
+          description: 一次性密码重置凭证，5 分钟内有效
+      required:
+      - resetToken
     PinnedReplyView:
       type: object
       properties:

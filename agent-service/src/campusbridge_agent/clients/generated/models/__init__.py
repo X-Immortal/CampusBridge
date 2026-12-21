@@ -94,6 +94,7 @@ from .api_response_paged_result_user_search_view import (
 from .api_response_paged_result_verification_detail import (
     ApiResponsePagedResultVerificationDetail,
 )
+from .api_response_password_reset_view import ApiResponsePasswordResetView
 from .api_response_pinned_reply_view import ApiResponsePinnedReplyView
 from .api_response_point_account_view import ApiResponsePointAccountView
 from .api_response_post_detail_view import ApiResponsePostDetailView
@@ -149,6 +150,7 @@ from .completion_proof_view import CompletionProofView
 from .completion_reason_request import CompletionReasonRequest
 from .completion_submission_view import CompletionSubmissionView
 from .confirm_completion_request import ConfirmCompletionRequest
+from .confirm_password_reset_request import ConfirmPasswordResetRequest
 from .content_item_view import ContentItemView
 from .content_item_view_campus import ContentItemViewCampus
 from .content_item_view_category import ContentItemViewCategory
@@ -286,6 +288,7 @@ from .paged_result_task_overview_item import PagedResultTaskOverviewItem
 from .paged_result_user_follow_view import PagedResultUserFollowView
 from .paged_result_user_search_view import PagedResultUserSearchView
 from .paged_result_verification_detail import PagedResultVerificationDetail
+from .password_reset_view import PasswordResetView
 from .pinned_reply_view import PinnedReplyView
 from .point_account_view import PointAccountView
 from .point_transaction_view import PointTransactionView
@@ -497,6 +500,7 @@ __all__ = (
     "ApiResponsePagedResultUserFollowView",
     "ApiResponsePagedResultUserSearchView",
     "ApiResponsePagedResultVerificationDetail",
+    "ApiResponsePasswordResetView",
     "ApiResponsePinnedReplyView",
     "ApiResponsePointAccountView",
     "ApiResponsePostDetailView",
@@ -544,6 +548,7 @@ __all__ = (
     "CompletionReasonRequest",
     "CompletionSubmissionView",
     "ConfirmCompletionRequest",
+    "ConfirmPasswordResetRequest",
     "ContentItemView",
     "ContentItemViewCampus",
     "ContentItemViewCategory",
@@ -681,6 +686,7 @@ __all__ = (
     "PagedResultUserFollowView",
     "PagedResultUserSearchView",
     "PagedResultVerificationDetail",
+    "PasswordResetView",
     "PinnedReplyView",
     "PointAccountView",
     "PointTransactionView",

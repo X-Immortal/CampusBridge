@@ -706,6 +706,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 使用一次性凭证设置新密码 */
+        post: operations["confirmPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/password/reset": {
         parameters: {
             query?: never;
@@ -734,6 +751,23 @@ export interface paths {
         put?: never;
         /** 发送密码重置验证码 */
         post: operations["resetCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/verify-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 验证邮箱并签发一次性密码重置凭证 */
+        post: operations["verifyResetCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2809,6 +2843,13 @@ export interface components {
             meta?: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponsePasswordResetView: {
+            code?: string;
+            data?: components["schemas"]["PasswordResetView"];
+            message?: string;
+            meta?: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponsePinnedReplyView: {
             code?: string;
             data?: components["schemas"]["PinnedReplyView"];
@@ -3121,6 +3162,12 @@ export interface components {
             /** Format: int64 */
             proofId: number;
         };
+        ConfirmPasswordResetRequest: {
+            /** Format: email */
+            email: string;
+            newPassword: string;
+            resetToken: string;
+        };
         /** @description 公开帖子或招募任务的摘要 */
         ContentItemView: {
             /** @description 作者头像地址，未设置头像时为空 */
@@ -3432,7 +3479,7 @@ export interface components {
         /** @description 接口错误响应 */
         ErrorResponse: {
             /** @enum {string} */
-            code?: "INVALID_REQUEST" | "VALIDATION_FAILED" | "AUTHENTICATION_REQUIRED" | "INVALID_CREDENTIALS" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "LOGIN_RATE_LIMITED" | "ACCESS_DENIED" | "CSRF_VALIDATION_FAILED" | "AUTH_SERVICE_UNAVAILABLE" | "RESOURCE_NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "REQUEST_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RESOURCE_CONFLICT" | "INTERNAL_ERROR" | "ALREADY_CHECKED_IN_TODAY" | "APPLICATION_NOT_FOUND" | "CONTENT_BLOCKED" | "CONVERSATION_BLOCKED" | "CONVERSATION_NOT_FOUND" | "DISPUTE_ALREADY_EXISTS" | "DUPLICATE_REVIEW" | "EMAIL_ALREADY_EXISTS" | "EMAIL_CODE_DAILY_LIMIT_REACHED" | "EMAIL_CODE_RATE_LIMITED" | "EMAIL_SEND_FAILED" | "FILE_NOT_FOUND" | "FILE_SAVE_FAILED" | "INSUFFICIENT_POINTS" | "INVALID_EMAIL_CODE" | "NOTIFICATION_NOT_FOUND" | "POST_NOT_FOUND" | "REPLY_NOT_FOUND" | "REPORT_NOT_FOUND" | "STUDENT_NUMBER_ALREADY_VERIFIED" | "TASK_DEADLINE_EXPIRED" | "TASK_NOT_FOUND" | "TASK_STATE_CONFLICT" | "USER_NOT_FOUND" | "VERIFICATION_CANCELLATION_NOT_ALLOWED" | "VERIFICATION_NOT_FOUND" | "VERIFICATION_REQUIRED" | "VERIFICATION_SAVE_FAILED" | "VERIFICATION_SUBMISSION_NOT_ALLOWED";
+            code?: "INVALID_REQUEST" | "VALIDATION_FAILED" | "AUTHENTICATION_REQUIRED" | "INVALID_CREDENTIALS" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "LOGIN_RATE_LIMITED" | "ACCESS_DENIED" | "CSRF_VALIDATION_FAILED" | "AUTH_SERVICE_UNAVAILABLE" | "RESOURCE_NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "REQUEST_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RESOURCE_CONFLICT" | "INTERNAL_ERROR" | "ALREADY_CHECKED_IN_TODAY" | "APPLICATION_NOT_FOUND" | "CONTENT_BLOCKED" | "CONVERSATION_BLOCKED" | "CONVERSATION_NOT_FOUND" | "DISPUTE_ALREADY_EXISTS" | "DUPLICATE_REVIEW" | "EMAIL_ALREADY_EXISTS" | "EMAIL_CODE_DAILY_LIMIT_REACHED" | "EMAIL_CODE_RATE_LIMITED" | "EMAIL_SEND_FAILED" | "FILE_NOT_FOUND" | "FILE_SAVE_FAILED" | "INSUFFICIENT_POINTS" | "INVALID_EMAIL_CODE" | "INVALID_PASSWORD_RESET_TOKEN" | "NOTIFICATION_NOT_FOUND" | "POST_NOT_FOUND" | "REPLY_NOT_FOUND" | "REPORT_NOT_FOUND" | "STUDENT_NUMBER_ALREADY_VERIFIED" | "TASK_DEADLINE_EXPIRED" | "TASK_NOT_FOUND" | "TASK_STATE_CONFLICT" | "USER_NOT_FOUND" | "VERIFICATION_CANCELLATION_NOT_ALLOWED" | "VERIFICATION_NOT_FOUND" | "VERIFICATION_REQUIRED" | "VERIFICATION_SAVE_FAILED" | "VERIFICATION_SUBMISSION_NOT_ALLOWED";
             errors?: components["schemas"]["ValidationError"][];
             message?: string;
             meta?: components["schemas"]["ResponseMeta"];
@@ -3941,6 +3988,10 @@ export interface components {
             size?: number;
             /** Format: int64 */
             total?: number;
+        };
+        PasswordResetView: {
+            /** @description 一次性密码重置凭证，5 分钟内有效 */
+            resetToken: string;
         };
         PinnedReplyView: {
             /** Format: int64 */
@@ -5771,7 +5822,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6134,7 +6185,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6246,7 +6297,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6531,7 +6582,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6611,7 +6662,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6764,6 +6815,48 @@ export interface operations {
             };
         };
     };
+    confirmPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 认证服务暂时不可用，请稍后重试 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     reset: {
         parameters: {
             query?: never;
@@ -6868,6 +6961,49 @@ export interface operations {
             };
         };
     };
+    verifyResetCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePasswordResetView"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 认证服务暂时不可用，请稍后重试 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     refresh: {
         parameters: {
             query?: never;
@@ -6948,7 +7084,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7943,7 +8079,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8017,7 +8153,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8163,7 +8299,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8808,7 +8944,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8993,7 +9129,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9144,7 +9280,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9737,7 +9873,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9804,7 +9940,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9877,7 +10013,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9886,7 +10022,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 内容命中平台规则，已拦截 */
+            /** @description 内容不符合平台规定，请修改后再提交 */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9976,7 +10112,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9985,7 +10121,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 内容命中平台规则，已拦截 */
+            /** @description 内容不符合平台规定，请修改后再提交 */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10096,7 +10232,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10105,7 +10241,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 内容命中平台规则，已拦截 */
+            /** @description 内容不符合平台规定，请修改后再提交 */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10176,7 +10312,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10305,7 +10441,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10377,7 +10513,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10442,7 +10578,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10517,7 +10653,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10579,7 +10715,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10632,7 +10768,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10784,7 +10920,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10855,7 +10991,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10927,7 +11063,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11056,7 +11192,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11065,7 +11201,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 内容命中平台规则，已拦截 */
+            /** @description 内容不符合平台规定，请修改后再提交 */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11874,7 +12010,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11941,7 +12077,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 资源状态冲突 */
+            /** @description 信息已更新，请刷新后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;

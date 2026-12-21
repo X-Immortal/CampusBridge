@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ApiError } from '@/api/http'
-import { computed, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { FormInstance, FormItemRule } from 'element-plus'
-import { register, resetPassword, sendRegistrationCode, sendResetCode } from '@/api/auth'
+import type { FormInstance, FormItemRule, InputInstance } from 'element-plus'
+import { confirmPasswordReset, register, sendRegistrationCode, sendResetCode, verifyResetCode } from '@/api/auth'
 import { useSessionStore } from '@/stores/session'
 import { codeRules, emailRules, nicknameRules, passwordRules } from '@/constants/validation'
 import { useAction } from '@/composables/useRequest'
@@ -17,7 +17,10 @@ const route = useRoute()
 const session = useSessionStore()
 const form = ref<FormInstance>()
 const values = reactive({ email: '', code: '', password: '', confirmPassword: '', nickname: '' })
-const submitLabels = { login: '登录', register: '注册', reset: '重置密码' }
+const passwordInput = ref<InputInstance>()
+const resetToken = ref('')
+const stage = computed(() => props.mode === 'reset' && !resetToken.value ? 'verify' : props.mode)
+const submitLabels = { login: '登录', register: '注册', verify: '下一步', reset: '重置密码' }
 const loginPasswordRules = [{ required: true, message: '请输入密码' }]
 const confirmPasswordRules: FormItemRule[] = [
   { required: true, message: '请再次输入密码' },
@@ -27,11 +30,13 @@ const confirmPasswordRules: FormItemRule[] = [
 const backToLogin = computed(() => ({ name: 'login', query: route.query }))
 const { busy, run } = useAction()
 
-watch(() => props.mode, () => {
+function clearCredentials() {
+  resetToken.value = ''
   values.password = ''
   values.confirmPassword = ''
   values.code = ''
-})
+}
+watch(() => props.mode, clearCredentials)
 
 function checkPasswordMatch() {
   if (values.password && values.confirmPassword) {
@@ -68,9 +73,19 @@ async function login(email: string, password: string) {
   }
 }
 
+async function setNewPassword(email: string, newPassword: string) {
+  try {
+    await confirmPasswordReset({ email, resetToken: resetToken.value, newPassword })
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'INVALID_PASSWORD_RESET_TOKEN') clearCredentials()
+    throw error
+  }
+}
+
 async function submit() {
-  if (props.mode === 'login' && remaining.value) return
-  if (!(await form.value?.validate().catch(() => false))) return
+  if (busy.value || (props.mode === 'login' && remaining.value)) return
+  const currentForm = form.value
+  if (!(await currentForm?.validate().catch(() => false)) || form.value !== currentForm) return
   const { email, password, code, nickname } = values
   if (props.mode === 'login') {
     if (await run(() => login(email, password))) {
@@ -85,9 +100,18 @@ async function submit() {
     if (await run(() => register({ email, password, code, nickname: nickname || undefined }), '注册成功，请登录')) {
       await router.push(backToLogin.value)
     }
-  } else if (await run(() => resetPassword({ email, code, newPassword: password }), '密码已重置，请重新登录')) {
+  } else if (stage.value === 'verify') {
+    await run(async () => {
+      const result = await verifyResetCode({ email, code })
+      if (form.value !== currentForm) return
+      values.code = ''
+      resetToken.value = result.resetToken
+    })
+    await nextTick()
+    passwordInput.value?.focus()
+  } else if (await run(() => setNewPassword(email, password), '密码已重置，请重新登录')) {
     session.clear()
-    await router.push(backToLogin.value)
+    if (form.value === currentForm) await router.replace(backToLogin.value)
   }
 }
 </script>
@@ -95,33 +119,33 @@ async function submit() {
 <template>
   <section class="auth-panel" aria-labelledby="auth-title">
     <BrandLogo class="auth-logo" />
-    <h1 id="auth-title" class="sr-only">{{ submitLabels[mode] }}</h1>
+    <h1 id="auth-title" class="sr-only">{{ stage === 'verify' ? '验证邮箱' : submitLabels[stage] }}</h1>
 
     <el-form
-      :key="mode" ref="form" :model="values" label-position="top" :hide-required-asterisk="mode !== 'register'"
+      :key="stage" ref="form" :model="values" label-position="top" :hide-required-asterisk="mode !== 'register'"
       novalidate :disabled="busy" @submit.prevent="submit"
     >
-      <el-form-item label="邮箱" prop="email" :rules="emailRules">
+      <el-form-item v-if="stage !== 'reset'" label="邮箱" prop="email" :rules="emailRules">
         <el-input
           v-model.trim="values.email" type="email" maxlength="120" autocomplete="username" aria-required="true"
           :validate-event="false" @input="form?.clearValidate('email')"
         />
       </el-form-item>
 
-      <el-form-item v-if="mode !== 'login'" label="邮箱验证码" prop="code" :rules="codeRules">
+      <el-form-item v-if="stage === 'register' || stage === 'verify'" label="邮箱验证码" prop="code" :rules="codeRules">
         <EmailCodeField
           v-model="values.code" :send="sendCode" :validate-email="validateEmail"
           :validate-event="false" @update:model-value="form?.clearValidate('code')"
         />
       </el-form-item>
 
-      <div class="password-field" :class="{ 'login-password': mode === 'login' }">
+      <div v-if="stage !== 'verify'" class="password-field" :class="{ 'login-password': mode === 'login' }">
         <el-form-item
           :label="mode === 'reset' ? '新密码' : '密码'" prop="password"
           :rules="mode === 'login' ? loginPasswordRules : passwordRules"
         >
           <el-input
-            v-model="values.password" type="password" show-password aria-required="true"
+            ref="passwordInput" v-model="values.password" type="password" show-password aria-required="true"
             :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
             :aria-describedby="mode !== 'login' ? 'password-requirements' : undefined"
             :validate-event="false" @input="form?.clearValidate(['password', 'confirmPassword'])" @blur="checkPasswordMatch"
@@ -134,7 +158,7 @@ async function submit() {
       </div>
 
       <el-form-item
-        v-if="mode !== 'login'" :label="mode === 'reset' ? '确认新密码' : '确认密码'"
+        v-if="stage === 'register' || stage === 'reset'" :label="mode === 'reset' ? '确认新密码' : '确认密码'"
         prop="confirmPassword" :rules="confirmPasswordRules"
       >
         <el-input
@@ -151,7 +175,7 @@ async function submit() {
       </el-form-item>
 
       <el-button type="primary" native-type="submit" :loading="busy" :disabled="mode === 'login' && remaining > 0" class="auth-submit">
-        {{ mode === 'login' && remaining ? remaining + ' 秒后重试' : submitLabels[mode] }}
+        {{ mode === 'login' && remaining ? remaining + ' 秒后重试' : submitLabels[stage] }}
       </el-button>
     </el-form>
 

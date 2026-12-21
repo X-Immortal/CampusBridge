@@ -4,6 +4,7 @@ import com.campusbridge.account.channel.CodePurpose;
 import com.campusbridge.account.session.AccountDigest;
 import com.campusbridge.account.store.EmailCodeStore;
 import com.campusbridge.common.store.RedisCommand;
+import java.time.Duration;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
@@ -36,8 +37,28 @@ public class EmailCodeStoreImpl implements EmailCodeStore {
 
     @Override
     public boolean consume(CodePurpose purpose, String email, String digest) {
-        Long used = RedisCommand.execute(() -> redis.execute(CONSUME,
-                List.of(codeKey(purpose, AccountDigest.sha256(email))), digest));
+        return consumeDigest(codeKey(purpose, AccountDigest.sha256(email)), digest);
+    }
+
+    @Override
+    public void saveResetToken(long userId, String digest, Duration lifetime) {
+        RedisCommand.execute(() -> {
+            redis.opsForValue().set(resetKey(userId), digest, lifetime);
+            return null;
+        });
+    }
+
+    @Override
+    public boolean consumeResetToken(long userId, String digest) {
+        return consumeDigest(resetKey(userId), digest);
+    }
+
+    private static String resetKey(long userId) {
+        return "cb:password-reset:" + userId;
+    }
+
+    private boolean consumeDigest(String key, String digest) {
+        Long used = RedisCommand.execute(() -> redis.execute(CONSUME, List.of(key), digest));
         return Long.valueOf(1).equals(used);
     }
 

@@ -202,6 +202,28 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
+    public String verifyResetCode(String email, String code) {
+        email = normalizedEmail(email);
+        User user = users.byEmailLocked(email);
+        if (!enabled(user)) {
+            throw new BusinessException(ErrorCode.INVALID_EMAIL_CODE);
+        }
+        codes.verify(CodePurpose.RESET_PASSWORD, 0, email, code);
+        return codes.issueResetToken(user);
+    }
+
+    @Override
+    @Transactional
+    public void confirmPasswordReset(String email, String resetToken, String newPassword) {
+        User user = users.byEmailLocked(normalizedEmail(email));
+        if (!enabled(user) || !codes.consumeResetToken(user, resetToken)) {
+            throw new BusinessException(ErrorCode.INVALID_PASSWORD_RESET_TOKEN);
+        }
+        updatePassword(user.getId(), null, newPassword, true);
+    }
+
+    @Override
+    @Transactional
     public void resetPassword(String email, String code, String newPassword) {
         email = normalizedEmail(email);
         User user = users.byEmailLocked(email);

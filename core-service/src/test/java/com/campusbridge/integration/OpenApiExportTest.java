@@ -62,6 +62,7 @@ class OpenApiExportTest {
         assertNewSuccessResponses(contract);
         assertSuccessMediaTypes(contract);
         assertTokenAuthContract(contract);
+        assertPasswordResetContract(contract);
         assertCommunityAndAccountContract(contract);
         assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("termsVersion"));
         assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("submissions"));
@@ -157,6 +158,23 @@ class OpenApiExportTest {
         }
         assertTrue(paths.path("/auth/token/refresh").at("/post/responses").has("401"));
         assertTrue(paths.path("/auth/token/login").at("/post/responses").has("429"));
+    }
+
+    private void assertPasswordResetContract(JsonNode contract) {
+        var paths = contract.path("paths");
+        for (String action : List.of("verify-code", "confirm", "reset")) {
+            var path = "/auth/password/" + action;
+            assertFalse(paths.path(path).path("post").has("security"));
+            assertSuccessSchema(contract, path, "post", "200");
+        }
+        assertEquals("no-store", paths.path("/auth/password/verify-code")
+                .at("/post/responses/200/headers/Cache-Control/schema/enum/0").asText());
+        var schemas = contract.at("/components/schemas");
+        assertEquals("[0-9]{6}", schemas.at("/EmailCodeRequest/properties/code/pattern").asText());
+        var confirm = schemas.at("/ConfirmPasswordResetRequest/properties");
+        assertEquals(120, confirm.at("/email/maxLength").asInt());
+        assertEquals("[A-Za-z0-9_-]{43}", confirm.at("/resetToken/pattern").asText());
+        assertEquals(schemas.at("/ResetPasswordRequest/properties/newPassword"), confirm.path("newPassword"));
     }
 
     private void assertCommunityAndAccountContract(JsonNode contract) {

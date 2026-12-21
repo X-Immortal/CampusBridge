@@ -21,6 +21,8 @@ public interface AuthService {
     void logout(String rawCookie);
     Instant requireActiveSession(String sid, long userId);
     void changePassword(long userId, String currentSid, String oldPassword, String newPassword);
+    String verifyResetCode(String email, String code);
+    void confirmPasswordReset(String email, String resetToken, String newPassword);
     void resetPassword(String email, String code, String newPassword);
     void changeEmail(long userId, String email, String code);
 }
