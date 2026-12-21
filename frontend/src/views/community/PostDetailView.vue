@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import StatusBanner from '@/components/shared/StatusBanner.vue'
-import { announceChange, onTabChange, refreshOnChange } from '@/composables/tabChanges'
+import { announceChange, refreshOnChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import ReviewReason from '@/components/shared/ReviewReason.vue'
@@ -9,7 +9,8 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { BadgeCheck, MessageSquare, MoreHorizontal, Star, ThumbsUp } from '@lucide/vue'
-import { cancelInteraction, closePost, createInteraction, deletePost, getPostDetail, reopenPost } from '@/api/community'
+import { usePostReactions } from '@/composables/usePostReactions'
+import { closePost, deletePost, getPostDetail, reopenPost } from '@/api/community'
 import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
@@ -30,7 +31,7 @@ const browsing = useBrowsing()
 const route = useRoute()
 const session = useSessionStore()
 const id = computed(() => Number(route.params.postId))
-const { data, loading, error, notFound, load } = useRequest<Awaited<ReturnType<typeof getPostDetail>>>()
+const { data, loading, error, errorStatus, notFound, load } = useRequest<Awaited<ReturnType<typeof getPostDetail>>>()
 const { busy, run } = useAction()
 const post = computed(() => data.value?.post)
 usePageTitle(() => post.value?.title)
@@ -43,13 +44,14 @@ const authorId = computed(() => post.value?.authorId)
 const { data: authorProfile, loading: loadingAuthor, load: loadAuthor } = useRequest<Awaited<ReturnType<typeof getUserHomepage>>>()
 const { busy: followBusy, run: runFollow } = useAction()
 const replies = ref<InstanceType<typeof PostReplies>>()
-onTabChange(change => {
-  if (change.kind !== 'reaction' || change.postId !== id.value || !data.value?.post) return
-  const { active, count } = change
-  data.value = change.type === 'LIKE'
-    ? { ...data.value, likedByCurrentUser: active, post: { ...data.value.post, likeCount: count } }
-    : { ...data.value, markedByCurrentUser: active, post: { ...data.value.post, markCount: count } }
-})
+const refreshError = computed(() => post.value && (!errorStatus.value || errorStatus.value >= 500) ? error.value : '')
+const { liked, marked, likeCount, markCount, toggle: toggleReaction } = usePostReactions(
+  () => post.value?.id,
+  () => ({
+    viewerLiked: !!data.value?.likedByCurrentUser, viewerMarked: !!data.value?.markedByCurrentUser,
+    likeCount: post.value?.likeCount, markCount: post.value?.markCount
+  })
+)
 
 refreshOnChange(change => (change.kind === 'post' || (change.kind === 'comments' && change.action !== 'like'))
   && change.postId === id.value, reload, () => busy.value || !!replies.value?.editing)
@@ -126,20 +128,7 @@ async function toggle(type: Schema<'CreatePostInteractionRequest'>['type']) {
     if (router.hasRoute('login')) await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
   }
-  const active = type === 'LIKE' ? data.value?.likedByCurrentUser : data.value?.markedByCurrentUser
-  const postId = id.value
-  const previous = type === 'LIKE' ? post.value?.likeCount : post.value?.markCount
-  await run(async () => {
-    if (active) await cancelInteraction(postId, { type })
-    else await createInteraction(postId, { type })
-    const count = Math.max(0, (previous ?? 0) + (active ? -1 : 1))
-    announceChange({ kind: 'reaction', postId, type, active: !active, count })
-    if (id.value !== postId) return
-    await reload()
-    if (id.value !== postId || error.value) return
-    const total = type === 'LIKE' ? post.value?.likeCount : post.value?.markCount
-    if (total != null && total !== count) announceChange({ kind: 'reaction', postId, type, active: !active, count: total })
-  })
+  await run(() => toggleReaction(type, reload))
 }
 
 async function changeOpenStatus() {
@@ -175,8 +164,11 @@ async function remove() {
       </nav>
 
       <div class="focus-main">
-        <LoadState skeleton="article" :loading="loading && !post" :error="error" :empty="!post" @retry="reload">
+        <LoadState skeleton="article" :loading="loading && !post" :error="refreshError ? undefined : error" :empty="!post" @retry="reload">
           <div v-if="post" class="detail-stack">
+            <StatusBanner v-if="refreshError" tone="danger" :text="refreshError">
+              <el-button link @click="reload">重新加载</el-button>
+            </StatusBanner>
             <StatusBanner v-if="statusNotice" :tone="statusNotice.tone">
               <div>
                 {{ statusNotice.text }}
@@ -248,28 +240,28 @@ async function remove() {
                     <button
                       type="button"
                       class="post-foot-action"
-                      :class="{ 'is-active': data?.likedByCurrentUser }"
-                      :aria-pressed="Boolean(data?.likedByCurrentUser)"
-                      :aria-label="`点赞，当前 ${post.likeCount ?? 0}`"
-                      :data-tip="data?.likedByCurrentUser ? '取消点赞' : '点赞'"
+                      :class="{ 'is-active': liked }"
+                      :aria-pressed="Boolean(liked)"
+                      :aria-label="`点赞，当前 ${likeCount}`"
+                      :data-tip="liked ? '取消点赞' : '点赞'"
                       :disabled="busy"
                       @click="toggle('LIKE')"
                     >
-                      <ThumbsUp :size="16" :fill="data?.likedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
-                      <span class="tabular">{{ post.likeCount ?? 0 }}</span>
+                      <ThumbsUp :size="16" :fill="liked ? 'currentColor' : 'none'" aria-hidden="true" />
+                      <span class="tabular">{{ likeCount }}</span>
                     </button>
                     <button
                       type="button"
                       class="post-foot-action"
-                      :class="{ 'is-active': data?.markedByCurrentUser }"
-                      :aria-pressed="Boolean(data?.markedByCurrentUser)"
-                      :aria-label="`收藏，当前 ${post.markCount ?? 0}`"
-                      :data-tip="data?.markedByCurrentUser ? '取消收藏' : '收藏'"
+                      :class="{ 'is-active': marked }"
+                      :aria-pressed="Boolean(marked)"
+                      :aria-label="`收藏，当前 ${markCount}`"
+                      :data-tip="marked ? '取消收藏' : '收藏'"
                       :disabled="busy"
                       @click="toggle('MARK')"
                     >
-                      <Star :size="16" :fill="data?.markedByCurrentUser ? 'currentColor' : 'none'" aria-hidden="true" />
-                      <span class="tabular">{{ post.markCount ?? 0 }}</span>
+                      <Star :size="16" :fill="marked ? 'currentColor' : 'none'" aria-hidden="true" />
+                      <span class="tabular">{{ markCount }}</span>
                     </button>
                     <button
                       type="button" class="post-foot-action" :aria-label="`评论，当前 ${post.replyCount ?? 0}`"
@@ -278,7 +270,7 @@ async function remove() {
                       <MessageSquare :size="16" aria-hidden="true" />
                       <span class="tabular">{{ post.replyCount ?? 0 }}</span>
                     </button>
-                    <router-link v-if="data?.markedByCurrentUser" class="action-link" :to="{ name: 'marked-posts' }">我的收藏</router-link>
+                    <router-link v-if="marked" class="action-link" :to="{ name: 'marked-posts' }">我的收藏</router-link>
                   </template>
 
                   <ReportButton v-if="!owner && publicPost" target-type="POST" :target-id="post.id" :summary="post.title" />

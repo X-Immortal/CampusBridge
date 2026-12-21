@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { announceChange, onTabChange, refreshOnChange } from '@/composables/tabChanges'
+import { refreshOnChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, Clock, MapPin, MessageSquare, Plus, Star, ThumbsUp } from '@lucide/vue'
-import { cancelInteraction, createInteraction, getPostDetail } from '@/api/community'
+import { usePostReactions } from '@/composables/usePostReactions'
+import { getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
 import type { ProfileItem } from '@/composables/profile'
@@ -66,21 +67,11 @@ const categoryLabel = computed(() => {
 const deadline = computed(() => formatDeadlineStatus(props.item.deadline, Date.now(), props.compact && !taskStatus.value ? '招募' : ''))
 const place = computed(() => [props.item.campus, props.item.location].filter(Boolean).join(' · '))
 
-const liked = ref<boolean>()
-const marked = ref<boolean>()
-const likeCount = ref(0)
-const markCount = ref(0)
+const { liked, marked, likeCount, markCount, toggle: toggleReaction } = usePostReactions(
+  () => postId.value, () => props.item
+)
 const replyCount = ref(0)
-onTabChange(change => {
-  if (change.kind !== 'reaction' || change.postId !== postId.value) return
-  if (change.type === 'LIKE') {
-    liked.value = change.active
-    likeCount.value = change.count
-  } else {
-    marked.value = change.active
-    markCount.value = change.count
-  }
-})
+watch(() => props.item, item => { replyCount.value = item.replyCount ?? 0 }, { immediate: true })
 
 refreshOnChange(change => change.kind === 'comments' && change.postId === postId.value &&
   (change.action === 'created' || change.action === 'deleted'), async () => {
@@ -89,14 +80,6 @@ refreshOnChange(change => change.kind === 'comments' && change.postId === postId
   const detail = await getPostDetail(target).catch(() => undefined)
   if (target === postId.value && detail?.post) replyCount.value = detail.post.replyCount ?? 0
 })
-
-watch(() => props.item, item => {
-  replyCount.value = item.replyCount ?? 0
-  liked.value = item.viewerLiked
-  marked.value = item.viewerMarked
-  likeCount.value = item.likeCount ?? 0
-  markCount.value = item.markCount ?? 0
-}, { immediate: true, deep: false })
 
 function requireLogin() {
   if (session.identity) return true
@@ -107,27 +90,9 @@ function requireLogin() {
 async function toggle(kind: 'LIKE' | 'MARK') {
   const target = postId.value
   if (!target || !canInteract.value || !requireLogin() || reacting.value) return
-  const active = kind === 'LIKE' ? liked : marked
-  const count = kind === 'LIKE' ? likeCount : markCount
   await runReact(async () => {
-    if (active.value === undefined) {
-      const detail = await getPostDetail(target)
-      liked.value = !!detail.likedByCurrentUser
-      marked.value = !!detail.markedByCurrentUser
-      likeCount.value = detail.post?.likeCount ?? 0
-      markCount.value = detail.post?.markCount ?? 0
-    }
-    if (active.value) {
-      await cancelInteraction(target, { type: kind })
-      active.value = false
-      count.value = Math.max(0, count.value - 1)
-      if (kind === 'MARK') emit('unmarked')
-    } else {
-      await createInteraction(target, { type: kind })
-      active.value = true
-      count.value += 1
-    }
-    announceChange({ kind: 'reaction', postId: target, type: kind, active: active.value, count: count.value })
+    const active = await toggleReaction(kind)
+    if (kind === 'MARK' && active === false) emit('unmarked')
   })
 }
 </script>

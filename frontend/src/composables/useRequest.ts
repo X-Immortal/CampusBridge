@@ -13,6 +13,7 @@ export function useRequest<T>() {
   const loading = ref(false)
   const error = ref('')
   const notFound = ref(false)
+  const errorStatus = ref<number>()
   let sequence = 0
 
   async function load(request: () => Promise<T>) {
@@ -20,20 +21,22 @@ export function useRequest<T>() {
     loading.value = true
     error.value = ''
     notFound.value = false
+    errorStatus.value = undefined
     try {
       const value = await request()
       if (current === sequence) data.value = value
     } catch (cause) {
       if (current === sequence && !axios.isCancel(cause)) {
         error.value = errorMessage(cause)
-        notFound.value = cause instanceof ApiError && (cause.status === 404 || cause.status === 410)
+        errorStatus.value = cause instanceof ApiError ? cause.status : undefined
+        notFound.value = errorStatus.value === 404 || errorStatus.value === 410
       }
     } finally {
       if (current === sequence) loading.value = false
     }
   }
 
-  return { data, loading, error, notFound, load }
+  return { data, loading, error, errorStatus, notFound, load }
 }
 
 export function useAction() {
