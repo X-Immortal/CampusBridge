@@ -349,13 +349,11 @@ function isActive(name: string) {
   }
 
   .admin-content { padding-top: 18px; }
-  .admin-content :deep(.tab-strip) { flex-wrap: wrap; }
 }
 @media (max-width: 480px) {
   .admin-nav__left svg, .admin-back-link svg { display: none; }
   .admin-nav__item { justify-content: center; padding-inline: 0; }
   .admin-nav__badge { padding-inline: 4px; }
-  .admin-content :deep(.tab-strip__btn) { padding-inline: 6px; }
   .admin-content :deep(.surface-bar) { padding: 0; border: 0; box-shadow: none; }
 }
 @media (max-width: 360px) {

@@ -459,6 +459,7 @@ it('举报弹窗保护未提交内容，提交期间禁止取消和重复提交'
 async function signInAdmin() {
   const accessToken = 'test.' + btoa(JSON.stringify({ sub: '9', sid: 'admin', role: 'ADMIN' })) + '.test'
   await page.route('**/api/v1/auth/refresh', route => result(route, { accessToken }))
+  await page.route('**/api/v1/admin/dashboard/todos', route => result(route, []))
 }
 
 it('用户封禁只在限时封禁时提交天数，再次打开恢复默认值', async () => {
@@ -601,4 +602,47 @@ it('举报列表只请求当前视图，返回时刷新原页，切换视图后�
   await page.getByText('按举报对象', { exact: true }).click()
   await page.getByText('帖子摘要').waitFor()
   assert.deepEqual(queries, ['对象/1', '工单/1', '工单/2', '工单/2', '对象/1'])
+})
+
+it('审核状态可用方向键切换，选择全部状态清除查询条件，每次切换只请求一次', async () => {
+  await signInAdmin()
+  const statuses: (string | null)[] = []
+  await page.route('**/api/v1/admin/content-reviews?*', route => {
+    const status = new URL(route.request().url()).searchParams.get('status')
+    statuses.push(status)
+    return result(route, { items: [], total: statuses.length })
+  })
+  await page.goto('/admin/content-reviews')
+  const filter = page.getByRole('radiogroup', { name: '工单状态' })
+  const pending = filter.getByRole('radio', { name: '待审核' })
+  await pending.focus()
+  assert.equal(await pending.isChecked(), true)
+  await pending.press('ArrowRight')
+  await page.getByText('共 2 条').waitFor()
+  assert.equal(await filter.getByRole('radio', { name: '已通过' }).isChecked(), true)
+  await filter.getByText('全部状态').click()
+  await page.getByText('共 3 条').waitFor()
+  assert.equal(await filter.getByRole('radio', { name: '全部状态' }).isChecked(), true)
+  await filter.getByText('已驳回').click()
+  await page.getByText('共 4 条').waitFor()
+  await filter.getByText('已驳回').click()
+  await page.getByText('共 5 条').waitFor()
+  assert.deepEqual(statuses, ['PENDING', 'APPROVED', null, 'REJECTED', 'REJECTED'])
+})
+
+it('运营看板的时间预设与自定义天数保持同步', async () => {
+  await signInAdmin()
+  await page.route('**/api/v1/admin/dashboard/{task-status,report-status,report-target-type}', route => result(route, []))
+  await page.route('**/api/v1/admin/dashboard/trends?*', route => result(route, { days: [] }))
+  await page.goto('/admin')
+  const presets = page.getByRole('radiogroup', { name: '趋势时间范围' })
+  const input = page.getByRole('spinbutton', { name: '自定义天数' })
+  await presets.getByRole('radio', { name: '近 7 天' }).press('ArrowRight')
+  assert.equal(await input.inputValue(), '14')
+  await input.fill('9')
+  await input.press('Enter')
+  await input.blur()
+  assert.equal(await presets.getByRole('radio', { checked: true }).count(), 0)
+  await presets.getByText('近 30 天').click()
+  assert.equal(await input.inputValue(), '30')
 })

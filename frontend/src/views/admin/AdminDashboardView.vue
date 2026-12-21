@@ -89,18 +89,11 @@ watch(days, refreshTrend, { immediate: true })
       <header class="task-subsection__heading">
         <h2>近期新增走势</h2>
         <div class="trend-controls">
-          <div class="segment-group" role="group" aria-label="趋势时间范围">
-            <button
-              v-for="preset in dayPresets"
-              :key="preset"
-              type="button"
-              class="segment-btn"
-              :class="{ 'is-active': days === preset }"
-              @click="days = preset"
-            >
+          <el-radio-group class="segment-group" v-model="days" aria-label="趋势时间范围">
+            <el-radio-button v-for="preset in dayPresets" :key="preset" :value="preset" class="segment-btn">
               近 {{ preset }} 天
-            </button>
-          </div>
+            </el-radio-button>
+          </el-radio-group>
           <el-input-number v-model="days" size="small" :min="1" :max="30" :step-strictly="true" aria-label="自定义天数" style="width: 96px" />
         </div>
       </header>

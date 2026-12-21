@@ -7,6 +7,7 @@ import { formatDateTime } from '@/composables/presentation'
 import CompactReportList from '@/components/admin/CompactReportList.vue'
 import { useAdminPage, useCompactReportList } from '@/composables/useAdminPage'
 import { reportStatuses, reportTargets } from '@/constants/governance'
+import AdminStatusFilter from '@/components/admin/AdminStatusFilter.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -50,30 +51,14 @@ async function openTarget(row: Schema<'ReportGroup'>) {
       <div class="view-toolbar__left">
         <h1 class="section-title">全站举报处理</h1>
       </div>
-      <div class="segment-group" role="group" aria-label="视图切换">
-        <button type="button" class="segment-btn" :class="{ 'is-active': viewMode === 'tickets' }" @click="viewMode = 'tickets'">
-          全部工单
-        </button>
-        <button type="button" class="segment-btn" :class="{ 'is-active': viewMode === 'targets' }" @click="viewMode = 'targets'">
-          按举报对象
-        </button>
-      </div>
+      <el-radio-group class="segment-group" v-model="viewMode" aria-label="视图切换">
+        <el-radio-button value="tickets" class="segment-btn">全部工单</el-radio-button>
+        <el-radio-button value="targets" class="segment-btn">按举报对象</el-radio-button>
+      </el-radio-group>
     </div>
 
     <div class="surface-bar">
-      <div class="tab-strip" role="tablist" aria-label="举报状态">
-        <button
-          v-for="(label, value) in reportStatuses"
-          :key="value"
-          type="button"
-          role="tab"
-          class="tab-strip__btn"
-          :class="{ 'is-active': filters.status === value }"
-          @click="filters.status = value as Query<'reports'>['status']; reset()"
-        >
-          {{ label }}
-        </button>
-      </div>
+      <AdminStatusFilter v-model="filters.status" label="举报状态" :options="reportStatuses" @change="reset" />
       <el-select v-model="filters.targetType" size="small" clearable placeholder="全部对象类型" aria-label="举报对象类型" class="admin-filter" @change="reset">
         <el-option v-for="(label, value) in reportTargets" :key="value" :label="label" :value="value" />
       </el-select>

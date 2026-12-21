@@ -5,6 +5,7 @@ import type { Query } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { contentReviewStatuses, reportTargets } from '@/constants/governance'
 import { useAdminPage } from '@/composables/useAdminPage'
+import AdminStatusFilter from '@/components/admin/AdminStatusFilter.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -24,20 +25,7 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listC
     </div>
 
     <div class="surface-bar">
-      <div class="tab-strip" role="tablist" aria-label="工单状态">
-        <button type="button" role="tab" class="tab-strip__btn" :class="{ 'is-active': !filters.status }" @click="filters.status = undefined; reset()">全部状态</button>
-        <button
-          v-for="(label, value) in contentReviewStatuses"
-          :key="value"
-          type="button"
-          role="tab"
-          class="tab-strip__btn"
-          :class="{ 'is-active': filters.status === value }"
-          @click="filters.status = value as Query<'tickets'>['status']; reset()"
-        >
-          {{ label }}
-        </button>
-      </div>
+      <AdminStatusFilter v-model="filters.status" label="工单状态" :options="contentReviewStatuses" all @change="reset" />
       <el-select v-model="filters.targetType" size="small" clearable placeholder="全部内容类型" class="admin-filter" @change="reset">
         <el-option v-for="(label, value) in targetTypes" :key="value" :label="label" :value="value" />
       </el-select>

@@ -9,6 +9,7 @@ import { useAdminPage } from '@/composables/useAdminPage'
 import { useAction } from '@/composables/useRequest'
 import { disputeStatuses } from '@/constants/governance'
 import { useSessionStore } from '@/stores/session'
+import AdminStatusFilter from '@/components/admin/AdminStatusFilter.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -42,19 +43,7 @@ async function claim(id: number) {
     </div>
 
     <div class="surface-bar">
-      <div class="tab-strip" role="tablist" aria-label="争议状态">
-        <button
-          v-for="(label, value) in disputeStatuses"
-          :key="value"
-          type="button"
-          role="tab"
-          class="tab-strip__btn"
-          :class="{ 'is-active': status === value }"
-          @click="status = value as Query<'list_2'>['status']; reset()"
-        >
-          {{ label }}
-        </button>
-      </div>
+      <AdminStatusFilter v-model="status" label="争议状态" :options="disputeStatuses" @change="reset" />
     </div>
 
     <section class="paper-surface task-subsection">

@@ -15,14 +15,14 @@ import LoadState from '@/components/shared/LoadState.vue'
 import ResizableColumns from '@/components/shared/ResizableColumns.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
-type VerificationStatus = Query<'listVerifications'>['status']
+type VerificationStatus = NonNullable<Query<'listVerifications'>['status']> | ''
 
 const emit = defineEmits<{ 'queue-changed': [] }>()
 const status = ref<VerificationStatus>('PENDING')
 const keyword = ref('')
 const submittedKeyword = ref('')
 const { data, loading, error, page, reload, reset } = useAdminPage(page => listVerifications({
-  status: status.value,
+  status: status.value || undefined,
   keyword: submittedKeyword.value || undefined,
   page
 }))
@@ -36,7 +36,7 @@ const statusTabs: { value: VerificationStatus; label: string }[] = [
   { value: 'PENDING', label: verificationStatuses.PENDING },
   { value: 'VERIFIED', label: verificationStatuses.VERIFIED },
   { value: 'REJECTED', label: verificationStatuses.REJECTED },
-  { value: undefined, label: '全部记录' }
+  { value: '', label: '全部记录' }
 ]
 
 watch([status, submittedKeyword], () => {
@@ -89,18 +89,11 @@ async function review(reason?: string) {
         <h1 class="section-title">实名认证审核</h1>
       </div>
       <div class="verif-filters">
-        <div class="segment-group" role="group" aria-label="实名状态筛选">
-          <button
-            v-for="tab in statusTabs"
-            :key="tab.label"
-            type="button"
-            class="segment-btn"
-            :class="{ 'is-active': status === tab.value }"
-            @click="status = tab.value"
-          >
+        <el-radio-group class="segment-group" v-model="status" aria-label="实名状态筛选">
+          <el-radio-button v-for="tab in statusTabs" :key="tab.value" :value="tab.value" class="segment-btn">
             {{ tab.label }}
-          </button>
-        </div>
+          </el-radio-button>
+        </el-radio-group>
         <form class="verif-search" @submit.prevent="submitSearch">
           <el-input v-model="keyword" size="small" placeholder="搜索昵称、学校或院系…" clearable @clear="clearSearch">
             <template #prefix><Search :size="14" aria-hidden="true" /></template>

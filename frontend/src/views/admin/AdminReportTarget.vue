@@ -8,6 +8,7 @@ import { formatDateTime } from '@/composables/presentation'
 import CompactReportList from '@/components/admin/CompactReportList.vue'
 import { useAdminPage, useCompactReportList } from '@/composables/useAdminPage'
 import { reportStatuses, reportTargets } from '@/constants/governance'
+import AdminStatusFilter from '@/components/admin/AdminStatusFilter.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -48,20 +49,7 @@ watch([targetType, targetId, queryStatus], () => {
     </div>
 
     <div class="surface-bar">
-      <div class="tab-strip" role="tablist" aria-label="举报状态">
-        <button type="button" role="tab" class="tab-strip__btn" :class="{ 'is-active': !status }" @click="status = undefined; reset()">全部状态</button>
-        <button
-          v-for="(label, value) in reportStatuses"
-          :key="value"
-          type="button"
-          role="tab"
-          class="tab-strip__btn"
-          :class="{ 'is-active': status === value }"
-          @click="status = value as Status; reset()"
-        >
-          {{ label }}
-        </button>
-      </div>
+      <AdminStatusFilter v-model="status" label="举报状态" :options="reportStatuses" all @change="reset" />
     </div>
 
     <section class="paper-surface" :class="{ 'task-subsection': !compact }">
