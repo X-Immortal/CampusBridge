@@ -13,6 +13,7 @@ import { useRequest } from '@/composables/useRequest'
 import { usePageTitle } from '@/composables/usePageTitle'
 import MyPostsView from '@/views/community/MyPostsView.vue'
 import ProfileHeader from '@/components/account/ProfileHeader.vue'
+import UnavailableContent from '@/components/shared/UnavailableContent.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PublicPostList from '@/components/account/PublicPostList.vue'
 import PublicReviewList from '@/components/account/PublicReviewList.vue'
@@ -36,7 +37,7 @@ const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
 const browsing = useBrowsing()
-const { data: profile, loading, error, load } = useRequest<Result<'getUserHomepage'>>()
+const { data: profile, loading, error, notFound, load } = useRequest<Result<'getUserHomepage'>>()
 usePageTitle(() => profile.value?.nickname)
 const isSelf = computed(() => session.identity?.id === props.userId)
 const summary = computed(() => profile.value?.reviewSummary && profileReviewSummary(profile.value.reviewSummary))
@@ -85,7 +86,8 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
 </script>
 
 <template>
-  <section class="profile-page">
+  <UnavailableContent v-if="notFound" heading="这位同学的主页暂不可见" />
+  <section v-else class="profile-page">
     <BackLink v-if="!browsing.wide && !isSelf" class="profile-back" :fallback="{ name: 'home' }" label="返回发现" />
     <LoadState skeleton="people" :loading="loading && !profile" :error="error" @retry="reload">
       <template v-if="profile">

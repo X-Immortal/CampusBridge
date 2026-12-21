@@ -1,4 +1,4 @@
-import { getBusinessImage, jsonPart, multipart, request } from './http'
+import { ApiError, getBusinessImage, jsonPart, multipart, request } from './http'
 import type { Query, Result, Schema } from './types'
 
 export function sendEmailChangeCode(data: Schema<'EmailRequest'>) {
@@ -105,8 +105,13 @@ export function publicTasks(userId: number, params?: Query<'publicTasks'>) {
   return request<NonNullable<Schema<'ApiResponsePagedResultPublicTaskSummary'>['data']>>({ method: 'GET', url: `/users/${userId}/tasks`, params })
 }
 
-export function getMyVerification() {
-  return request<NonNullable<Schema<'ApiResponseVerificationDetail'>['data']> | null>({ method: 'GET', url: '/verifications' })
+export async function getMyVerification() {
+  try {
+    return await request<NonNullable<Schema<'ApiResponseVerificationDetail'>['data']> | null>({ method: 'GET', url: '/verifications' })
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.code === 'VERIFICATION_NOT_FOUND') return null
+    throw cause
+  }
 }
 
 export function submitVerification(data: Schema<'CreateVerificationRequest'>, file: File) {

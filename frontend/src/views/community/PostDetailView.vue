@@ -14,6 +14,7 @@ import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
 import PostGallery from '@/components/community/PostGallery.vue'
+import UnavailableContent from '@/components/shared/UnavailableContent.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import PostReplies from '@/components/community/PostReplies.vue'
@@ -29,7 +30,7 @@ const browsing = useBrowsing()
 const route = useRoute()
 const session = useSessionStore()
 const id = computed(() => Number(route.params.postId))
-const { data, loading, error, load } = useRequest<Awaited<ReturnType<typeof getPostDetail>>>()
+const { data, loading, error, notFound, load } = useRequest<Awaited<ReturnType<typeof getPostDetail>>>()
 const { busy, run } = useAction()
 const post = computed(() => data.value?.post)
 usePageTitle(() => post.value?.title)
@@ -164,7 +165,8 @@ async function remove() {
 </script>
 
 <template>
-  <section class="browse-page">
+  <UnavailableContent v-if="notFound" heading="这篇帖子已不可见" />
+  <section v-else class="browse-page">
     <h1 class="sr-only">{{ post?.title || '帖子详情' }}</h1>
 
     <div class="focus-shell">

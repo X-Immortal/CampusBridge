@@ -32,14 +32,7 @@ const files = ref<File[]>([])
 const form = reactive<Schema<'CreateVerificationRequest'>>({ realName: '', school: '', studentNumber: '', department: '' })
 const { data: verification, loading, error, load } = useRequest<Schema<'VerificationDetail'> | null>()
 const { busy, run } = useAction()
-const reload = () => load(async () => {
-  try {
-    return await getMyVerification()
-  } catch (cause) {
-    if (cause instanceof ApiError && cause.code === 'VERIFICATION_NOT_FOUND') return null
-    throw cause
-  }
-})
+const reload = () => load(getMyVerification)
 const initial = ref(JSON.stringify(form))
 useUnsavedChanges(() => verification.value?.status !== 'PENDING' && verification.value?.status !== 'VERIFIED' && (JSON.stringify(form) !== initial.value || files.value.length > 0), () => busy.value)
 watch(verification, value => {

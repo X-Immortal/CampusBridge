@@ -345,7 +345,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
                 :loading="conversations.loading.value && !conversations.data.value"
                 :error="conversations.error.value"
                 :empty="!conversations.data.value?.items?.length"
-                empty-text="还没有私信"
+                empty-text="还没有私信" illustration="letter"
                 @retry="refreshConversations"
               >
                 <div class="conversation-list">
@@ -654,7 +654,11 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   }
   .channel-nav__count { position: static; height: 17px; min-width: 17px; font-size: .7rem; box-shadow: none; }
 }
+@media (min-width: 781px) {
+  .thread-sidebar__scroll :deep(.load-empty img) { display: none; }
+}
 @media (max-width: 780px) {
+  .thread-sidebar__scroll:has(> .load-empty) { display: grid; align-items: center; padding-bottom: 10%; }
   .messages-layout { grid-template-columns: minmax(0, 1fr); }
   .messages-layout.has-notices { grid-template-rows: auto minmax(0, 1fr); }
   .has-thread .thread-sidebar, .messages-layout:not(.has-thread) .thread-stage { display: none; }

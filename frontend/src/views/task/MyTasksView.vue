@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TaskVerificationGate from '@/components/task/TaskVerificationGate.vue'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -189,12 +190,7 @@ watch(draft, restoreDetail, { flush: 'post' })
           </div>
         </header>
 
-        <section v-if="needsVerification" class="verify-prompt">
-          <span>完成校园实名后可以保存草稿和发布任务。</span>
-          <router-link :to="{ name: 'account', query: { section: 'verification', resume: route.fullPath } }">
-            <el-button type="primary" size="small">去实名</el-button>
-          </router-link>
-        </section>
+        <TaskVerificationGate v-if="needsVerification" />
 
         <template v-else>
           <LoadState skeleton="list" :loading="loading && !records" :error="error" :empty="empty && (!split || !!selection || !!draft)"
@@ -293,7 +289,7 @@ watch(draft, restoreDetail, { flush: 'post' })
 .detail-pane { padding: 28px 24px 28px 32px; scrollbar-gutter: stable; }
 .draft-pane { display: flex; flex-direction: column; padding: 22px 24px 0 32px; scrollbar-gutter: stable; scroll-padding-block: 16px 86px; }
 .work-list { padding: 22px var(--task-gutter); }
-.no-results, .workspace-body:not(.is-split) .verify-prompt { margin: auto; text-align: center; color: var(--color-text-secondary); }
+.no-results { margin: auto; text-align: center; color: var(--color-text-secondary); }
 .workspace-body:not(.is-split) .work-list { display: flex; flex-direction: column; }
 .workspace-body:not(.is-split) .work-list :deep(.load-empty) { margin: auto; padding-bottom: 10%; }
 :is(.work-list, .no-results) :deep(.empty-state__text) { color: var(--color-text-secondary); font-size: var(--font-size-base); }
@@ -303,7 +299,7 @@ watch(draft, restoreDetail, { flush: 'post' })
 .is-split .work-list :deep(.load-empty) { background: transparent; }
 .is-split .work-list :deep(.work-row + .work-row) { margin-top: 6px; }
 .work-list :deep(.el-pagination) { justify-content: center; }
-.verify-prompt, .retained { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.retained { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .retained { margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--color-divider); color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .work-head { display: grid; gap: 8px; margin: 4px 4px 12px; }
 .work-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; align-items: center; }

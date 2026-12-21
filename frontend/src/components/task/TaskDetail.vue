@@ -21,6 +21,7 @@ import {
 import { canEditTask, settlementNote } from '@/composables/task/taskState'
 import { cancellationReasons, taskCategories, taskStatuses } from '@/constants/task'
 import BackLink from '@/components/shared/BackLink.vue'
+import UnavailableContent from '@/components/shared/UnavailableContent.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import FulfillmentPanel from '@/components/task/FulfillmentPanel.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
@@ -38,7 +39,7 @@ const router = useRouter()
 const browsing = useBrowsing()
 const id = computed(() => props.taskId)
 const showNavigation = computed(() => !props.embedded && (!browsing.wide || route.name === 'task-candidates'))
-const { data: task, loading, error, load } = useRequest<Schema<'TaskDetailView'>>()
+const { data: task, loading, error, notFound, load } = useRequest<Schema<'TaskDetailView'>>()
 usePageTitle(() => props.embedded ? undefined : task.value?.title)
 const owner = computed(() => task.value?.myRole === 'REQUESTER')
 const collaborating = computed(() => !!task.value?.myRole && !!task.value.providerId)
@@ -144,7 +145,8 @@ watch(candidates, () => emit('loaded'))
 </script>
 
 <template>
-  <article class="task-detail" :class="{ embedded }">
+  <UnavailableContent v-if="notFound" heading="这个任务已不可见" />
+  <article v-else class="task-detail" :class="{ embedded }">
     <nav v-if="showNavigation" class="detail-bar" aria-label="任务导航">
       <BackLink v-if="task?.myRole || route.name === 'task-candidates'" :fallback="{ name: 'my-tasks' }" label="我的任务" />
       <BackLink v-else :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />

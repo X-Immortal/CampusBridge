@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { ApiError } from '@/api/http'
 import { clearFeedMemory } from './feedMemory'
 import { ref, shallowRef } from 'vue'
 import { notify } from '@/composables/notify'
@@ -11,23 +12,28 @@ export function useRequest<T>() {
   const data = shallowRef<T>()
   const loading = ref(false)
   const error = ref('')
+  const notFound = ref(false)
   let sequence = 0
 
   async function load(request: () => Promise<T>) {
     const current = ++sequence
     loading.value = true
     error.value = ''
+    notFound.value = false
     try {
       const value = await request()
       if (current === sequence) data.value = value
     } catch (cause) {
-      if (current === sequence && !axios.isCancel(cause)) error.value = errorMessage(cause)
+      if (current === sequence && !axios.isCancel(cause)) {
+        error.value = errorMessage(cause)
+        notFound.value = cause instanceof ApiError && (cause.status === 404 || cause.status === 410)
+      }
     } finally {
       if (current === sequence) loading.value = false
     }
   }
 
-  return { data, loading, error, load }
+  return { data, loading, error, notFound, load }
 }
 
 export function useAction() {

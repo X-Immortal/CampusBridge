@@ -489,4 +489,16 @@ function handlePublish(command: string) {
   .main-nav__link { font-size: var(--font-size-sm); }
   .publish-cta svg { display: none; }
 }
+
+.user-shell .app-main:has(> .unavailable, > .verification-gate) {
+  flex: none;
+  width: min(calc(100% - 32px), 460px);
+  min-height: 0;
+  padding: 0;
+  margin-block: auto;
+  border-radius: var(--sheet-radius);
+}
+@media (max-height: 520px) {
+  .user-shell .app-main:has(> .unavailable, > .verification-gate) { margin-block: 16px; }
+}
 </style>
