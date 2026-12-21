@@ -17,13 +17,13 @@ export function useDiscoveryFollows() {
     return changes.get(userId) ?? initial
   }
 
-  async function setFollowing(userId: number, active: boolean, message?: string) {
+  async function setFollowing(userId: number, active: boolean) {
     if (pending.has(userId)) return
     pending.add(userId)
     try {
       const { run } = useAction()
       const action = active ? followUser : unfollowUser
-      if (await run(() => action(userId), message)) {
+      if (await run(() => action(userId))) {
         changes.set(userId, active)
         announceChange({ kind: 'follow', userId, following: active })
       }

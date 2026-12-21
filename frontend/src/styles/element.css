@@ -286,8 +286,23 @@
 }
 
 /* 提示与分页 */
-.el-alert {
-  border-radius: var(--radius-control);
+.el-message {
+  margin-top: var(--header-offset, 0px);
+  max-width: min(420px, 100vw - 32px);
+  padding: 11px 16px;
+  gap: 10px;
+  background: var(--color-surface-elevated);
+  border: var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-dropdown);
+}
+
+.el-message .el-message__icon { flex: none; font-size: 18px; }
+.el-message .el-message__content {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .el-pagination {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/composables/notify'
 import { ChevronLeft, ChevronRight, Plus, X } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
@@ -60,13 +60,13 @@ function select(event: Event) {
   const selected = Array.from(input.files ?? [])
   input.value = ''
   if (selected.some(file => !formats.includes(file.type))) {
-    return ElMessage.warning('请选择 PNG、JPEG 或 WebP 图片')
+    return notify('warning', '请选择 PNG、JPEG 或 WebP 图片')
   }
   if (selected.some(file => file.size > 5 * 1024 * 1024)) {
-    return ElMessage.warning('请选择单张不超过 5 MB 的图片')
+    return notify('warning', '请选择单张不超过 5 MB 的图片')
   }
   if (kept.value.length + files.value.length + selected.length > maxPostImages) {
-    return ElMessage.warning('最多添加 ' + maxPostImages + ' 张图片')
+    return notify('warning', '最多添加 ' + maxPostImages + ' 张图片')
   }
   files.value = [...files.value, ...selected]
 }

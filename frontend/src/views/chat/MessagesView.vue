@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange, refreshOnChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
@@ -256,10 +257,9 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 
 <template>
   <section class="messages-page">
-    <div v-if="socket.state === 'disconnected'" class="status-banner status-banner--warning messages-banner">
-      <span>连接已断开，新消息可能延迟。</span>
+    <StatusBanner v-if="socket.state === 'disconnected'" class="messages-banner" tone="warning" text="连接已断开，新消息可能延迟。">
       <el-button link type="primary" size="small" @click="socket.connect()">重新连接</el-button>
-    </div>
+    </StatusBanner>
 
     <div class="messages-layout" :class="{ 'has-thread': conversationId, 'has-notices': channel === 'notifications' }">
       <MessageSidebar :channel="channel">

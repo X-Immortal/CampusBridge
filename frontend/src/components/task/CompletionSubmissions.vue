@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -67,12 +68,12 @@ function authorLabel(userId?: number) {
           />
         </div>
 
-        <div v-if="proof?.rejectedAt" class="status-banner status-banner--warning">
+        <StatusBanner v-if="proof?.rejectedAt" tone="warning">
           <div>
             <strong>已退回 · {{ formatDateTime(proof.rejectedAt) }}</strong>
             <div v-if="proof.rejectReason" class="preserve-lines">{{ proof.rejectReason }}</div>
           </div>
-        </div>
+        </StatusBanner>
       </article>
       <el-button
         v-if="visible.length < submissions.length"

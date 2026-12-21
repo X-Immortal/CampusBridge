@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ElMessage } from 'element-plus'
+import { notify } from '@/composables/notify'
 import { Plus, X } from '@lucide/vue'
 import type { UploadInstance, UploadUserFile } from 'element-plus'
 import { ref } from 'vue'
@@ -12,7 +12,7 @@ const entries = ref<UploadUserFile[]>([])
 function update(_: UploadUserFile, list: UploadUserFile[]) {
   const valid = list.filter(item => item.raw && item.raw.size <= 5 * 1024 * 1024 && item.raw.type.startsWith('image/'))
   if (valid.length !== list.length) {
-    ElMessage.warning('请选择单张不超过 5 MB 的图片')
+    notify('warning', '请选择单张不超过 5 MB 的图片')
     for (const item of list) {
       if (!valid.includes(item) && item.url?.startsWith('blob:')) URL.revokeObjectURL(item.url)
     }
@@ -37,7 +37,7 @@ defineExpose({ clear: () => { entries.value = []; files.value = [] } })
     accept="image/*"
     :on-change="update"
     :on-remove="update"
-    :on-exceed="() => ElMessage.warning(`最多选择 ${props.limit} 张图片`)"
+    :on-exceed="() => notify('warning', `最多选择 ${props.limit} 张图片`)"
   >
     <template v-if="limit > 1" #file="{ file }">
       <img :src="file.url" :alt="file.name" />

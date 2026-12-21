@@ -40,7 +40,7 @@ watch(before, reloadTransactions, { immediate: true })
 
 async function dailyCheckIn() {
   if (checkedInToday.value) return
-  if (await run(async () => { account.value = await checkIn() }, '签到成功，已获得 5 积分')) {
+  if (await run(async () => { account.value = await checkIn() })) {
     if (before.value === undefined) await reloadTransactions()
     else cursors.value = [undefined]
   }
@@ -68,7 +68,7 @@ function more() {
           <HelpTip label="冻结积分" text="发布任务时，平台会冻结用于支付报酬的积分。任务完成后，积分转给接单人。审核未通过或任务取消后，积分退回你的账户。" />
         </div>
         <el-button
-          class="check-in-action"
+          class="check-in-action" aria-live="polite"
           :type="checkedInToday ? 'success' : 'primary'"
           :plain="checkedInToday"
           :disabled="checkedInToday || !account"

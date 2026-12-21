@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
@@ -222,9 +223,9 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
           <p v-if="task.cancelledAt" class="muted">{{ formatDateTime(task.cancelledAt) }} 结束</p>
         </template>
         <p v-if="settlement">{{ settlement }}</p>
-        <el-alert v-if="reviewError" type="error" :title="reviewError" :closable="false">
+        <StatusBanner v-if="reviewError" tone="danger" :text="reviewError">
           <el-button link @click="reloadReviews">重新加载评价</el-button>
-        </el-alert>
+        </StatusBanner>
         <TaskReviewForm v-if="id && mayReview && !reviewed && reviews && !reviewError" :task-id="id" @updated="afterUpdate" />
         <FulfillmentReviews v-if="mayReview && reviews?.length" :items="reviews" :data-notice-target="route.query.focus === 'reviews' || undefined" />
       </section>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import EditorHeader from '@/components/shared/EditorHeader.vue'
@@ -256,7 +257,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
     </EditorHeader>
     <LoadState :loading="loading" :error="error" @retry="reload">
       <div v-if="conflict" ref="warning" class="conflict">
-        <el-alert v-if="editingTask" type="warning" :closable="false" title="任务已变化，本页输入已保留。请核对最新任务后重新编辑。">
+        <StatusBanner v-if="editingTask" tone="warning" text="任务已变化，本页输入已保留。请核对最新任务后重新编辑。">
           <p v-if="latest">{{ latest.title }} · {{ canEditTask(latest) ? '仍可编辑' : '当前无法编辑' }}</p>
           <p v-if="refreshError">{{ refreshError }}</p>
           <div class="actions">
@@ -265,13 +266,13 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
             <el-button v-if="latest && canEditTask(latest)" :disabled="busy" @click="loadLatest">使用最新版本</el-button>
             <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
           </div>
-        </el-alert>
-        <el-alert v-else type="warning" :closable="false" title="草稿已在其他页面更新或删除，本页输入已保留。">
+        </StatusBanner>
+        <StatusBanner v-else tone="warning" text="草稿已在其他页面更新或删除，本页输入已保留。">
           <div class="actions">
             <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
             <el-button :disabled="busy" @click="loadLatest">使用最新版本</el-button>
           </div>
-        </el-alert>
+        </StatusBanner>
       </div>
       <TaskEditor
         v-model="form"

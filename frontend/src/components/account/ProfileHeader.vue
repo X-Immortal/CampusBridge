@@ -47,7 +47,7 @@ async function toggleFollow() {
     if (currentlyFollowing) await unfollowUser(userId)
     else await followUser(userId)
     announceChange({ kind: 'follow', userId, following: !currentlyFollowing })
-  }, currentlyFollowing ? '已取消关注' : '已关注该同学')
+  })
   if (ok) emit('refresh')
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange, onTabChange, refreshOnChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
@@ -71,7 +72,7 @@ async function toggleFollow() {
     if (following) await unfollowUser(target)
     else await followUser(target)
     announceChange({ kind: 'follow', userId: target, following: !following })
-  }, following ? '已取消关注' : '已关注该同学')
+  })
   if (ok && target === authorId.value) await loadAuthor(() => getUserHomepage(target))
 }
 
@@ -174,14 +175,14 @@ async function remove() {
       <div class="focus-main">
         <LoadState :loading="loading && !post" :error="error" :empty="!post" @retry="reload">
           <div v-if="post" class="detail-stack">
-            <div v-if="statusNotice" class="status-banner" :class="`status-banner--${statusNotice.tone}`">
+            <StatusBanner v-if="statusNotice" :tone="statusNotice.tone">
               <div>
                 {{ statusNotice.text }}
                 <ReviewReason v-if="owner && post.status === 'REJECTED'" type="POST" :id="id" />
               </div>
               <router-link v-if="owner && post.status === 'REJECTED'" class="action-link" :to="{ name: 'post-edit', params: { postId: id } }">修改帖子</router-link>
               <router-link v-else-if="owner" class="action-link" :to="{ name: 'my-posts' }">查看我的帖子</router-link>
-            </div>
+            </StatusBanner>
 
             <article class="post-article">
               <header class="post-article__head">

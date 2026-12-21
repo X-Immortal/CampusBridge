@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/composables/notify'
 import { Image as ImageIcon, X } from '@lucide/vue'
 import { sendImageMessage, sendMessage } from '@/api/chat'
 import type { Schema } from '@/api/types'
@@ -37,12 +38,12 @@ watch(image, (file, _, cleanup) => {
 function selectImage(files?: FileList | null) {
   if (!files?.length || busy.value) return
   if (files.length !== 1 || image.value) {
-    ElMessage.warning('每次可发送一张图片')
+    notify('warning', '每次可发送一张图片')
     return
   }
   const file = files[0]
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-    ElMessage.warning('请选择不超过 5 MB 的 PNG、JPEG 或 WebP 图片')
+    notify('warning', '请选择不超过 5 MB 的 PNG、JPEG 或 WebP 图片')
     return
   }
   image.value = file
@@ -118,7 +119,7 @@ function keydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <el-alert v-if="blocked" type="warning" title="你已将对方拉黑，解除拉黑后可继续沟通" :closable="false" />
+  <StatusBanner v-if="blocked" tone="warning" text="你已将对方拉黑，解除拉黑后可继续沟通" />
   <form v-else class="composer" :class="{ expanded }" @submit.prevent="send"
     @dragover.prevent @drop.prevent="selectImage($event.dataTransfer?.files)" @paste="paste">
     <div v-if="context" class="draft-context">

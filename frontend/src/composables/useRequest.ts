@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { clearFeedMemory } from './feedMemory'
 import { ref, shallowRef } from 'vue'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/composables/notify'
 
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请稍后再试'
@@ -39,10 +39,10 @@ export function useAction() {
     try {
       await action()
       clearFeedMemory()
-      if (message) ElMessage.success(message)
+      if (message) notify('success', message)
       return true
     } catch (cause) {
-      if (!axios.isCancel(cause)) ElMessage.error(errorMessage(cause))
+      if (!axios.isCancel(cause)) notify('error', errorMessage(cause))
       return false
     } finally {
       busy.value = false

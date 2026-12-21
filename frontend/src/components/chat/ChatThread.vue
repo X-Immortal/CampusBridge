@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -211,9 +212,9 @@ void reload()
         </div>
       </header>
 
-      <el-alert v-if="syncError" type="warning" :title="syncError" :closable="false" class="thread-alert">
+      <StatusBanner v-if="syncError" tone="warning" :text="syncError" class="thread-alert">
         <el-button link @click="catchUp">重新获取消息</el-button>
-      </el-alert>
+      </StatusBanner>
 
       <div ref="threadPanel" class="chat-history" @scroll="trackScroll">
         <div ref="chatLog" class="chat-log">

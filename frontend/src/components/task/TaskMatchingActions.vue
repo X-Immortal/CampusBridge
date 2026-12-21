@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange } from '@/composables/tabChanges'
 import TaskExcerpt from './TaskExcerpt.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
@@ -194,9 +195,9 @@ watch(() => props.task, (current, previous) => {
       </el-popconfirm>
     </div>
 
-    <el-alert v-if="error" type="error" :title="error" :closable="false">
+    <StatusBanner v-if="error" tone="danger" :text="error">
       <el-button link type="primary" @click="reloadApplications">重试</el-button>
-    </el-alert>
+    </StatusBanner>
   </div>
 </template>
 

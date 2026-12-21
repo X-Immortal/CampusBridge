@@ -18,7 +18,8 @@ const profile = computed(() => ({ name: 'user-profile', params: { userId: sessio
 const root = ref<HTMLElement>()
 const open = ref(false)
 const { data, load, error } = useRequest<Result<'account'>>()
-const { run, busy } = useAction()
+const { run: runCheckIn, busy: checkingIn } = useAction()
+const { run: runLogout, busy: loggingOut } = useAction()
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function setOpen(value: boolean) {
@@ -53,14 +54,14 @@ function escape(event: KeyboardEvent) {
 }
 
 async function signIn() {
-  if (await run(async () => { data.value = await checkIn() }, '签到成功，已获得 5 积分')) {
+  if (await runCheckIn(async () => { data.value = await checkIn() })) {
     if (route.name === 'points') emit('checked')
   }
 }
 const emit = defineEmits<{ checked: [] }>()
 
 async function logout() {
-  if (await run(session.logout, '已退出登录')) await router.replace('/')
+  if (await runLogout(session.logout)) await router.replace('/')
 }
 
 watch(open, value => {
@@ -106,11 +107,13 @@ onUnmounted(() => {
         <router-link :to="{ name: 'points', query: { panel: 'frozen' } }"><b>{{ data?.frozenBalance ?? '—' }}</b>冻结积分</router-link>
       </div>
       <el-button v-if="error" @click="load(getPointAccount)">重新加载积分</el-button>
-      <el-button v-else type="primary" plain :disabled="!data || data.checkedInToday" :loading="busy" @click="signIn">
+      <el-button v-else type="primary" plain :disabled="loggingOut || !data || data.checkedInToday" :loading="checkingIn" aria-live="polite" @click="signIn">
         {{ data?.checkedInToday ? '今日已签到 · 近七天 ' + (data.recentCheckInDates?.length ?? 0) + ' 天' : '签到领 5 积分' }}
       </el-button>
       <router-link class="entry" :to="{ name: 'account' }" @click="setOpen(false)"><Settings :size="16" />个人中心</router-link>
-      <button class="entry" type="button" :disabled="busy" @click="logout"><LogOut :size="16" />退出登录</button>
+      <button class="entry" type="button" :disabled="loggingOut || checkingIn" :aria-busy="loggingOut" @click="logout">
+        <LogOut :size="16" />{{ loggingOut ? '正在退出…' : '退出登录' }}
+      </button>
     </div>
   </div>
 </template>

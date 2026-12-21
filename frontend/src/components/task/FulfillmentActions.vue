@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange } from '@/composables/tabChanges'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
@@ -126,9 +127,9 @@ defineExpose({
     {{ proof?.rejectedAt ? '重新提交' : '我已完成' }}
   </el-button>
   <template v-if="actions.confirm">
-    <el-alert v-if="!pendingProof" type="warning" :closable="false" title="暂时无法加载这次提交的内容">
+    <StatusBanner v-if="!pendingProof" tone="warning" text="暂时无法加载这次提交的内容">
       <el-button link @click="emit('updated')">重新加载</el-button>
-    </el-alert>
+    </StatusBanner>
     <form v-else-if="returning" ref="editor" class="return-editor" @submit.prevent="reject" @keydown.esc.stop="!busy && toggleReturn()">
       <label for="return-reason">退回原因</label>
       <LimitedInput id="return-reason" v-model="rejectReason" aria-required="true" type="textarea" :rows="3" maxlength="300"

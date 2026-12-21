@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, watch } from 'vue'
@@ -96,9 +97,9 @@ watch(data, value => {
             {{ task?.title || '查看任务' }} ↗
           </BrowseLink>
         </header>
-        <el-alert v-if="taskError" type="error" :title="taskError" :closable="false">
+        <StatusBanner v-if="taskError" tone="danger" :text="taskError">
           <el-button v-if="taskError && dispute.taskId" link @click="loadTaskDetail(() => getTaskDetail(dispute!.taskId!))">重新加载任务</el-button>
-        </el-alert>
+        </StatusBanner>
         <section>
           <div class="section-head">
             <h2>问题描述</h2>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
 import HelpTip from '@/components/shared/HelpTip.vue'
@@ -77,14 +78,14 @@ const stateBadge = computed<{ label: string; tone: 'brand' | 'info' | 'success' 
 
 const recruitCountdown = computed(() => task.value?.deadline ? formatDeadlineStatus(task.value.deadline, now.value) : undefined)
 
-const statusNotice = computed<{ tone: 'warning' | 'error'; text: string } | undefined>(() => {
+const statusNotice = computed<{ tone: 'warning' | 'danger'; text: string } | undefined>(() => {
   const current = task.value
   if (!current) return undefined
   if ((current.status === 'OPEN' || current.status === 'PENDING_REVIEW') && campusTimestamp(current.deadline) <= now.value) {
     return { tone: 'warning', text: '招募已截止，系统将自动取消未接单的任务。' }
   }
   if (current.status === 'REJECTED' && current.rejectionReason) {
-    return { tone: 'error', text: current.rejectionReason }
+    return { tone: 'danger', text: current.rejectionReason }
   }
   return undefined
 })
@@ -176,7 +177,7 @@ watch(candidates, () => emit('loaded'))
             <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />
           </div>
         </header>
-        <el-alert v-if="statusNotice" :type="statusNotice.tone" :title="statusNotice.text" :closable="false" />
+        <StatusBanner v-if="statusNotice" :tone="statusNotice.tone" :text="statusNotice.text" />
         <p v-if="refundResult">{{ refundResult }}</p>
         <div v-if="recruiting || owner && (canRepost || task.status === 'PENDING_REVIEW')" class="recruit">
           <div v-if="recruiting" class="dates tabular">

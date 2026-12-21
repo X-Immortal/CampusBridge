@@ -164,7 +164,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
             class="feed-card__follow"
             :aria-label="`关注${item.authorName || '这位同学'}`"
             :disabled="follows.pending.has(item.authorId)"
-            @click="requireLogin() && follows.setFollowing(item.authorId, true, '已关注')"
+            @click="requireLogin() && follows.setFollowing(item.authorId, true)"
           >
             <Plus :size="14" aria-hidden="true" />关注
           </button>
