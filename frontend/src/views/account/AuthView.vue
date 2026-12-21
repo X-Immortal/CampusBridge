@@ -98,7 +98,7 @@ async function submit() {
     <h1 id="auth-title" class="sr-only">{{ submitLabels[mode] }}</h1>
 
     <el-form
-      :key="mode" ref="form" :model="values" label-position="top" require-asterisk-position="right"
+      :key="mode" ref="form" :model="values" label-position="top" :hide-required-asterisk="mode !== 'register'"
       novalidate :disabled="busy" @submit.prevent="submit"
     >
       <el-form-item label="邮箱" prop="email" :rules="emailRules">
@@ -115,7 +115,7 @@ async function submit() {
         />
       </el-form-item>
 
-      <div class="password-field">
+      <div class="password-field" :class="{ 'login-password': mode === 'login' }">
         <el-form-item
           :label="mode === 'reset' ? '新密码' : '密码'" prop="password"
           :rules="mode === 'login' ? loginPasswordRules : passwordRules"
@@ -127,7 +127,7 @@ async function submit() {
             :validate-event="false" @input="form?.clearValidate(['password', 'confirmPassword'])" @blur="checkPasswordMatch"
           />
         </el-form-item>
-        <router-link v-if="mode === 'login'" class="password-help" :to="{ name: 'reset-password', query: route.query }">
+        <router-link v-if="mode === 'login'" class="forgot-password" :to="{ name: 'reset-password', query: route.query }">
           忘记密码？
         </router-link>
         <span v-else id="password-requirements" class="password-help">8～32 位，含字母和数字</span>
@@ -204,21 +204,37 @@ a { color: var(--color-brand); }
 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .auth-panel :deep(.el-form-item) { margin-bottom: 24px; }
-.auth-panel :deep(.el-form-item__label) { font-size: var(--font-size-base); }
+.auth-panel :deep(.el-form-item__label) { position: relative; font-size: var(--font-size-base); }
+.auth-panel :deep(.el-form-item__label::before) { position: absolute; right: 100%; }
 .auth-panel :deep(.el-form-item__error) { line-height: 1.3; }
 .auth-panel :deep(.code-field .el-button) { height: var(--el-component-size); }
 
 .password-field { position: relative; }
+.login-password {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 10px;
+}
+.auth-panel .login-password :deep(.el-form-item) { margin-bottom: 0; }
+.login-password :deep(.el-form-item__error) { line-height: 26px; padding-top: 3px; }
+.forgot-password {
+  justify-self: end;
+  margin-top: 3px;
+  line-height: 26px;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+.forgot-password:is(:hover, :focus-visible) { color: var(--color-brand); }
 .password-help {
+  color: var(--color-text-secondary);
   position: absolute;
   top: 0;
   right: 0;
   line-height: 22px;
   font-size: 0.875rem;
 }
-span.password-help { color: var(--color-text-secondary); }
-.password-field:not(:focus-within) span.password-help,
-.password-field .is-error + span.password-help { visibility: hidden; }
+.password-field:not(:focus-within) .password-help,
+.password-field .is-error + .password-help { visibility: hidden; }
 
 .auth-submit {
   width: 100%;
