@@ -8,7 +8,8 @@ import BackLink from '@/components/shared/BackLink.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { BadgeCheck, MessageSquare, MoreHorizontal, Star, ThumbsUp } from '@lucide/vue'
+import { BadgeCheck, MessageSquare, MoreHorizontal } from '@lucide/vue'
+import PostReactionButton from '@/components/community/PostReactionButton.vue'
 import { usePostReactions } from '@/composables/usePostReactions'
 import { closePost, deletePost, getPostDetail, reopenPost } from '@/api/community'
 import { followUser, getUserHomepage, unfollowUser } from '@/api/account'
@@ -64,10 +65,7 @@ refreshOnChange(change => change.kind === 'follow' && change.userId === authorId
 const authorRoute = computed(() => (authorId.value ? { name: 'user-profile', params: { userId: authorId.value } } : undefined))
 
 async function toggleFollow() {
-  if (!session.identity) {
-    if (router.hasRoute('login')) await router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
+  if (!browsing.requireLogin()) return
   const target = authorId.value
   if (!target || owner.value) return
   const following = Boolean(authorProfile.value?.followedByCurrentUser)
@@ -124,10 +122,7 @@ async function locateComment(replyId?: number) {
 }
 
 async function toggle(type: Schema<'CreatePostInteractionRequest'>['type']) {
-  if (!session.identity) {
-    if (router.hasRoute('login')) await router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
+  if (!browsing.requireLogin()) return
   await run(() => toggleReaction(type, reload))
 }
 
@@ -237,32 +232,14 @@ async function remove() {
                 </div>
                 <div class="post-article__actions">
                   <template v-if="publicPost">
-                    <button
-                      type="button"
-                      class="post-foot-action"
-                      :class="{ 'is-active': liked }"
-                      :aria-pressed="Boolean(liked)"
-                      :aria-label="`点赞，当前 ${likeCount}`"
-                      :data-tip="liked ? '取消点赞' : '点赞'"
-                      :disabled="busy"
-                      @click="toggle('LIKE')"
-                    >
-                      <ThumbsUp :size="16" :fill="liked ? 'currentColor' : 'none'" aria-hidden="true" />
-                      <span class="tabular">{{ likeCount }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="post-foot-action"
-                      :class="{ 'is-active': marked }"
-                      :aria-pressed="Boolean(marked)"
-                      :aria-label="`收藏，当前 ${markCount}`"
-                      :data-tip="marked ? '取消收藏' : '收藏'"
-                      :disabled="busy"
-                      @click="toggle('MARK')"
-                    >
-                      <Star :size="16" :fill="marked ? 'currentColor' : 'none'" aria-hidden="true" />
-                      <span class="tabular">{{ markCount }}</span>
-                    </button>
+                    <PostReactionButton
+                      class="post-foot-action" kind="LIKE" :active="liked" :count="likeCount" :size="16"
+                      :disabled="busy" @click="toggle('LIKE')"
+                    />
+                    <PostReactionButton
+                      class="post-foot-action" kind="MARK" :active="marked" :count="markCount" :size="16"
+                      :disabled="busy" @click="toggle('MARK')"
+                    />
                     <button
                       type="button" class="post-foot-action" :aria-label="`评论，当前 ${post.replyCount ?? 0}`"
                       data-tip="查看评论" @click="locateComment()"

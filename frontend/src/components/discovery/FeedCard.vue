@@ -1,18 +1,15 @@
 <script setup lang="ts">
-import { refreshOnChange } from '@/composables/tabChanges'
+import { useBrowsing } from '@/stores/browsing'
+import FeedPostActions from './FeedPostActions.vue'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
-import { computed, inject, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, Clock, MapPin, MessageSquare, Plus, Star, ThumbsUp } from '@lucide/vue'
-import { usePostReactions } from '@/composables/usePostReactions'
-import { getPostDetail } from '@/api/community'
+import { computed, inject } from 'vue'
+import { Clock, MapPin, Plus } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
 import type { ProfileItem } from '@/composables/profile'
 import { postStatuses } from '@/constants/community'
 import { searchExcerpt } from '@/composables/discovery'
 import { discoveryFollowsKey } from '@/composables/useDiscoveryFollows'
-import { useAction } from '@/composables/useRequest'
 import { taskCategories, matchingModes, taskStatuses } from '@/constants/task'
 import { useSessionStore } from '@/stores/session'
 import PostGallery from '@/components/community/PostGallery.vue'
@@ -24,16 +21,13 @@ const props = defineProps<{
   item: Schema<'ContentItemView'> | ProfileItem
   activeTag?: string
   keyword?: string
-  compact?: boolean
   hideAuthor?: boolean
 }>()
 const emit = defineEmits<{ topic: [tag: string]; unmarked: [] }>()
 
 const session = useSessionStore()
 const follows = inject(discoveryFollowsKey, null)
-const router = useRouter()
-const route = useRoute()
-const { busy: reacting, run: runReact } = useAction()
+const browsing = useBrowsing()
 
 const isTask = computed(() => props.item.itemType === 'TASK')
 const showHeader = computed(() => !props.hideAuthor || isTask.value)
@@ -43,7 +37,6 @@ const taskStatus = computed(() => {
 })
 const postStatus = computed(() => props.item.itemType === 'POST' && props.item.status !== 'OPEN' ? props.item.status : undefined)
 const canInteract = computed(() => postStatus.value === 'PUBLISHED' || postStatus.value === 'CLOSED')
-const postId = computed(() => (isTask.value ? undefined : props.item.sourceId ?? undefined))
 const destination = computed(() => props.item.sourceId
   ? isTask.value
     ? { name: 'task-detail', params: { taskId: props.item.sourceId } }
@@ -57,48 +50,18 @@ const intro = computed(() => {
   const length = body.value.length - excerpt.value.length
   return length < 54 ? body.value.slice(0, length) : ''
 })
-const tags = computed(() => (props.item.tags ?? []).slice(0, 3))
 const images = computed(() => (props.item.images ?? []).slice(0, 9))
 const share = computed(() => images.value.length === 1 ? 'single' : images.value.length === 2 ? 'pair' : 'grid')
 const categoryLabel = computed(() => {
   const value = props.item.category
   return value ? taskCategories[value] : '互助任务'
 })
-const deadline = computed(() => formatDeadlineStatus(props.item.deadline, Date.now(), props.compact && !taskStatus.value ? '招募' : ''))
+const deadline = computed(() => formatDeadlineStatus(props.item.deadline, Date.now(), !taskStatus.value ? '招募' : ''))
 const place = computed(() => [props.item.campus, props.item.location].filter(Boolean).join(' · '))
-
-const { liked, marked, likeCount, markCount, toggle: toggleReaction } = usePostReactions(
-  () => postId.value, () => props.item
-)
-const replyCount = ref(0)
-watch(() => props.item, item => { replyCount.value = item.replyCount ?? 0 }, { immediate: true })
-
-refreshOnChange(change => change.kind === 'comments' && change.postId === postId.value &&
-  (change.action === 'created' || change.action === 'deleted'), async () => {
-  const target = postId.value
-  if (!target) return
-  const detail = await getPostDetail(target).catch(() => undefined)
-  if (target === postId.value && detail?.post) replyCount.value = detail.post.replyCount ?? 0
-})
-
-function requireLogin() {
-  if (session.identity) return true
-  if (router.hasRoute('login')) void router.push({ name: 'login', query: { redirect: route.fullPath } })
-  return false
-}
-
-async function toggle(kind: 'LIKE' | 'MARK') {
-  const target = postId.value
-  if (!target || !canInteract.value || !requireLogin() || reacting.value) return
-  await runReact(async () => {
-    const active = await toggleReaction(kind)
-    if (kind === 'MARK' && active === false) emit('unmarked')
-  })
-}
 </script>
 
 <template>
-  <article class="feed-card" :class="{ 'feed-card--compact': compact }">
+  <article class="feed-card">
     <header v-if="showHeader" class="feed-card__head">
       <BrowseLink
         v-if="!hideAuthor && item.authorId"
@@ -129,7 +92,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
             class="feed-card__follow"
             :aria-label="`关注${item.authorName || '这位同学'}`"
             :disabled="follows.pending.has(item.authorId)"
-            @click="requireLogin() && follows.setFollowing(item.authorId, true)"
+            @click="browsing.requireLogin() && follows.setFollowing(item.authorId, true)"
           >
             <Plus :size="14" aria-hidden="true" />关注
           </button>
@@ -155,7 +118,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       </time>
     </h3>
 
-    <BrowseLink v-if="compact && body && destination" class="feed-card__body" :to="destination">
+    <BrowseLink v-if="body && destination" class="feed-card__body" :to="destination">
       <span v-if="intro" class="feed-card__intro">{{ intro }}</span><SearchText :text="excerpt" :keyword="keyword" />
     </BrowseLink>
     <p v-else-if="body" class="feed-card__body">{{ body }}</p>
@@ -165,7 +128,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
     </div>
 
     <p v-if="isTask" class="feed-card__task-meta">
-      <span v-if="item.deadline" class="feed-card__meta-item feed-card__deadline" :class="{ 'is-urgent': deadline.urgent }">
+      <span v-if="item.deadline" class="feed-card__meta-item feed-card__deadline">
         <Clock :size="13" aria-hidden="true" />
         {{ deadline.text }}
       </span>
@@ -177,68 +140,11 @@ async function toggle(kind: 'LIKE' | 'MARK') {
       <span v-if="item.rewardDescription" class="feed-card__meta-note">{{ item.rewardDescription }}</span>
     </p>
 
-    <footer v-if="!isTask || !compact" class="feed-card__foot">
-      <template v-if="isTask">
-        <BrowseLink v-if="destination" class="feed-card__detail-link" :to="destination">
-          查看任务 <ArrowRight :size="14" aria-hidden="true" />
-        </BrowseLink>
-      </template>
-
-      <template v-else-if="canInteract">
-        <button
-          type="button"
-          class="feed-card__action"
-          :class="{ 'is-active': liked }"
-          :aria-pressed="liked"
-          :aria-label="`点赞，当前 ${likeCount}`"
-          :data-tip="liked ? '取消点赞' : '点赞'"
-          :disabled="reacting"
-          @click="toggle('LIKE')"
-        >
-          <ThumbsUp :size="15" :fill="liked ? 'currentColor' : 'none'" aria-hidden="true" />
-          <span class="tabular">{{ likeCount }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="feed-card__action"
-          :class="{ 'is-active': marked }"
-          :aria-pressed="marked"
-          :aria-label="`收藏，当前 ${markCount}`"
-          :data-tip="marked ? '取消收藏' : '收藏'"
-          :disabled="reacting"
-          @click="toggle('MARK')"
-        >
-          <Star :size="15" :fill="marked ? 'currentColor' : 'none'" aria-hidden="true" />
-          <span class="tabular">{{ markCount }}</span>
-        </button>
-
-        <BrowseLink
-          v-if="destination"
-          class="feed-card__action"
-          :to="{ ...destination, hash: '#post-replies' }"
-          :aria-label="`查看 ${replyCount} 条评论`"
-          data-tip="查看评论"
-        >
-          <MessageSquare :size="15" aria-hidden="true" />
-          <span class="tabular">{{ replyCount }}</span>
-        </BrowseLink>
-
-        <button
-          v-for="tag in tags"
-          :key="tag"
-          type="button"
-          class="feed-card__tag"
-          :aria-pressed="activeTag === tag"
-          @click="emit('topic', tag)"
-        >
-          #{{ tag }}
-        </button>
-
-        <BrowseLink v-if="destination && !compact" class="feed-card__detail-link" :to="destination">
-          查看帖子 <ArrowRight :size="14" aria-hidden="true" />
-        </BrowseLink>
-      </template>
+    <footer v-if="!isTask" class="feed-card__foot">
+      <FeedPostActions
+        v-if="canInteract" :item="item" :active-tag="activeTag"
+        @topic="emit('topic', $event)" @unmarked="emit('unmarked')"
+      />
       <span v-if="postStatus && postStatus !== 'PUBLISHED'" class="cb-badge cb-badge--neutral">
         {{ postStatuses[postStatus] }}
       </span>
@@ -415,11 +321,13 @@ a.feed-card__name:hover {
   color: var(--color-text-secondary);
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
   user-select: text;
 }
+
+.feed-card__body:hover { color: var(--color-text); }
 
 .feed-card__media {
   display: grid;
@@ -467,12 +375,14 @@ a.feed-card__name:hover {
 }
 
 .feed-card__task-meta {
+  grid-row: 3;
+  overflow-wrap: anywhere;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 16px;
   margin: 2px 0 0;
-  font-size: var(--font-size-xs);
+  font-size: 0.84rem;
   color: var(--color-text-muted);
 }
 
@@ -491,10 +401,12 @@ a.feed-card__name:hover {
   color: var(--color-text-muted);
 }
 
-.feed-card__meta-item.is-urgent {
+.feed-card__deadline {
   color: var(--color-warning-text);
-  font-weight: 650;
+  font-weight: 500;
 }
+
+.feed-card__meta-item svg { flex-shrink: 0; }
 
 .feed-card__foot {
   display: flex;
@@ -503,57 +415,6 @@ a.feed-card__name:hover {
   gap: 4px 18px;
   margin-top: 2px;
   padding-top: 6px;
-}
-
-.feed-card__action {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 2px;
-  border: 0;
-  background: transparent;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-text-muted);
-  transition: color var(--transition-fast);
-}
-
-.feed-card__action:hover:not(:disabled),
-.feed-card__action.is-active {
-  color: var(--color-brand);
-}
-
-.feed-card__action.is-active {
-  font-weight: 650;
-}
-
-.feed-card__tag {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  transition: color var(--transition-fast);
-}
-
-.feed-card__tag:hover,
-.feed-card__tag[aria-pressed='true'] {
-  color: var(--color-brand);
-}
-
-.feed-card__detail-link {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-text-muted);
-  transition: color var(--transition-fast);
-}
-
-.feed-card__detail-link:hover {
-  color: var(--color-brand);
 }
 
 @media (max-width: 700px) {
@@ -568,7 +429,6 @@ a.feed-card__name:hover {
   }
 
   .feed-card__body {
-    -webkit-line-clamp: 8;
     font-size: var(--font-size-sm);
   }
 
@@ -587,19 +447,4 @@ a.feed-card__name:hover {
   .feed-card__name-row { gap: 5px; }
   .feed-card__follow { padding-inline: 2px; }
 }
-
-.feed-card--compact .feed-card__body {
-  -webkit-line-clamp: 2;
-}
-.feed-card--compact .feed-card__body:hover { color: var(--color-text); }
-.feed-card--compact .feed-card__task-meta {
-  grid-row: 3;
-  font-size: 0.84rem;
-  overflow-wrap: anywhere;
-}
-.feed-card--compact .feed-card__deadline {
-  color: var(--color-warning-text);
-  font-weight: 500;
-}
-.feed-card--compact .feed-card__meta-item svg { flex-shrink: 0; }
 </style>

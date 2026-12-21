@@ -10,7 +10,7 @@ import type { Query, Schema } from '@/api/types'
 import { postStatuses } from '@/constants/community'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import ReplyHistoryItem from '@/components/community/ReplyHistoryItem.vue'
-import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
+import FeedCard from '@/components/discovery/FeedCard.vue'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
@@ -132,9 +132,8 @@ useProfileScroll(feed.loading)
       </div>
 
       <div v-else>
-        <FeedPostCard
+        <FeedCard
           v-for="card in posts" :key="card.sourceId" :item="card"
-          compact
           :hide-author="board === 'mine'"
           :active-tag="tag"
           @topic="topic"

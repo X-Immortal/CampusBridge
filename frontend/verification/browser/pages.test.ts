@@ -38,6 +38,25 @@ beforeEach(async () => {
 })
 afterEach(async () => { await page.context().close() })
 
+it('混合信息流中，同编号的任务和帖子分别保留任务链接和帖子互动', async () => {
+  const items = [
+    { itemType: 'TASK', sourceId: 1, status: 'OPEN', title: '帮忙搬桌子', rewardType: 'ONLINE', rewardAmount: 10 },
+    { ...post, itemType: 'POST', sourceId: 1, summary: post.content, tags: ['图书馆'] }
+  ]
+  await page.route('**/api/v1/content?*', route => result(route, { items, total: items.length }))
+  await page.route('**/api/v1/posts/1/interactions', route => result(route, { id: 1 }))
+  await page.goto('/')
+  const task = page.getByRole('article').filter({ hasText: '帮忙搬桌子' })
+  const article = page.getByRole('article').filter({ hasText: post.title })
+  assert.equal(await task.getByRole('link', { name: '帮忙搬桌子' }).getAttribute('href'), '/tasks/1')
+  assert.equal(await task.getByRole('button', { name: /点赞|收藏/ }).count(), 0)
+  await article.getByRole('button', { name: '点赞，当前 3' }).click()
+  await article.getByRole('button', { name: '点赞，当前 4', pressed: true }).waitFor()
+  assert.equal(await article.getByRole('link', { name: '查看 0 条评论' }).getAttribute('href'), '/posts/1#post-replies')
+  await article.getByRole('button', { name: '#图书馆' }).click()
+  await page.waitForURL(url => url.searchParams.get('tag') === '图书馆')
+})
+
 it('个人主页追加第二页时保留第一页的点赞和收藏', async () => {
   await page.route('**/api/v1/users/me/posts?*', route => {
     const current = Number(new URL(route.request().url()).searchParams.get('page'))

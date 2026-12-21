@@ -12,6 +12,12 @@ export const useBrowsing = defineStore('browsing', () => {
   desktop.addEventListener('change', resize)
   onScopeDispose(() => desktop.removeEventListener('change', resize))
 
+  function requireLogin() {
+    if (session.identity) return true
+    if (router.hasRoute('login')) void router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
+    return false
+  }
+
   function opensInNewTab(to: RouteLocationRaw) {
     if (!wide.value || typeof to === 'string' || !('name' in to)) return false
     if (to.name === 'user-profile') return Number(to.params?.userId) !== session.identity?.id
@@ -25,5 +31,5 @@ export const useBrowsing = defineStore('browsing', () => {
     return true
   }
 
-  return { wide, opensInNewTab, openTab }
+  return { wide, requireLogin, opensInNewTab, openTab }
 })

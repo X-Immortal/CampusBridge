@@ -5,7 +5,7 @@ import { publicTasks } from '@/api/account'
 import type { Result } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
 import { profileTask, useProfileScroll } from '@/composables/profile'
-import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
+import FeedCard from '@/components/discovery/FeedCard.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
@@ -25,7 +25,7 @@ refreshOnChange(change => change.kind === 'task' &&
   <div class="profile-list">
     <LoadState skeleton="list" :loading="loading && !data" :error="error" :empty="!data?.items?.length" illustration="boat" empty-text="暂无任务" @retry="reload">
       <div class="profile-tasks">
-        <FeedPostCard v-for="task in tasks" :key="task.sourceId" :item="task" compact hide-author />
+        <FeedCard v-for="task in tasks" :key="task.sourceId" :item="task" hide-author />
       </div>
     </LoadState>
     <PagePagination v-model="page" :size="data?.size" :total="data?.total" />

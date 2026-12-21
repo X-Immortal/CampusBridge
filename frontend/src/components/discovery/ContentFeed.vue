@@ -10,7 +10,7 @@ import { useSessionStore } from '@/stores/session'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
+import FeedCard from '@/components/discovery/FeedCard.vue'
 import { taskCategories, rewardTypes } from '@/constants/task'
 
 const props = defineProps<{ filters: Query<'listContent'>; hasPeople?: boolean }>()
@@ -90,8 +90,8 @@ const itemLabel = computed(() => taskScoped.value ? '项任务' : search.view ==
     :empty="feed.empty.value" :empty-text="emptyText" illustration="boat" @retry="feed.reload">
     <template #empty><slot name="empty" /></template>
     <div class="feed-list">
-      <FeedPostCard v-for="item in feed.items.value" :key="`${item.itemType}-${item.sourceId}`"
-        :item="item" :keyword="filters.keyword" :active-tag="filters.tag" compact @topic="emit('topic', $event)" />
+      <FeedCard v-for="item in feed.items.value" :key="`${item.itemType}-${item.sourceId}`"
+        :item="item" :keyword="filters.keyword" :active-tag="filters.tag" @topic="emit('topic', $event)" />
     </div>
     <InfiniteFeedFooter :count="feed.items.value.length" :total="feed.total.value" :has-more="feed.hasMore.value"
       :loading="feed.loading.value" :loading-more="feed.loadingMore.value" :error="feed.loadMoreError.value"

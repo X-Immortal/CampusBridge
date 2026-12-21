@@ -6,7 +6,7 @@ import { listUserPosts } from '@/api/account'
 import type { Result } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
 import { profilePost, useProfileScroll } from '@/composables/profile'
-import FeedPostCard from '@/components/discovery/FeedPostCard.vue'
+import FeedCard from '@/components/discovery/FeedCard.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
@@ -31,11 +31,10 @@ function openTopic(tag: string) {
   <div class="profile-list">
     <LoadState skeleton="list" :loading="loading && !data" :error="error" :empty="!data?.items?.length" illustration="notebook" empty-text="还没有发布帖子" @retry="reload">
       <div class="profile-stream">
-        <FeedPostCard
+        <FeedCard
           v-for="post in posts"
           :key="post.sourceId"
-          :item="post"
-          compact hide-author
+          :item="post" hide-author
           @topic="openTopic"
         />
       </div>
