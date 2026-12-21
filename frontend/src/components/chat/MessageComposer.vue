@@ -2,6 +2,7 @@
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useFilePreviews } from '@/composables/useFilePreviews'
 import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
 import { Image as ImageIcon, X } from '@lucide/vue'
@@ -26,15 +27,9 @@ const text = computed({
 const picker = ref<HTMLInputElement>()
 const editor = ref<HTMLTextAreaElement>()
 const image = shallowRef<File>()
-const preview = ref('')
+const previews = useFilePreviews(() => image.value ? [image.value] : [])
 const { busy, run } = useAction()
 const canSend = computed(() => !busy.value && !props.blocked && (!!image.value || !!text.value.trim()))
-
-watch(image, (file, _, cleanup) => {
-  preview.value = file ? URL.createObjectURL(file) : ''
-  const url = preview.value
-  if (url) cleanup(() => URL.revokeObjectURL(url))
-})
 
 function selectImage(files?: FileList | null) {
   if (!files?.length || busy.value) return
@@ -126,8 +121,8 @@ function keydown(event: KeyboardEvent) {
       <span v-else class="quote-title">{{ contextTitle || (context.type === 'POST' ? '引用帖子' : '引用任务') }}</span>
       <button type="button" :disabled="busy" aria-label="取消引用" @click="emit('clearContext')"><X :size="15" /></button>
     </div>
-    <div v-if="preview" class="attachment">
-      <img :src="preview" alt="待发送图片" />
+    <div v-if="image" class="attachment">
+      <img :src="previews[0]" alt="待发送图片" />
       <button type="button" :disabled="busy" aria-label="移除图片" @click="image = undefined"><X :size="15" /></button>
     </div>
     <input ref="picker" type="file" :accept="imageAccept" hidden @change="pickImage" />

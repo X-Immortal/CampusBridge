@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
+import { useFilePreviews } from '@/composables/useFilePreviews'
 import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
 import { ChevronLeft, ChevronRight, Plus, X } from '@lucide/vue'
@@ -11,22 +12,7 @@ defineProps<{ disabled: boolean }>()
 const kept = defineModel<Schema<'FileView'>[]>('kept', { required: true })
 const files = defineModel<File[]>('files', { required: true })
 const picker = ref<HTMLInputElement>()
-const previews = new Map<File, string>()
-
-function refreshPreviews(images: File[]) {
-  for (const [file, url] of previews) {
-    if (!images.includes(file)) {
-      URL.revokeObjectURL(url)
-      previews.delete(file)
-    }
-  }
-  for (const file of images) {
-    if (!previews.has(file)) previews.set(file, URL.createObjectURL(file))
-  }
-}
-
-watch(files, refreshPreviews, { immediate: true })
-onBeforeUnmount(() => refreshPreviews([]))
+const previews = useFilePreviews(files)
 
 // 接口按保留列表的顺序展示原图，新上传的图片跟在原图之后。
 const thumbnails = computed(() => [
@@ -34,7 +20,7 @@ const thumbnails = computed(() => [
     saved: true, key: file.id, src: file.fileUrl, alt: file.fileName || '已有图片', i, total: kept.value.length
   })),
   ...files.value.map((file, i) => ({
-    saved: false, key: previews.get(file), src: previews.get(file), alt: file.name, i, total: files.value.length
+    saved: false, key: previews.value[i], src: previews.value[i], alt: file.name, i, total: files.value.length
   }))
 ])
 

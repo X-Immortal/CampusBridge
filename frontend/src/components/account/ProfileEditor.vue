@@ -2,6 +2,7 @@
 import { storeToRefs } from 'pinia'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { campusPresets } from '@/constants/campus'
+import { useFilePreviews } from '@/composables/useFilePreviews'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance } from 'element-plus'
@@ -17,12 +18,7 @@ const account = useProfileStore()
 const { profile, loading, error } = storeToRefs(account)
 const form = ref<FormInstance>()
 const files = ref<File[]>([])
-const previewUrl = ref('')
-watch(files, ([file], _, cleanup) => {
-  const url = file ? URL.createObjectURL(file) : ''
-  previewUrl.value = url
-  if (url) cleanup(() => URL.revokeObjectURL(url))
-})
+const previews = useFilePreviews(files)
 const values = reactive<Schema<'UpdateUserProfileRequest'>>({ nickname: '', bio: '', college: '', interestTags: [], skillTags: [] })
 const { busy, run } = useAction()
 const clean = ref('')
@@ -61,7 +57,7 @@ async function saveAvatar() {
   <LoadState skeleton="form" :loading="loading && !profile" :error="!profile ? error : undefined" @retry="account.reload">
     <div class="profile-editor">
       <div class="avatar-row">
-        <UserAvatar :src="previewUrl || profile?.avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />
+        <UserAvatar :src="previews[0] || profile?.avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />
         <ImagePicker v-if="!files.length" v-model="files" :disabled="busy">更换头像</ImagePicker>
         <template v-else>
           <el-button type="primary" :loading="busy" @click="saveAvatar">确认更换头像</el-button>
