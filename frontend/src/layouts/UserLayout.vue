@@ -78,7 +78,6 @@ watch(() => session.identity ? session.sessionVersion : undefined, (version, _, 
   })
 }, { immediate: true })
 
-const walletRevision = ref(0)
 
 const primaryLinks = computed(() => [
   { name: 'home', label: '发现', count: 0 },
@@ -205,7 +204,7 @@ function handlePublish(command: string) {
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <PersonalCard v-if="session.identity" :key="session.sessionVersion" @checked="walletRevision++" />
+          <PersonalCard v-if="session.identity" :key="session.sessionVersion" />
           <template v-else-if="router.hasRoute('login') && route.name !== 'login'">
             <router-link class="login-cta" :to="{ name: 'login', query: { redirect: route.fullPath } }">登录</router-link>
           </template>
@@ -215,7 +214,7 @@ function handlePublish(command: string) {
     </header>
 
     <main class="app-main" @click.capture="anchorPaper" :class="{ 'task-main--list': route.name === 'my-tasks' }">
-      <router-view :key="route.name === 'points' ? session.sessionVersion + walletRevision : session.sessionVersion" />
+      <router-view :key="session.sessionVersion" />
     </main>
   </div>
 </template>

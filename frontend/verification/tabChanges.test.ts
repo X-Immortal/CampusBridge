@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, nextTick, ref } from 'vue'
-import { announceChange, connectTabChanges, onTabChange, refreshOnChange, type TabChange } from '@/composables/tabChanges'
+import { announceChange, announceCheckIn, connectTabChanges, onTabChange, refreshOnChange, type TabChange } from '@/composables/tabChanges'
 import { feedRevision } from '@/composables/feedMemory'
 import { useDiscoveryFollows } from '@/composables/useDiscoveryFollows'
 import { useSessionStore } from '@/stores/session'
@@ -45,6 +45,10 @@ it('同一会话的关注立即生效，后台多次评论只在页面可见且�
   await acknowledgement
   assert.equal(follows.following(18), true)
   assert.equal(received.length, 4)
+  const checkIn = new Promise<TabChange>(resolve => { other.onmessage = event => resolve(event.data) })
+  announceCheckIn()
+  assert.deepEqual(received.at(-1), { kind: 'check-in' })
+  assert.deepEqual(await checkIn, { kind: 'check-in' })
   assert.ok(feedRevision() > before)
   assert.deepEqual(updates, [])
   page.hidden = false

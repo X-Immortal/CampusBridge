@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BadgeCheck, LogOut, Settings } from '@lucide/vue'
+import { announceCheckIn, onTabChange } from '@/composables/tabChanges'
 import { getPointAccount, checkIn } from '@/api/account'
 import type { Result } from '@/api/types'
 import { useInboxStore } from '@/stores/inbox'
@@ -55,10 +56,12 @@ function escape(event: KeyboardEvent) {
 
 async function signIn() {
   if (await runCheckIn(async () => { data.value = await checkIn() })) {
-    if (route.name === 'points') emit('checked')
+    announceCheckIn()
   }
 }
-const emit = defineEmits<{ checked: [] }>()
+onTabChange(change => {
+  if (change.kind === 'check-in' && open.value && !data.value?.checkedInToday) void load(getPointAccount)
+})
 
 async function logout() {
   if (await runLogout(session.logout)) await router.replace('/')

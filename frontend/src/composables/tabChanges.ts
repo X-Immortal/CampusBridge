@@ -2,6 +2,7 @@ import { getCurrentScope, onScopeDispose, ref, watch } from 'vue'
 import { clearFeedMemory } from './feedMemory'
 
 export type TabChange =
+  | { kind: 'check-in' }
   | { kind: 'reaction'; postId: number; type: 'LIKE' | 'MARK'; active: boolean; count: number }
   | { kind: 'follow'; userId: number; following: boolean }
   | { kind: 'post'; postId: number; action: 'created' | 'edited' | 'deleted' | 'status' }
@@ -35,6 +36,13 @@ export function connectTabChanges(userId: number, version: string) {
 
 export function announceChange(change: TabChange) {
   channel?.postMessage(change)
+}
+
+// 签到入口和余额使用方可能在同一页，也可能在其他标签页。
+export function announceCheckIn() {
+  const change: TabChange = { kind: 'check-in' }
+  announceChange(change)
+  for (const listener of listeners) listener(change)
 }
 
 export function onTabChange(listener: Listener) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import StatusBanner from '@/components/shared/StatusBanner.vue'
-import { announceChange } from '@/composables/tabChanges'
+import { announceChange, refreshOnChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import EditorHeader from '@/components/shared/EditorHeader.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
@@ -42,6 +42,10 @@ const savedSnapshot = ref('')
 const leaveDialogOpen = ref(false)
 let resolveLeave: ((leave: boolean) => void) | undefined
 const warning = ref<HTMLElement>()
+
+refreshOnChange(change => change.kind === 'check-in' || (change.kind === 'task' && change.action !== 'reviewed'), () => {
+  if (!editingTask.value) void loadPoints(getPointAccount)
+})
 
 function serializeForm() {
   return JSON.stringify(toDraftRequest(form.value))

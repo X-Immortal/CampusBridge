@@ -8,6 +8,7 @@ import type { Result } from '@/api/types'
 import MyShell from '@/components/account/MyShell.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
+import { announceCheckIn, refreshOnChange } from '@/composables/tabChanges'
 import { pointEntry } from '@/composables/points'
 import { checkInCalendar, formatRecordTime } from '@/composables/presentation'
 import { useQueryChoice } from '@/composables/useQueryChoice'
@@ -40,11 +41,14 @@ watch(before, reloadTransactions, { immediate: true })
 
 async function dailyCheckIn() {
   if (checkedInToday.value) return
-  if (await run(async () => { account.value = await checkIn() })) {
-    if (before.value === undefined) await reloadTransactions()
-    else cursors.value = [undefined]
-  }
+  if (await run(async () => { account.value = await checkIn() })) announceCheckIn()
 }
+
+refreshOnChange(change => change.kind === 'check-in', () => {
+  if (!checkedInToday.value) void reloadAccount()
+  if (before.value === undefined) void reloadTransactions()
+  else cursors.value = [undefined]
+})
 
 function more() {
   if (next.value !== undefined) cursors.value.push(next.value)
