@@ -150,7 +150,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           <BrowseLink
             v-if="!hideAuthor && item.authorId"
             class="feed-card__name"
-            :title="item.authorName"
+            :data-tip="item.authorName"
             :to="{ name: 'user-profile', params: { userId: item.authorId } }"
           >
             {{ item.authorName || '同学' }}
@@ -172,7 +172,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
             {{ taskStatuses[taskStatus] }}
           </span>
         </div>
-        <time v-if="item.createdAt" :datetime="item.createdAt" :title="formatDateTime(item.createdAt)">
+        <time v-if="item.createdAt" :datetime="item.createdAt" :data-tip="formatDateTime(item.createdAt)">
           {{ formatRelativeTime(item.createdAt) }}
         </time>
       </div>
@@ -185,7 +185,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
     <h3 class="feed-card__title" :class="{ 'feed-card__title--dated': !showHeader }">
       <BrowseLink v-if="destination" :to="destination"><SearchText :text="title" :keyword="keyword" /></BrowseLink>
       <template v-else>{{ title }}</template>
-      <time v-if="!showHeader && item.createdAt" :datetime="item.createdAt" :title="formatDateTime(item.createdAt)">
+      <time v-if="!showHeader && item.createdAt" :datetime="item.createdAt" :data-tip="formatDateTime(item.createdAt)">
         {{ formatRelativeTime(item.createdAt) }}
       </time>
     </h3>
@@ -226,7 +226,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           :class="{ 'is-active': liked }"
           :aria-pressed="liked"
           :aria-label="`点赞，当前 ${likeCount}`"
-          :title="liked ? '取消点赞' : '点赞'"
+          :data-tip="liked ? '取消点赞' : '点赞'"
           :disabled="reacting"
           @click="toggle('LIKE')"
         >
@@ -240,7 +240,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           :class="{ 'is-active': marked }"
           :aria-pressed="marked"
           :aria-label="`收藏，当前 ${markCount}`"
-          :title="marked ? '取消收藏' : '收藏'"
+          :data-tip="marked ? '取消收藏' : '收藏'"
           :disabled="reacting"
           @click="toggle('MARK')"
         >
@@ -253,7 +253,7 @@ async function toggle(kind: 'LIKE' | 'MARK') {
           class="feed-card__action"
           :to="{ ...destination, hash: '#post-replies' }"
           :aria-label="`查看 ${replyCount} 条评论`"
-          title="查看评论"
+          data-tip="查看评论"
         >
           <MessageSquare :size="15" aria-hidden="true" />
           <span class="tabular">{{ replyCount }}</span>
@@ -398,6 +398,7 @@ a.feed-card__name:hover {
 }
 
 .feed-card__byline time {
+  justify-self: start;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }

@@ -54,7 +54,7 @@ refreshOnChange(change => change.kind === 'follow', reload)
                 互相关注
               </span>
             </div>
-            <time v-if="item.followedAt" :datetime="item.followedAt" :title="formatDateTime(item.followedAt)" class="muted tabular follow-card__time">
+            <time v-if="item.followedAt" :datetime="item.followedAt" :data-tip="formatDateTime(item.followedAt)" class="muted tabular follow-card__time">
               {{ formatRelativeTime(item.followedAt) }} 关注
             </time>
           </div>

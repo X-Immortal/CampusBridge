@@ -17,7 +17,7 @@ defineProps<{ items: Schema<'ReviewView'>[] }>()
           <span>{{ review.reviewerId === session.identity?.id ? '我给对方' : '对方给我' }}</span>
           <el-rate :model-value="review.rating ?? 0" size="small" disabled :aria-label="review.rating + ' 星'" />
         </div>
-        <time v-if="review.createdAt" :datetime="review.createdAt" class="muted tabular" :title="formatDateTime(review.createdAt)">{{ noticeTime(review.createdAt) }}</time>
+        <time v-if="review.createdAt" :datetime="review.createdAt" class="muted tabular" :data-tip="formatDateTime(review.createdAt)">{{ noticeTime(review.createdAt) }}</time>
       </div>
       <p v-if="review.comment" class="preserve-lines review-item__comment">{{ review.comment }}</p>
     </article>

@@ -26,7 +26,7 @@ const requester = computed(() => props.role === 'REQUESTER')
       <div>
         <div class="name">
           <strong>{{ name || '用户 ' + userId }}</strong>
-          <BadgeCheck v-if="reputation?.verified" :size="14" aria-label="已实名" role="img"><title>已实名</title></BadgeCheck>
+          <BadgeCheck v-if="reputation?.verified" :size="14" aria-label="已实名" role="img" data-tip="已实名" />
           <span v-if="role !== 'APPLICANT'">{{ requester ? '发布人' : '接单人' }}</span>
           <span v-if="note">{{ note }}</span>
         </div>

@@ -21,9 +21,9 @@ const following = computed(() => !!props.person.userId && !!follows.following(pr
   <article v-if="person.userId" class="person" :class="{ featured }">
     <BrowseLink :to="{ name: 'user-profile', params: { userId: person.userId } }" class="identity">
       <UserAvatar size="lg" :src="person.avatarUrl" :name="person.nickname" />
-      <strong :title="person.nickname">
-        <span class="nickname"><SearchText :text="person.nickname ?? '同学'" :keyword="search.keyword" /></span>
-        <span v-if="person.verified" class="verified" aria-label="已实名" title="已实名">
+      <strong>
+        <span class="nickname" data-tip><SearchText :text="person.nickname ?? '同学'" :keyword="search.keyword" /></span>
+        <span v-if="person.verified" class="verified" aria-label="已实名" data-tip="已实名">
           <BadgeCheck :size="15" aria-hidden="true" /><span v-if="featured">已实名</span>
         </span>
       </strong>
@@ -37,10 +37,10 @@ const following = computed(() => !!props.person.userId && !!follows.following(pr
       <ChatStartButton :peer-id="person.userId" />
     </div>
     <div v-if="person.campus || person.college || person.bio" class="profile">
-      <span v-if="person.campus || person.college" :title="person.college" class="muted">
+      <span v-if="person.campus || person.college" data-tip class="muted">
         {{ [person.campus && person.campus + '校区', person.college].filter(Boolean).join(' · ') }}
       </span>
-      <span v-if="person.bio" :title="person.bio">{{ person.bio }}</span>
+      <span v-if="person.bio" data-tip>{{ person.bio }}</span>
     </div>
   </article>
 </template>

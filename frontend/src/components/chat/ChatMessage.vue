@@ -35,9 +35,9 @@ const source = computed(() => props.message.contextType === 'POST' ? '帖子' : 
     <div class="msg-bubble" :class="{ 'msg-bubble--image': message.type === 'IMAGE' }">
       <template v-if="contextTarget">
         <span v-if="contextTitle === null" class="msg-context muted">该{{ source }}暂不可见</span>
-        <BrowseLink v-else class="msg-context" :to="contextTarget" :title="contextTitle || '查看' + source">
+        <BrowseLink v-else class="msg-context" :to="contextTarget">
           <component :is="message.contextType === 'POST' ? FileText : ClipboardList" :size="15" />
-          <span>{{ contextTitle || '查看' + source }}</span>
+          <span data-tip>{{ contextTitle || '查看' + source }}</span>
           <ChevronRight :size="15" />
         </BrowseLink>
       </template>
@@ -46,7 +46,7 @@ const source = computed(() => props.message.contextType === 'POST' ? '帖子' : 
     </div>
     <span v-if="own && read" class="msg-read">已读</span>
     <button v-if="!own && message.id" type="button" class="msg-report" aria-label="举报这条消息"
-      title="举报这条消息" @click="$emit('report', message.id)">
+      data-tip="举报这条消息" @click="$emit('report', message.id)">
       <Flag :size="15" aria-hidden="true" />
     </button>
   </article>

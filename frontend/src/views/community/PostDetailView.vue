@@ -201,8 +201,8 @@ async function remove() {
 
                   <div class="post-byline__identity">
                     <p class="post-byline__line">
-                      <BrowseLink v-if="authorRoute" class="post-byline__name" :to="authorRoute" :title="post.authorName">{{ post.authorName || '同学' }}</BrowseLink>
-                      <strong v-else :title="post.authorName">{{ post.authorName || '同学' }}</strong>
+                      <BrowseLink v-if="authorRoute" class="post-byline__name" :to="authorRoute" :data-tip="post.authorName">{{ post.authorName || '同学' }}</BrowseLink>
+                      <strong v-else :data-tip="post.authorName">{{ post.authorName || '同学' }}</strong>
                       <BadgeCheck
                         v-if="authorProfile?.verified"
                         :size="16"
@@ -211,7 +211,7 @@ async function remove() {
                         aria-label="已实名"
                       />
                     </p>
-                    <time v-if="post.createdAt" :datetime="post.createdAt" :title="formatDateTime(post.createdAt)" class="tabular">
+                    <time v-if="post.createdAt" :datetime="post.createdAt" :data-tip="formatDateTime(post.createdAt)" class="tabular">
                       {{ formatRelativeTime(post.createdAt) }}
                     </time>
                   </div>
@@ -251,7 +251,7 @@ async function remove() {
                       :class="{ 'is-active': data?.likedByCurrentUser }"
                       :aria-pressed="Boolean(data?.likedByCurrentUser)"
                       :aria-label="`点赞，当前 ${post.likeCount ?? 0}`"
-                      :title="data?.likedByCurrentUser ? '取消点赞' : '点赞'"
+                      :data-tip="data?.likedByCurrentUser ? '取消点赞' : '点赞'"
                       :disabled="busy"
                       @click="toggle('LIKE')"
                     >
@@ -264,7 +264,7 @@ async function remove() {
                       :class="{ 'is-active': data?.markedByCurrentUser }"
                       :aria-pressed="Boolean(data?.markedByCurrentUser)"
                       :aria-label="`收藏，当前 ${post.markCount ?? 0}`"
-                      :title="data?.markedByCurrentUser ? '取消收藏' : '收藏'"
+                      :data-tip="data?.markedByCurrentUser ? '取消收藏' : '收藏'"
                       :disabled="busy"
                       @click="toggle('MARK')"
                     >
@@ -273,7 +273,7 @@ async function remove() {
                     </button>
                     <button
                       type="button" class="post-foot-action" :aria-label="`评论，当前 ${post.replyCount ?? 0}`"
-                      title="查看评论" @click="locateComment()"
+                      data-tip="查看评论" @click="locateComment()"
                     >
                       <MessageSquare :size="16" aria-hidden="true" />
                       <span class="tabular">{{ post.replyCount ?? 0 }}</span>
@@ -284,7 +284,7 @@ async function remove() {
                   <ReportButton v-if="!owner && publicPost" target-type="POST" :target-id="post.id" :summary="post.title" />
 
                   <el-dropdown v-if="owner" trigger="click" placement="bottom-end" @command="handlePostCommand">
-                    <el-button link class="post-more-btn" :disabled="busy" aria-label="帖子操作" title="帖子操作">
+                    <el-button link class="post-more-btn" :disabled="busy" aria-label="帖子操作" data-tip="帖子操作">
                       <MoreHorizontal :size="16" aria-hidden="true" />
                     </el-button>
                     <template #dropdown>
@@ -419,6 +419,7 @@ a.post-byline__name:hover {
 }
 
 .post-byline time {
+  justify-self: start;
   font-size: 0.8125rem;
   line-height: 19px;
   color: var(--color-text-muted);

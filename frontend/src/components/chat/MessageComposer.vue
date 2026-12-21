@@ -131,11 +131,11 @@ function keydown(event: KeyboardEvent) {
       <button type="button" :disabled="busy" aria-label="移除图片" @click="image = undefined"><X :size="15" /></button>
     </div>
     <input ref="picker" type="file" :accept="imageAccept" hidden @change="pickImage" />
-    <button class="pick-image" type="button" :disabled="busy || !!image" aria-label="选择图片" title="选择图片，也可粘贴或拖入"
+    <button class="pick-image" type="button" :disabled="busy || !!image" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
       @click="picker?.click()"><ImageIcon :size="21" :stroke-width="1.8" /></button>
     <textarea ref="editor" v-model="text" aria-label="私信消息" placeholder="发消息…" rows="1" maxlength="2000"
       @keydown="keydown" @input="emit('typing', text)" />
-    <button class="send" type="submit" :disabled="!canSend" title="Enter 发送，Shift + Enter 换行">{{ busy ? '发送中' : '发送' }}</button>
+    <button class="send" type="submit" :disabled="!canSend" data-tip="Enter 发送，Shift + Enter 换行">{{ busy ? '发送中' : '发送' }}</button>
   </form>
 </template>
 

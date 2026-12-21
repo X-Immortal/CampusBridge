@@ -133,7 +133,7 @@ onMounted(refreshBlock)
         <ChatStartButton v-if="!blocked" :peer-id="userId" />
 
         <el-dropdown trigger="click" placement="bottom-end" @command="handleMoreCommand">
-          <el-button class="profile-more-btn" :disabled="busy" aria-label="更多操作" title="更多操作">
+          <el-button class="profile-more-btn" :disabled="busy" aria-label="更多操作" data-tip="更多操作">
             <MoreHorizontal :size="16" aria-hidden="true" />
           </el-button>
           <template #dropdown>

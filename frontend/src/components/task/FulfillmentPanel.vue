@@ -154,8 +154,8 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
           <HelpTip v-if="dispute?.status === 'OPEN'" label="平台处理期间" :text="disputePause(task)" />
         </strong>
         <span v-if="timing.deadline || timing.time" class="tabular"
-          :title="timing.time ? formatDateTime(latest?.submittedAt) : undefined">{{ timing.deadline || timing.time }}</span>
-        <time v-else-if="mayReview && task.completedAt" :datetime="task.completedAt" :title="formatDateTime(task.completedAt)">
+          :data-tip="timing.time ? formatDateTime(latest?.submittedAt) : undefined">{{ timing.deadline || timing.time }}</span>
+        <time v-else-if="mayReview && task.completedAt" :datetime="task.completedAt" :data-tip="formatDateTime(task.completedAt)">
           {{ noticeTime(task.completedAt) }}{{ dispute?.ruling ? ' 平台已处理' : '' }}
         </time>
       </div>

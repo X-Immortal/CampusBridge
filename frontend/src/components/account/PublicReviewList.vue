@@ -74,7 +74,7 @@ refreshOnChange(change => change.kind === 'task' && change.action === 'reviewed'
                     已实名
                   </span>
                 </div>
-                <time v-if="item.createdAt" class="muted tabular" :datetime="item.createdAt" :title="formatDateTime(item.createdAt)">
+                <time v-if="item.createdAt" class="muted tabular" :datetime="item.createdAt" :data-tip="formatDateTime(item.createdAt)">
                   {{ formatRelativeTime(item.createdAt) }}
                 </time>
               </div>

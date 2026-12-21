@@ -33,7 +33,7 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
           <Clock3 :size="15" aria-hidden="true" />
           <span>交付截止</span>
         </dt>
-        <dd class="tabular" :title="formatDateTime(task.deliveryDeadline)">
+        <dd class="tabular" :data-tip="formatDateTime(task.deliveryDeadline)">
           {{ formatDeadlineMoment(task.deliveryDeadline) }} 前
         </dd>
       </div>

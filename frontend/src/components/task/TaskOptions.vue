@@ -10,7 +10,7 @@ const taskReport = ref<InstanceType<typeof ReportButton>>()
 
 <template>
   <el-dropdown trigger="click" placement="bottom-end">
-    <el-button text circle :icon="Ellipsis" :aria-label="label" :title="label" />
+    <el-button text circle :icon="Ellipsis" :aria-label="label" :data-tip="label" />
     <template #dropdown>
       <el-dropdown-menu>
         <slot />

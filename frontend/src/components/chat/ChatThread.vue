@@ -185,7 +185,7 @@ void reload()
         <span v-else-if="typingLabel" :class="{ online: peerOnline }" class="peer-status">{{ typingLabel }}</span>
         <div class="thread-header__tools">
           <el-dropdown trigger="click" placement="bottom-end" @command="handleCommand">
-            <button type="button" class="thread-more-btn" :disabled="busy" aria-label="更多会话操作" title="更多操作">
+            <button type="button" class="thread-more-btn" :disabled="busy" aria-label="更多会话操作" data-tip="更多操作">
               <MoreHorizontal :size="22" aria-hidden="true" />
             </button>
             <template #dropdown>

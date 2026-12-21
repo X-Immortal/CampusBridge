@@ -114,9 +114,8 @@ const xLabelStep = computed(() => Math.max(1, Math.ceil(rows.value.length / 8)))
             fill="var(--color-surface)"
             :stroke="item.color"
             stroke-width="2"
-          >
-            <title>{{ row.day }} · {{ item.label }}：{{ row[item.key] }}</title>
-          </circle>
+            :data-tip="`${row.day} · ${item.label}：${row[item.key]}`"
+          />
         </g>
       </svg>
     </div>

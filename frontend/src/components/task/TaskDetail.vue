@@ -168,7 +168,7 @@ watch(candidates, () => emit('loaded'))
               <time
                 v-if="task.createdAt"
                 :datetime="task.createdAt"
-                :title="`发布于 ${formatDateTime(task.createdAt)}`"
+                :data-tip="`发布于 ${formatDateTime(task.createdAt)}`"
                 class="meta-time tabular"
               >
                 {{ formatRelativeTime(task.createdAt) }}发布

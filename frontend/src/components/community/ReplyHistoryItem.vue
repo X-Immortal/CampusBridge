@@ -33,7 +33,7 @@ function excerpt(content?: string) {
       :to="{ name: 'post-detail', params: { postId: post.id }, query: { reply: reply.id }, hash: '#post-replies' }"
     >
       <span class="reply-text"><SearchText :text="excerpt(reply.content)" :keyword="keyword" /></span>
-      <time v-if="reply.createdAt" :datetime="reply.createdAt" :title="formatDateTime(reply.createdAt)">
+      <time v-if="reply.createdAt" :datetime="reply.createdAt" :data-tip="formatDateTime(reply.createdAt)">
         {{ formatRelativeTime(reply.createdAt) }}
       </time>
       <span v-if="reply.parentReplyId" class="parent">

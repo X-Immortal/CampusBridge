@@ -50,7 +50,7 @@ const name = computed(() => props.row.authorName || '同学')
     </header>
     <p class="preserve-lines">{{ row.content }}</p>
     <div class="actions">
-      <time v-if="row.createdAt" :datetime="row.createdAt" :title="formatDateTime(row.createdAt)" class="tabular">
+      <time v-if="row.createdAt" :datetime="row.createdAt" :data-tip="formatDateTime(row.createdAt)" class="tabular">
         {{ formatShortDateTime(row.createdAt) }}
       </time>
       <template v-if="interactive">

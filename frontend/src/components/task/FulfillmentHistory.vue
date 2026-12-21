@@ -82,7 +82,7 @@ function operatorLabel(userId?: number) {
                 </BrowseLink>
                 {{ eventLabel(event) }}
               </div>
-              <time :datetime="event.createdAt" :title="formatDateTime(event.createdAt)">{{ noticeTime(event.createdAt) }}</time>
+              <time :datetime="event.createdAt" :data-tip="formatDateTime(event.createdAt)">{{ noticeTime(event.createdAt) }}</time>
             </div>
             <NegotiationSummary v-if="event.negotiationId && requests.has(event.negotiationId) && event.eventType !== 'NEGOTIATION_REQUESTED'"
               history :item="requests.get(event.negotiationId)!" />

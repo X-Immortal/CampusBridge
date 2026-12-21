@@ -59,7 +59,7 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
         <TaskOptions label="更多申请人操作" :user-id="candidate.applicantId" :user-name="candidate.nickname" user-label="举报申请人" />
       </TaskByline>
       <div class="reply">
-        <p class="preserve-lines" :title="formatDateTime(candidate.createdAt)">{{ candidate.message }}</p>
+        <p class="preserve-lines" :data-tip="formatDateTime(candidate.createdAt)">{{ candidate.message }}</p>
         <el-button plain type="primary" :disabled="busy || !recruiting || !termsVersion" @click="select(candidate)">选定此人</el-button>
       </div>
     </article>

@@ -82,7 +82,7 @@ function drag(event: PointerEvent) {
     <div
       v-if="split" :key="name" role="separator" class="pane-divider" tabindex="0" aria-orientation="vertical"
       :aria-label="label" :aria-valuemin="min" :aria-valuemax="maximum" :aria-valuenow="width"
-      title="拖动调整宽度，双击恢复默认"
+      data-tip="拖动调整宽度，双击恢复默认"
       @pointerdown.prevent="startDrag" @pointermove="drag" @lostpointercapture="saveWidth"
       @keydown.left.prevent="setWidth(width - direction * 10)" @keydown.right.prevent="setWidth(width + direction * 10)"
       @keydown.home.prevent="setWidth(min)" @keydown.end.prevent="setWidth(maximum)"

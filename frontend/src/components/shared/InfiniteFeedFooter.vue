@@ -93,7 +93,7 @@ watchEffect(onCleanup => {
     type="button"
     class="back-top-btn"
     aria-label="回到顶部"
-    title="回到顶部"
+    data-tip="回到顶部"
     @click="backToTop"
   >
     <ArrowUp :size="18" aria-hidden="true" />
