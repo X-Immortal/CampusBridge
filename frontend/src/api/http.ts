@@ -1,6 +1,6 @@
 import axios from 'axios'
 import type { AxiosRequestConfig } from 'axios'
-import type { Schema } from './types'
+import type { Result, Schema } from './types'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -70,7 +70,7 @@ async function apiError(error: unknown) {
 }
 
 async function csrfToken() {
-  return request<string>({ method: 'GET', url: '/auth/csrf', session: false })
+  return request<Result<'csrf'>>({ method: 'GET', url: '/auth/csrf', session: false })
 }
 
 http.interceptors.request.use(async (config) => {

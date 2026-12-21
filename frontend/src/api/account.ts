@@ -1,15 +1,15 @@
-import { ApiError, getBusinessImage, jsonPart, multipart, request } from './http'
-import type { Query, Result, Schema } from './types'
+import { ApiError, jsonPart, multipart, request } from './http'
+import type { JsonBody, Query, Result, Schema } from './types'
 
-export function sendEmailChangeCode(data: Schema<'EmailRequest'>) {
+export function sendEmailChangeCode(data: JsonBody<'sendEmailChangeCode'>) {
   return request<void>({ method: 'PUT', url: '/account/email', data })
 }
 
-export function confirmEmailChange(data: Schema<'EmailCodeRequest'>) {
+export function confirmEmailChange(data: JsonBody<'confirmEmailChange'>) {
   return request<void>({ method: 'PUT', url: '/account/email/confirm', data })
 }
 
-export function changePassword(data: Schema<'ChangePasswordRequest'>) {
+export function changePassword(data: JsonBody<'changePassword'>) {
   return request<void>({ method: 'PUT', url: '/account/password', data })
 }
 
@@ -41,7 +41,7 @@ export function getMyProfile() {
   return request<Result<'getMyProfile'>>({ method: 'GET', url: '/users/me/profile' })
 }
 
-export function updateMyProfile(data: Schema<'UpdateUserProfileRequest'>) {
+export function updateMyProfile(data: JsonBody<'updateMyProfile'>) {
   return request<Result<'updateMyProfile'>>({ method: 'PUT', url: '/users/me/profile', data })
 }
 
@@ -63,10 +63,6 @@ export function listMyPosts(params?: Query<'listMyPosts'>) {
 
 export function searchUsers(params?: Query<'searchUsers'>) {
   return request<Result<'searchUsers'>>({ method: 'GET', url: '/users/search', params })
-}
-
-export function readAvatar(userId: number) {
-  return getBusinessImage(`/api/v1/users/${userId}/avatar`)
 }
 
 export function getUserHomepage(userId: number) {
@@ -93,10 +89,6 @@ export function listUserPosts(userId: number, params?: Query<'publicPosts'>) {
   return request<Result<'publicPosts'>>({ method: 'GET', url: `/users/${userId}/posts`, params })
 }
 
-export function getReviewSummary(userId: number) {
-  return request<Result<'summary'>>({ method: 'GET', url: `/users/${userId}/review-summary` })
-}
-
 export function listUserReviews(userId: number, params?: Query<'list'>) {
   return request<Result<'list'>>({ method: 'GET', url: `/users/${userId}/reviews`, params })
 }
@@ -120,8 +112,4 @@ export function submitVerification(data: Schema<'CreateVerificationRequest'>, fi
 
 export function cancelCurrentVerification(verificationId: number) {
   return request<Result<'cancelCurrentVerification'>>({ method: 'DELETE', url: '/verifications/current', params: { verificationId } })
-}
-
-export function readImage(verificationId: number) {
-  return getBusinessImage(`/api/v1/verifications/${verificationId}/image`)
 }

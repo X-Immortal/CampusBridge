@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatDateTime } from '@/composables/presentation'
 import { computed } from 'vue'
+import { reportImageUrl } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { messageTypes } from '@/constants/inbox'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
@@ -32,7 +33,6 @@ const messages = computed(() => {
   }))
 })
 const remainingFiles = computed(() => (props.files ?? []).filter(fileId => !messages.value.some(item => item.fileId === fileId)))
-const imageUrl = (fileId: number) => `/api/v1/admin/reports/${props.reportId}/images/${fileId}`
 </script>
 
 <template>
@@ -49,12 +49,12 @@ const imageUrl = (fileId: number) => `/api/v1/admin/reports/${props.reportId}/im
         </div>
         <p v-if="message.text" class="preserve-lines">{{ message.text }}</p>
         <span v-if="message.context" class="muted">来源 {{ message.context }}</span>
-        <BusinessImage v-if="message.fileId" :src="imageUrl(message.fileId)" alt="消息证据图片" class="business-thumbnail" />
+        <BusinessImage v-if="message.fileId" :src="reportImageUrl(reportId, message.fileId)" alt="消息证据图片" class="business-thumbnail" />
       </el-timeline-item>
     </el-timeline>
     <div v-if="remainingFiles.length" class="actions">
       <BusinessImage
-        v-for="fileId in remainingFiles" :key="fileId" :src="imageUrl(fileId)"
+        v-for="fileId in remainingFiles" :key="fileId" :src="reportImageUrl(reportId, fileId)"
         alt="举报证据图片" class="business-thumbnail"
       />
     </div>

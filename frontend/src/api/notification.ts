@@ -17,10 +17,6 @@ export function markNotificationRead(notificationId: number) {
   return request<Result<'markRead'>>({ method: 'POST', url: `/notifications/${notificationId}/read` })
 }
 
-export function getNotification(notificationId: number) {
-  return request<Result<'getNotification'>>({ method: 'GET', url: `/notifications/${notificationId}` })
-}
-
 export function deleteNotification(notificationId: number) {
   return request<void>({ method: 'DELETE', url: `/notifications/${notificationId}` })
 }

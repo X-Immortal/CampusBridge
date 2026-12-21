@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAdminQueue, useCaseColumns } from '@/composables/useAdminPage'
 import BackLink from '@/components/shared/BackLink.vue'
-import { approveContentReview, getContentReview, rejectContentReview } from '@/api/admin'
+import { approveContentReview, contentReviewImageUrl, getContentReview, rejectContentReview } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
@@ -107,7 +107,7 @@ watch(id, () => {
               <BusinessImage
                 v-for="fileId in data.fileIds"
                 :key="fileId"
-                :src="`/api/v1/admin/content-reviews/${id}/images/${fileId}`"
+                :src="contentReviewImageUrl(id, fileId)"
                 alt="送审图片"
                 class="business-thumbnail"
               />

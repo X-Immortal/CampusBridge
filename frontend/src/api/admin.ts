@@ -1,5 +1,5 @@
-import { getBusinessImage, request } from './http'
-import type { Query, Result, Schema } from './types'
+import { apiPrefix, request } from './http'
+import type { JsonBody, Query, Result } from './types'
 
 export function listContentReviews(params?: Query<'tickets'>) {
   return request<Result<'tickets'>>({ method: 'GET', url: '/admin/content-reviews', params })
@@ -13,11 +13,11 @@ export function approveContentReview(id: number) {
   return request<Result<'approve'>>({ method: 'POST', url: `/admin/content-reviews/${id}/approve` })
 }
 
-export function ticketImage(id: number, fileId: number) {
-  return getBusinessImage(`/api/v1/admin/content-reviews/${id}/images/${fileId}`)
+export function contentReviewImageUrl(id: number, fileId: number) {
+  return `${apiPrefix}/admin/content-reviews/${id}/images/${fileId}`
 }
 
-export function rejectContentReview(id: number, data: Schema<'ReviewReason'>) {
+export function rejectContentReview(id: number, data: JsonBody<'reject'>) {
   return request<Result<'reject'>>({ method: 'POST', url: `/admin/content-reviews/${id}/reject`, data })
 }
 
@@ -53,7 +53,7 @@ export function claimDispute(id: number) {
   return request<Result<'claim'>>({ method: 'POST', url: `/admin/disputes/${id}/claim` })
 }
 
-export function ruleDispute(id: number, data: Schema<'ResolveDisputeRequest'>) {
+export function ruleDispute(id: number, data: JsonBody<'resolve'>) {
   return request<Result<'resolve'>>({ method: 'POST', url: `/admin/disputes/${id}/ruling`, data })
 }
 
@@ -81,15 +81,15 @@ export function getReport(id: number) {
   return request<Result<'report'>>({ method: 'GET', url: `/admin/reports/${id}` })
 }
 
-export function dismissReport(id: number, data: Schema<'DismissReportRequest'>) {
+export function dismissReport(id: number, data: JsonBody<'dismiss'>) {
   return request<Result<'dismiss'>>({ method: 'POST', url: `/admin/reports/${id}/dismiss`, data })
 }
 
-export function reportImage(id: number, fileId: number) {
-  return getBusinessImage(`/api/v1/admin/reports/${id}/images/${fileId}`)
+export function reportImageUrl(id: number, fileId: number) {
+  return `${apiPrefix}/admin/reports/${id}/images/${fileId}`
 }
 
-export function punishReport(id: number, data: Schema<'PunishReportRequest'>) {
+export function punishReport(id: number, data: JsonBody<'punish'>) {
   return request<Result<'punish'>>({ method: 'POST', url: `/admin/reports/${id}/punish`, data })
 }
 
@@ -97,15 +97,11 @@ export function listVerifications(params?: Query<'listVerifications'>) {
   return request<Result<'listVerifications'>>({ method: 'GET', url: '/admin/verifications', params })
 }
 
-export function listPendingVerifications(params?: Query<'listPendingVerifications'>) {
-  return request<Result<'listPendingVerifications'>>({ method: 'GET', url: '/admin/verifications/pending', params })
-}
-
 export function approveVerification(id: number) {
   return request<Result<'approveVerification'>>({ method: 'POST', url: `/admin/verifications/${id}/approve` })
 }
 
-export function rejectVerification(id: number, data: Schema<'ReasonRequest'>) {
+export function rejectVerification(id: number, data: JsonBody<'rejectVerification'>) {
   return request<Result<'rejectVerification'>>({ method: 'POST', url: `/admin/verifications/${id}/reject`, data })
 }
 
@@ -113,7 +109,7 @@ export function listAdminUsers(params?: Query<'listAdminUsers'>) {
   return request<Result<'listAdminUsers'>>({ method: 'GET', url: '/admin/users', params })
 }
 
-export function disableAdminUser(userId: number, data: Schema<'DisableAccountRequest'> = {}) {
+export function disableAdminUser(userId: number, data: JsonBody<'disableUser'> = {}) {
   return request<void>({ method: 'POST', url: `/admin/users/${userId}/disable`, data })
 }
 

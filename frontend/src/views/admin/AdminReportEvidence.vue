@@ -3,7 +3,7 @@ import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAdminQueue, useCaseColumns } from '@/composables/useAdminPage'
 import BackLink from '@/components/shared/BackLink.vue'
-import { getReport } from '@/api/admin'
+import { getReport, reportImageUrl } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
@@ -100,7 +100,7 @@ watch(id, reload, { immediate: true })
             <div v-else-if="data.evidenceFileIds?.length" class="actions">
               <BusinessImage
                 v-for="fileId in data.evidenceFileIds" :key="fileId"
-                :src="`/api/v1/admin/reports/${id}/images/${fileId}`" alt="举报证据图片" class="business-thumbnail"
+                :src="reportImageUrl(id, fileId)" alt="举报证据图片" class="business-thumbnail"
               />
             </div>
           </div>

@@ -1,11 +1,7 @@
-import { getBusinessImage, jsonPart, multipart, request } from './http'
-import type { Query, Result, Schema } from './types'
+import { jsonPart, multipart, request } from './http'
+import type { JsonBody, Query, Result } from './types'
 
-export function listPosts(params?: Query<'listPosts'>) {
-  return request<Result<'listPosts'>>({ method: 'GET', url: '/posts', params })
-}
-
-export function createPost(data: Schema<'CreatePostRequest'>, files: readonly File[] = []) {
+export function createPost(data: JsonBody<'createPostWithImages'>, files: readonly File[] = []) {
   return request<Result<'createPostWithImages'>>({ method: 'POST', url: '/posts', data: files.length ? multipart({ data: jsonPart(data), files }) : data })
 }
 
@@ -29,7 +25,7 @@ export function getPostDetail(postId: number) {
   return request<Result<'getPostDetail'>>({ method: 'GET', url: `/posts/${postId}` })
 }
 
-export function updatePost(postId: number, data: Schema<'UpdatePostRequest'>, files: readonly File[] = []) {
+export function updatePost(postId: number, data: JsonBody<'updatePost'>, files: readonly File[] = []) {
   return request<Result<'updatePost'>>({
     method: 'PUT',
     url: `/posts/${postId}`,
@@ -41,15 +37,11 @@ export function closePost(postId: number) {
   return request<Result<'closePost'>>({ method: 'POST', url: `/posts/${postId}/close` })
 }
 
-export function readImage_1(postId: number, fileId: number) {
-  return getBusinessImage(`/api/v1/posts/${postId}/images/${fileId}`)
-}
-
 export function cancelInteraction(postId: number, params: Query<'cancelInteraction'>) {
   return request<void>({ method: 'DELETE', url: `/posts/${postId}/interactions`, params })
 }
 
-export function createInteraction(postId: number, data: Schema<'CreatePostInteractionRequest'>) {
+export function createInteraction(postId: number, data: JsonBody<'createInteraction'>) {
   return request<Result<'createInteraction'>>({ method: 'POST', url: `/posts/${postId}/interactions`, data })
 }
 
@@ -69,7 +61,7 @@ export function listReplyChildren(postId: number, rootReplyId: number, params?: 
   return request<Result<'listChildren'>>({ method: 'GET', url: `/posts/${postId}/replies/${rootReplyId}/children`, params })
 }
 
-export function createReply(postId: number, data: Schema<'CreateReplyRequest'>) {
+export function createReply(postId: number, data: JsonBody<'createReply'>) {
   return request<Result<'createReply'>>({ method: 'POST', url: `/posts/${postId}/replies`, data })
 }
 

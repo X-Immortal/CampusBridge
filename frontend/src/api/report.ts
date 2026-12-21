@@ -1,11 +1,11 @@
 import { request } from './http'
-import type { Query, Result, Schema } from './types'
+import type { JsonBody, Query, Result } from './types'
 
 export function listMyReports(params?: Query<'mine'>) {
   return request<Result<'mine'>>({ method: 'GET', url: '/reports', params })
 }
 
-export function submitReport(data: Schema<'CreateReport'>) {
+export function submitReport(data: JsonBody<'submit'>) {
   return request<Result<'submit'>>({ method: 'POST', url: '/reports', data })
 }
 
