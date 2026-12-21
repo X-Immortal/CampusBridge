@@ -1,0 +1,44 @@
+import { after, before, it } from 'node:test'
+import { chromium, type Browser, type Page, type Route } from 'playwright'
+import { preview, type PreviewServer } from 'vite'
+
+let server: PreviewServer
+let browser: Browser
+
+export const me = { id: 2, userId: 2, role: 'USER', nickname: '小陈', verified: true }
+const token = 'test.' + btoa(JSON.stringify({ sub: '2', sid: 'test', role: me.role, verified: true })) + '.test'
+export const post = { id: 1, authorId: 2, authorName: me.nickname, title: '同学们在哪里自习', content: '有没有推荐的地方？',
+  status: 'PUBLISHED', viewerLiked: false, viewerMarked: false, likeCount: 3, markCount: 0, replyCount: 0 }
+export const result = (route: Route, data: unknown) => route.fulfill({ json: { code: 'SUCCESS', data } })
+const fixtures: Record<string, unknown> = {
+  '/auth/refresh': { accessToken: token }, '/auth/csrf': 'test', '/users/me': me,
+  '/users/me/profile': me, '/users/2/profile': me, '/users/2': me, '/chat/ws-ticket': { ticket: 'test' },
+  '/posts/tags/recommended': [], '/points': { balance: 80, frozenBalance: 0 }
+}
+
+before(async () => {
+  server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false, proxy: {} } })
+  browser = await chromium.launch()
+})
+after(async () => {
+  await browser?.close()
+  await server?.close()
+})
+
+export function siteUrl(path = '/') {
+  return new URL(path, server.resolvedUrls!.local[0]).href
+}
+
+export function browserTest(name: string, run: (page: Page) => Promise<void>) {
+  it(name, async t => {
+    const context = await browser.newContext({ baseURL: siteUrl(), locale: 'zh-CN' })
+    t.after(() => context.close())
+    context.setDefaultTimeout(5000)
+    await context.routeWebSocket('**/*', () => {})
+    await context.route('**/api/v1/**', route => {
+      const path = new URL(route.request().url()).pathname.slice('/api/v1'.length)
+      return result(route, fixtures[path] ?? (path.endsWith('-count') ? 0 : { items: [], total: 0, page: 1, size: 20 }))
+    })
+    await run(await context.newPage())
+  })
+}
