@@ -11,6 +11,7 @@ import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import { formatRecordTime } from '@/composables/presentation'
 import { useQueryChoice } from '@/composables/useQueryChoice'
+import { useQueryPage } from '@/composables/useQueryPage'
 import { useRequest } from '@/composables/useRequest'
 import { myReportStatuses, reportTargets } from '@/constants/governance'
 
@@ -21,10 +22,7 @@ const icons = { POST: FileText, TASK: ClipboardList, USER: UserRound, REPLY: Mes
 const route = useRoute()
 const router = useRouter()
 const status = useQueryChoice('status', Object.keys(myReportStatuses) as Status[])
-const page = computed(() => {
-  const value = Number(route.query.page)
-  return Number.isSafeInteger(value) && value > 0 ? value : 1
-})
+const page = useQueryPage(() => ({ status: status.value }))
 const expandedId = computed(() => Number(route.query.expanded) || 0)
 
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listMyReports>>>()
@@ -110,10 +108,7 @@ function showList(filter?: Status, current = 1, expanded?: number) {
             </div>
           </div>
         </article>
-        <PagePagination
-          :model-value="page" :total="data?.total" :size="data?.size" :pager-count="5"
-          @update:model-value="showList(status, $event)"
-        />
+        <PagePagination v-model="page" :total="data?.total" :size="data?.size" :pager-count="5" />
       </LoadState>
     </section>
   </MyShell>

@@ -23,8 +23,8 @@ const reload = () => load(() =>
 )
 
 watch([() => props.userId, () => props.kind], () => {
-  page.value = 1
-  void reload()
+  if (page.value === 1) void reload()
+  else page.value = 1
 }, { immediate: true })
 watch(page, reload)
 refreshOnChange(change => change.kind === 'follow', reload)

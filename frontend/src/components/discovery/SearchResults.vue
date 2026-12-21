@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { searchUsers } from '@/api/account'
 import type { Query, Result } from '@/api/types'
+import { useQueryPage } from '@/composables/useQueryPage'
 import { useRequest } from '@/composables/useRequest'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
@@ -15,15 +16,11 @@ import SearchNav from './SearchNav.vue'
 const props = defineProps<{ filters: Query<'listContent'> }>()
 const emit = defineEmits<{ topic: [tag: string] }>()
 const route = useRoute()
-const router = useRouter()
 const session = useSessionStore()
 const search = useDiscoverySearch()
 const feed = useTemplateRef('feed')
 const peopleOnly = computed(() => search.view === 'people')
-const page = computed({
-  get: () => peopleOnly.value ? Math.max(1, Math.floor(Number(route.query.page) || 1)) : 1,
-  set: value => { void router.replace({ query: { ...route.query, page: value } }) }
-})
+const page = useQueryPage()
 const showPeople = computed(() => !!session.identity &&
   (peopleOnly.value || (search.view === 'latest' && !props.filters.followingOnly)))
 const { data: people, loading, error, load } = useRequest<Result<'searchUsers'>>()
@@ -33,7 +30,7 @@ const filtered = computed(() => props.filters.followingOnly || props.filters.tag
 
 function reloadPeople() {
   people.value = undefined
-  if (showPeople.value) void load(() => searchUsers({ keyword: search.keyword, page: page.value, size: 12 }))
+  if (showPeople.value) void load(() => searchUsers({ keyword: search.keyword, page: peopleOnly.value ? page.value : 1, size: 12 }))
 }
 watch([showPeople, () => search.keyword, page, () => session.identity?.id], reloadPeople, { immediate: true })
 </script>

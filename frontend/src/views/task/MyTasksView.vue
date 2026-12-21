@@ -10,6 +10,7 @@ import type { Schema } from '@/api/types'
 import { useTaskRecords, type TaskBoard } from '@/composables/task/useTaskRecords'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import EmptyState from '@/components/shared/EmptyState.vue'
+import PagePagination from '@/components/shared/PagePagination.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import ResizableColumns from '@/components/shared/ResizableColumns.vue'
 import TaskEmptyOverview from '@/components/task/TaskEmptyOverview.vue'
@@ -208,9 +209,8 @@ watch(draft, restoreDetail, { flush: 'post' })
                 :to="destination(row)" :replace="wide" :record="row" :selected="current === row" />
             </template>
           </LoadState>
-          <el-pagination v-if="!error && (records?.result.total ?? 0) > (records?.result.size ?? 12)"
-            v-model:current-page="page" size="small" layout="prev, pager, next" :pager-count="5"
-            :total="records?.result.total" :page-size="records?.result.size" />
+          <PagePagination v-if="!error" v-model="page" variant="sidebar"
+            :total="records?.result.total" :size="records?.result.size ?? 12" />
         </template>
       </div>
 

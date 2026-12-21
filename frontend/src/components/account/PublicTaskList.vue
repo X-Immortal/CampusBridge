@@ -1,22 +1,17 @@
 <script setup lang="ts">
 import { refreshOnChange } from '@/composables/tabChanges'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { publicTasks } from '@/api/account'
-import type { Result } from '@/api/types'
-import { useRequest } from '@/composables/useRequest'
-import { profileTask, useProfileScroll } from '@/composables/profile'
+import { profileTask, useProfilePage } from '@/composables/profile'
 import FeedCard from '@/components/discovery/FeedCard.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
 const props = defineProps<{ userId: number }>()
 const page = defineModel<number>('page', { required: true })
-const { data, loading, error, load } = useRequest<Result<'publicTasks'>>()
+const { data, loading, error, reload } = useProfilePage(() => props.userId, page, publicTasks)
 const tasks = computed(() => data.value?.items?.map(profileTask))
-const reload = () => load(() => publicTasks(props.userId, { page: page.value, size: 10 }))
 
-watch([() => props.userId, page], reload, { immediate: true })
-useProfileScroll(loading)
 refreshOnChange(change => change.kind === 'task' &&
   (change.action === 'published' || !!data.value?.items?.some(task => task.id === change.taskId)), reload)
 </script>

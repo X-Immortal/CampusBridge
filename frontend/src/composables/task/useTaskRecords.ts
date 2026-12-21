@@ -4,6 +4,7 @@ import { listMyTasks, listPendingTasks } from '@/api/account'
 import { pageMyApplications, pageTaskDrafts } from '@/api/task'
 import type { Query } from '@/api/types'
 import { applicationStatuses, taskSorts, taskStatuses } from '@/constants/task'
+import { useQueryPage } from '@/composables/useQueryPage'
 import { useRequest } from '@/composables/useRequest'
 import { recordItem, roleRecord, taskRecordQuery, taskRecordTime, type TaskRecord } from './taskOverview'
 import { useTaskOverviewStore } from '@/stores/task-overview'
@@ -59,10 +60,7 @@ export function useTaskRecords(board: ComputedRef<TaskBoard>) {
     if (key === 'q' && failure) searchText.value = keyword.value ?? ''
   }
 
-  const page = computed({
-    get: () => Math.max(1, Math.floor(Number(route.query.page) || 1)),
-    set: value => { void router.replace({ query: { ...taskRecordQuery(route.query), page: value > 1 ? value : undefined } }) }
-  })
+  const page = useQueryPage(taskRecordQuery)
 
   async function fetchRecords() {
     const params = { page: page.value, size: pageSize, keyword: keyword.value }

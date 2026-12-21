@@ -9,6 +9,7 @@ import { getUserHomepage } from '@/api/account'
 import type { Result } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { profileReviewSummary } from '@/composables/profile'
+import { useQueryPage } from '@/composables/useQueryPage'
 import { useRequest } from '@/composables/useRequest'
 import { usePageTitle } from '@/composables/usePageTitle'
 import MyPostsView from '@/views/community/MyPostsView.vue'
@@ -46,13 +47,7 @@ const activeTab = computed<ProfileTab>(() => {
   const visible = isSelf.value ? [...tabs, ...privateTabs] : tabs
   return visible.find(item => item.key === route.query.tab)?.key ?? 'posts'
 })
-const page = computed({
-  get: () => {
-    const value = Number(route.query.page)
-    return Number.isSafeInteger(value) && value > 0 ? value : 1
-  },
-  set: value => { void router.replace({ query: { ...route.query, page: value > 1 ? value : undefined } }) }
-})
+const page = useQueryPage()
 
 function selectTab(tab: ProfileTab) {
   if (tab === activeTab.value) return

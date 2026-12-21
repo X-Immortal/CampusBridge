@@ -481,3 +481,31 @@ it('用户封禁只在限时封禁时提交天数，再次打开恢复默认值'
   await dialog.waitFor({ state: 'hidden' })
   assert.deepEqual(payloads, [{}, { days: 7 }])
 })
+
+it('主页分页忽略无效页码，切换栏目后恢复各自页码，窄屏保留翻页入口', async () => {
+  await page.route('**/api/v1/users/4/profile', route => result(route, { userId: 4, nickname: '小林' }))
+  const reads: string[] = []
+  await page.route('**/api/v1/users/4/posts?*', route => {
+    const query = new URL(route.request().url()).searchParams
+    const current = query.get('page')
+    reads.push(`${current}/${query.get('size')}`)
+    return result(route, { items: [{ ...post, authorId: 4, title: `第 ${current} 页的帖子` }], total: 12, size: 10 })
+  })
+  await page.goto('/users/4?page=1.5')
+  await page.getByText('第 1 页的帖子').waitFor()
+  await page.locator('.el-pager').getByText('2', { exact: true }).click()
+  await page.getByText('第 2 页的帖子').waitFor()
+  const tabs = page.getByRole('navigation', { name: '主页栏目' })
+  await tabs.getByRole('button', { name: '任务' }).click()
+  await page.getByText('暂无任务', { exact: true }).waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('page'), null)
+  assert.equal(await page.locator('.el-pagination').count(), 0)
+  await page.setViewportSize({ width: 390, height: 760 })
+  await tabs.getByRole('button', { name: '帖子' }).click()
+  await page.getByText('第 2 页的帖子').waitFor()
+  await page.getByText('2 / 2', { exact: true }).waitFor()
+  await page.locator('.el-pagination .btn-prev').click()
+  await page.getByText('第 1 页的帖子').waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('page'), null)
+  assert.deepEqual(reads, ['1/10', '2/10', '2/10', '1/10'])
+})

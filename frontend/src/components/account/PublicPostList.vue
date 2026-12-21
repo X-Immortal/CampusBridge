@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { refreshOnChange } from '@/composables/tabChanges'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { listUserPosts } from '@/api/account'
-import type { Result } from '@/api/types'
-import { useRequest } from '@/composables/useRequest'
-import { profilePost, useProfileScroll } from '@/composables/profile'
+import { profilePost, useProfilePage } from '@/composables/profile'
 import FeedCard from '@/components/discovery/FeedCard.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -13,13 +11,9 @@ import PagePagination from '@/components/shared/PagePagination.vue'
 const props = defineProps<{ userId: number }>()
 const router = useRouter()
 const page = defineModel<number>('page', { required: true })
-const { data, loading, error, load } = useRequest<Result<'publicPosts'>>()
-
+const { data, loading, error, reload } = useProfilePage(() => props.userId, page, listUserPosts)
 const posts = computed(() => data.value?.items?.map(profilePost))
-const reload = () => load(() => listUserPosts(props.userId, { page: page.value, size: 10 }))
 
-watch([() => props.userId, page], reload, { immediate: true })
-useProfileScroll(loading)
 refreshOnChange(change => change.kind === 'post' && !!data.value?.items?.some(post => post.id === change.postId), reload)
 
 function openTopic(tag: string) {

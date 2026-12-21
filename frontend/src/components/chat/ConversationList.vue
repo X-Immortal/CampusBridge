@@ -10,6 +10,7 @@ import { useAction, useRequest } from '@/composables/useRequest'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useInboxStore } from '@/stores/inbox'
 import { useSessionStore } from '@/stores/session'
+import PagePagination from '@/components/shared/PagePagination.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import ChatAvatar from '@/components/chat/ChatAvatar.vue'
 
@@ -180,11 +181,8 @@ async function readConversations() {
             </div>
           </router-link>
         </div>
-        <el-pagination
-          v-if="(conversations.data.value?.total ?? 0) > (conversations.data.value?.size ?? 20)"
-          v-model:current-page="page" size="small" layout="prev, pager, next" :pager-count="5"
-          :total="conversations.data.value?.total" :page-size="conversations.data.value?.size"
-        />
+        <PagePagination v-model="page" variant="sidebar"
+          :total="conversations.data.value?.total" :size="conversations.data.value?.size" />
       </LoadState>
     </template>
   </div>

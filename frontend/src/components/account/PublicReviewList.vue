@@ -2,14 +2,11 @@
 import { refreshOnChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
-import { watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { BadgeCheck, Star } from '@lucide/vue'
 import { listUserReviews } from '@/api/account'
-import type { Result } from '@/api/types'
-import { useRequest } from '@/composables/useRequest'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
-import { type ProfileReviewSummary, useProfileScroll } from '@/composables/profile'
+import { type ProfileReviewSummary, useProfilePage } from '@/composables/profile'
 import { taskRoles } from '@/constants/task'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -22,10 +19,8 @@ const props = defineProps<{
 }>()
 const router = useRouter()
 const page = defineModel<number>('page', { required: true })
-const { data, loading, error, load } = useRequest<Result<'list'>>()
-const reload = () => load(() => listUserReviews(props.userId, { page: page.value, size: 10 }))
-watch([() => props.userId, page], reload, { immediate: true })
-useProfileScroll(loading)
+const { data, loading, error, reload } = useProfilePage(() => props.userId, page, listUserReviews)
+
 refreshOnChange(change => change.kind === 'task' && change.action === 'reviewed', reload)
 </script>
 
@@ -93,7 +88,7 @@ refreshOnChange(change => change.kind === 'task' && change.action === 'reviewed'
         </article>
       </div>
     </LoadState>
-    <PagePagination v-model="page" :size="data?.size" :total="data?.total" layout="prev, pager, next" :pager-count="5" />
+    <PagePagination v-model="page" :size="data?.size" :total="data?.total" variant="simple" />
   </div>
 </template>
 

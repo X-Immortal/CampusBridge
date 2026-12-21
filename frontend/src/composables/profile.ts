@@ -1,5 +1,6 @@
 import { onMounted, watch, type Ref } from 'vue'
 import type { Schema } from '@/api/types'
+import { useRequest } from './useRequest'
 import { taskRoles } from '@/constants/task'
 
 export type ProfileItem = Omit<Schema<'ContentItemView'>, 'itemType' | 'status'> & (
@@ -59,6 +60,18 @@ export function profileReviewSummary(summary: Schema<'ReviewSummary'>) {
     reviewCount,
     roles
   }
+}
+
+export function useProfilePage<T>(
+  userId: () => number,
+  page: Ref<number>,
+  fetchPage: (id: number, query: { page: number; size: number }) => Promise<T>
+) {
+  const { data, loading, error, load } = useRequest<T>()
+  const reload = () => load(() => fetchPage(userId(), { page: page.value, size: 10 }))
+  watch([userId, page], reload, { immediate: true })
+  useProfileScroll(loading)
+  return { data, loading, error, reload }
 }
 
 // 路由返回时主页的资料和列表分两次加载，等列表渲染后再应用历史位置。

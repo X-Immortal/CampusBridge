@@ -10,6 +10,7 @@ import { ElMessageBox } from 'element-plus'
 import { taskNoticeDestination } from '@/composables/task/taskOverview'
 import { deleteNotification, listNotifications, markNotificationRead } from '@/api/notification'
 import type { Schema } from '@/api/types'
+import { useQueryPage } from '@/composables/useQueryPage'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useNotificationStore } from '@/stores/notification'
 import { useNotificationVisitStore } from '@/stores/notification-visit'
@@ -31,10 +32,7 @@ const visit = useNotificationVisitStore()
 
 const noticeScroll = ref<HTMLElement>()
 let restoreTop = visit.openList(Number(router.options.history.state.position))
-const channelPage = computed({
-  get: () => Math.max(1, Math.floor(Number(route.query.page) || 1)),
-  set: value => { void router.replace({ query: { ...route.query, page: value > 1 ? value : undefined } }) }
-})
+const channelPage = useQueryPage()
 
 const noticeFeed = useRequest<Awaited<ReturnType<typeof listNotifications>>>()
 const { busy, run } = useAction()
