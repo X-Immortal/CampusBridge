@@ -175,10 +175,11 @@ it('私信搜索按回车只查一次，更换关键词后立即移除旧候选�
 })
 
 it('切换私信和通知时分别保留栏宽，通知页按分类检索', async () => {
-  const requests: URLSearchParams[] = []
   await page.route('**/api/v1/notifications?*', route => {
-    requests.push(new URL(route.request().url()).searchParams)
-    return result(route, { items: [], total: 0 })
+    const query = new URL(route.request().url()).searchParams
+    const match = query.get('category') === 'TASK' && query.get('keyword') === '取书'
+    const items = match ? [{ id: 1, title: '取书任务已完成', relatedType: 'TASK', relatedId: 7 }] : []
+    return result(route, { items, total: items.length })
   })
   await page.goto('/workspace/messages?tab=private')
   const handle = page.getByRole('separator', { name: '调整会话列表宽度' })
@@ -193,17 +194,19 @@ it('切换私信和通知时分别保留栏宽，通知页按分类检索', asyn
   const navigation = page.getByLabel('消息分类')
   await navigation.getByText('通知', { exact: true }).click()
   const noticeHandle = page.getByRole('separator', { name: '调整通知分类宽度' })
+  const noticeWidth = Number(await noticeHandle.getAttribute('aria-valuenow'))
   await noticeHandle.press('ArrowRight')
+  assert.equal(Number(await noticeHandle.getAttribute('aria-valuenow')), noticeWidth + 10)
   await page.getByRole('button', { name: '任务进展' }).click()
   await page.getByRole('heading', { name: '任务进展' }).waitFor()
   const search = page.getByPlaceholder('搜索通知')
   await search.fill('取书')
   await search.press('Enter')
-  await page.getByText('没有符合条件的通知').waitFor()
-  assert.equal(requests.at(-1)?.get('category'), 'TASK')
-  assert.equal(requests.at(-1)?.get('keyword'), '取书')
+  await page.getByText('取书任务已完成', { exact: true }).waitFor()
   await navigation.getByText('私信', { exact: true }).click()
   assert.equal(await handle.getAttribute('aria-valuenow'), resized)
+  await navigation.getByText('通知', { exact: true }).click()
+  assert.equal(Number(await noticeHandle.getAttribute('aria-valuenow')), noticeWidth + 10)
 })
 
 it('保存草稿使用当前版本，冲突后保留输入并可另存为新草稿', async () => {
