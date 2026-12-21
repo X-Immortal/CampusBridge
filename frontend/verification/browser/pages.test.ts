@@ -124,6 +124,48 @@ it('刷新时帖子已不可见，不再显示原帖和编辑器', async () => {
   assert.equal(await page.locator('textarea').count(), 0)
 })
 
+for (const flow of ['注册', '重置密码', '修改密码']) {
+  it(`${flow}校验两次密码并仅提交对应凭据`, async () => {
+    const password = 'Campus2026'
+    const email = 'student@example.test'
+    const register = flow === '注册'
+    const editing = flow === '修改密码'
+    const endpoint = register ? 'register' : 'password'
+    const action = editing ? '确认修改' : flow
+    let submitted: unknown
+    await page.route(editing ? '**/api/v1/account/password' : `**/api/v1/auth/${endpoint}/confirm`, route => {
+      submitted = route.request().postDataJSON()
+      return result(route, null)
+    })
+    if (editing) {
+      await page.goto('/workspace/profile?section=password')
+      await page.getByLabel('当前密码', { exact: true }).fill('Previous123')
+    } else {
+      await page.route(`**/api/v1/auth/${endpoint}/verify-code`, route =>
+        result(route, register ? { registrationToken: 'test' } : { resetToken: 'test' }))
+      await page.goto(register ? '/register' : '/reset-password')
+      assert.equal(await page.locator('input[type=password]').count(), 0)
+      await page.getByLabel('邮箱', { exact: true }).fill(email)
+      await page.getByLabel('邮箱验证码').fill('123456')
+      await page.getByRole('button', { name: '下一步' }).click()
+      await page.locator('input[autocomplete="new-password"]:focus').waitFor()
+    }
+    const fields = page.locator('input[autocomplete="new-password"]')
+    const submit = page.getByRole('button', { name: action, exact: true })
+    await fields.first().fill(password)
+    await fields.last().fill('Different123')
+    await submit.click()
+    await page.getByText('两次输入的密码不一致').waitFor()
+    assert.equal(submitted, undefined)
+    await fields.last().fill(password)
+    await submit.click()
+    if (editing) await page.waitForURL('**/workspace/profile?section=security')
+    else await page.waitForURL('**/auth')
+    assert.deepEqual(submitted, editing ? { oldPassword: 'Previous123', newPassword: password }
+      : register ? { email, password, registrationToken: 'test' } : { email, newPassword: password, resetToken: 'test' })
+  })
+}
+
 it('资料编辑和头像卡片共用一次查询，上传头像及跨页同步保留未保存的昵称', async () => {
   const context = page.context()
   let reads = 0

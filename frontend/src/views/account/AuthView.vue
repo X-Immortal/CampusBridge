@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { ApiError } from '@/api/http'
-import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { FormInstance, InputInstance } from 'element-plus'
+import type { FormInstance } from 'element-plus'
 import {
   confirmPasswordReset, confirmRegistration, sendRegistrationCode, sendResetCode, verifyRegistrationCode, verifyResetCode
 } from '@/api/auth'
 import { useSessionStore } from '@/stores/session'
-import { codeRules, emailRules, nicknameRules, passwordConfirmation, passwordRules } from '@/constants/validation'
+import { codeRules, emailRules, nicknameRules } from '@/constants/validation'
 import { useAction } from '@/composables/useRequest'
 import { safeRedirect } from '@/router'
 import EmailCodeField from '@/components/account/EmailCodeField.vue'
+import PasswordFields from '@/components/account/PasswordFields.vue'
 import BrandLogo from '@/components/shared/BrandLogo.vue'
 
 const props = defineProps<{ mode: 'login' | 'register' | 'reset' }>()
@@ -19,12 +20,11 @@ const route = useRoute()
 const session = useSessionStore()
 const form = ref<FormInstance>()
 const values = reactive({ email: '', code: '', password: '', confirmPassword: '', nickname: '' })
-const passwordInput = ref<InputInstance>()
+const passwordFields = useTemplateRef('passwordFields')
 const verificationToken = ref('')
 const stage = computed(() => props.mode !== 'login' && !verificationToken.value ? 'verify' : props.mode)
 const submitLabels = { login: '登录', register: '注册', verify: '下一步', reset: '重置密码' }
 const loginPasswordRules = [{ required: true, message: '请输入密码' }]
-const confirmPasswordRules = passwordConfirmation(() => values.password)
 
 const backToLogin = computed(() => ({ name: 'login', query: route.query }))
 const { busy, run } = useAction()
@@ -39,12 +39,6 @@ watch(() => props.mode, () => {
   clearCredentials()
   values.nickname = ''
 })
-
-function checkPasswordMatch() {
-  if (values.password && values.confirmPassword) {
-    void form.value?.validateField('confirmPassword').catch(() => false)
-  }
-}
 
 async function validateEmail() {
   return form.value?.validateField('email').catch(() => false) ?? false
@@ -116,7 +110,7 @@ async function submit() {
   } else if (stage.value === 'verify') {
     if (await run(verifyEmail)) {
       await nextTick()
-      if (verificationToken.value) passwordInput.value?.focus()
+      if (verificationToken.value) passwordFields.value?.focus()
     }
   } else {
     const message = props.mode === 'register' ? '注册成功，请登录' : '密码已重置，请重新登录'
@@ -152,33 +146,21 @@ async function submit() {
         />
       </el-form-item>
 
-      <div v-if="stage !== 'verify'" class="password-field" :class="{ 'login-password': mode === 'login' }">
-        <el-form-item
-          :label="mode === 'reset' ? '新密码' : '密码'" prop="password"
-          :rules="mode === 'login' ? loginPasswordRules : passwordRules"
-        >
+      <div v-if="stage === 'login'" class="login-password">
+        <el-form-item label="密码" prop="password" :rules="loginPasswordRules">
           <el-input
-            ref="passwordInput" v-model="values.password" type="password" show-password aria-required="true"
-            :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
-            :aria-describedby="mode !== 'login' ? 'password-requirements' : undefined"
-            :validate-event="false" @input="form?.clearValidate(['password', 'confirmPassword'])" @blur="checkPasswordMatch"
+            v-model="values.password" type="password" show-password aria-required="true" autocomplete="current-password"
+            :validate-event="false" @input="form?.clearValidate('password')"
           />
         </el-form-item>
-        <router-link v-if="mode === 'login'" class="forgot-password" :to="{ name: 'reset-password', query: route.query }">
+        <router-link class="forgot-password" :to="{ name: 'reset-password', query: route.query }">
           忘记密码？
         </router-link>
-        <span v-else id="password-requirements" class="password-help">8～32 位，含字母和数字</span>
       </div>
-
-      <el-form-item
-        v-if="stage === 'register' || stage === 'reset'" :label="mode === 'reset' ? '确认新密码' : '确认密码'"
-        prop="confirmPassword" :rules="confirmPasswordRules"
-      >
-        <el-input
-          v-model="values.confirmPassword" type="password" show-password autocomplete="new-password" aria-required="true"
-          :validate-event="false" @input="form?.clearValidate('confirmPassword')" @blur="checkPasswordMatch"
-        />
-      </el-form-item>
+      <PasswordFields
+        v-else-if="stage !== 'verify'" ref="passwordFields" v-model:password="values.password"
+        v-model:confirm-password="values.confirmPassword" :label="mode === 'reset' ? '新密码' : '密码'"
+      />
 
       <el-form-item v-if="stage === 'register'" label="昵称" prop="nickname" :rules="nicknameRules">
         <el-input
@@ -209,6 +191,7 @@ async function submit() {
 <style scoped>
 .auth-panel {
   --el-component-size: 40px;
+  --password-help-size: 0.875rem;
   width: min(100%, 432px);
   padding: 30px 32px;
   background: var(--color-surface);
@@ -245,7 +228,6 @@ a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .auth-panel :deep(.el-form-item__error) { line-height: 1.3; }
 .auth-panel :deep(.code-field .el-button) { height: var(--el-component-size); }
 
-.password-field { position: relative; }
 .login-password {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -261,16 +243,6 @@ a:hover { text-decoration: underline; text-underline-offset: 4px; }
   color: var(--color-text-secondary);
 }
 .forgot-password:is(:hover, :focus-visible) { color: var(--color-brand); }
-.password-help {
-  color: var(--color-text-secondary);
-  position: absolute;
-  top: 0;
-  right: 0;
-  line-height: 22px;
-  font-size: 0.875rem;
-}
-.password-field:not(:focus-within) .password-help,
-.password-field .is-error + .password-help { visibility: hidden; }
 
 .auth-submit {
   width: 100%;
