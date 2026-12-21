@@ -23,8 +23,21 @@ export const authRoutes: RouteRecordRaw[] = [
 ]
 
 export default [
-  { path: 'workspace/profile', alias: '/account', name: 'account', component: () => import('@/views/account/AccountView.vue'), meta: { title: '个人资料', auth: true } },
+  {
+    path: 'workspace/profile', alias: '/account', name: 'account',
+    component: () => import('@/views/account/AccountView.vue'),
+    meta: { title: '个人资料', auth: true, section: 'account' }
+  },
   { path: 'workspace/settings', redirect: { name: 'account', query: { section: 'security' } } },
-  { path: 'workspace/points', name: 'points', component: () => import('@/views/account/PointsView.vue'), meta: { title: '积分账户', auth: true } },
-  { path: 'users/:userId(\\d+)', name: 'user-profile', meta: { title: '个人主页' }, component: () => import('@/views/account/PublicProfileView.vue'), props: route => ({ userId: Number(route.params.userId) }) }
+  {
+    path: 'workspace/points', name: 'points',
+    component: () => import('@/views/account/PointsView.vue'),
+    meta: { title: '积分账户', auth: true, section: 'account' }
+  },
+  {
+    path: 'users/:userId(\\d+)', name: 'user-profile',
+    component: () => import('@/views/account/PublicProfileView.vue'),
+    props: route => ({ userId: Number(route.params.userId) }),
+    meta: { title: '个人主页', section: 'account', layout: 'profile' }
+  }
 ] satisfies RouteRecordRaw[]

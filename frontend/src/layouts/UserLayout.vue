@@ -10,6 +10,7 @@ import {
   PenLine,
   Plus
 } from '@lucide/vue'
+import { useBrowsing } from '@/stores/browsing'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
 import { useTaskOverviewStore } from '@/stores/task-overview'
@@ -23,6 +24,7 @@ const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 const search = useDiscoverySearch()
+const browsing = useBrowsing()
 const inbox = useInboxStore()
 const notifications = useNotificationStore()
 const overview = useTaskOverviewStore()
@@ -87,18 +89,14 @@ const primaryLinks = computed(() => [
   ] : [])
 ])
 
-const messageRoutes = ['messages', 'message-thread', 'message-notifications']
-const collaborationRoutes = ['dispute-detail', 'task-candidates', 'task-edit']
-const mineRoutes = ['my-tasks', 'task-publish', 'task-repost', 'task-draft-edit', ...collaborationRoutes]
-const taskDetail = computed(() => route.name === 'task-detail' || route.name === 'task-candidates')
-const taskEditor = computed(() => ['task-publish', 'task-edit', 'task-repost', 'task-draft-edit'].includes(String(route.name)))
-const postEditor = computed(() => route.name === 'post-publish' || route.name === 'post-edit')
+const layout = computed(() => route.meta.layout)
+const editor = computed(() => layout.value === 'task-editor' || layout.value === 'post-editor')
+
 // 只在第一次展开时记录居中留白，后续内容从原位置向下延伸。
 const paperGap = ref<string>()
 function anchorPaper(event: MouseEvent) {
-  if (paperGap.value || !(taskDetail.value || taskEditor.value || postEditor.value)) return
+  if (!browsing.wide || paperGap.value || (layout.value !== 'task-detail' && !editor.value)) return
   if (!(event.target instanceof Element) || !event.target.closest('summary, button[aria-expanded]')) return
-  if (!window.matchMedia('(min-width: 881px)').matches) return
   const main = event.currentTarget as HTMLElement
   const top = main.getBoundingClientRect().top + window.scrollY
   const gap = top - (headerElement.value?.offsetHeight ?? 0) - parseFloat(getComputedStyle(main).marginTop)
@@ -109,25 +107,20 @@ watch(() => route.path, resetPaper)
 onMounted(() => window.addEventListener('resize', resetPaper))
 onUnmounted(() => window.removeEventListener('resize', resetPaper))
 
-const taskPage = computed(() => !taskEditor.value && !taskDetail.value && ['my-tasks', ...collaborationRoutes].includes(String(route.name)))
-
 // 新标签页没有站内后退记录，只从同站来源判断所属栏目。
 const referrer = document.referrer.startsWith(location.origin + '/') ? new URL(document.referrer).pathname : undefined
 
-function isPrimaryActive(name: string) {
-  const current = String(route.name ?? '')
-  if (['task-detail', 'post-detail', ...collaborationRoutes].includes(current)) {
+const activeSection = computed(() => {
+  const { section, inheritSection } = route.meta
+  if (inheritSection) {
     const back = router.options.history.state.back
     const source = typeof back === 'string' ? back : referrer
-    const from = source ? String(router.resolve(source).name) : ''
-    if (from.startsWith('message')) return name === 'messages'
-    if (mineRoutes.includes(from)) return name === 'my-tasks'
-    if (['user-profile', 'reports', 'points', 'account'].includes(from)) return false
+    const from = source ? router.resolve(source).meta : undefined
+    if (from?.layout === 'messages' || from?.layout === 'thread') return 'messages'
+    if (from?.section === 'my-tasks' || from?.section === 'account') return from.section
   }
-  if (name === 'home') return !search.keyword && ['home', 'post-detail', 'task-detail'].includes(current)
-  if (name === 'messages') return current === 'report-decision' || messageRoutes.includes(current)
-  return mineRoutes.includes(current)
-}
+  return search.keyword && section === 'home' ? undefined : section
+})
 
 function handlePublish(command: string) {
   if (command === 'drafts') void router.push({ name: 'my-tasks', query: { board: 'drafts' } })
@@ -139,16 +132,16 @@ function handlePublish(command: string) {
 
 <template>
   <div class="user-shell" :style="{ '--paper-gap': paperGap }" :class="{
-    'user-shell--tasks': taskPage,
-    'user-shell--editor': taskEditor || postEditor,
-    'user-shell--post-editor': postEditor,
+    'user-shell--tasks': layout === 'desk' || layout === 'dispute',
+    'user-shell--editor': editor,
+    'user-shell--post-editor': layout === 'post-editor',
     'user-shell--search': !!search.keyword,
-    'user-shell--profile': route.name === 'user-profile',
-    'user-shell--post': route.name === 'post-detail',
-    'user-shell--detail': taskDetail,
-    'user-shell--desk': route.name === 'my-tasks',
-    'user-shell--messages': messageRoutes.includes(String(route.name)),
-    'user-shell--thread': route.name === 'message-thread'
+    'user-shell--profile': layout === 'profile',
+    'user-shell--post': layout === 'post',
+    'user-shell--detail': layout === 'task-detail',
+    'user-shell--desk': layout === 'desk',
+    'user-shell--messages': layout === 'messages' || layout === 'thread',
+    'user-shell--thread': layout === 'thread'
   }">
     <header ref="headerElement" class="site-header">
       <div class="site-header__inner">
@@ -163,7 +156,7 @@ function handlePublish(command: string) {
                 v-if="router.hasRoute(item.name)"
                 :to="item.name === 'home' && search.keyword ? search.returnTarget : { name: item.name }"
                 class="main-nav__link"
-                :class="{ 'is-active': isPrimaryActive(item.name) }"
+                :class="{ 'is-active': activeSection === item.name }"
               >
                 {{ item.label }}
                 <span v-if="item.count" class="main-nav__badge tabular">
@@ -213,7 +206,7 @@ function handlePublish(command: string) {
       </div>
     </header>
 
-    <main class="app-main" @click.capture="anchorPaper" :class="{ 'task-main--list': route.name === 'my-tasks' }">
+    <main class="app-main" @click.capture="anchorPaper" :class="{ 'task-main--list': layout === 'desk' }">
       <router-view :key="session.sessionVersion" />
     </main>
   </div>

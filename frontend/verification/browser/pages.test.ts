@@ -535,3 +535,37 @@ it('从帖子和同学搜索进入同一会话，只有帖子入口带上引用'
   assert.equal(await quote.count(), 0)
   assert.deepEqual(requests, [{ peerUserId: 4 }, { peerUserId: 4 }])
 })
+
+it('详情页沿用站内来源的主导航，直接打开时归入发现', async () => {
+  await page.route('**/api/v1/posts/1', route => result(route, { post }))
+  const active = page.getByRole('navigation', { name: '主导航' }).locator('a.is-active')
+  for (const [path, label] of [
+    ['/', '发现'], ['/workspace/messages/notifications', '消息'], ['/tasks/mine', '我的任务'], ['/users/4', '']
+  ]) {
+    const referer = new URL(path, server.resolvedUrls!.local[0]).href
+    await page.goto('/posts/1', { referer })
+    await page.getByRole('heading', { name: post.title, level: 2 }).waitFor()
+    assert.deepEqual(await active.allInnerTexts(), label ? [label] : [])
+  }
+  await page.goto('/posts/1')
+  await page.getByRole('heading', { name: post.title, level: 2 }).waitFor()
+  assert.deepEqual(await active.allInnerTexts(), ['发现'])
+})
+
+it('调整视口时发现页同步切换新标签打开方式和推荐栏', async () => {
+  const items = [{ ...post, itemType: 'POST', sourceId: 1 }]
+  await page.route('**/api/v1/content?*', route => result(route, { items, total: 1 }))
+  await page.route('**/api/v1/home/recommendations', route =>
+    result(route, { hotPosts: [{ id: 3, title: '推荐的帖子' }] }))
+  await page.goto('/')
+  const recommendation = page.getByRole('link', { name: '推荐的帖子' })
+  await recommendation.waitFor()
+  const link = page.getByRole('link', { name: post.title })
+  assert.equal(await link.getAttribute('target'), '_blank')
+  await page.setViewportSize({ width: 880, height: 800 })
+  await recommendation.waitFor({ state: 'detached' })
+  assert.equal(await link.getAttribute('target'), null)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await recommendation.waitFor()
+  assert.equal(await link.getAttribute('target'), '_blank')
+})

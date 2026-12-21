@@ -15,6 +15,9 @@ declare module 'vue-router' {
     auth?: boolean
     admin?: boolean
     title?: string
+    section?: 'home' | 'my-tasks' | 'messages' | 'account'
+    inheritSection?: boolean
+    layout?: 'profile' | 'post' | 'post-editor' | 'desk' | 'dispute' | 'task-detail' | 'task-editor' | 'messages' | 'thread'
   }
 }
 
@@ -31,7 +34,11 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
         path: '/',
         component: UserLayout,
         children: [
-          { path: '', alias: '/discover', name: 'home', meta: { title: '发现' }, component: () => import('@/views/discovery/DiscoveryView.vue') },
+          {
+            path: '', alias: '/discover', name: 'home',
+            component: () => import('@/views/discovery/DiscoveryView.vue'),
+            meta: { title: '发现', section: 'home' }
+          },
           { path: 'home', redirect: '/workspace' },
           ...accountRoutes, ...taskRoutes, ...communityRoutes, ...notificationRoutes, ...chatRoutes
         ]

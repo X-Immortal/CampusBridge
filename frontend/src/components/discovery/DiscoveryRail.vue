@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import type { Query, Schema } from '@/api/types'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import TaskSuggestions from './TaskSuggestions.vue'
 import RecommendationsPanel from './RecommendationsPanel.vue'
 
 const props = defineProps<{ filters: Query<'listContent'>; items: Schema<'ContentItemView'>[] }>()
 const search = useDiscoverySearch()
-const desktop = window.matchMedia('(min-width: 1181px)')
-const wide = ref(desktop.matches)
+const wide = useMediaQuery('(min-width: 1181px)')
 const first = useTemplateRef('first')
 const last = useTemplateRef('last')
 const tall = ref(false)
@@ -18,7 +18,6 @@ const excludeTasks = computed(() => topItems.value.flatMap(item => item.itemType
 const excludePosts = computed(() => topItems.value.flatMap(item => item.itemType === 'POST' && item.sourceId ? [item.sourceId] : []))
 
 function measure() {
-  wide.value = desktop.matches
   const a = first.value?.offsetHeight ?? 0
   const b = last.value?.offsetHeight ?? 0
   const height = a && b ? a + b + 12 : a + b

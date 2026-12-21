@@ -1,16 +1,12 @@
 import { defineStore } from 'pinia'
-import { onScopeDispose, ref } from 'vue'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { useSessionStore } from './session'
 
 export const useBrowsing = defineStore('browsing', () => {
   const session = useSessionStore()
   const router = useRouter()
-  const desktop = window.matchMedia('(min-width: 881px)')
-  const wide = ref(desktop.matches)
-  function resize() { wide.value = desktop.matches }
-  desktop.addEventListener('change', resize)
-  onScopeDispose(() => desktop.removeEventListener('change', resize))
+  const wide = useMediaQuery('(min-width: 881px)')
 
   function requireLogin() {
     if (session.identity) return true
