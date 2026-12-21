@@ -26,6 +26,7 @@ class ReportDecisionView:
         id (int | Unset):
         severity (ReportDecisionViewSeverity | Unset): 举报处罚等级
         target_id (int | Unset):
+        target_summary (str | Unset):
         target_type (ReportDecisionViewTargetType | Unset):
         target_user_id (int | Unset):
     """
@@ -37,6 +38,7 @@ class ReportDecisionView:
     id: int | Unset = UNSET
     severity: ReportDecisionViewSeverity | Unset = UNSET
     target_id: int | Unset = UNSET
+    target_summary: str | Unset = UNSET
     target_type: ReportDecisionViewTargetType | Unset = UNSET
     target_user_id: int | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -62,6 +64,8 @@ class ReportDecisionView:
 
         target_id = self.target_id
 
+        target_summary = self.target_summary
+
         target_type: str | Unset = UNSET
         if not isinstance(self.target_type, Unset):
             target_type = self.target_type.value
@@ -85,6 +89,8 @@ class ReportDecisionView:
             field_dict["severity"] = severity
         if target_id is not UNSET:
             field_dict["targetId"] = target_id
+        if target_summary is not UNSET:
+            field_dict["targetSummary"] = target_summary
         if target_type is not UNSET:
             field_dict["targetType"] = target_type
         if target_user_id is not UNSET:
@@ -124,6 +130,8 @@ class ReportDecisionView:
 
         target_id = d.pop("targetId", UNSET)
 
+        target_summary = d.pop("targetSummary", UNSET)
+
         _target_type = d.pop("targetType", UNSET)
         target_type: ReportDecisionViewTargetType | Unset
         if isinstance(_target_type, Unset):
@@ -141,6 +149,7 @@ class ReportDecisionView:
             id=id,
             severity=severity,
             target_id=target_id,
+            target_summary=target_summary,
             target_type=target_type,
             target_user_id=target_user_id,
         )
