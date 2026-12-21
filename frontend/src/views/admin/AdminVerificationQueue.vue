@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
-import { Search, X } from '@lucide/vue'
+import { X } from '@lucide/vue'
 import { approveVerification, listVerifications, rejectVerification } from '@/api/admin'
 import type { Query, Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
+import AdminListSearch from '@/components/admin/AdminListSearch.vue'
 import { useAdminPage } from '@/composables/useAdminPage'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
@@ -19,11 +20,10 @@ type VerificationStatus = NonNullable<Query<'listVerifications'>['status']> | ''
 
 const emit = defineEmits<{ 'queue-changed': [] }>()
 const status = ref<VerificationStatus>('PENDING')
-const keyword = ref('')
-const submittedKeyword = ref('')
+const keyword = ref<string>()
 const { data, loading, error, page, reload, reset } = useAdminPage(page => listVerifications({
   status: status.value || undefined,
-  keyword: submittedKeyword.value || undefined,
+  keyword: keyword.value,
   page
 }))
 const { busy, run } = useAction()
@@ -39,7 +39,7 @@ const statusTabs: { value: VerificationStatus; label: string }[] = [
   { value: '', label: '全部记录' }
 ]
 
-watch([status, submittedKeyword], () => {
+watch([status, keyword], () => {
   selected.value = undefined
   reset()
 })
@@ -47,15 +47,6 @@ watch([status, submittedKeyword], () => {
 watch(data, page => {
   if (selected.value) selected.value = page?.items?.find(item => item.id === selected.value?.id)
 })
-
-function submitSearch() {
-  submittedKeyword.value = keyword.value.trim()
-}
-
-function clearSearch() {
-  keyword.value = ''
-  submittedKeyword.value = ''
-}
 
 async function selectItem(item: Schema<'VerificationDetail'>) {
   selected.value = selected.value?.id === item.id ? undefined : item
@@ -88,17 +79,13 @@ async function review(reason?: string) {
       <div class="view-toolbar__left">
         <h1 class="section-title">实名认证审核</h1>
       </div>
-      <div class="verif-filters">
+      <div class="view-toolbar__filters">
         <el-radio-group class="segment-group" v-model="status" aria-label="实名状态筛选">
           <el-radio-button v-for="tab in statusTabs" :key="tab.value" :value="tab.value" class="segment-btn">
             {{ tab.label }}
           </el-radio-button>
         </el-radio-group>
-        <form class="verif-search" @submit.prevent="submitSearch">
-          <el-input v-model="keyword" size="small" placeholder="搜索昵称、学校或院系…" clearable @clear="clearSearch">
-            <template #prefix><Search :size="14" aria-hidden="true" /></template>
-          </el-input>
-        </form>
+        <AdminListSearch label="搜索昵称、学校或院系" @search="keyword = $event" />
       </div>
     </div>
 
@@ -192,18 +179,6 @@ async function review(reason?: string) {
 
 <style scoped>
 .verif-detail { scroll-margin-top: calc(var(--header-offset, 60px) + 20px); }
-
-.verif-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.verif-search {
-  width: 210px;
-  max-width: 100%;
-}
 
 .verif-workspace {
   display: grid;

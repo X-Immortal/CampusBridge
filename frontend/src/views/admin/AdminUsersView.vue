@@ -5,11 +5,11 @@ import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import FormDialog from '@/components/shared/FormDialog.vue'
-import { Search } from '@lucide/vue'
 import { disableAdminUser, enableAdminUser, listAdminUsers } from '@/api/admin'
 import type { Schema } from '@/api/types'
 import { accountRoles } from '@/constants/account'
 import { formatDateTime } from '@/composables/presentation'
+import AdminListSearch from '@/components/admin/AdminListSearch.vue'
 import { useAdminPage } from '@/composables/useAdminPage'
 import { useAction } from '@/composables/useRequest'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
@@ -19,13 +19,12 @@ import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 type AdminUser = Schema<'AdminUserView'>
 
-const keyword = ref('')
-const submittedKeyword = ref('')
+const keyword = ref<string>()
 const enabledFilter = ref<'all' | 'enabled' | 'disabled'>('all')
 const verifiedFilter = ref<'all' | 'verified' | 'unverified'>('all')
 
 const { data, loading, error, page, reload, reset } = useAdminPage(page => listAdminUsers({
-  keyword: submittedKeyword.value || undefined,
+  keyword: keyword.value,
   enabled: enabledFilter.value === 'all' ? undefined : enabledFilter.value === 'enabled',
   verified: verifiedFilter.value === 'all' ? undefined : verifiedFilter.value === 'verified',
   page
@@ -39,16 +38,7 @@ const banForm = reactive<{ days?: number; reason: string }>({ days: undefined, r
 
 const missingDays = computed(() => banDuration.value === 'temporary' && !banForm.days)
 
-watch([submittedKeyword, enabledFilter, verifiedFilter], reset)
-
-function submitSearch() {
-  submittedKeyword.value = keyword.value.trim()
-}
-
-function clearSearch() {
-  keyword.value = ''
-  submittedKeyword.value = ''
-}
+watch([keyword, enabledFilter, verifiedFilter], reset)
 
 function openBanDialog(user: AdminUser) {
   banTarget.value = user
@@ -93,12 +83,8 @@ async function unban(user: AdminUser) {
         <h1 class="section-title">用户管理</h1>
         <span v-if="data?.total !== undefined" class="muted tabular">共 {{ data.total }} 名用户</span>
       </div>
-      <div class="user-filters">
-        <form class="user-search" @submit.prevent="submitSearch">
-          <el-input v-model="keyword" size="small" placeholder="搜索昵称或邮箱…" clearable @clear="clearSearch">
-            <template #prefix><Search :size="14" aria-hidden="true" /></template>
-          </el-input>
-        </form>
+      <div class="view-toolbar__filters">
+        <AdminListSearch label="搜索昵称或邮箱" @search="keyword = $event" />
         <el-select v-model="enabledFilter" size="small" class="admin-filter" aria-label="账号状态">
           <el-option label="全部账号状态" value="all" />
           <el-option label="正常启用" value="enabled" />
@@ -199,18 +185,6 @@ async function unban(user: AdminUser) {
 </template>
 
 <style scoped>
-.user-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.user-search {
-  width: 210px;
-  max-width: 100%;
-}
-
 .user-cell {
   display: flex;
   align-items: center;

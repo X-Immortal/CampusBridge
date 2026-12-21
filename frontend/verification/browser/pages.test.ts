@@ -646,3 +646,26 @@ it('运营看板的时间预设与自定义天数保持同步', async () => {
   await presets.getByText('近 30 天').click()
   assert.equal(await input.inputValue(), '30')
 })
+
+it('实名审核只提交确认的关键词，切换状态保留搜索条件，清空后移除关键词', async () => {
+  await signInAdmin()
+  const endpoint = '**/api/v1/admin/verifications?*'
+  const queries: [string | null, string | null, string | null][] = []
+  await page.route(endpoint, route => {
+    const params = new URL(route.request().url()).searchParams
+    queries.push([params.get('keyword'), params.get('status'), params.get('page')])
+    return result(route, { items: [], total: 0 })
+  })
+  await Promise.all([page.waitForResponse(endpoint), page.goto('/admin/verifications')])
+  const field = page.getByRole('textbox', { name: '搜索昵称、学校或院系' })
+  await field.fill('  小林  ')
+  await Promise.all([page.waitForResponse(endpoint), field.press('Enter')])
+  await field.fill('未提交')
+  const statuses = page.getByRole('radiogroup', { name: '实名状态筛选' })
+  await Promise.all([page.waitForResponse(endpoint), statuses.getByText('全部记录').click()])
+  await field.hover()
+  await Promise.all([page.waitForResponse(endpoint), page.getByRole('search').locator('.el-input__clear').click()])
+  assert.deepEqual(queries, [
+    [null, 'PENDING', '1'], ['小林', 'PENDING', '1'], ['小林', null, '1'], [null, null, '1']
+  ])
+})

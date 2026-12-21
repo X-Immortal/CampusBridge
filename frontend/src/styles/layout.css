@@ -377,12 +377,15 @@
   gap: 10px 14px;
 }
 
-.view-toolbar__left {
+.view-toolbar__left,
+.view-toolbar__filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
+
+.view-toolbar__filters { gap: 8px; }
 
 .surface-bar {
   display: flex;
