@@ -3,16 +3,18 @@ import BrowseLink from '@/components/shared/BrowseLink.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, ref, watch } from 'vue'
 import { CalendarCheck, CheckCircle2, ChevronRight, Coins, Lock } from '@lucide/vue'
-import { checkIn, frozenTasks, getPointAccount, listTransactions } from '@/api/account'
+import { storeToRefs } from 'pinia'
+import { affectsPoints, usePointsStore } from '@/stores/points'
+import { frozenTasks, listTransactions } from '@/api/account'
 import type { Result } from '@/api/types'
 import MyShell from '@/components/account/MyShell.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
-import { announceCheckIn, refreshOnChange } from '@/composables/tabChanges'
+import { refreshOnChange } from '@/composables/tabChanges'
 import { pointEntry } from '@/composables/points'
 import { checkInCalendar, formatRecordTime } from '@/composables/presentation'
 import { useQueryChoice } from '@/composables/useQueryChoice'
-import { useAction, useRequest } from '@/composables/useRequest'
+import { useRequest } from '@/composables/useRequest'
 import { pointTransactionTypes } from '@/constants/account'
 
 const panel = useQueryChoice('panel', ['transactions', 'frozen'] as const, 'transactions')
@@ -23,10 +25,9 @@ watch([panel, page], () => { if (panel.value === 'frozen') void loadFrozen() }, 
 
 const cursors = ref<(number | undefined)[]>([undefined])
 const before = computed(() => cursors.value.at(-1))
-const { data: account, load: loadAccount, loading: accountLoading, error: accountError } = useRequest<Result<'account'>>()
+const points = usePointsStore()
+const { account, loading: accountLoading, error: accountError, checkingIn: busy } = storeToRefs(points)
 const { data: transactions, loading, error, load } = useRequest<Result<'transactions'>>()
-const { busy, run } = useAction()
-const reloadAccount = () => loadAccount(getPointAccount)
 const reloadTransactions = () => load(() => listTransactions({ before: before.value, size: 20 }))
 const checkedInToday = computed(() => Boolean(account.value?.checkedInToday))
 const calendar = computed(() => checkInCalendar(account.value?.recentCheckInDates))
@@ -36,18 +37,13 @@ const next = computed(() => {
   return (transactions.value?.total ?? 0) > items.length ? items.at(-1)?.id : undefined
 })
 
-void reloadAccount()
+void points.reload()
 watch(before, reloadTransactions, { immediate: true })
 
-async function dailyCheckIn() {
-  if (checkedInToday.value) return
-  if (await run(async () => { account.value = await checkIn() })) announceCheckIn()
-}
-
-refreshOnChange(change => change.kind === 'check-in', () => {
-  if (!checkedInToday.value) void reloadAccount()
+refreshOnChange(affectsPoints, () => {
   if (before.value === undefined) void reloadTransactions()
   else cursors.value = [undefined]
+  if (panel.value === 'frozen') void loadFrozen()
 })
 
 function more() {
@@ -58,7 +54,7 @@ function more() {
 <template>
   <MyShell>
     <h1 class="mine-head__title">积分账户</h1>
-    <LoadState :loading="accountLoading" :error="accountError" @retry="reloadAccount">
+    <LoadState :loading="accountLoading && !account" :error="accountError" @retry="points.reload">
       <section class="wallet-bar paper-surface tabular" aria-label="积分余额">
         <div class="balance">
           <span><Coins :size="15" aria-hidden="true" />可用积分</span>
@@ -77,7 +73,7 @@ function more() {
           :plain="checkedInToday"
           :disabled="checkedInToday || !account"
           :loading="busy"
-          @click="dailyCheckIn"
+          @click="points.dailyCheckIn"
         >
           <component :is="checkedInToday ? CheckCircle2 : CalendarCheck" v-if="!busy" :size="15" aria-hidden="true" />
           {{ checkedInToday ? '今日已签到' : '每日签到 +5' }}

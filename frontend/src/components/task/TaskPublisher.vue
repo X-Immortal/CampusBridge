@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import StatusBanner from '@/components/shared/StatusBanner.vue'
-import { announceChange, refreshOnChange } from '@/composables/tabChanges'
+import { announceChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import EditorHeader from '@/components/shared/EditorHeader.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
@@ -11,8 +11,8 @@ import { ApiError } from '@/api/http'
 import {
   createTask, editTask, createTaskDraft, deleteTaskDraft, getTaskDetail, getTaskDraft, publishTaskDraft, updateTaskDraft
 } from '@/api/task'
-import { getPointAccount } from '@/api/account'
-import type { Result, Schema } from '@/api/types'
+import { usePointsStore } from '@/stores/points'
+import type { Schema } from '@/api/types'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { isCollaborationLocation } from '@/composables/task/taskOverview'
 import { canEditTask } from '@/composables/task/taskState'
@@ -29,7 +29,7 @@ const route = useRoute()
 const router = useRouter()
 const { busy, run } = useAction()
 const { loading, error, load } = useRequest<Schema<'SaveTaskDraftRequest'>>()
-const { data: points, load: loadPoints } = useRequest<Result<'account'>>()
+const points = usePointsStore()
 const form = ref(draftFields())
 const draftId = computed(() => props.draft?.id || Number(route.params.draftId) || undefined)
 const previousTaskId = computed(() => Number(route.params.taskId) || undefined)
@@ -42,10 +42,6 @@ const savedSnapshot = ref('')
 const leaveDialogOpen = ref(false)
 let resolveLeave: ((leave: boolean) => void) | undefined
 const warning = ref<HTMLElement>()
-
-refreshOnChange(change => change.kind === 'check-in' || (change.kind === 'task' && change.action !== 'reviewed'), () => {
-  if (!editingTask.value) void loadPoints(getPointAccount)
-})
 
 function serializeForm() {
   return JSON.stringify(toDraftRequest(form.value))
@@ -71,7 +67,7 @@ async function reload() {
   conflict.value = false
   form.value = draftFields()
   savedSnapshot.value = ''
-  if (!editingTask.value) void loadPoints(getPointAccount)
+  if (!editingTask.value) void points.reload()
   const draft = draftId.value
   const previous = previousTaskId.value
   const edit = editingTask.value
@@ -283,7 +279,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
         :key="editing?.id"
         :embedded="!!draft"
         :busy="busy || refreshing"
-        :available-points="editingTask ? undefined : points?.balance"
+        :available-points="editingTask ? undefined : points.account?.balance"
         :original="original"
         :conflict="conflict"
         @save="persistDraft"

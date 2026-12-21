@@ -104,3 +104,50 @@ it('刷新时帖子已不可见，不再显示原帖和编辑器', async () => {
   assert.equal(await page.getByText(post.title).count(), 0)
   assert.equal(await page.locator('textarea').count(), 0)
 })
+
+it('在另一标签页取消招募后，积分页和头像卡片显示一致的余额', async () => {
+  const context = page.context()
+  let frozen = 10
+  await context.route('**/api/v1/points', route => result(route, { balance: 80 - frozen, frozenBalance: frozen }))
+  await context.route('**/api/v1/tasks/1', route => result(route, {
+    id: 1, title: '帮忙搬桌子', category: 'ERRAND', requesterId: 2, myRole: 'REQUESTER',
+    rewardType: 'ONLINE', rewardAmount: 10, matchingMode: 'DIRECT_ACCEPT', deadline: '2099-03-05T12:00:00',
+    escrowStatus: frozen ? 'FROZEN' : 'REFUNDED', status: frozen ? 'OPEN' : 'CANCELLED'
+  }))
+  await context.route('**/api/v1/tasks/1/cancel', route => {
+    frozen = 0
+    return result(route, null)
+  })
+  let frozenRequests = 0
+  await context.route('**/api/v1/users/me/frozen-tasks?*', route => {
+    frozenRequests++
+    return result(route, { items: [], total: 0 })
+  })
+  await page.goto('/workspace/points?panel=frozen')
+  const wallet = page.getByLabel('积分余额')
+  await wallet.getByText('70', { exact: true }).waitFor()
+  const other = await context.newPage()
+  await other.goto('/tasks/1')
+  await other.getByLabel('更多任务操作').first().click()
+  await other.getByText('取消招募', { exact: true }).first().click()
+  await other.getByRole('button', { name: '取消招募', exact: true }).last().click()
+  await other.getByText('已取消', { exact: false }).first().waitFor()
+  await page.bringToFront()
+  await wallet.getByText('80', { exact: true }).waitFor()
+  await page.locator('.avatar-link').hover()
+  await page.locator('.personal-panel').getByText('80', { exact: true }).waitFor()
+  assert.deepEqual(await wallet.locator('strong').allTextContents(), ['80', '0'])
+  assert.equal(frozenRequests, 2)
+})
+
+it('头像卡片签到后，当前积分页同时更新余额和签到按钮', async () => {
+  await page.route('**/api/v1/points/check-ins', route =>
+    result(route, { balance: 85, frozenBalance: 0, checkedInToday: true }))
+  await page.goto('/workspace/points')
+  const wallet = page.getByLabel('积分余额')
+  await wallet.getByText('80', { exact: true }).waitFor()
+  await page.locator('.avatar-link').hover()
+  await page.getByRole('button', { name: '签到领 5 积分' }).click()
+  await wallet.getByText('85', { exact: true }).waitFor()
+  assert.ok(await wallet.getByRole('button', { name: '今日已签到' }).isDisabled())
+})

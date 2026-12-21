@@ -16,6 +16,15 @@ export function useRequest<T>() {
   const errorStatus = ref<number>()
   let sequence = 0
 
+  function reset(value?: T) {
+    sequence++
+    data.value = value
+    loading.value = false
+    error.value = ''
+    errorStatus.value = undefined
+    notFound.value = false
+  }
+
   async function load(request: () => Promise<T>) {
     const current = ++sequence
     loading.value = true
@@ -36,7 +45,7 @@ export function useRequest<T>() {
     }
   }
 
-  return { data, loading, error, errorStatus, notFound, load }
+  return { data, loading, error, errorStatus, notFound, load, reset }
 }
 
 export function useAction() {

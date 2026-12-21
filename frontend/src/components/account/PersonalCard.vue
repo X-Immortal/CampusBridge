@@ -2,12 +2,11 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BadgeCheck, LogOut, Settings } from '@lucide/vue'
-import { announceCheckIn, onTabChange } from '@/composables/tabChanges'
-import { getPointAccount, checkIn } from '@/api/account'
-import type { Result } from '@/api/types'
+import { storeToRefs } from 'pinia'
+import { usePointsStore } from '@/stores/points'
 import { useInboxStore } from '@/stores/inbox'
 import { useSessionStore } from '@/stores/session'
-import { useAction, useRequest } from '@/composables/useRequest'
+import { useAction } from '@/composables/useRequest'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const session = useSessionStore()
@@ -18,8 +17,8 @@ const name = computed(() => inbox.profile?.nickname || '校园用户')
 const profile = computed(() => ({ name: 'user-profile', params: { userId: session.identity?.id } }))
 const root = ref<HTMLElement>()
 const open = ref(false)
-const { data, load, error } = useRequest<Result<'account'>>()
-const { run: runCheckIn, busy: checkingIn } = useAction()
+const points = usePointsStore()
+const { account: data, error, checkingIn } = storeToRefs(points)
 const { run: runLogout, busy: loggingOut } = useAction()
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -54,21 +53,12 @@ function escape(event: KeyboardEvent) {
   if (restoreFocus) root.value?.querySelector<HTMLAnchorElement>('.avatar-link')?.focus()
 }
 
-async function signIn() {
-  if (await runCheckIn(async () => { data.value = await checkIn() })) {
-    announceCheckIn()
-  }
-}
-onTabChange(change => {
-  if (change.kind === 'check-in' && open.value && !data.value?.checkedInToday) void load(getPointAccount)
-})
-
 async function logout() {
   if (await runLogout(session.logout)) await router.replace('/')
 }
 
 watch(open, value => {
-  if (value) void load(getPointAccount)
+  if (value) void points.reload()
 })
 watch(() => route.fullPath, () => setOpen(false))
 onMounted(() => {
@@ -109,8 +99,8 @@ onUnmounted(() => {
         <router-link :to="{ name: 'points' }"><b>{{ data?.balance ?? '—' }}</b>可用积分</router-link>
         <router-link :to="{ name: 'points', query: { panel: 'frozen' } }"><b>{{ data?.frozenBalance ?? '—' }}</b>冻结积分</router-link>
       </div>
-      <el-button v-if="error" @click="load(getPointAccount)">重新加载积分</el-button>
-      <el-button v-else type="primary" plain :disabled="loggingOut || !data || data.checkedInToday" :loading="checkingIn" aria-live="polite" @click="signIn">
+      <el-button v-if="error" @click="points.reload()">重新加载积分</el-button>
+      <el-button v-else type="primary" plain :disabled="loggingOut || !data || data.checkedInToday" :loading="checkingIn" aria-live="polite" @click="points.dailyCheckIn">
         {{ data?.checkedInToday ? '今日已签到 · 近七天 ' + (data.recentCheckInDates?.length ?? 0) + ' 天' : '签到领 5 积分' }}
       </el-button>
       <router-link class="entry" :to="{ name: 'account' }" @click="setOpen(false)"><Settings :size="16" />个人中心</router-link>
