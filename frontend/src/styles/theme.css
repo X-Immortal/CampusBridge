@@ -94,11 +94,6 @@
   border-color: transparent;
 }
 
-.point-tile--primary {
-  background: linear-gradient(135deg, var(--color-surface) 0%, var(--color-gold-bg) 100%);
-  border-color: var(--color-gold-border);
-}
-
 /* 桌面透出极淡的顶光，纸面像被光从上方托起 */
 body {
   background-image: radial-gradient(1200px 520px at 50% -8%, #ffffff 0%, rgba(255, 255, 255, 0) 62%);
@@ -120,25 +115,6 @@ body {
     background: url('../assets/illustrations/campus-lake.svg') center 65% / 100% auto no-repeat;
     opacity: .46;
   }
-}
-
-/* 现代版式靠留白分组，不靠墨线；行与行之间松开 */
-.task-group__head {
-  padding-top: 22px;
-  padding-bottom: 2px;
-}
-
-.task-group:first-child .task-group__head {
-  padding-top: 6px;
-}
-
-.feed-row {
-  padding: 18px 16px;
-  border-radius: 10px;
-}
-
-.paper-list__row {
-  padding-block: 18px;
 }
 
 .side-nav__item,

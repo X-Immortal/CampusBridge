@@ -166,7 +166,6 @@ summary:hover { color: var(--color-brand); }
   gap: 10px;
 }
 
-.nav-links,
 .actions {
   display: flex;
   align-items: center;
