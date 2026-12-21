@@ -1,6 +1,5 @@
 import axios from 'axios'
 import { ApiError } from '@/api/http'
-import { clearFeedMemory } from './feedMemory'
 import { ref, shallowRef } from 'vue'
 import { notify } from '@/composables/notify'
 
@@ -56,7 +55,6 @@ export function useAction() {
     busy.value = true
     try {
       await action()
-      clearFeedMemory()
       if (message) notify('success', message)
       return true
     } catch (cause) {

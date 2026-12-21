@@ -23,6 +23,7 @@ const guestBlocked = computed(() => props.filters.followingOnly && !session.iden
 const key = computed(() => JSON.stringify(['discovery', props.filters]))
 const feed = useInfiniteFeed<Schema<'ContentItemView'>>({
   cacheKey: () => key.value,
+  scope: () => props.filters.itemTypes?.length === 1 ? props.filters.itemTypes[0] : 'all',
   pageSize: 10,
   getKey: item => `${item.itemType}-${item.sourceId}`,
   fetchPage: (page, size) => listContent({ ...props.filters, page, size })

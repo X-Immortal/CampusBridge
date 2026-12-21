@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { clearFeedMemory } from '@/composables/feedMemory'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { campusPresets } from '@/constants/campus'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
@@ -51,6 +52,7 @@ async function saveProfile() {
   if (!(await form.value?.validate().catch(() => false))) return
   await run(async () => {
     profile.value = await updateMyProfile(values)
+    clearFeedMemory()
     void inbox.refreshProfile()
   }, '个人资料已保存')
 }
@@ -61,6 +63,7 @@ async function saveAvatar() {
   if (await run(async () => {
     const result = await uploadAvatar(file)
     avatarUrl.value = result.avatarUrl
+    clearFeedMemory()
     void inbox.refreshProfile()
   }, '头像已更新')) files.value = []
 }

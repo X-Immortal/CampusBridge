@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { announceChange } from '@/composables/tabChanges'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
@@ -117,6 +118,7 @@ async function toggleBlock() {
     } else {
       const result = await blockUser(peerId)
       blocked.value = Boolean(result.blocked)
+      if (blocked.value) announceChange({ kind: 'follow', userId: peerId, following: false })
     }
   })
 }

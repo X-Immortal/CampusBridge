@@ -24,7 +24,7 @@ export function connectTabChanges(userId: number, version: string) {
   document.addEventListener('visibilitychange', updateVisibility)
   source.onmessage = ({ data }: MessageEvent<TabChange>) => {
     if (channel !== source) return
-    clearFeedMemory()
+    invalidateFeeds(data)
     for (const listener of listeners) listener(data)
   }
   return () => {
@@ -34,7 +34,21 @@ export function connectTabChanges(userId: number, version: string) {
   }
 }
 
+function invalidateFeeds(change: TabChange) {
+  switch (change.kind) {
+    case 'follow': return clearFeedMemory()
+    case 'reaction':
+    case 'post': return clearFeedMemory('POST')
+    case 'comments':
+      if (change.action === 'created' || change.action === 'deleted') clearFeedMemory('POST')
+      break
+    case 'task':
+      if (change.action !== 'reviewed') clearFeedMemory('TASK')
+  }
+}
+
 export function announceChange(change: TabChange) {
+  invalidateFeeds(change)
   channel?.postMessage(change)
 }
 

@@ -52,6 +52,7 @@ function clearFilters() {
 
 const feed = useInfiniteFeed<PostFeedRow>({
   cacheKey: () => JSON.stringify([board.value, route.params.userId, keyword.value, tag.value, myStatus.value]),
+  scope: () => 'POST',
   pageSize: 12,
   getKey: item => item.card?.sourceId ?? item.post?.id ?? Math.random(),
   fetchPage: async (page, size) => {

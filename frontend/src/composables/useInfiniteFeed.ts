@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useSessionStore } from '@/stores/session'
-import { clearFeedMemory, feedRevision, getFeedSnapshot, saveFeedSnapshot } from './feedMemory'
+import { clearFeedMemory, feedRevision, getFeedSnapshot, saveFeedSnapshot, type FeedScope } from './feedMemory'
 import { errorMessage } from '@/composables/useRequest'
 
 export interface FeedPageResult<T> {
@@ -12,6 +12,7 @@ export interface FeedPageResult<T> {
 
 export function useInfiniteFeed<T>(options: {
   cacheKey?: () => string
+  scope?: () => FeedScope
   pageSize?: number
   getKey: (item: T) => string | number
   fetchPage: (page: number, size: number) => Promise<FeedPageResult<T>>
@@ -28,7 +29,7 @@ export function useInfiniteFeed<T>(options: {
   const loadMoreError = ref('')
   const hasMore = ref(false)
   let requestSeq = 0
-  let listRevision = feedRevision()
+  let listRevision = feedRevision(options.scope?.())
   let retryRefresh = false
 
   // 按接口上限合并已读页，全部到齐后再替换列表。收藏接口一次返回全部结果。
@@ -53,7 +54,7 @@ export function useInfiniteFeed<T>(options: {
     const seq = ++requestSeq
     const key = cacheKey()
     if (!append) {
-      listRevision = feedRevision()
+      listRevision = feedRevision(options.scope?.())
       error.value = ''
     }
     retryRefresh = false
@@ -86,7 +87,7 @@ export function useInfiniteFeed<T>(options: {
         hasMore.value = incoming.length >= (refreshing ? page.value * pageSize : pageSize)
       }
       // 追加新页时，不能把操作前已经失效的前几页重新写回缓存。
-      if (key && listRevision === feedRevision()) saveFeedSnapshot(key, { items: items.value, total: total.value, page: page.value, hasMore: hasMore.value })
+      if (key && listRevision === feedRevision(options.scope?.())) saveFeedSnapshot(key, { items: items.value, total: total.value, page: page.value, hasMore: hasMore.value }, options.scope?.())
     } catch (err) {
       if (seq !== requestSeq) return
       const message = errorMessage(err)
@@ -119,7 +120,7 @@ export function useInfiniteFeed<T>(options: {
     if (!snapshot) return reload()
     requestSeq++
     retryRefresh = false
-    listRevision = feedRevision()
+    listRevision = feedRevision(options.scope?.())
     items.value = snapshot.items
     total.value = snapshot.total
     page.value = snapshot.page

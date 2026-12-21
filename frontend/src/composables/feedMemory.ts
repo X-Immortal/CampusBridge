@@ -5,15 +5,27 @@ export interface FeedSnapshot<T> {
   hasMore: boolean
 }
 
-const snapshots = new Map<string, { savedAt: number; data: FeedSnapshot<unknown> }>()
-const lifetime = 15 * 60 * 1000
-let revision = 0
+export type FeedScope = 'POST' | 'TASK' | 'all'
 
-export function feedRevision() { return revision }
-export function clearFeedMemory() { snapshots.clear(); revision++ }
-export function saveFeedSnapshot<T>(key: string, data: FeedSnapshot<T>) {
+const snapshots = new Map<string, { scope: FeedScope; savedAt: number; data: FeedSnapshot<unknown> }>()
+const lifetime = 15 * 60 * 1000
+const revisions = { POST: 0, TASK: 0, all: 0 }
+
+export function feedRevision(scope: FeedScope = 'all') { return revisions[scope] }
+
+// 混合列表受两类内容影响，单一类型的列表只跟踪自己的版本。
+export function clearFeedMemory(scope: FeedScope = 'all') {
+  revisions.all++
+  if (scope !== 'TASK') revisions.POST++
+  if (scope !== 'POST') revisions.TASK++
+  for (const [key, entry] of snapshots) {
+    if (scope === 'all' || entry.scope === 'all' || entry.scope === scope) snapshots.delete(key)
+  }
+}
+
+export function saveFeedSnapshot<T>(key: string, data: FeedSnapshot<T>, scope: FeedScope = 'all') {
   snapshots.delete(key)
-  snapshots.set(key, { savedAt: Date.now(), data })
+  snapshots.set(key, { scope, savedAt: Date.now(), data })
   while (snapshots.size > 8) snapshots.delete(snapshots.keys().next().value!)
 }
 export function getFeedSnapshot<T>(key: string): FeedSnapshot<T> | undefined {

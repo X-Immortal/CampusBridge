@@ -66,6 +66,7 @@ async function toggleBlock() {
     } else {
       const result = await blockUser(props.userId)
       blocked.value = Boolean(result.blocked)
+      if (blocked.value) announceChange({ kind: 'follow', userId: props.userId, following: false })
     }
   }, blocked.value ? '已解除拉黑' : '已拉黑该用户')
   if (ok) emit('refresh')

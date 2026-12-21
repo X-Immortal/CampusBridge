@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
 import { http } from '@/api/http'
+import { useAction } from '@/composables/useRequest'
+import { announceChange, announceCheckIn } from '@/composables/tabChanges'
 import { useDiscoveryFollows } from '@/composables/useDiscoveryFollows'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import { clearFeedMemory, feedRevision, getFeedSnapshot, saveFeedSnapshot } from '@/composables/feedMemory'
 
 const snapshot = { items: [{ id: 1 }, { id: 2 }], total: 6, page: 2, hasMore: true }
-beforeEach(clearFeedMemory)
+beforeEach(() => clearFeedMemory())
 
 it('关注按作者同步，重复点击只发一次请求，取消关注后覆盖原来的状态', async context => {
   const adapter = http.defaults.adapter
@@ -30,6 +32,24 @@ it('关注按作者同步，重复点击只发一次请求，取消关注后覆�
 })
 
 describe('浏览列表恢复', () => {
+  it('签到和普通操作保留列表，帖子互动只使帖子和混合列表失效', async () => {
+    saveFeedSnapshot('posts', snapshot, 'POST')
+    saveFeedSnapshot('tasks', snapshot, 'TASK')
+    saveFeedSnapshot('all', snapshot)
+    const before = feedRevision()
+    await useAction().run(async () => {})
+    announceCheckIn()
+    assert.equal(feedRevision(), before)
+    const tasks = feedRevision('TASK')
+    announceChange({ kind: 'reaction', postId: 1, type: 'MARK', active: true, count: 1 })
+    assert.equal(getFeedSnapshot('posts'), undefined)
+    assert.equal(getFeedSnapshot('all'), undefined)
+    assert.equal(feedRevision('TASK'), tasks)
+    assert.equal(getFeedSnapshot('tasks'), snapshot)
+    announceChange({ kind: 'task', taskId: 1, action: 'updated' })
+    assert.equal(getFeedSnapshot('tasks'), undefined)
+  })
+
   it('关注后加载下一页不会把第一页的旧关注状态写回缓存', async () => {
     setActivePinia(createPinia())
     let following = false
