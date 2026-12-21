@@ -10,6 +10,7 @@ import { useTaskRecords, type TaskBoard } from '@/composables/task/useTaskRecord
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import LoadState from '@/components/shared/LoadState.vue'
+import ResizableColumns from '@/components/shared/ResizableColumns.vue'
 import TaskEmptyOverview from '@/components/task/TaskEmptyOverview.vue'
 import TaskDetail from '@/components/task/TaskDetail.vue'
 import TaskPublisher from '@/components/task/TaskPublisher.vue'
@@ -163,7 +164,8 @@ watch(draft, restoreDetail, { flush: 'post' })
     </nav>
 
     <TaskEmptyOverview v-if="emptyOverview" />
-    <div v-else class="workspace-body" :class="{ split }">
+    <ResizableColumns v-else class="workspace-body" :disabled="!split" name="tasks" label="调整任务列表宽度"
+      :min="280" :initial="317" :max="400" :reserve="520">
       <div v-show="wide || (!selection && !draft)" ref="list" class="work-list" role="region" aria-label="任务列表">
         <header v-if="board !== 'overview' && !needsVerification" class="work-head">
           <form class="work-filters" role="search" @submit.prevent="filter('q', searchText)">
@@ -248,7 +250,7 @@ watch(draft, restoreDetail, { flush: 'post' })
         </div>
         <TaskDetail :task-id="selection" embedded @loaded="restoreDetail" />
       </div>
-    </div>
+    </ResizableColumns>
   </section>
 </template>
 
@@ -286,21 +288,20 @@ watch(draft, restoreDetail, { flush: 'post' })
 .separate { margin-left: auto; color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .workspace-body, .work-list, .detail-pane, .draft-pane { min-height: 0; min-width: 0; }
 .workspace-body { display: grid; grid-template-rows: minmax(0, 1fr); }
-.split { grid-template-columns: 317px minmax(0, 1fr); }
+.is-split { grid-template-columns: var(--pane-width) minmax(0, 1fr); }
 .draft-pane, .detail-pane, .work-list { overflow: auto; overscroll-behavior: contain; }
 .detail-pane { padding: 28px 24px 28px 32px; scrollbar-gutter: stable; }
 .draft-pane { display: flex; flex-direction: column; padding: 22px 24px 0 32px; scrollbar-gutter: stable; scroll-padding-block: 16px 86px; }
 .work-list { padding: 22px var(--task-gutter); }
-.no-results, .workspace-body:not(.split) .verify-prompt { margin: auto; text-align: center; color: var(--color-text-secondary); }
-.workspace-body:not(.split) .work-list { display: flex; flex-direction: column; }
-.workspace-body:not(.split) .work-list :deep(.load-empty) { margin: auto; padding-bottom: 10%; }
+.no-results, .workspace-body:not(.is-split) .verify-prompt { margin: auto; text-align: center; color: var(--color-text-secondary); }
+.workspace-body:not(.is-split) .work-list { display: flex; flex-direction: column; }
+.workspace-body:not(.is-split) .work-list :deep(.load-empty) { margin: auto; padding-bottom: 10%; }
 :is(.work-list, .no-results) :deep(.empty-state__text) { color: var(--color-text-secondary); font-size: var(--font-size-base); }
-.split .work-list {
+.is-split .work-list {
   padding: 12px 10px; background: var(--color-surface-subtle);
-  border-right: 1px solid var(--color-divider);
 }
-.split .work-list :deep(.load-empty) { background: transparent; }
-.split .work-list :deep(.work-row + .work-row) { margin-top: 6px; }
+.is-split .work-list :deep(.load-empty) { background: transparent; }
+.is-split .work-list :deep(.work-row + .work-row) { margin-top: 6px; }
 .work-list :deep(.el-pagination) { justify-content: center; }
 .verify-prompt, .retained { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .retained { margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--color-divider); color: var(--color-text-muted); font-size: var(--font-size-sm); }

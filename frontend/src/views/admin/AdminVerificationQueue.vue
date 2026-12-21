@@ -12,6 +12,7 @@ import ReviewActions from '@/components/admin/ReviewActions.vue'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
+import ResizableColumns from '@/components/shared/ResizableColumns.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
 type VerificationStatus = Query<'listVerifications'>['status']
@@ -59,10 +60,10 @@ function clearSearch() {
 async function selectItem(item: Schema<'VerificationDetail'>) {
   selected.value = selected.value?.id === item.id ? undefined : item
   await nextTick()
-  if (selected.value) {
-    detailPanel.value?.focus({ preventScroll: true })
-    if (window.matchMedia('(max-width: 1120px)').matches) detailPanel.value?.scrollIntoView({ block: 'start' })
-  }
+  const panel = detailPanel.value
+  if (!panel) return
+  panel.focus({ preventScroll: true })
+  if (getComputedStyle(panel).position === 'static') panel.scrollIntoView({ block: 'start' })
 }
 
 async function review(reason?: string) {
@@ -108,7 +109,8 @@ async function review(reason?: string) {
       </div>
     </div>
 
-    <div class="verif-workspace" :class="{ 'verif-workspace--split': Boolean(selected) }">
+    <ResizableColumns class="verif-workspace" :disabled="!selected" name="verification" label="调整实名材料宽度"
+      right :min="320" :initial="380" :max="560" :reserve="580">
       <section class="paper-surface task-subsection verif-table-wrap">
         <LoadState :loading="loading" :error="error" @retry="reload">
           <el-table :data="data?.items ?? []" row-key="id" empty-text="当前筛选下没有实名认证记录">
@@ -191,7 +193,7 @@ async function review(reason?: string) {
         <ReviewActions v-if="selected.id && selected.status === 'PENDING'" :key="selected.id" v-model:reason="reasons[selected.id]"
           :busy="busy" :reason-limit="200" @approve="review()" @reject="review" />
       </aside>
-    </div>
+    </ResizableColumns>
   </section>
 </template>
 
@@ -214,19 +216,31 @@ async function review(reason?: string) {
   display: grid;
   gap: 16px;
   align-items: start;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.verif-workspace--split {
-  grid-template-columns: minmax(0, 1fr) 380px;
+.verif-workspace.is-split {
+  grid-template-columns: minmax(0, 1fr) var(--pane-width);
+}
+
+.verif-workspace :deep(.pane-divider) {
+  right: -14px;
+}
+
+.verif-workspace :deep(.pane-divider::before) {
+  left: 5px;
 }
 
 .verif-table-wrap {
   min-width: 0;
 }
 
-.verif-detail {
+.verif-workspace.is-split .verif-detail {
   position: sticky;
   top: 20px;
+}
+
+.verif-detail {
   display: grid;
   gap: 16px;
   padding: 18px 20px;
@@ -294,18 +308,9 @@ async function review(reason?: string) {
 
 .verif-evidence__img {
   width: 100%;
-  max-height: 240px;
+  max-height: max(240px, calc(var(--pane-width, 360px) * 2 / 3));
   border-radius: var(--radius-control);
   border: 1px solid var(--color-border-soft);
   background: var(--color-surface-subtle);
-}
-
-@media (max-width: 1120px) {
-  .verif-workspace--split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .verif-detail {
-    position: static;
-  }
 }
 </style>
