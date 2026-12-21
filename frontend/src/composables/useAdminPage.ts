@@ -1,5 +1,6 @@
-import { onActivated, onDeactivated, onScopeDispose, ref, watch } from 'vue'
+import { computed, onActivated, onDeactivated, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useMediaQuery } from './useMediaQuery'
 import { useRequest } from './useRequest'
 
 export function useAdminPage<T extends { total?: number; size?: number }>(fetchPage: (page: number) => Promise<T>) {
@@ -37,10 +38,10 @@ export function useAdminQueue(name: string) {
 }
 
 export function useCaseColumns() {
-  const compact = window.matchMedia('(max-width: 680px), (min-width: 861px) and (max-width: 980px)')
-  const columns = ref(compact.matches ? 1 : 2)
-  const update = () => { columns.value = compact.matches ? 1 : 2 }
-  compact.addEventListener('change', update)
-  onScopeDispose(() => compact.removeEventListener('change', update))
-  return columns
+  const compact = useMediaQuery('(max-width: 680px), (min-width: 861px) and (max-width: 980px)')
+  return computed(() => compact.value ? 1 : 2)
+}
+
+export function useCompactReportList() {
+  return useMediaQuery('(max-width: 1140px)')
 }

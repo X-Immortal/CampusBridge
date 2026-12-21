@@ -4,7 +4,8 @@ import { useRouter } from 'vue-router'
 import { listReports, listReportTargets } from '@/api/admin'
 import type { Query, Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
-import { useAdminPage } from '@/composables/useAdminPage'
+import CompactReportList from '@/components/admin/CompactReportList.vue'
+import { useAdminPage, useCompactReportList } from '@/composables/useAdminPage'
 import { reportStatuses, reportTargets } from '@/constants/governance'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -13,6 +14,7 @@ import PagePagination from '@/components/shared/PagePagination.vue'
 type ViewMode = 'tickets' | 'targets'
 
 const router = useRouter()
+const compact = useCompactReportList()
 const viewMode = ref<ViewMode>('targets')
 const filters = reactive<Query<'reports'>>({ status: 'PENDING' })
 
@@ -79,14 +81,18 @@ async function openTarget(row: Schema<'ReportGroup'>) {
           {{ label }}
         </button>
       </div>
-      <el-select v-model="filters.targetType" size="small" clearable placeholder="全部对象类型" class="admin-filter" @change="resetActive">
+      <el-select v-model="filters.targetType" size="small" clearable placeholder="全部对象类型" aria-label="举报对象类型" class="admin-filter" @change="resetActive">
         <el-option v-for="(label, value) in reportTargets" :key="value" :label="label" :value="value" />
       </el-select>
     </div>
 
-    <section v-if="viewMode === 'tickets'" class="paper-surface task-subsection">
-      <LoadState skeleton="table" :loading="ticketPage.loading.value" :error="ticketPage.error.value" @retry="ticketPage.reload">
-        <el-table :data="ticketPage.data.value?.items ?? []" row-key="id" empty-text="暂无匹配的举报工单">
+    <section v-if="viewMode === 'tickets'" class="paper-surface" :class="{ 'task-subsection': !compact }">
+      <LoadState
+        skeleton="table" :loading="ticketPage.loading.value" :error="ticketPage.error.value" @retry="ticketPage.reload"
+        :empty="!ticketPage.data.value?.items?.length" empty-text="暂无匹配的举报工单"
+      >
+        <CompactReportList v-if="compact" :tickets="ticketPage.data.value?.items" :status="filters.status" />
+        <el-table v-else :data="ticketPage.data.value?.items ?? []" row-key="id">
           <el-table-column label="工单" width="90">
             <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
           </el-table-column>
@@ -108,7 +114,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
           <el-table-column label="操作" width="110" fixed="right">
             <template #default="{ row }">
               <router-link class="action-link" :to="{ name: 'admin-report-evidence', params: { id: row.id }, query: { status: filters.status } }">
-                处理工单
+                {{ row.status === 'PENDING' ? '处理工单' : '查看证据' }}
               </router-link>
             </template>
           </el-table-column>
@@ -117,9 +123,13 @@ async function openTarget(row: Schema<'ReportGroup'>) {
       <PagePagination v-model="ticketPage.page.value" :total="ticketPage.data.value?.total" :size="ticketPage.data.value?.size" />
     </section>
 
-    <section v-else class="paper-surface task-subsection">
-      <LoadState skeleton="table" :loading="targetPage.loading.value" :error="targetPage.error.value" @retry="targetPage.reload">
-        <el-table :data="targetPage.data.value?.items ?? []" empty-text="没有符合条件的举报对象">
+    <section v-else class="paper-surface" :class="{ 'task-subsection': !compact }">
+      <LoadState
+        skeleton="table" :loading="targetPage.loading.value" :error="targetPage.error.value" @retry="targetPage.reload"
+        :empty="!targetPage.data.value?.items?.length" empty-text="没有符合条件的举报对象"
+      >
+        <CompactReportList v-if="compact" :groups="targetPage.data.value?.items" :status="filters.status" @open-target="openTarget" />
+        <el-table v-else :data="targetPage.data.value?.items ?? []">
           <el-table-column label="举报对象" min-width="220">
             <template #default="{ row }">
               <div class="target-cell">

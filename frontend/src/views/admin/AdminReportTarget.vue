@@ -5,7 +5,8 @@ import BackLink from '@/components/shared/BackLink.vue'
 import { listReports } from '@/api/admin'
 import type { Query } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
-import { useAdminPage } from '@/composables/useAdminPage'
+import CompactReportList from '@/components/admin/CompactReportList.vue'
+import { useAdminPage, useCompactReportList } from '@/composables/useAdminPage'
 import { reportStatuses, reportTargets } from '@/constants/governance'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
@@ -15,6 +16,7 @@ type Status = Query<'reports'>['status']
 type Target = NonNullable<Query<'reports'>['targetType']>
 
 const route = useRoute()
+const compact = useCompactReportList()
 const targetType = computed(() => String(route.params.targetType).toUpperCase() as Target)
 const targetId = computed(() => Number(route.params.targetId))
 const queryStatus = computed<Status>(() => {
@@ -62,9 +64,10 @@ watch([targetType, targetId, queryStatus], () => {
       </div>
     </div>
 
-    <section class="paper-surface task-subsection">
-      <LoadState :loading="loading" :error="error" @retry="reload">
-        <el-table :data="data?.items ?? []" row-key="id" empty-text="暂无匹配的举报">
+    <section class="paper-surface" :class="{ 'task-subsection': !compact }">
+      <LoadState :loading="loading" :error="error" :empty="!data?.items?.length" empty-text="暂无匹配的举报" @retry="reload">
+        <CompactReportList v-if="compact" :tickets="data?.items" :status="status" show-reporter />
+        <el-table v-else :data="data?.items ?? []" row-key="id">
           <el-table-column label="举报编号" width="100">
             <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
           </el-table-column>
