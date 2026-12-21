@@ -205,3 +205,50 @@ it('切换私信和通知时分别保留栏宽，通知页按分类检索', asyn
   await navigation.getByText('私信', { exact: true }).click()
   assert.equal(await handle.getAttribute('aria-valuenow'), resized)
 })
+
+it('保存草稿使用当前版本，冲突后保留输入并可另存为新草稿', async () => {
+  const saved = { id: 4, draftVersion: 3, title: '帮我打印' }
+  let version: string | null = null
+  await page.route('**/api/v1/task-drafts/4', route => result(route, saved))
+  await page.route('**/api/v1/task-drafts/4?*', route => {
+    version = new URL(route.request().url()).searchParams.get('draftVersion')
+    return route.fulfill({ status: 409, json: { code: 'RESOURCE_CONFLICT', message: '草稿已更新' } })
+  })
+  let copy: typeof saved
+  await page.route('**/api/v1/task-drafts', route => {
+    copy = { ...route.request().postDataJSON(), id: 5, draftVersion: 1 }
+    return result(route, copy)
+  })
+  await page.route('**/api/v1/task-drafts/5', route => result(route, copy))
+  await page.goto('/workspace/drafts/4')
+  const title = page.getByPlaceholder('任务标题')
+  await title.fill('帮我打印三份讲义')
+  await page.getByRole('button', { name: '保存草稿' }).click()
+  const saveCopy = page.getByRole('button', { name: '另存为新草稿' })
+  await saveCopy.waitFor()
+  assert.equal(version, '3')
+  assert.equal(await title.inputValue(), '帮我打印三份讲义')
+  await saveCopy.click()
+  await page.waitForURL('**/workspace/drafts/5')
+  assert.equal(await title.inputValue(), '帮我打印三份讲义')
+})
+
+it('新任务离开时可继续编辑，再选择保存并离开只保存一次', async () => {
+  const titles: string[] = []
+  await page.route('**/api/v1/task-drafts', route => {
+    const body = route.request().postDataJSON()
+    titles.push(body.title)
+    return result(route, { ...body, id: 9, draftVersion: 1 })
+  })
+  await page.goto('/tasks/new')
+  const title = page.getByPlaceholder('任务标题')
+  await title.fill('代取快递')
+  const home = page.getByRole('link', { name: '发现', exact: true }).first()
+  await home.click()
+  await page.getByRole('button', { name: '继续编辑' }).click()
+  assert.equal(await title.inputValue(), '代取快递')
+  await home.click()
+  await page.getByRole('button', { name: '保存并离开' }).click()
+  await page.waitForURL(url => url.pathname === '/')
+  assert.deepEqual(titles, ['代取快递'])
+})

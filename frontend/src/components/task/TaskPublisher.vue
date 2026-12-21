@@ -3,20 +3,19 @@ import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import EditorHeader from '@/components/shared/EditorHeader.vue'
-import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { Trash2 } from '@lucide/vue'
 import { ApiError } from '@/api/http'
-import {
-  createTask, editTask, createTaskDraft, deleteTaskDraft, getTaskDetail, getTaskDraft, publishTaskDraft, updateTaskDraft
-} from '@/api/task'
+import { editTask, getTaskDetail } from '@/api/task'
+import { useTaskDraft } from '@/composables/task/useTaskDraft'
 import { usePointsStore } from '@/stores/points'
 import type { Schema } from '@/api/types'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { isCollaborationLocation } from '@/composables/task/taskOverview'
 import { canEditTask } from '@/composables/task/taskState'
-import { draftFields, toDraftRequest } from '@/composables/task/taskForm'
+import { draftFields } from '@/composables/task/taskForm'
 import LoadState from '@/components/shared/LoadState.vue'
 import TaskEditor from './TaskEditor.vue'
 import TaskOptions from './TaskOptions.vue'
@@ -27,59 +26,38 @@ const props = defineProps<{ draft?: Draft; refreshing?: boolean }>()
 const emit = defineEmits<{ changed: [draft?: Draft]; copied: [draft: Draft] }>()
 const route = useRoute()
 const router = useRouter()
-const { busy, run } = useAction()
+const action = useAction()
+const { busy, run } = action
+const drafts = useTaskDraft({
+  embeddedDraft: () => props.draft,
+  changed: draft => emit('changed', draft),
+  copied: draft => emit('copied', draft)
+}, action)
+const { form, editing, draftId, conflict, isDirty, leaveDialogOpen, finishLeave, saveAndLeave } = drafts
 const { loading, error, load } = useRequest<Schema<'SaveTaskDraftRequest'>>()
 const points = usePointsStore()
-const form = ref(draftFields())
-const draftId = computed(() => props.draft?.id || Number(route.params.draftId) || undefined)
 const previousTaskId = computed(() => Number(route.params.taskId) || undefined)
 const editingTask = computed(() => route.name === 'task-edit')
 const original = ref<Schema<'TaskDetailView'>>()
 const { data: latest, error: refreshError, loading: refreshingTask, load: refreshTask } = useRequest<Schema<'TaskDetailView'>>()
-const editing = ref<Draft>()
-const conflict = ref(false)
-const savedSnapshot = ref('')
-const leaveDialogOpen = ref(false)
-let resolveLeave: ((leave: boolean) => void) | undefined
 const warning = ref<HTMLElement>()
 
-function serializeForm() {
-  return JSON.stringify(toDraftRequest(form.value))
-}
-
-function markClean() {
-  savedSnapshot.value = serializeForm()
-}
-
-const isDirty = computed(() => savedSnapshot.value !== '' && serializeForm() !== savedSnapshot.value)
-
-function openDraft(draft: Draft) {
-  editing.value = draft
-  form.value = draftFields(draft)
-  conflict.value = false
-  markClean()
-}
+watch(conflict, value => {
+  if (value && !editingTask.value) warning.value?.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
 
 async function reload() {
-  editing.value = undefined
+  drafts.reset()
   original.value = undefined
   latest.value = undefined
-  conflict.value = false
-  form.value = draftFields()
-  savedSnapshot.value = ''
   if (!editingTask.value) void points.reload()
   const draft = draftId.value
   const previous = previousTaskId.value
   const edit = editingTask.value
-  if (props.draft) {
-    openDraft(props.draft)
-    return
-  }
+  if (props.draft) return
   await load(async () => {
     if (draft) {
-      const source = await getTaskDraft(draft)
-      if (draftId.value !== draft) return form.value
-      openDraft(source)
+      await drafts.loadDraft(draft)
       return form.value
     } else if (previous) {
       const source = await getTaskDetail(previous)
@@ -93,18 +71,9 @@ async function reload() {
       }
       form.value = draftFields(source, !edit)
     }
-    markClean()
+    drafts.markClean()
     return form.value
   })
-}
-
-function handleConflict(cause: unknown): never {
-  if (cause instanceof ApiError && (cause.code === 'RESOURCE_CONFLICT' || cause.status === 404)) {
-    conflict.value = true
-    finishLeave(false)
-    void nextTick(() => warning.value?.scrollIntoView({ block: 'nearest' }))
-  }
-  throw cause
 }
 
 async function loadLatest() {
@@ -113,59 +82,8 @@ async function loadLatest() {
   } catch {
     return
   }
-  const id = editing.value?.id
-  if (!id) return reload()
-  await run(async () => {
-    openDraft(await getTaskDraft(id))
-    emit('changed', editing.value)
-  })
-}
-
-async function persistDraft(body: Schema<'SaveTaskDraftRequest'>, leaving = false) {
-  const current = editing.value
-  const ok = await run(async () => {
-    const saved = current?.id
-      ? await updateTaskDraft(current.id, current.draftVersion, body).catch(handleConflict)
-      : await createTaskDraft(body)
-    openDraft(saved)
-  }, '草稿已保存')
-  if (!ok) return false
-  if (props.draft) emit('changed', editing.value)
-  else if (!leaving && !current && editing.value?.id) {
-    await router.replace({ name: 'task-draft-edit', params: { draftId: editing.value.id } })
-  }
-  return true
-}
-
-async function saveCopy() {
-  const ok = await run(async () => {
-    openDraft(await createTaskDraft(toDraftRequest(form.value)))
-  }, '已另存为新草稿')
-  const saved = editing.value
-  if (!ok || !saved?.id) return
-  if (props.draft) emit('copied', saved)
-  else await router.replace({ name: 'task-draft-edit', params: { draftId: saved.id } })
-}
-
-async function removeDraft() {
-  const { id, draftVersion } = editing.value ?? {}
-  if (!id || !draftVersion) return
-  try {
-    await ElMessageBox.confirm(isDirty.value ? '这份草稿和未保存的修改将一起删除，删除后无法恢复。' : '删除后无法恢复这份草稿。', '删除草稿', {
-      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消'
-    })
-  } catch {
-    return
-  }
-  if (!await run(() => deleteTaskDraft(id, draftVersion).catch(handleConflict), '草稿已删除')) return
-  markClean()
-  if (props.draft) emit('changed')
-  else {
-    const back = router.options.history.state.back
-    const previous = typeof back === 'string' && router.resolve(back)
-    if (previous && previous.name === 'my-tasks' && previous.query.board === 'drafts') router.back()
-    else await router.replace({ name: 'task-drafts' })
-  }
+  if (editing.value?.id) await drafts.reloadDraft()
+  else await reload()
 }
 
 function checkLatestTask() {
@@ -190,17 +108,12 @@ async function updateTerms(body: Schema<'CreateTaskRequest'>) {
 async function publish(body: Schema<'CreateTaskRequest'>) {
   let taskId: number | undefined
   const ok = await run(async () => {
-    const current = editing.value
-    const task = editingTask.value
-      ? await updateTerms(body)
-      : current?.id
-        ? await publishTaskDraft(current.id, current.draftVersion, body).catch(handleConflict)
-        : await createTask(body)
+    const task = editingTask.value ? await updateTerms(body) : await drafts.publish(body)
     taskId = task?.id
   })
   if (!ok || !taskId) return
   announceChange({ kind: 'task', taskId, action: 'published' })
-  markClean()
+  drafts.markClean()
   const back = router.options.history.state.back
   const destination = { name: 'task-detail', params: { taskId } }
   if (editingTask.value && typeof back === 'string' && isCollaborationLocation(router.resolve(back), taskId)) {
@@ -211,35 +124,6 @@ async function publish(body: Schema<'CreateTaskRequest'>) {
     await router.replace(destination)
   }
 }
-
-function finishLeave(leave: boolean) {
-  resolveLeave?.(leave)
-  resolveLeave = undefined
-  leaveDialogOpen.value = false
-}
-
-async function saveAndLeave() {
-  if (await persistDraft(toDraftRequest(form.value), true)) finishLeave(true)
-}
-
-function beforeUnload(event: BeforeUnloadEvent) {
-  if (isDirty.value || busy.value) { event.preventDefault(); event.returnValue = '' }
-}
-onMounted(() => window.addEventListener('beforeunload', beforeUnload))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
-
-function guardLeave() {
-  if (busy.value || resolveLeave) return false
-  if (!isDirty.value) return true
-  leaveDialogOpen.value = true
-  // 让原导航继续，保留浏览器后退和列表内替换地址的语义。
-  return new Promise<boolean>(resolve => { resolveLeave = resolve })
-}
-
-onBeforeRouteLeave(guardLeave)
-onBeforeRouteUpdate((to, from) => {
-  if (to.path !== from.path || (props.draft && to.fullPath !== from.fullPath)) return guardLeave()
-})
 
 watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
 </script>
@@ -252,7 +136,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
     >
       <span v-if="editing && isDirty" class="unsaved">未保存</span>
       <TaskOptions v-if="editing" label="更多草稿操作">
-        <el-dropdown-item :icon="Trash2" :disabled="busy || refreshing || conflict" @click="removeDraft">删除草稿</el-dropdown-item>
+        <el-dropdown-item :icon="Trash2" :disabled="busy || refreshing || conflict" @click="drafts.removeDraft">删除草稿</el-dropdown-item>
       </TaskOptions>
     </EditorHeader>
     <LoadState skeleton="form" :loading="loading" :error="error" @retry="reload">
@@ -264,12 +148,12 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
             <BrowseLink class="action-link" :to="{ name: 'task-detail', params: { taskId: previousTaskId } }">查看最新任务</BrowseLink>
             <el-button v-if="refreshError" :loading="refreshingTask" @click="checkLatestTask">重试</el-button>
             <el-button v-if="latest && canEditTask(latest)" :disabled="busy" @click="loadLatest">使用最新版本</el-button>
-            <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
+            <el-button :disabled="busy" @click="drafts.saveCopy">另存为新草稿</el-button>
           </div>
         </StatusBanner>
         <StatusBanner v-else tone="warning" text="草稿已在其他页面更新或删除，本页输入已保留。">
           <div class="actions">
-            <el-button :disabled="busy" @click="saveCopy">另存为新草稿</el-button>
+            <el-button :disabled="busy" @click="drafts.saveCopy">另存为新草稿</el-button>
             <el-button :disabled="busy" @click="loadLatest">使用最新版本</el-button>
           </div>
         </StatusBanner>
@@ -282,7 +166,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
         :available-points="editingTask ? undefined : points.account?.balance"
         :original="original"
         :conflict="conflict"
-        @save="persistDraft"
+        @save="drafts.persistDraft"
         @publish="publish"
       />
     </LoadState>
