@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useStartChat } from '@/composables/useStartChat'
 import { BadgeCheck, CheckCheck, MapPin, MoreHorizontal, MessageSquarePlus, Search, ShieldBan } from '@lucide/vue'
 import { searchUsers } from '@/api/account'
-import { createConversation, listConversations, markAllConversationsRead } from '@/api/chat'
-import type { Schema } from '@/api/types'
+import { listConversations, markAllConversationsRead } from '@/api/chat'
+import type { Result } from '@/api/types'
 import { formatRelativeTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useChatConnection } from '@/stores/chat-connection'
@@ -18,13 +18,12 @@ defineProps<{ conversationId: number }>()
 const emit = defineEmits<{ blocks: [] }>()
 const page = defineModel<number>('page', { required: true })
 const searchKeyword = defineModel<string>('searchKeyword', { required: true })
-const router = useRouter()
 const session = useSessionStore()
 const inbox = useInboxStore()
 const socket = useChatConnection()
 
-const conversations = useRequest<Awaited<ReturnType<typeof listConversations>>>()
-const userSearch = useRequest<Schema<'PagedResultUserSearchView'>>()
+const conversations = useRequest<Result<'listConversations'>>()
+const userSearch = useRequest<Result<'searchUsers'>>()
 const { busy, run } = useAction()
 let refreshTimer: ReturnType<typeof setTimeout> | undefined
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -69,19 +68,10 @@ onScopeDispose(() => {
   clearTimeout(searchTimer)
 })
 
-async function startChat(user: Schema<'UserSearchView'>) {
-  if (!user.userId) return
-  let createdId: number | undefined
-  const ok = await run(async () => {
-    const conversation = await createConversation({ peerUserId: user.userId! })
-    createdId = conversation.id
-  })
-  if (ok && createdId) {
-    searchKeyword.value = ''
-    synchronize()
-    await router.push({ name: 'message-thread', params: { conversationId: createdId } })
-  }
-}
+const startChat = useStartChat(run, () => {
+  searchKeyword.value = ''
+  synchronize()
+})
 
 async function readConversations() {
   await run(async () => {
@@ -131,7 +121,7 @@ async function readConversations() {
             type="button"
             class="conversation-link"
             :disabled="busy"
-            @click="startChat(user)"
+            @click="startChat(user.userId)"
           >
             <ChatAvatar :src="user.avatarUrl" :name="user.nickname" :user-id="user.userId" />
             <div class="conversation-info">

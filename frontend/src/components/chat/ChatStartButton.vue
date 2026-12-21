@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { useBrowsing } from '@/stores/browsing'
-import { useRouter } from 'vue-router'
 import { MessageCircle } from '@lucide/vue'
-import { createConversation } from '@/api/chat'
+import { useStartChat } from '@/composables/useStartChat'
 import type { Schema } from '@/api/types'
 import { useAction } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
@@ -17,21 +15,8 @@ const props = withDefaults(defineProps<{
   link: false
 })
 const session = useSessionStore()
-const browsing = useBrowsing()
-const router = useRouter()
 const { busy, run } = useAction()
-
-async function open() {
-  const peerUserId = props.peerId
-  if (!peerUserId) return
-  if (!browsing.requireLogin()) return
-  await run(async () => {
-    const conversation = await createConversation({ peerUserId })
-    if (!conversation.id) return
-    const query = props.context ? { contextType: props.context.type, contextId: props.context.id } : undefined
-    await router.push({ name: 'message-thread', params: { conversationId: conversation.id }, query })
-  })
-}
+const startChat = useStartChat(run)
 </script>
 
 <template>
@@ -40,7 +25,7 @@ async function open() {
     :size="props.size"
     :link="props.link"
     :loading="busy"
-    @click="open"
+    @click="startChat(peerId, context)"
   >
     <MessageCircle :size="props.size === 'small' ? 13 : 14" style="margin-right: 4px" aria-hidden="true" />
     私信

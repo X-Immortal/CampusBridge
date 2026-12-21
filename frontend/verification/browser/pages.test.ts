@@ -509,3 +509,29 @@ it('主页分页忽略无效页码，切换栏目后恢复各自页码，窄屏�
   assert.equal(new URL(page.url()).searchParams.get('page'), null)
   assert.deepEqual(reads, ['1/10', '2/10', '2/10', '1/10'])
 })
+
+it('从帖子和同学搜索进入同一会话，只有帖子入口带上引用', async () => {
+  const conversation = { id: 3, peerUserId: 4, peerNickname: '小林' }
+  const requests: unknown[] = []
+  await page.route('**/api/v1/conversations', route => {
+    requests.push(route.request().postDataJSON())
+    return result(route, conversation)
+  })
+  await page.route('**/api/v1/conversations/3/read', route => result(route, conversation))
+  await page.route('**/api/v1/blocks/check/4', route => result(route, { blocked: false }))
+  await page.route('**/api/v1/posts/1', route => result(route, { post: { ...post, authorId: 4, authorName: '小林' } }))
+  await page.route('**/api/v1/users/search?*', route => result(route, { items: [{ userId: 4, nickname: '小林同学' }], total: 1 }))
+  await page.goto('/posts/1')
+  await page.getByRole('button', { name: '私信', exact: true }).click()
+  const quote = page.getByRole('button', { name: '取消引用' })
+  await quote.waitFor()
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { contextType: 'POST', contextId: '1' })
+  const search = page.getByPlaceholder('搜索同学昵称')
+  await search.fill('小林')
+  await search.press('Enter')
+  await page.getByRole('button', { name: /小林同学/ }).click()
+  await page.waitForURL('/workspace/messages/3')
+  assert.equal(await search.inputValue(), '')
+  assert.equal(await quote.count(), 0)
+  assert.deepEqual(requests, [{ peerUserId: 4 }, { peerUserId: 4 }])
+})
