@@ -18,6 +18,7 @@ import { useChatThread } from '@/composables/useChatThread'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 import { useInboxStore } from '@/stores/inbox'
+import { useProfileStore } from '@/stores/profile'
 import ContentSkeleton from '@/components/shared/ContentSkeleton.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 
@@ -25,6 +26,7 @@ const props = defineProps<{ conversationId: number; blockRevision: number }>()
 const emit = defineEmits<{ changed: [] }>()
 const session = useSessionStore()
 const inbox = useInboxStore()
+const account = useProfileStore()
 const route = useRoute()
 const router = useRouter()
 const browsing = useBrowsing()
@@ -53,8 +55,8 @@ const rows = computed(() => {
   return messages.value.map((message, index, list) => {
     const own = message.senderId === session.identity?.id
     const divider = chatTimeDivider(message.createdAt, list[index - 1]?.createdAt, now)
-    const name = own ? inbox.profile?.nickname : data.value?.peerNickname
-    const avatar = own ? inbox.profile?.avatarUrl : data.value?.peerAvatarUrl
+    const name = own ? account.profile?.nickname : data.value?.peerNickname
+    const avatar = own ? account.profile?.avatarUrl : data.value?.peerAvatarUrl
     return { message, own, name, avatar, divider }
   })
 })

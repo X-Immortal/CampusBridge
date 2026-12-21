@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { clearFeedMemory } from '@/composables/feedMemory'
+import { storeToRefs } from 'pinia'
 import LimitedInput from '@/components/shared/LimitedInput.vue'
 import { campusPresets } from '@/constants/campus'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance } from 'element-plus'
-import { getMyProfile, updateMyProfile, uploadAvatar } from '@/api/account'
 import type { Schema } from '@/api/types'
-import { useInboxStore } from '@/stores/inbox'
+import { useProfileStore } from '@/stores/profile'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import ImagePicker from '@/components/shared/ImagePicker.vue'
 import LoadState from '@/components/shared/LoadState.vue'
-import { useAction, useRequest } from '@/composables/useRequest'
+import { useAction } from '@/composables/useRequest'
 import { nicknameRules } from '@/constants/validation'
 
-const inbox = useInboxStore()
+const account = useProfileStore()
+const { profile, loading, error } = storeToRefs(account)
 const form = ref<FormInstance>()
 const files = ref<File[]>([])
-const avatarUrl = ref<string>()
 const previewUrl = ref('')
 watch(files, ([file], _, cleanup) => {
   const url = file ? URL.createObjectURL(file) : ''
@@ -25,55 +24,44 @@ watch(files, ([file], _, cleanup) => {
   if (url) cleanup(() => URL.revokeObjectURL(url))
 })
 const values = reactive<Schema<'UpdateUserProfileRequest'>>({ nickname: '', bio: '', college: '', interestTags: [], skillTags: [] })
-const { data: profile, loading, error, load } = useRequest<Schema<'UserProfileView'>>()
 const { busy, run } = useAction()
-const reload = () => load(getMyProfile)
-void reload()
-
 const clean = ref('')
-useUnsavedChanges(() => !!clean.value && (JSON.stringify(values) !== clean.value || files.value.length > 0), () => busy.value)
+const edited = computed(() => !!clean.value && JSON.stringify(values) !== clean.value)
+useUnsavedChanges(() => edited.value || files.value.length > 0, () => busy.value)
 
-watch(profile, (current) => {
+function fillForm() {
+  const current = profile.value
   if (!current) return
-  avatarUrl.value = current.avatarUrl
   Object.assign(values, {
     nickname: current.nickname ?? '',
     bio: current.bio ?? '',
     campus: current.campus ?? undefined,
     college: current.college ?? '',
-    interestTags: current.interestTags ?? [],
-    skillTags: current.skillTags ?? []
+    interestTags: [...(current.interestTags ?? [])],
+    skillTags: [...(current.skillTags ?? [])]
   })
   clean.value = JSON.stringify(values)
-})
+}
+
+// 更换头像或其他标签页更新资料时，保留本页未保存的文字。
+watch(profile, () => { if (!edited.value) fillForm() }, { immediate: true })
 
 async function saveProfile() {
-  if (files.value.length) return
-  if (!(await form.value?.validate().catch(() => false))) return
-  await run(async () => {
-    profile.value = await updateMyProfile(values)
-    clearFeedMemory()
-    void inbox.refreshProfile()
-  }, '个人资料已保存')
+  if (files.value.length || !(await form.value?.validate().catch(() => false))) return
+  if (await run(() => account.save(values), '个人资料已保存')) fillForm()
 }
 
 async function saveAvatar() {
   const file = files.value[0]
-  if (!file) return
-  if (await run(async () => {
-    const result = await uploadAvatar(file)
-    avatarUrl.value = result.avatarUrl
-    clearFeedMemory()
-    void inbox.refreshProfile()
-  }, '头像已更新')) files.value = []
+  if (file && await run(() => account.saveAvatar(file), '头像已更新')) files.value = []
 }
 </script>
 
 <template>
-  <LoadState skeleton="form" :loading="loading" :error="error" @retry="reload">
+  <LoadState skeleton="form" :loading="loading && !profile" :error="!profile ? error : undefined" @retry="account.reload">
     <div class="profile-editor">
       <div class="avatar-row">
-        <UserAvatar :src="previewUrl || avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />
+        <UserAvatar :src="previewUrl || profile?.avatarUrl" :name="values.nickname || profile?.nickname" size="lg" preview />
         <ImagePicker v-if="!files.length" v-model="files" :disabled="busy">更换头像</ImagePicker>
         <template v-else>
           <el-button type="primary" :loading="busy" @click="saveAvatar">确认更换头像</el-button>

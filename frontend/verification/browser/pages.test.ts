@@ -124,6 +124,43 @@ it('刷新时帖子已不可见，不再显示原帖和编辑器', async () => {
   assert.equal(await page.locator('textarea').count(), 0)
 })
 
+it('资料编辑和头像卡片共用一次查询，上传头像及跨页同步保留未保存的昵称', async () => {
+  const context = page.context()
+  let reads = 0
+  let profile = { ...me, avatarUrl: '' }
+  await context.route('**/api/v1/users/me/profile', route => {
+    if (route.request().method() === 'PUT') profile = { ...profile, ...route.request().postDataJSON() }
+    else reads++
+    return result(route, profile)
+  })
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yWhsAAAAASUVORK5CYII=', 'base64')
+  await context.route('**/api/v1/users/me/avatar', route => {
+    profile.avatarUrl = '/api/v1/users/2/avatar'
+    return result(route, { avatarUrl: profile.avatarUrl })
+  })
+  await context.route('**/api/v1/users/2/avatar', route => route.fulfill({ body: image, contentType: 'image/png' }))
+  await page.goto('/workspace/profile')
+  const nickname = page.getByRole('textbox', { name: '昵称' })
+  await nickname.fill('还在编辑')
+  await page.locator('input[type=file]').setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: image })
+  await page.getByRole('button', { name: '确认更换头像' }).click()
+  await page.locator('.avatar-link img').waitFor()
+  assert.equal(await nickname.inputValue(), '还在编辑')
+  assert.equal(reads, 1)
+
+  const other = await context.newPage()
+  await other.goto('/workspace/profile')
+  await other.getByRole('textbox', { name: '昵称' }).fill('小陈同学')
+  await other.getByRole('button', { name: '保存个人资料' }).click()
+  await other.getByLabel('我的个人主页').hover()
+  await other.getByText('小陈同学', { exact: true }).waitFor()
+  await page.bringToFront()
+  await page.getByLabel('我的个人主页').hover()
+  await page.getByText('小陈同学', { exact: true }).waitFor()
+  assert.equal(await nickname.inputValue(), '还在编辑')
+  assert.equal(reads, 3)
+})
+
 it('在另一标签页取消招募后，积分页和头像卡片显示一致的余额', async () => {
   const context = page.context()
   let frozen = 10

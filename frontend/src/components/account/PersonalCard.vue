@@ -4,16 +4,16 @@ import { useRoute, useRouter } from 'vue-router'
 import { BadgeCheck, LogOut, Settings } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { usePointsStore } from '@/stores/points'
-import { useInboxStore } from '@/stores/inbox'
+import { useProfileStore } from '@/stores/profile'
 import { useSessionStore } from '@/stores/session'
 import { useAction } from '@/composables/useRequest'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const session = useSessionStore()
-const inbox = useInboxStore()
+const account = useProfileStore()
 const router = useRouter()
 const route = useRoute()
-const name = computed(() => inbox.profile?.nickname || '校园用户')
+const name = computed(() => account.profile?.nickname || '校园用户')
 const profile = computed(() => ({ name: 'user-profile', params: { userId: session.identity?.id } }))
 const root = ref<HTMLElement>()
 const open = ref(false)
@@ -80,12 +80,12 @@ onUnmounted(() => {
     <router-link class="avatar-link" :to="profile"
       aria-label="我的个人主页" :aria-expanded="open" aria-keyshortcuts="ArrowDown Space"
       @click.capture="onAvatarClick" @keydown.down.prevent="setOpen(true)" @keydown.space.prevent="setOpen(!open)">
-      <UserAvatar :src="inbox.profile?.avatarUrl" :name="name" />
+      <UserAvatar :src="account.profile?.avatarUrl" :name="name" />
     </router-link>
     <div v-if="open" class="personal-panel">
       <div class="profile-head">
         <router-link class="portrait" :to="profile" aria-label="查看我的主页" @click="setOpen(false)">
-          <UserAvatar :src="inbox.profile?.avatarUrl" :name="name" size="lg" />
+          <UserAvatar :src="account.profile?.avatarUrl" :name="name" size="lg" />
         </router-link>
         <div>
           <strong>{{ name }}</strong>

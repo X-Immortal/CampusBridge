@@ -17,7 +17,7 @@ import type { Schema } from '@/api/types'
 import { usePostDiscussion } from '@/composables/usePostDiscussion'
 import { useAction } from '@/composables/useRequest'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
-import { useInboxStore } from '@/stores/inbox'
+import { useProfileStore } from '@/stores/profile'
 import { useSessionStore } from '@/stores/session'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -30,7 +30,7 @@ type Reply = Schema<'ReplyView'>
 const props = defineProps<{ post: Schema<'PostView'>; pinnedReply?: Reply }>()
 const emit = defineEmits<{ changed: []; locate: [id?: number] }>()
 const session = useSessionStore()
-const inbox = useInboxStore()
+const account = useProfileStore()
 const route = useRoute()
 const browsing = useBrowsing()
 const mainEditor = 0
@@ -128,7 +128,7 @@ async function removeReply(row: Reply) {
     </header>
     <template v-if="post.status === 'PUBLISHED'">
       <div v-if="session.identity" class="top-entry">
-        <UserAvatar :src="inbox.profile?.avatarUrl" :name="inbox.profile?.nickname" size="sm" />
+        <UserAvatar :src="account.profile?.avatarUrl" :name="account.profile?.nickname" size="sm" />
         <PostCommentComposer
           v-model="commentDraft" :expanded="activeId === mainEditor" :busy="busy"
           @expand="activeId = mainEditor" @close="activeId = undefined" @submit="saveReply()"

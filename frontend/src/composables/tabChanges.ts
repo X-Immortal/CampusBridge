@@ -2,6 +2,7 @@ import { getCurrentScope, onScopeDispose, ref, watch } from 'vue'
 import { clearFeedMemory } from './feedMemory'
 
 export type TabChange =
+  | { kind: 'profile' }
   | { kind: 'check-in' }
   | { kind: 'reaction'; postId: number; type: 'LIKE' | 'MARK'; active: boolean; count: number }
   | { kind: 'follow'; userId: number; following: boolean }
@@ -36,6 +37,7 @@ export function connectTabChanges(userId: number, version: string) {
 
 function invalidateFeeds(change: TabChange) {
   switch (change.kind) {
+    case 'profile':
     case 'follow': return clearFeedMemory()
     case 'reaction':
     case 'post': return clearFeedMemory('POST')

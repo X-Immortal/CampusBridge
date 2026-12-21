@@ -72,7 +72,8 @@ function closePeople() {
 }
 
 const reload = () => load(() => getUserHomepage(props.userId))
-refreshOnChange(change => change.kind === 'follow' && (isSelf.value || change.userId === props.userId) ||
+refreshOnChange(change => change.kind === 'profile' && isSelf.value ||
+  change.kind === 'follow' && (isSelf.value || change.userId === props.userId) ||
   change.kind === 'task' && change.action === 'reviewed', reload)
 
 watch([() => props.userId, () => session.identity?.id], () => {
