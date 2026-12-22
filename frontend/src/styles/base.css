@@ -216,14 +216,6 @@ summary:hover { color: var(--color-brand); }
   background: var(--color-warning);
 }
 
-.status-dot--danger {
-  background: var(--color-danger);
-}
-
-.status-dot--muted {
-  background: var(--color-text-muted);
-}
-
 /* 统一语义徽章：干净浅底 + 语义色点 */
 .cb-badge {
   display: inline-flex;
