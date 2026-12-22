@@ -76,7 +76,43 @@ browserTest('资料编辑和头像卡片共用一次查询，上传头像及跨�
   await page.getByLabel('我的个人主页').hover()
   await page.getByText('小陈同学', { exact: true }).waitFor()
   assert.equal(await nickname.inputValue(), '还在编辑')
-  assert.equal(reads, 3)
+  // 两页各加载一次，保存前核对一次，收到变更的页面再读取一次。
+  assert.equal(reads, 4)
+  const save = page.getByRole('button', { name: '保存个人资料' })
+  await save.click()
+  await page.getByText('昵称已在别处修改。', { exact: false }).waitFor()
+  await page.getByRole('button', { name: '继续编辑' }).click()
+  assert.equal(profile.nickname, '小陈同学')
+  assert.equal(await nickname.inputValue(), '还在编辑')
+  await save.click()
+  await page.getByRole('button', { name: '使用本页内容' }).click()
+  await page.getByText('个人资料已保存').waitFor()
+  assert.equal(profile.nickname, '还在编辑')
+})
+
+browserTest('两个标签页同时保存昵称和院系，后保存的一页不会覆盖另一项', async page => {
+  const context = page.context()
+  let profile = { ...me, college: '原院系' }
+  let saves = 0
+  await context.route('**/api/v1/users/me/profile', route => {
+    if (route.request().method() === 'PUT') {
+      saves++
+      profile = { ...profile, ...route.request().postDataJSON() }
+    }
+    return result(route, profile)
+  })
+  await page.goto('/workspace/profile')
+  await page.getByRole('textbox', { name: '昵称' }).fill('陈月')
+  const other = await context.newPage()
+  await other.goto('/workspace/profile')
+  await other.getByRole('textbox', { name: '所属院系' }).fill('新院系')
+  await Promise.all([page, other].map(async tab => {
+    await tab.getByRole('button', { name: '保存个人资料' }).click()
+    await tab.getByText('个人资料已保存').waitFor()
+  }))
+  assert.equal(saves, 2)
+  assert.equal(profile.nickname, '陈月')
+  assert.equal(profile.college, '新院系')
 })
 
 browserTest('在另一标签页取消招募后，积分页和头像卡片显示一致的余额', async page => {

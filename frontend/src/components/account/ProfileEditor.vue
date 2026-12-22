@@ -5,8 +5,9 @@ import { campusPresets } from '@/constants/campus'
 import { useFilePreviews } from '@/composables/useFilePreviews'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { computed, reactive, ref, watch } from 'vue'
-import type { FormInstance } from 'element-plus'
-import type { Schema } from '@/api/types'
+import { ElMessageBox, type FormInstance } from 'element-plus'
+import { mergeProfile, profileFields } from '@/composables/profileForm'
+import { notify } from '@/composables/notify'
 import { useProfileStore } from '@/stores/profile'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import ImagePicker from '@/components/shared/ImagePicker.vue'
@@ -19,32 +20,36 @@ const { profile, loading, error } = storeToRefs(account)
 const form = ref<FormInstance>()
 const files = ref<File[]>([])
 const previews = useFilePreviews(files)
-const values = reactive<Schema<'UpdateUserProfileRequest'>>({ nickname: '', bio: '', college: '', interestTags: [], skillTags: [] })
+const values = reactive(profileFields())
 const { busy, run } = useAction()
-const clean = ref('')
-const edited = computed(() => !!clean.value && JSON.stringify(values) !== clean.value)
+const base = ref(profileFields())
+const edited = computed(() => JSON.stringify(values) !== JSON.stringify(base.value))
 useUnsavedChanges(() => edited.value || files.value.length > 0, () => busy.value)
 
-function fillForm() {
-  const current = profile.value
+watch(profile, current => {
   if (!current) return
-  Object.assign(values, {
-    nickname: current.nickname ?? '',
-    bio: current.bio ?? '',
-    campus: current.campus ?? undefined,
-    college: current.college ?? '',
-    interestTags: [...(current.interestTags ?? [])],
-    skillTags: [...(current.skillTags ?? [])]
-  })
-  clean.value = JSON.stringify(values)
-}
-
-// 更换头像或其他标签页更新资料时，保留本页未保存的文字。
-watch(profile, () => { if (!edited.value) fillForm() }, { immediate: true })
+  const merged = mergeProfile(base.value, values, current)
+  base.value = merged.base
+  Object.assign(values, merged.values)
+}, { immediate: true })
 
 async function saveProfile() {
   if (files.value.length || !(await form.value?.validate().catch(() => false))) return
-  if (await run(() => account.save(values), '个人资料已保存')) fillForm()
+  await run(async () => {
+    let result = await account.save(base.value, values)
+    while (result?.conflicts.length) {
+      const overwrite = await ElMessageBox.confirm(
+        `${result.conflicts.join('、')}已在别处修改。要用本页填写的内容覆盖吗？`, '个人资料有更新',
+        { confirmButtonText: '使用本页内容', cancelButtonText: '继续编辑', type: 'warning' }
+      ).then(() => true, () => false)
+      if (!overwrite) return
+      result = await account.save(profileFields(result.current), result.values)
+    }
+    if (!result) return
+    base.value = profileFields(result.current)
+    Object.assign(values, profileFields(result.current))
+    notify('success', '个人资料已保存')
+  })
 }
 
 async function saveAvatar() {

@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
+import { mergeProfile, profileFields } from '@/composables/profileForm'
 import { profilePost, profileReviewSummary, profileTask } from '@/composables/profile'
+
+it('资料合并保留手动清空的字段，标签独立编辑，同值修改不冲突', () => {
+  const base = profileFields({ nickname: '小陈', bio: '简介', skillTags: ['算法'] })
+  const draft = { ...base, nickname: '陈月', bio: '' }
+  const remote = { ...base, nickname: '陈月', college: '软件学院', skillTags: ['绘画'] }
+  const { values, base: updated, conflicts } = mergeProfile(base, draft, remote)
+  assert.deepEqual(conflicts, [])
+  assert.equal(values.bio, '')
+  assert.equal(values.college, '软件学院')
+  assert.equal(updated.nickname, '陈月')
+  values.skillTags?.push('速写')
+  assert.deepEqual(updated.skillTags, ['绘画'])
+  assert.deepEqual(remote.skillTags, ['绘画'])
+})
+
+it('更换头像等后续刷新不会掩盖同一字段的编辑冲突', () => {
+  const base = profileFields({ nickname: '小陈' })
+  const draft = { ...base, nickname: '本页' }
+  const remote = { nickname: '另一页' }
+  const first = mergeProfile(base, draft, remote)
+  const next = mergeProfile(first.base, first.values, { ...remote, avatarUrl: 'avatar.png' })
+  assert.deepEqual(next.conflicts, ['昵称'])
+  assert.equal(next.values.nickname, '本页')
+  assert.equal(next.base.nickname, '小陈')
+})
 
 it('合作记录按主页用户的角色分别统计，未收到评价时仍显示完成和违约次数', () => {
   const summary = profileReviewSummary({
