@@ -3,7 +3,7 @@ import { beforeEach, describe, it } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
 import { http } from '@/api/http'
 import { useAction } from '@/composables/useRequest'
-import { announceChange, announceCheckIn } from '@/composables/tabChanges'
+import { announceChange } from '@/composables/tabChanges'
 import { useDiscoveryFollows } from '@/composables/useDiscoveryFollows'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import { clearFeedMemory, feedRevision, getFeedSnapshot, saveFeedSnapshot } from '@/composables/feedMemory'
@@ -38,7 +38,7 @@ describe('浏览列表恢复', () => {
     saveFeedSnapshot('all', snapshot)
     const before = feedRevision()
     await useAction().run(async () => {})
-    announceCheckIn()
+    announceChange({ kind: 'check-in' })
     assert.equal(feedRevision(), before)
     const tasks = feedRevision('TASK')
     announceChange({ kind: 'reaction', postId: 1, type: 'MARK', active: true, count: 1 })

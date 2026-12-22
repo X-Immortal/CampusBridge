@@ -22,7 +22,7 @@ import { useProfileStore } from '@/stores/profile'
 import ContentSkeleton from '@/components/shared/ContentSkeleton.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 
-const props = defineProps<{ conversationId: number; blockRevision: number }>()
+const props = defineProps<{ conversationId: number }>()
 const emit = defineEmits<{ changed: [] }>()
 const session = useSessionStore()
 const inbox = useInboxStore()
@@ -86,7 +86,7 @@ async function reload() {
   emit('changed')
 }
 
-watch(() => props.blockRevision, refreshBlock)
+watch(blocked, value => { if (!value) inspectPresence() })
 
 async function markRead() {
   await run(async () => {
@@ -94,11 +94,6 @@ async function markRead() {
     await inbox.refreshMessages()
     emit('changed')
   })
-}
-
-async function toggleBlock() {
-  const removing = blocked.value
-  if (await changeBlock(data.value?.peerNickname) && removing) inspectPresence()
 }
 
 function handleCommand(command: string) {
@@ -110,7 +105,7 @@ function handleCommand(command: string) {
   } else if (command === 'report') {
     reportRef.value?.open()
   } else if (command === 'block') {
-    void toggleBlock()
+    void changeBlock(data.value?.peerNickname)
   }
 }
 

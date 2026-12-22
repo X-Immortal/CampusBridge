@@ -1,24 +1,27 @@
 <script setup lang="ts">
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { ShieldBan } from '@lucide/vue'
-import { getBlockedUsers, unblockUser } from '@/api/chat'
+import { getBlockedUsers } from '@/api/chat'
+import { onTabChange } from '@/composables/tabChanges'
+import { setUserBlocked } from '@/composables/userRelations'
 import { formatRecordTime } from '@/composables/presentation'
 import { useAction, useRequest } from '@/composables/useRequest'
 import LoadState from '@/components/shared/LoadState.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
-const emit = defineEmits<{ changed: [] }>()
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof getBlockedUsers>>>()
 const { busy, run } = useAction()
 const reload = () => load(getBlockedUsers)
 void reload()
 
-async function remove(id?: number) {
-  if (!id) return
-  if (await run(() => unblockUser(id), '已解除拉黑')) {
-    data.value = data.value?.filter(row => row.blockedId !== id)
-    emit('changed')
-  }
+onTabChange(change => {
+  if (change.kind !== 'block') return
+  if (change.blocked || loading.value || error.value) void reload()
+  else data.value = data.value?.filter(row => row.blockedId !== change.userId)
+})
+
+function remove(id?: number) {
+  if (id) void run(() => setUserBlocked(id, false), '已解除拉黑')
 }
 </script>
 

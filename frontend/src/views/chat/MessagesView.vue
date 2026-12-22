@@ -49,7 +49,6 @@ function filterNotices(kind = category.value, q = search.value.trim()) {
 
 const page = ref(1)
 const blockDrawer = ref(false)
-const blockRevision = ref(0)
 const searchKeyword = ref('')
 
 const conversationList = ref<InstanceType<typeof ConversationList>>()
@@ -110,7 +109,6 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
           v-if="conversationId > 0"
           :key="`${session.sessionVersion}:${conversationId}`"
           :conversation-id="conversationId"
-          :block-revision="blockRevision"
           @changed="conversationList?.synchronize()"
         />
         <EmptyState v-else class="stage-idle" illustration="letter" text="选择会话开始聊天" />
@@ -122,7 +120,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
       />
     </div>
 
-    <BlockListDrawer v-model="blockDrawer" @changed="blockRevision++" />
+    <BlockListDrawer v-model="blockDrawer" />
   </section>
 </template>
 

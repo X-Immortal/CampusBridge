@@ -5,6 +5,7 @@ export type TabChange =
   | { kind: 'profile' }
   | { kind: 'check-in' }
   | { kind: 'reaction'; postId: number; type: 'LIKE' | 'MARK'; active: boolean; count: number }
+  | { kind: 'block'; userId: number; blocked: boolean }
   | { kind: 'follow'; userId: number; following: boolean }
   | { kind: 'post'; postId: number; action: 'created' | 'edited' | 'deleted' | 'status' }
   | { kind: 'comments'; postId: number; action: 'created' | 'deleted' | 'pin' | 'like' }
@@ -52,13 +53,10 @@ function invalidateFeeds(change: TabChange) {
 export function announceChange(change: TabChange) {
   invalidateFeeds(change)
   channel?.postMessage(change)
-}
-
-// 签到入口和余额使用方可能在同一页，也可能在其他标签页。
-export function announceCheckIn() {
-  const change: TabChange = { kind: 'check-in' }
-  announceChange(change)
-  for (const listener of listeners) listener(change)
+  // 签到和黑名单也可能由当前页面的其他组件修改。
+  if (change.kind === 'check-in' || change.kind === 'block') {
+    for (const listener of listeners) listener(change)
+  }
 }
 
 export function onTabChange(listener: Listener) {

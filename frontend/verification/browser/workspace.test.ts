@@ -13,6 +13,40 @@ browserTest('直接进入消息页只查一次两类未读数，仅有通知时�
   assert.deepEqual(requests.sort(), ['conversations', 'notifications'])
 })
 
+browserTest('在主页拉黑、从黑名单解除时同步其他标签页的私信和主页', async page => {
+  const context = page.context()
+  let blocked = false
+  await context.route('**/api/v1/users/4/profile', route => result(route, { userId: 4, nickname: '小林' }))
+  await context.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
+  await context.route('**/api/v1/blocks/check/4', route => result(route, { blocked }))
+  await context.route('**/api/v1/blocks', route => result(route, blocked ? [{ blockedId: 4, blockedNickname: '小林' }] : []))
+  await context.route('**/api/v1/blocks/4', route => {
+    blocked = route.request().method() === 'POST'
+    return result(route, { blocked })
+  })
+  await page.goto('/workspace/messages/3')
+  const editor = page.getByRole('textbox', { name: '私信消息' })
+  await editor.waitFor()
+  const list = await context.newPage()
+  await list.goto('/workspace/profile?section=blocks')
+  const empty = list.getByText('当前没有拉黑的用户')
+  await empty.waitFor()
+  const profile = await context.newPage()
+  await profile.goto('/users/4')
+  await profile.getByRole('button', { name: '更多操作' }).click()
+  await profile.getByText('拉黑该用户', { exact: true }).click()
+  await profile.getByRole('button', { name: '确认拉黑' }).click()
+  await profile.getByRole('button', { name: '解除拉黑' }).waitFor()
+  await page.getByText('已拉黑', { exact: true }).waitFor()
+  assert.equal(await editor.count(), 0)
+  await list.bringToFront()
+  await list.getByRole('button', { name: '解除拉黑 小林' }).click()
+  await list.getByRole('button', { name: '确认解除' }).click()
+  await empty.waitFor()
+  await editor.waitFor()
+  await profile.getByRole('button', { name: '关注', exact: true }).waitFor()
+})
+
 browserTest('私信拉黑后收起输入框，解除后恢复输入', async page => {
   await page.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
   await page.route('**/api/v1/blocks/check/4', route => result(route, { blocked: false }))

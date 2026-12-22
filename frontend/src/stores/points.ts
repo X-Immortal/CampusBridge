@@ -2,7 +2,7 @@ import { watch } from 'vue'
 import { defineStore } from 'pinia'
 import { checkIn, getPointAccount } from '@/api/account'
 import type { Result } from '@/api/types'
-import { announceCheckIn, refreshOnChange, type TabChange } from '@/composables/tabChanges'
+import { announceChange, refreshOnChange, type TabChange } from '@/composables/tabChanges'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useSessionStore } from './session'
 
@@ -30,7 +30,7 @@ export const usePointsStore = defineStore('points', () => {
       if (version !== session.sessionVersion) return
       // 签到前发出的余额查询不能覆盖这次签到返回的账户。
       reset(updated)
-      announceCheckIn()
+      announceChange({ kind: 'check-in' })
     })
   }
 

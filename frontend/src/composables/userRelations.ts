@@ -3,7 +3,7 @@ import { ElMessageBox } from 'element-plus'
 import { followUser, unfollowUser } from '@/api/account'
 import { blockUser, checkBlock, unblockUser } from '@/api/chat'
 import type { Result } from '@/api/types'
-import { announceChange } from './tabChanges'
+import { announceChange, onTabChange } from './tabChanges'
 import { useRequest, type useAction } from './useRequest'
 
 export async function setUserFollowing(userId: number, following: boolean) {
@@ -12,9 +12,24 @@ export async function setUserFollowing(userId: number, following: boolean) {
   announceChange({ kind: 'follow', userId, following })
 }
 
+export async function setUserBlocked(userId: number, blocked: boolean) {
+  if (blocked) {
+    const status = await blockUser(userId)
+    if (!status.blocked) return
+    announceChange({ kind: 'follow', userId, following: false })
+  } else {
+    await unblockUser(userId)
+  }
+  announceChange({ kind: 'block', userId, blocked })
+}
+
 export function useUserBlock(userId: () => number | undefined, run: ReturnType<typeof useAction>['run']) {
   const { data, load, reset } = useRequest<Result<'checkBlock'>>()
   const blocked = computed(() => !!data.value?.blocked)
+
+  onTabChange(change => {
+    if (change.kind === 'block' && change.userId === userId()) reset({ blocked: change.blocked })
+  })
 
   function refreshBlock() {
     const id = userId()
@@ -37,16 +52,7 @@ export function useUserBlock(userId: () => number | undefined, run: ReturnType<t
       }
     }
     if (id !== userId() || removing !== blocked.value) return false
-    return run(async () => {
-      if (removing) {
-        await unblockUser(id)
-        reset()
-      } else {
-        const status = await blockUser(id)
-        reset(status)
-        if (status.blocked) announceChange({ kind: 'follow', userId: id, following: false })
-      }
-    }, message)
+    return run(() => setUserBlocked(id, !removing), message)
   }
 
   return { blocked, refreshBlock, toggleBlock }
