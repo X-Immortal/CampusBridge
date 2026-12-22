@@ -1,10 +1,11 @@
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { ApiError } from '@/api/http'
 import { createTask, createTaskDraft, deleteTaskDraft, getTaskDraft, publishTaskDraft, updateTaskDraft } from '@/api/task'
 import type { Schema } from '@/api/types'
 import type { useAction } from '@/composables/useRequest'
+import { useBeforeUnload } from '@/composables/useUnsavedChanges'
 import { draftFields, toDraftRequest } from './taskForm'
 
 type Draft = Schema<'TaskDraftView'>
@@ -138,11 +139,7 @@ export function useTaskDraft(host: DraftHost, { busy, run }: ReturnType<typeof u
     if (await persistDraft(toDraftRequest(form.value), true)) finishLeave(true)
   }
 
-  function beforeUnload(event: BeforeUnloadEvent) {
-    if (isDirty.value || busy.value) { event.preventDefault(); event.returnValue = '' }
-  }
-  onMounted(() => window.addEventListener('beforeunload', beforeUnload))
-  onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+  useBeforeUnload(() => isDirty.value || busy.value)
 
   function guardLeave() {
     if (busy.value || resolveLeave) return false

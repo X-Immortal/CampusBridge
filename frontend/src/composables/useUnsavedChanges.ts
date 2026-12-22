@@ -1,8 +1,20 @@
-import { onBeforeUnmount, onMounted } from 'vue'
+import { watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 
 export type DiscardPrompt = { title: string; message: string; keep: string; discard: string }
+
+export function useBeforeUnload(shouldWarn: () => boolean) {
+  function warn(event: BeforeUnloadEvent) {
+    event.preventDefault()
+    event.returnValue = ''
+  }
+  watch(shouldWarn, (active, _, onCleanup) => {
+    if (!active) return
+    window.addEventListener('beforeunload', warn)
+    onCleanup(() => window.removeEventListener('beforeunload', warn))
+  }, { immediate: true, flush: 'sync' })
+}
 
 export function useUnsavedChanges(
   dirty: () => boolean,
@@ -25,11 +37,7 @@ export function useUnsavedChanges(
     }).then(() => false, action => action === 'cancel').finally(() => { pending = undefined })
     return pending
   }
-  function beforeUnload(event: BeforeUnloadEvent) {
-    if (dirty() || busy()) { event.preventDefault(); event.returnValue = '' }
-  }
-  onMounted(() => window.addEventListener('beforeunload', beforeUnload))
-  onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+  useBeforeUnload(() => dirty() || busy())
   onBeforeRouteLeave(confirmDiscard)
   onBeforeRouteUpdate((to, from) => {
     if (to.path !== from.path) return confirmDiscard()

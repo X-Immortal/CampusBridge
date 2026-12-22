@@ -27,7 +27,7 @@ const quickReasons = ['广告引流 / 联系方式违规', '虚假或误导信�
 const browsing = useBrowsing()
 const discardPrompt = { title: '放弃这次举报？', message: '已填写的内容将丢失。', keep: '继续填写', discard: '放弃举报' }
 const form = ref<FormInstance>()
-const visible = ref(false)
+const visible = ref<boolean>()
 const data = reactive({ reason: '', customReason: '', description: '' })
 const rules: FormRules<typeof data> = {
   reason: [{ required: true, message: '请选择举报原因' }],
@@ -63,6 +63,7 @@ defineExpose({ open })
 <template>
   <el-button v-if="targetId && !hideTrigger" link @click="open">举报</el-button>
   <FormDialog
+    v-if="visible !== undefined" @closed="visible = undefined"
     v-model="visible" v-slot="{ formId }" :title="title" width="min(94vw, 540px)"
     :busy="busy" :dirty="!!(data.description.trim() || data.customReason.trim())"
     :prompt="discardPrompt" submit-label="提交举报"

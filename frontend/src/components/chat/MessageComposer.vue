@@ -8,7 +8,7 @@ import { notify } from '@/composables/notify'
 import { Image as ImageIcon, X } from '@lucide/vue'
 import { sendImageMessage, sendMessage } from '@/api/chat'
 import type { Schema } from '@/api/types'
-import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
+import { useBeforeUnload, useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
 import { useChatDraftsStore } from '@/stores/chatDrafts'
 
@@ -70,17 +70,9 @@ function resize() {
 watch([text, editor], resize, { flush: 'post' })
 
 useUnsavedChanges(() => !!image.value, () => busy.value, { preserveOnQueryChange: true })
-function beforeUnload(event: BeforeUnloadEvent) {
-  if (text.value.trim()) { event.preventDefault(); event.returnValue = '' }
-}
-onMounted(() => {
-  window.addEventListener('beforeunload', beforeUnload)
-  window.addEventListener('resize', resize)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', beforeUnload)
-  window.removeEventListener('resize', resize)
-})
+useBeforeUnload(() => !!text.value.trim())
+onMounted(() => window.addEventListener('resize', resize))
+onBeforeUnmount(() => window.removeEventListener('resize', resize))
 
 async function send() {
   if (!canSend.value) return
