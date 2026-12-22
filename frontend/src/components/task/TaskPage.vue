@@ -39,9 +39,7 @@ defineProps<{ title: string; fallback: RouteLocationRaw; backLabel: string }>()
   padding: 14px var(--task-gutter) 32px;
   min-width: 0;
 }
-.task-page :deep(.task-article > h1), .task-page :deep(.task-heading h1) { margin: 0; font-size: var(--font-size-xl); line-height: 1.4; letter-spacing: -.015em; }
-.task-page :deep(.task-heading) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.task-page :deep(.task-heading > :last-child) { flex: none; }
+.task-page :deep(.task-article > h1) { margin: 0; font-size: var(--font-size-xl); line-height: 1.4; letter-spacing: -.015em; }
 .task-page :deep(.load-error) { width: auto; margin: var(--task-gutter); }
 @media (min-width: 881px) {
   .task-page { --task-gutter: 40px; }
@@ -50,7 +48,7 @@ defineProps<{ title: string; fallback: RouteLocationRaw; backLabel: string }>()
   .page-bar { min-height: 50px; padding-block: 8px; gap: 4px; }
   .tools { gap: 6px; }
   .task-page :deep(.task-article) { padding-block: 20px 24px; }
-  .task-page :deep(.task-article > h1), .task-page :deep(.task-heading h1) { font-size: 1.15rem; }
+  .task-page :deep(.task-article > h1) { font-size: 1.15rem; }
 }
 @media (max-width: 400px) {
   .page-bar { font-size: var(--font-size-xs); }

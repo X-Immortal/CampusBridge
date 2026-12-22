@@ -107,10 +107,3 @@ watch(id, replies.reset)
     </section>
   </article>
 </template>
-
-<style scoped>
-.back-btn {
-  border: 0;
-  background: transparent;
-}
-</style>

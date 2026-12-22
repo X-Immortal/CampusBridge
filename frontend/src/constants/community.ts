@@ -10,9 +10,6 @@ export const postStatuses = {
 export const replyStatuses = {
   PUBLISHED: '已发布', HIDDEN: '已隐藏', DELETED: '已删除'
 } satisfies Record<NonNullable<Schema<'ReplyView'>['status']>, string>
-export const postInteractions = {
-  LIKE: '点赞', MARK: '收藏'
-} satisfies Record<Schema<'CreatePostInteractionRequest'>['type'], string>
 export const contentSorts = {
   DEADLINE: '最早截止', CREATED_AT: '最新发布'
 } satisfies Record<NonNullable<Query<'listContent'>['sortBy']>, string>

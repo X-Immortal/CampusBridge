@@ -6,7 +6,6 @@ const dateTime = new Intl.DateTimeFormat('zh-CN', {
 const shortDateTime = new Intl.DateTimeFormat('zh-CN', {
   month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai', hour12: false,
 })
-const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
 
 export function campusTimestamp(value?: string | null) {
   if (!value) return NaN
@@ -135,8 +134,4 @@ export function formatDeadlineMoment(value?: string | null) {
   if (target === dayStamp.format(now)) return `今天 ${time}`
   if (target === dayStamp.format(now + 86_400_000)) return `明天 ${time}`
   return `${monthDay.format(instant)} ${time}`
-}
-
-export function formatPercent(value?: number | null) {
-  return value == null ? '—' : percent.format(value)
 }
