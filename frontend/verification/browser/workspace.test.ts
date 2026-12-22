@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict'
 import { browserTest, image, mockOpenDispute, post, result } from './fixture'
 
+browserTest('直接进入消息页只查一次两类未读数，仅有通知时打开通知列表', async page => {
+  const requests: string[] = []
+  await page.route('**/api/v1/*/unread-count', route => {
+    const channel = new URL(route.request().url()).pathname.split('/').at(-2)!
+    requests.push(channel)
+    return result(route, { unreadCount: channel === 'notifications' ? 1 : 0 })
+  })
+  await page.goto('/workspace/messages')
+  await page.waitForURL('**/workspace/messages/notifications')
+  assert.deepEqual(requests.sort(), ['conversations', 'notifications'])
+})
+
 browserTest('私信拉黑后收起输入框，解除后恢复输入', async page => {
   await page.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
   await page.route('**/api/v1/blocks/check/4', route => result(route, { blocked: false }))

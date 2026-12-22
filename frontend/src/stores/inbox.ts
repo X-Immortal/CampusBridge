@@ -29,13 +29,23 @@ export const useInboxStore = defineStore('inbox', () => {
     if (current === messageRequest && session.isCurrent(version)) messages.value = result.unreadCount ?? 0
   }
 
+  // 首次进入消息页时，路由和导航栏共用同一轮查询。实时推送仍可单独刷新各自的计数。
+  let pending: Promise<unknown> | undefined
+  function refreshCounts() {
+    if (pending) return pending
+    const request = Promise.allSettled([refreshNotifications(), refreshMessages()]).finally(() => {
+      if (pending === request) pending = undefined
+    })
+    pending = request
+    return request
+  }
+
   watch(() => session.identity ? session.sessionVersion : undefined, (version) => {
     noticeCounts.value = {}
     messages.value = 0
-    if (version !== undefined) {
-      void Promise.allSettled([refreshNotifications(), refreshMessages()])
-    }
+    pending = undefined
+    if (version !== undefined) void refreshCounts()
   }, { immediate: true })
 
-  return { notifications, noticeCounts, messages, refreshNotifications, refreshMessages }
+  return { notifications, noticeCounts, messages, refreshCounts, refreshNotifications, refreshMessages }
 })

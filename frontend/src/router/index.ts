@@ -69,7 +69,7 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
     if (to.meta.admin && !session.isAdmin) return '/'
     if (to.name === 'messages' && to.query.tab !== 'private') {
       const inbox = useInboxStore()
-      await Promise.allSettled([inbox.refreshMessages(), inbox.refreshNotifications()])
+      await inbox.refreshCounts()
       return !inbox.messages && inbox.notifications
         ? { name: 'message-notifications' }
         : { name: 'messages', query: { tab: 'private' } }
