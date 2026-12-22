@@ -204,6 +204,45 @@ browserTest('主页分页忽略无效页码，切换栏目后恢复各自页码�
   assert.deepEqual(reads, ['1/10', '2/10', '2/10', '1/10'])
 })
 
+browserTest('个人主页过滤超出接口范围的页码，超出总页数时回到最后一页', async page => {
+  await page.route('**/api/v1/users/4/profile', route => result(route, { userId: 4, nickname: '小林' }))
+  const reads: number[] = []
+  await page.route('**/api/v1/users/4/posts?*', route => {
+    const current = Number(new URL(route.request().url()).searchParams.get('page'))
+    reads.push(current)
+    const items = current > 2 ? [] : [{ ...post, authorId: 4, title: `第 ${current} 页的帖子` }]
+    return result(route, { items, total: 12, size: 10, page: current })
+  })
+  await page.goto('/users/4?page=2147483648')
+  await page.getByText('第 1 页的帖子').waitFor()
+  await page.goto('/users/4?tab=posts&page=3')
+  await page.getByText('第 2 页的帖子').waitFor()
+  const params = new URL(page.url()).searchParams
+  assert.equal(params.get('page'), '2')
+  assert.equal(params.get('tab'), 'posts')
+  assert.deepEqual(reads, [1, 3, 2])
+})
+
+browserTest('同学搜索和举报记录仅有一页时从失效的页码恢复，并保留筛选', async page => {
+  await page.route('**/api/v1/users/search?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const items = params.get('page') === '1' ? [{ userId: 4, nickname: '小林' }] : []
+    return result(route, { items, total: 1, size: 12 })
+  })
+  await page.goto('/?q=小林&view=people&page=2')
+  await page.getByLabel('匹配的同学').getByText('小林', { exact: true }).waitFor()
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { q: '小林', view: 'people' })
+
+  await page.route('**/api/v1/reports?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const items = params.get('page') === '1' ? [{ id: 1, status: 'PENDING', targetSummary: '测试举报' }] : []
+    return result(route, { items, total: 1 })
+  })
+  await page.goto('/workspace/reports?status=PENDING&page=2')
+  await page.getByText('测试举报', { exact: true }).waitFor()
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { status: 'PENDING' })
+})
+
 browserTest('详情页沿用站内来源的主导航，直接打开时归入发现', async page => {
   await page.route('**/api/v1/posts/1', route => result(route, { post }))
   const active = page.getByRole('navigation', { name: '主导航' }).locator('a.is-active')

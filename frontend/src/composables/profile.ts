@@ -1,5 +1,6 @@
 import { onMounted, watch, type Ref } from 'vue'
 import type { Schema } from '@/api/types'
+import { usePageBounds } from './useQueryPage'
 import { useRequest } from './useRequest'
 import { taskRoles } from '@/constants/task'
 
@@ -62,13 +63,15 @@ export function profileReviewSummary(summary: Schema<'ReviewSummary'>) {
   }
 }
 
-export function useProfilePage<T>(
+export function useProfilePage<T extends { total?: number; size?: number }>(
   userId: () => number,
   page: Ref<number>,
   fetchPage: (id: number, query: { page: number; size: number }) => Promise<T>
 ) {
   const { data, loading, error, load } = useRequest<T>()
-  const reload = () => load(() => fetchPage(userId(), { page: page.value, size: 10 }))
+  const size = 10
+  const reload = () => load(() => fetchPage(userId(), { page: page.value, size }))
+  usePageBounds(page, data, size)
   watch([userId, page], reload, { immediate: true })
   useProfileScroll(loading)
   return { data, loading, error, reload }

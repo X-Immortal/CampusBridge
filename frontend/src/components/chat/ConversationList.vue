@@ -10,6 +10,7 @@ import { useAction, useRequest } from '@/composables/useRequest'
 import { useChatConnection } from '@/stores/chat-connection'
 import { useInboxStore } from '@/stores/inbox'
 import { useSessionStore } from '@/stores/session'
+import { usePageBounds } from '@/composables/useQueryPage'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import ChatAvatar from '@/components/chat/ChatAvatar.vue'
@@ -34,6 +35,7 @@ const searchCandidates = computed(() =>
   (userSearch.data.value?.items ?? []).filter(user => user.userId && user.userId !== session.identity?.id)
 )
 
+usePageBounds(page, conversations.data)
 const refreshConversations = () => conversations.load(() => listConversations({ page: page.value }))
 
 function synchronize() {

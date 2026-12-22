@@ -3,7 +3,7 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { searchUsers } from '@/api/account'
 import type { Query, Result } from '@/api/types'
-import { useQueryPage } from '@/composables/useQueryPage'
+import { usePageBounds, useQueryPage } from '@/composables/useQueryPage'
 import { useRequest } from '@/composables/useRequest'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
@@ -23,16 +23,18 @@ const peopleOnly = computed(() => search.view === 'people')
 const page = useQueryPage()
 const showPeople = computed(() => !!session.identity &&
   (peopleOnly.value || (search.view === 'latest' && !props.filters.followingOnly)))
-const { data: people, loading, error, load } = useRequest<Result<'searchUsers'>>()
+const { data: people, loading, error, load, reset } = useRequest<Result<'searchUsers'>>()
 const showMatches = computed(() => showPeople.value && (peopleOnly.value || !!people.value?.items?.length || !!error.value))
 const filtered = computed(() => props.filters.followingOnly || props.filters.tag ||
   props.filters.category || props.filters.campus || props.filters.rewardType)
 
+const pageSize = 12
 function reloadPeople() {
-  people.value = undefined
-  if (showPeople.value) void load(() => searchUsers({ keyword: search.keyword, page: peopleOnly.value ? page.value : 1, size: 12 }))
+  reset()
+  if (showPeople.value) void load(() => searchUsers({ keyword: search.keyword, page: peopleOnly.value ? page.value : 1, size: pageSize }))
 }
 watch([showPeople, () => search.keyword, page, () => session.identity?.id], reloadPeople, { immediate: true })
+usePageBounds(page, () => peopleOnly.value ? people.value : undefined, pageSize)
 </script>
 
 <template>

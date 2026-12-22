@@ -10,7 +10,7 @@ import { ElMessageBox } from 'element-plus'
 import { taskNoticeDestination } from '@/composables/task/taskOverview'
 import { deleteNotification, listNotifications, markNotificationRead } from '@/api/notification'
 import type { Schema } from '@/api/types'
-import { useQueryPage } from '@/composables/useQueryPage'
+import { usePageBounds, useQueryPage } from '@/composables/useQueryPage'
 import { useAction, useRequest } from '@/composables/useRequest'
 import { useNotificationStore } from '@/stores/notification'
 import { useNotificationVisitStore } from '@/stores/notification-visit'
@@ -48,11 +48,8 @@ async function reloadChannel() {
     noticeScroll.value?.scrollTo(0, restoreTop)
     restoreTop = 0
   }
-  if (route.name === 'message-notifications' && !noticeFeed.error.value && !noticeFeed.loading.value
-    && channelPage.value > 1 && !channelNotices.value.length) {
-    channelPage.value = Math.max(1, Math.ceil((noticeFeed.data.value?.total ?? 0) / 20))
-  }
 }
+usePageBounds(channelPage, noticeFeed.data)
 
 const channelNotices = computed(() => noticeFeed.data.value?.items ?? [])
 refreshOnChange(change => change.kind === 'follow' &&

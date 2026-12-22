@@ -1,20 +1,15 @@
 import { computed, onActivated, onDeactivated, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMediaQuery } from './useMediaQuery'
+import { usePageBounds } from './useQueryPage'
 import { useRequest } from './useRequest'
 
 export function useAdminPage<T extends { total?: number; size?: number }>(fetchPage: (page: number) => Promise<T>) {
   const page = ref(1)
   const list = useRequest<T>()
 
-  async function reload() {
-    const requestedPage = page.value
-    await list.load(() => fetchPage(requestedPage))
-    if (page.value !== requestedPage || list.loading.value || list.error.value || !list.data.value) return
-    const { size = 20, total = 0 } = list.data.value
-    const lastPage = Math.max(1, Math.ceil(total / size))
-    if (page.value > lastPage) page.value = lastPage
-  }
+  usePageBounds(page, list.data)
+  const reload = () => list.load(() => fetchPage(page.value))
 
   function reset() {
     if (page.value === 1) void reload()

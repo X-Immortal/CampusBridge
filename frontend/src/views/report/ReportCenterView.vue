@@ -11,7 +11,7 @@ import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import { formatRecordTime } from '@/composables/presentation'
 import { useQueryChoice } from '@/composables/useQueryChoice'
-import { useQueryPage } from '@/composables/useQueryPage'
+import { usePageBounds, useQueryPage } from '@/composables/useQueryPage'
 import { useRequest } from '@/composables/useRequest'
 import { myReportStatuses, reportTargets } from '@/constants/governance'
 
@@ -27,6 +27,7 @@ const expandedId = computed(() => Number(route.query.expanded) || 0)
 
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listMyReports>>>()
 const reload = () => load(() => listMyReports({ status: status.value, page: page.value }))
+usePageBounds(page, data)
 watch([status, page], reload, { immediate: true })
 
 function sourceLink({ targetType, targetId, status }: MyReport) {
