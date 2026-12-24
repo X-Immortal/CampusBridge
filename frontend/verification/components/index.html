@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head><meta charset="UTF-8"><title>组件测试</title></head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { createApp } from 'vue'
+      import 'element-plus/dist/index.css'
+      import TestHost from './TestHost.vue'
+      createApp(TestHost, { subject: location.hash.slice(1) }).mount('#app')
+    </script>
+  </body>
+</html>

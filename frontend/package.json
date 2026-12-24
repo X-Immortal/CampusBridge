@@ -12,7 +12,8 @@
     "gen:api": "openapi-typescript ../docs/openapi.yaml -o src/api/generated/schema.d.ts",
     "typecheck": "vue-tsc --noEmit",
     "check:api": "npm run gen:api -- --check",
-    "test:browser": "npm run build && tsx --test verification/browser/*.test.ts"
+    "test:browser": "npm run build && tsx --test verification/browser/*.test.ts",
+    "test:components": "tsx --test verification/components/*.test.ts"
   },
   "dependencies": {
     "@lucide/vue": "^1.88.0",
