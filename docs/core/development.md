@@ -83,23 +83,20 @@ cp deploy/demo-files/* core-service/runtime/uploads/demo/
 
 ### 核心服务
 
-```bash
-(cd core-service && mvn checkstyle:check test)
-bash core-service/test-mysql.sh
-(cd core-service && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)
-```
+测试按业务模块放在 [core-service/src/test/java/com/campusbridge](../../core-service/src/test/java/com/campusbridge/) 下。跨模块的访问控制、附件数量和 OpenAPI 契约测试放在 `integration/`，共用测试环境和数据准备放在 `support/`。
 
-1. **常规门禁**：运行静态代码检查与单元测试。
-2. **真实数据库集成与并发验证**（`bash core-service/test-mysql.sh`）：需 Docker、OpenSSL、JDK 17 与 Maven。脚本临时启动独立 MySQL 与 Redis 容器，验证 Flyway 迁移与演示数据导入一致性，建立隔离测试库并执行 `mvn -B -ntp clean verify`，结束后自动清理临时容器与数据。
-3. **OpenAPI 契约核对与导出**：校验运行时 JSON/YAML 契约一致并与 [docs/openapi.yaml](../openapi.yaml) 逐字节比对。公共契约变更后追加 `-DupdateOpenApi=true` 重新导出，再运行原命令核对，并同步更新 Web 前端类型定义：
+| 验证范围 | 在仓库根目录执行 |
+| --- | --- |
+| 静态检查和常规测试 | `(cd core-service && mvn checkstyle:check test)` |
+| 指定测试类，使用临时 MySQL 和 Redis | `bash core-service/test-mysql.sh -Dtest=TaskMatchingMySqlTest,TaskDisputeMySqlTest` |
+| 完整集成、并发及演示数据验证 | `bash core-service/test-mysql.sh` |
+| OpenAPI 契约核对 | `(cd core-service && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)` |
 
-```bash
-(cd frontend && npm run gen:api && npm run check:api)
-```
+`test-mysql.sh` 需要 Docker、OpenSSL、JDK 17 和 Maven。脚本启动独立的 MySQL、Redis 容器，执行 Flyway 迁移，退出时自动清理容器和数据。传入一个 Maven Surefire 的 `-Dtest` 参数时，只运行选中的测试。无参数时执行 `mvn -B -ntp clean verify`，随后连续两次导入演示数据并核对一致性。
 
-跨服务客户端的同步生成要求见仓库根目录 [AGENTS.md](../../AGENTS.md)。
+OpenAPI 测试单独启用，核对运行时 JSON 与 YAML 契约，并与 [docs/openapi.yaml](../openapi.yaml) 逐字节比对。公共契约变更后，在核对命令中追加 `-DupdateOpenApi=true` 重新导出，再运行原命令核对。同步更新 Web 前端类型定义时执行 `(cd frontend && npm run gen:api && npm run check:api)`。跨服务客户端的同步生成要求见仓库根目录 [AGENTS.md](../../AGENTS.md)。
 
-手动定向运行真实库测试时，仅使用可重建的专用库（部分用例会清空重建表结构）：
+自行提供测试环境时，仅使用可重建的专用库。内容持久化测试会清空并重建专用库的表结构。
 
 | 环境变量 | 用途与约束 |
 | --- | --- |
@@ -107,4 +104,4 @@ bash core-service/test-mysql.sh
 | `CAMPUSBRIDGE_MYSQL_TEST_URL`、`CAMPUSBRIDGE_MYSQL_TEST_USER`、`CAMPUSBRIDGE_MYSQL_TEST_PASSWORD` | 内容持久化测试专用库 `campusbridge_content_test` |
 | `SPRING_DATA_REDIS_PORT`、`CAMPUSBRIDGE_TEST_REDIS_PORT` | 本机独立测试 Redis 端口 |
 
-按环境变量启用的 MySQL 与 Redis 用例在依赖缺失时自动跳过，验收时需核对 Surefire 的实际执行与跳过计数。
+未配置主测试库时，账号更新和内容查询的 Mapper 测试改用 H2。要求真实 MySQL 或 Redis 的用例在缺少相应环境变量时跳过。验收时核对 Surefire 的实际执行与跳过计数。

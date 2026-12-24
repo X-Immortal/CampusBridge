@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# 使用一次性 MySQL 和 Redis 验证初始数据、真实业务事务和全部后端测试。
+# 使用一次性 MySQL 和 Redis 运行完整验收或指定的后端测试。
 set -euo pipefail
+
+if (( $# > 1 )) || [[ $# == 1 && $1 != -Dtest=?* ]]; then
+    echo "Usage: bash core-service/test-mysql.sh [-Dtest=TestClass,...]" >&2
+    exit 2
+fi
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 test_container_id=
@@ -71,6 +76,10 @@ cd "$project_root/core-service"
 FLYWAY_URL="$CAMPUSBRIDGE_TEST_MYSQL_URL" FLYWAY_USER="$CAMPUSBRIDGE_TEST_MYSQL_USER" \
     FLYWAY_PASSWORD="$CAMPUSBRIDGE_TEST_MYSQL_PASSWORD" FLYWAY_CREATE_SCHEMAS=false \
     mvn -B -ntp flyway:migrate
+if (( $# == 1 )); then
+    mvn -B -ntp "$1" test
+    exit 0
+fi
 mvn -B -ntp clean verify
 
 # 启动测试已通过专用账号将生产迁移应用到独立演示库。使用同一账号连续导入和对账。
