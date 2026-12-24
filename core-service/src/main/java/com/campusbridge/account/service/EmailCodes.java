@@ -6,8 +6,8 @@ import com.campusbridge.account.entity.User;
 public interface EmailCodes {
     void issue(CodePurpose purpose, long actor, String email, String ip);
     void verify(CodePurpose purpose, long actor, String email, String code);
-    String issueRegistrationToken(String email);
+    String exchangeRegistrationCode(String email, String code);
     boolean consumeRegistrationToken(String email, String token);
-    String issueResetToken(User user);
+    String exchangeResetCode(User user, String email, String code);
     boolean consumeResetToken(User user, String token);
 }

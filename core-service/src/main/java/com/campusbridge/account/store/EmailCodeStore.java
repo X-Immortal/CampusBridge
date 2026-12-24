@@ -11,8 +11,9 @@ public interface EmailCodeStore {
     long reserve(Reservation reservation, int mailboxLimit, int ipLimit);
     void release(Reservation reservation);
     boolean consume(CodePurpose purpose, String email, String digest);
-    void saveRegistrationToken(String email, String digest, Duration lifetime);
+    boolean exchangeRegistrationCode(String email, String codeDigest, String tokenDigest, Duration lifetime);
     boolean consumeRegistrationToken(String email, String digest);
-    void saveResetToken(long userId, String digest, Duration lifetime);
+    boolean exchangeResetCode(String email, long userId, String codeDigest,
+                              String tokenDigest, Duration lifetime);
     boolean consumeResetToken(long userId, String digest);
 }

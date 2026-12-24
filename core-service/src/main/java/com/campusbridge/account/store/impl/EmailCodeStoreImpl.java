@@ -41,8 +41,8 @@ public class EmailCodeStoreImpl implements EmailCodeStore {
     }
 
     @Override
-    public void saveRegistrationToken(String email, String digest, Duration lifetime) {
-        saveDigest(registrationKey(email), digest, lifetime);
+    public boolean exchangeRegistrationCode(String email, String codeDigest, String tokenDigest, Duration lifetime) {
+        return exchange(CodePurpose.REGISTER, email, registrationKey(email), codeDigest, tokenDigest, lifetime);
     }
 
     @Override
@@ -55,8 +55,9 @@ public class EmailCodeStoreImpl implements EmailCodeStore {
     }
 
     @Override
-    public void saveResetToken(long userId, String digest, Duration lifetime) {
-        saveDigest(resetKey(userId), digest, lifetime);
+    public boolean exchangeResetCode(String email, long userId, String codeDigest,
+                                     String tokenDigest, Duration lifetime) {
+        return exchange(CodePurpose.RESET_PASSWORD, email, resetKey(userId), codeDigest, tokenDigest, lifetime);
     }
 
     @Override
@@ -68,11 +69,12 @@ public class EmailCodeStoreImpl implements EmailCodeStore {
         return "cb:password-reset:" + userId;
     }
 
-    private void saveDigest(String key, String digest, Duration lifetime) {
-        RedisCommand.execute(() -> {
-            redis.opsForValue().set(key, digest, lifetime);
-            return null;
-        });
+    private boolean exchange(CodePurpose purpose, String email, String tokenKey, String codeDigest,
+                             String tokenDigest, Duration lifetime) {
+        String code = codeKey(purpose, AccountDigest.sha256(email));
+        Long used = RedisCommand.execute(() -> redis.execute(CONSUME, List.of(code, tokenKey),
+                codeDigest, tokenDigest, Long.toString(lifetime.toSeconds())));
+        return Long.valueOf(1).equals(used);
     }
 
     private boolean consumeDigest(String key, String digest) {

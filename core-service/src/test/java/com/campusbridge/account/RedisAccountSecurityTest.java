@@ -4,6 +4,7 @@ import com.campusbridge.account.channel.CodePurpose;
 import com.campusbridge.account.service.impl.EmailCodesImpl;
 import com.campusbridge.account.service.impl.LoginThrottleImpl;
 import com.campusbridge.account.service.impl.RefreshSessionsImpl;
+import com.campusbridge.account.store.EmailCodeStore.Reservation;
 import com.campusbridge.account.store.impl.EmailCodeStoreImpl;
 import com.campusbridge.account.store.impl.LoginAttemptStoreImpl;
 import com.campusbridge.account.store.impl.RefreshSessionStoreImpl;
@@ -11,6 +12,7 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.error.RateLimitException;
 import com.campusbridge.common.event.SessionRevoked;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -93,6 +96,34 @@ class RedisAccountSecurityTest {
         codes.verify(CodePurpose.REGISTER, 0, email, delivered.get());
         assertThatThrownBy(() -> codes.verify(CodePurpose.REGISTER, 0, email, delivered.get()))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void tokenWriteFailureLeavesCodeAvailableForExactlyOneExchange() throws Exception {
+        var store = new EmailCodeStoreImpl(redis);
+        String email = UUID.randomUUID() + "@example.test";
+        String digest = "a".repeat(64);
+        var reservation = new Reservation(CodePurpose.REGISTER, email, "127.0.0.1",
+                java.time.LocalDate.now(), "id:" + digest, "id");
+        assertThat(store.reserve(reservation, 10, 100)).isZero();
+        String first = "b".repeat(64);
+        String second = "c".repeat(64);
+        assertThatThrownBy(() -> store.exchangeRegistrationCode(email, digest, first, Duration.ZERO))
+                .isInstanceOf(DataAccessException.class);
+        assertThat(store.consumeRegistrationToken(email, first)).isFalse();
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            List<java.util.concurrent.Callable<Boolean>> attempts = List.of(
+                    () -> store.exchangeRegistrationCode(email, digest, first, Duration.ofMinutes(5)),
+                    () -> store.exchangeRegistrationCode(email, digest, second, Duration.ofMinutes(5)));
+            var outcomes = pool.invokeAll(attempts);
+            boolean firstWon = outcomes.get(0).get();
+            assertThat(outcomes.get(1).get()).isEqualTo(!firstWon);
+            assertThat(store.consumeRegistrationToken(email, firstWon ? second : first)).isFalse();
+            assertThat(store.consumeRegistrationToken(email, firstWon ? first : second)).isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

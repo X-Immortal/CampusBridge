@@ -84,9 +84,12 @@ public class EmailCodesImpl implements EmailCodes {
     }
 
     @Override
-    public String issueRegistrationToken(String email) {
+    public String exchangeRegistrationCode(String email, String code) {
         String token = newToken();
-        store.saveRegistrationToken(email, AccountDigest.sha256(token), TOKEN_LIFETIME);
+        String digest = mac(CodePurpose.REGISTER, 0, email, code);
+        if (!store.exchangeRegistrationCode(email, digest, AccountDigest.sha256(token), TOKEN_LIFETIME)) {
+            throw new BusinessException(ErrorCode.INVALID_EMAIL_CODE);
+        }
         return token;
     }
 
@@ -96,9 +99,12 @@ public class EmailCodesImpl implements EmailCodes {
     }
 
     @Override
-    public String issueResetToken(User user) {
+    public String exchangeResetCode(User user, String email, String code) {
         String token = newToken();
-        store.saveResetToken(user.getId(), resetDigest(user, token), TOKEN_LIFETIME);
+        String digest = mac(CodePurpose.RESET_PASSWORD, 0, email, code);
+        if (!store.exchangeResetCode(email, user.getId(), digest, resetDigest(user, token), TOKEN_LIFETIME)) {
+            throw new BusinessException(ErrorCode.INVALID_EMAIL_CODE);
+        }
         return token;
     }
 

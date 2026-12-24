@@ -75,9 +75,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public String verifyRegistrationCode(String email, String code) {
-        String address = availableEmail(email);
-        codes.verify(CodePurpose.REGISTER, 0, address, code);
-        return codes.issueRegistrationToken(address);
+        return codes.exchangeRegistrationCode(availableEmail(email), code);
     }
 
     @Override
@@ -242,8 +240,7 @@ public class AuthServiceImpl implements AuthService {
         if (!enabled(user)) {
             throw new BusinessException(ErrorCode.INVALID_EMAIL_CODE);
         }
-        codes.verify(CodePurpose.RESET_PASSWORD, 0, email, code);
-        return codes.issueResetToken(user);
+        return codes.exchangeResetCode(user, email, code);
     }
 
     @Override
