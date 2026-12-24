@@ -10,6 +10,7 @@ from campusbridge_agent.clients.generated.api.task_applications import (
     accept_application,
     create_application,
     list_applications,
+    page_my_applications,
     withdraw_application,
 )
 from campusbridge_agent.clients.generated.api.tasks import accept_direct
@@ -20,7 +21,14 @@ from campusbridge_agent.clients.generated.models.create_task_application_request
 )
 from campusbridge_agent.clients.generated.models.list_my_tasks_category import ListMyTasksCategory
 from campusbridge_agent.clients.generated.models.list_my_tasks_role import ListMyTasksRole
+from campusbridge_agent.clients.generated.models.list_my_tasks_sort_by import ListMyTasksSortBy
 from campusbridge_agent.clients.generated.models.list_my_tasks_status import ListMyTasksStatus
+from campusbridge_agent.clients.generated.models.page_my_applications_sort_by import (
+    PageMyApplicationsSortBy,
+)
+from campusbridge_agent.clients.generated.models.page_my_applications_status import (
+    PageMyApplicationsStatus,
+)
 from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
 from campusbridge_agent.clients.generated.models.task_version_request import TaskVersionRequest
 from campusbridge_agent.clients.generated.types import UNSET
@@ -39,15 +47,20 @@ from campusbridge_agent.tools.tasks import CARD_FIELDS
 
 TASK_FIELDS = (
     *CARD_FIELDS,
-    "deliveryLocation",
+    "candidateCount",
+    "rejectionReason",
+    "cancellationReason",
+    "escrowStatus",
+    "autoConfirmAt",
+    "cancellationAt",
+    "myRole",
     "description",
     "completionStandard",
-    "requiresProof",
     "requesterId",
     "requesterName",
     "providerId",
     "providerName",
-    "termsVersion",
+    "createdAt",
 )
 APPLICATION_FIELDS = (
     "id",
@@ -55,6 +68,8 @@ APPLICATION_FIELDS = (
     "applicantId",
     "taskId",
     "message",
+    "termsVersion",
+    "handledAt",
     "status",
     "createdAt",
 )
@@ -106,9 +121,10 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
         role: ListMyTasksRole | None = None,
         status: ListMyTasksStatus | None = None,
         category: ListMyTasksCategory | None = None,
+        sort_by: ListMyTasksSortBy | None = None,
         keyword: str | None = None,
         page: Page = 1,
-        size: Size = 10,
+        size: Size = 5,
     ) -> dict[str, Any]:
         """按发布者或接单者角色、状态、品类和关键词查询本人任务。"""
         result = await call(
@@ -117,11 +133,42 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
             role=role or UNSET,
             status=status or UNSET,
             category=category or UNSET,
+            sort_by=sort_by or UNSET,
             keyword=keyword or UNSET,
             page=page,
             size=size,
         )
         return paged(result, lambda row: project(row, *TASK_FIELDS), size=size)
+
+    @tool
+    async def list_my_applications(
+        runtime: ToolRuntime[AgentRuntimeContext],
+        status: PageMyApplicationsStatus | None = None,
+        task_id: PositiveId | None = None,
+        keyword: str | None = None,
+        sort_by: PageMyApplicationsSortBy | None = None,
+        page: Page = 1,
+        size: Size = 5,
+    ) -> dict[str, Any]:
+        """分页查看本人申请记录、留言及当前结果，撤回前定位申请编号。"""
+        result = await call(
+            page_my_applications.asyncio_detailed,
+            runtime.context,
+            status=status or UNSET,
+            task_id=task_id or UNSET,
+            keyword=keyword or UNSET,
+            sort_by=sort_by or UNSET,
+            page=page,
+            size=size,
+        )
+        return paged(
+            result,
+            lambda row: {
+                "application": project(row.application, *APPLICATION_FIELDS),
+                "task": project(row.task, *CARD_FIELDS),
+            },
+            size=size,
+        )
 
     @tool
     async def accept_task_directly(
@@ -171,7 +218,7 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
         task_id: PositiveId,
         runtime: ToolRuntime[AgentRuntimeContext],
         page: Page = 1,
-        size: Size = 10,
+        size: Size = 5,
     ) -> dict[str, Any]:
         """由任务发布者查询申请及候选人的公开评价、完成数与留言。"""
         context = runtime.context
@@ -221,6 +268,7 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
     return [
         get_task_detail,
         list_my_tasks,
+        list_my_applications,
         accept_task_directly,
         submit_task_application,
         withdraw_task_application,

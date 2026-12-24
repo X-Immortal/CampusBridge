@@ -4,6 +4,11 @@ from campusbridge_agent.tools.registry import ToolRegistry
 from campusbridge_agent.ui.catalog import CATALOG
 
 READ_TOOLS = {
+    "list_pending_tasks",
+    "list_my_applications",
+    "get_task_reviews",
+    "list_task_deadline_changes",
+    "search_users_by_nickname",
     "get_my_account_overview",
     "get_user_public_profile",
     "list_unread_notifications",
@@ -39,7 +44,6 @@ async def test_all_business_tools_and_approve_or_reject_registry():
     business = BusinessApi("http://business")
     try:
         registry = ToolRegistry.build(business, None)
-        assert len(registry.tools) == 26
         assert {
             tool.name for tool in registry.tools
         } == READ_TOOLS | LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS

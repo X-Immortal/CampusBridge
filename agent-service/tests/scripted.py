@@ -135,6 +135,15 @@ class BusinessStub:
             return success([])
         if path == "/task-drafts" and method == "POST":
             return success(self.save(100 + len(self.drafts), kwargs), status=201)
+        if path == "/task-drafts/page":
+            return success(
+                {
+                    "items": list(self.drafts.values()),
+                    "total": len(self.drafts),
+                    "page": 1,
+                    "size": 5,
+                }
+            )
         if path == "/task-drafts" and method == "GET":
             return success(list(self.drafts.values()))
         if path.startswith("/task-drafts/"):

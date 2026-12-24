@@ -1,3 +1,5 @@
+import json
+
 from scripted import (
     BusinessStub,
     ScriptedModel,
@@ -71,3 +73,70 @@ async def test_fulfillments_use_one_page_of_business_summaries(settings):
         assert events[-1]["outcome"]["type"] == "success"
         assert "任务2" in str(model.calls[-1])
         assert [c[1] for c in stub.calls] == ["/users/me/tasks"]
+
+
+async def test_pending_tasks_are_independent_of_unread_notifications(settings):
+    stub = BusinessStub()
+    stub.routes[("GET", "/users/me/tasks/pending-count")] = 1
+    stub.routes[("GET", "/users/me/tasks/pending")] = {
+        "items": [
+            {
+                "taskId": 69,
+                "nextAction": "RESPOND",
+                "negotiationId": 9,
+                "deliveryDeadline": "2026-12-25T20:00:00",
+            }
+        ],
+        "total": 1,
+        "page": 1,
+        "size": 5,
+    }
+    model = ScriptedModel()
+    model.enqueue(
+        tool_call("list_pending_tasks", {"count_only": True}, "count"),
+        tool_call("list_pending_tasks", {}, "page"),
+    )
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        _, events = await run(client, thread, "查看待办")
+        count, page = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
+        assert count["total"] == page["total"] == 1
+        assert page["items"][0]["nextAction"] == "RESPOND"
+        assert page["items"][0]["deliveryDeadline"] == "2026-12-25T20:00:00"
+        assert [c[1] for c in stub.calls] == [
+            "/users/me/tasks/pending-count",
+            "/users/me/tasks/pending",
+        ]
+
+
+async def test_dense_task_pages_retain_every_result(settings):
+    stub = BusinessStub()
+    model = ScriptedModel()
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        seen = []
+        for page in (1, 2):
+            stub.routes[("GET", "/tasks")] = {
+                "items": [
+                    {
+                        "id": (page - 1) * 10 + i,
+                        "title": "校内代取" * 20,
+                        "location": "图书馆" * 30,
+                        "rewardDescription": "详情" * 80,
+                    }
+                    for i in range(1, 11)
+                ],
+                "page": page,
+                "size": 10,
+                "total": 20,
+            }
+            model.enqueue(tool_call("search_open_tasks", {"page": page, "size": 10}, f"p{page}"))
+            _, events = await run(client, thread, "看任务")
+            result = next(
+                json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"
+            )
+            assert result["hasMore"] == (page == 1)
+            seen.extend(item["id"] for item in result["items"])
+        assert seen == list(range(1, 21))

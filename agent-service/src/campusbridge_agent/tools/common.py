@@ -59,7 +59,7 @@ def clipped(value: Any) -> Any:
 
 
 def model_output(value: Any) -> str:
-    """Keep structured business results within a conservative byte budget for the model."""
+    """Keep structured business results compact for the model."""
     value = clipped(value)
 
     def encode(data: Any) -> str:
@@ -79,21 +79,8 @@ def model_output(value: Any) -> str:
         if len(payload.encode()) <= 2000:
             return payload
         payload = encode(shorten(value, limit))
-    # Preserve identity fields and whole items when a dense page exceeds the budget.
-    data = shorten(value, 40)
-    if isinstance(data, list):
-        while len(encode(data).encode()) > 2000:
-            data.pop()
-    elif isinstance(data, dict):
-        candidates = [items for items in data.values() if isinstance(items, list) and items]
-        while candidates and len(encode(data).encode()) > 2000:
-            longest = max(candidates, key=lambda items: len(encode(items)))
-            longest.pop()
-            if not longest:
-                candidates.remove(longest)
-        data["outputTruncated"] = True
-    compact = encode(data)
-    return compact if len(compact.encode()) <= 2000 else encode({"outputTruncated": True})
+    # Page boundaries belong to the business API. Keep every row even for dense pages.
+    return payload
 
 
 def tool_result(runtime: ToolRuntime[AgentRuntimeContext], data: Any, **updates: Any) -> Command:
@@ -130,9 +117,12 @@ type Preflight = Callable[
 def paged[T](
     data: PageView[T], project_item: Callable[[T], dict[str, Any]], *, size: int = 10
 ) -> dict[str, Any]:
+    meta = project(data, "total", "page", "size")
+    if {"total", "page", "size"} <= meta.keys():
+        meta["hasMore"] = meta["page"] * meta["size"] < meta["total"]
     return clipped(
         {
-            **project(data, "total", "page", "size", "hasMore"),
+            **meta,
             "items": [project_item(item) for item in or_else(data.items, [])[:size]],
         }
     )

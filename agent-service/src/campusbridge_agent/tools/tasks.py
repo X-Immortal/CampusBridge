@@ -23,8 +23,8 @@ from campusbridge_agent.clients.generated.api.tasks import (
 from campusbridge_agent.clients.generated.api.tasks import (
     create_task_draft,
     get_task_detail,
-    list_task_drafts,
     list_tasks,
+    page_task_drafts,
     publish_task_draft,
     update_task_draft,
 )
@@ -35,6 +35,9 @@ from campusbridge_agent.clients.generated.models.list_tasks_campus import ListTa
 from campusbridge_agent.clients.generated.models.list_tasks_category import ListTasksCategory
 from campusbridge_agent.clients.generated.models.list_tasks_reward_type import ListTasksRewardType
 from campusbridge_agent.clients.generated.models.list_tasks_sort_by import ListTasksSortBy
+from campusbridge_agent.clients.generated.models.page_task_drafts_sort_by import (
+    PageTaskDraftsSortBy,
+)
 from campusbridge_agent.clients.generated.models.save_task_draft_request import SaveTaskDraftRequest
 from campusbridge_agent.clients.generated.models.task_list_item_view_status import (
     TaskListItemViewStatus as TaskStatus,
@@ -63,6 +66,9 @@ CARD_FIELDS = (
     "rewardDescription",
     "campus",
     "location",
+    "deliveryLocation",
+    "termsVersion",
+    "requiresProof",
     "deadline",
     "deliveryDeadline",
     "status",
@@ -117,13 +123,28 @@ def task_tools(
     @tool
     async def list_my_task_drafts(
         runtime: ToolRuntime[AgentRuntimeContext],
-    ) -> list[dict[str, Any]]:
-        """列出本人草稿箱的最近草稿摘要。"""
-        drafts = await business.call(list_task_drafts.asyncio_detailed, runtime.context)
-        return [
-            {"draftId": required(draft.id), **project(draft, "title", "category", "updatedAt")}
-            for draft in drafts[:10]
-        ]
+        keyword: str | None = None,
+        sort_by: PageTaskDraftsSortBy | None = None,
+        page: Page = 1,
+        size: Size = 5,
+    ) -> dict[str, Any]:
+        """按关键词分页查询本人草稿摘要和版本。"""
+        drafts = await business.call(
+            page_task_drafts.asyncio_detailed,
+            runtime.context,
+            keyword=keyword or UNSET,
+            sort_by=sort_by or UNSET,
+            page=page,
+            size=size,
+        )
+        return paged(
+            drafts,
+            lambda draft: {
+                "draftId": required(draft.id),
+                **project(draft, "title", "category", "updatedAt", "draftVersion"),
+            },
+            size=size,
+        )
 
     @tool
     async def search_open_tasks(
@@ -134,7 +155,7 @@ def task_tools(
         reward_type: RewardType | None = None,
         sort_by: ListTasksSortBy = ListTasksSortBy.CREATED_AT_DESC,
         page: Page = 1,
-        size: Size = 10,
+        size: Size = 5,
     ) -> dict[str, Any]:
         """按关键词、品类、校区和报酬搜索未过招募截止时间的公开任务。"""
         response = await business.call(

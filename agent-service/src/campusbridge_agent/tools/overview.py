@@ -10,9 +10,11 @@ from campusbridge_agent.clients.generated.api.notifications import list_1 as lis
 from campusbridge_agent.clients.generated.api.notifications import unread_count
 from campusbridge_agent.clients.generated.api.public_reviews import list_ as public_reviews
 from campusbridge_agent.clients.generated.api.public_reviews import summary
-from campusbridge_agent.clients.generated.api.users import get_user_homepage
-from campusbridge_agent.schemas import PositiveId
-from campusbridge_agent.tools.common import clipped, project
+from campusbridge_agent.clients.generated.api.reviews import list_reviews
+from campusbridge_agent.clients.generated.api.tasks import pending_task_count, task_overview
+from campusbridge_agent.clients.generated.api.users import get_user_homepage, search_users
+from campusbridge_agent.schemas import Page, PositiveId, Size
+from campusbridge_agent.tools.common import clipped, paged, project
 
 PUBLIC_PROFILE_FIELDS = (
     "userId",
@@ -30,6 +32,7 @@ PUBLIC_REVIEW_FIELDS = (
     "rating",
     "revieweeRole",
     "reviewerNickname",
+    "taskTitle",
     "comment",
     "createdAt",
 )
@@ -110,4 +113,76 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
             }
         )
 
-    return [get_user_public_profile, list_unread_notifications]
+    @tool
+    async def list_pending_tasks(
+        runtime: ToolRuntime[AgentRuntimeContext],
+        page: Page = 1,
+        size: Size = 5,
+        count_only: bool = False,
+    ) -> dict[str, Any]:
+        """查询本人待办及当前责任，数量与未读通知无关。仅询问数量时使用 count_only。"""
+        if count_only:
+            return {
+                "total": await business.call(pending_task_count.asyncio_detailed, runtime.context)
+            }
+        result = await business.call(
+            task_overview.asyncio_detailed, runtime.context, page=page, size=size
+        )
+        return paged(
+            result,
+            lambda row: project(
+                row,
+                "taskId",
+                "title",
+                "myRole",
+                "taskStatus",
+                "nextAction",
+                "dueAt",
+                "deliveryDeadline",
+                "cancellationAt",
+                "negotiationId",
+                "proofId",
+                "candidateCount",
+                "peerName",
+                "rewardType",
+                "rewardAmount",
+            ),
+            size=size,
+        )
+
+    @tool
+    async def search_users_by_nickname(
+        keyword: str,
+        runtime: ToolRuntime[AgentRuntimeContext],
+        page: Page = 1,
+        size: Size = 5,
+    ) -> dict[str, Any]:
+        """按昵称搜索用户，查看校区、院系、简介和关注状态。"""
+        users = await business.call(
+            search_users.asyncio_detailed, runtime.context, keyword=keyword, page=page, size=size
+        )
+        return paged(
+            users, lambda user: project(user, *PUBLIC_PROFILE_FIELDS, "bio", "college"), size=size
+        )
+
+    @tool
+    async def get_task_reviews(
+        task_id: PositiveId,
+        runtime: ToolRuntime[AgentRuntimeContext],
+    ) -> list[dict[str, Any]]:
+        """按任务查询双方可见的履约评价。"""
+        reviews = await business.call(
+            list_reviews.asyncio_detailed, runtime.context, task_id=task_id
+        )
+        return [
+            project(item, *PUBLIC_REVIEW_FIELDS, "reviewerId", "revieweeId", "taskId")
+            for item in reviews
+        ]
+
+    return [
+        get_user_public_profile,
+        list_unread_notifications,
+        list_pending_tasks,
+        search_users_by_nickname,
+        get_task_reviews,
+    ]

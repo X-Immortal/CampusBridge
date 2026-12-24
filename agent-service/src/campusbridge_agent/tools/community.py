@@ -101,7 +101,7 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
         post_id: PositiveId | None = None,
         root_reply_id: PositiveId | None = None,
         page: Page = 1,
-        size: Size = 10,
+        size: Size = 5,
     ) -> dict[str, Any]:
         """按关键词或标签查帖子，读取详情、置顶回复与楼中楼。"""
         context = runtime.context

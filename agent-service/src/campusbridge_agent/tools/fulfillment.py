@@ -123,7 +123,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         role: ListMyTasksRole | None = None,
         status: ListMyTasksStatus = ListMyTasksStatus.IN_PROGRESS,
         page: Page = 1,
-        size: Size = 10,
+        size: Size = 5,
     ) -> dict[str, Any]:
         """按本人角色和任务状态查询履约进度，默认查看执行中的任务。"""
         response = await call(
@@ -168,11 +168,54 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
                 ],
                 "dispute": project(task.dispute, "id", "status", "ruling"),
                 "negotiations": [
-                    project(item, "id", "status", "initiatorId", "expiresAt")
+                    project(
+                        item,
+                        "id",
+                        "status",
+                        "initiatorId",
+                        "expiresAt",
+                        "reason",
+                        "rejectionReason",
+                        "expiryReason",
+                        "handledAt",
+                    )
                     for item in or_else(task.negotiations, [])
                 ],
             }
         )
+
+    @tool
+    async def list_task_deadline_changes(
+        task_id: PositiveId,
+        runtime: ToolRuntime[AgentRuntimeContext],
+        page: Page = 1,
+        size: Size = 5,
+    ) -> dict[str, Any]:
+        """按任务分页查看延期与补交造成的期限变化。"""
+        task = await call(get_task_detail.asyncio_detailed, runtime.context, task_id=task_id)
+        changes = [
+            row for row in or_else(task.history, []) if row.original_deadline and row.new_deadline
+        ]
+        start = (page - 1) * size
+        return {
+            "taskId": task_id,
+            "page": page,
+            "size": size,
+            "total": len(changes),
+            "hasMore": start + size < len(changes),
+            "items": [
+                project(
+                    row,
+                    "eventType",
+                    "originalDeadline",
+                    "newDeadline",
+                    "note",
+                    "createdAt",
+                    "operatorId",
+                )
+                for row in changes[start : start + size]
+            ],
+        }
 
     @tool
     async def submit_completion_proof(
@@ -282,6 +325,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     return [
         list_my_fulfillments,
         get_fulfillment_detail,
+        list_task_deadline_changes,
         submit_completion_proof,
         handle_completion_proof,
         request_task_release,
