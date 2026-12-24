@@ -1,5 +1,5 @@
 import { after, it } from 'node:test'
-import { chromium, type Browser, type Page, type Route } from 'playwright'
+import { chromium, type Browser, type Page, type Route, type Locator, type Request } from 'playwright'
 import { preview, type PreviewServer } from 'vite'
 
 let server: PreviewServer
@@ -50,4 +50,14 @@ export async function mockOpenDispute(page: Page) {
     rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN', status: 'DISPUTED'
   }))
   return detail
+}
+
+export const button = (root: Page | Locator, name: string) => root.getByRole('button', { name, exact: true })
+
+export function conflict(route: Route) {
+  return route.fulfill({ status: 409, json: { code: 'RESOURCE_CONFLICT', message: '数据已更新' } })
+}
+
+export function formData(request: Request) {
+  return new Response(new Uint8Array(request.postDataBuffer()!), { headers: request.headers() }).formData()
 }
