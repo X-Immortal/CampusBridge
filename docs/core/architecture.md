@@ -102,7 +102,7 @@ flowchart TB
 
 ### 4.1 支付托管策略模式（`payment`）
 
-`payment` 通过统一托管接口对外提供查询、冻结（`FROZEN`）、结算（`SETTLED`）与退款（`REFUNDED`），上层 `task` 仅声明 `ONLINE` 报酬与整数元金额，不感知底层渠道。内部通过支付渠道策略抽象隔离账务实现，1.0 唯一启用渠道为站内积分（`POINT`，固定 `1 积分 = ¥1`），未来接入第三方支付时只需扩展渠道实现。每条线上任务至多关联一笔托管单，招募期编辑与再次送审沿用原单，驳回、取消或完成时终结托管。
+`payment` 通过统一托管接口对外提供查询、冻结（`FROZEN`）、结算（`SETTLED`）与退款（`REFUNDED`），上层 `task` 仅声明 `ONLINE` 报酬与整数元金额，不感知底层渠道。内部通过支付渠道策略抽象隔离账务实现，1.0 唯一启用渠道为站内积分（`POINT`，固定 `1 积分 = ¥1`）。每条线上任务至多关联一笔托管单，招募期编辑与再次送审沿用原单，驳回、取消或完成时终结托管。
 
 ```mermaid
 flowchart LR
@@ -159,14 +159,14 @@ flowchart TB
 
 ## 5. 关键数据关系与约束职责
 
-[查看核心数据总 ER 图](architecture-diagrams.md#核心数据总-er-图)。完整表结构、列类型与索引定义以 [Flyway 迁移脚本](../../core-service/src/main/resources/db/migration/) 为唯一权威来源，下表仅记录保障业务不变量的核心数据库约束：
+[查看核心数据总 ER 图](architecture-diagrams.md#核心数据总-er-图)。完整表结构、列类型与索引定义以 [Flyway 迁移脚本](../../core-service/src/main/resources/db/migration/) 为准。
 
 | 数据域 | 核心表 | 关键不变量与约束职责 |
 | --- | --- | --- |
 | 账号与关系 | `users`、`user_profiles`、`user_follows`、`campus_verifications` | 登录邮箱全局唯一；关注表以 `(follower_id, followee_id)` 防重且禁止自关注；实名表以生成列唯一索引确保已认证学号全局唯一且单账号仅一次有效认证 |
 | 积分与托管 | `point_accounts`、`point_check_ins`、`point_transactions`、`payment_orders` | 可用与冻结余额非负；签到以 `(user_id, check_in_date)` 保证北京时间自然日唯一；托管单按 `(biz_type, biz_id)` 唯一，每条任务至多一笔托管单 |
-| 社区 | `posts`、`post_tags`、`post_files`、`replies`、`post_interactions` | 帖子发布状态与评论开关分离存储；每帖至多置顶一条已发布一级回复；回复以一级归属与直接父回复表达两级楼中楼；互动按用户、目标与类型唯一 |
-| 任务与评价 | `task_drafts`、`tasks`、`task_applications`、`task_negotiations`、`completion_proofs`、`task_disputes`、`task_histories`、`reviews` | 正式任务限制发布者与接单者非同一人；待选申请、待答复解除申请、待验凭证均通过条件唯一约束防止同任务并发多条；争议按 `task_id` 唯一；互评按 `(task_id, reviewer_id)` 唯一 |
+| 社区 | `posts`、`post_tags`、`post_files`、`replies`、`post_interactions` | 帖子发布状态与评论开关分离存储；每帖至多关联一条置顶回复，社区服务校验回复归属、层级和发布状态；回复以一级归属与直接父回复表达两级楼中楼；互动按用户、目标与类型唯一 |
+| 任务与评价 | `task_drafts`、`tasks`、`task_applications`、`task_negotiations`、`completion_proofs`、`task_disputes`、`task_histories`、`reviews` | 正式任务限制发布者与接单者非同一人；条件唯一约束保证同一申请人对同一任务至多有一条待选申请，每个任务至多有一条待答复的解除申请和一份待验凭证；争议按 `task_id` 唯一；互评按 `(task_id, reviewer_id)` 唯一 |
 | 私聊与治理 | `conversations`、`conversation_participants`、`messages`、`user_blocks`、`content_review_tickets`、`reports`、`moderation_decisions` | 会话以 `user_a_id < user_b_id` 唯一索引杜绝并发双向建聊；同一对象同时至多一张待审工单；多条举报共享同一 `moderation_decision_id` 实现合并结案 |
 
 ## 6. 事务边界、锁顺序与并发控制
