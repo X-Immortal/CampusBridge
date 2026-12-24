@@ -22,7 +22,7 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
     @Autowired private AccountDisableExpiryTask expiry;
 
     @Test
-    void adminAccountFiltersAndTimedDisableRestoreStateWithoutRestoringRevokedSessions() throws Exception {
+    void loginAfterBanExpiryRestoresSearchVisibilityAndKeepsOldSessionsRevoked() throws Exception {
         String email = newEmail();
         long owner = register(email);
         String adminEmail = newEmail();
@@ -68,24 +68,17 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
                 .andExpect(jsonPath("$.data.items[0].userId").value(owner))
                 .andExpect(jsonPath("$.data.items[0].email").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.items[0].studentNumber").doesNotHaveJsonPath());
+    }
 
-        var existing = sessions.open(owner);
-        expire(owner);
-        assertThat(auth.refresh(existing.cookie())).isNotNull();
-        assertEnabledAndSanctionCleared(owner);
-        expire(owner);
-        mvc.perform(get("/admin/users").param("keyword", " " + email + " ").param("enabled", "false")
-                        .header("Authorization", adminSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.items[0].disabledReason").value("到期测试"));
-        expiry.restoreExpiredAccounts();
-        assertEnabledAndSanctionCleared(owner);
+    @Test
+    void repeatedManualEnableSendsOneNoticeForAPermanentBan() throws Exception {
+        String adminSession = adminAuthorization();
+        long owner = register(newEmail());
+        String endpoint = "/admin/users/" + owner;
         mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\" 　\"}"))
                 .andExpect(status().isOk());
-        assertThat(jdbc.queryForObject("SELECT disabled_reason FROM users WHERE id = ?", String.class, owner))
-                .isNull();
-        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id = ?", Integer.class, owner)).isZero();
+        assertThat(accountState(owner)).isEqualTo(new AccountState(false, null, null));
         for (int attempt = 0; attempt < 2; attempt++) {
             mvc.perform(post(endpoint + "/enable").header("Authorization", adminSession)).andExpect(status().isOk());
         }
@@ -98,11 +91,10 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
     @Transactional
     void sanctionsOnlyExtendTheCurrentBanUntilExplicitlyLifted() {
         long id = register(newEmail());
-        String state = "SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?";
         accounts.disable(id, 7, "首次封禁");
-        var initial = jdbc.queryForMap(state, id);
+        var initial = accountState(id);
         accounts.disable(id, 1, "较短处分");
-        assertThat(jdbc.queryForMap(state, id)).isEqualTo(initial);
+        assertThat(accountState(id)).isEqualTo(initial);
         accounts.disable(id, 14, "延长封禁");
         assertThat(jdbc.queryForObject("""
                 SELECT disabled_until > NOW() + INTERVAL 13 DAY AND disabled_reason = '延长封禁'
@@ -110,16 +102,17 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
                 """, Boolean.class, id)).isTrue();
         accounts.disable(id, null, "永久封禁");
         accounts.disable(id, 30, "限时封禁");
-        assertThat(jdbc.queryForMap(state, id)).containsEntry("disabled_until", null)
-                .containsEntry("disabled_reason", "永久封禁");
+        assertThat(accountState(id)).isEqualTo(new AccountState(false, null, "永久封禁"));
         accounts.enable(id);
         assertEnabledAndSanctionCleared(id);
     }
 
     @Test
     @Transactional
-    void expiryScanRestoresOnlyExpiredTimedBans() {
-        long expired = register(newEmail());
+    void expiryScanRestoresOnlyExpiredTimedBans() throws Exception {
+        String adminSession = adminAuthorization();
+        String email = newEmail();
+        long expired = register(email);
         long active = register(newEmail());
         long permanent = register(newEmail());
 
@@ -131,18 +124,26 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
                 SELECT enabled = 0 AND disabled_until <= NOW() AND disabled_reason IS NOT NULL
                 FROM users WHERE id = ?
                 """, Boolean.class, expired)).isTrue();
-        var activeBan = jdbc.queryForMap("SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?",
-                active);
-        var permanentBan = jdbc.queryForMap(
-                "SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?", permanent);
+        var activeBan = accountState(active);
+        var permanentBan = accountState(permanent);
+
+        var disabled = get("/admin/users").param("keyword", " " + email + " ").param("enabled", "false")
+                .header("Authorization", adminSession);
+        mvc.perform(disabled).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].disabledReason").value("到期测试"));
 
         expiry.restoreExpiredAccounts();
         expiry.restoreExpiredAccounts();
 
+        mvc.perform(disabled).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
         assertEnabledAndSanctionCleared(expired);
-        assertThat(jdbc.queryForMap("SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?", active))
-                .isEqualTo(activeBan);
-        assertThat(jdbc.queryForMap("SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?",
-                permanent)).isEqualTo(permanentBan);
+        assertThat(accountState(active)).isEqualTo(activeBan);
+        assertThat(accountState(permanent)).isEqualTo(permanentBan);
+    }
+
+    private String adminAuthorization() {
+        String email = newEmail();
+        registerAdmin(email);
+        return authorization(email);
     }
 }

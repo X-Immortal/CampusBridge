@@ -11,6 +11,7 @@ import com.campusbridge.support.MySqlTestSupport;
 import com.campusbridge.support.Requires;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,10 +99,17 @@ abstract class AccountIntegrationSupport extends MySqlTestSupport {
                 """, userId);
     }
 
+    record AccountState(boolean enabled, LocalDateTime disabledUntil, String disabledReason) {
+    }
+
+    AccountState accountState(long userId) {
+        return jdbc.queryForObject("SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?",
+                (row, index) -> new AccountState(row.getBoolean("enabled"),
+                        row.getObject("disabled_until", LocalDateTime.class),
+                        row.getString("disabled_reason")), userId);
+    }
+
     void assertEnabledAndSanctionCleared(long userId) {
-        assertThat(jdbc.queryForObject("""
-                SELECT enabled = 1 AND disabled_until IS NULL AND disabled_reason IS NULL
-                FROM users WHERE id = ?
-                """, Boolean.class, userId)).isTrue();
+        assertThat(accountState(userId)).isEqualTo(new AccountState(true, null, null));
     }
 }
