@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.23 · **更新日期：** 2026-12-21
+**版本：** 1.24 · **更新日期：** 2026-12-24
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
@@ -93,6 +93,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | 个人草稿 | `GET /task-drafts`、`GET /task-drafts/{draftId}`、`POST /task-drafts`、`PUT /task-drafts/{draftId}`、`DELETE /task-drafts/{draftId}` 维护本人草稿。`POST /task-drafts/{draftId}/publish` 提交完整需求，成功后创建任务并移除草稿。更新、删除和发布均须携带查询参数 `draftVersion`，取读取或保存时返回的版本。版本过期返回 409，核对新稿后再操作 |
 | 正式发布 | `POST /tasks` 提交完整需求，包含招募截止 `deadline` 和交付截止 `deliveryDeadline`。交付须晚于招募截止，最晚为首次正式提交后 30 天 |
 | 品类与报酬 | `ERRAND` 默认 `DIRECT_ACCEPT`，`AGENCY`、`TUTORING` 默认 `APPLICATION`，发布者可切换。`ONLINE` 填正整数元金额，经站内积分按 1 积分抵 1 元结算。`OFFLINE` 填报酬说明，`FREE` 表示无偿 |
+| 私密交付提示 | 发布和编辑时可在 `routeHint` 中填写联系方式，公开字段禁止填写。私密提示仍检查红线词和疑似违规内容 |
 | 招募期编辑 | `PUT /tasks/{taskId}` 携带所见 `termsVersion` 和完整约定。仅发布者在 `OPEN`、招募未到期且无有效申请时可编辑。报酬类型和金额固定。重新检查内容，通过后继续招募。保存成功时将剩余待选申请置为 `CANCELLED` 并记录 `handledAt`。需要审核时另建工单。直接拦截保留原值和申请 |
 | 冻结与退款 | 线上任务发布时冻结一次，编辑和再次送审沿用同一托管单。`POST /tasks/{taskId}/cancel` 用于待审撤回或取消招募。审核驳回或取消任务时退回冻结报酬 |
 | 驳回后另发 | 原任务保留 `REJECTED` 和审核结论。对原任务发起编辑或取消返回 409。客户端预填需求并清空两项截止时间，允许改报酬。用户确认后通过 `POST /tasks` 或草稿发布接口创建新任务 |

@@ -15,6 +15,7 @@ import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.service.UserProfileService;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ContentBlockedException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.file.dto.view.FileContent;
@@ -71,7 +72,8 @@ public class UserProfileServiceImpl implements UserProfileService {
         fields.add(request.college());
         fields.addAll(interests);
         fields.addAll(skills);
-        checker.check(ContentChecker.Mode.IMMEDIATE, fields.toArray(String[]::new)).requireAllowed();
+        var result = checker.check(ContentChecker.Mode.IMMEDIATE, fields.toArray(String[]::new));
+        ContentBlockedException.requireAllowed(result);
         profile.setNickname(request.nickname());
         profile.setBio(request.bio());
         profile.setCampus(request.campus());

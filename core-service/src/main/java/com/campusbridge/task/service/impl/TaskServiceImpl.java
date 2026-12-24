@@ -7,6 +7,7 @@ import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ContentBlockedException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.error.FieldValidationException;
 import com.campusbridge.common.error.RecruitmentExpiredException;
@@ -193,9 +194,12 @@ public class TaskServiceImpl implements TaskService {
             throw new FieldValidationException("deliveryDeadline", "交付截止须晚于招募截止，且在提交后 30 天内");
         }
         validateReward(task);
-        Map<String, String> text = reviewText(task);
-        var checked = checker.check(ContentChecker.Mode.MODERATED, text.values().toArray(String[]::new));
-        checked.requireAllowed();
+        Map<String, String> text = publicText(task);
+        var published = checker.check(ContentChecker.Mode.MODERATED, text.values().toArray(String[]::new));
+        ContentBlockedException.requireAllowed(published);
+        var hint = checker.check(ContentChecker.Mode.MODERATED_ALLOW_CONTACT, task.getRouteHint());
+        ContentBlockedException.requireAllowed(hint);
+        var checked = published.verdict() == ContentChecker.Verdict.REVIEW ? published : hint;
         boolean review = checked.verdict() == ContentChecker.Verdict.REVIEW;
         task.setStatus(review ? TaskStatus.PENDING_REVIEW : TaskStatus.OPEN);
         if (fresh) {
@@ -209,14 +213,17 @@ public class TaskServiceImpl implements TaskService {
             escrow.freeze(task.getId(), task.getRequesterId(), task.getRewardAmount());
         }
         if (review) {
+            if (task.getRouteHint() != null) {
+                text.put("routeHint", task.getRouteHint());
+            }
             text.put("termsVersion", Integer.toString(task.getTermsVersion()));
             events.publishEvent(new ContentReviewRequested(ContentTarget.TASK, task.getId(), task.getRequesterId(),
-                    new LinkedHashMap<>(text), List.of(), checked.reason()));
+                    new LinkedHashMap<>(text), List.of(), checked.hit()));
         }
         return TaskView.from(task);
     }
 
-    private static Map<String, String> reviewText(Task task) {
+    private static Map<String, String> publicText(Task task) {
         Map<String, String> text = new LinkedHashMap<>();
         text.put("title", task.getTitle());
         text.put("description", task.getDescription());
@@ -225,7 +232,6 @@ public class TaskServiceImpl implements TaskService {
         text.put("deliveryLocation", task.getDeliveryLocation());
         text.put("rewardDescription", task.getRewardDescription());
         text.put("completionStandard", task.getCompletionStandard());
-        text.put("routeHint", task.getRouteHint());
         text.values().removeIf(Objects::isNull);
         return text;
     }

@@ -9,7 +9,7 @@ defineProps<{ title: string; fallback?: RouteLocationRaw }>()
 <template>
   <header class="editor-header" :class="{ 'editor-header--compact': !fallback }">
     <BackLink v-if="fallback" :fallback="fallback" label="返回" icon-only />
-    <h1>{{ title }}<HelpTip :label="title" text="请通过私信交换联系方式。" /></h1>
+    <h1>{{ title }}<HelpTip :label="title" text="公开内容中请勿填写联系方式。" /></h1>
     <slot />
   </header>
 </template>

@@ -1,5 +1,6 @@
 package com.campusbridge.community.service.impl;
 
+import com.campusbridge.common.error.ContentBlockedException;
 import com.campusbridge.community.enums.InteractionTargetType;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.security.CurrentCaller;
@@ -402,7 +403,7 @@ public class PostServiceImpl implements PostService {
         var fields = new ArrayList<String>(List.of(title, content));
         fields.addAll(tags);
         var result = checker.check(ContentChecker.Mode.MODERATED, fields.toArray(String[]::new));
-        result.requireAllowed();
+        ContentBlockedException.requireAllowed(result);
         return result;
     }
 
@@ -446,7 +447,7 @@ public class PostServiceImpl implements PostService {
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
             events.publishEvent(new ContentReviewRequested(ContentTarget.POST, post.getId(), post.getAuthorId(),
                     Map.of("title", post.getTitle(), "content", post.getContent(), "tags", tags),
-                    fileIds, check.reason()));
+                    fileIds, check.hit()));
         }
     }
 }

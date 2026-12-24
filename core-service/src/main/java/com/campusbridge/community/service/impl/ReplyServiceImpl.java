@@ -1,5 +1,6 @@
 package com.campusbridge.community.service.impl;
 
+import com.campusbridge.common.error.ContentBlockedException;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.community.enums.ReplyStatus;
@@ -36,7 +37,7 @@ public class ReplyServiceImpl implements ReplyService {
     @Override
     public ReplyView createReply(Long userId, Long postId, CreateReplyRequest request) {
         var check = checker.check(ContentChecker.Mode.IMMEDIATE, request.content());
-        check.requireAllowed();
+        ContentBlockedException.requireAllowed(check);
         Post post = postMapper.lock(postId);
         if (post == null || post.getStatus() != PostStatus.PUBLISHED || post.isCommentsClosed()) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);

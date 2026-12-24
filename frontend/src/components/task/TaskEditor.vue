@@ -215,7 +215,7 @@ function confirmPublish() {
               <LockKeyhole :size="16" />{{ showHint || form.routeHint ? '给接单人的备注' : '添加备注' }}
               <ChevronDown :size="16" />
             </button>
-            <span>接单后可见</span>
+            <span>接单后可见，可留联系方式</span>
           </div>
           <LimitedInput
             v-if="showHint" v-model="form.routeHint" type="textarea" aria-label="给接单人的备注" resize="none"

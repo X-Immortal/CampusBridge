@@ -322,7 +322,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         db.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,100)", owner);
 
         var deadline = LocalDateTime.now().plusDays(2);
-        String privateText = "取物要签到后走侧门";
+        String privateText = "取物要签到后走侧门，联系 student@example.test";
         var creation = new CreateTaskRequest(TaskCategory.ERRAND, null, "取物", "领取寄存物",
                 Campus.仙林, "一号楼", null, deadline, deadline.plusDays(1),
                 RewardType.ONLINE, null, "送达", false, privateText, 20);

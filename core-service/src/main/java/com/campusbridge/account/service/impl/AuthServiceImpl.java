@@ -19,6 +19,7 @@ import com.campusbridge.account.service.LoginThrottle;
 import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.account.session.AccountDigest;
 import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ContentBlockedException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.event.AccountRegistered;
@@ -110,7 +111,7 @@ public class AuthServiceImpl implements AuthService {
     private String registrationNickname(String requested) {
         String nickname = requested == null
                 ? String.format(Locale.ROOT, "同学%06d", RANDOM.nextInt(1_000_000)) : requested;
-        checker.check(ContentChecker.Mode.IMMEDIATE, nickname).requireAllowed();
+        ContentBlockedException.requireAllowed(checker.check(ContentChecker.Mode.IMMEDIATE, nickname));
         return nickname;
     }
 

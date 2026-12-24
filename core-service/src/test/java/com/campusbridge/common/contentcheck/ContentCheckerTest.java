@@ -1,60 +1,47 @@
 package com.campusbridge.common.contentcheck;
 
+import com.campusbridge.common.contentcheck.ContentChecker.HitType;
 import com.campusbridge.common.contentcheck.ContentChecker.Mode;
 import com.campusbridge.common.contentcheck.ContentChecker.Result;
 import com.campusbridge.common.contentcheck.ContentChecker.Verdict;
-import com.campusbridge.common.error.BusinessException;
-import com.campusbridge.common.error.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ContentCheckerTest {
     private final ContentChecker checker = new ContentChecker();
 
+    private static final Result PASS = new Result(Verdict.PASS, HitType.NONE, null);
+
     @ParameterizedTest
     @CsvSource({
-            "Ｖ－ｘ, 联系方式",
-            "代・考, 代考",
-            "联络 １３８－００１３－８０００, 联系方式",
-            "联络 student＠example．test, 联系方式"
+            "Ｖ－ｘ, vx",
+            "联络 １３８－００１３－８０００, 13800138000",
+            "联络 student＠example．test, student@example.test"
     })
-    void rejectsRedLinesAndContactDetailsDespiteNormalization(String input, String reason) {
-        for (Mode mode : Mode.values()) {
-            assertThat(checker.check(mode, input)).isEqualTo(new Result(Verdict.REJECT, reason));
-        }
-    }
-
-    @Test
-    void rejectionExplainsHowToRemoveContactDetailsWithoutEchoingBlockedWords() {
-        assertThatThrownBy(() -> checker.check(Mode.IMMEDIATE, "student@example.test").requireAllowed())
-                .isInstanceOf(BusinessException.class).hasMessage("公开内容里不能留联系方式，请删除后再提交");
-        assertThatThrownBy(() -> checker.check(Mode.MODERATED, "代考").requireAllowed())
-                .isInstanceOf(BusinessException.class).hasMessage(ErrorCode.CONTENT_BLOCKED.getDefaultMessage());
-        checker.check(Mode.MODERATED, "代打卡").requireAllowed();
-        checker.check(Mode.IMMEDIATE, "自习").requireAllowed();
-    }
-
-    @Test
-    void directRejectionTakesPrecedenceAcrossFields() {
-        assertThat(checker.check(Mode.MODERATED, "代打卡", "Ｖ－ｘ"))
-                .isEqualTo(new Result(Verdict.REJECT, "联系方式"));
-    }
-
-    @Test
-    void reviewWordsApplyOnlyToModeratedContent() {
-        assertThat(checker.check(Mode.MODERATED, "代打卡")).isEqualTo(new Result(Verdict.REVIEW, "代打卡"));
-        assertThat(checker.check(Mode.IMMEDIATE, null, "代打卡")).isEqualTo(new Result(Verdict.PASS, ""));
+    void identifiesNormalizedContacts(String input, String hit) {
+        var rejection = new Result(Verdict.REJECT, HitType.CONTACT, hit);
+        assertThat(checker.check(Mode.IMMEDIATE, input)).isEqualTo(rejection);
+        assertThat(checker.check(Mode.MODERATED, "代打卡", input)).isEqualTo(rejection);
+        assertThat(checker.check(Mode.MODERATED_ALLOW_CONTACT, input)).isEqualTo(PASS);
     }
 
     @ParameterizedTest
     @EnumSource(Mode.class)
-    void whitelistAllowsDailyCheckInInBothModes(Mode mode) {
-        assertThat(checker.check(mode, "校园活动每日签到")).isEqualTo(new Result(Verdict.PASS, ""));
-        assertThat(checker.check(mode, "图书馆自习")).isEqualTo(new Result(Verdict.PASS, ""));
+    void redLinesOverrideReviewAndWhitelistedTextPasses(Mode mode) {
+        assertThat(checker.check(mode, "代打卡", "代・考"))
+                .isEqualTo(new Result(Verdict.REJECT, HitType.RED_LINE, "代考"));
+        assertThat(checker.check(mode, "校园活动每日签到", "图书馆自习")).isEqualTo(PASS);
+    }
+
+    @Test
+    void reviewWordsApplyOnlyToModeratedContent() {
+        var review = new Result(Verdict.REVIEW, HitType.SUSPICIOUS, "代打卡");
+        assertThat(checker.check(Mode.MODERATED, "代打卡")).isEqualTo(review);
+        assertThat(checker.check(Mode.MODERATED_ALLOW_CONTACT, "电话 13800138000 代打卡")).isEqualTo(review);
+        assertThat(checker.check(Mode.IMMEDIATE, null, "代打卡")).isEqualTo(PASS);
     }
 }

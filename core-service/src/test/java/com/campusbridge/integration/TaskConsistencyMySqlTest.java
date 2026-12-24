@@ -211,6 +211,22 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     @Test
+    void privateContactsAreAllowedWithoutWeakeningPublicOrRedLineChecks() {
+        var caller = asVerified(owner);
+        var mode = MatchingMode.DIRECT_ACCEPT;
+        String contact = "联系 student@example.test";
+        assertThatThrownBy(() -> tasks.createTask(caller, form(contact, mode, contact)))
+                .isInstanceOf(BusinessException.class).hasMessage("公开内容里不能留联系方式，请删除后再提交");
+        assertThatThrownBy(() -> tasks.createTask(caller, form("签到", mode, "代考")))
+                .isInstanceOf(BusinessException.class).hasMessage(ErrorCode.CONTENT_BLOCKED.getDefaultMessage());
+        long open = tasks.createTask(caller, form("取书", mode, contact)).id();
+        assertThat(state(open)).isEqualTo("OPEN");
+        assertThat(tasks.getTaskDetail(open, provider).routeHint()).isNull();
+        long pending = tasks.createTask(caller, form("签到", mode, contact)).id();
+        assertThat(state(pending)).isEqualTo("PENDING_REVIEW");
+    }
+
+    @Test
     void reviewDecisionsAndWithdrawalKeepOneEscrowOrderPerTask() {
         long admin = user(false, true);
         long draft = drafts.create(asVerified(owner), draftForm()).id();
@@ -923,10 +939,14 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     private CreateTaskRequest form(String title, MatchingMode mode) {
+        return form(title, mode, "到门口领取");
+    }
+
+    private CreateTaskRequest form(String title, MatchingMode mode, String hint) {
         return new CreateTaskRequest(TaskCategory.ERRAND, mode, title, "从图书馆取书", Campus.仙林, "图书馆",
                 null, LocalDateTime.now().plusDays(2), LocalDateTime.now().plusDays(3),
                 RewardType.ONLINE, null, "送到服务台", false,
-                "到门口领取", 12);
+                hint, 12);
     }
 
     private long user(boolean verified, boolean admin) {

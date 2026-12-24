@@ -5,6 +5,7 @@ import com.campusbridge.account.service.AccountReadService;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ContentBlockedException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.error.FieldValidationException;
 import com.campusbridge.common.event.NotificationRequested;
@@ -62,7 +63,7 @@ public class ReviewServiceImpl implements ReviewService {
             throw new FieldValidationException("comment", "低分评价须填写原因");
         }
         var result = checker.check(ContentChecker.Mode.IMMEDIATE, comment);
-        result.requireAllowed();
+        ContentBlockedException.requireAllowed(result);
         Review review = new Review();
         review.setTaskId(taskId);
         review.setReviewerId(reviewerId);

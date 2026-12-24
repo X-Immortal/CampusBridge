@@ -1,7 +1,5 @@
 package com.campusbridge.common.contentcheck;
 
-import com.campusbridge.common.error.BusinessException;
-import com.campusbridge.common.error.ErrorCode;
 import com.github.houbb.sensitive.word.bs.SensitiveWordBs;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,18 +14,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class ContentChecker {
-    public enum Mode { MODERATED, IMMEDIATE }
+    public enum Mode { IMMEDIATE, MODERATED, MODERATED_ALLOW_CONTACT }
     public enum Verdict { PASS, REVIEW, REJECT }
-    public record Result(Verdict verdict, String reason) {
-        public void requireAllowed() {
-            if (verdict == Verdict.REJECT) {
-                throw new BusinessException(ErrorCode.CONTENT_BLOCKED, CONTACT_REASON.equals(reason)
-                        ? "公开内容里不能留联系方式，请删除后再提交" : ErrorCode.CONTENT_BLOCKED.getDefaultMessage());
-            }
-        }
-    }
+    public enum HitType { NONE, RED_LINE, CONTACT, SUSPICIOUS }
+    public record Result(Verdict verdict, HitType hitType, String hit) {}
 
-    private static final String CONTACT_REASON = "联系方式";
+    private static final Result PASS = new Result(Verdict.PASS, HitType.NONE, null);
     private static final Pattern SEPARATORS = Pattern.compile("[\\p{P}\\p{Z}\\p{S}\\p{Cf}\\s]+");
     private static final Pattern MOBILE = Pattern.compile("(?<![0-9])1[3-9][0-9]{9}(?![0-9])");
     private static final Pattern EMAIL = Pattern.compile("[a-z0-9._%+-]+@[a-z0-9-]+(?:\\.[a-z0-9-]+)+");
@@ -36,7 +28,7 @@ public final class ContentChecker {
     private final SensitiveWordBs review = dictionary("review");
 
     public Result check(Mode mode, String... fields) {
-        Result result = new Result(Verdict.PASS, "");
+        Result result = PASS;
         for (String field : fields) {
             if (field == null) {
                 continue;
@@ -45,19 +37,35 @@ public final class ContentChecker {
             String text = SEPARATORS.matcher(normalized).replaceAll("");
             String hit = redLines.findFirst(text);
             if (hit != null && !hit.isEmpty()) {
-                return new Result(Verdict.REJECT, hit);
+                return new Result(Verdict.REJECT, HitType.RED_LINE, hit);
             }
-            if (contacts.contains(text) || MOBILE.matcher(text).find() || EMAIL.matcher(normalized).find()) {
-                return new Result(Verdict.REJECT, CONTACT_REASON);
+            if (mode != Mode.MODERATED_ALLOW_CONTACT) {
+                hit = findContact(text, normalized);
+                if (hit != null) {
+                    return new Result(Verdict.REJECT, HitType.CONTACT, hit);
+                }
             }
-            if (mode == Mode.MODERATED && result.verdict() == Verdict.PASS) {
+            if (mode != Mode.IMMEDIATE && result.verdict() == Verdict.PASS) {
                 hit = review.findFirst(text);
                 if (hit != null && !hit.isEmpty()) {
-                    result = new Result(Verdict.REVIEW, hit);
+                    result = new Result(Verdict.REVIEW, HitType.SUSPICIOUS, hit);
                 }
             }
         }
         return result;
+    }
+
+    private String findContact(String text, String normalized) {
+        String word = contacts.findFirst(text);
+        if (word != null && !word.isEmpty()) {
+            return word;
+        }
+        var mobile = MOBILE.matcher(text);
+        if (mobile.find()) {
+            return mobile.group();
+        }
+        var email = EMAIL.matcher(normalized);
+        return email.find() ? email.group() : null;
     }
 
     private static SensitiveWordBs dictionary(String name) {
