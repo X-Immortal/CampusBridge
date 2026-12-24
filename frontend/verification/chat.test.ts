@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { parseChatFrame } from '@/api/chat-socket'
 import { setImmediate } from 'node:timers/promises'
 import { it } from 'node:test'
 import { createPinia } from 'pinia'
@@ -125,4 +126,21 @@ it('同页引用去重，帖子与任务同号时分别匹配，省略的标题�
   messages.value = [...messages.value, { contextType: 'POST', contextId: 7 }]
   await setImmediate()
   assert.deepEqual(calls, [{ taskIds: [7, 8], postIds: [7] }])
+})
+
+it('私信帧仅接收当前帧声明的会话消息，忽略损坏或缺少编号的消息', () => {
+  const frame = { type: 'MESSAGE', conversationId: 3, actorId: 4, messageId: 9, message: { id: 9, conversationId: 3 } }
+  for (const input of [null, '{', 'null', '{}', JSON.stringify({ ...frame, conversationId: 5 }),
+    JSON.stringify({ ...frame, message: { conversationId: 3 } })]) {
+    assert.equal(parseChatFrame(input), undefined)
+  }
+  assert.deepEqual(parseChatFrame(JSON.stringify(frame)), frame)
+})
+
+it('已读、在线和输入提示保留原会话编号，忽略非整数编号', () => {
+  for (const type of ['READ', 'PRESENCE', 'TYPING']) {
+    const frame = { type, conversationId: 9, userId: 2, actorId: 2, messageId: 12, online: true, typing: false }
+    assert.deepEqual(parseChatFrame(JSON.stringify(frame)), frame)
+    assert.equal(parseChatFrame(JSON.stringify({ ...frame, conversationId: 1.5 })), undefined)
+  }
 })
