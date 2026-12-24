@@ -124,6 +124,22 @@ class RequestValidationIntegrationTest {
         verifyNoInteractions(auth, posts, applications, completions, reviews, tasks);
     }
 
+    @ParameterizedTest
+    @MethodSource("invalidApplications")
+    void applicationRejectsMissingVersionOrBlankMessage(String body, String field) throws Exception {
+        mvc.perform(post("/tasks/1/applications").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors[*].field", hasItem(field)));
+        verifyNoInteractions(applications);
+    }
+
+    static Stream<Arguments> invalidApplications() {
+        return Stream.of(
+                Arguments.of("{\"message\":\"申请接单\"}", "termsVersion"),
+                Arguments.of("{\"termsVersion\":1,\"message\":\" \"}", "message"));
+    }
+
     @Test
     void draftUpdateAllowsMissingPublicationFieldsButRejectsOverlongValues() throws Exception {
         mvc.perform(put("/task-drafts/11").contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -153,7 +169,6 @@ class RequestValidationIntegrationTest {
                 Arguments.of("/auth/login", ""),
                 Arguments.of("/auth/login", "{\"email\":\"student@example.test\",\"password\":\" \"}"),
                 Arguments.of("/posts", "{\"title\":\" \",\"content\":\"text\"}"),
-                Arguments.of("/tasks/1/applications", "{\"message\":\" \"}"),
                 Arguments.of("/tasks/1/completion", "{}"),
                 Arguments.of("/tasks/1/completion/confirm", "{}"),
                 Arguments.of("/tasks/1/completion/confirm", "{\"proofId\":0}"),
@@ -201,8 +216,9 @@ class RequestValidationIntegrationTest {
     @Test
     void overlongProfileBioIsRejectedAtTheBoundary() throws Exception {
         mvc.perform(put("/users/me/profile").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("bio", "x".repeat(501)))))
-                .andExpect(status().isBadRequest());
+                        .content(json.writeValueAsString(Map.of("nickname", "校园同学", "bio", "x".repeat(501)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("bio")));
         verifyNoInteractions(profiles);
     }
 
@@ -241,11 +257,15 @@ class RequestValidationIntegrationTest {
         verifyNoInteractions(verifications);
     }
 
-    @Test
-    void postUpdateRequiresBothTitleAndContent() throws Exception {
-        mvc.perform(put("/posts/1")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Updated title\"}"))
-                .andExpect(status().isBadRequest());
+    @ParameterizedTest
+    @ValueSource(strings = {"title", "content"})
+    void postUpdateRequiresBothTitleAndContent(String field) throws Exception {
+        var body = json.createObjectNode().put("title", "标题").put("content", "正文");
+        body.putArray("tags");
+        body.remove(field);
+        mvc.perform(put("/posts/1").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem(field)));
         verifyNoInteractions(posts);
     }
 
