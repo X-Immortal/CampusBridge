@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.28 · **更新日期：** 2026-12-21
+**版本：** 2.29 · **更新日期：** 2026-12-24
 
 本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的系统技术栈、运行边界、模块依赖、数据所有权、核心协作机制及并发事务控制，作为后续实现与测试的设计基线。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构与增量演进由 [Flyway 迁移脚本](../../core-service/src/main/resources/db/migration/) 维护。
 
@@ -104,7 +104,7 @@ flowchart TB
 
 ### 4.1 支付托管策略模式（`payment`）
 
-- `payment` 对业务域仅暴露统一的托管接口：`freeze`（冻结）、`settle`（结算给接单者）、`refund`（退回发布者），维护 `payment_orders` 托管状态机（`FROZEN` → `SETTLED` / `REFUNDED`）。上层任务模块仅声明 `ONLINE` 报酬类型与整数元金额（`rewardAmount`），不感知具体支付渠道。
+- `payment` 通过统一的托管接口提供 `status`（查询任务托管状态）、`freeze`（冻结）、`settle`（结算给接单者）、`refund`（退回发布者），维护 `payment_orders` 托管状态机（`FROZEN` → `SETTLED` / `REFUNDED`）。上层任务模块仅声明 `ONLINE` 报酬类型与整数元金额（`rewardAmount`），根据托管结果通知双方报酬的结算或退回情况。支付渠道和换算规则由 `payment` 管理。
 - 内部按支付渠道接口（`PaymentChannel`）采用策略模式隔离资金账务实现；1.0 唯一启用渠道为 `POINT`（基于 `point_accounts`、`point_check_ins` 与 `point_transactions` 维护可用与冻结余额非负约束及完整流水，固定换算关系为 `1 积分 = ¥1`）。后续接入独立外部钱包或第三方支付服务时，仅需新增渠道策略实现并在支付边界对接，无需修改上层 `task` 契约与业务流程。
 
 **托管单与任务的关系**：线上任务创建时冻结一次报酬；招募期编辑、再次送审和接单沿用同一托管单；审核驳回、任务取消或完成时，支付模块对该单执行退款或结算；复制另发时按新任务编号和报酬方式独立处理。

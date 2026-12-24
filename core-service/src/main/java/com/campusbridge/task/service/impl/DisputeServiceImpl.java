@@ -151,7 +151,7 @@ public class DisputeServiceImpl implements DisputeService {
         }
         String title = completed ? "平台已处理，任务已完成" : "平台已处理，任务已取消";
         if (task.getRewardType() == RewardType.ONLINE) {
-            title += completed ? "，积分已转给接单人" : "，积分已退回发布人";
+            title += completed ? "，报酬已结算给接单人" : "，报酬已退回发布人";
         }
         for (long participant : new long[]{task.getRequesterId(), task.getProviderId()}) {
             workflow.disputeNotice(task, null, participant, NotificationType.DISPUTE_RESOLVED, title, id);

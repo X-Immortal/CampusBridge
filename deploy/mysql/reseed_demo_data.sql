@@ -2346,7 +2346,7 @@ SELECT IF(d.initiator_id=t.requester_id,t.provider_id,t.requester_id),'DISPUTE_O
        t.title,'DISPUTE',d.id,d.initiator_id,d.created_at,d.handled_at
 FROM task_disputes d JOIN tasks t ON t.id=d.task_id
 UNION ALL
-SELECT u.id,'DISPUTE_RESOLVED','平台已处理，任务已取消，积分已退回发布人',t.title,'DISPUTE',d.id,NULL,
+SELECT u.id,'DISPUTE_RESOLVED','平台已处理，任务已取消，报酬已退回发布人',t.title,'DISPUTE',d.id,NULL,
        d.handled_at,d.handled_at+INTERVAL 1 HOUR
 FROM task_disputes d JOIN tasks t ON t.id=d.task_id JOIN users u ON u.id IN (t.provider_id,t.requester_id)
 WHERE d.status='RESOLVED' AND t.status='CANCELLED' AND t.reward_type='ONLINE';

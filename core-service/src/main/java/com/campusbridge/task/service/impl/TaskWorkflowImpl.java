@@ -101,7 +101,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
                 case RECRUITMENT_TIMEOUT -> NotificationType.OPEN_TIMEOUT_CANCELLED;
                 default -> NotificationType.TASK_CANCELLED;
             };
-            String title = online ? "任务已取消，冻结的积分已退回发布人" : "任务已取消";
+            String title = online ? "任务已取消，托管报酬已退回发布人" : "任务已取消";
             if (!task.getRequesterId().equals(actor)) {
                 notify(task, null, task.getRequesterId(), type, title, null);
             }
