@@ -18,7 +18,7 @@ class ConfirmRegistrationRequest:
         email (str):
         password (str):
         registration_token (str):
-        nickname (str | Unset):
+        nickname (str | Unset): 昵称长度按 Unicode 码点计算
     """
 
     email: str

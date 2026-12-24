@@ -16,7 +16,7 @@ T = TypeVar("T", bound="UpdateUserProfileRequest")
 class UpdateUserProfileRequest:
     """
     Attributes:
-        nickname (str):
+        nickname (str): 昵称长度按 Unicode 码点计算
         bio (str | Unset):
         campus (UpdateUserProfileRequestCampus | Unset):
         college (str | Unset):

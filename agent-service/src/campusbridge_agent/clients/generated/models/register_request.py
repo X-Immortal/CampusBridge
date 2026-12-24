@@ -19,7 +19,7 @@ class RegisterRequest:
         code (str):
         email (str):
         password (str):
-        nickname (str | Unset):
+        nickname (str | Unset): 昵称长度按 Unicode 码点计算
     """
 
     code: str

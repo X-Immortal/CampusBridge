@@ -94,6 +94,13 @@ bash core-service/test-mysql.sh
 
 第一条运行常规门禁。第二条需要 Docker、OpenSSL、JDK 17 和 Maven，临时启动 MySQL 与 Redis，通过 Flyway 执行迁移、导入演示数据并验证一致性，为事务、权限和并发测试建立隔离库，然后运行 `mvn -B -ntp clean checkstyle:check verify`。端口由 Docker 自动分配，结束时删除本次容器及临时数据。第三条核对后端 `GET /api/v1/v3/api-docs` 与 `GET /api/v1/v3/api-docs.yaml` 描述的契约一致，并逐字节比对 YAML 与 [仓库契约](../openapi.yaml)。公共契约变更后，给第三条命令追加 Maven 参数 `-DupdateOpenApi=true` 重新导出，再运行原命令核对结果。
 
+更新 `docs/openapi.yaml` 后，在仓库根目录重新生成 Web 类型和 Agent 业务客户端。将生成结果与契约一起提交。
+
+```bash
+(cd frontend && npm run gen:api && npm run check:api)
+(cd agent-service && uv sync --locked && uv run --locked python scripts/generate_business_client.py)
+```
+
 手动定向验证时仅使用可重建的专用数据库。部分用例会重建整个测试库。
 
 | 环境变量 | 值或约束 |

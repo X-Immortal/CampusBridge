@@ -36,7 +36,7 @@ class EditTaskRequest:
         matching_mode (EditTaskRequestMatchingMode | Unset): 省略时沿用品类默认模式
         reward_amount (int | None | Unset): 线上支付任务正式提交时须填正整数金额（元）
         reward_description (None | str | Unset): 线下报酬正式提交时须填写说明，其他类型可留空
-        route_hint (str | Unset):
+        route_hint (str | Unset): 私密交付提示，可填写联系方式
     """
 
     campus: EditTaskRequestCampus
