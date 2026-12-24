@@ -144,7 +144,7 @@ def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
         task_id: PositiveId,
         delivery_deadline: Deadline,
         runtime: BusinessRuntime,
-    ) -> Command:
+    ) -> Command[str]:
         """发布者审批后延长交付期限。新时间须带时区。"""
         locked = approved_params(runtime)
         task = await load_task(business, runtime.context, task_id)
@@ -174,7 +174,7 @@ def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
         action: ReleaseAction,
         runtime: BusinessRuntime,
         rejection_reason: RejectionReason | None = None,
-    ) -> Command:
+    ) -> Command[str]:
         """审批后按解除申请编号同意、拒绝或撤回，仅拒绝时可填写理由。"""
         result = await call(
             runtime.context,
@@ -202,7 +202,7 @@ def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
         task_id: PositiveId,
         reason: Reason,
         runtime: BusinessRuntime,
-    ) -> Command:
+    ) -> Command[str]:
         """审批后发起协商解除，等待对方答复。"""
         result = await call(
             runtime.context,

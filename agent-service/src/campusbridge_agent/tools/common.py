@@ -118,7 +118,7 @@ def model_output(value: JsonValue) -> str:
 
 def tool_result(
     runtime: BusinessRuntime, data: ToolData, **updates: Unpack[ToolUpdates]
-) -> Command:
+) -> Command[str]:
     assert runtime.tool_call_id is not None
     return Command(
         update={

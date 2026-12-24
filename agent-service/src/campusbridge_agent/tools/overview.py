@@ -67,7 +67,7 @@ def review_summary(review: PublicReviewView | ReviewView) -> ToolData:
 
 def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
-    async def get_my_account_overview(runtime: BusinessRuntime) -> Command:
+    async def get_my_account_overview(runtime: BusinessRuntime) -> Command[str]:
         """读取本人当前账户、实名状态、信用和积分签到情况。"""
         context = runtime.context
         profile, points, verification = await asyncio.gather(
@@ -104,7 +104,9 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     @tool
-    async def get_user_public_profile(user_id: PositiveId, runtime: BusinessRuntime) -> Command:
+    async def get_user_public_profile(
+        user_id: PositiveId, runtime: BusinessRuntime
+    ) -> Command[str]:
         """读取指定用户的公开资料、合作记录、关注状态和最近五条公开评价。"""
         profile, reviews = await asyncio.gather(
             business.call(
@@ -142,7 +144,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def list_unread_notifications(
         runtime: BusinessRuntime,
-    ) -> Command:
+    ) -> Command[str]:
         """查询本人未读通知数量与最近的未读通知。"""
         counts, notifications = await asyncio.gather(
             business.call(runtime.context, unread_count.asyncio_detailed(client=business.client)),
@@ -178,7 +180,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
         page: Page = 1,
         size: Size = 5,
         count_only: StrictBool = False,
-    ) -> Command:
+    ) -> Command[str]:
         """查询本人待办及当前责任，数量与未读通知无关。仅询问数量时使用 count_only。"""
         if count_only:
             return tool_result(
@@ -223,7 +225,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command:
+    ) -> Command[str]:
         """按昵称搜索用户，查看校区、院系、简介和关注状态。"""
         users = await business.call(
             runtime.context,
@@ -250,7 +252,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     async def get_task_reviews(
         task_id: PositiveId,
         runtime: BusinessRuntime,
-    ) -> Command:
+    ) -> Command[str]:
         """按任务查询双方可见的履约评价。"""
         reviews = await business.call(
             runtime.context, list_reviews.asyncio_detailed(client=business.client, task_id=task_id)

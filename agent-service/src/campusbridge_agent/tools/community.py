@@ -137,7 +137,7 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
         root_reply_id: PositiveId | None = None,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command:
+    ) -> Command[str]:
         """按关键词或标签查帖子，读取详情、置顶回复与楼中楼。"""
         context = runtime.context
         if mode == PostReadMode.SEARCH:
@@ -200,7 +200,7 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
         tags: TopicTags | None = None,
         post_id: PositiveId | None = None,
         parent_reply_id: PositiveId | None = None,
-    ) -> Command:
+    ) -> Command[str]:
         """审批后发布校园社区帖子或回复，支持两级楼中楼。"""
         if mode == PostWriteMode.POST:
             assert title is not None

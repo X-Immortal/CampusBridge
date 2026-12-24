@@ -162,7 +162,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         sort_by: PageMyApplicationsSortBy | None = None,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command:
+    ) -> Command[str]:
         """分页查看本人申请记录、留言及当前结果，撤回前定位申请编号。"""
         result = await call(
             runtime.context,
@@ -189,7 +189,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     @tool
-    async def accept_task_directly(task_id: PositiveId, runtime: BusinessRuntime) -> Command:
+    async def accept_task_directly(task_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
         """在审批后承接未过期、先到先得的任务。"""
         result = await call(
             runtime.context,
@@ -217,7 +217,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         task_id: PositiveId,
         message: Annotated[str, Field(min_length=1, max_length=300, pattern=r"\S")],
         runtime: BusinessRuntime,
-    ) -> Command:
+    ) -> Command[str]:
         """在审批后向申请挑人的任务提交一条接单申请。"""
         result = await call(
             runtime.context,
@@ -235,7 +235,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def withdraw_task_application(
         application_id: PositiveId, runtime: BusinessRuntime
-    ) -> Command:
+    ) -> Command[str]:
         """在审批后撤回本人尚未处理的接单申请。"""
         result = await call(
             runtime.context,
@@ -251,7 +251,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command:
+    ) -> Command[str]:
         """由任务发布者查询申请及候选人的公开评价、完成数与留言。"""
         context = runtime.context
         candidates = await call(
@@ -262,7 +262,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def select_task_applicant(
         task_id: PositiveId, application_id: PositiveId, runtime: BusinessRuntime
-    ) -> Command:
+    ) -> Command[str]:
         """在审批后选定目标待处理申请并开始履约。"""
         result = await call(
             runtime.context,

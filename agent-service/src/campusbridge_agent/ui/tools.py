@@ -30,7 +30,7 @@ def display_result(
     surface_id: str,
     operations: list[JsonObject],
     content: str,
-) -> Command:
+) -> Command[str]:
     assert runtime.tool_call_id is not None
     metadata = {}
     if surface_id not in runtime.state.get("ui_surfaces", {}):
@@ -51,7 +51,7 @@ async def show_ui(
     components: list[JsonObject],
     data_model: JsonObject,
     runtime: ToolRuntime[AgentRuntimeContext],
-) -> Command:
+) -> Command[str]:
     """展示白名单组件组成的非阻塞界面，组件树使用扁平邻接表与 root 节点。"""
     validate_agent_surface(surface_id, components)
     operations = surface_operations(surface_id, components, data_model)
@@ -65,7 +65,7 @@ async def update_ui(
     value: JsonValue,
     runtime: ToolRuntime[AgentRuntimeContext],
     components: list[JsonObject] | None = None,
-) -> Command | str:
+) -> Command[str] | str:
     """更新已有界面的 JSON Pointer 数据路径，可同时更新组件。"""
     validate_agent_surface(surface_id, components or [])
     existing = runtime.state.get("ui_surfaces", {}).get(surface_id)
@@ -83,7 +83,7 @@ async def ask_user(
     components: list[JsonObject],
     data_model: JsonObject,
     runtime: ToolRuntime[AgentRuntimeContext],
-) -> Command:
+) -> Command[str]:
     """在缺少关键信息时显示澄清表单并等待用户回答。"""
     validate_agent_surface(surface_id, components)
     operations = surface_operations(surface_id, components, data_model)

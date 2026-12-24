@@ -41,7 +41,7 @@ from campusbridge_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
 WRITE_RESULT = TypeAdapter(ToolData)
-type ToolHandler = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]]
+type ToolHandler = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[str]]]
 
 
 def param_digest(arguments: JsonObject, locked: ApprovalParams) -> str:
@@ -175,7 +175,7 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
 
     async def awrap_tool_call(
         self, request: ToolCallRequest, handler: ToolHandler
-    ) -> ToolMessage | Command:
+    ) -> ToolMessage | Command[str]:
         context = request.runtime.context
         assert isinstance(context, AgentRuntimeContext)
         call = request.tool_call
@@ -219,7 +219,7 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         handler: ToolHandler,
         context: AgentRuntimeContext,
         approval: PendingApproval,
-    ) -> Command:
+    ) -> Command[str]:
         call_id = approval["tool_call_id"]
         for attempt in range(context.write_retry_count):
             decision = self._retry_interrupt(approval, attempt + 1)
@@ -244,7 +244,7 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
 
     async def _already_claimed(
         self, context: AgentRuntimeContext, approval: PendingApproval
-    ) -> Command:
+    ) -> Command[str]:
         call_id = approval["tool_call_id"]
         stored = await self.executions.get(context, approval["approval_id"])
         if (
@@ -267,7 +267,7 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
 
     async def _write_error(
         self, context: AgentRuntimeContext, approval: PendingApproval, exc: BusinessApiError
-    ) -> Command:
+    ) -> Command[str]:
         call_id = approval["tool_call_id"]
         if isinstance(exc, (ConnectionUnavailable, TaskReadError)) or exc.http_status == 401:
             await self.executions.release_pending(context, approval["approval_id"])
@@ -291,7 +291,7 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         )
         return self._clear(error_message(call_id, exc.code, exc.message, exc.errors))
 
-    def _clear(self, message: ToolMessage) -> Command:
+    def _clear(self, message: ToolMessage) -> Command[str]:
         return Command(update={"messages": [message], "pending_approval": None})
 
     def _retry_interrupt(

@@ -66,3 +66,6 @@ include = ["src/campusbridge_agent"]
 exclude = ["src/campusbridge_agent/clients/generated"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
+reportMissingParameterType = "error"
+reportMissingTypeArgument = "error"
+reportUnnecessaryTypeIgnoreComment = "error"

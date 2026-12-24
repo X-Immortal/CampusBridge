@@ -174,7 +174,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         status: ListMyTasksStatus = ListMyTasksStatus.IN_PROGRESS,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command:
+    ) -> Command[str]:
         """按本人角色和任务状态查询履约进度，默认查看执行中的任务。"""
         response = await call(
             runtime.context,
@@ -203,7 +203,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     async def get_fulfillment_detail(
         task_id: PositiveId,
         runtime: BusinessRuntime,
-    ) -> Command:
+    ) -> Command[str]:
         """按任务编号查询交付记录、退回说明及争议状态。"""
         task = await load_task(business, runtime.context, task_id)
         ref = task_reference(task)
@@ -251,7 +251,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command:
+    ) -> Command[str]:
         """按任务分页查看延期与补交造成的期限变化。"""
         task = await load_task(business, runtime.context, task_id)
         changes = [
@@ -280,7 +280,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         task_id: PositiveId,
         description: Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")],
         runtime: BusinessRuntime,
-    ) -> Command:
+    ) -> Command[str]:
         """审批后提交纯文字完成凭证，带图请从原生页面上传。"""
         result = await call(
             runtime.context,
@@ -298,7 +298,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         action: CompletionAction,
         runtime: BusinessRuntime,
         reason: Reason | None = None,
-    ) -> Command:
+    ) -> Command[str]:
         """审批后确认完成或带说明驳回凭证。"""
         proof_id = locked_reference(approved_params(runtime), "proofId")
         if action == CompletionAction.CONFIRM:
@@ -331,7 +331,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         task_id: PositiveId | None = None,
         dispute_id: PositiveId | None = None,
-    ) -> Command:
+    ) -> Command[str]:
         """审批后发起履约争议或补充文字举证。"""
         if mode == DisputeMode.OPEN:
             assert task_id is not None
@@ -364,7 +364,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         rating: Annotated[int, Field(ge=1, le=5, strict=True)],
         runtime: BusinessRuntime,
         comment: Annotated[str, Field(max_length=500)] | None = None,
-    ) -> Command:
+    ) -> Command[str]:
         """审批后提交履约互评。1 至 2 星须填写评语。"""
         result = await call(
             runtime.context,

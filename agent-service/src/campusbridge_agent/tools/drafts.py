@@ -81,7 +81,7 @@ def parallel_drafts(runtime: BusinessRuntime) -> bool:
     return parallel_calls(runtime, {"get_task_draft", "save_task_draft", "copy_task_to_draft"})
 
 
-def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: ToolData) -> Command:
+def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: ToolData) -> Command[str]:
     return tool_result(
         runtime,
         result,
@@ -138,7 +138,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         sort_by: PageTaskDraftsSortBy | None = None,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command:
+    ) -> Command[str]:
         """按关键词分页查询本人草稿摘要和版本。"""
         drafts = await business.call(
             runtime.context,
@@ -168,12 +168,12 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     @tool
-    async def get_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command:
+    async def get_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
         """读取本人草稿箱中的最新草稿并选中它。"""
         draft = await load_draft(business, runtime.context, draft_id)
         return show_draft(runtime, draft)
 
-    def show_draft(runtime: BusinessRuntime, draft: TaskDraftView) -> Command:
+    def show_draft(runtime: BusinessRuntime, draft: TaskDraftView) -> Command[str]:
         data = {
             **draft_lock(draft),
             **editable_fields(draft),
@@ -194,7 +194,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         fields: DraftFields,
         runtime: BusinessRuntime,
         draft_id: PositiveId | None = None,
-    ) -> Command:
+    ) -> Command[str]:
         """保存本次提供的字段。指定草稿或当前草稿存在时更新，否则创建草稿。"""
         if parallel_drafts(runtime):
             raise invalid("请单独提交一次草稿修改")
@@ -228,13 +228,15 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             return show_draft(runtime, latest)
         return select_draft(runtime, saved, draft_lock(saved))
 
-    def finish_draft(runtime: BusinessRuntime, draft_id: int, result: ToolData) -> Command:
+    def finish_draft(runtime: BusinessRuntime, draft_id: int, result: ToolData) -> Command[str]:
         if runtime.state.get("active_draft_id") == draft_id:
             return tool_result(runtime, result, active_draft_id=None, active_draft_version=None)
         return tool_result(runtime, result)
 
     @tool
-    async def publish_task(runtime: BusinessRuntime, draft_id: PositiveId | None = None) -> Command:
+    async def publish_task(
+        runtime: BusinessRuntime, draft_id: PositiveId | None = None
+    ) -> Command[str]:
         """审批后发布选定草稿。"""
         draft = runtime.context.approved_draft
         assert draft is not None
@@ -270,7 +272,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     @tool
-    async def delete_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command:
+    async def delete_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
         """在用户审批后删除本人草稿箱中的指定草稿。"""
         draft = runtime.context.approved_draft
         assert draft is not None

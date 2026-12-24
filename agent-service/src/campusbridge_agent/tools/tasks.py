@@ -143,7 +143,7 @@ def task_reference(task: TaskDetailView) -> ActiveTaskContext:
     return ref
 
 
-def task_result(runtime: BusinessRuntime, result: ToolData, ref: ActiveTaskContext) -> Command:
+def task_result(runtime: BusinessRuntime, result: ToolData, ref: ActiveTaskContext) -> Command[str]:
     if runtime.context.selection.task_id not in (None, ref["task_id"]) or parallel_calls(
         runtime, {"get_task_detail", "get_fulfillment_detail"}
     ):
@@ -169,7 +169,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         sort_by: ListTasksSortBy = ListTasksSortBy.CREATED_AT_DESC,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command:
+    ) -> Command[str]:
         """按关键词、品类、校区和报酬搜索未过招募截止时间的公开任务。"""
         response = await business.call(
             runtime.context,
@@ -187,7 +187,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         return tool_result(runtime, paged(response, task_card, size=size))
 
     @tool
-    async def get_task_detail(task_id: PositiveId, runtime: BusinessRuntime) -> Command:
+    async def get_task_detail(task_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
         """查看任务需求、发布者和接单者、招募与履约状态。"""
         task = await load_task(business, runtime.context, task_id)
         return task_result(runtime, task_projection(task), task_reference(task))
@@ -202,7 +202,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         keyword: str | None = None,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command:
+    ) -> Command[str]:
         """按发布者或接单者角色、状态、品类和关键词查询本人任务。"""
         result = await business.call(
             runtime.context,
@@ -257,7 +257,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def edit_task(
         task_id: PositiveId, fields: DraftFields, runtime: BusinessRuntime
-    ) -> Command:
+    ) -> Command[str]:
         """审批后修改本人招募中的任务，fields 仅传本次修改，不更改报酬类型或金额。"""
         body = approved_params(runtime).copy()
         body.pop("taskId")
@@ -292,7 +292,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         return await save_draft(business, context, SaveTaskDraftRequest.from_dict(fields))
 
     @tool
-    async def copy_task_to_draft(task_id: PositiveId, runtime: BusinessRuntime) -> Command:
+    async def copy_task_to_draft(task_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
         """用户明确要求另存草稿时复制本人已结束的任务，重新填写期限和私密提示，发布须另行确认。"""
         if parallel_drafts(runtime):
             raise invalid("请单独提交一次草稿修改")
@@ -330,7 +330,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         task_id: PositiveId,
         runtime: BusinessRuntime,
         prefill_new_draft: StrictBool = False,
-    ) -> Command:
+    ) -> Command[str]:
         """审批后取消本人待审或招募中的任务，可将原字段预填为新草稿。"""
         context = runtime.context
         locked = approved_params(runtime)
