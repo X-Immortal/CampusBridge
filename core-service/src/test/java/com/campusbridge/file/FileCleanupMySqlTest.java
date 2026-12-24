@@ -1,7 +1,7 @@
 package com.campusbridge.file;
 
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.error.FieldValidationException;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.community.dto.request.CreatePostRequest;
 import com.campusbridge.community.dto.request.UpdatePostRequest;
@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mock.web.MockMultipartFile;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -47,12 +48,12 @@ class FileCleanupMySqlTest extends MySqlTestSupport {
         var original = postImageIds(post, owner);
         posts.updatePost(owner, post, new UpdatePostRequest("图文公告", "修改正文", List.of(), null));
         assertThat(postImageIds(post, owner)).containsExactlyElementsOf(original);
-        assertThatThrownBy(() -> posts.updatePost(owner, post,
-                new UpdatePostRequest("图文公告", "正文", List.of(), List.of(original.get(0), original.get(0)))))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> posts.updatePost(owner, post,
-                new UpdatePostRequest("图文公告", "正文", List.of(), List.of(Long.MAX_VALUE))))
-                .isInstanceOf(BusinessException.class);
+        for (var keep : List.of(List.of(original.get(0), original.get(0)), List.of(Long.MAX_VALUE))) {
+            var edit = new UpdatePostRequest("图文公告", "正文", List.of(), keep);
+            assertThatThrownBy(() -> posts.updatePost(owner, post, edit))
+                    .isInstanceOfSatisfying(FieldValidationException.class,
+                            failure -> assertThat(failure.getField()).isEqualTo("keepFileIds"));
+        }
 
         reports.submit(reporter, new CreateReport(ReportTarget.POST, post, "核对配图", "请核对原始配图"));
         var firstUpdate = posts.updatePost(owner, post,
@@ -69,13 +70,10 @@ class FileCleanupMySqlTest extends MySqlTestSupport {
         var invalidImage = new MockMultipartFile("files", "bad.png", "image/png", new byte[]{1, 2, 3});
         var validImage = png("files", "valid.png");
         var request = new UpdatePostRequest("图文公告", "修改正文", List.of(), List.of());
-        assertThatThrownBy(() -> posts.updatePost(owner, post, request, List.of(validImage, invalidImage)))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.UNSUPPORTED_MEDIA_TYPE));
-        assertThatThrownBy(() -> posts.updatePost(owner, post,
-                new UpdatePostRequest("图文公告", "微 信", List.of(), List.of()), List.of(validImage)))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CONTENT_BLOCKED));
+        assertRejected(ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+                () -> posts.updatePost(owner, post, request, List.of(validImage, invalidImage)));
+        var blocked = new UpdatePostRequest("图文公告", "微 信", List.of(), List.of());
+        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> posts.updatePost(owner, post, blocked, List.of(validImage)));
         assertThat(storedFileCount(owner)).isEqualTo(existingFiles);
         assertThat(postImageIds(post, owner)).containsExactlyElementsOf(updated);
 

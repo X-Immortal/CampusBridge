@@ -1,6 +1,6 @@
 package com.campusbridge.review;
 
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.review.dto.request.CreateReviewRequest;
 import com.campusbridge.review.dto.view.RatingSummary;
@@ -16,8 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 @Transactional
@@ -71,7 +71,7 @@ class TaskReviewMySqlTest extends MySqlTestSupport {
             assertThat(row.taskTitle()).isEqualTo("校内协作");
             assertThat(row.revieweeRole()).isEqualTo(RevieweeRole.PROVIDER);
         });
-        assertThatThrownBy(() -> reviews.createReview(requester, task, request)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.DUPLICATE_REVIEW, () -> reviews.createReview(requester, task, request));
     }
 
     @Test
@@ -131,6 +131,6 @@ class TaskReviewMySqlTest extends MySqlTestSupport {
     void unrelatedUsersCannotLeaveReviews() {
         long outsider = insertUserWithProfile("第三人");
         var request = new CreateReviewRequest(5, "");
-        assertThatThrownBy(() -> reviews.createReview(outsider, task, request)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> reviews.createReview(outsider, task, request));
     }
 }

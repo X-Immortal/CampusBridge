@@ -3,7 +3,7 @@ package com.campusbridge.notification;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.common.enums.NotificationType;
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.notification.dto.query.NotificationQuery;
@@ -25,8 +25,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -88,7 +88,7 @@ class NotificationMySqlTest extends MySqlTestSupport {
         assertThat(notifications.countUnread(receiver).social()).isZero();
         assertThat(page.items()).hasSize(3);
         long id = page.items().get(0).id();
-        assertThatThrownBy(() -> notifications.markRead(other, id)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.NOTIFICATION_NOT_FOUND, () -> notifications.markRead(other, id));
         var read = notifications.markRead(receiver, id);
         assertThat(notifications.markRead(receiver, id)).isEqualTo(read);
         assertThat(notifications.countUnread(receiver).unreadCount()).isEqualTo(24);

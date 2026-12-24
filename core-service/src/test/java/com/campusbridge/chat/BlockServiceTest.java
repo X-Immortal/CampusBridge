@@ -6,11 +6,11 @@ import com.campusbridge.chat.mapper.ConversationMapper;
 import com.campusbridge.chat.mapper.UserBlockMapper;
 import com.campusbridge.chat.service.ChatAccess;
 import com.campusbridge.chat.service.impl.ChatAccessImpl;
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -39,11 +39,11 @@ class BlockServiceTest {
 
     @Test
     void cannotOpenAConversationWithSelfOrDisabledUser() {
-        assertThatThrownBy(() -> access.lockPair(1, 1)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.INVALID_REQUEST, () -> access.lockPair(1, 1));
         verifyNoInteractions(conversations);
         when(accounts.enabled(1)).thenReturn(true);
         when(accounts.enabled(2)).thenReturn(false);
-        assertThatThrownBy(() -> access.lockPair(1, 2)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.USER_NOT_FOUND, () -> access.lockPair(1, 2));
         verifyNoInteractions(conversations);
     }
 }

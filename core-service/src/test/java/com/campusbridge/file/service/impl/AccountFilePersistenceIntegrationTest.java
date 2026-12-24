@@ -9,7 +9,7 @@ import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.service.impl.UserProfileServiceImpl;
 import com.campusbridge.account.service.impl.VerificationServiceImpl;
 import com.campusbridge.common.contentcheck.ContentChecker;
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.file.mapper.FileMapper;
 import com.campusbridge.support.ContentMySqlSupport;
@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.context.jdbc.Sql;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -92,11 +93,10 @@ class AccountFilePersistenceIntegrationTest extends ContentMySqlSupport {
         var submitted = transaction.execute(status -> verification.submitImage(1L, request(), png("file", "test.png")));
         assertThat(verification.readImage(1L, UserRole.USER, submitted.id()).resource().contentLength()).isPositive();
         assertThat(verification.readImage(2L, UserRole.ADMIN, submitted.id()).resource().contentLength()).isPositive();
-        assertThatThrownBy(() -> verification.readImage(2L, UserRole.USER, submitted.id()))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
-                verification.submitImage(1L, request(), png("file", "test.png"))))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> verification.readImage(2L, UserRole.USER, submitted.id()));
+        assertRejected(ErrorCode.VERIFICATION_SUBMISSION_NOT_ALLOWED,
+                () -> transaction.executeWithoutResult(status ->
+                        verification.submitImage(1L, request(), png("file", "test.png"))));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class)).isEqualTo(1);
         assertThat(fileCount()).isEqualTo(1);
     }

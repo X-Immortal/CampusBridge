@@ -1,9 +1,8 @@
 package com.campusbridge.community;
 
-import com.campusbridge.common.web.ApiPaths;
-import com.campusbridge.community.enums.ReplyStatus;
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.community.dto.request.CreatePostRequest;
 import com.campusbridge.community.dto.request.CreateReplyRequest;
 import com.campusbridge.community.dto.request.UpdatePostRequest;
@@ -12,33 +11,35 @@ import com.campusbridge.community.entity.Post;
 import com.campusbridge.community.entity.PostInteraction;
 import com.campusbridge.community.entity.Reply;
 import com.campusbridge.community.enums.PostStatus;
+import com.campusbridge.community.enums.ReplyStatus;
+import com.campusbridge.community.mapper.PostFileMapper;
 import com.campusbridge.community.mapper.PostInteractionMapper;
 import com.campusbridge.community.mapper.PostMapper;
 import com.campusbridge.community.mapper.PostTagMapper;
 import com.campusbridge.community.mapper.ReplyMapper;
-import org.springframework.context.ApplicationEventPublisher;
-import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.community.service.impl.InteractionServiceImpl;
 import com.campusbridge.community.service.impl.PostServiceImpl;
 import com.campusbridge.community.service.impl.ReplyServiceImpl;
 import com.campusbridge.file.dto.view.FileView;
-import com.campusbridge.file.service.FileService;
-import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.entity.StoredFile;
-import com.campusbridge.community.mapper.PostFileMapper;
-import org.springframework.mock.web.MockMultipartFile;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
+import com.campusbridge.file.enums.FilePurpose;
+import com.campusbridge.file.service.FileService;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.mock.web.MockMultipartFile;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -72,16 +73,14 @@ class PostIntegrityTest {
     void editingCannotBypassPublishModeration() {
         when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
         UpdatePostRequest request = new UpdatePostRequest("Updated title", "Details", List.of("代考"), null);
-        assertThatThrownBy(() -> service.updatePost(1L, 10L, request)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> service.updatePost(1L, 10L, request));
         verify(posts, never()).updateContent(any(), any());
     }
 
     @Test
     void createRejectsContactTagsBeforeWritingPostOrImages() {
         var request = new CreatePostRequest("Title", "Details", List.of("微 信"));
-        assertThatThrownBy(() -> service.createPost(1L, request)).isInstanceOfSatisfying(
-                BusinessException.class,
-                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CONTENT_BLOCKED));
+        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> service.createPost(1L, request));
         verify(posts, never()).insert(any(Post.class));
         verify(files, never()).save(anyLong(), any(), any());
     }
@@ -89,16 +88,16 @@ class PostIntegrityTest {
     @Test
     void statusCommandsRejectModeratedPosts() {
         when(posts.lock(10L)).thenReturn(post(PostStatus.HIDDEN), post(PostStatus.PENDING_REVIEW));
-        assertThatThrownBy(() -> service.reopenPost(1L, 10L)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> service.closePost(1L, 10L)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> service.reopenPost(1L, 10L));
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> service.closePost(1L, 10L));
         verify(posts, never()).transition(anyLong(), any(), any());
     }
 
-    @Test
-    void anonymousOrOtherUserCannotReadHiddenPost() {
-        when(posts.selectDetailById(10L)).thenReturn(view(PostStatus.HIDDEN));
-        assertThatThrownBy(() -> service.detail(10L, null, false)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> service.detail(10L, 2L, false)).isInstanceOf(BusinessException.class);
+    @ParameterizedTest
+    @CsvSource({"HIDDEN,", "HIDDEN,2", "DELETED,1"})
+    void unavailablePostIsNotDisclosedToTheViewer(PostStatus status, Long viewer) {
+        when(posts.selectDetailById(10L)).thenReturn(view(status));
+        assertRejected(ErrorCode.POST_NOT_FOUND, () -> service.detail(10L, viewer, false));
     }
 
     @Test
@@ -106,12 +105,6 @@ class PostIntegrityTest {
         when(posts.selectDetailById(10L)).thenReturn(view(PostStatus.HIDDEN));
         assertThat(service.detail(10L, 1L, false).post().id()).isEqualTo(10L);
         verify(replies, never()).selectRoots(any(), anyLong(), any());
-    }
-
-    @Test
-    void deletedPostIsNotReadableEvenByAuthor() {
-        when(posts.selectDetailById(10L)).thenReturn(view(PostStatus.DELETED));
-        assertThatThrownBy(() -> service.detail(10L, 1L, false)).isInstanceOf(BusinessException.class);
     }
 
     @Test
@@ -150,27 +143,25 @@ class PostIntegrityTest {
     @Test
     void imageReadRechecksVisibilityAndPostAssociation() {
         when(posts.selectImageOwner(10L, 3L)).thenReturn(post(PostStatus.HIDDEN));
-        assertThatThrownBy(() -> service.readImage(10L, 3L, 2L)).isInstanceOf(BusinessException.class);
-        verify(files, never()).read(any());
-        assertThatThrownBy(() -> service.readImage(10L, 4L, null)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.POST_NOT_FOUND, () -> service.readImage(10L, 3L, 2L));
+        assertRejected(ErrorCode.POST_NOT_FOUND, () -> service.readImage(10L, 4L, null));
         verify(files, never()).read(any());
     }
 
     @Test
-    void replyUsesAtomicCountAndRejectsClosedPosts() {
-        var closed = post(PostStatus.PUBLISHED);
-        closed.setCommentsClosed(true);
-        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED), closed);
+    void replyIsInsertedOnlyWhenTheAtomicCountUpdateSucceeds() {
+        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
         when(replies.insert(any(Reply.class))).thenAnswer(invocation -> {
             invocation.<Reply>getArgument(0).setId(20L);
             return 1;
         });
-        when(posts.incrementReplyCount(10L)).thenReturn(1);
+        when(posts.incrementReplyCount(10L)).thenReturn(1, 0);
         var request = new CreateReplyRequest(null, "Reply");
         replyService.createReply(2L, 10L, request);
-        verify(posts).incrementReplyCount(10L);
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> replyService.createReply(2L, 10L, request));
+        verify(posts, times(2)).incrementReplyCount(10L);
         verify(posts, never()).updateById(any(Post.class));
-        assertThatThrownBy(() -> replyService.createReply(2L, 10L, request)).isInstanceOf(BusinessException.class);
+        verify(replies).insert(any(Reply.class));
     }
 
     @Test

@@ -20,9 +20,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -43,9 +43,7 @@ class ContentReviewMySqlTest extends GovernanceMySqlSupport {
         var approval = tx.execute(status -> {
             jdbc.queryForObject("SELECT id FROM posts WHERE id=? FOR UPDATE", Long.class, post);
             var pending = CompletableFuture.runAsync(() ->
-                    assertThatThrownBy(() -> tickets.decide(ticket, admin, true, null))
-                            .isInstanceOfSatisfying(BusinessException.class,
-                                    ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_CONFLICT)));
+                    assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> tickets.decide(ticket, admin, true, null)));
             await().atMost(Duration.ofSeconds(5)).until(() -> jdbc.queryForObject("""
                     SELECT EXISTS(SELECT 1 FROM performance_schema.data_locks
                       WHERE OBJECT_SCHEMA=DATABASE() AND OBJECT_NAME='posts' AND INDEX_NAME='PRIMARY'

@@ -8,7 +8,6 @@ import com.campusbridge.account.store.EmailCodeStore.Reservation;
 import com.campusbridge.account.store.impl.EmailCodeStoreImpl;
 import com.campusbridge.account.store.impl.LoginAttemptStoreImpl;
 import com.campusbridge.account.store.impl.RefreshSessionStoreImpl;
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.error.RateLimitException;
 import com.campusbridge.common.event.SessionRevoked;
@@ -26,6 +25,7 @@ import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
 import static com.campusbridge.support.ConcurrentActions.callTogether;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,11 +79,11 @@ class RedisAccountSecurityTest {
                     assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_CODE_RATE_LIMITED);
                     assertThat(error.getRetryAfterSeconds()).isBetween(1L, 60L);
                 });
-        assertThatThrownBy(() -> codes.verify(CodePurpose.RESET_PASSWORD, 0, email, delivered.get()))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.INVALID_EMAIL_CODE,
+                () -> codes.verify(CodePurpose.RESET_PASSWORD, 0, email, delivered.get()));
         codes.verify(CodePurpose.REGISTER, 0, email, delivered.get());
-        assertThatThrownBy(() -> codes.verify(CodePurpose.REGISTER, 0, email, delivered.get()))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.INVALID_EMAIL_CODE,
+                () -> codes.verify(CodePurpose.REGISTER, 0, email, delivered.get()));
     }
 
     @Test
@@ -118,9 +118,7 @@ class RedisAccountSecurityTest {
         }, "a private test secret", 1, 1);
         String email = UUID.randomUUID() + "@example.test";
         String ip = UUID.randomUUID().toString();
-        assertThatThrownBy(() -> codes.issue(CodePurpose.REGISTER, 0, email, ip))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_SEND_FAILED));
+        assertRejected(ErrorCode.EMAIL_SEND_FAILED, () -> codes.issue(CodePurpose.REGISTER, 0, email, ip));
         codes.issue(CodePurpose.REGISTER, 0, email, ip);
         assertThatThrownBy(() -> codes.issue(CodePurpose.RESET_PASSWORD, 0, email, ip))
                 .isInstanceOfSatisfying(RateLimitException.class, error -> {
@@ -137,7 +135,7 @@ class RedisAccountSecurityTest {
         for (int i = 0; i < 4; i++) {
             throttle.failed(account);
         }
-        assertThatThrownBy(() -> throttle.failed(account)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> throttle.checkAccount(account)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.LOGIN_RATE_LIMITED, () -> throttle.failed(account));
+        assertRejected(ErrorCode.LOGIN_RATE_LIMITED, () -> throttle.checkAccount(account));
     }
 }

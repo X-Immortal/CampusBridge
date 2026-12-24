@@ -9,14 +9,14 @@ import com.campusbridge.account.mapper.UserProfileMapper;
 import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.service.impl.UserProfileServiceImpl;
 import com.campusbridge.common.contentcheck.ContentChecker;
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.web.ApiPaths;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,7 +40,7 @@ class UserProfileServiceTest {
                 new UpdateUserProfileRequest("公开昵称", null, null, "13900001111", null, null),
                 new UpdateUserProfileRequest("公开昵称", null, null, null, List.of("加我"), null),
                 new UpdateUserProfileRequest("公开昵称", null, null, null, null, List.of("加我")))) {
-            assertThatThrownBy(() -> service.updateMyProfile(7L, rejected)).isInstanceOf(BusinessException.class);
+            assertRejected(ErrorCode.CONTENT_BLOCKED, () -> service.updateMyProfile(7L, rejected));
         }
         var request = new UpdateUserProfileRequest("公开昵称", null, null, null, null, List.of("数学"));
         assertThat(service.updateMyProfile(7L, request).skillTags()).containsExactly("数学");
@@ -61,6 +61,6 @@ class UserProfileServiceTest {
 
     @Test
     void missingUserCannotChangeAvatar() {
-        assertThatThrownBy(() -> service.updateAvatar(7L, null)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.USER_NOT_FOUND, () -> service.updateAvatar(7L, null));
     }
 }

@@ -1,7 +1,7 @@
 package com.campusbridge.discovery;
 
 import com.campusbridge.common.enums.Campus;
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.discovery.dto.query.ContentQuery;
@@ -23,8 +23,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ContentQueryIntegrationTest extends MapperTestSupport {
     private static final String INSERT_POST = """
@@ -256,8 +256,7 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
         var following = new ContentQuery();
         following.setKeyword(keyword);
         following.setFollowingOnly(true);
-        assertThatThrownBy(() -> content.listContent(following, null))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.AUTHENTICATION_REQUIRED, () -> content.listContent(following, null));
 
         var page = content.listContent(following, follower);
         assertThat(page.total()).isEqualTo(2L);

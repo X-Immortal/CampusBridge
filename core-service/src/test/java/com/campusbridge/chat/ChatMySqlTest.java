@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static com.campusbridge.support.ConcurrentActions.callTogether;
 import static com.campusbridge.support.ConcurrentActions.runTogether;
 import static com.campusbridge.support.TestImages.png;
@@ -60,8 +61,7 @@ class ChatMySqlTest extends MySqlTestSupport {
         assertThat(chat.getUnreadSummary(peer).unreadCount()).isZero();
         assertThat(chat.listConversations(peer, 1, 2).items().get(0).peerUserId()).isEqualTo(lastSender);
         assertThat(chat.markConversationRead(peer, id).lastReadMessageId()).isEqualTo(newest.items().get(0).id());
-        assertThatThrownBy(() -> chat.listMessages(outsider, id, null, null, 1))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.listMessages(outsider, id, null, null, 1));
     }
 
     @Test
@@ -74,9 +74,7 @@ class ChatMySqlTest extends MySqlTestSupport {
         assertThat(detail.lastReadMessageId()).isZero();
         assertThat(detail.unreadCount()).isOne();
         assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
-        assertThatThrownBy(() -> chat.getConversation(outsider, id))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONVERSATION_NOT_FOUND));
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.getConversation(outsider, id));
     }
 
     @Test
@@ -110,9 +108,9 @@ class ChatMySqlTest extends MySqlTestSupport {
         long id = open(a, b);
         send(a, id, "before block");
         blocks.blockUser(b, a);
-        assertThatThrownBy(() -> open(a, b)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> send(b, id, "blocked")).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> send(a, id, "blocked")).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.CONVERSATION_BLOCKED, () -> open(a, b));
+        assertRejected(ErrorCode.CONVERSATION_BLOCKED, () -> send(b, id, "blocked"));
+        assertRejected(ErrorCode.CONVERSATION_BLOCKED, () -> send(a, id, "blocked"));
         assertThat(chat.listMessages(b, id, null, null, 10).items()).hasSize(1);
         blocks.unblockUser(b, a);
         send(a, id, "unblocked");
@@ -126,11 +124,8 @@ class ChatMySqlTest extends MySqlTestSupport {
                 Long.class, Math.min(a, b), Math.max(a, b));
         assertThat(chat.listConversations(a, 1, 20).items()).isEmpty();
         assertThat(chat.listConversations(b, 1, 20).items()).isEmpty();
-        assertThatThrownBy(() -> chat.listMessages(a, reserved, null, null, 10))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> open(b, a))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONVERSATION_BLOCKED));
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.listMessages(a, reserved, null, null, 10));
+        assertRejected(ErrorCode.CONVERSATION_BLOCKED, () -> open(b, a));
 
         blocks.unblockUser(a, b);
         assertThat(open(b, a)).isEqualTo(reserved);
@@ -186,12 +181,12 @@ class ChatMySqlTest extends MySqlTestSupport {
         }
         assertThat(chat.readImage(b, id, image.id()).toResponse().getBody().getContentAsByteArray())
                 .isEqualTo(upload.getBytes());
-        assertThatThrownBy(() -> chat.readImage(outsider, id, image.id())).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.readImage(outsider, id, image.id()));
         var evidence = reports.snapshot(image.id(), b);
         assertThat(evidence.ownerId()).isEqualTo(a);
         assertThat(evidence.fileIds()).containsExactly(image.fileId());
         assertThat((List<?>) evidence.content().get("messages")).hasSize(9);
-        assertThatThrownBy(() -> reports.snapshot(image.id(), outsider)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> reports.snapshot(image.id(), outsider));
     }
 
     private long open(long user, long peer) {
