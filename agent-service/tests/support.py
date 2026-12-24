@@ -7,12 +7,14 @@ from langchain_core.embeddings import Embeddings
 JWT_SECRET = "test-only-jwt-secret-for-campusbridge"
 
 
-def access_token(user_id=101, *, secret=JWT_SECRET, seconds=900, verified=True, sid="test-session"):
+def access_token(
+    user_id=101, *, secret=JWT_SECRET, seconds=900, verified=True, sid="test-session", role="USER"
+):
     return jwt.encode(
         {
             "sub": str(user_id),
             "sid": sid,
-            "role": "USER",
+            "role": role,
             "verified": verified,
             "exp": datetime.now(UTC) + timedelta(seconds=seconds),
         },

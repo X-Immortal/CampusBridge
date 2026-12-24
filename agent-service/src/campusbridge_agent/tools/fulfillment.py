@@ -5,11 +5,11 @@ from typing import Annotated, Any
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
-from pydantic import AwareDatetime, Field
+from pydantic import Field
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
-from campusbridge_agent.clients.drafts import RewardType, business_time
+from campusbridge_agent.clients.drafts import business_time
 from campusbridge_agent.clients.generated.api.disputes import evidence, open_with_images
 from campusbridge_agent.clients.generated.api.reviews import create_review
 from campusbridge_agent.clients.generated.api.tasks import (
@@ -51,10 +51,13 @@ from campusbridge_agent.clients.generated.models.submit_completion_request impor
     SubmitCompletionRequest,
 )
 from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
+from campusbridge_agent.clients.generated.models.task_detail_view_reward_type import (
+    TaskDetailViewRewardType,
+)
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
-from campusbridge_agent.schemas import Page, PositiveId, Size
+from campusbridge_agent.schemas import Deadline, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     Preflight,
     PreparedWrite,
@@ -127,7 +130,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         )
         locked = {**args, **project(task, "title", "deliveryDeadline")}
         refund = ""
-        if task.reward_type == RewardType.ONLINE:
+        if task.reward_type == TaskDetailViewRewardType.ONLINE:
             refund = f"解除后托管的 {task.reward_amount} 元报酬将退回发布者。"
         if "negotiation_id" not in args:
             if pending:
@@ -189,7 +192,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             if args.get("reason"):
                 raise invalid("仅退回凭证时可填写退回原因")
             notice = "确认后完成履约。"
-            if task.reward_type == RewardType.ONLINE:
+            if task.reward_type == TaskDetailViewRewardType.ONLINE:
                 notice += f"托管的 {task.reward_amount} 元报酬将结算给接单者。"
             return PreparedWrite.from_args("确认完成凭证", locked, notice)
         if not args.get("reason"):
@@ -364,7 +367,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     @tool
     async def extend_task_deadline(
         task_id: PositiveId,
-        delivery_deadline: AwareDatetime,
+        delivery_deadline: Deadline,
         runtime: ToolRuntime[AgentRuntimeContext],
     ) -> Command:
         """发布者审批后延长交付期限。新时间须带时区。"""

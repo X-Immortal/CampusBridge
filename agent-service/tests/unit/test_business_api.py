@@ -6,6 +6,7 @@ import pytest
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError
 from campusbridge_agent.clients.generated.api.tasks import get_task_draft
+from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 
 
 async def test_error_translation_and_request_headers():
@@ -22,7 +23,9 @@ async def test_error_translation_and_request_headers():
             },
         )
 
-    context = AgentRuntimeContext(1, "session", "USER", True, "test-only-token", "trace-one")
+    context = AgentRuntimeContext(
+        1, "session", UserViewRole.USER, True, "test-only-token", "trace-one"
+    )
     business = BusinessApi("http://business/", transport=httpx2.MockTransport(respond))
     try:
         with pytest.raises(BusinessApiError) as captured:
@@ -51,7 +54,9 @@ async def test_shared_pool_keeps_concurrent_request_credentials_separate():
     business = BusinessApi("http://business", transport=httpx2.MockTransport(respond))
 
     async def check(key):
-        context = AgentRuntimeContext(key, "session", "USER", True, f"access-{key}", f"trace-{key}")
+        context = AgentRuntimeContext(
+            key, "session", UserViewRole.USER, True, f"access-{key}", f"trace-{key}"
+        )
         with pytest.raises(BusinessApiError, match="AUTHENTICATION_REQUIRED"):
             await business.call(
                 context, get_task_draft.asyncio_detailed(client=business.client, draft_id=key)
@@ -73,7 +78,9 @@ async def test_an_empty_verification_is_valid_optional_data():
         ),
     )
     try:
-        context = AgentRuntimeContext(1, "session", "USER", False, "test-only-token", "trace-one")
+        context = AgentRuntimeContext(
+            1, "session", UserViewRole.USER, False, "test-only-token", "trace-one"
+        )
         assert (
             await business.call(
                 context, get_my_verification.asyncio_detailed(client=business.client), optional=True

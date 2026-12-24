@@ -451,6 +451,8 @@ async def test_invalid_write_fields_do_not_open_an_approval(agent):
         ("submit_completion_proof", {"description": "甲" * 1001}),
         ("manage_task_dispute", {"mode": "open", "text": "  "}),
         ("submit_fulfillment_review", {"rating": 6}),
+        ("extend_task_deadline", {"delivery_deadline": 1780000000}),
+        ("cancel_task", {"prefill_new_draft": "false"}),
     ]:
         model.enqueue(tool_call(name, {"task_id": 69, **args}, name))
         _, events = await run(client, thread, "提交")

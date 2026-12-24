@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 
 import jwt
 
+from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.schemas import ThreadReferences, ViewedRecords
 
 
@@ -9,7 +10,7 @@ from campusbridge_agent.schemas import ThreadReferences, ViewedRecords
 class AgentRuntimeContext:
     user_id: int
     session_id: str
-    role: str
+    role: UserViewRole
     verified: bool
     bearer_token: str = field(repr=False)
     trace_id: str
@@ -56,21 +57,20 @@ def authenticate(
     )
     try:
         user_id = int(claims["sub"])
+        role = UserViewRole(claims["role"])
     except (TypeError, ValueError) as exc:
-        raise jwt.InvalidTokenError("Invalid subject") from exc
+        raise jwt.InvalidTokenError("Invalid subject or role") from exc
     if (
         not 0 < user_id < 2**63
         or not isinstance(claims["sid"], str)
         or not claims["sid"]
-        or not isinstance(claims["role"], str)
-        or not claims["role"]
         or not isinstance(claims["verified"], bool)
     ):
         raise jwt.InvalidTokenError("Invalid access token claims")
     return AgentRuntimeContext(
         user_id=user_id,
         session_id=claims["sid"],
-        role=claims["role"],
+        role=role,
         verified=claims["verified"],
         bearer_token=token,
         trace_id=trace_id,

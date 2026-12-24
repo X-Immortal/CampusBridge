@@ -4,6 +4,9 @@ from typing import Annotated, Any, NotRequired, TypedDict
 from langchain.agents import AgentState
 from pydantic import Field
 
+from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
+    TaskDetailViewMyRole,
+)
 from campusbridge_agent.schemas import ApiModel, PendingApproval
 
 
@@ -18,7 +21,7 @@ class ActiveTaskContext(TypedDict):
     proof_id: NotRequired[int]
     native_proof_id: NotRequired[int]
     fulfillment_id: NotRequired[int]
-    role_in_task: NotRequired[str]
+    role_in_task: NotRequired[TaskDetailViewMyRole]
 
 
 def merge_task_context(
@@ -59,7 +62,7 @@ class TaskContextView(ApiModel):
     terms_version: int | None = None
     proof_id: int | None = None
     fulfillment_id: int | None = None
-    role_in_task: str | None = None
+    role_in_task: TaskDetailViewMyRole | None = None
 
 
 class ApprovalView(ApiModel):

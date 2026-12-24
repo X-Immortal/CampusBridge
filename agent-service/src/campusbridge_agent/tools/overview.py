@@ -3,6 +3,7 @@ from typing import Any
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
+from pydantic import StrictBool
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
@@ -124,7 +125,7 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
         runtime: ToolRuntime[AgentRuntimeContext],
         page: Page = 1,
         size: Size = 5,
-        count_only: bool = False,
+        count_only: StrictBool = False,
     ) -> dict[str, Any]:
         """查询本人待办及当前责任，数量与未读通知无关。仅询问数量时使用 count_only。"""
         if count_only:

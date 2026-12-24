@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Annotated, Self, TypedDict
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -13,8 +14,19 @@ class ApiInput(ApiModel):
 
 
 PositiveId = Annotated[int, Field(gt=0, lt=2**63, strict=True)]
-Page = Annotated[int, Field(ge=1, le=100_000)]
-Size = Annotated[int, Field(ge=1, le=10)]
+Page = Annotated[int, Field(ge=1, le=100_000, strict=True)]
+Size = Annotated[int, Field(ge=1, le=10, strict=True)]
+
+
+def _parse_deadline(value: object) -> datetime:
+    if isinstance(value, datetime):
+        return value
+    if not isinstance(value, str):
+        raise ValueError("请填写带时区的日期时间")
+    return datetime.fromisoformat(value)
+
+
+Deadline = Annotated[AwareDatetime, BeforeValidator(_parse_deadline)]
 
 
 class ThreadReferences(ApiModel):

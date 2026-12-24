@@ -6,6 +6,7 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import AIMessage
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
+from pydantic import StrictBool
 from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.auth import AgentRuntimeContext
@@ -498,7 +499,7 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
     async def cancel_task(
         task_id: PositiveId,
         runtime: ToolRuntime[AgentRuntimeContext],
-        prefill_new_draft: bool = False,
+        prefill_new_draft: StrictBool = False,
     ) -> Command:
         """审批后取消本人待审或招募中的任务，可将原字段预填为新草稿。"""
         context = runtime.context

@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi
+from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.harness.agent import DynamicContextInjectionMiddleware
 from campusbridge_agent.tools.registry import ToolRegistry
 
@@ -15,7 +16,7 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
         context=AgentRuntimeContext(
             1,
             "test-session",
-            "USER",
+            UserViewRole.USER,
             True,
             "sensitive-test-token",
             "trace",
@@ -57,7 +58,9 @@ async def test_unverified_users_can_access_community_but_not_drafts_or_recruitme
     try:
         request = SimpleNamespace(
             runtime=SimpleNamespace(
-                context=AgentRuntimeContext(1, "session", "USER", False, "token", "trace")
+                context=AgentRuntimeContext(
+                    1, "session", UserViewRole.USER, False, "token", "trace"
+                )
             ),
             state={},
             tools=ToolRegistry.build(business).tools,

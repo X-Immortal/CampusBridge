@@ -1,0 +1,46 @@
+import pytest
+import pytest_asyncio
+from pydantic import ValidationError
+
+from campusbridge_agent.clients.business_api import BusinessApi
+from campusbridge_agent.clients.drafts import DraftFields
+from campusbridge_agent.tools.registry import ToolRegistry
+
+
+@pytest_asyncio.fixture(scope="module", loop_scope="module")
+async def schemas():
+    business = BusinessApi("http://business")
+    try:
+        yield {tool.name: tool.tool_call_schema for tool in ToolRegistry.build(business).tools}
+    finally:
+        await business.close()
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("save_task_draft", {"fields": {"rewardAmount": True}}),
+        ("save_task_draft", {"fields": {"rewardAmount": "20"}}),
+        ("save_task_draft", {"fields": {"requiresProof": "yes"}}),
+        ("save_task_draft", {"fields": {"deadline": 3}}),
+        ("edit_task", {"task_id": 69, "fields": {"deliveryDeadline": "1780000000"}}),
+        ("extend_task_deadline", {"task_id": 69, "delivery_deadline": 1780000000}),
+        ("cancel_task", {"task_id": 69, "prefill_new_draft": "false"}),
+        ("search_open_tasks", {"page": True}),
+        ("list_pending_tasks", {"count_only": 1}),
+    ],
+)
+async def test_tool_arguments_reject_coercion(schemas, name, arguments):
+    with pytest.raises(ValidationError):
+        schemas[name].model_validate(arguments)
+
+
+def test_draft_patch_preserves_explicit_null_false_and_business_time():
+    fields = DraftFields.model_validate(
+        {"rewardAmount": None, "requiresProof": False, "deadline": "2030-04-12T02:30:00Z"}
+    )
+    assert fields.patch() == {
+        "rewardAmount": None,
+        "requiresProof": False,
+        "deadline": "2030-04-12T10:30:00",
+    }

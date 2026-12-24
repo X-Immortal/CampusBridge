@@ -160,3 +160,15 @@ async def test_version_or_proof_requires_its_own_record_id(agent, orphan):
     thread = await create_thread(client)
     response, _ = await run(client, thread, forwardedProps=action(**orphan))
     assert response.status_code == 400
+
+
+async def test_wrong_amount_type_cannot_create_a_draft(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    model.enqueue(tool_call("save_task_draft", {"fields": {"rewardAmount": True}}))
+    _, events = await run(client, thread, "保存报酬")
+    assert events[-1]["type"] == "RUN_FINISHED"
+    assert not stub.calls
+    model.enqueue(tool_call("save_task_draft", {"fields": {"rewardAmount": 10}}, "corrected"))
+    await run(client, thread, "报酬是 10 元")
+    assert stub.drafts[100]["rewardAmount"] == 10

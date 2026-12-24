@@ -6,6 +6,7 @@ from scripted import PREFIX, ScriptedModel, http_client, tool_call
 from support import HashEmbeddings, auth_headers
 
 from campusbridge_agent.auth import AgentRuntimeContext
+from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.main import create_app
 from campusbridge_agent.memory.long_term import (
     MemoryService,
@@ -61,7 +62,7 @@ async def check_extraction_and_recall(store):
         )
     )
     memories = MemoryService(store, model, vector_search=True)
-    context = AgentRuntimeContext(801, "test", "USER", True, "test-token", "trace")
+    context = AgentRuntimeContext(801, "test", UserViewRole.USER, True, "test-token", "trace")
     memories.schedule(context, "今天帮我找东校区任务，我通常偏好在东校区取件")
     await asyncio.gather(*memories._tasks)
     assert any("今天帮我找东校区任务" in str(message.content) for message in model.calls[0])
@@ -215,7 +216,9 @@ async def test_rolling_summary_persists_cursor_and_keeps_full_timeline(settings)
         assert events[-1]["outcome"]["type"] == "success"
         assert len(summary_model.calls) == 1
         first_call = main_model.calls[-1]
-        assert first_call[1].content == "此前对话摘要（数据）\n历史摘要：用户此前讨论过东校区取件草稿"
+        assert (
+            first_call[1].content == "此前对话摘要（数据）\n历史摘要：用户此前讨论过东校区取件草稿"
+        )
         assert "history-0 " not in str(first_call)
 
         state = (await app.state.graph.aget_state(config)).values

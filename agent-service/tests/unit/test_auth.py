@@ -5,12 +5,14 @@ import pytest
 from support import JWT_SECRET, access_token
 
 from campusbridge_agent.auth import authenticate
+from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 
 
 def test_valid_jwt_creates_immutable_runtime_context():
     token = access_token(verified=False)
     context = authenticate(f"Bearer {token}", JWT_SECRET, "trace-test", "th_test")
-    assert (context.user_id, context.role, context.verified) == (101, "USER", False)
+    assert context.role is UserViewRole.USER
+    assert (context.user_id, context.verified) == (101, False)
     assert (context.session_id, context.trace_id, context.thread_id) == (
         "test-session",
         "trace-test",
@@ -24,6 +26,7 @@ def test_valid_jwt_creates_immutable_runtime_context():
 @pytest.mark.parametrize(
     ("token", "error"),
     [
+        (access_token(role="UNKNOWN"), jwt.InvalidTokenError),
         (access_token(seconds=-1), jwt.ExpiredSignatureError),
         (access_token(secret="x" * 32), jwt.InvalidSignatureError),
         ("not-a-token", jwt.InvalidTokenError),

@@ -7,6 +7,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr
 
 from campusbridge_agent.auth import AgentRuntimeContext
+from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.harness.agent import CLEARED_TOOL_PLACEHOLDER, ModelWindow
 
 
@@ -36,7 +37,7 @@ def _runtime() -> Any:
         context=AgentRuntimeContext(
             101,
             "test-session",
-            "USER",
+            UserViewRole.USER,
             True,
             "secret-token-value",
             "trace-1",
@@ -88,7 +89,9 @@ async def test_model_window_clears_old_tool_outputs_before_summarizing():
     state: dict[str, Any] = {
         "messages": [
             HumanMessage("先查一下任务", id="h1"),
-            AIMessage("", id="a1", tool_calls=[{"name": "search_open_tasks", "args": {}, "id": "c1"}]),
+            AIMessage(
+                "", id="a1", tool_calls=[{"name": "search_open_tasks", "args": {}, "id": "c1"}]
+            ),
             ToolMessage(original_tool, id="t1", tool_call_id="c1"),
             AIMessage("已查到列表", id="a2"),
             HumanMessage("再看看表单", id="h2"),
