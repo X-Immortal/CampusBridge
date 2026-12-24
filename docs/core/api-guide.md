@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.24 · **更新日期：** 2026-12-24
+**版本：** 1.25 · **更新日期：** 2026-12-24
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
@@ -42,7 +42,7 @@ JSON 请求中，星级、积分等整数字段使用整数，枚举字段使用
 | --- | --- |
 | 400 | `INVALID_REQUEST` 表示请求格式错误。`VALIDATION_FAILED` 会在 `errors` 中逐项返回 `field` 和 `message`。其他错误的 `errors` 为空数组 |
 | 401、403 | `AUTHENTICATION_REQUIRED` 需要重新认证，`INVALID_CREDENTIALS` 表示邮箱或密码错误，`ACCESS_DENIED` 表示权限不足，`CSRF_VALIDATION_FAILED` 可重新获取 CSRF 凭据 |
-| 404、409 | `RESOURCE_NOT_FOUND` 或具体业务资源错误码表示目标不存在。`TASK_STATE_CONFLICT`、`TASK_DEADLINE_EXPIRED`、`ALREADY_CHECKED_IN_TODAY` 等表示当前状态不允许操作 |
+| 404、409 | `RESOURCE_NOT_FOUND` 或具体业务资源错误码表示目标不存在。`RESOURCE_CONFLICT` 表示资源状态冲突，客户端按具体操作处理。`TASK_STATE_CONFLICT`、`TASK_DEADLINE_EXPIRED`、`ALREADY_CHECKED_IN_TODAY` 等表示当前状态不允许操作 |
 | 405、413、415 | 分别为 `METHOD_NOT_ALLOWED`、`REQUEST_TOO_LARGE`、`UNSUPPORTED_MEDIA_TYPE` |
 | 429 | 登录频控返回 `LOGIN_RATE_LIMITED`，验证码频控按发送冷却和当日上限分别返回 `EMAIL_CODE_RATE_LIMITED` 或 `EMAIL_CODE_DAILY_LIMIT_REACHED`。响应头 `Retry-After` 以秒表示等待时间。通用限流响应使用 `RATE_LIMITED` |
 | 500、503 | `INTERNAL_ERROR` 表示服务器内部错误，`AUTH_SERVICE_UNAVAILABLE` 表示会话、限流或验证码依赖的认证服务暂不可用，`SERVICE_UNAVAILABLE` 表示通用服务不可用 |

@@ -73,7 +73,7 @@ class OpenApiExportTest {
                 "/tasks/{taskId}/applications/{applicationId}/accept")) {
             String method = path.equals("/tasks/{taskId}") ? "put" : "post";
             var responses = contract.path("paths").path(path).path(method).path("responses");
-            assertTrue(responses.has("409"), path);
+            assertEquals("资源状态冲突", responses.at("/409/description").asText(), path);
         }
 
         if (Boolean.getBoolean("updateOpenApi")) {

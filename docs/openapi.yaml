@@ -681,7 +681,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 裁决履约争议
@@ -1079,7 +1079,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 驳回同一目标的待处理举报
@@ -1183,7 +1183,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 合并裁决同一目标的待处理举报
@@ -1499,7 +1499,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "500":
           content:
             application/json:
@@ -1565,7 +1565,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "500":
           content:
             application/json:
@@ -2973,7 +2973,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 提交文字举证
@@ -3045,7 +3045,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "413":
           content:
             application/json:
@@ -3242,7 +3242,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 标记全部通知已读
@@ -3879,7 +3879,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 关闭评论
@@ -4053,7 +4053,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 恢复评论
@@ -4246,7 +4246,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 点赞回复
@@ -4786,7 +4786,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 删除本人任务草稿
@@ -4897,7 +4897,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 更新本人任务草稿
@@ -4963,7 +4963,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "422":
           content:
             application/json:
@@ -5094,7 +5094,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "422":
           content:
             application/json:
@@ -5191,7 +5191,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "422":
           content:
             application/json:
@@ -5256,7 +5256,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 直接接单
@@ -5361,7 +5361,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 提交接单申请
@@ -5427,7 +5427,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 选定任务接单者
@@ -5476,7 +5476,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 取消待审或招募中的任务
@@ -5549,7 +5549,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "413":
           content:
             application/json:
@@ -5602,7 +5602,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 确认履约完成
@@ -5649,7 +5649,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 退回完成凭证
@@ -5807,7 +5807,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 延长交付期限
@@ -5866,7 +5866,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 申请解除合作
@@ -5932,7 +5932,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
       security:
       - bearerAuth: []
       summary: 同意、拒绝或撤回协商申请
@@ -6037,7 +6037,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "422":
           content:
             application/json:
@@ -6996,7 +6996,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "413":
           content:
             application/json:
@@ -7049,7 +7049,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-          description: 信息已更新，请刷新后重试
+          description: 资源状态冲突
         "500":
           content:
             application/json:
