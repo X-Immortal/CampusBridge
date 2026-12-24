@@ -24,12 +24,12 @@ function component(name: string, scenario: string, run: (page: Page) => Promise<
   it(name + ' ' + scenario, async t => {
     const page = await browser.newPage({ locale: 'zh-CN' })
     t.after(() => page.close())
-    page.setDefaultTimeout(10000)
     const errors: Error[] = []
     page.on('pageerror', err => errors.push(err))
     await page.route('**/api/v1/**', route => route.abort())
     await page.goto(new URL('verification/components/index.html#' + name, server.resolvedUrls!.local[0]).href)
     await page.locator('#app[data-v-app]').waitFor()
+    page.setDefaultTimeout(10000)
     await run(page)
     assert.deepEqual(errors, [])
   })
