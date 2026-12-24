@@ -9,7 +9,6 @@ import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.TaskStatus;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,7 +16,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 @Transactional
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class UserDiscoveryMySqlTest extends MySqlTestSupport {
     @Autowired private UserDiscoveryService discovery;
 

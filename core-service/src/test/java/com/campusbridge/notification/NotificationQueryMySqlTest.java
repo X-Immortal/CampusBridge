@@ -7,12 +7,10 @@ import com.campusbridge.notification.enums.NotificationCategory;
 import com.campusbridge.notification.mapper.NotificationMapper;
 import com.campusbridge.support.ContentMySqlSupport;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_MYSQL_TEST_URL", matches = ".+")
 @Transactional
 class NotificationQueryMySqlTest extends ContentMySqlSupport {
     @Test

@@ -12,6 +12,7 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.error.RateLimitException;
 import com.campusbridge.common.event.SessionRevoked;
+import com.campusbridge.support.Requires;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -20,7 +21,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -31,7 +31,7 @@ import static com.campusbridge.support.ConcurrentActions.callTogether;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = "[0-9]+")
+@Requires.Redis
 class RedisAccountSecurityTest {
     private static LettuceConnectionFactory connection;
     private static StringRedisTemplate redis;

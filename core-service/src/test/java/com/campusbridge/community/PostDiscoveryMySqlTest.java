@@ -7,7 +7,6 @@ import com.campusbridge.community.service.ReplyService;
 import com.campusbridge.community.spi.ReplyReportHandler;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 
@@ -17,7 +16,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class PostDiscoveryMySqlTest extends CommunityMySqlSupport {
     @Autowired private ReplyService replies;
     @Autowired private ReplyReportHandler replyReport;

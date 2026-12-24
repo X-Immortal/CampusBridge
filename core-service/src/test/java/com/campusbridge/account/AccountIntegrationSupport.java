@@ -8,6 +8,7 @@ import com.campusbridge.account.service.EmailCodes;
 import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.common.spi.EmailSender;
 import com.campusbridge.support.MySqlTestSupport;
+import com.campusbridge.support.Requires;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import java.util.Map;
@@ -33,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @AutoConfigureMockMvc
 @RecordApplicationEvents
+@Requires.Redis
 abstract class AccountIntegrationSupport extends MySqlTestSupport {
     @Autowired AuthService auth;
     @Autowired MockMvc mvc;

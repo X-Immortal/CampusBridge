@@ -18,7 +18,6 @@ import com.campusbridge.governance.service.ReportDecisionService;
 import com.campusbridge.governance.service.ReviewTicketService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.event.ApplicationEvents;
 
@@ -26,7 +25,6 @@ import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class PostModerationMySqlTest extends CommunityMySqlSupport {
     @Autowired private ReplyService replies;
     @Autowired private ReviewTicketService tickets;

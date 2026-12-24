@@ -23,6 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Requires.ContentMySql
 @SpringJUnitConfig(ContentMySqlSupport.Database.class)
 @ResourceLock("campusbridge_content_test")
 public abstract class ContentMySqlSupport {

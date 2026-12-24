@@ -17,7 +17,6 @@ import com.campusbridge.task.service.TaskTimeoutService;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +26,6 @@ import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
 import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class TaskDisputeMySqlTest extends TaskMySqlSupport {
     @Autowired private TaskReadService records;
     @Autowired private ReviewService reviews;

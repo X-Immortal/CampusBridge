@@ -15,7 +15,6 @@ import com.campusbridge.community.service.impl.ReplyServiceImpl;
 import com.campusbridge.support.ContentMySqlSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.context.jdbc.Sql;
 
@@ -25,7 +24,6 @@ import static com.campusbridge.support.ConcurrentActions.runTogether;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_MYSQL_TEST_URL", matches = ".+")
 @Sql(executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD, statements = {
     "DELETE FROM post_interactions", "DELETE FROM replies", "DELETE FROM posts", "DELETE FROM users"
 })

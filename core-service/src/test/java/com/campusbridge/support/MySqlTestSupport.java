@@ -13,6 +13,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Requires.MySql
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(TemporaryUploads.class)

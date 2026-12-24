@@ -2,13 +2,11 @@ package com.campusbridge.discovery;
 
 import com.campusbridge.account.enums.UserRole;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class TaskWorkspaceMySqlTest extends TaskBrowseMySqlSupport {
     @Test
     void applicationPagesFilterBeforePagingAndOnlyExposeTheApplicantsRecords() throws Exception {

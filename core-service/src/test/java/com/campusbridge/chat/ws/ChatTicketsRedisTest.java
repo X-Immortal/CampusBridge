@@ -3,8 +3,8 @@ package com.campusbridge.chat.ws;
 import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.chat.service.ChatTicketService;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.support.Requires;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = ".+")
+@Requires.Redis
 class ChatTicketsRedisTest {
     @Autowired private ChatTicketService tickets;
     @Autowired private RefreshSessions sessions;
