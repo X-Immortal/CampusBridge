@@ -7,6 +7,6 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 public record CreateReport(@NotNull ReportTarget targetType, @Positive long targetId,
-                           @NotBlank @Size(max = 100) String reason,
-                           @NotBlank @Size(max = 1000) String description) {
+                           @NotBlank @Size(min = 1, max = 100) String reason,
+                           @NotBlank @Size(min = 1, max = 1000) String description) {
 }

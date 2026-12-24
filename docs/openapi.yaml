@@ -8349,7 +8349,7 @@ components:
         reason:
           type: string
           maxLength: 300
-          minLength: 0
+          minLength: 1
       required:
       - proofId
       - reason
@@ -8378,7 +8378,7 @@ components:
           type: string
           format: email
           maxLength: 120
-          minLength: 0
+          minLength: 1
         newPassword:
           type: string
           maxLength: 32
@@ -8400,7 +8400,7 @@ components:
           type: string
           format: email
           maxLength: 120
-          minLength: 0
+          minLength: 1
         nickname:
           type: string
           maxLength: 20
@@ -8614,7 +8614,7 @@ components:
         content:
           type: string
           maxLength: 5000
-          minLength: 0
+          minLength: 1
         tags:
           type: array
           description: 话题标签，去除首尾空白并去重
@@ -8627,7 +8627,7 @@ components:
         title:
           type: string
           maxLength: 100
-          minLength: 0
+          minLength: 1
       required:
       - content
       - title
@@ -8638,7 +8638,7 @@ components:
         content:
           type: string
           maxLength: 2000
-          minLength: 0
+          minLength: 1
         parentReplyId:
           type: integer
           format: int64
@@ -8651,11 +8651,11 @@ components:
         description:
           type: string
           maxLength: 1000
-          minLength: 0
+          minLength: 1
         reason:
           type: string
           maxLength: 100
-          minLength: 0
+          minLength: 1
         targetId:
           type: integer
           format: int64
@@ -8694,7 +8694,7 @@ components:
         message:
           type: string
           maxLength: 300
-          minLength: 0
+          minLength: 1
         termsVersion:
           type: integer
           format: int32
@@ -8774,6 +8774,7 @@ components:
           - OFFLINE
         routeHint:
           type: string
+          description: 私密交付提示，可填写联系方式
           maxLength: 300
           minLength: 0
         title:
@@ -8808,7 +8809,7 @@ components:
         school:
           type: string
           maxLength: 100
-          minLength: 0
+          minLength: 1
         studentNumber:
           type: string
           maxLength: 20
@@ -8924,7 +8925,7 @@ components:
         note:
           type: string
           maxLength: 300
-          minLength: 0
+          minLength: 1
       required:
       - note
     DisputeView:
@@ -9022,6 +9023,7 @@ components:
           - OFFLINE
         routeHint:
           type: string
+          description: 私密交付提示，可填写联系方式
           maxLength: 300
           minLength: 0
         termsVersion:
@@ -9056,7 +9058,7 @@ components:
           type: string
           format: email
           maxLength: 120
-          minLength: 0
+          minLength: 1
       required:
       - code
       - email
@@ -9067,7 +9069,7 @@ components:
           type: string
           format: email
           maxLength: 120
-          minLength: 0
+          minLength: 1
       required:
       - email
     ErrorResponse:
@@ -9303,11 +9305,11 @@ components:
           type: string
           format: email
           maxLength: 120
-          minLength: 0
+          minLength: 1
         password:
           type: string
           maxLength: 72
-          minLength: 0
+          minLength: 1
       required:
       - email
       - password
@@ -9668,7 +9670,7 @@ components:
         reason:
           type: string
           maxLength: 500
-          minLength: 0
+          minLength: 1
       required:
       - reason
     PagedResultAdminUserView:
@@ -10255,7 +10257,7 @@ components:
         reason:
           type: string
           maxLength: 300
-          minLength: 0
+          minLength: 1
       required:
       - reason
     PublicReviewView:
@@ -10368,7 +10370,7 @@ components:
         decisionNote:
           type: string
           maxLength: 500
-          minLength: 0
+          minLength: 1
         disableAccount:
           type: boolean
         disableDays:
@@ -10420,7 +10422,7 @@ components:
         reason:
           type: string
           maxLength: 200
-          minLength: 0
+          minLength: 1
       required:
       - reason
     RegisterRequest:
@@ -10436,7 +10438,7 @@ components:
           type: string
           format: email
           maxLength: 120
-          minLength: 0
+          minLength: 1
         nickname:
           type: string
           maxLength: 20
@@ -10700,7 +10702,7 @@ components:
           type: string
           format: email
           maxLength: 120
-          minLength: 0
+          minLength: 1
         newPassword:
           type: string
           maxLength: 32
@@ -10721,7 +10723,7 @@ components:
         note:
           type: string
           maxLength: 500
-          minLength: 0
+          minLength: 1
         ruling:
           type: string
           description: 履约争议裁决结果
@@ -10749,7 +10751,7 @@ components:
         reason:
           type: string
           maxLength: 300
-          minLength: 0
+          minLength: 1
       required:
       - reason
     ReviewSummary:
@@ -10928,6 +10930,7 @@ components:
           - OFFLINE
         routeHint:
           type: string
+          description: 私密交付提示，可填写联系方式
           maxLength: 300
           minLength: 0
         title:
@@ -10941,7 +10944,7 @@ components:
         content:
           type: string
           maxLength: 2000
-          minLength: 0
+          minLength: 1
         context:
           $ref: "#/components/schemas/MessageContext"
       required:
@@ -10952,7 +10955,7 @@ components:
         description:
           type: string
           maxLength: 1000
-          minLength: 0
+          minLength: 1
       required:
       - description
     TaskApplicationView:
@@ -11758,11 +11761,11 @@ components:
           type: string
           format: email
           maxLength: 120
-          minLength: 0
+          minLength: 1
         password:
           type: string
           maxLength: 72
-          minLength: 0
+          minLength: 1
         refreshToken:
           type: string
       required:
@@ -11814,7 +11817,7 @@ components:
         content:
           type: string
           maxLength: 5000
-          minLength: 0
+          minLength: 1
         keepFileIds:
           type: array
           description: 按显示顺序保留的本帖图片编号
@@ -11836,7 +11839,7 @@ components:
         title:
           type: string
           maxLength: 100
-          minLength: 0
+          minLength: 1
       required:
       - content
       - tags

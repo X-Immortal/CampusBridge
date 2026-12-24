@@ -7,10 +7,8 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 @Schema(description = "帖子发布字段")
-public record CreatePostRequest(@NotBlank(message = "title is required")
-                                @Size(max = 100, message = "title is too long") String title,
-                                @NotBlank(message = "content is required")
-                                @Size(max = 5000, message = "content is too long") String content,
+public record CreatePostRequest(@NotBlank @Size(min = 1, max = 100) String title,
+                                @NotBlank @Size(min = 1, max = 5000) String content,
                                 @ArraySchema(maxItems = 5, schema = @Schema(type = "string", minLength = 1,
                                         maxLength = 20), arraySchema = @Schema(description = "话题标签，去除首尾空白并去重"))
                                 @Size(max = 5) List<@NotBlank String> tags) {

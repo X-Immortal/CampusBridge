@@ -197,6 +197,13 @@ class OpenApiExportTest {
     }
 
     private void assertAccountValidation(JsonNode schemas) {
+        for (String type : List.of("EmailRequest", "EmailCodeRequest", "RegisterRequest", "ConfirmRegistrationRequest",
+                "ResetPasswordRequest", "ConfirmPasswordResetRequest", "LoginRequest", "TokenLoginRequest")) {
+            var email = schemas.path(type).at("/properties/email");
+            assertEquals("email", email.path("format").asText(), type);
+            assertEquals(1, email.path("minLength").asInt(), type);
+            assertEquals(120, email.path("maxLength").asInt(), type);
+        }
         var password = schemas.at("/RegisterRequest/properties/password");
         assertEquals("^(?=.*[A-Za-z])(?=.*[0-9])[!-~]{8,32}$", password.path("pattern").asText());
         assertEquals(8, password.path("minLength").asInt());

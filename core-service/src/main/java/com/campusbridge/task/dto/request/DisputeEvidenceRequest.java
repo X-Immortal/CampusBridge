@@ -5,5 +5,5 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 @Schema(description = "补充举证的文字说明")
-public record DisputeEvidenceRequest(@NotBlank @Size(max = 300) String note) {
+public record DisputeEvidenceRequest(@NotBlank @Size(min = 1, max = 300) String note) {
 }

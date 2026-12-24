@@ -3403,6 +3403,7 @@ export interface components {
              * @enum {string}
              */
             rewardType: "FREE" | "ONLINE" | "OFFLINE";
+            /** @description 私密交付提示，可填写联系方式 */
             routeHint?: string;
             title: string;
         };
@@ -3510,6 +3511,7 @@ export interface components {
              * @enum {string}
              */
             rewardType: "FREE" | "ONLINE" | "OFFLINE";
+            /** @description 私密交付提示，可填写联系方式 */
             routeHint?: string;
             /** Format: int32 */
             termsVersion: number;
@@ -4503,6 +4505,7 @@ export interface components {
              * @enum {string}
              */
             rewardType?: "FREE" | "ONLINE" | "OFFLINE";
+            /** @description 私密交付提示，可填写联系方式 */
             routeHint?: string;
             title?: string;
         };

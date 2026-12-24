@@ -6,6 +6,5 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 @Schema(description = "帖子回复字段")
-public record CreateReplyRequest(@Positive Long parentReplyId, @NotBlank(message = "content is required")
-                                 @Size(max = 2000, message = "content is too long") String content) {
+public record CreateReplyRequest(@Positive Long parentReplyId, @NotBlank @Size(min = 1, max = 2000) String content) {
 }

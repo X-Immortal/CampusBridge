@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record ResetPasswordRequest(
-        @NotBlank @Email @Size(max = 120) String email,
+        @NotBlank @Email @Size(min = 1, max = 120) String email,
         @NotBlank @Size(min = 6, max = 6) @Pattern(regexp = "^[0-9]{6}$") String code,
         @NotBlank @Size(min = 8, max = 32) @Pattern(regexp = PasswordPolicy.PATTERN) String newPassword) {
     public ResetPasswordRequest {

@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
 public record PunishReportRequest(
         @NotNull @Valid ReportScope scope,
         @NotNull Severity severity,
-        @NotBlank @Size(max = 500) String decisionNote,
+        @NotBlank @Size(min = 1, max = 500) String decisionNote,
         boolean disableAccount,
         @Min(1) @Max(3650) Integer disableDays) {
 }

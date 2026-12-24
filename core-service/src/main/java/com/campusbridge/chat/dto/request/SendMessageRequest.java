@@ -6,5 +6,5 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 @Schema(description = "文字消息正文与来源")
-public record SendMessageRequest(@NotBlank @Size(max = 2000) String content, @Valid MessageContext context) {
+public record SendMessageRequest(@NotBlank @Size(min = 1, max = 2000) String content, @Valid MessageContext context) {
 }

@@ -9,6 +9,6 @@ import jakarta.validation.constraints.Size;
 
 @Schema(description = "履约争议的裁决与理由")
 public record ResolveDisputeRequest(@NotNull DisputeRuling ruling,
-                                    @NotBlank @Size(max = 500) String note,
+                                    @NotBlank @Size(min = 1, max = 500) String note,
                                     @NotNull @PositiveOrZero Long latestEvidenceId) {
 }

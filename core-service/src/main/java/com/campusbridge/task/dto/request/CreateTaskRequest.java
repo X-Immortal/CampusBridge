@@ -29,6 +29,7 @@ public record CreateTaskRequest(
         @Size(max = 200) String rewardDescription,
         @NotBlank @Size(min = 1, max = 500) String completionStandard,
         @NotNull Boolean requiresProof,
+        @Schema(description = "私密交付提示，可填写联系方式")
         @Size(max = 300) String routeHint,
         @Schema(types = {"integer", "null"}, minimum = "1", description = "线上支付任务正式提交时须填正整数金额（元）")
         @Positive Integer rewardAmount) {

@@ -8,5 +8,5 @@ import jakarta.validation.constraints.Size;
 
 @Schema(description = "接单申请字段")
 public record CreateTaskApplicationRequest(@NotNull @Positive Integer termsVersion,
-                                           @NotBlank @Size(max = 300) String message) {
+                                           @NotBlank @Size(min = 1, max = 300) String message) {
 }
