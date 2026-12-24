@@ -1,19 +1,26 @@
 package com.campusbridge.governance;
 
 import com.campusbridge.account.enums.UserRole;
+import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.event.ContentReviewRequested;
 import com.campusbridge.common.event.ContentReviewWithdrawn;
 import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.community.dto.request.CreatePostRequest;
+import com.campusbridge.community.dto.request.UpdatePostRequest;
 import com.campusbridge.community.service.PostService;
 import com.campusbridge.governance.enums.TicketStatus;
 import com.campusbridge.governance.service.ReviewTicketService;
+import com.campusbridge.task.dto.request.CreateTaskRequest;
+import com.campusbridge.task.enums.CancellationReason;
+import com.campusbridge.task.enums.MatchingMode;
+import com.campusbridge.task.enums.RewardType;
+import com.campusbridge.task.enums.TaskCategory;
+import com.campusbridge.task.service.TaskService;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -31,42 +38,51 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class ContentReviewMySqlTest extends GovernanceMySqlSupport {
     @Autowired private PostService posts;
+    @Autowired private TaskService tasks;
     @Autowired private ReviewTicketService tickets;
     @Autowired private ApplicationEventPublisher events;
 
     @Test
     void approvalWaitsForPostBeforeLockingTheTicketDuringDeletion() throws Exception {
-        long post = posts.createPost(owner, new CreatePostRequest("课程提醒", "活动签到", List.of())).id();
-        long ticket = jdbc.queryForObject(
-                "SELECT id FROM content_review_tickets WHERE target_type='POST' AND target_id=?",
-                Long.class, post);
-        var approval = tx.execute(status -> {
-            jdbc.queryForObject("SELECT id FROM posts WHERE id=? FOR UPDATE", Long.class, post);
-            var pending = CompletableFuture.runAsync(() ->
-                    assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> tickets.decide(ticket, admin, true, null)));
-            await().atMost(Duration.ofSeconds(5)).until(() -> jdbc.queryForObject("""
-                    SELECT EXISTS(SELECT 1 FROM performance_schema.data_locks
-                      WHERE OBJECT_SCHEMA=DATABASE() AND OBJECT_NAME='posts' AND INDEX_NAME='PRIMARY'
-                        AND LOCK_DATA=? AND LOCK_STATUS='WAITING')
-                    """, Boolean.class, Long.toString(post)));
-            posts.deletePost(owner, post);
-            return pending;
-        });
-        approval.get(5, TimeUnit.SECONDS);
-        assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
+        long post = submitPost();
+        assertApprovalRejectedAfterWithdrawal(ContentTarget.POST, post, ErrorCode.RESOURCE_CONFLICT,
+                () -> posts.deletePost(owner, post));
         assertThat(jdbc.queryForObject("SELECT status FROM posts WHERE id=?", String.class, post)).isEqualTo("DELETED");
     }
 
     @Test
+    void approvalRechecksTaskStateAfterWaitingForWithdrawal() throws Exception {
+        long task = submitTask();
+        assertApprovalRejectedAfterWithdrawal(ContentTarget.TASK, task, ErrorCode.TASK_STATE_CONFLICT,
+                () -> tasks.cancelTask(owner, task));
+        assertThat(tasks.getTaskDetail(task, owner).cancellationReason())
+                .isEqualTo(CancellationReason.REVIEW_WITHDRAWN);
+    }
+
+    private void assertApprovalRejectedAfterWithdrawal(ContentTarget target, long id, ErrorCode error,
+                                                        Runnable withdraw) throws Exception {
+        String table = target == ContentTarget.POST ? "posts" : "tasks";
+        long ticket = pendingTicket(target, id);
+        var approval = tx.execute(status -> {
+            jdbc.queryForObject("SELECT id FROM " + table + " WHERE id=? FOR UPDATE", Long.class, id);
+            var pending = CompletableFuture.runAsync(() ->
+                    assertRejected(error, () -> tickets.decide(ticket, admin, true, null)));
+            await().atMost(Duration.ofSeconds(5)).until(() -> jdbc.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM performance_schema.data_locks
+                      WHERE OBJECT_SCHEMA=DATABASE() AND OBJECT_NAME=? AND INDEX_NAME='PRIMARY'
+                        AND LOCK_DATA=? AND LOCK_STATUS='WAITING')
+                    """, Boolean.class, table, Long.toString(id)));
+            withdraw.run();
+            return pending;
+        });
+        approval.get(5, TimeUnit.SECONDS);
+        assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
+    }
+
+    @Test
     void latestReviewExposesOnlyTheAuthorsCurrentDecision() throws Exception {
-        String title = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES(?,?,'正文','PENDING_REVIEW')",
-                owner, title);
-        long post = jdbc.queryForObject("SELECT id FROM posts WHERE title=?", Long.class, title);
-        tx.executeWithoutResult(s -> events.publishEvent(new ContentReviewRequested(
-                ContentTarget.POST, post, owner, Map.of("title", title), List.of(), "审核内部原因")));
-        long id = jdbc.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='POST' AND target_id=?",
-                Long.class, post);
+        long post = submitPost();
+        long id = pendingTicket(ContentTarget.POST, post);
         tickets.decide(id, admin, false, "请补充时间");
         String path = "/users/me/content-reviews/POST/" + post;
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
@@ -78,9 +94,7 @@ class ContentReviewMySqlTest extends GovernanceMySqlSupport {
                 .andExpect(jsonPath("$.data.handlerId").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.hitReason").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.textSnapshot").doesNotHaveJsonPath());
-        jdbc.update("UPDATE posts SET status='PENDING_REVIEW' WHERE id=?", post);
-        tx.executeWithoutResult(s -> events.publishEvent(new ContentReviewRequested(
-                ContentTarget.POST, post, owner, Map.of("title", title), List.of(), "再次送审")));
+        posts.updatePost(owner, post, new UpdatePostRequest("课程提醒", "周五活动签到", List.of(), null));
         mvc.perform(get(path).header("Authorization", bearer(owner, UserRole.USER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PENDING"))
                 .andExpect(jsonPath("$.data.decisionNote").doesNotExist());
@@ -88,63 +102,24 @@ class ContentReviewMySqlTest extends GovernanceMySqlSupport {
 
     @Test
     void contentReviewNotificationsLinkToTheReviewedPostOrTaskAfterCommit() {
-        String title = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES(?,?,'待审核正文','PENDING_REVIEW')",
-                owner, title);
-        long post = jdbc.queryForObject("SELECT id FROM posts WHERE author_id=? AND title=?", Long.class, owner, title);
-        jdbc.update("""
-                INSERT INTO tasks(category, matching_mode, description, campus, location, deadline,
-                    delivery_deadline, reward_type,
-                    completion_standard, requester_id, title, status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',
-                    NOW()+INTERVAL 1 DAY,
-                    NOW()+INTERVAL 2 DAY,'FREE',
-                        'Deliver',?,?,'PENDING_REVIEW')
-                """, owner, title);
-        long task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND title=?", Long.class,
-                owner, title);
-        tx.executeWithoutResult(s -> {
-            events.publishEvent(new ContentReviewRequested(ContentTarget.POST, post, owner, Map.of("title", title),
-                    List.of(), "待审核"));
-            events.publishEvent(new ContentReviewRequested(ContentTarget.TASK, task, owner,
-                Map.of("title", title, "termsVersion", 1),
-                    List.of(), "待审核"));
-        });
-        for (var type : ContentTarget.values()) {
-            long target = type == ContentTarget.POST ? post : task;
-            long ticket = jdbc.queryForObject(
-                    "SELECT id FROM content_review_tickets WHERE target_type=? AND target_id=?",
-                    Long.class, type.name(), target);
-            tickets.decide(ticket, admin, true, null);
-        }
+        var submitted = tx.execute(status ->
+                Map.of(ContentTarget.POST, submitPost(), ContentTarget.TASK, submitTask()));
+        submitted.forEach((type, id) -> tickets.decide(pendingTicket(type, id), admin, true, null));
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             var targets = jdbc.queryForList("""
                     SELECT CONCAT(related_type,':',related_id) FROM notifications
                     WHERE receiver_id=? AND type='CONTENT_REVIEWED'
                     """, String.class, owner);
-            assertThat(targets).containsExactlyInAnyOrder("POST:" + post, "TASK:" + task);
+            assertThat(targets).containsExactlyInAnyOrder("POST:" + submitted.get(ContentTarget.POST),
+                    "TASK:" + submitted.get(ContentTarget.TASK));
         });
     }
 
     @Test
     void reviewAndWithdrawalCommitOnlyOneBusinessTransition() throws Exception {
-        String title = UUID.randomUUID().toString();
-        jdbc.update("""
-                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
-                    delivery_deadline,reward_type,
-                    completion_standard,requester_id,title,status)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',
-                    NOW()+INTERVAL 1 DAY,
-                    NOW()+INTERVAL 2 DAY,'FREE','Deliver',?,?,'PENDING_REVIEW')
-                """, owner, title);
-        long task = jdbc.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
-        var requested = new ContentReviewRequested(ContentTarget.TASK, task, owner,
-                Map.of("title", title, "termsVersion", 1),
-                List.of(), "签到");
-        tx.executeWithoutResult(s -> events.publishEvent(requested));
-        long id = jdbc.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?",
-                Long.class, task);
-        assertThat(tickets.get(id).getTextSnapshot()).containsEntry("title", title);
+        long task = submitTask();
+        long id = pendingTicket(ContentTarget.TASK, task);
+        assertThat(tickets.get(id).getTextSnapshot()).containsEntry("title", "课程提醒");
         assertSingleWinner(() -> tickets.decide(id, admin, true, null), () -> tx.executeWithoutResult(s -> {
             withdraw(task);
             events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, task, owner));
@@ -153,6 +128,24 @@ class ContentReviewMySqlTest extends GovernanceMySqlSupport {
         assertThat(state).isIn(TicketStatus.APPROVED, TicketStatus.CANCELLED);
         assertThat(jdbc.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
                 .isEqualTo(state == TicketStatus.APPROVED ? "OPEN" : "CANCELLED");
+    }
+
+    private long submitPost() {
+        return posts.createPost(owner, new CreatePostRequest("课程提醒", "活动签到", List.of())).id();
+    }
+
+    private long submitTask() {
+        insertVerification(owner);
+        var deadline = LocalDateTime.now().plusDays(1);
+        var request = new CreateTaskRequest(TaskCategory.ERRAND, MatchingMode.DIRECT_ACCEPT, "课程提醒", "活动签到",
+                Campus.仙林, "教学楼", null, deadline, deadline.plusDays(1), RewardType.FREE, null,
+                "到场确认", false, null, null);
+        return tasks.createTask(asVerified(owner), request).id();
+    }
+
+    private long pendingTicket(ContentTarget type, long id) {
+        return jdbc.queryForObject("SELECT id FROM content_review_tickets"
+                + " WHERE target_type=? AND target_id=? AND status='PENDING'", Long.class, type.name(), id);
     }
 
     private void withdraw(long id) {
