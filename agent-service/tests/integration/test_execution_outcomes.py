@@ -48,8 +48,8 @@ async def test_published_task_can_be_replayed_when_directory_update_fails(settin
             failure.assert_awaited_once()
         assert done[-1]["type"] == "RUN_FINISHED"
         row = await execution(app, thread, consent)
-        assert row["status"] == ExecutionStatus.SUCCEEDED
-        assert row["result_summary"]["result"]["id"] == 69
+        assert row.status == ExecutionStatus.SUCCEEDED
+        assert row.result_summary["id"] == 69
         detail = await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
         assert detail.json()["data"]["activeDraftId"] is None
         _, replay = await run(client, thread, resume=consent)
@@ -82,7 +82,7 @@ async def test_timeout_before_write_preserves_approval_without_uncertain_claim(s
         del stub.routes["GET", "/tasks/69"]
         await run(client, thread, resume=retry)
         assert sum(method == "POST" for method, *_ in stub.calls) == 1
-        assert (await execution(app, thread, consent))["status"] == ExecutionStatus.SUCCEEDED
+        assert (await execution(app, thread, consent)).status == ExecutionStatus.SUCCEEDED
 
 
 async def test_only_pending_executions_can_be_finished_or_released(app):
@@ -97,7 +97,7 @@ async def test_only_pending_executions_can_be_finished_or_released(app):
     with pytest.raises(NoResultFound):
         await executions.release_pending(context, pending["approval_id"])
     row = await executions.get(context, pending["approval_id"])
-    assert row["status"] == ExecutionStatus.SUCCEEDED
+    assert row.status == ExecutionStatus.SUCCEEDED
 
 
 async def test_authorization_is_refreshed_before_restoring_a_draft(agent):

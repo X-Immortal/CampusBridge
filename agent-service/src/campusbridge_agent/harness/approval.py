@@ -8,12 +8,16 @@ from typing import Any, cast
 from uuid import uuid4
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, HumanInTheLoopMiddleware
-from langchain.agents.middleware.human_in_the_loop import DecisionType, InterruptOnConfig
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain.agents.middleware.human_in_the_loop import (
+    DecisionType,
+    HITLResponse,
+    InterruptOnConfig,
+)
+from langchain_core.messages import AIMessage, ToolCall, ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
-from pydantic import BaseModel, JsonValue, ValidationError
+from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 
 from campusbridge_agent.clients.business_api import BusinessApiError, ConnectionUnavailable
 from campusbridge_agent.clients.tasks import TaskReadError
@@ -36,22 +40,30 @@ from campusbridge_agent.tools.common import ToolData, check_selected_task, model
 from campusbridge_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
+WRITE_RESULT = TypeAdapter(ToolData)
 type ToolHandler = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]]
 
 
-def param_digest(arguments: dict[str, Any], locked: ApprovalParams) -> str:
+def param_digest(arguments: dict[str, JsonValue], locked: ApprovalParams) -> str:
     canonical = json.dumps(
         [arguments, locked], ensure_ascii=False, sort_keys=True, separators=(",", ":")
     )
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+def matches_call(call: ToolCall, approval: PendingApproval) -> bool:
+    return call["id"] == approval["tool_call_id"] and call["name"] == approval["action_name"]
+
+
 def matches_pending(request: ToolCallRequest) -> bool:
     approval = request.state.get("pending_approval")
-    return bool(
-        approval
-        and request.tool_call["id"] == approval["tool_call_id"]
-        and request.tool_call["name"] == approval["action_name"]
+    return approval is not None and matches_call(request.tool_call, approval)
+
+
+def matches_proposal(call: ToolCall, approval: PendingApproval) -> bool:
+    return (
+        matches_call(call, approval)
+        and param_digest(call["args"], approval["locked_params"]) == approval["param_digest"]
     )
 
 
@@ -166,26 +178,22 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
     ) -> ToolMessage | Command:
         context = request.runtime.context
         assert isinstance(context, AgentRuntimeContext)
-        started = perf_counter()
-        try:
-            return await self._run_tool(request, handler)
-        finally:
-            logger.info(
-                "Tool completed trace_id=%s name=%s duration_ms=%.1f",
-                context.trace_id,
-                request.tool_call["name"],
-                (perf_counter() - started) * 1000,
-            )
-
-    async def _run_tool(
-        self, request: ToolCallRequest, handler: ToolHandler
-    ) -> ToolMessage | Command:
         call = request.tool_call
         call_id = call["id"]
-        context = request.runtime.context
-        assert call_id is not None and isinstance(context, AgentRuntimeContext)
-        approval: PendingApproval | None = request.state.get("pending_approval")
-        if call["name"] not in self.registry.preflight:
+        assert call_id is not None
+        started = perf_counter()
+        try:
+            if call["name"] in self.registry.preflight:
+                approval: PendingApproval | None = request.state.get("pending_approval")
+                if (
+                    not approval
+                    or context.approved_id != approval["approval_id"]
+                    or not matches_proposal(call, approval)
+                ):
+                    return error_message(
+                        call_id, AgentErrorCode.APPROVAL_STALE, "审批状态或参数已变更"
+                    )
+                return await self._approved_call(request, handler, context, approval)
             try:
                 self.registry.check_access(call["name"], context)
                 return await handler(request)
@@ -193,18 +201,26 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
                 if exc.http_status == 401:
                     raise
                 return error_message(call_id, exc.code, exc.message, exc.errors)
-            except (ValueError, ValidationError):
+            except ValueError:
                 return error_message(
                     call_id, AgentErrorCode.VALIDATION_FAILED, "工具参数不符合约束"
                 )
+        finally:
+            logger.info(
+                "Tool completed trace_id=%s name=%s duration_ms=%.1f",
+                context.trace_id,
+                call["name"],
+                (perf_counter() - started) * 1000,
+            )
 
-        if (
-            not approval
-            or not matches_pending(request)
-            or context.approved_id != approval["approval_id"]
-            or param_digest(call["args"], approval["locked_params"]) != approval["param_digest"]
-        ):
-            return error_message(call_id, AgentErrorCode.APPROVAL_STALE, "审批状态或参数已变更")
+    async def _approved_call(
+        self,
+        request: ToolCallRequest,
+        handler: ToolHandler,
+        context: AgentRuntimeContext,
+        approval: PendingApproval,
+    ) -> Command:
+        call_id = approval["tool_call_id"]
         for attempt in range(context.write_retry_count):
             decision = self._retry_interrupt(approval, attempt + 1)
             if decision["decisions"][0]["type"] == ApprovalDecision.REJECT:
@@ -212,74 +228,75 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
                     error_message(call_id, AgentErrorCode.REJECTED, "用户拒绝了该操作")
                 )
 
-        claimed = await self.executions.claim(context, approval)
-        if not claimed:
-            stored = await self.executions.get(context, approval["approval_id"])
-            if (
-                stored
-                and stored["status"] == ExecutionStatus.SUCCEEDED
-                and stored["param_digest"] == approval["param_digest"]
-            ):
-                return self._clear(
-                    ToolMessage(
-                        json.dumps(stored["result_summary"]["result"], ensure_ascii=False),
-                        tool_call_id=call_id,
-                    )
-                )
-            return self._clear(
-                error_message(
-                    call_id,
-                    AgentErrorCode.WRITE_ALREADY_ATTEMPTED,
-                    "本次审批已处理，请读取最新业务状态",
-                )
-            )
-
+        if not await self.executions.claim(context, approval):
+            return await self._already_claimed(context, approval)
         try:
             output = await handler(request)
         except BusinessApiError as exc:
-            if isinstance(exc, (ConnectionUnavailable, TaskReadError)) or exc.http_status == 401:
-                await self.executions.release_pending(context, approval["approval_id"])
-                self._retry_interrupt(
-                    approval, context.write_retry_count + 1, authentication=exc.http_status == 401
-                )
-                raise RuntimeError("Write retry resumed without validated context") from None
-            if exc.http_status >= 500:
-                return self._clear(
-                    error_message(
-                        call_id,
-                        exc.code,
-                        UNCERTAIN_WRITE_NOTICE,
-                    )
-                )
-            await self.executions.finish(
-                context,
-                approval,
-                ExecutionStatus.FAILED,
-                {"code": exc.code, "message": exc.message},
-            )
-            return self._clear(error_message(call_id, exc.code, exc.message, exc.errors))
-        if isinstance(output, Command):
-            assert isinstance(output.update, dict)
-            message = output.update["messages"][0]
-        else:
-            message = output
-        assert isinstance(message.content, str)
-        data = json.loads(message.content)
-        if not isinstance(data, dict):
-            data = {"result": data}
+            return await self._write_error(context, approval, exc)
+
+        assert isinstance(output, Command) and isinstance(output.update, dict)
+        message: ToolMessage = output.update["messages"][0]
+        data = WRITE_RESULT.validate_json(message.text)
         await self.executions.finish(context, approval, ExecutionStatus.SUCCEEDED, data)
-        if isinstance(output, Command):
-            assert isinstance(output.update, dict)
-            output.update["pending_approval"] = None
-            return output
-        return self._clear(output)
+        output.update["pending_approval"] = None
+        return output
+
+    async def _already_claimed(
+        self, context: AgentRuntimeContext, approval: PendingApproval
+    ) -> Command:
+        call_id = approval["tool_call_id"]
+        stored = await self.executions.get(context, approval["approval_id"])
+        if (
+            stored
+            and stored.status == ExecutionStatus.SUCCEEDED
+            and stored.param_digest == approval["param_digest"]
+        ):
+            return self._clear(
+                ToolMessage(
+                    json.dumps(stored.result_summary, ensure_ascii=False), tool_call_id=call_id
+                )
+            )
+        return self._clear(
+            error_message(
+                call_id,
+                AgentErrorCode.WRITE_ALREADY_ATTEMPTED,
+                "本次审批已处理，请读取最新业务状态",
+            )
+        )
+
+    async def _write_error(
+        self, context: AgentRuntimeContext, approval: PendingApproval, exc: BusinessApiError
+    ) -> Command:
+        call_id = approval["tool_call_id"]
+        if isinstance(exc, (ConnectionUnavailable, TaskReadError)) or exc.http_status == 401:
+            await self.executions.release_pending(context, approval["approval_id"])
+            self._retry_interrupt(
+                approval, context.write_retry_count + 1, authentication=exc.http_status == 401
+            )
+            raise RuntimeError("Write retry resumed without validated context") from None
+        if exc.http_status >= 500:
+            return self._clear(
+                error_message(
+                    call_id,
+                    exc.code,
+                    UNCERTAIN_WRITE_NOTICE,
+                )
+            )
+        await self.executions.finish(
+            context,
+            approval,
+            ExecutionStatus.FAILED,
+            {"code": exc.code, "message": exc.message},
+        )
+        return self._clear(error_message(call_id, exc.code, exc.message, exc.errors))
 
     def _clear(self, message: ToolMessage) -> Command:
         return Command(update={"messages": [message], "pending_approval": None})
 
     def _retry_interrupt(
         self, approval: PendingApproval, retry_count: int, *, authentication: bool = False
-    ) -> dict[str, Any]:
+    ) -> HITLResponse:
         return interrupt(
             {
                 "type": (

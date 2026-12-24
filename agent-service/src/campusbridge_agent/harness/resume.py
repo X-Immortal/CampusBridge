@@ -8,7 +8,7 @@ from langgraph.types import Command, Interrupt, StateSnapshot
 from pydantic import JsonValue
 
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentError, AgentErrorCode
-from campusbridge_agent.harness.approval import param_digest
+from campusbridge_agent.harness.approval import matches_proposal
 from campusbridge_agent.harness.state import ApprovalDecision, graph_config
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
@@ -27,14 +27,8 @@ def check_proposal(snapshot: StateSnapshot, pending: PendingApproval) -> None:
     last = next(
         (m for m in reversed(snapshot.values["messages"]) if isinstance(m, AIMessage)), None
     )
-    if last is not None:
-        for call in last.tool_calls:
-            if (
-                call["id"] == pending["tool_call_id"]
-                and call["name"] == pending["action_name"]
-                and param_digest(call["args"], pending["locked_params"]) == pending["param_digest"]
-            ):
-                return
+    if last is not None and any(matches_proposal(call, pending) for call in last.tool_calls):
+        return
     raise stale()
 
 
@@ -90,12 +84,12 @@ class ApprovalResolver:
         self, context: AgentRuntimeContext, approval_id: str, decision: ApprovalDecision
     ) -> dict[str, JsonValue]:
         saved = await self.executions.get(context, approval_id)
-        if saved and saved["status"] == ExecutionStatus.PENDING:
+        if saved and saved.status == ExecutionStatus.PENDING:
             raise AgentError(AgentErrorCode.WRITE_ALREADY_ATTEMPTED, UNCERTAIN_WRITE_NOTICE)
         if (
             saved
-            and saved["status"] == ExecutionStatus.SUCCEEDED
+            and saved.status == ExecutionStatus.SUCCEEDED
             and decision == ApprovalDecision.APPROVE
         ):
-            return saved["result_summary"]["result"]
+            return saved.result_summary
         raise stale()
