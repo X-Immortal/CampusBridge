@@ -4,7 +4,6 @@ from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import Field
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, required
 from campusbridge_agent.clients.drafts import editable_fields
 from campusbridge_agent.clients.generated.api.task_applications import (
@@ -34,6 +33,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_status import 
 from campusbridge_agent.clients.generated.models.task_version_request import TaskVersionRequest
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,

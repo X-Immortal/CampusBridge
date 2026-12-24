@@ -7,12 +7,12 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, Interrupt, StateSnapshot
 from pydantic import JsonValue
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentError, AgentErrorCode
 from campusbridge_agent.harness.approval import param_digest
 from campusbridge_agent.harness.state import ApprovalDecision, graph_config
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import PendingApproval
 from campusbridge_agent.tools.registry import ToolRegistry
 

@@ -14,8 +14,8 @@ from pydantic import JsonValue
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import Receive, Scope, Send
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.ui.adapter import CampusUiAgent
 
 logger = logging.getLogger(__name__)

@@ -3,11 +3,9 @@ from typing import Any
 
 import attrs
 from langchain.tools import tool
-from langchain_core.messages import AIMessage
 from langgraph.types import Command
 from pydantic.alias_generators import to_camel
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, required
 from campusbridge_agent.clients.drafts import (
     DraftFields,
@@ -34,6 +32,7 @@ from campusbridge_agent.clients.generated.models.task_draft_view_reward_type imp
 )
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApprovalParams, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
@@ -47,6 +46,7 @@ from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
     locked_reference,
+    parallel_calls,
 )
 
 
@@ -77,15 +77,7 @@ def draft_target(
 
 
 def parallel_drafts(runtime: BusinessRuntime) -> bool:
-    message = runtime.state["messages"][-1]
-    return (
-        isinstance(message, AIMessage)
-        and sum(
-            call["name"] in {"get_task_draft", "save_task_draft", "copy_task_to_draft"}
-            for call in message.tool_calls
-        )
-        > 1
-    )
+    return parallel_calls(runtime, {"get_task_draft", "save_task_draft", "copy_task_to_draft"})
 
 
 def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: dict[str, Any]) -> Command:
@@ -193,7 +185,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             data.update(
                 code="RESOURCE_CONFLICT", message="草稿已更新，请核对最新内容后决定是否继续修改"
             )
-        if parallel_drafts(runtime):
+        if parallel_drafts(runtime) or runtime.context.selection.draft_id not in (None, draft.id):
             return tool_result(runtime, data)
         return select_draft(runtime, draft, data)
 

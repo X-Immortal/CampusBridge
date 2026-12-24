@@ -7,7 +7,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.types import Command, interrupt
 from pydantic import Field, JsonValue
 
-from campusbridge_agent.auth import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.ui.catalog import (
     Identifier,
     compact_surface,
@@ -90,7 +90,14 @@ async def ask_user(
     """在缺少关键信息时显示澄清表单并等待用户回答。"""
     validate_agent_surface(surface_id, components)
     operations = surface_operations(surface_id, components, data_model)
-    response = interrupt({"type": "ask_user", "message": prompt, "operations": operations})
+    response = interrupt(
+        {
+            "type": "ask_user",
+            "message": prompt,
+            "operations": operations,
+            "selection": runtime.context.selection.model_dump(exclude_none=True),
+        }
+    )
     assert runtime.tool_call_id is not None
     reply = ToolMessage(
         json.dumps(response, ensure_ascii=False),

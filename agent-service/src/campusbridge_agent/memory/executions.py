@@ -6,8 +6,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql import ColumnElement
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.memory.schema import ExecutionStatus, write_executions
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import PendingApproval
 
 

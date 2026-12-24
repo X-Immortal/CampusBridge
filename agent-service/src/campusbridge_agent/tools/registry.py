@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.tools.common import Preflight, RestoreApproval, require_verified
 from campusbridge_agent.tools.community import community_tools
 from campusbridge_agent.tools.drafts import draft_tools

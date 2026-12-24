@@ -6,7 +6,6 @@ from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import AfterValidator, Field, StringConstraints
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, or_else
 from campusbridge_agent.clients.generated.api.community import (
     create_post_with_images,
@@ -21,6 +20,7 @@ from campusbridge_agent.clients.generated.models.create_reply_request import Cre
 from campusbridge_agent.clients.generated.models.list_posts_status import ListPostsStatus
 from campusbridge_agent.clients.generated.models.reply_view import ReplyView
 from campusbridge_agent.clients.generated.types import UNSET, Unset
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,

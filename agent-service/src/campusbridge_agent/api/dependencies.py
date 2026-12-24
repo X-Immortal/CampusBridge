@@ -3,9 +3,10 @@ from typing import Annotated
 import jwt
 from fastapi import Depends, Request
 
-from campusbridge_agent.auth import AgentRuntimeContext, authenticate
+from campusbridge_agent.auth import authenticate
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.memory.threads import ThreadView
+from campusbridge_agent.runtime import AgentRuntimeContext
 
 
 def runtime_context(request: Request) -> AgentRuntimeContext:

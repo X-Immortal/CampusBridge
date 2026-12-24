@@ -14,11 +14,11 @@ from langgraph.store.base import BaseStore, Op, PutOp, Result, SearchItem, Searc
 from langmem import create_memory_store_manager
 from pydantic import ConfigDict, Field, StringConstraints, ValidationError
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.clients.generated.models.create_task_request_category import (
     CreateTaskRequestCategory as Category,
 )
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApiInput, ApiModel
 
 logger = logging.getLogger(__name__)

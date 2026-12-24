@@ -30,7 +30,6 @@ from langchain_core.tools import BaseTool
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.harness.approval import ApproveOrReject, GuardBusinessTools, PrepareApproval
 from campusbridge_agent.harness.state import CampusBridgeAgentState
@@ -38,8 +37,10 @@ from campusbridge_agent.memory.database import Database
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.skills.catalog import SkillCatalog
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
+from campusbridge_agent.tools.state import reference_updates
 
 logger = logging.getLogger(__name__)
 SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手。帮助用户起草、发布、发现与协作履约。
@@ -150,6 +151,18 @@ class DynamicContextInjectionMiddleware(
     ) -> None:
         self.verified_only = verified_only
         self.memories = memories
+
+    async def abefore_agent(
+        self, state: CampusBridgeAgentState, runtime: Runtime[AgentRuntimeContext]
+    ) -> dict[str, Any] | None:
+        context = runtime.context
+        if context is None:
+            return None
+        selected = context.selection
+        updates = reference_updates(selected)
+        if selected.draft_id:
+            updates["active_draft_version"] = context.viewed.draft_version
+        return dict(updates) if updates else None
 
     async def awrap_model_call(
         self,

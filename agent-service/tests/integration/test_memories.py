@@ -5,7 +5,6 @@ from langchain_core.messages import AIMessage
 from scripted import PREFIX, ScriptedModel, http_client, tool_call
 from support import HashEmbeddings, auth_headers
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.main import create_app
 from campusbridge_agent.memory.long_term import (
@@ -13,6 +12,7 @@ from campusbridge_agent.memory.long_term import (
     MemoryStagingStore,
     user_namespace,
 )
+from campusbridge_agent.runtime import AgentRuntimeContext
 
 
 def entry(content, source="USER_DECLARED"):

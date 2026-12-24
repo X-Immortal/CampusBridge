@@ -42,7 +42,6 @@ class TaskContextView(ApiModel):
     task_id: int
     terms_version: int | None = None
     proof_id: int | None = None
-    fulfillment_id: int | None = None
     role_in_task: TaskDetailViewMyRole | None = None
 
 

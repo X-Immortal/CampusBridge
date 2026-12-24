@@ -7,13 +7,13 @@ from typing import Any, Literal, Protocol, overload
 
 import httpx2
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.generated.api.discovery import list_content
 from campusbridge_agent.clients.generated.client import AuthenticatedClient
 from campusbridge_agent.clients.generated.models.error_response import ErrorResponse
 from campusbridge_agent.clients.generated.types import Unset
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.errors import BusinessApiError as BusinessApiError
+from campusbridge_agent.runtime import AgentRuntimeContext
 
 logger = logging.getLogger(__name__)
 ERROR_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,79}")

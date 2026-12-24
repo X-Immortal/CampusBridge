@@ -472,7 +472,7 @@ async def test_old_application_card_cannot_select_or_withdraw_another_applicatio
 async def test_parallel_fulfillment_reads_keep_each_result(agent):
     client, model, stub = agent
     stub.routes["GET", "/tasks/70"] = {**stub.task, "id": 70}
-    thread = await create_thread(client)
+    thread = await create_thread(client, taskId=68, termsVersion=1)
     model.enqueue(
         AIMessage(
             content="",
@@ -488,6 +488,8 @@ async def test_parallel_fulfillment_reads_keep_each_result(agent):
         69,
         70,
     }
+    response = await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
+    assert response.json()["data"]["activeTaskContext"] == {"taskId": 68, "termsVersion": 1}
 
 
 async def test_invalid_write_fields_do_not_open_an_approval(agent):

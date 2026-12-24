@@ -8,11 +8,11 @@ from langchain_core.tools import BaseTool
 from langgraph.types import Command
 from pydantic.alias_generators import to_camel
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.clients.business_api import BusinessApiError, or_else
 from campusbridge_agent.clients.generated.types import Unset
 from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApprovalParams
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
@@ -150,6 +150,11 @@ def paged[T](
 
 def invalid(message: str) -> BusinessApiError:
     return BusinessApiError(AgentErrorCode.VALIDATION_FAILED, message)
+
+
+def check_selected_task(context: AgentRuntimeContext, task_id: int | None) -> None:
+    if task_id is not None and context.selection.task_id not in (None, task_id):
+        raise invalid("请按用户选中的任务操作")
 
 
 def require_verified(context: AgentRuntimeContext) -> None:

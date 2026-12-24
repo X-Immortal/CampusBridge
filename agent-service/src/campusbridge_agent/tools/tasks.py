@@ -4,7 +4,6 @@ from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import StrictBool
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, required
 from campusbridge_agent.clients.drafts import (
     DraftFields,
@@ -42,10 +41,12 @@ from campusbridge_agent.clients.generated.models.task_list_item_view_status impo
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
+    check_selected_task,
     invalid,
     paged,
     project,
@@ -58,6 +59,7 @@ from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
     approved_params,
+    parallel_calls,
 )
 
 CARD_FIELDS = (
@@ -117,7 +119,19 @@ def task_reference(task: TaskDetailView) -> ActiveTaskContext:
     ref: ActiveTaskContext = {"task_id": required(task.id)}
     if task.terms_version:
         ref["terms_version"] = task.terms_version
+    if task.my_role:
+        ref["role_in_task"] = task.my_role
     return ref
+
+
+def task_result(
+    runtime: BusinessRuntime, result: dict[str, Any], ref: ActiveTaskContext
+) -> Command:
+    if runtime.context.selection.task_id not in (None, ref["task_id"]) or parallel_calls(
+        runtime, {"get_task_detail", "get_fulfillment_detail"}
+    ):
+        return tool_result(runtime, result)
+    return tool_result(runtime, result, active_task_context=ref)
 
 
 def terms_notice(context: AgentRuntimeContext, task: TaskDetailView) -> str:
@@ -159,7 +173,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
     async def get_task_detail(task_id: PositiveId, runtime: BusinessRuntime) -> Command:
         """查看任务需求、发布者和接单者、招募与履约状态。"""
         task = await load_task(business, runtime.context, task_id)
-        return tool_result(runtime, task_projection(task), active_task_context=task_reference(task))
+        return task_result(runtime, task_projection(task), task_reference(task))
 
     @tool
     async def list_my_tasks(
@@ -265,6 +279,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         """用户明确要求另存草稿时复制本人已结束的任务，重新填写期限和私密提示，发布须另行确认。"""
         if parallel_drafts(runtime):
             raise invalid("请单独提交一次草稿修改")
+        check_selected_task(runtime.context, task_id)
         task = await owned_task(runtime.context, task_id)
         if task.status not in {
             TaskDetailViewStatus.REJECTED,

@@ -18,11 +18,11 @@ from campusbridge_agent.api.dependencies import OwnedThread, Runtime
 from campusbridge_agent.api.responses import reply
 from campusbridge_agent.api.stream import PreparedRun, RunStreamResponse, stream_events
 from campusbridge_agent.api.thread_lock import exclusive_thread
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.resume import ApprovalResolver
 from campusbridge_agent.harness.state import ApprovalDecision, graph_config
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApiInput, ThreadReferences, ViewedRecords
 
 router = APIRouter(prefix="/threads", tags=["runs"])
@@ -129,6 +129,10 @@ async def prepare_input(
         proof_id=task.get("proof_id"),
     )
     context = replace(context, previous=viewed, native_proof_id=task.get("native_proof_id"))
+    if pending and pending[0].value.get("type") == "ask_user":
+        context = context.select(
+            ViewedRecords.model_validate(pending[0].value.get("selection", {}))
+        )
     if has_resume:
         assert body.resume is not None
         resume, context, replay = await prepare_resume(approvals, body.resume, context, snapshot)
@@ -141,12 +145,7 @@ async def prepare_input(
         try:
             action = UserAction.model_validate(props["userAction"])
             refs = ViewedRecords.model_validate(action.context)
-            native_proof = (
-                context.native_proof_id if refs.task_id in (None, viewed.task_id) else None
-            )
-            context = replace(
-                context, selection=refs, native_proof_id=refs.proof_id or native_proof
-            )
+            context = context.select(refs)
         except ValidationError as exc:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "无效的 A2UI 动作") from exc
         content = json.dumps(action.model_dump(by_alias=True), ensure_ascii=False)

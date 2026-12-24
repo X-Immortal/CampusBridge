@@ -18,9 +18,9 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import StateSnapshot
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalView, TaskContextView
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.ui.catalog import Delete, SurfaceRef, activity
 from campusbridge_agent.ui.surfaces import interrupt_surfaces
 

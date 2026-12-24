@@ -3,10 +3,10 @@ import asyncio
 import httpx2
 import pytest
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError
 from campusbridge_agent.clients.generated.api.tasks import get_task_draft
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
+from campusbridge_agent.runtime import AgentRuntimeContext
 
 
 async def test_error_translation_and_request_headers():

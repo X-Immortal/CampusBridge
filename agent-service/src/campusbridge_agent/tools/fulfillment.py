@@ -6,7 +6,6 @@ from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import Field
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
 from campusbridge_agent.clients.drafts import business_time
 from campusbridge_agent.clients.generated.api.disputes import evidence, open_with_images
@@ -56,6 +55,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_reward_type im
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Deadline, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
@@ -72,7 +72,7 @@ from campusbridge_agent.tools.state import (
     approved_params,
     locked_reference,
 )
-from campusbridge_agent.tools.tasks import task_projection, task_reference
+from campusbridge_agent.tools.tasks import task_projection, task_reference, task_result
 
 Reason = Annotated[str, Field(min_length=1, max_length=300, pattern=r"\S")]
 PROOF_FIELDS = ("id", "taskId", "deliveryDeadline", "submittedAt", "rejectedAt", "rejectReason")
@@ -258,7 +258,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         for submission in or_else(task.submissions, []):
             if submission.proof and not submission.proof.rejected_at:
                 ref["proof_id"] = required(submission.proof.id)
-        return tool_result(
+        return task_result(
             runtime,
             {
                 **task_projection(task),
@@ -285,7 +285,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                     for item in or_else(task.negotiations, [])
                 ],
             },
-            active_task_context=ref,
+            ref,
         )
 
     @tool

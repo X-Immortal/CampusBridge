@@ -16,7 +16,6 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, ValidationError
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApiError
 from campusbridge_agent.clients.tasks import TaskReadError
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
@@ -26,8 +25,9 @@ from campusbridge_agent.harness.state import (
 )
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApprovalParams, PendingApproval
-from campusbridge_agent.tools.common import clipped, model_output
+from campusbridge_agent.tools.common import check_selected_task, clipped, model_output
 from campusbridge_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -93,6 +93,7 @@ class PrepareApproval(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContex
             schema = self.registry.tools[proposed["name"]].tool_call_schema
             assert isinstance(schema, type) and issubclass(schema, BaseModel)
             validated = schema.model_validate(proposed["args"])
+            check_selected_task(context, getattr(validated, "task_id", None))
             action = await self.registry.preflight[proposed["name"]](
                 context, state, validated.model_dump(mode="json", by_alias=True, exclude_unset=True)
             )

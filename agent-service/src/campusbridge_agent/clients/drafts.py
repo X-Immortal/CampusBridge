@@ -4,7 +4,6 @@ from zoneinfo import ZoneInfo
 from pydantic import JsonValue, StrictBool, StrictInt, field_serializer
 from pydantic.alias_generators import to_camel
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, required
 from campusbridge_agent.clients.generated.api.tasks import get_task_draft
 from campusbridge_agent.clients.generated.models.create_task_request_campus import (
@@ -21,6 +20,7 @@ from campusbridge_agent.clients.generated.models.create_task_request_reward_type
 )
 from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
 from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApiInput, Deadline
 
 

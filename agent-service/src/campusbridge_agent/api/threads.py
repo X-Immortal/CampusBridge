@@ -1,4 +1,4 @@
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
@@ -11,6 +11,7 @@ from campusbridge_agent.clients.drafts import load_draft
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.schemas import ApiInput, ThreadReferences
+from campusbridge_agent.tools.state import reference_updates
 from campusbridge_agent.ui.timeline import thread_timeline
 
 router = APIRouter(prefix="/threads", tags=["threads"])
@@ -26,16 +27,10 @@ async def create_thread(
 ) -> JSONResponse:
     state = request.app.state
     draft_id = body.draft_id if body else None
-    updates: dict[str, Any] = {}
+    updates = reference_updates(body) if body else {}
     if body and draft_id is not None:
         draft = await load_draft(state.business, context, draft_id)
-        updates["active_draft_id"] = draft_id
         updates["active_draft_version"] = body.draft_version or draft.draft_version
-    if body and body.task_id:
-        task = body.model_dump(include={"task_id", "terms_version", "proof_id"}, exclude_none=True)
-        if body.proof_id:
-            task["native_proof_id"] = body.proof_id
-        updates["active_task_context"] = task
     thread = await state.threads.create(context, body.title if body else None, draft_id)
     if updates:
         await state.graph.aupdate_state(

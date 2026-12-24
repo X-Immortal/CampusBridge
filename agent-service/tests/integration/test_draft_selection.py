@@ -188,3 +188,76 @@ async def test_unknown_draft_argument_cannot_target_the_active_draft(agent, name
     assert events[-1]["outcome"]["type"] == "success"
     assert not stub.calls
     assert (await detail(client, thread))["pendingApproval"] is None
+
+
+def clarify():
+    return tool_call(
+        "ask_user",
+        {
+            "surface_id": "clarify",
+            "prompt": "请补充说明",
+            "components": [{"id": "root", "component": "Text", "text": "请补充说明"}],
+            "data_model": {},
+        },
+        "clarify",
+    )
+
+
+@pytest.mark.parametrize("via_form", [True, False])
+async def test_clarification_resumes_with_the_selected_draft(agent, via_form):
+    client, model, stub = agent
+    for i in (100, 101):
+        stub.save(i, task_fields())
+    thread = await create_thread(client, draftId=100)
+    model.enqueue(clarify(), tool_call("save_task_draft", {"fields": {"location": "北门"}}))
+    _, events = await run(client, thread, forwardedProps=action(draftId=101, draftVersion=1))
+    interrupt = events[-1]["outcome"]["interrupts"][0]
+    assert (await detail(client, thread))["activeDraftId"] == 101
+    if via_form:
+        await run(
+            client,
+            thread,
+            resume=[
+                {
+                    "interruptId": interrupt["id"],
+                    "status": "resolved",
+                    "payload": {"location": "北门"},
+                }
+            ],
+        )
+    else:
+        await run(client, thread, "北门")
+    assert stub.drafts[100]["draftVersion"] == 1
+    assert stub.drafts[101]["location"] == "北门"
+
+
+async def test_changed_proof_is_not_substituted_after_clarification(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    stub.task.update(
+        status="PENDING_CONFIRMATION",
+        submissions=[{"proof": {"id": 5, "taskId": 69, "description": "新说明"}}],
+    )
+    model.enqueue(
+        clarify(), tool_call("handle_completion_proof", {"task_id": 69, "action": "confirm"})
+    )
+    await run(client, thread, forwardedProps=action(taskId=69, proofId=4))
+    _, events = await run(client, thread, "确认")
+    assert "凭证已更换" in str(events)
+    assert (await detail(client, thread))["pendingApproval"] is None
+
+
+@pytest.mark.parametrize("tool", ["cancel_task", "copy_task_to_draft"])
+async def test_card_cannot_be_redirected_to_another_task(agent, tool):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    stub.routes["GET", "/tasks/70"] = {
+        **stub.task,
+        "id": 70,
+        "status": "COMPLETED" if tool == "copy_task_to_draft" else "OPEN",
+    }
+    model.enqueue(tool_call(tool, {"task_id": 70}))
+    _, events = await run(client, thread, forwardedProps=action(taskId=69))
+    assert "VALIDATION_FAILED" in str(events)
+    assert (await detail(client, thread))["pendingApproval"] is None
+    assert not stub.calls

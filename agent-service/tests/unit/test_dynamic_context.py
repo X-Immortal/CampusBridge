@@ -3,10 +3,10 @@ from types import SimpleNamespace
 from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.harness.agent import DynamicContextInjectionMiddleware
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.tools.registry import ToolRegistry
 
 
