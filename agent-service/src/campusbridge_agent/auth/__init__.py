@@ -1,7 +1,10 @@
 from dataclasses import dataclass, field
 
 import jwt
+from pydantic import InstanceOf
+from pydantic.json_schema import SkipJsonSchema
 
+from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.schemas import ThreadReferences, ViewedRecords
 
@@ -18,7 +21,9 @@ class AgentRuntimeContext:
     run_id: str | None = None
     approved_id: str | None = None
     write_retry_count: int = 0
-    approved_draft_fields: dict | None = field(default=None, repr=False)
+    approved_draft: SkipJsonSchema[InstanceOf[TaskDraftView] | None] = field(
+        default=None, repr=False
+    )
     previous: ThreadReferences = field(default_factory=ThreadReferences)
     selection: ViewedRecords = field(default_factory=ViewedRecords)
     native_proof_id: int | None = None

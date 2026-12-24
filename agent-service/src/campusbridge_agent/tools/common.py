@@ -14,6 +14,7 @@ from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.clients.business_api import BusinessApiError, or_else
 from campusbridge_agent.clients.generated.types import Unset
 from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.schemas import ApprovalParams
 
 PRIVATE_KEYS = {
     "email",
@@ -103,7 +104,7 @@ def tool_result(runtime: ToolRuntime[AgentRuntimeContext], data: Any, **updates:
 @dataclass(frozen=True)
 class PreparedWrite:
     action_title: str
-    locked_params: dict[str, Any]
+    locked_params: ApprovalParams
     risk_summary: str
 
     @classmethod
@@ -116,11 +117,17 @@ type Preflight = Callable[
 ]
 
 
+type RestoreApproval = Callable[
+    [AgentRuntimeContext, ApprovalParams], Awaitable[AgentRuntimeContext | None]
+]
+
+
 @dataclass(frozen=True)
 class BusinessTool:
     tool: BaseTool
     prepare: Preflight | None = None
     verified_only: bool = False
+    restore: RestoreApproval | None = None
 
 
 def paged[T](

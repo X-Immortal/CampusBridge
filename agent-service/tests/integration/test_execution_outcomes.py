@@ -98,3 +98,49 @@ async def test_only_pending_executions_can_be_finished_or_released(app):
         await executions.release_pending(context, pending["approval_id"])
     row = await executions.get(context, pending["approval_id"])
     assert row["status"] == ExecutionStatus.SUCCEEDED
+
+
+async def test_authorization_is_refreshed_before_restoring_a_draft(agent):
+    client, model, stub = agent
+    stub.save(100, task_fields())
+    thread = await create_thread(client, draftId=100)
+    model.enqueue(tool_call("publish_task", {}))
+    _, events = await run(client, thread, "发布这份草稿")
+    consent = approval(events)
+    before = len(stub.calls)
+    denied, _ = await run(client, thread, resume=consent, headers=auth_headers(verified=False))
+    assert denied.status_code == 403
+    assert len(stub.calls) == before
+    _, rejected = await run(
+        client,
+        thread,
+        resume=approval(events, decision="reject"),
+        headers=auth_headers(verified=False),
+    )
+    assert rejected[-1]["outcome"]["type"] == "success"
+    assert len(stub.calls) == before
+
+
+async def test_approval_rejects_changed_parameters_before_restoring_draft(settings, monkeypatch):
+    stub = BusinessStub()
+    stub.save(100, task_fields())
+    model = ScriptedModel()
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client, draftId=100)
+        model.enqueue(tool_call("publish_task", {}))
+        _, events = await run(client, thread, "发布这份草稿")
+        consent = approval(events)
+        snapshot = await app.state.graph.aget_state({"configurable": {"thread_id": thread}})
+        snapshot.values["pending_approval"]["locked_params"]["draftId"] = 101
+        before = len(stub.calls)
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state.graph, "aget_state", AsyncMock(return_value=snapshot))
+            refused, _ = await run(client, thread, resume=consent)
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "APPROVAL_STALE"
+        assert len(stub.calls) == before
+        assert await execution(app, thread, consent) is None
+        _, approved = await run(client, thread, resume=consent)
+        assert approved[-1]["outcome"]["type"] == "success"
+        assert len(stub.publish_requests) == 1

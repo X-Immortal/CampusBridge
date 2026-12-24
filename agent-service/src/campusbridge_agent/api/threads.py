@@ -2,8 +2,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from langchain_core.runnables import RunnableConfig
-from langgraph.types import Interrupt, StateSnapshot
 from pydantic import Field
 
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime
@@ -11,6 +9,7 @@ from campusbridge_agent.api.responses import reply
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.clients.drafts import load_draft
 from campusbridge_agent.errors import AgentErrorCode, ApiError
+from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.schemas import ApiInput, ThreadReferences
 from campusbridge_agent.ui.timeline import thread_timeline
 
@@ -19,14 +18,6 @@ router = APIRouter(prefix="/threads", tags=["threads"])
 
 class CreateThread(ThreadReferences, ApiInput):
     title: str | None = Field(default=None, min_length=1, max_length=120)
-
-
-def graph_config(thread_id: str) -> RunnableConfig:
-    return {"configurable": {"thread_id": thread_id}}
-
-
-def open_interrupts(snapshot: StateSnapshot) -> list[Interrupt]:
-    return [item for task in snapshot.tasks for item in task.interrupts]
 
 
 @router.post("")

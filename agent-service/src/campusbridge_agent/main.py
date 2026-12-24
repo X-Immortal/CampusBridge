@@ -16,6 +16,7 @@ from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.agent import build_agent
+from campusbridge_agent.harness.resume import ApprovalResolver
 from campusbridge_agent.memory.database import open_database
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.long_term import MemoryService
@@ -98,6 +99,7 @@ def create_app(
                     executions,
                     memories=memories,
                 )
+                app.state.approvals = ApprovalResolver(app.state.graph, executions, tools)
                 yield
             finally:
                 await memories.close()

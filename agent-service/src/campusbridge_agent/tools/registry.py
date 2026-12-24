@@ -4,7 +4,7 @@ from langchain_core.tools import BaseTool
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi
-from campusbridge_agent.tools.common import Preflight, require_verified
+from campusbridge_agent.tools.common import Preflight, RestoreApproval, require_verified
 from campusbridge_agent.tools.community import community_tools
 from campusbridge_agent.tools.fulfillment import fulfillment_tools
 from campusbridge_agent.tools.matching import matching_tools
@@ -17,6 +17,7 @@ class ToolRegistry:
     tools: dict[str, BaseTool]
     preflight: dict[str, Preflight]
     verified_only: frozenset[str]
+    restore: dict[str, RestoreApproval]
 
     @classmethod
     def build(cls, business: BusinessApi) -> "ToolRegistry":
@@ -30,6 +31,7 @@ class ToolRegistry:
         return cls(
             tools={entry.tool.name: entry.tool for entry in entries},
             preflight={entry.tool.name: entry.prepare for entry in entries if entry.prepare},
+            restore={entry.tool.name: entry.restore for entry in entries if entry.restore},
             verified_only=frozenset(entry.tool.name for entry in entries if entry.verified_only),
         )
 

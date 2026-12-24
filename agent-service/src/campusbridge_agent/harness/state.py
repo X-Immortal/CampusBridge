@@ -1,13 +1,18 @@
 from enum import StrEnum
-from typing import Annotated, Any, NotRequired, TypedDict
+from typing import Annotated, NotRequired, TypedDict
 
 from langchain.agents import AgentState
+from langchain_core.runnables import RunnableConfig
 from pydantic import Field
 
 from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
     TaskDetailViewMyRole,
 )
-from campusbridge_agent.schemas import ApiModel, PendingApproval
+from campusbridge_agent.schemas import ApiModel, ApprovalParams, PendingApproval
+
+
+def graph_config(thread_id: str) -> RunnableConfig:
+    return {"configurable": {"thread_id": thread_id}}
 
 
 class ApprovalDecision(StrEnum):
@@ -72,4 +77,4 @@ class ApprovalView(ApiModel):
 
 
 class ApprovalDetail(ApprovalView):
-    summary: dict[str, Any] = Field(validation_alias="locked_params")
+    summary: ApprovalParams = Field(validation_alias="locked_params")

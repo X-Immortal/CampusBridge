@@ -26,7 +26,7 @@ from campusbridge_agent.harness.state import (
 )
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
-from campusbridge_agent.schemas import PendingApproval
+from campusbridge_agent.schemas import ApprovalParams, PendingApproval
 from campusbridge_agent.tools.common import clipped, model_output
 from campusbridge_agent.tools.registry import ToolRegistry
 
@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 type ToolHandler = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]]
 
 
-def param_digest(arguments: dict[str, Any], locked: dict[str, Any]) -> str:
+def param_digest(arguments: dict[str, Any], locked: ApprovalParams) -> str:
     canonical = json.dumps(
         [arguments, locked], ensure_ascii=False, sort_keys=True, separators=(",", ":")
     )
@@ -43,7 +43,11 @@ def param_digest(arguments: dict[str, Any], locked: dict[str, Any]) -> str:
 
 def matches_pending(request: ToolCallRequest) -> bool:
     approval = request.state.get("pending_approval")
-    return bool(approval and request.tool_call["id"] == approval["tool_call_id"])
+    return bool(
+        approval
+        and request.tool_call["id"] == approval["tool_call_id"]
+        and request.tool_call["name"] == approval["action_name"]
+    )
 
 
 def error_message(

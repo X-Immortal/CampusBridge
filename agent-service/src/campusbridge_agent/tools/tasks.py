@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from typing import Any
 
 import attrs
@@ -57,7 +58,7 @@ from campusbridge_agent.clients.generated.models.task_list_item_view_status impo
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.schemas import Page, PositiveId, Size
+from campusbridge_agent.schemas import ApprovalParams, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
@@ -159,6 +160,21 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
             {**draft_lock(draft), **fields, "routeHintAvailable": bool(draft.route_hint)},
             risk,
         )
+
+    async def restore_draft(
+        context: AgentRuntimeContext, locked: ApprovalParams
+    ) -> AgentRuntimeContext | None:
+        draft_id = locked["draftId"]
+        assert isinstance(draft_id, int)
+        try:
+            draft = await load_draft(business, context, draft_id)
+        except BusinessApiError as exc:
+            if exc.http_status == 404:
+                return None
+            raise
+        if any(locked.get(key) != value for key, value in draft_lock(draft).items()):
+            return None
+        return replace(context, approved_draft=draft)
 
     async def prep_publish(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
         return await prepare_draft(context, state, args, publish=True)
@@ -334,22 +350,24 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: ToolRuntime[AgentRuntimeContext], draft_id: PositiveId | None = None
     ) -> Command:
         """审批后发布选定草稿。"""
-        locked = runtime.state["pending_approval"]["locked_params"]
-        fields = runtime.context.approved_draft_fields
-        assert fields is not None
-        body = CreateTaskRequest.from_dict(fields)
+        draft = runtime.context.approved_draft
+        assert draft is not None
+        draft_id = required(draft.id)
+        body = CreateTaskRequest.from_dict(
+            {**editable_fields(draft), **project(draft, "routeHint")}
+        )
         published = await business.call(
             runtime.context,
             publish_task_draft.asyncio_detailed(
                 client=business.client,
-                draft_id=locked["draftId"],
-                draft_version=locked["draftVersion"],
+                draft_id=draft_id,
+                draft_version=draft.draft_version,
                 body=body,
             ),
         )
         return finish_draft(
             runtime,
-            locked["draftId"],
+            draft_id,
             project(
                 published,
                 "id",
@@ -366,12 +384,14 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         draft_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
     ) -> Command:
         """在用户审批后删除本人草稿箱中的指定草稿。"""
+        draft = runtime.context.approved_draft
+        assert draft is not None
         await business.call(
             runtime.context,
             delete_draft_api.asyncio_detailed(
                 client=business.client,
                 draft_id=draft_id,
-                draft_version=runtime.state["pending_approval"]["locked_params"]["draftVersion"],
+                draft_version=draft.draft_version,
             ),
             optional=True,
         )
@@ -531,8 +551,8 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         BusinessTool(search_open_tasks),
         BusinessTool(get_task_draft, verified_only=True),
         BusinessTool(save_task_draft, verified_only=True),
-        BusinessTool(delete_task_draft, prep_delete, verified_only=True),
-        BusinessTool(publish_task, prep_publish, verified_only=True),
+        BusinessTool(delete_task_draft, prep_delete, verified_only=True, restore=restore_draft),
+        BusinessTool(publish_task, prep_publish, verified_only=True, restore=restore_draft),
         BusinessTool(cancel_task, prepare_cancel),
         BusinessTool(edit_task, prepare_edit, verified_only=True),
         BusinessTool(copy_task_to_draft, verified_only=True),

@@ -1,7 +1,15 @@
 from datetime import datetime
 from typing import Annotated, Self, TypedDict
 
-from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    JsonValue,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 
 
@@ -52,12 +60,15 @@ class ViewedRecords(ThreadReferences):
     negotiation_id: PositiveId | None = None
 
 
+type ApprovalParams = dict[str, JsonValue]
+
+
 class PendingApproval(TypedDict):
     approval_id: str
     action_name: str
     action_title: str
     tool_call_id: str
-    locked_params: dict
+    locked_params: ApprovalParams
     param_digest: str
     risk_summary: str
     created_at: str

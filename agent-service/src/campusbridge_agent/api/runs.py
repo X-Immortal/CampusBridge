@@ -1,8 +1,7 @@
 import json
-import logging
 import re
 from dataclasses import replace
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import uuid4
 
 from ag_ui.core import (
@@ -12,28 +11,21 @@ from ag_ui.core import (
 )
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from langchain_core.messages import AIMessage
-from langgraph.types import Command, StateSnapshot
+from langgraph.types import StateSnapshot
 from pydantic import Field, JsonValue, ValidationError
-from starlette.datastructures import State
 
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime
 from campusbridge_agent.api.responses import reply
 from campusbridge_agent.api.stream import PreparedRun, RunStreamResponse, stream_events
 from campusbridge_agent.api.thread_lock import exclusive_thread
-from campusbridge_agent.api.threads import graph_config, open_interrupts
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
-from campusbridge_agent.clients.business_api import BusinessApiError
-from campusbridge_agent.clients.drafts import draft_lock, editable_fields, load_draft
-from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode, ApiError
-from campusbridge_agent.harness.approval import param_digest
-from campusbridge_agent.harness.state import ApprovalDecision
-from campusbridge_agent.memory.schema import ExecutionStatus
-from campusbridge_agent.schemas import ApiInput, PendingApproval, ThreadReferences, ViewedRecords
+from campusbridge_agent.errors import AgentErrorCode, ApiError
+from campusbridge_agent.harness.resume import ApprovalResolver
+from campusbridge_agent.harness.state import ApprovalDecision, graph_config
+from campusbridge_agent.schemas import ApiInput, ThreadReferences, ViewedRecords
 
 router = APIRouter(prefix="/threads", tags=["runs"])
-logger = logging.getLogger(__name__)
 RUN_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
 
@@ -53,10 +45,6 @@ class UserAction(ApiInput):
     context: dict[str, JsonValue] = Field(default_factory=dict)
 
 
-def stale() -> ApiError:
-    return ApiError(AgentErrorCode.APPROVAL_STALE, "审批对应的会话状态已变更，请重新发起审批")
-
-
 def read_user_message(body: RunAgentInput, token: str) -> UserMessage | None:
     if not body.messages or body.messages[-1].role != "user":
         return None
@@ -67,15 +55,16 @@ def read_user_message(body: RunAgentInput, token: str) -> UserMessage | None:
 
 
 async def prepare_resume(
-    state: State, resume: list[ResumeEntry], context: AgentRuntimeContext, snapshot: StateSnapshot
-) -> tuple[list[ResumeEntry], AgentRuntimeContext, Any]:
+    approvals: ApprovalResolver,
+    resume: list[ResumeEntry],
+    context: AgentRuntimeContext,
+    snapshot: StateSnapshot,
+) -> tuple[list[ResumeEntry], AgentRuntimeContext, dict[str, JsonValue] | None]:
     if len(resume) != 1:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次恢复只接受一条中断回复")
     entry = resume[0]
-    pending: PendingApproval | None = snapshot.values.get("pending_approval")
-    interrupts = open_interrupts(snapshot)
-    raw = next((item for item in interrupts if item.id == entry.interrupt_id), None)
-    if raw and raw.value.get("type") == "ask_user" and pending is None:
+    raw = next((item for item in snapshot.interrupts if item.id == entry.interrupt_id), None)
+    if raw and raw.value.get("type") == "ask_user" and not snapshot.values.get("pending_approval"):
         payload = None if entry.status == "cancelled" else entry.payload
         encoded = json.dumps(payload, ensure_ascii=False)
         if len(encoded) > 8_000:
@@ -96,84 +85,21 @@ async def prepare_resume(
         answer = ApprovalReply.model_validate(entry.payload)
     except ValidationError as exc:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批仅接受 approve 或 reject") from exc
-    if not pending or pending["approval_id"] != answer.approval_id or raw is None:
-        saved = await state.executions.get(context, answer.approval_id)
-        if (
-            saved
-            and saved["status"] == ExecutionStatus.SUCCEEDED
-            and entry.status == "resolved"
-            and answer.decisions[0].type == ApprovalDecision.APPROVE
-        ):
-            return [], context, saved["result_summary"]["result"]
-        if saved and saved["status"] == ExecutionStatus.PENDING:
-            raise ApiError(AgentErrorCode.WRITE_ALREADY_ATTEMPTED, UNCERTAIN_WRITE_NOTICE)
-        raise stale()
-    last_ai = next(
-        (
-            message
-            for message in reversed(snapshot.values.get("messages", []))
-            if isinstance(message, AIMessage)
-        ),
-        None,
-    )
-    call = (
-        next((item for item in last_ai.tool_calls if item["id"] == pending["tool_call_id"]), None)
-        if last_ai
-        else None
-    )
-    if (
-        not call
-        or call["name"] != pending["action_name"]
-        or param_digest(call["args"], pending["locked_params"]) != pending["param_digest"]
-    ):
-        raise stale()
     decision = ApprovalDecision.REJECT if entry.status == "cancelled" else answer.decisions[0].type
-    retry_count = raw.value.get("retryCount", 0)
-    logger.info(
-        "Approval decision trace_id=%s action=%s decision=%s",
-        context.trace_id,
-        pending["action_name"],
-        decision,
+    context, replay = await approvals.resolve(context, snapshot, raw, answer.approval_id, decision)
+    if replay is not None:
+        return [], context, replay
+    resolved = entry.model_copy(
+        update={"status": "resolved", "payload": {"decisions": [{"type": decision}]}}
     )
-    context = replace(context, approved_id=pending["approval_id"], write_retry_count=retry_count)
-    if decision == ApprovalDecision.APPROVE and pending["action_name"] in {
-        "publish_task",
-        "delete_task_draft",
-    }:
-        locked = pending["locked_params"]
-        try:
-            draft = await load_draft(state.business, context, locked["draftId"])
-        except BusinessApiError as exc:
-            if exc.http_status != 404:
-                raise
-            draft = None
-        if draft is None or any(locked.get(k) != v for k, v in draft_lock(draft).items()):
-            # Resolve the real interrupt through its rejection path before returning HTTP 409.
-            await state.graph.ainvoke(
-                Command(resume={entry.interrupt_id: {"decisions": [{"type": "reject"}]}}),
-                graph_config(str(context.thread_id)),
-                context=context,
-                interrupt_after=["tools" if retry_count else "ApproveOrReject.after_model"],
-            )
-            raise stale()
-        if pending["action_name"] == "publish_task":
-            fields = editable_fields(draft)
-            if draft.route_hint:
-                fields["routeHint"] = draft.route_hint
-            context = replace(context, approved_draft_fields=fields)
-    return (
-        [
-            entry.model_copy(
-                update={"status": "resolved", "payload": {"decisions": [{"type": decision}]}}
-            ),
-        ],
-        context,
-        None,
-    )
+    return [resolved], context, None
 
 
 async def prepare_input(
-    state: State, body: RunAgentInput, context: AgentRuntimeContext, snapshot: StateSnapshot
+    approvals: ApprovalResolver,
+    body: RunAgentInput,
+    context: AgentRuntimeContext,
+    snapshot: StateSnapshot,
 ) -> PreparedRun:
     props = body.forwarded_props or {}
     if not isinstance(props, dict):
@@ -193,7 +119,7 @@ async def prepare_input(
     latest: UserMessage | None = None
     resume: list[ResumeEntry] | None = None
     replay = None
-    pending = open_interrupts(snapshot)
+    pending = snapshot.interrupts
     task = snapshot.values.get("active_task_context") or {}
     viewed = ThreadReferences(
         draft_id=snapshot.values.get("active_draft_id"),
@@ -205,7 +131,7 @@ async def prepare_input(
     context = replace(context, previous=viewed, native_proof_id=task.get("native_proof_id"))
     if has_resume:
         assert body.resume is not None
-        resume, context, replay = await prepare_resume(state, body.resume, context, snapshot)
+        resume, context, replay = await prepare_resume(approvals, body.resume, context, snapshot)
     elif has_user_action:
         if pending:
             raise ApiError(
@@ -276,7 +202,7 @@ async def run_stream(
         raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "主模型尚未配置")
     context = replace(context, run_id=body.run_id)
     snapshot = await state.graph.aget_state(graph_config(thread.thread_id))
-    run = await prepare_input(state, body, context, snapshot)
+    run = await prepare_input(state.approvals, body, context, snapshot)
     return RunStreamResponse(stream_events(request, run))
 
 
