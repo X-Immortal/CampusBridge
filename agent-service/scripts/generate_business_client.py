@@ -68,6 +68,20 @@ def fix_optional_multi_media_body_imports(output: Path) -> None:
             )
 
 
+def adapt_response_models(output: Path) -> None:
+    # Only normalize response data. Explicit nulls in request bodies carry editing intent.
+    for model in (output / "models").glob("api_response_*.py"):
+        text = model.read_text(encoding="utf-8")
+        if text.count("d = dict(src_dict)") != 1:
+            raise ValueError(f"Unexpected response model template in {model.name}")
+        text = text.replace(
+            "from ..types import",
+            "from ...responses import response_fields\nfrom ..types import",
+            1,
+        ).replace("d = dict(src_dict)", "d = response_fields(src_dict)")
+        model.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     document = yaml.safe_load((PROJECT.parent / "docs/openapi.yaml").read_text(encoding="utf-8"))
     normalize(document)
@@ -91,6 +105,7 @@ def main() -> None:
             check=True,
         )
         fix_optional_multi_media_body_imports(output)
+        adapt_response_models(output)
         for generated_file in output.rglob("*"):
             if generated_file.is_file():
                 target_file = TARGET / generated_file.relative_to(output)

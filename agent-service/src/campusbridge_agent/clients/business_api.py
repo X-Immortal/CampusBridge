@@ -99,42 +99,10 @@ async def _check_response(response: httpx2.Response) -> None:
     )
 
 
-def _omit_nullable_fields(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {key: _omit_nullable_fields(item) for key, item in value.items() if item is not None}
-    if isinstance(value, list):
-        return [_omit_nullable_fields(item) for item in value]
-    return value
-
-
-class _GeneratedResponse(httpx2.Response):
-    def json(self, **kwargs: Any) -> Any:
-        # Spring may serialize optional DTO fields as null, while OpenAPI marks them absent.
-        payload = super().json(**kwargs)
-        if isinstance(payload, dict) and "data" in payload:
-            if payload["data"] is None:
-                payload.pop("data")
-            else:
-                payload["data"] = _omit_nullable_fields(payload["data"])
-        return payload
-
-
-class _GeneratedHttpClient(httpx2.AsyncClient):
-    async def request(self, *args: Any, **kwargs: Any) -> httpx2.Response:
-        response = await super().request(*args, **kwargs)
-        return _GeneratedResponse(
-            response.status_code,
-            headers=response.headers,
-            content=response.content,
-            request=response.request,
-            extensions=response.extensions,
-        )
-
-
 class BusinessApi:
     def __init__(self, base_url: str, *, transport: httpx2.AsyncBaseTransport | None = None):
         url = f"{base_url.rstrip('/')}/api/v1"
-        self.http = _GeneratedHttpClient(
+        self.http = httpx2.AsyncClient(
             base_url=url,
             timeout=httpx2.Timeout(10.0, connect=3.0),
             follow_redirects=False,

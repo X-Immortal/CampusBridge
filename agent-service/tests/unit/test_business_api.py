@@ -1,4 +1,6 @@
 import asyncio
+import gzip
+import json
 
 import httpx2
 import pytest
@@ -91,25 +93,29 @@ async def test_an_empty_verification_is_valid_optional_data():
         await business.close()
 
 
-async def test_success_returns_generated_dto_with_optional_null_fields():
+@pytest.mark.parametrize("compressed", [False, True])
+async def test_success_returns_generated_dto_with_optional_null_fields(compressed):
     from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
     from campusbridge_agent.clients.generated.models.task_draft_view_category import (
         TaskDraftViewCategory,
     )
     from campusbridge_agent.clients.generated.types import UNSET
 
-    business = BusinessApi(
-        "http://business",
-        transport=httpx2.MockTransport(
-            lambda request: httpx2.Response(
-                200,
-                json={
-                    "code": "SUCCESS",
-                    "data": {"id": 42, "draftVersion": 1, "title": None, "category": "ERRAND"},
-                },
-            ),
-        ),
-    )
+    payload = json.dumps(
+        {
+            "code": "SUCCESS",
+            "data": {"id": 42, "draftVersion": 1, "title": None, "category": "ERRAND"},
+        }
+    ).encode()
+
+    def respond(request):
+        if compressed:
+            return httpx2.Response(
+                200, content=gzip.compress(payload), headers={"Content-Encoding": "gzip"}
+            )
+        return httpx2.Response(200, content=payload)
+
+    business = BusinessApi("http://business", transport=httpx2.MockTransport(respond))
     try:
         draft = await business.call(
             None, get_task_draft.asyncio_detailed(client=business.client, draft_id=42)
