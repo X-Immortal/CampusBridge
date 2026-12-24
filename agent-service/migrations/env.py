@@ -1,6 +1,8 @@
 import asyncio
 
 from alembic import context
+from alembic.runtime.environment import NameFilterParentNames, NameFilterType
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -9,13 +11,20 @@ from campusbridge_agent.memory.database import sqlalchemy_url
 from campusbridge_agent.memory.schema import metadata
 
 
-def migrate(connection):
-    context.configure(connection=connection, target_metadata=metadata)
+def include_name(
+    name: str | None, type_: NameFilterType, parent_names: NameFilterParentNames
+) -> bool:
+    """Leave the checkpoint and memory store tables to LangGraph."""
+    return type_ != "table" or name in metadata.tables
+
+
+def migrate(connection: Connection) -> None:
+    context.configure(connection=connection, target_metadata=metadata, include_name=include_name)
     with context.begin_transaction():
         context.run_migrations()
 
 
-async def run():
+async def run() -> None:
     engine = create_async_engine(sqlalchemy_url(Settings()), poolclass=NullPool)
     try:
         async with engine.connect() as connection:
