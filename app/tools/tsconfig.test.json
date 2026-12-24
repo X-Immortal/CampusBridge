@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@ag-ui/client": [
+        "./vendor/client/index.js"
+      ],
+      "@ag-ui/core": [
+        "./vendor/core/index.js"
+      ],
+      "@ag-ui/core/schemas": [
+        "./node_modules/@ag-ui/core/dist/schemas.js"
+      ],
+      "rxjs": [
+        "./vendor/rxjs/index.js"
+      ],
+      "eventsource-parser": [
+        "./vendor/eventsource-parser/index.js"
+      ]
+    }
+  }
+}
