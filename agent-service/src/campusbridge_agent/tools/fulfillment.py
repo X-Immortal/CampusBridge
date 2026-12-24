@@ -1,11 +1,11 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, Field
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
@@ -66,6 +66,7 @@ from campusbridge_agent.tools.common import (
 )
 from campusbridge_agent.tools.matching import task_projection, task_reference
 
+Reason = Annotated[str, Field(min_length=1, max_length=300, pattern=r"\S")]
 PROOF_FIELDS = ("id", "taskId", "deliveryDeadline", "submittedAt", "rejectedAt", "rejectReason")
 
 
@@ -185,6 +186,8 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             **project(proof, "submittedAt", "deliveryDeadline"),
         }
         if args["action"] == CompletionAction.CONFIRM:
+            if args.get("reason"):
+                raise invalid("仅退回凭证时可填写退回原因")
             notice = "确认后完成履约。"
             if task.reward_type == RewardType.ONLINE:
                 notice += f"托管的 {task.reward_amount} 元报酬将结算给接单者。"
@@ -200,6 +203,8 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             if not args.get("task_id"):
                 raise invalid("请指定任务编号")
             return PreparedWrite.from_args("发起履约争议", args, "发起争议后暂停自动确认与结算。")
+        if len(args["text"]) > 300:
+            raise invalid("补充举证说明最多 300 字")
         if not args.get("dispute_id"):
             raise invalid("请指定争议编号")
         return PreparedWrite.from_args("补充争议举证", args, "补充说明将写入争议记录。")
@@ -313,7 +318,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     @tool
     async def submit_completion_proof(
         task_id: PositiveId,
-        description: str,
+        description: Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")],
         runtime: ToolRuntime[AgentRuntimeContext],
     ) -> Command:
         """审批后提交纯文字完成凭证，带图请从原生页面上传。"""
@@ -330,7 +335,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         task_id: PositiveId,
         action: CompletionAction,
         runtime: ToolRuntime[AgentRuntimeContext],
-        reason: str | None = None,
+        reason: Reason | None = None,
     ) -> Command:
         """审批后确认完成或带说明驳回凭证。"""
         proof_id = runtime.state["pending_approval"]["locked_params"]["proofId"]
@@ -377,7 +382,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         negotiation_id: PositiveId,
         action: ReleaseAction,
         runtime: ToolRuntime[AgentRuntimeContext],
-        rejection_reason: str | None = None,
+        rejection_reason: Annotated[str, Field(max_length=300)] | None = None,
     ) -> Command:
         """审批后按解除申请编号同意、拒绝或撤回，仅拒绝时可填写理由。"""
         result = await call(
@@ -394,7 +399,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     @tool
     async def request_task_release(
         task_id: PositiveId,
-        reason: str,
+        reason: Reason,
         runtime: ToolRuntime[AgentRuntimeContext],
     ) -> Command:
         """审批后发起协商解除，等待对方答复。"""
@@ -409,7 +414,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     @tool
     async def manage_task_dispute(
         mode: DisputeMode,
-        text: str,
+        text: Annotated[str, Field(min_length=1, max_length=500, pattern=r"\S")],
         runtime: ToolRuntime[AgentRuntimeContext],
         task_id: PositiveId | None = None,
         dispute_id: PositiveId | None = None,
@@ -441,9 +446,9 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     @tool
     async def submit_fulfillment_review(
         task_id: PositiveId,
-        rating: int,
+        rating: Annotated[int, Field(ge=1, le=5, strict=True)],
         runtime: ToolRuntime[AgentRuntimeContext],
-        comment: str | None = None,
+        comment: Annotated[str, Field(max_length=500)] | None = None,
     ) -> Command:
         """审批后提交履约互评。1 至 2 星须填写评语。"""
         result = await call(

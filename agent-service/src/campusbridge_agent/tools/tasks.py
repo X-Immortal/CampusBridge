@@ -1,9 +1,11 @@
 import asyncio
 from typing import Any
 
+import attrs
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
+from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, required
@@ -83,16 +85,9 @@ CARD_FIELDS = (
 
 def require_publish_fields(fields: dict) -> None:
     required_keys = [
-        "category",
-        "title",
-        "description",
-        "campus",
-        "location",
-        "deadline",
-        "deliveryDeadline",
-        "rewardType",
-        "completionStandard",
-        "requiresProof",
+        to_camel(field.name)
+        for field in attrs.fields(CreateTaskRequest)
+        if field.init and field.default is attrs.NOTHING
     ]
     if fields.get("rewardType") == RewardType.ONLINE:
         required_keys.append("rewardAmount")
@@ -131,7 +126,7 @@ def task_tools(
             require_publish_fields(fields)
             risk += "提交后按内容检查结果公开或送审。"
             if draft.reward_type == RewardType.ONLINE:
-                risk += f"提交成功将冻结 {draft.reward_amount} 积分。"
+                risk += f"线上报酬 {draft.reward_amount} 元，提交成功后冻结 {draft.reward_amount} 积分。"
         else:
             risk += "草稿会从个人草稿箱移除。"
         if draft.route_hint:
@@ -323,7 +318,17 @@ def task_tools(
             body=body,
         )
         return await finish_draft(
-            runtime, locked["draftId"], project(published, "id", "status", "title")
+            runtime,
+            locked["draftId"],
+            project(
+                published,
+                "id",
+                "status",
+                "title",
+                "termsVersion",
+                "rewardType",
+                "rewardAmount",
+            ),
         )
 
     @tool
@@ -431,7 +436,9 @@ def task_tools(
         task = await owned_task(context, args["task_id"])
         if task.status not in {TaskDetailViewStatus.PENDING_REVIEW, TaskDetailViewStatus.OPEN}:
             raise invalid("仅待审或招募中的任务可直接取消，履约中请协商解除或申请平台介入")
-        risk = "取消后关闭招募或审核。"
+        risk = terms_notice(context, task) + "取消后关闭招募或审核。"
+        if task.candidate_count:
+            risk += f"现有 {task.candidate_count} 份有效申请将失效。"
         if task.reward_type == RewardType.ONLINE:
             risk += f"已托管的 {task.reward_amount} 元报酬将退回发布者。"
         if args.get("prefill_new_draft"):
@@ -440,7 +447,8 @@ def task_tools(
             "取消任务",
             {
                 **args,
-                **project(task, "title", "status", "candidateCount", "rewardType", "rewardAmount"),
+                **editable_fields(task),
+                **project(task, "status", "termsVersion", "candidateCount"),
             },
             risk,
         )
@@ -453,6 +461,16 @@ def task_tools(
     ) -> Command:
         """审批后取消本人待审或招募中的任务，可将原字段预填为新草稿。"""
         context = runtime.context
+        locked = runtime.state["pending_approval"]["locked_params"]
+        task = await owned_task(context, task_id)
+        current = project(task, "status", "termsVersion", "candidateCount")
+        if any(
+            current.get(key) != locked.get(key)
+            for key in ("status", "termsVersion", "candidateCount")
+        ):
+            raise BusinessApiError(
+                AgentErrorCode.APPROVAL_STALE, "任务或申请已更新，请重新确认取消"
+            )
         await business.call(
             cancel_task_api.asyncio_detailed, context, task_id=task_id, optional=True
         )

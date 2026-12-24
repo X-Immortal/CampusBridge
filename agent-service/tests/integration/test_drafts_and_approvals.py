@@ -391,3 +391,76 @@ async def test_empty_reviews_return_a_structured_result(agent):
     await run(client, thread, "查看评价")
     result = next(m for m in model.calls[-1] if isinstance(m, ToolMessage))
     assert json.loads(result.content) == {"taskId": 69, "items": []}
+
+
+@pytest.mark.parametrize("update", [{"termsVersion": 4}, {"candidateCount": 1}])
+async def test_cancel_requires_new_confirmation_after_change(agent, update):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    model.enqueue(tool_call("cancel_task", {"task_id": 69}))
+    _, events = await run(client, thread, "取消这条任务")
+    stub.task.update(update)
+    _, done = await run(client, thread, resume=approval(events))
+    assert "APPROVAL_STALE" in str(done)
+    assert all(call[0] == "GET" for call in stub.calls)
+
+
+async def test_old_application_card_cannot_select_or_withdraw_another_application(agent):
+    client, model, stub = agent
+    stub.task["matchingMode"] = "APPLICATION"
+    thread = await create_thread(client)
+    for name, args in [
+        ("withdraw_task_application", {}),
+        ("select_task_applicant", {"task_id": 69}),
+    ]:
+        model.enqueue(tool_call(name, {**args, "application_id": 9}, name))
+        _, events = await run(
+            client,
+            thread,
+            forwardedProps={
+                "userAction": {
+                    "name": name,
+                    "surfaceId": "applicants",
+                    "sourceComponentId": "root",
+                    "context": {"applicationId": 8},
+                }
+            },
+        )
+        assert "所选申请已变化" in str(events)
+    assert all(call[0] == "GET" for call in stub.calls)
+
+
+async def test_parallel_fulfillment_reads_keep_each_result(agent):
+    client, model, stub = agent
+    stub.routes["GET", "/tasks/70"] = {**stub.task, "id": 70}
+    thread = await create_thread(client)
+    model.enqueue(
+        AIMessage(
+            content="",
+            tool_calls=[
+                {"name": "get_fulfillment_detail", "args": {"task_id": tid}, "id": str(tid)}
+                for tid in (69, 70)
+            ],
+        )
+    )
+    _, events = await run(client, thread, "查看两件任务进度")
+    assert events[-1]["type"] == "RUN_FINISHED"
+    assert {json.loads(e["content"])["id"] for e in events if e["type"] == "TOOL_CALL_RESULT"} == {
+        69,
+        70,
+    }
+
+
+async def test_invalid_write_fields_do_not_open_an_approval(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    for name, args in [
+        ("submit_task_application", {"message": "   "}),
+        ("submit_completion_proof", {"description": "甲" * 1001}),
+        ("manage_task_dispute", {"mode": "open", "text": "  "}),
+        ("submit_fulfillment_review", {"rating": 6}),
+    ]:
+        model.enqueue(tool_call(name, {"task_id": 69, **args}, name))
+        _, events = await run(client, thread, "提交")
+        assert "VALIDATION_FAILED" in str(events)
+    assert not stub.calls

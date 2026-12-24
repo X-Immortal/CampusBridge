@@ -225,7 +225,7 @@ async def prepare_input(
         try:
             action = UserAction.model_validate(props["userAction"])
             refs = ViewedRecords.model_validate(action.context)
-            if refs.task_id or refs.draft_id:
+            if refs.task_id or refs.draft_id or refs.application_id or refs.negotiation_id:
                 context = replace(context, viewed=refs, native_proof_id=refs.proof_id)
         except ValidationError as exc:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "无效的 A2UI 动作") from exc

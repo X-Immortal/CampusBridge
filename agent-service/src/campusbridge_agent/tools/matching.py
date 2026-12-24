@@ -1,8 +1,9 @@
-from typing import Any
+from typing import Annotated, Any
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
+from pydantic import Field
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, required
@@ -42,7 +43,6 @@ from campusbridge_agent.tools.common import (
     Preflight,
     PreparedWrite,
     clipped,
-    confirm,
     invalid,
     paged,
     project,
@@ -137,6 +137,14 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
 
         return prepare
 
+    async def prepare_withdrawal(
+        context: AgentRuntimeContext, state: dict, args: dict
+    ) -> PreparedWrite:
+        seen = context.viewed.application_id
+        if seen and seen != args["application_id"]:
+            raise invalid("所选申请已变化，请重新选择")
+        return PreparedWrite.from_args("撤回接单申请", args, "撤回后发布者无法选定该申请。")
+
     @tool
     async def get_task_detail(
         task_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
@@ -226,7 +234,9 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
 
     @tool
     async def submit_task_application(
-        task_id: PositiveId, message: str, runtime: ToolRuntime[AgentRuntimeContext]
+        task_id: PositiveId,
+        message: Annotated[str, Field(min_length=1, max_length=300, pattern=r"\S")],
+        runtime: ToolRuntime[AgentRuntimeContext],
     ) -> Command:
         """在审批后向申请挑人的任务提交一条接单申请。"""
         result = await call(
@@ -318,7 +328,7 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
         "submit_task_application": confirm_terms(
             "提交接单申请", "发布者会收到申请留言。", MatchingMode.APPLICATION
         ),
-        "withdraw_task_application": confirm("撤回接单申请", "撤回后发布者无法选定该申请。"),
+        "withdraw_task_application": prepare_withdrawal,
         "select_task_applicant": confirm_terms(
             "选定任务申请者", "选定后进入履约，其余待处理申请自动拒绝。", MatchingMode.APPLICATION
         ),

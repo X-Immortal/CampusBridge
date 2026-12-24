@@ -21,6 +21,17 @@ class ActiveTaskContext(TypedDict):
     role_in_task: NotRequired[str]
 
 
+def merge_task_context(
+    current: ActiveTaskContext | None, update: ActiveTaskContext | None
+) -> ActiveTaskContext | None:
+    if not current or not update or current["task_id"] != update["task_id"]:
+        return update
+    merged: ActiveTaskContext = {**current, **update}
+    if merged.get("proof_id") != current.get("proof_id"):
+        merged.pop("native_proof_id", None)
+    return merged
+
+
 def merge_surfaces(
     current: dict[str, list[dict]], updates: dict[str, list[dict]]
 ) -> dict[str, list[dict]]:
@@ -35,7 +46,7 @@ def merge_surfaces(
 class CampusBridgeAgentState(AgentState):
     active_draft_version: NotRequired[int | None]
     active_draft_id: NotRequired[int | None]
-    active_task_context: NotRequired[ActiveTaskContext | None]
+    active_task_context: NotRequired[Annotated[ActiveTaskContext | None, merge_task_context]]
     ui_surfaces: NotRequired[Annotated[dict[str, list[dict]], merge_surfaces]]
     pending_approval: NotRequired[PendingApproval | None]
     context_summary: NotRequired[str | None]
