@@ -11,6 +11,7 @@ import com.campusbridge.account.service.impl.UserProfileServiceImpl;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.web.ApiPaths;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +45,18 @@ class UserProfileServiceTest {
         var request = new UpdateUserProfileRequest("公开昵称", null, null, null, null, List.of("数学"));
         assertThat(service.updateMyProfile(7L, request).skillTags()).containsExactly("数学");
         verify(profiles).updateById(profile);
+    }
+
+    @Test
+    void profileViewsOmitNullElementsInStoredTags() {
+        var profile = new UserProfile();
+        profile.setUserId(7L);
+        profile.setInterestTags(Arrays.asList(null, "绘画"));
+        profile.setSkillTags(Arrays.asList("数学", null));
+        when(users.selectById(7L)).thenReturn(new User());
+        when(profiles.selectByUserId(7L)).thenReturn(profile);
+        assertThat(service.getMyProfile(7L).interestTags()).containsExactly("绘画");
+        assertThat(service.getPublicProfile(7L).skillTags()).containsExactly("数学");
     }
 
     @Test

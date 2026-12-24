@@ -430,11 +430,24 @@ class RequestValidationIntegrationTest {
                 """.formatted(deadline);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"interestTags", "skillTags"})
+    void profileRejectsNullTagElements(String field) throws Exception {
+        mvc.perform(put("/users/me/profile").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nickname":"校园同学","%s":["数学",null]}
+                                """.formatted(field)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem(field + "[1]")));
+        verifyNoInteractions(profiles);
+    }
+
     @Test
     void profileChecksTagElementLength() throws Exception {
         mvc.perform(put("/users/me/profile")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("interestTags", List.of("x".repeat(31))))))
+                        .content(json.writeValueAsString(Map.of(
+                                "nickname", "校园同学", "interestTags", List.of("x".repeat(31))))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field", hasItem("interestTags[0]")));
         verifyNoInteractions(profiles);

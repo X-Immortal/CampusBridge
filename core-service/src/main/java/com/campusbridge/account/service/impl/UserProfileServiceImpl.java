@@ -24,6 +24,7 @@ import com.campusbridge.file.event.AvatarReplaced;
 import com.campusbridge.file.service.FileService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -195,6 +196,6 @@ public class UserProfileServiceImpl implements UserProfileService {
     }
 
     private static List<String> tagsOrEmpty(List<String> tags) {
-        return tags == null ? List.of() : tags;
+        return tags == null ? List.of() : tags.stream().filter(Objects::nonNull).toList();
     }
 }
