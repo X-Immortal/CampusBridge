@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable
 from contextvars import ContextVar
 from typing import Any, Literal, Protocol, overload
 
@@ -9,7 +9,7 @@ import httpx2
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.generated.api.discovery import list_content
-from campusbridge_agent.clients.generated.client import Client
+from campusbridge_agent.clients.generated.client import AuthenticatedClient
 from campusbridge_agent.clients.generated.models.error_response import ErrorResponse
 from campusbridge_agent.clients.generated.types import Unset
 from campusbridge_agent.errors import AgentErrorCode
@@ -36,9 +36,6 @@ class OperationResponse[T](Protocol):
 
     @property
     def parsed(self) -> DataEnvelope[T] | ErrorResponse | None: ...
-
-
-type Operation[T] = Callable[..., Awaitable[OperationResponse[T]]]
 
 
 def invalid_response() -> BusinessApiError:
@@ -144,7 +141,8 @@ class BusinessApi:
             transport=transport,
             event_hooks={"request": [_authorize], "response": [_check_response]},
         )
-        self.client = Client(base_url=url).set_async_httpx_client(self.http)
+        # The shared transport attaches credentials from the current request only.
+        self.client = AuthenticatedClient(base_url=url, token="").set_async_httpx_client(self.http)
 
     async def close(self) -> None:
         await self.http.aclose()
@@ -152,34 +150,31 @@ class BusinessApi:
     @overload
     async def call[T](
         self,
-        operation: Operation[T],
         context: AgentRuntimeContext | None,
+        operation: Awaitable[OperationResponse[T]],
         *,
         optional: Literal[False] = False,
-        **kwargs: Any,
     ) -> T: ...
 
     @overload
     async def call[T](
         self,
-        operation: Operation[T],
         context: AgentRuntimeContext | None,
+        operation: Awaitable[OperationResponse[T]],
         *,
         optional: Literal[True],
-        **kwargs: Any,
     ) -> T | None: ...
 
     async def call[T](
         self,
-        operation: Operation[T],
         context: AgentRuntimeContext | None,
+        operation: Awaitable[OperationResponse[T]],
         *,
         optional: bool = False,
-        **kwargs: Any,
     ) -> T | None:
         marker = _request_context.set(context)
         try:
-            response = await operation(client=self.client, **kwargs)
+            response = await operation
             if optional and response.status_code == 204:
                 return None
             envelope = response.parsed
@@ -201,7 +196,7 @@ class BusinessApi:
 
     async def healthy(self) -> bool:
         try:
-            await self.call(list_content.asyncio_detailed, None, size=1)
+            await self.call(None, list_content.asyncio_detailed(client=self.client, size=1))
         except BusinessApiError:
             return False
         return True

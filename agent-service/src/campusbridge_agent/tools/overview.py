@@ -53,8 +53,10 @@ async def candidate_profile(
     business: BusinessApi, context: AgentRuntimeContext, user_id: int
 ) -> dict[str, Any]:
     profile, reputation = await asyncio.gather(
-        business.call(get_user_homepage.asyncio_detailed, context, user_id=user_id),
-        business.call(summary.asyncio_detailed, context, user_id=user_id),
+        business.call(
+            context, get_user_homepage.asyncio_detailed(client=business.client, user_id=user_id)
+        ),
+        business.call(context, summary.asyncio_detailed(client=business.client, user_id=user_id)),
     )
     return {
         **project(profile, *PUBLIC_PROFILE_FIELDS),
@@ -71,7 +73,8 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
         profile, reviews = await asyncio.gather(
             candidate_profile(business, runtime.context, user_id),
             business.call(
-                public_reviews.asyncio_detailed, runtime.context, user_id=user_id, size=5
+                runtime.context,
+                public_reviews.asyncio_detailed(client=business.client, user_id=user_id, size=5),
             ),
         )
         return clipped(
@@ -89,9 +92,12 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
     ) -> dict[str, Any]:
         """查询本人未读通知数量与最近的未读通知。"""
         counts, notifications = await asyncio.gather(
-            business.call(unread_count.asyncio_detailed, runtime.context),
+            business.call(runtime.context, unread_count.asyncio_detailed(client=business.client)),
             business.call(
-                list_notifications.asyncio_detailed, runtime.context, unread_only=True, size=10
+                runtime.context,
+                list_notifications.asyncio_detailed(
+                    client=business.client, unread_only=True, size=10
+                ),
             ),
         )
         return clipped(
@@ -123,10 +129,13 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
         """查询本人待办及当前责任，数量与未读通知无关。仅询问数量时使用 count_only。"""
         if count_only:
             return {
-                "total": await business.call(pending_task_count.asyncio_detailed, runtime.context)
+                "total": await business.call(
+                    runtime.context, pending_task_count.asyncio_detailed(client=business.client)
+                )
             }
         result = await business.call(
-            task_overview.asyncio_detailed, runtime.context, page=page, size=size
+            runtime.context,
+            task_overview.asyncio_detailed(client=business.client, page=page, size=size),
         )
         return paged(
             result,
@@ -159,7 +168,10 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
     ) -> dict[str, Any]:
         """按昵称搜索用户，查看校区、院系、简介和关注状态。"""
         users = await business.call(
-            search_users.asyncio_detailed, runtime.context, keyword=keyword, page=page, size=size
+            runtime.context,
+            search_users.asyncio_detailed(
+                client=business.client, keyword=keyword, page=page, size=size
+            ),
         )
         return paged(
             users, lambda user: project(user, *PUBLIC_PROFILE_FIELDS, "bio", "college"), size=size
@@ -172,7 +184,7 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
     ) -> dict[str, Any]:
         """按任务查询双方可见的履约评价。"""
         reviews = await business.call(
-            list_reviews.asyncio_detailed, runtime.context, task_id=task_id
+            runtime.context, list_reviews.asyncio_detailed(client=business.client, task_id=task_id)
         )
         return {
             "taskId": task_id,

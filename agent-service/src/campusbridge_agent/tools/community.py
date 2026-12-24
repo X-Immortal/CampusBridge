@@ -119,13 +119,15 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
         context = runtime.context
         if mode == PostReadMode.SEARCH:
             result = await call(
-                list_posts.asyncio_detailed,
                 context,
-                keyword=keyword or UNSET,
-                tag=tag or UNSET,
-                status=ListPostsStatus.PUBLISHED,
-                page=page,
-                size=size,
+                list_posts.asyncio_detailed(
+                    client=business.client,
+                    keyword=keyword or UNSET,
+                    tag=tag or UNSET,
+                    status=ListPostsStatus.PUBLISHED,
+                    page=page,
+                    size=size,
+                ),
             )
             return paged(result, lambda item: project(item, *POST_FIELDS), size=size)
         if post_id is None:
@@ -134,17 +136,26 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
             if root_reply_id is None:
                 raise invalid("请指定一级回复编号")
             result = await call(
-                list_children.asyncio_detailed,
                 context,
-                post_id=post_id,
-                root_reply_id=root_reply_id,
-                page=page,
-                size=size,
+                list_children.asyncio_detailed(
+                    client=business.client,
+                    post_id=post_id,
+                    root_reply_id=root_reply_id,
+                    page=page,
+                    size=size,
+                ),
             )
             return paged(result, reply_view, size=size)
         detail, replies = await asyncio.gather(
-            call(get_post_detail.asyncio_detailed, context, post_id=post_id),
-            call(list_replies.asyncio_detailed, context, post_id=post_id, size=size, page=page),
+            call(
+                context, get_post_detail.asyncio_detailed(client=business.client, post_id=post_id)
+            ),
+            call(
+                context,
+                list_replies.asyncio_detailed(
+                    client=business.client, post_id=post_id, size=size, page=page
+                ),
+            ),
         )
         return clipped(
             {
@@ -168,22 +179,30 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
     ) -> Command:
         """审批后发布校园社区帖子或回复，支持两级楼中楼。"""
         if mode == PostWriteMode.POST:
+            assert title is not None
             result = await call(
-                create_post_with_images.asyncio_detailed,
                 runtime.context,
-                body=CreatePostRequest(
-                    title=title or "",
-                    content=content,
-                    tags=runtime.state["pending_approval"]["locked_params"]["tags"],
+                create_post_with_images.asyncio_detailed(
+                    client=business.client,
+                    body=CreatePostRequest(
+                        title=title,
+                        content=content,
+                        tags=runtime.state["pending_approval"]["locked_params"]["tags"],
+                    ),
                 ),
             )
             data = project(result, "id", "title", "status", "tags")
         else:
+            assert post_id is not None
             result = await call(
-                create_reply.asyncio_detailed,
                 runtime.context,
-                post_id=post_id,
-                body=CreateReplyRequest(content=content, parent_reply_id=parent_reply_id or UNSET),
+                create_reply.asyncio_detailed(
+                    client=business.client,
+                    post_id=post_id,
+                    body=CreateReplyRequest(
+                        content=content, parent_reply_id=parent_reply_id or UNSET
+                    ),
+                ),
             )
             data = project(result, "id", "postId", "parentReplyId", "rootReplyId", "status")
         return tool_result(runtime, data)

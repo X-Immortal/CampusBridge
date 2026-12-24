@@ -63,7 +63,9 @@ def editable_fields(draft: TaskDraftView | TaskDetailView) -> dict:
 async def load_draft(
     business: BusinessApi, context: AgentRuntimeContext, draft_id: int
 ) -> TaskDraftView:
-    return await business.call(get_task_draft.asyncio_detailed, context, draft_id=draft_id)
+    return await business.call(
+        context, get_task_draft.asyncio_detailed(client=business.client, draft_id=draft_id)
+    )
 
 
 def draft_lock(draft: TaskDraftView) -> dict:

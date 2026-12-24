@@ -7,7 +7,7 @@ from pydantic import Field
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, required
-from campusbridge_agent.clients.drafts import MatchingMode, editable_fields
+from campusbridge_agent.clients.drafts import editable_fields
 from campusbridge_agent.clients.generated.api.task_applications import (
     accept_application,
     create_application,
@@ -34,6 +34,9 @@ from campusbridge_agent.clients.generated.models.task_candidate_view_status impo
     TaskCandidateViewStatus,
 )
 from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
+from campusbridge_agent.clients.generated.models.task_detail_view_matching_mode import (
+    TaskDetailViewMatchingMode as MatchingMode,
+)
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.models.task_version_request import TaskVersionRequest
 from campusbridge_agent.clients.generated.types import UNSET
@@ -116,7 +119,10 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
                 if seen.application_id and seen.application_id != args["application_id"]:
                     raise invalid("所选申请已变化，请重新选择")
                 candidates = await call(
-                    list_applications.asyncio_detailed, context, task_id=args["task_id"]
+                    context,
+                    list_applications.asyncio_detailed(
+                        client=business.client, task_id=args["task_id"]
+                    ),
                 )
                 candidate = next(
                     (
@@ -170,15 +176,17 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
     ) -> dict[str, Any]:
         """按发布者或接单者角色、状态、品类和关键词查询本人任务。"""
         result = await call(
-            my_tasks.asyncio_detailed,
             runtime.context,
-            role=role or UNSET,
-            status=status or UNSET,
-            category=category or UNSET,
-            sort_by=sort_by or UNSET,
-            keyword=keyword or UNSET,
-            page=page,
-            size=size,
+            my_tasks.asyncio_detailed(
+                client=business.client,
+                role=role or UNSET,
+                status=status or UNSET,
+                category=category or UNSET,
+                sort_by=sort_by or UNSET,
+                keyword=keyword or UNSET,
+                page=page,
+                size=size,
+            ),
         )
         return paged(result, lambda row: project(row, *TASK_FIELDS), size=size)
 
@@ -194,14 +202,16 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
     ) -> dict[str, Any]:
         """分页查看本人申请记录、留言及当前结果，撤回前定位申请编号。"""
         result = await call(
-            page_my_applications.asyncio_detailed,
             runtime.context,
-            status=status or UNSET,
-            task_id=task_id or UNSET,
-            keyword=keyword or UNSET,
-            sort_by=sort_by or UNSET,
-            page=page,
-            size=size,
+            page_my_applications.asyncio_detailed(
+                client=business.client,
+                status=status or UNSET,
+                task_id=task_id or UNSET,
+                keyword=keyword or UNSET,
+                sort_by=sort_by or UNSET,
+                page=page,
+                size=size,
+            ),
         )
         return paged(
             result,
@@ -218,11 +228,13 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
     ) -> Command:
         """在审批后承接未过期、先到先得的任务。"""
         result = await call(
-            accept_direct.asyncio_detailed,
             runtime.context,
-            task_id=task_id,
-            body=TaskVersionRequest(
-                terms_version=runtime.state["pending_approval"]["locked_params"]["termsVersion"]
+            accept_direct.asyncio_detailed(
+                client=business.client,
+                task_id=task_id,
+                body=TaskVersionRequest(
+                    terms_version=runtime.state["pending_approval"]["locked_params"]["termsVersion"]
+                ),
             ),
         )
         return tool_result(
@@ -237,12 +249,16 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
     ) -> Command:
         """在审批后向申请挑人的任务提交一条接单申请。"""
         result = await call(
-            create_application.asyncio_detailed,
             runtime.context,
-            task_id=task_id,
-            body=CreateTaskApplicationRequest(
-                message=message,
-                terms_version=runtime.state["pending_approval"]["locked_params"]["termsVersion"],
+            create_application.asyncio_detailed(
+                client=business.client,
+                task_id=task_id,
+                body=CreateTaskApplicationRequest(
+                    message=message,
+                    terms_version=runtime.state["pending_approval"]["locked_params"][
+                        "termsVersion"
+                    ],
+                ),
             ),
         )
         return tool_result(runtime, project(result, *APPLICATION_FIELDS))
@@ -253,7 +269,10 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
     ) -> Command:
         """在审批后撤回本人尚未处理的接单申请。"""
         result = await call(
-            withdraw_application.asyncio_detailed, runtime.context, application_id=application_id
+            runtime.context,
+            withdraw_application.asyncio_detailed(
+                client=business.client, application_id=application_id
+            ),
         )
         return tool_result(runtime, project(result, *APPLICATION_FIELDS))
 
@@ -266,7 +285,9 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
     ) -> dict[str, Any]:
         """由任务发布者查询申请及候选人的公开评价、完成数与留言。"""
         context = runtime.context
-        candidates = await call(list_applications.asyncio_detailed, context, task_id=task_id)
+        candidates = await call(
+            context, list_applications.asyncio_detailed(client=business.client, task_id=task_id)
+        )
         start = (page - 1) * size
         selected = candidates[start : start + size]
         return clipped(
@@ -299,12 +320,14 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
     ) -> Command:
         """在审批后选定目标待处理申请并开始履约。"""
         result = await call(
-            accept_application.asyncio_detailed,
             runtime.context,
-            task_id=task_id,
-            application_id=application_id,
-            body=TaskVersionRequest(
-                terms_version=runtime.state["pending_approval"]["locked_params"]["termsVersion"]
+            accept_application.asyncio_detailed(
+                client=business.client,
+                task_id=task_id,
+                application_id=application_id,
+                body=TaskVersionRequest(
+                    terms_version=runtime.state["pending_approval"]["locked_params"]["termsVersion"]
+                ),
             ),
         )
         return tool_result(runtime, project(result, *APPLICATION_FIELDS))

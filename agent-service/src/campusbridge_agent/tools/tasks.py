@@ -11,7 +11,6 @@ from pydantic.alias_generators import to_camel
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, required
 from campusbridge_agent.clients.drafts import (
-    Category,
     DraftFields,
     RewardType,
     draft_lock,
@@ -44,8 +43,14 @@ from campusbridge_agent.clients.generated.models.page_task_drafts_sort_by import
 )
 from campusbridge_agent.clients.generated.models.save_task_draft_request import SaveTaskDraftRequest
 from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
+from campusbridge_agent.clients.generated.models.task_detail_view_reward_type import (
+    TaskDetailViewRewardType,
+)
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
+from campusbridge_agent.clients.generated.models.task_draft_view_reward_type import (
+    TaskDraftViewRewardType,
+)
 from campusbridge_agent.clients.generated.models.task_list_item_view_status import (
     TaskListItemViewStatus as TaskStatus,
 )
@@ -144,7 +149,7 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         if publish:
             require_publish_fields(fields)
             risk += "提交后按内容检查结果公开或送审。"
-            if draft.reward_type == RewardType.ONLINE:
+            if draft.reward_type == TaskDraftViewRewardType.ONLINE:
                 risk += f"线上报酬 {draft.reward_amount} 元，提交成功后冻结 {draft.reward_amount} 积分。"
         else:
             risk += "草稿会从个人草稿箱移除。"
@@ -177,9 +182,11 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         """读取本人当前账户、实名状态、信用和积分签到情况。"""
         context = runtime.context
         profile, points, verification = await asyncio.gather(
-            business.call(get_my_profile.asyncio_detailed, context),
-            business.call(account.asyncio_detailed, context),
-            business.call(get_my_verification.asyncio_detailed, context, optional=True),
+            business.call(context, get_my_profile.asyncio_detailed(client=business.client)),
+            business.call(context, account.asyncio_detailed(client=business.client)),
+            business.call(
+                context, get_my_verification.asyncio_detailed(client=business.client), optional=True
+            ),
         )
         return clipped(
             {
@@ -200,12 +207,14 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         """按关键词分页查询本人草稿摘要和版本。"""
         require_verified(runtime.context)
         drafts = await business.call(
-            page_task_drafts.asyncio_detailed,
             runtime.context,
-            keyword=keyword or UNSET,
-            sort_by=sort_by or UNSET,
-            page=page,
-            size=size,
+            page_task_drafts.asyncio_detailed(
+                client=business.client,
+                keyword=keyword or UNSET,
+                sort_by=sort_by or UNSET,
+                page=page,
+                size=size,
+            ),
         )
         return paged(
             drafts,
@@ -220,24 +229,26 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
     async def search_open_tasks(
         runtime: ToolRuntime[AgentRuntimeContext],
         keyword: str | None = None,
-        category: Category | None = None,
+        category: ListTasksCategory | None = None,
         campus: ListTasksCampus | None = None,
-        reward_type: RewardType | None = None,
+        reward_type: ListTasksRewardType | None = None,
         sort_by: ListTasksSortBy = ListTasksSortBy.CREATED_AT_DESC,
         page: Page = 1,
         size: Size = 5,
     ) -> dict[str, Any]:
         """按关键词、品类、校区和报酬搜索未过招募截止时间的公开任务。"""
         response = await business.call(
-            list_tasks.asyncio_detailed,
             runtime.context,
-            keyword=keyword or UNSET,
-            category=ListTasksCategory(category) if category else UNSET,
-            campus=campus or UNSET,
-            reward_type=ListTasksRewardType(reward_type) if reward_type else UNSET,
-            sort_by=sort_by,
-            page=page,
-            size=size,
+            list_tasks.asyncio_detailed(
+                client=business.client,
+                keyword=keyword or UNSET,
+                category=category or UNSET,
+                campus=campus or UNSET,
+                reward_type=reward_type or UNSET,
+                sort_by=sort_by,
+                page=page,
+                size=size,
+            ),
         )
         return paged(response, lambda item: project(item, *CARD_FIELDS), size=size)
 
@@ -294,16 +305,19 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         body = SaveTaskDraftRequest.from_dict({k: v for k, v in values.items() if v is not None})
         if draft is None:
             saved = await business.call(
-                create_task_draft.asyncio_detailed, runtime.context, body=body
+                runtime.context,
+                create_task_draft.asyncio_detailed(client=business.client, body=body),
             )
         else:
             try:
                 saved = await business.call(
-                    update_task_draft.asyncio_detailed,
                     runtime.context,
-                    draft_id=required(draft.id),
-                    draft_version=draft.draft_version,
-                    body=body,
+                    update_task_draft.asyncio_detailed(
+                        client=business.client,
+                        draft_id=required(draft.id),
+                        draft_version=draft.draft_version,
+                        body=body,
+                    ),
                 )
             except BusinessApiError as exc:
                 if exc.http_status != 409:
@@ -329,11 +343,13 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         assert fields is not None
         body = CreateTaskRequest.from_dict(fields)
         published = await business.call(
-            publish_task_draft.asyncio_detailed,
             runtime.context,
-            draft_id=locked["draftId"],
-            draft_version=locked["draftVersion"],
-            body=body,
+            publish_task_draft.asyncio_detailed(
+                client=business.client,
+                draft_id=locked["draftId"],
+                draft_version=locked["draftVersion"],
+                body=body,
+            ),
         )
         return finish_draft(
             runtime,
@@ -355,10 +371,12 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
     ) -> Command:
         """在用户审批后删除本人草稿箱中的指定草稿。"""
         await business.call(
-            delete_draft_api.asyncio_detailed,
             runtime.context,
-            draft_id=draft_id,
-            draft_version=runtime.state["pending_approval"]["locked_params"]["draftVersion"],
+            delete_draft_api.asyncio_detailed(
+                client=business.client,
+                draft_id=draft_id,
+                draft_version=runtime.state["pending_approval"]["locked_params"]["draftVersion"],
+            ),
             optional=True,
         )
         return finish_draft(runtime, draft_id, {"id": draft_id, "deleted": True})
@@ -408,10 +426,10 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         if task.route_hint:
             body["routeHint"] = task.route_hint
         result = await business.call(
-            edit_task_api.asyncio_detailed,
             runtime.context,
-            task_id=task_id,
-            body=EditTaskRequest.from_dict(body),
+            edit_task_api.asyncio_detailed(
+                client=business.client, task_id=task_id, body=EditTaskRequest.from_dict(body)
+            ),
         )
         return tool_result(
             runtime,
@@ -428,7 +446,10 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         fields.pop("deadline", None)
         fields.pop("deliveryDeadline", None)
         return await business.call(
-            create_task_draft.asyncio_detailed, context, body=SaveTaskDraftRequest.from_dict(fields)
+            context,
+            create_task_draft.asyncio_detailed(
+                client=business.client, body=SaveTaskDraftRequest.from_dict(fields)
+            ),
         )
 
     @tool
@@ -459,7 +480,7 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         risk = terms_notice(context, task) + "取消后关闭招募或审核。"
         if task.candidate_count:
             risk += f"现有 {task.candidate_count} 份有效申请将失效。"
-        if task.reward_type == RewardType.ONLINE:
+        if task.reward_type == TaskDetailViewRewardType.ONLINE:
             risk += f"已托管的 {task.reward_amount} 元报酬将退回发布者。"
         if args.get("prefill_new_draft"):
             risk += "另存新草稿，需重新填写期限、核对私密提示并单独确认发布。"
@@ -492,7 +513,9 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
                 AgentErrorCode.APPROVAL_STALE, "任务或申请已更新，请重新确认取消"
             )
         await business.call(
-            cancel_task_api.asyncio_detailed, context, task_id=task_id, optional=True
+            context,
+            cancel_task_api.asyncio_detailed(client=business.client, task_id=task_id),
+            optional=True,
         )
         outcome: dict[str, Any] = {"taskId": task_id, "status": TaskStatus.CANCELLED}
         updates: dict[str, Any] = {"pending_approval": None}

@@ -13,7 +13,9 @@ async def load_task(
     business: BusinessApi, context: AgentRuntimeContext, task_id: int
 ) -> TaskDetailView:
     try:
-        return await business.call(get_task_detail.asyncio_detailed, context, task_id=task_id)
+        return await business.call(
+            context, get_task_detail.asyncio_detailed(client=business.client, task_id=task_id)
+        )
     except BusinessApiError as exc:
         if exc.http_status < 500:
             raise

@@ -219,12 +219,10 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     ) -> dict[str, Any]:
         """按本人角色和任务状态查询履约进度，默认查看执行中的任务。"""
         response = await call(
-            list_my_tasks.asyncio_detailed,
             runtime.context,
-            role=role or UNSET,
-            status=status,
-            page=page,
-            size=size,
+            list_my_tasks.asyncio_detailed(
+                client=business.client, role=role or UNSET, status=status, page=page, size=size
+            ),
         )
         return paged(
             response,
@@ -323,10 +321,12 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     ) -> Command:
         """审批后提交纯文字完成凭证，带图请从原生页面上传。"""
         result = await call(
-            submit_completion_with_images.asyncio_detailed,
             runtime.context,
-            task_id=task_id,
-            body=SubmitCompletionRequest(description=description),
+            submit_completion_with_images.asyncio_detailed(
+                client=business.client,
+                task_id=task_id,
+                body=SubmitCompletionRequest(description=description),
+            ),
         )
         return tool_result(runtime, project(result, *PROOF_FIELDS))
 
@@ -341,18 +341,22 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         proof_id = runtime.state["pending_approval"]["locked_params"]["proofId"]
         if action == CompletionAction.CONFIRM:
             await call(
-                confirm_completion.asyncio_detailed,
                 runtime.context,
-                task_id=task_id,
-                body=ConfirmCompletionRequest(proof_id=proof_id),
+                confirm_completion.asyncio_detailed(
+                    client=business.client,
+                    task_id=task_id,
+                    body=ConfirmCompletionRequest(proof_id=proof_id),
+                ),
                 optional=True,
             )
         else:
             await call(
-                reject_completion.asyncio_detailed,
                 runtime.context,
-                task_id=task_id,
-                body=CompletionReasonRequest(proof_id=proof_id, reason=reason or ""),
+                reject_completion.asyncio_detailed(
+                    client=business.client,
+                    task_id=task_id,
+                    body=CompletionReasonRequest(proof_id=proof_id, reason=reason or ""),
+                ),
                 optional=True,
             )
         return tool_result(runtime, {"taskId": task_id, "action": action})
@@ -369,10 +373,12 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         if required(task.delivery_deadline).isoformat() != locked["originalDeadline"]:
             raise invalid("交付期限已变化，请重新查看并确认")
         result = await call(
-            extend_task.asyncio_detailed,
             runtime.context,
-            task_id=task_id,
-            body=ExtendTaskRequest(delivery_deadline=business_time(delivery_deadline)),
+            extend_task.asyncio_detailed(
+                client=business.client,
+                task_id=task_id,
+                body=ExtendTaskRequest(delivery_deadline=business_time(delivery_deadline)),
+            ),
         )
         return tool_result(runtime, project(result, "id", "status", "deliveryDeadline"))
 
@@ -386,12 +392,14 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     ) -> Command:
         """审批后按解除申请编号同意、拒绝或撤回，仅拒绝时可填写理由。"""
         result = await call(
-            handle_negotiation.asyncio_detailed,
             runtime.context,
-            task_id=task_id,
-            negotiation_id=negotiation_id,
-            body=HandleNegotiationRequest(
-                action=action, rejection_reason=rejection_reason or UNSET
+            handle_negotiation.asyncio_detailed(
+                client=business.client,
+                task_id=task_id,
+                negotiation_id=negotiation_id,
+                body=HandleNegotiationRequest(
+                    action=action, rejection_reason=rejection_reason or UNSET
+                ),
             ),
         )
         return tool_result(runtime, project(result, "id", "taskId", "status", "handledAt"))
@@ -404,10 +412,12 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     ) -> Command:
         """审批后发起协商解除，等待对方答复。"""
         result = await call(
-            propose_negotiation.asyncio_detailed,
             runtime.context,
-            task_id=task_id,
-            body=ProposeNegotiationRequest(reason=reason),
+            propose_negotiation.asyncio_detailed(
+                client=business.client,
+                task_id=task_id,
+                body=ProposeNegotiationRequest(reason=reason),
+            ),
         )
         return tool_result(runtime, project(result, "id", "taskId", "status", "expiresAt"))
 
@@ -424,20 +434,20 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             if task_id is None:
                 raise invalid("发起争议须指定任务")
             result = await call(
-                open_with_images.asyncio_detailed,
                 runtime.context,
-                task_id=task_id,
-                body=OpenDisputeRequest(reason=text),
+                open_with_images.asyncio_detailed(
+                    client=business.client, task_id=task_id, body=OpenDisputeRequest(reason=text)
+                ),
             )
             data = project(result, "id", "taskId", "status")
         else:
             if dispute_id is None:
                 raise invalid("补证须指定争议编号")
             await call(
-                evidence.asyncio_detailed,
                 runtime.context,
-                id=dispute_id,
-                body=DisputeEvidenceRequest(note=text),
+                evidence.asyncio_detailed(
+                    client=business.client, id=dispute_id, body=DisputeEvidenceRequest(note=text)
+                ),
                 optional=True,
             )
             data = {"id": dispute_id, "evidenceAdded": True}
@@ -452,10 +462,12 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     ) -> Command:
         """审批后提交履约互评。1 至 2 星须填写评语。"""
         result = await call(
-            create_review.asyncio_detailed,
             runtime.context,
-            task_id=task_id,
-            body=CreateReviewRequest(rating=rating, comment=comment or UNSET),
+            create_review.asyncio_detailed(
+                client=business.client,
+                task_id=task_id,
+                body=CreateReviewRequest(rating=rating, comment=comment or UNSET),
+            ),
         )
         return tool_result(runtime, project(result, "id", "taskId", "rating"))
 
