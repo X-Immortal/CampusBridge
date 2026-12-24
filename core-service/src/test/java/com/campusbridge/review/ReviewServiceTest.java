@@ -3,7 +3,6 @@ package com.campusbridge.review;
 import com.campusbridge.account.service.AccountReadService;
 import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.enums.NotificationType;
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.error.FieldValidationException;
 import com.campusbridge.common.event.NotificationRequested;
@@ -21,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,12 +58,8 @@ class ReviewServiceTest {
         when(tasks.participants(org.mockito.ArgumentMatchers.eq(10L),
                     org.mockito.ArgumentMatchers.anyLong())).thenReturn(
                 new TaskParticipants(10, 1, 2L, TaskStatus.CANCELLED));
-        assertThatThrownBy(() -> service.createReview(1L, 10L, request))
-                .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.TASK_STATE_CONFLICT);
-        assertThatThrownBy(() -> service.createReview(3L, 10L, request))
-                .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.ACCESS_DENIED);
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> service.createReview(1L, 10L, request));
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> service.createReview(3L, 10L, request));
         verifyNoInteractions(events);
     }
 
@@ -75,12 +71,10 @@ class ReviewServiceTest {
         assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2, " ")))
                 .isInstanceOfSatisfying(FieldValidationException.class,
                         ex -> assertThat(ex.getField()).isEqualTo("comment"));
-        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(5, "联系ＱＱ")))
-                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.CONTENT_BLOCKED);
+        assertRejected(ErrorCode.CONTENT_BLOCKED,
+                () -> service.createReview(1L, 10L, new CreateReviewRequest(5, "联系ＱＱ")));
         when(mapper.insert(any(Review.class))).thenThrow(new DuplicateKeyException("duplicate"));
-        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(3, "")))
-                .isInstanceOf(BusinessException.class).extracting("errorCode")
-                .isEqualTo(ErrorCode.DUPLICATE_REVIEW);
+        assertRejected(ErrorCode.DUPLICATE_REVIEW, () -> service.createReview(1L, 10L, new CreateReviewRequest(3, "")));
         verifyNoInteractions(events);
     }
 }

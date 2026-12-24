@@ -1,7 +1,7 @@
 package com.campusbridge.file;
 
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.error.FieldValidationException;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.community.dto.request.CreatePostRequest;
 import com.campusbridge.community.dto.request.UpdatePostRequest;
@@ -12,79 +12,53 @@ import com.campusbridge.file.task.FileCleanup;
 import com.campusbridge.governance.dto.request.CreateReport;
 import com.campusbridge.governance.service.ReportDecisionService;
 import com.campusbridge.governance.service.ReviewTicketService;
-import java.io.ByteArrayOutputStream;
-import java.awt.image.BufferedImage;
+import com.campusbridge.support.MySqlTestSupport;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.UUID;
 import java.util.List;
-import javax.imageio.ImageIO;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest
-@ActiveProfiles("test")
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class FileCleanupMySqlTest {
-    @TempDir static Path root;
+class FileCleanupMySqlTest extends MySqlTestSupport {
+    @Value("${campusbridge.files.root}") private Path root;
     @Autowired private FileCleanup cleanup;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private PostService posts;
     @Autowired private ReportDecisionService reports;
     @Autowired private ReviewTicketService tickets;
 
-    @DynamicPropertySource
-    static void configure(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        properties.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        properties.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        properties.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-        properties.add("campusbridge.files.root", () -> root.toString());
-    }
-
-    private long createUser() {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        String email = UUID.randomUUID() + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'unused')", email);
-        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
-    }
-
     @Test
     void editingKeepsImageOrderAndProtectsReportAndReviewSnapshots() throws Exception {
-        long owner = createUser();
-        long reporter = createUser();
+        long owner = insertUser();
+        long reporter = insertUser();
         long post = posts.createPost(owner, new CreatePostRequest("图文公告", "内容", List.of("校园")),
-                List.of(image("one.png"), image("two.png"), image("three.png"))).id();
+                List.of(png("files", "one.png"), png("files", "two.png"), png("files", "three.png"))).id();
         var original = postImageIds(post, owner);
         posts.updatePost(owner, post, new UpdatePostRequest("图文公告", "修改正文", List.of(), null));
         assertThat(postImageIds(post, owner)).containsExactlyElementsOf(original);
-        assertThatThrownBy(() -> posts.updatePost(owner, post,
-                new UpdatePostRequest("图文公告", "正文", List.of(), List.of(original.get(0), original.get(0)))))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> posts.updatePost(owner, post,
-                new UpdatePostRequest("图文公告", "正文", List.of(), List.of(Long.MAX_VALUE))))
-                .isInstanceOf(BusinessException.class);
+        for (var keep : List.of(List.of(original.get(0), original.get(0)), List.of(Long.MAX_VALUE))) {
+            var edit = new UpdatePostRequest("图文公告", "正文", List.of(), keep);
+            assertThatThrownBy(() -> posts.updatePost(owner, post, edit))
+                    .isInstanceOfSatisfying(FieldValidationException.class,
+                            failure -> assertThat(failure.getField()).isEqualTo("keepFileIds"));
+        }
 
         reports.submit(reporter, new CreateReport(ReportTarget.POST, post, "核对配图", "请核对原始配图"));
         var firstUpdate = posts.updatePost(owner, post,
                 new UpdatePostRequest("图文公告", "修改正文", List.of(), List.of(original.get(2), original.get(0))),
-                List.of(image("four.png")));
+                List.of(png("files", "four.png")));
         assertThat(firstUpdate.status()).isEqualTo(PostStatus.PUBLISHED);
         var updated = postImageIds(post, owner);
         assertThat(updated).hasSize(3).startsWith(original.get(2), original.get(0));
@@ -94,21 +68,18 @@ class FileCleanupMySqlTest {
 
         long existingFiles = storedFileCount(owner);
         var invalidImage = new MockMultipartFile("files", "bad.png", "image/png", new byte[]{1, 2, 3});
-        var validImage = image("valid.png");
+        var validImage = png("files", "valid.png");
         var request = new UpdatePostRequest("图文公告", "修改正文", List.of(), List.of());
-        assertThatThrownBy(() -> posts.updatePost(owner, post, request, List.of(validImage, invalidImage)))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.UNSUPPORTED_MEDIA_TYPE));
-        assertThatThrownBy(() -> posts.updatePost(owner, post,
-                new UpdatePostRequest("图文公告", "微 信", List.of(), List.of()), List.of(validImage)))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CONTENT_BLOCKED));
+        assertRejected(ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+                () -> posts.updatePost(owner, post, request, List.of(validImage, invalidImage)));
+        var blocked = new UpdatePostRequest("图文公告", "微 信", List.of(), List.of());
+        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> posts.updatePost(owner, post, blocked, List.of(validImage)));
         assertThat(storedFileCount(owner)).isEqualTo(existingFiles);
         assertThat(postImageIds(post, owner)).containsExactlyElementsOf(updated);
 
         var reviewed = posts.updatePost(owner, post,
                 new UpdatePostRequest("图文公告", "活动签到", List.of(), List.of(updated.get(1))),
-                List.of(image("for-review.png")));
+                List.of(png("files", "for-review.png")));
         assertThat(reviewed.status()).isEqualTo(PostStatus.PENDING_REVIEW);
         var reviewIds = postImageIds(post, owner);
         long ticket = jdbc.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='POST' "
@@ -131,15 +102,9 @@ class FileCleanupMySqlTest {
         return jdbc.queryForObject("SELECT COUNT(*) FROM files WHERE id=?", Integer.class, id);
     }
 
-    private MockMultipartFile image(String name) throws Exception {
-        var bytes = new ByteArrayOutputStream();
-        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", bytes);
-        return new MockMultipartFile("files", name, "image/png", bytes.toByteArray());
-    }
-
     @Test
     void collectorPreservesReportEvidenceAndRemovesOldUnownedFiles() throws Exception {
-        long user = createUser();
+        long user = insertUser();
         String relative = "avatar/2026-01-01/" + UUID.randomUUID() + ".png";
         Path avatar = root.resolve(relative);
         Files.createDirectories(avatar.getParent());

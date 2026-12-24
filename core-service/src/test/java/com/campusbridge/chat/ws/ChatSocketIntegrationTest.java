@@ -4,20 +4,23 @@ import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.account.service.AccountAdminService;
 import com.campusbridge.account.service.RefreshSessions;
-import com.campusbridge.chat.service.ChatTicketService;
 import com.campusbridge.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
+import com.campusbridge.chat.service.ChatTicketService;
 import com.campusbridge.chat.service.ConversationService;
+import com.campusbridge.support.MySqlTestSupport;
+import com.campusbridge.support.Requires;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.net.URI;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.net.http.WebSocket;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
@@ -28,30 +31,22 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("test")
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = ".+")
-class ChatSocketIntegrationTest {
+@Requires.Redis
+class ChatSocketIntegrationTest extends MySqlTestSupport {
     @LocalServerPort int port;
     @Autowired private ChatTicketService tickets;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private ConversationService chats;
     @Autowired private JwtTokenIssuer tokens;
     @Autowired private TransactionTemplate transactions;
@@ -64,19 +59,10 @@ class ChatSocketIntegrationTest {
     @Autowired @Qualifier("notificationWrites") private ThreadPoolTaskExecutor notificationWrites;
     private final HttpClient http = HttpClient.newHttpClient();
 
-    @DynamicPropertySource
-    static void mysql(DynamicPropertyRegistry props) {
-        props.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        props.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        props.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        props.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-    }
-
     @Test
     void nativeSocketsDeliverOnlyCommittedMessagesReadReceiptsAndEphemeralSignals() throws Exception {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        long a = user();
-        long b = user();
+        long a = insertUser();
+        long b = insertUser();
         long id = chats.createConversation(a, new CreateConversationRequest(b, null, null)).id();
         var alice = new Frames();
         var bob = new Frames();
@@ -85,13 +71,7 @@ class ChatSocketIntegrationTest {
         var aliceSocket = connect(a, deviceA.sid(), alice);
         var bobSocket = connect(b, deviceB.sid(), bob);
         var bearer = tokens.issueAccessToken(a, UserRole.USER, true, deviceA.sid());
-        var stream = http.sendAsync(request("/api/v1/notifications/stream")
-                .header("Authorization", "Bearer " + bearer).GET().build(), HttpResponse.BodyHandlers.ofInputStream())
-                .get(5, TimeUnit.SECONDS);
-        assertThat(stream.statusCode()).isEqualTo(200);
-        assertThat(stream.headers().firstValue("Cache-Control")).contains("no-store");
-        assertThat(stream.headers().firstValue("X-Accel-Buffering")).contains("no");
-        try (InputStream body = stream.body()) {
+        try (InputStream body = notificationStream(bearer)) {
             for (String invalid : new String[]{
                     "{",
                     "null",
@@ -137,13 +117,7 @@ class ChatSocketIntegrationTest {
                     .containsExactlyInAnyOrder("READ", "MESSAGE");
             assertThat(frames).allSatisfy(frame -> assertThat(frame.path("messageId").asLong()).isEqualTo(reply));
             assertThat(chats.markAllConversationsRead(b).updatedCount()).isZero();
-            var remaining = CompletableFuture.supplyAsync(() -> {
-                try {
-                    return new String(body.readAllBytes(), StandardCharsets.UTF_8);
-                } catch (java.io.IOException ex) {
-                    throw new java.io.UncheckedIOException(ex);
-                }
-            });
+            var remaining = readUntilClosed(body);
             var csrf = http.send(request("/api/v1/auth/csrf").GET().build(), HttpResponse.BodyHandlers.ofString());
             String token = json.readTree(csrf.body()).path("data").asText();
             String cookies = "XSRF-TOKEN=" + token + "; CB-REFRESH=" + deviceA.cookie();
@@ -166,31 +140,19 @@ class ChatSocketIntegrationTest {
 
     @Test
     void disablingAnAccountClosesReminderStreamAndChatSocketAcrossDevices() throws Exception {
-        long user = user();
+        long user = insertUser();
         var chatSession = sessions.open(user);
         var streamSession = sessions.open(user);
         var frames = new Frames();
         var socket = connect(user, chatSession.sid(), frames);
-        try {
-            String bearer = tokens.issueAccessToken(user, UserRole.USER, false, streamSession.sid());
-            var stream = http.sendAsync(request("/api/v1/notifications/stream")
-                            .header("Authorization", "Bearer " + bearer).GET().build(),
-                    HttpResponse.BodyHandlers.ofInputStream()).get(5, TimeUnit.SECONDS);
-            assertThat(stream.statusCode()).isEqualTo(200);
-            try (InputStream body = stream.body()) {
-                var remaining = CompletableFuture.supplyAsync(() -> {
-                    try {
-                        return new String(body.readAllBytes(), StandardCharsets.UTF_8);
-                    } catch (java.io.IOException ex) {
-                        throw new UncheckedIOException(ex);
-                    }
-                });
-                accounts.disable(user, 1, "测试断开");
-                assertThat(sessions.active(user, chatSession.sid())).isFalse();
-                assertThat(sessions.active(user, streamSession.sid())).isFalse();
-                assertThat(frames.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
-                assertThat(remaining.get(5, TimeUnit.SECONDS)).contains("connected");
-            }
+        String bearer = tokens.issueAccessToken(user, UserRole.USER, false, streamSession.sid());
+        try (InputStream body = notificationStream(bearer)) {
+            var remaining = readUntilClosed(body);
+            accounts.disable(user, 1, "测试断开");
+            assertThat(sessions.active(user, chatSession.sid())).isFalse();
+            assertThat(sessions.active(user, streamSession.sid())).isFalse();
+            assertThat(frames.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
+            assertThat(remaining.get(5, TimeUnit.SECONDS)).contains("connected");
         } finally {
             socket.abort();
         }
@@ -198,7 +160,7 @@ class ChatSocketIntegrationTest {
 
     @Test
     void heartbeatClosesSocketAfterSessionExpires() throws Exception {
-        long user = user();
+        long user = insertUser();
         var device = sessions.open(user);
         var frames = new Frames();
         String sessionKey = "cb:auth:{" + user + "}:session:" + device.sid();
@@ -206,7 +168,7 @@ class ChatSocketIntegrationTest {
         var socket = connect(user, device.sid(), frames);
         try {
             long conversation = chats.createConversation(user,
-                    new CreateConversationRequest(user(), null, null)).id();
+                    new CreateConversationRequest(insertUser(), null, null)).id();
             socket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + conversation + "}", true).join();
             assertThat(json.readTree(frames.next()).path("type").asText()).isEqualTo("PRESENCE");
             assertThat(redis.delete(sessionKey)).isTrue();
@@ -224,8 +186,8 @@ class ChatSocketIntegrationTest {
 
     @Test
     void saturatedCommitListenersPreserveSuccessfulHttpWrites() throws Exception {
-        long sender = user();
-        long receiver = user();
+        long sender = insertUser();
+        long receiver = insertUser();
         long id = chats.createConversation(sender, new CreateConversationRequest(receiver, null, null)).id();
         var device = sessions.open(sender);
         String access = tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
@@ -258,8 +220,8 @@ class ChatSocketIntegrationTest {
 
     @Test
     void blockReturnsStructuredStatusAndDeleteHasNoBody() throws Exception {
-        long sender = user();
-        long blocked = user();
+        long sender = insertUser();
+        long blocked = insertUser();
         var device = sessions.open(sender);
         String bearer = "Bearer " + tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
         try {
@@ -278,6 +240,32 @@ class ChatSocketIntegrationTest {
         } finally {
             sessions.logout(device.cookie());
         }
+    }
+
+    private InputStream notificationStream(String token) throws Exception {
+        var stream = http.sendAsync(request("/api/v1/notifications/stream")
+                        .header("Authorization", "Bearer " + token).GET().build(),
+                HttpResponse.BodyHandlers.ofInputStream()).get(5, TimeUnit.SECONDS);
+        try {
+            assertThat(stream.statusCode()).isEqualTo(200);
+            assertThat(stream.headers().allValues("Cache-Control"))
+                    .anySatisfy(value -> assertThat(value.split("\\s*,\\s*")).contains("no-store"));
+            assertThat(stream.headers().firstValue("X-Accel-Buffering")).contains("no");
+            return stream.body();
+        } catch (AssertionError error) {
+            stream.body().close();
+            throw error;
+        }
+    }
+
+    private CompletableFuture<String> readUntilClosed(InputStream body) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return new String(body.readAllBytes(), StandardCharsets.UTF_8);
+            } catch (IOException ex) {
+                throw new UncheckedIOException(ex);
+            }
+        });
     }
 
     private HttpResponse<String> postJson(String path, String token, String body) throws Exception {
@@ -317,12 +305,6 @@ class ChatSocketIntegrationTest {
 
     private long send(long user, long id, String content) {
         return chats.sendMessage(user, id, new SendMessageRequest(content, null)).id();
-    }
-
-    private long user() {
-        String email = UUID.randomUUID() + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'fixture')", email);
-        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
     }
 
     private static class Frames implements WebSocket.Listener {

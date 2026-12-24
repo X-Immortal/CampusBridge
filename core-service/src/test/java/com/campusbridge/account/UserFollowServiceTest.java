@@ -4,7 +4,6 @@ import com.campusbridge.account.mapper.UserFollowMapper;
 import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.service.AccountReadService;
 import com.campusbridge.account.service.impl.UserFollowServiceImpl;
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.web.ApiPaths;
 import org.junit.jupiter.api.Test;
@@ -13,8 +12,7 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationEventPublisher;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -28,9 +26,7 @@ class UserFollowServiceTest {
 
     @Test
     void rejectsFollowingOneselfBeforeLookingUpTheAccount() {
-        assertThatThrownBy(() -> service.follow(11L, 11L))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST));
+        assertRejected(ErrorCode.INVALID_REQUEST, () -> service.follow(11L, 11L));
 
         verifyNoInteractions(users, follows, events);
     }
@@ -41,9 +37,7 @@ class UserFollowServiceTest {
     void rejectsMissingAndDisabledTargets(Integer enabled) {
         when(users.enabledForShare(17L)).thenReturn(enabled);
 
-        assertThatThrownBy(() -> service.follow(11L, 17L))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.USER_NOT_FOUND));
+        assertRejected(ErrorCode.USER_NOT_FOUND, () -> service.follow(11L, 17L));
 
         verifyNoInteractions(follows, events);
     }

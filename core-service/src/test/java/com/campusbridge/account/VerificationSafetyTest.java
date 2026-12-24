@@ -1,17 +1,17 @@
 package com.campusbridge.account;
 
-import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.account.entity.CampusVerification;
 import com.campusbridge.account.enums.VerificationStatus;
 import com.campusbridge.account.mapper.CampusVerificationMapper;
 import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.service.impl.VerificationServiceImpl;
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.web.ApiPaths;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -37,7 +37,7 @@ class VerificationSafetyTest {
         row.setUserId(7L);
         row.setStatus(VerificationStatus.PENDING);
         when(rows.selectById(3L)).thenReturn(row);
-        assertThatThrownBy(() -> service.review(1L, 3L, true, null)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> service.review(1L, 3L, true, null));
         verifyNoInteractions(events);
     }
 }

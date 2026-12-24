@@ -1,10 +1,10 @@
 package com.campusbridge.notification.stream.impl;
 
-import com.campusbridge.notification.enums.NotificationStreamEvent;
 import com.campusbridge.account.service.AuthService;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.SessionRevoked;
+import com.campusbridge.notification.enums.NotificationStreamEvent;
 import com.campusbridge.notification.event.NotificationChanged;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -81,7 +81,7 @@ class NotificationStreamsTest {
                 return emitter;
             }
         };
-        assertThatThrownBy(() -> streams.subscribe(1L, "stale")).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.AUTHENTICATION_REQUIRED, () -> streams.subscribe(1L, "stale"));
         streams.subscribe(1L, "old");
         for (int i = 0; i < 70; i++) {
             streams.changed(new NotificationChanged(1L, NotificationStreamEvent.CREATED, i));

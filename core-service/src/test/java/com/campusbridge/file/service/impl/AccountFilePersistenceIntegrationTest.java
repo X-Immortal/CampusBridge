@@ -1,9 +1,5 @@
 package com.campusbridge.file.service.impl;
 
-import com.baomidou.mybatisplus.annotation.FieldStrategy;
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.core.config.GlobalConfig;
-import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.campusbridge.account.dto.request.CreateVerificationRequest;
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.mapper.CampusVerificationMapper;
@@ -13,88 +9,37 @@ import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.account.service.impl.UserProfileServiceImpl;
 import com.campusbridge.account.service.impl.VerificationServiceImpl;
 import com.campusbridge.common.contentcheck.ContentChecker;
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.web.ApiPaths;
-import com.campusbridge.config.TimeFieldFillHandler;
 import com.campusbridge.file.mapper.FileMapper;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
+import com.campusbridge.support.ContentMySqlSupport;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.util.List;
-import javax.imageio.ImageIO;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
-import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.test.context.jdbc.Sql;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_MYSQL_TEST_URL", matches = ".+")
-class AccountFilePersistenceIntegrationTest {
-    private static DriverManagerDataSource dataSource;
-    private static JdbcTemplate jdbc;
-    private static SqlSessionFactory sessions;
+@Sql(executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD, statements = {
+    "DELETE FROM campus_verifications", "DELETE FROM user_profiles", "DELETE FROM files", "DELETE FROM users"
+})
+class AccountFilePersistenceIntegrationTest extends ContentMySqlSupport {
     @TempDir
     Path root;
-    private TransactionTemplate transaction;
     private UserProfileServiceImpl profiles;
     private VerificationServiceImpl verification;
     private FileServiceImpl files;
 
-    @BeforeAll
-    static void initializeDatabase() throws Exception {
-        dataSource = new DriverManagerDataSource(System.getenv("CAMPUSBRIDGE_MYSQL_TEST_URL"),
-                System.getenv().getOrDefault("CAMPUSBRIDGE_MYSQL_TEST_USER", "root"),
-                System.getenv().getOrDefault("CAMPUSBRIDGE_MYSQL_TEST_PASSWORD", ""));
-        jdbc = new JdbcTemplate(dataSource);
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo("campusbridge_content_test");
-        Flyway flyway = Flyway.configure().dataSource(dataSource).createSchemas(false).cleanDisabled(false).load();
-        flyway.clean();
-        flyway.migrate();
-        MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
-        factory.setDataSource(dataSource);
-        MybatisConfiguration configuration = new MybatisConfiguration();
-        configuration.setMapUnderscoreToCamelCase(true);
-        factory.setConfiguration(configuration);
-        factory.setGlobalConfig(new GlobalConfig()
-                .setMetaObjectHandler(new TimeFieldFillHandler())
-                .setDbConfig(new GlobalConfig.DbConfig()
-                        .setInsertStrategy(FieldStrategy.ALWAYS)
-                        .setUpdateStrategy(FieldStrategy.ALWAYS)));
-        sessions = factory.getObject();
-        configuration.addMapper(FileMapper.class);
-        configuration.addMapper(UserMapper.class);
-        configuration.addMapper(UserProfileMapper.class);
-        configuration.addMapper(CampusVerificationMapper.class);
-    }
-
     @BeforeEach
     void setUp() throws Exception {
-        try (Connection connection = dataSource.getConnection()) {
-            connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=0");
-            for (String table : List.of("campus_verifications", "user_profiles", "files", "users")) {
-                connection.createStatement().execute("TRUNCATE TABLE " + table);
-            }
-            connection.createStatement().execute("SET FOREIGN_KEY_CHECKS=1");
-        }
-        jdbc.update("INSERT INTO users(id,email,password_hash) VALUES(1,'file-owner@example.test','unused'),"
-                + "(2,'file-other@example.test','unused')");
         jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(1,'Owner'),(2,'Reader')");
-        SqlSessionTemplate session = new SqlSessionTemplate(sessions);
         files = new FileServiceImpl(session.getMapper(FileMapper.class), root.toString());
         files.initialize();
         profiles = new UserProfileServiceImpl(session.getMapper(UserMapper.class),
@@ -105,18 +50,18 @@ class AccountFilePersistenceIntegrationTest {
         verification = new VerificationServiceImpl(session.getMapper(CampusVerificationMapper.class),
                 session.getMapper(UserMapper.class), files, new IdentityCipher("test-only"),
                 mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
-        transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
     }
 
     @Test
     void avatarDatabaseFailureKeepsPreviousReferenceAndRemovesNewFile() throws Exception {
-        transaction.executeWithoutResult(status -> profiles.updateAvatar(1L, image()));
+        transaction.executeWithoutResult(status -> profiles.updateAvatar(1L, png("file", "test.png")));
         Long original = jdbc.queryForObject("SELECT avatar_file_id FROM user_profiles WHERE user_id=1", Long.class);
         jdbc.execute("CREATE TRIGGER reject_avatar BEFORE UPDATE ON user_profiles FOR EACH ROW "
                 + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test profile write failure'");
         try {
-            assertThatThrownBy(() -> transaction.executeWithoutResult(status -> profiles.updateAvatar(1L, image())))
-                    .isInstanceOf(RuntimeException.class);
+            assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
+                    profiles.updateAvatar(1L, png("file", "test.png"))))
+                    .hasRootCauseMessage("test profile write failure");
         } finally {
             jdbc.execute("DROP TRIGGER reject_avatar");
         }
@@ -133,8 +78,8 @@ class AccountFilePersistenceIntegrationTest {
                 + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test verification write failure'");
         try {
             assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
-                    verification.submitImage(1L, request(), image())))
-                    .isInstanceOf(RuntimeException.class);
+                    verification.submitImage(1L, request(), png("file", "test.png"))))
+                    .hasRootCauseMessage("test verification write failure");
         } finally {
             jdbc.execute("DROP TRIGGER reject_verification");
         }
@@ -145,29 +90,19 @@ class AccountFilePersistenceIntegrationTest {
 
     @Test
     void committedVerificationIsPrivateAndDuplicateSubmissionDoesNotCreateFiles() throws Exception {
-        var submitted = transaction.execute(status -> verification.submitImage(1L, request(), image()));
+        var submitted = transaction.execute(status -> verification.submitImage(1L, request(), png("file", "test.png")));
         assertThat(verification.readImage(1L, UserRole.USER, submitted.id()).resource().contentLength()).isPositive();
         assertThat(verification.readImage(2L, UserRole.ADMIN, submitted.id()).resource().contentLength()).isPositive();
-        assertThatThrownBy(() -> verification.readImage(2L, UserRole.USER, submitted.id()))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
-                verification.submitImage(1L, request(), image()))).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> verification.readImage(2L, UserRole.USER, submitted.id()));
+        assertRejected(ErrorCode.VERIFICATION_SUBMISSION_NOT_ALLOWED,
+                () -> transaction.executeWithoutResult(status ->
+                        verification.submitImage(1L, request(), png("file", "test.png"))));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM files", Integer.class)).isEqualTo(1);
         assertThat(fileCount()).isEqualTo(1);
     }
 
     private CreateVerificationRequest request() {
         return new CreateVerificationRequest("Test Student", "12345678", "Test Campus", null);
-    }
-
-    private MockMultipartFile image() {
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
-            return new MockMultipartFile("file", "test.png", "image/png", bytes.toByteArray());
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private long fileCount() {

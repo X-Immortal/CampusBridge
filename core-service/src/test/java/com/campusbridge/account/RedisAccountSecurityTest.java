@@ -8,29 +8,30 @@ import com.campusbridge.account.store.EmailCodeStore.Reservation;
 import com.campusbridge.account.store.impl.EmailCodeStoreImpl;
 import com.campusbridge.account.store.impl.LoginAttemptStoreImpl;
 import com.campusbridge.account.store.impl.RefreshSessionStoreImpl;
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.error.RateLimitException;
 import com.campusbridge.common.event.SessionRevoked;
+import com.campusbridge.support.Requires;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
+import static com.campusbridge.support.ConcurrentActions.callTogether;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = "[0-9]+")
+@Requires.Redis
 class RedisAccountSecurityTest {
     private static LettuceConnectionFactory connection;
     private static StringRedisTemplate redis;
@@ -56,26 +57,13 @@ class RedisAccountSecurityTest {
         long account = System.nanoTime();
         var initial = sessions.open(account);
         var other = sessions.open(account);
-        var pool = Executors.newFixedThreadPool(2);
-        try {
-            java.util.concurrent.Callable<Boolean> refresh = () -> {
-                try {
-                    sessions.rotate(sessions.validate(initial.cookie()));
-                    return true;
-                } catch (BusinessException invalid) {
-                    return false;
-                }
-            };
-            var outcomes = pool.invokeAll(List.of(refresh, refresh));
-            assertThat(List.of(outcomes.get(0).get(), outcomes.get(1).get())).containsExactlyInAnyOrder(true, false);
-            assertThat(events).containsExactly(new SessionRevoked(account, initial.sid()));
-            assertThat(sessions.active(account, initial.sid())).isFalse();
-            assertThat(sessions.active(account, other.sid())).isTrue();
-            sessions.logout(other.cookie());
-            assertThat(sessions.active(account, other.sid())).isFalse();
-        } finally {
-            pool.shutdownNow();
-        }
+        Runnable refresh = () -> sessions.rotate(sessions.validate(initial.cookie()));
+        assertSingleWinner(refresh, refresh, ErrorCode.AUTHENTICATION_REQUIRED);
+        assertThat(events).containsExactly(new SessionRevoked(account, initial.sid()));
+        assertThat(sessions.active(account, initial.sid())).isFalse();
+        assertThat(sessions.active(account, other.sid())).isTrue();
+        sessions.logout(other.cookie());
+        assertThat(sessions.active(account, other.sid())).isFalse();
     }
 
     @Test
@@ -91,11 +79,11 @@ class RedisAccountSecurityTest {
                     assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_CODE_RATE_LIMITED);
                     assertThat(error.getRetryAfterSeconds()).isBetween(1L, 60L);
                 });
-        assertThatThrownBy(() -> codes.verify(CodePurpose.RESET_PASSWORD, 0, email, delivered.get()))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.INVALID_EMAIL_CODE,
+                () -> codes.verify(CodePurpose.RESET_PASSWORD, 0, email, delivered.get()));
         codes.verify(CodePurpose.REGISTER, 0, email, delivered.get());
-        assertThatThrownBy(() -> codes.verify(CodePurpose.REGISTER, 0, email, delivered.get()))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.INVALID_EMAIL_CODE,
+                () -> codes.verify(CodePurpose.REGISTER, 0, email, delivered.get()));
     }
 
     @Test
@@ -111,19 +99,13 @@ class RedisAccountSecurityTest {
         assertThatThrownBy(() -> store.exchangeRegistrationCode(email, digest, first, Duration.ZERO))
                 .isInstanceOf(DataAccessException.class);
         assertThat(store.consumeRegistrationToken(email, first)).isFalse();
-        var pool = Executors.newFixedThreadPool(2);
-        try {
-            List<java.util.concurrent.Callable<Boolean>> attempts = List.of(
-                    () -> store.exchangeRegistrationCode(email, digest, first, Duration.ofMinutes(5)),
-                    () -> store.exchangeRegistrationCode(email, digest, second, Duration.ofMinutes(5)));
-            var outcomes = pool.invokeAll(attempts);
-            boolean firstWon = outcomes.get(0).get();
-            assertThat(outcomes.get(1).get()).isEqualTo(!firstWon);
-            assertThat(store.consumeRegistrationToken(email, firstWon ? second : first)).isFalse();
-            assertThat(store.consumeRegistrationToken(email, firstWon ? first : second)).isTrue();
-        } finally {
-            pool.shutdownNow();
-        }
+        var outcomes = callTogether(
+                () -> store.exchangeRegistrationCode(email, digest, first, Duration.ofMinutes(5)),
+                () -> store.exchangeRegistrationCode(email, digest, second, Duration.ofMinutes(5)));
+        assertThat(outcomes).containsExactlyInAnyOrder(true, false);
+        boolean firstWon = outcomes.get(0);
+        assertThat(store.consumeRegistrationToken(email, firstWon ? second : first)).isFalse();
+        assertThat(store.consumeRegistrationToken(email, firstWon ? first : second)).isTrue();
     }
 
     @Test
@@ -136,9 +118,7 @@ class RedisAccountSecurityTest {
         }, "a private test secret", 1, 1);
         String email = UUID.randomUUID() + "@example.test";
         String ip = UUID.randomUUID().toString();
-        assertThatThrownBy(() -> codes.issue(CodePurpose.REGISTER, 0, email, ip))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_SEND_FAILED));
+        assertRejected(ErrorCode.EMAIL_SEND_FAILED, () -> codes.issue(CodePurpose.REGISTER, 0, email, ip));
         codes.issue(CodePurpose.REGISTER, 0, email, ip);
         assertThatThrownBy(() -> codes.issue(CodePurpose.RESET_PASSWORD, 0, email, ip))
                 .isInstanceOfSatisfying(RateLimitException.class, error -> {
@@ -155,7 +135,7 @@ class RedisAccountSecurityTest {
         for (int i = 0; i < 4; i++) {
             throttle.failed(account);
         }
-        assertThatThrownBy(() -> throttle.failed(account)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> throttle.checkAccount(account)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.LOGIN_RATE_LIMITED, () -> throttle.failed(account));
+        assertRejected(ErrorCode.LOGIN_RATE_LIMITED, () -> throttle.checkAccount(account));
     }
 }

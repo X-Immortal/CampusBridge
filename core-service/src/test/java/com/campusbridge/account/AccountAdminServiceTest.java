@@ -7,7 +7,6 @@ import com.campusbridge.account.event.AccountSessionsInvalidated;
 import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.service.impl.AccountAdminServiceImpl;
 import com.campusbridge.common.enums.NotificationType;
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
@@ -19,8 +18,8 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationEventPublisher;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -39,9 +38,7 @@ class AccountAdminServiceTest {
     void adminCannotDisableTheirOwnAccount() {
         stubTarget(UserRole.ADMIN);
 
-        assertThatThrownBy(() -> service.disable(USER_ID, 3, "reason"))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> service.disable(USER_ID, 3, "reason"));
 
         verify(users).selectByIdForUpdate(USER_ID);
         verifyNoMoreInteractions(users);

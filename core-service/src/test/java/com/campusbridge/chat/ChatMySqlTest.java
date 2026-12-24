@@ -7,81 +7,46 @@ import com.campusbridge.chat.service.ConversationService;
 import com.campusbridge.chat.spi.MessageReportHandler;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import java.util.Base64;
+import com.campusbridge.support.MySqlTestSupport;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.ConcurrentActions.callTogether;
+import static com.campusbridge.support.ConcurrentActions.runTogether;
+import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest
-@ActiveProfiles("test")
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class ChatMySqlTest {
+class ChatMySqlTest extends MySqlTestSupport {
     @Autowired private ConversationService chat;
     @Autowired private BlockService blocks;
     @Autowired private MessageReportHandler reports;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private TransactionTemplate transactions;
     private long a;
     private long b;
     private long outsider;
 
-    @DynamicPropertySource
-    static void mysql(DynamicPropertyRegistry props) {
-        props.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        props.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        props.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        props.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-    }
-
     @BeforeEach
     void createUsers() {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        a = user();
-        b = user();
-        outsider = user();
+        a = insertUser();
+        b = insertUser();
+        outsider = insertUser();
     }
 
     @Test
     void simultaneousOpensAndSendsShareRowsAndIndependentCursors() throws Exception {
-        var pool = Executors.newFixedThreadPool(2);
-        long id;
-        try {
-            var start = new CountDownLatch(1);
-            var first = pool.submit(() -> {
-                start.await();
-                return open(a, b);
-            });
-            var second = pool.submit(() -> {
-                start.await();
-                return open(b, a);
-            });
-            start.countDown();
-            id = first.get(10, TimeUnit.SECONDS);
-            assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(id);
-            var sentA = pool.submit(() -> send(a, id, "one"));
-            var sentB = pool.submit(() -> send(b, id, "two"));
-            sentA.get(10, TimeUnit.SECONDS);
-            sentB.get(10, TimeUnit.SECONDS);
-        } finally {
-            pool.shutdownNow();
-        }
+        var conversations = callTogether(() -> open(a, b), () -> open(b, a));
+        long id = conversations.get(0);
+        assertThat(conversations.get(1)).isEqualTo(id);
+        runTogether(() -> send(a, id, "one"), () -> send(b, id, "two"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
                 .isEqualTo(2);
         long lastSender = jdbc.queryForObject(
@@ -96,8 +61,7 @@ class ChatMySqlTest {
         assertThat(chat.getUnreadSummary(peer).unreadCount()).isZero();
         assertThat(chat.listConversations(peer, 1, 2).items().get(0).peerUserId()).isEqualTo(lastSender);
         assertThat(chat.markConversationRead(peer, id).lastReadMessageId()).isEqualTo(newest.items().get(0).id());
-        assertThatThrownBy(() -> chat.listMessages(outsider, id, null, null, 1))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.listMessages(outsider, id, null, null, 1));
     }
 
     @Test
@@ -110,9 +74,7 @@ class ChatMySqlTest {
         assertThat(detail.lastReadMessageId()).isZero();
         assertThat(detail.unreadCount()).isOne();
         assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
-        assertThatThrownBy(() -> chat.getConversation(outsider, id))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONVERSATION_NOT_FOUND));
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.getConversation(outsider, id));
     }
 
     @Test
@@ -146,9 +108,9 @@ class ChatMySqlTest {
         long id = open(a, b);
         send(a, id, "before block");
         blocks.blockUser(b, a);
-        assertThatThrownBy(() -> open(a, b)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> send(b, id, "blocked")).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> send(a, id, "blocked")).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.CONVERSATION_BLOCKED, () -> open(a, b));
+        assertRejected(ErrorCode.CONVERSATION_BLOCKED, () -> send(b, id, "blocked"));
+        assertRejected(ErrorCode.CONVERSATION_BLOCKED, () -> send(a, id, "blocked"));
         assertThat(chat.listMessages(b, id, null, null, 10).items()).hasSize(1);
         blocks.unblockUser(b, a);
         send(a, id, "unblocked");
@@ -162,11 +124,8 @@ class ChatMySqlTest {
                 Long.class, Math.min(a, b), Math.max(a, b));
         assertThat(chat.listConversations(a, 1, 20).items()).isEmpty();
         assertThat(chat.listConversations(b, 1, 20).items()).isEmpty();
-        assertThatThrownBy(() -> chat.listMessages(a, reserved, null, null, 10))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> open(b, a))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONVERSATION_BLOCKED));
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.listMessages(a, reserved, null, null, 10));
+        assertRejected(ErrorCode.CONVERSATION_BLOCKED, () -> open(b, a));
 
         blocks.unblockUser(a, b);
         assertThat(open(b, a)).isEqualTo(reserved);
@@ -212,22 +171,22 @@ class ChatMySqlTest {
     @Test
     void privateImageAndReportSnapshotAreScopedToTheConversation() throws Exception {
         long id = open(a, b);
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
         for (int i = 0; i < 6; i++) {
             send(b, id, "previous " + i);
         }
-        var image = chat.sendImageMessage(a, id, new MockMultipartFile("file", "chat.png", "image/png", png), null);
+        var upload = png("file", "chat.png");
+        var image = chat.sendImageMessage(a, id, upload, null);
         for (int i = 0; i < 6; i++) {
             send(a, id, "following " + i);
         }
-        assertThat(chat.readImage(b, id, image.id()).toResponse().getBody().getContentAsByteArray()).isEqualTo(png);
-        assertThatThrownBy(() -> chat.readImage(outsider, id, image.id())).isInstanceOf(BusinessException.class);
+        assertThat(chat.readImage(b, id, image.id()).toResponse().getBody().getContentAsByteArray())
+                .isEqualTo(upload.getBytes());
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.readImage(outsider, id, image.id()));
         var evidence = reports.snapshot(image.id(), b);
         assertThat(evidence.ownerId()).isEqualTo(a);
         assertThat(evidence.fileIds()).containsExactly(image.fileId());
         assertThat((List<?>) evidence.content().get("messages")).hasSize(9);
-        assertThatThrownBy(() -> reports.snapshot(image.id(), outsider)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> reports.snapshot(image.id(), outsider));
     }
 
     private long open(long user, long peer) {
@@ -236,11 +195,5 @@ class ChatMySqlTest {
 
     private void send(long user, long id, String text) {
         chat.sendMessage(user, id, new SendMessageRequest(text, null));
-    }
-
-    private long user() {
-        String email = UUID.randomUUID() + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'fixture')", email);
-        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
     }
 }

@@ -1,0 +1,110 @@
+package com.campusbridge.discovery;
+
+import com.campusbridge.discovery.service.RecommendationService;
+import com.campusbridge.task.enums.RewardType;
+import com.campusbridge.task.enums.TaskCategory;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class TaskDiscoveryMySqlTest extends TaskBrowseMySqlSupport {
+    @Autowired private RecommendationService recommendations;
+
+    @Test
+    void contentTitlesOnlyIncludeReadableReferencesForEachViewer() throws Exception {
+        String path = "/content/titles";
+        long cancelled = task("cancelled", "CANCELLED", 5);
+        long pending = task("pending", "PENDING_REVIEW", 5);
+        jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'申请')",
+                cancelled, provider);
+        jdbc.update("INSERT INTO posts(author_id,title,content,status,comments_closed) VALUES (?,?,?,'PUBLISHED',TRUE)",
+                owner, prefix + "CLOSED", "正文");
+        for (String state : new String[]{"HIDDEN", "DELETED"}) {
+            jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES (?,?,?,?)",
+                    owner, prefix + state, "正文", state);
+        }
+        String[] postIds = jdbc.queryForList("SELECT id FROM posts WHERE author_id=?", Long.class, owner)
+                .stream().map(String::valueOf).toArray(String[]::new);
+        String[] taskIds = {String.valueOf(cancelled), String.valueOf(pending)};
+        mvc.perform(get(path).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get(path).param("postIds", "0").header("Authorization", bearer(owner)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("taskIds", taskIds).param("postIds", postIds)
+                        .header("Authorization", bearer(provider)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[?(@.type=='TASK')].title").value(contains(prefix + "cancelled")))
+                .andExpect(jsonPath("$.data[?(@.type=='POST')].title").value(contains(prefix + "CLOSED")));
+        mvc.perform(get(path).param("taskIds", taskIds).header("Authorization", bearer(insertUser())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get(path).param("postIds", postIds).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].title").value(containsInAnyOrder(
+                        prefix + "CLOSED", prefix + "HIDDEN")));
+    }
+
+    @Test
+    void discoveryComposesThePublicProfileAndPublishedTasks() throws Exception {
+        createWorkspace();
+        jdbc.update("INSERT INTO user_profiles(user_id,nickname,interest_tags) VALUES(?, '路人', JSON_ARRAY('看书'))",
+                owner);
+        task("unpublished", "PENDING_REVIEW", 12);
+        jdbc.update("UPDATE tasks SET status='PENDING_CONFIRMATION',delivery_location='图书馆' "
+                + "WHERE requester_id=? AND status='IN_PROGRESS'", owner);
+        mvc.perform(get("/users/{id}/profile", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nickname").value("路人"))
+                .andExpect(jsonPath("$.data.interestTags[0]").value("看书"))
+                .andExpect(jsonPath("$.data.reviewSummary.providerBreachCount").value(0))
+                .andExpect(jsonPath("$.data.reviewSummary").isMap())
+                .andExpect(jsonPath("$.data.email").doesNotExist());
+        mvc.perform(get("/users/{id}/tasks", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items[0].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.items[0].summary").value("Description"))
+                .andExpect(jsonPath("$.data.items[0].matchingMode").value("APPLICATION"))
+                .andExpect(jsonPath("$.data.items[0].deliveryLocation").value("图书馆"))
+                .andExpect(jsonPath("$.data.items[0].providerId").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
+    }
+
+    @Test
+    void taskPreferencesIncludeDirectlyAcceptedTasks() {
+        task("active", "IN_PROGRESS", 24);
+        jdbc.update("UPDATE tasks SET matching_mode='DIRECT_ACCEPT' WHERE requester_id=? AND status='IN_PROGRESS'",
+                owner);
+        var preferences = recommendations.getUserPreferences(provider);
+        assertThat(preferences.preferredTaskCategories()).containsExactly(TaskCategory.TUTORING);
+        assertThat(preferences.preferredRewardTypes()).containsExactly(RewardType.OFFLINE);
+    }
+
+    @Test
+    void plazaAndFeedListOnlyRecruitingTasks() throws Exception {
+        createWorkspace();
+        mvc.perform(get("/tasks").param("keyword", prefix))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.page").value(1)).andExpect(jsonPath("$.data.size").value(20))
+                .andExpect(jsonPath("$.data.items[0].location").value("Location"))
+                .andExpect(jsonPath("$.data.items[0].providerId").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].providerName").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].sensitiveReason").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.items[0].category").value("TUTORING"))
+                .andExpect(jsonPath("$.data.items[0].matchingMode").value("APPLICATION"))
+                .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
+        mvc.perform(get("/tasks").param("keyword", prefix).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].title").value(prefix + "open"))
+                .andExpect(jsonPath("$.data.items[0].routeHint").doesNotExist());
+        mvc.perform(get("/content").param("keyword", prefix))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].rewardType").value("OFFLINE"));
+    }
+}

@@ -2,22 +2,20 @@ package com.campusbridge.chat.ws;
 
 import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.chat.service.ChatTicketService;
-import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import com.campusbridge.support.Requires;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.ConcurrentActions.callTogether;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 @SpringBootTest
 @ActiveProfiles("test")
-@EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = ".+")
+@Requires.Redis
 class ChatTicketsRedisTest {
     @Autowired private ChatTicketService tickets;
     @Autowired private RefreshSessions sessions;
@@ -26,18 +24,9 @@ class ChatTicketsRedisTest {
     void concurrentConsumptionSucceedsOnceAndRevokedSessionCannotIssueAnotherTicket() throws Exception {
         var session = sessions.open(16L);
         String ticket = tickets.issue(16L, session.sid());
-        var pool = Executors.newFixedThreadPool(2);
-        try {
-            var first = pool.submit(() -> tickets.consume(ticket));
-            var second = pool.submit(() -> tickets.consume(ticket));
-            int consumed = (first.get(5, TimeUnit.SECONDS) != null ? 1 : 0)
-                    + (second.get(5, TimeUnit.SECONDS) != null ? 1 : 0);
-            assertThat(consumed).isOne();
-        } finally {
-            pool.shutdownNow();
-        }
+        var results = callTogether(() -> tickets.consume(ticket), () -> tickets.consume(ticket));
+        assertThat(results).filteredOn(java.util.Objects::nonNull).hasSize(1);
         sessions.logout(session.cookie());
-        assertThatExceptionOfType(BusinessException.class).isThrownBy(() -> tickets.issue(16L, session.sid()))
-                .extracting(BusinessException::getErrorCode).isEqualTo(ErrorCode.AUTHENTICATION_REQUIRED);
+        assertRejected(ErrorCode.AUTHENTICATION_REQUIRED, () -> tickets.issue(16L, session.sid()));
     }
 }

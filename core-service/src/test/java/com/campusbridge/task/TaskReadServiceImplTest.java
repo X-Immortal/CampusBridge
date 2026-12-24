@@ -1,6 +1,6 @@
 package com.campusbridge.task;
 
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.file.entity.StoredFile;
 import com.campusbridge.file.service.FileService;
@@ -8,8 +8,8 @@ import com.campusbridge.payment.service.EscrowService;
 import com.campusbridge.task.dto.view.CompletionSubmissionView;
 import com.campusbridge.task.entity.CompletionProof;
 import com.campusbridge.task.entity.Task;
-import com.campusbridge.task.mapper.CompletionProofFileMapper.ProofFile;
 import com.campusbridge.task.mapper.CompletionProofFileMapper;
+import com.campusbridge.task.mapper.CompletionProofFileMapper.ProofFile;
 import com.campusbridge.task.mapper.CompletionProofMapper;
 import com.campusbridge.task.mapper.TaskDisputeMapper;
 import com.campusbridge.task.mapper.TaskHistoryMapper;
@@ -24,8 +24,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -87,7 +87,7 @@ class TaskReadServiceImplTest {
 
     @Test
     void deniesMissingTaskBeforeLoadingProofData() {
-        assertThatThrownBy(() -> service.readRecord(8, 99)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.TASK_NOT_FOUND, () -> service.readRecord(8, 99));
         verifyNoInteractions(disputes, proofs, proofFiles, histories, files);
     }
 }
