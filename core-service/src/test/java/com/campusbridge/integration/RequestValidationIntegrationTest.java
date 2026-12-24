@@ -328,6 +328,30 @@ class RequestValidationIntegrationTest {
         verify(disputes).supplement(7L, 8L, null, List.of(image));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/auth/register", "/auth/register/confirm", "/users/me/profile"})
+    void nicknameLengthCountsUnicodeCodePoints(String path) throws Exception {
+        boolean profile = path.equals("/users/me/profile");
+        var body = json.createObjectNode();
+        if (!profile) {
+            body.put("email", "student@example.test").put("password", "passwordTest1");
+            if (path.endsWith("/confirm")) {
+                body.put("registrationToken", "a".repeat(43));
+            } else {
+                body.put("code", "123456");
+            }
+        }
+        String name = "江".repeat(19) + "🌷";
+        body.put("nickname", name + "字");
+        mvc.perform((profile ? put(path) : post(path)).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("nickname")));
+        verifyNoInteractions(auth, profiles);
+        body.put("nickname", name);
+        mvc.perform((profile ? put(path) : post(path)).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(profile ? status().isOk() : status().isCreated());
+    }
+
     @Test
     void invalidRegistrationReturnsFieldDetailsBeforeCallingService() throws Exception {
         mvc.perform(post("/auth/register")

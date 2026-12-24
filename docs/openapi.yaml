@@ -8403,6 +8403,7 @@ components:
           minLength: 1
         nickname:
           type: string
+          description: 昵称长度按 Unicode 码点计算
           maxLength: 20
           minLength: 1
           pattern: "^(?![\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\\
@@ -10441,6 +10442,7 @@ components:
           minLength: 1
         nickname:
           type: string
+          description: 昵称长度按 Unicode 码点计算
           maxLength: 20
           minLength: 1
           pattern: "^(?![\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\\
@@ -11872,6 +11874,7 @@ components:
           minItems: 0
         nickname:
           type: string
+          description: 昵称长度按 Unicode 码点计算
           maxLength: 20
           minLength: 1
           pattern: "^(?![\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\\

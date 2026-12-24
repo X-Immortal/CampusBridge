@@ -3212,6 +3212,7 @@ export interface components {
         ConfirmRegistrationRequest: {
             /** Format: email */
             email: string;
+            /** @description 昵称长度按 Unicode 码点计算 */
             nickname?: string;
             password: string;
             registrationToken: string;
@@ -4249,6 +4250,7 @@ export interface components {
             code: string;
             /** Format: email */
             email: string;
+            /** @description 昵称长度按 Unicode 码点计算 */
             nickname?: string;
             password: string;
         };
@@ -4990,6 +4992,7 @@ export interface components {
             campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
             college?: string;
             interestTags?: string[];
+            /** @description 昵称长度按 Unicode 码点计算 */
             nickname: string;
             skillTags?: string[];
         };

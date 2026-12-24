@@ -219,6 +219,11 @@ class OpenApiExportTest {
         }
         assertEquals("^[0-9]{6,20}$",
                 schemas.at("/CreateVerificationRequest/properties/studentNumber/pattern").asText());
+        for (String type : List.of("RegisterRequest", "ConfirmRegistrationRequest", "UpdateUserProfileRequest")) {
+            var field = schemas.path(type).at("/properties/nickname");
+            assertEquals(1, field.path("minLength").asInt(), type);
+            assertEquals(20, field.path("maxLength").asInt(), type);
+        }
         var nickname = schemas.at("/RegisterRequest/properties/nickname/pattern").asText();
         assertFalse(nickname.isBlank() || nickname.contains("(?U)"));
         assertEquals(nickname, schemas.at("/UpdateUserProfileRequest/properties/nickname/pattern").asText());

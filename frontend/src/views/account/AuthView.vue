@@ -7,7 +7,7 @@ import {
   confirmPasswordReset, confirmRegistration, sendRegistrationCode, sendResetCode, verifyRegistrationCode, verifyResetCode
 } from '@/api/auth'
 import { useSessionStore } from '@/stores/session'
-import { codeRules, emailRules, nicknameRules } from '@/constants/validation'
+import { codeRules, countCodePoints, emailRules, nicknameRules } from '@/constants/validation'
 import { useAction } from '@/composables/useRequest'
 import { safeRedirect } from '@/router'
 import EmailCodeField from '@/components/account/EmailCodeField.vue'
@@ -164,7 +164,7 @@ async function submit() {
 
       <el-form-item v-if="stage === 'register'" label="昵称" prop="nickname" :rules="nicknameRules">
         <el-input
-          v-model.trim="values.nickname" maxlength="20" autocomplete="nickname"
+          v-model.trim="values.nickname" maxlength="20" :count-graphemes="countCodePoints" autocomplete="nickname"
           :validate-event="false" @input="form?.clearValidate('nickname')"
         />
       </el-form-item>

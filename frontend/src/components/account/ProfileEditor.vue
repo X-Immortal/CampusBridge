@@ -13,7 +13,7 @@ import UserAvatar from '@/components/shared/UserAvatar.vue'
 import ImagePicker from '@/components/shared/ImagePicker.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import { useAction } from '@/composables/useRequest'
-import { nicknameRules } from '@/constants/validation'
+import { countCodePoints, nicknameRules } from '@/constants/validation'
 
 const account = useProfileStore()
 const { profile, loading, error } = storeToRefs(account)
@@ -73,7 +73,7 @@ async function saveAvatar() {
       <el-form ref="form" :model="values" :disabled="busy" label-position="top" @submit.prevent="saveProfile">
         <div class="profile-grid">
           <el-form-item label="昵称" prop="nickname" :rules="[{ required: true, message: '请输入昵称' }, ...nicknameRules]">
-            <LimitedInput v-model.trim="values.nickname" aria-required="true" maxlength="20" />
+            <LimitedInput v-model.trim="values.nickname" aria-required="true" maxlength="20" :count-graphemes="countCodePoints" />
           </el-form-item>
           <el-form-item label="所属院系" prop="college">
             <el-input v-model.trim="values.college" maxlength="100" />

@@ -16,6 +16,9 @@ export function passwordConfirmation(password: () => string): FormItemRule[] {
     { validator: (_, value: string) => value === password(), message: '两次输入的密码不一致' }
   ]
 }
+export function countCodePoints(value: string) {
+  return [...value].length
+}
 export const nicknameRules: FormItemRule[] = [
   { max: 20, pattern: /^(?!\s)(?![\s\S]*\s$)[^\p{Cc}]+$/u, message: '昵称最多 20 字，首尾不能有空白' }
 ]

@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
-defineProps<{ maxlength: string | number }>()
+const props = defineProps<{ maxlength: string | number, countGraphemes?: (value: string) => number }>()
 const value = defineModel<string | null>()
 const focused = ref(false)
+const length = computed(() => props.countGraphemes?.(value.value ?? '') ?? value.value?.length ?? 0)
 </script>
 
 <template>
   <el-input
     v-model="value"
     :maxlength="maxlength"
-    :show-word-limit="focused || (value?.length ?? 0) >= Number(maxlength) * 0.9"
+    :count-graphemes="countGraphemes"
+    :show-word-limit="focused || length >= Number(maxlength) * 0.9"
     @focus="focused = true"
     @blur="focused = false"
   />

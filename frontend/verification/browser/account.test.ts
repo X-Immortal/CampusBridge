@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { browserTest, image, me, result } from './fixture'
 
+const fullNickname = '江'.repeat(19) + '🌷'
+
 for (const flow of ['注册', '重置密码', '修改密码']) {
   browserTest(`${flow}校验两次密码并仅提交对应凭据`, async page => {
     const password = 'Camp!26~'
@@ -27,6 +29,11 @@ for (const flow of ['注册', '重置密码', '修改密码']) {
       await page.getByRole('button', { name: '下一步' }).click()
       await page.locator('input[autocomplete="new-password"]:focus').waitFor()
     }
+    if (register) {
+      const nickname = page.getByRole('textbox', { name: '昵称' })
+      await nickname.fill(fullNickname + '字')
+      assert.equal(await nickname.inputValue(), fullNickname)
+    }
     const fields = page.locator('input[autocomplete="new-password"]')
     const submit = page.getByRole('button', { name: action, exact: true })
     for (const invalid of ['Campus密码1', 'Campus 1']) {
@@ -46,9 +53,25 @@ for (const flow of ['注册', '重置密码', '修改密码']) {
     if (editing) await page.waitForURL('**/workspace/profile?section=security')
     else await page.waitForURL('**/auth')
     assert.deepEqual(submitted, editing ? { oldPassword: 'Previous123', newPassword: password }
-      : register ? { email, password, registrationToken: 'test' } : { email, newPassword: password, resetToken: 'test' })
+      : register ? { email, password, registrationToken: 'test', nickname: fullNickname }
+        : { email, newPassword: password, resetToken: 'test' })
   })
 }
+
+browserTest('资料昵称允许第 20 个字符为表情并限制超长输入', async page => {
+  let profile = { ...me }
+  await page.route('**/api/v1/users/me/profile', route => {
+    if (route.request().method() === 'PUT') profile = { ...profile, ...route.request().postDataJSON() }
+    return result(route, profile)
+  })
+  await page.goto('/workspace/profile')
+  const nickname = page.getByRole('textbox', { name: '昵称' })
+  await nickname.fill(fullNickname + '字')
+  assert.equal(await nickname.inputValue(), fullNickname)
+  await page.getByRole('button', { name: '保存个人资料' }).click()
+  await page.getByText('个人资料已保存').waitFor()
+  assert.equal(profile.nickname, fullNickname)
+})
 
 browserTest('资料编辑和头像卡片共用一次查询，上传头像及跨页同步保留未保存的昵称', async page => {
   const context = page.context()
