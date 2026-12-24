@@ -2,7 +2,8 @@ import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol, Unpack
+from enum import StrEnum
+from typing import Concatenate, Protocol, Unpack
 
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
@@ -67,6 +68,8 @@ def json_fields(
         key = to_camel(name)
         if isinstance(value, datetime):
             result[key] = value.isoformat()
+        elif isinstance(value, StrEnum):
+            result[key] = value.value
         elif isinstance(value, list):
             result[key] = [*value]
         else:
@@ -74,7 +77,7 @@ def json_fields(
     return result
 
 
-def clipped(value: Any) -> Any:
+def clipped(value: JsonValue) -> JsonValue:
     if isinstance(value, dict):
         return {
             key: clipped(item)
@@ -92,10 +95,10 @@ def model_output(value: JsonValue) -> str:
     """Keep structured business results compact for the model."""
     value = clipped(value)
 
-    def encode(data: Any) -> str:
+    def encode(data: JsonValue) -> str:
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
-    def shorten(data: Any, limit: int) -> Any:
+    def shorten(data: JsonValue, limit: int) -> JsonValue:
         if isinstance(data, str):
             return data if len(data) <= limit else data[:limit] + "…"
         if isinstance(data, list):
@@ -136,13 +139,9 @@ class PreparedWrite:
     locked_params: ApprovalParams
     risk_summary: str
 
-    @classmethod
-    def from_args(cls, title: str, args: dict[str, Any], risk: str) -> "PreparedWrite":
-        return cls(title, {to_camel(k): v for k, v in args.items()}, risk)
-
 
 type Preflight = Callable[
-    [AgentRuntimeContext, ToolState, dict[str, Any]], Awaitable[PreparedWrite]
+    Concatenate[AgentRuntimeContext, ToolState, ...], Awaitable[PreparedWrite]
 ]
 
 
@@ -203,8 +202,10 @@ def require_verified(context: AgentRuntimeContext) -> None:
 
 def confirm(title: str, risk: str) -> Preflight:
     async def prepare(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+        context: AgentRuntimeContext, state: ToolState, **args: JsonValue
     ) -> PreparedWrite:
-        return PreparedWrite.from_args(title, args, risk)
+        return PreparedWrite(
+            title, {to_camel(k): v for k, v in args.items() if v is not None}, risk
+        )
 
     return prepare

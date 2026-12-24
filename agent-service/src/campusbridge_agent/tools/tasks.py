@@ -1,5 +1,3 @@
-from typing import Any
-
 from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import StrictBool
@@ -228,29 +226,30 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         return task
 
     async def prepare_edit(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+        context: AgentRuntimeContext, state: ToolState, *, task_id: int, fields: DraftFields
     ) -> PreparedWrite:
-        task = await owned_task(context, args["task_id"])
+        task = await owned_task(context, task_id)
         if task.status != TaskDetailViewStatus.OPEN or task.candidate_count:
             raise invalid("仅招募中且无有效申请的任务可修改，请查看最新任务")
-        patch = args["fields"]
-        fields = editable_fields(task)
+        patch = fields.patch()
+        updated = editable_fields(task)
         if any(
-            key in patch and patch[key] != fields.get(key) for key in ("rewardType", "rewardAmount")
+            key in patch and patch[key] != updated.get(key)
+            for key in ("rewardType", "rewardAmount")
         ):
             raise invalid("报酬类型和金额已锁定，更改报酬需取消后另发")
-        fields.update(patch)
-        require_publish_fields(fields)
+        updated.update(patch)
+        require_publish_fields(updated)
         notice = "保存后重新检查内容，可能转为待审核。"
         if task.route_hint:
             notice += "沿用原私密交付提示，请在原生详情核对。"
         return PreparedWrite(
             "编辑招募中的任务",
             {
-                "taskId": args["task_id"],
+                "taskId": task_id,
                 "termsVersion": required(task.terms_version),
                 "routeHintAvailable": bool(task.route_hint),
-                **{k: v for k, v in fields.items() if v is not None},
+                **{k: v for k, v in updated.items() if v is not None},
             },
             terms_notice(context, task) + notice,
         )
@@ -309,9 +308,9 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         return select_draft(runtime, draft, {**draft_lock(draft), **editable_fields(draft)})
 
     async def prepare_cancel(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+        context: AgentRuntimeContext, state: ToolState, *, task_id: int, prefill_new_draft: bool
     ) -> PreparedWrite:
-        task = await owned_task(context, args["task_id"])
+        task = await owned_task(context, task_id)
         if task.status not in {TaskDetailViewStatus.PENDING_REVIEW, TaskDetailViewStatus.OPEN}:
             raise invalid("仅待审或招募中的任务可直接取消，履约中请协商解除或申请平台介入")
         risk = terms_notice(context, task) + "取消后关闭招募或审核。"
@@ -319,17 +318,12 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
             risk += f"现有 {task.candidate_count} 份有效申请将失效。"
         if task.reward_type == TaskDetailViewRewardType.ONLINE:
             risk += f"已托管的 {task.reward_amount} 元报酬将退回发布者。"
-        if args.get("prefill_new_draft"):
+        if prefill_new_draft:
             risk += "另存新草稿，需重新填写期限、核对私密提示并单独确认发布。"
-        return PreparedWrite.from_args(
-            "取消任务",
-            {
-                **args,
-                **editable_fields(task),
-                **cancellation_state(task),
-            },
-            risk,
-        )
+        locked = {"taskId": task_id, **editable_fields(task), **cancellation_state(task)}
+        if prefill_new_draft:
+            locked["prefillNewDraft"] = True
+        return PreparedWrite("取消任务", locked, risk)
 
     @tool
     async def cancel_task(

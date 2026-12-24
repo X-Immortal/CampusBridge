@@ -13,7 +13,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, JsonValue, ValidationError
 
 from campusbridge_agent.clients.business_api import BusinessApiError, ConnectionUnavailable
 from campusbridge_agent.clients.tasks import TaskReadError
@@ -32,7 +32,7 @@ from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApprovalParams, PendingApproval
-from campusbridge_agent.tools.common import check_selected_task, clipped
+from campusbridge_agent.tools.common import ToolData, check_selected_task, model_output
 from campusbridge_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -61,10 +61,12 @@ def error_message(
     message: str,
     errors: list[FieldIssue] | None = None,
 ) -> ToolMessage:
+    issues: list[JsonValue] = [
+        {"field": item["field"], "message": item["message"]} for item in errors or []
+    ]
+    payload: ToolData = {"code": str(code), "message": message, "errors": issues}
     return ToolMessage(
-        json.dumps(
-            clipped({"code": code, "message": message, "errors": errors or []}), ensure_ascii=False
-        ),
+        model_output(payload),
         tool_call_id=call_id,
         status="error",
     )
@@ -100,11 +102,9 @@ class PrepareApproval(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContex
             self.registry.check_access(proposed["name"], context)
             schema = self.registry.tools[proposed["name"]].tool_call_schema
             assert isinstance(schema, type) and issubclass(schema, BaseModel)
-            validated = schema.model_validate(proposed["args"])
-            check_selected_task(context, getattr(validated, "task_id", None))
-            action = await self.registry.preflight[proposed["name"]](
-                context, state, validated.model_dump(mode="json", by_alias=True, exclude_unset=True)
-            )
+            arguments = dict(schema.model_validate(proposed["args"]))
+            check_selected_task(context, arguments.get("task_id"))
+            action = await self.registry.preflight[proposed["name"]](context, state, **arguments)
         except ValidationError:
             blocked.append(
                 error_message(

@@ -8,6 +8,7 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    StringConstraints,
     model_validator,
 )
 from pydantic.alias_generators import to_camel
@@ -29,6 +30,8 @@ class ApiInput(ApiModel):
 
 
 PositiveId = Annotated[int, Field(gt=0, lt=2**63, strict=True)]
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
 Page = Annotated[int, Field(ge=1, le=100_000, strict=True)]
 Size = Annotated[int, Field(ge=1, le=10, strict=True)]
 

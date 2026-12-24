@@ -1,5 +1,5 @@
 from dataclasses import replace
-from typing import Any
+from functools import partial
 
 import attrs
 from langchain.tools import tool
@@ -92,9 +92,9 @@ def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: ToolDat
 
 def draft_tools(business: BusinessApi) -> list[BusinessTool]:
     async def prepare_draft(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any], *, publish: bool
+        context: AgentRuntimeContext, state: ToolState, *, publish: bool, draft_id: int | None
     ) -> PreparedWrite:
-        draft_id = draft_target(context, args.get("draft_id"), state.get("active_draft_id"))
+        draft_id = draft_target(context, draft_id, state.get("active_draft_id"))
         if draft_id is None:
             raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请先选择草稿")
         draft = await load_draft(business, context, draft_id)
@@ -130,16 +130,6 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         if any(locked.get(key) != value for key, value in draft_lock(draft).items()):
             return None
         return replace(context, approved_draft=draft)
-
-    async def prep_publish(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
-    ) -> PreparedWrite:
-        return await prepare_draft(context, state, args, publish=True)
-
-    async def prep_delete(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
-    ) -> PreparedWrite:
-        return await prepare_draft(context, state, args, publish=False)
 
     @tool
     async def list_my_task_drafts(
@@ -299,6 +289,16 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         BusinessTool(list_my_task_drafts, verified_only=True),
         BusinessTool(get_task_draft, verified_only=True),
         BusinessTool(save_task_draft, verified_only=True),
-        BusinessTool(delete_task_draft, prep_delete, verified_only=True, restore=restore_draft),
-        BusinessTool(publish_task, prep_publish, verified_only=True, restore=restore_draft),
+        BusinessTool(
+            delete_task_draft,
+            partial(prepare_draft, publish=False),
+            verified_only=True,
+            restore=restore_draft,
+        ),
+        BusinessTool(
+            publish_task,
+            partial(prepare_draft, publish=True),
+            verified_only=True,
+            restore=restore_draft,
+        ),
     ]

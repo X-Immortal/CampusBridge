@@ -509,3 +509,45 @@ async def test_invalid_write_fields_do_not_open_an_approval(agent):
         _, events = await run(client, thread, "提交")
         assert "VALIDATION_FAILED" in str(events)
     assert not stub.calls
+
+
+@pytest.mark.parametrize("mode", ["open", "add_evidence"])
+async def test_dispute_approval_requires_one_matching_target(agent, mode):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    model.enqueue(
+        tool_call(
+            "manage_task_dispute",
+            {"mode": mode, "task_id": 69, "dispute_id": 71, "text": "约定的内容没有交付"},
+        )
+    )
+    _, events = await run(client, thread, "提交争议说明")
+    assert events[-1]["outcome"]["type"] == "success"
+    assert "VALIDATION_FAILED" in str(events)
+    assert not stub.calls
+
+
+@pytest.mark.parametrize("reason,expected", [("  仍需按时交付  ", "仍需按时交付"), ("  ", None)])
+async def test_release_reason_is_consistent_in_panel_and_request(agent, reason, expected):
+    client, model, stub = agent
+    stub.task.update(
+        status="IN_PROGRESS",
+        providerId=202,
+        negotiations=[{"id": 7, "initiatorId": 202, "status": "PENDING", "reason": "时间冲突"}],
+    )
+    path = "/tasks/69/negotiations/7/decision"
+    stub.routes["POST", path] = {"id": 7, "status": "REJECTED"}
+    thread = await create_thread(client)
+    model.enqueue(
+        tool_call(
+            "handle_task_release",
+            {"task_id": 69, "negotiation_id": 7, "action": "REJECT", "rejection_reason": reason},
+        )
+    )
+    _, events = await run(client, thread, "拒绝解除")
+    detail = await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
+    locked = detail.json()["data"]["pendingApproval"]["summary"]
+    assert locked.get("rejectionReason") == expected
+    await run(client, thread, resume=approval(events))
+    writes = [body for method, url, body, _ in stub.calls if url == path]
+    assert len(writes) == 1 and writes[0].get("rejectionReason") == expected

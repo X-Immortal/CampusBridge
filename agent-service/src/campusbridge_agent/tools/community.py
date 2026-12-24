@@ -1,6 +1,6 @@
 import asyncio
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated
 
 from langchain.tools import tool
 from langgraph.types import Command
@@ -98,23 +98,34 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
     call = business.call
 
     async def prepare_community_write(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+        context: AgentRuntimeContext,
+        state: ToolState,
+        *,
+        mode: PostWriteMode,
+        content: str,
+        title: str | None,
+        tags: list[str] | None,
+        post_id: int | None,
+        parent_reply_id: int | None,
     ) -> PreparedWrite:
-        if args["mode"] == PostWriteMode.POST:
-            if not args.get("title"):
+        if mode == PostWriteMode.POST:
+            if not title:
                 raise invalid("请填写帖子标题")
-            if args.get("post_id") or args.get("parent_reply_id"):
+            if post_id or parent_reply_id:
                 raise invalid("请明确要发新帖还是回复已有帖子")
-            return PreparedWrite.from_args(
+            return PreparedWrite(
                 "发布社区帖子",
-                {**args, "tags": args.get("tags") or []},
+                json_fields(mode=mode, title=title, content=content, tags=tags or []),
                 "提交后按内容检查结果公开或送审。",
             )
-        if args.get("tags") or args.get("title") or len(args["content"]) > 2000:
+        if tags or title or len(content) > 2000:
             raise invalid("回复只填写正文，最多 2000 字")
-        if not args.get("post_id"):
+        if not post_id:
             raise invalid("请指定帖子编号")
-        return PreparedWrite.from_args("回复社区帖子", args, "回复将公开展示。")
+        locked = json_fields(mode=mode, content=content, post_id=post_id)
+        if parent_reply_id:
+            locked["parentReplyId"] = parent_reply_id
+        return PreparedWrite("回复社区帖子", locked, "回复将公开展示。")
 
     @tool
     async def search_community_posts(

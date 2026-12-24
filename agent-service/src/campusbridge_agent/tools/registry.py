@@ -10,6 +10,7 @@ from campusbridge_agent.tools.community import community_tools
 from campusbridge_agent.tools.drafts import draft_tools
 from campusbridge_agent.tools.fulfillment import fulfillment_tools
 from campusbridge_agent.tools.matching import matching_tools
+from campusbridge_agent.tools.negotiations import negotiation_tools
 from campusbridge_agent.tools.overview import overview_tools
 from campusbridge_agent.tools.tasks import task_tools
 
@@ -40,6 +41,7 @@ class ToolRegistry:
             *task_tools(business),
             *matching_tools(business),
             *fulfillment_tools(business),
+            *negotiation_tools(business),
             *community_tools(business),
         ]
         return cls(

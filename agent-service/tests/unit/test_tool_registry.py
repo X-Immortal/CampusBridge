@@ -1,3 +1,5 @@
+from inspect import signature
+
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.harness.approval import ApproveOrReject
 from campusbridge_agent.tools.registry import ToolRegistry
@@ -51,6 +53,9 @@ async def test_all_business_tools_and_approve_or_reject_registry():
         for tool in registry.tools.values():
             assert "runtime" not in tool.tool_call_schema.model_fields
             assert "bearer_token" not in tool.tool_call_schema.model_fields
+        for name, prepare in registry.preflight.items():
+            fields = registry.tools[name].tool_call_schema.model_fields
+            signature(prepare).bind(None, None, **dict.fromkeys(fields))
         middleware = ApproveOrReject(registry.preflight)
         assert middleware.interrupt_mode == "batched"
         assert middleware.interrupt_on.keys() == HIGH_IMPACT_TOOLS

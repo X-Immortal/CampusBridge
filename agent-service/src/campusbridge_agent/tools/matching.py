@@ -1,4 +1,4 @@
-from typing import Annotated, Any
+from typing import Annotated
 
 from langchain.tools import tool
 from langgraph.types import Command
@@ -92,34 +92,40 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
 
     def confirm_terms(title: str, risk: str, mode: MatchingMode) -> Preflight:
         async def prepare(
-            context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+            context: AgentRuntimeContext,
+            state: ToolState,
+            *,
+            task_id: int,
+            message: str | None = None,
+            application_id: int | None = None,
         ) -> PreparedWrite:
-            selecting = "application_id" in args
-            task = await load_task(business, context, args["task_id"])
+            selecting = application_id is not None
+            task = await load_task(business, context, task_id)
             if task.status != TaskDetailViewStatus.OPEN or task.matching_mode != mode:
                 raise invalid("任务招募状态或接单方式已变，请重新查看")
             if (task.requester_id == context.user_id) != selecting:
                 raise invalid("请按当前任务角色选择操作")
-            locked = {
-                **args,
+            locked: ToolData = {
+                "taskId": task_id,
                 **editable_fields(task),
-                "terms_version": required(task.terms_version),
+                "termsVersion": required(task.terms_version),
             }
-            if selecting:
+            if message is not None:
+                locked["message"] = message
+            if application_id is not None:
+                locked["applicationId"] = application_id
                 seen = context.viewed
-                if seen.application_id and seen.application_id != args["application_id"]:
+                if seen.application_id and seen.application_id != application_id:
                     raise invalid("所选申请已变化，请重新选择")
                 candidates = await call(
                     context,
-                    list_applications.asyncio_detailed(
-                        client=business.client, task_id=args["task_id"]
-                    ),
+                    list_applications.asyncio_detailed(client=business.client, task_id=task_id),
                 )
                 candidate = next(
                     (
                         row
                         for row in candidates
-                        if row.application_id == args["application_id"]
+                        if row.application_id == application_id
                         and row.status == TaskCandidateViewStatus.PENDING
                     ),
                     None,
@@ -133,17 +139,19 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                         message=candidate.message,
                     )
                 )
-            return PreparedWrite.from_args(title, locked, terms_notice(context, task) + risk)
+            return PreparedWrite(title, locked, terms_notice(context, task) + risk)
 
         return prepare
 
     async def prepare_withdrawal(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+        context: AgentRuntimeContext, state: ToolState, *, application_id: int
     ) -> PreparedWrite:
         seen = context.viewed.application_id
-        if seen and seen != args["application_id"]:
+        if seen and seen != application_id:
             raise invalid("所选申请已变化，请重新选择")
-        return PreparedWrite.from_args("撤回接单申请", args, "撤回后发布者无法选定该申请。")
+        return PreparedWrite(
+            "撤回接单申请", {"applicationId": application_id}, "撤回后发布者无法选定该申请。"
+        )
 
     @tool
     async def list_my_applications(
