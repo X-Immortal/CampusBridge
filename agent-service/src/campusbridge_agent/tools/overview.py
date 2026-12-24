@@ -8,10 +8,16 @@ from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
 from campusbridge_agent.clients.generated.api.notifications import list_1 as list_notifications
 from campusbridge_agent.clients.generated.api.notifications import unread_count
+from campusbridge_agent.clients.generated.api.points import account
 from campusbridge_agent.clients.generated.api.public_reviews import list_ as public_reviews
 from campusbridge_agent.clients.generated.api.reviews import list_reviews
 from campusbridge_agent.clients.generated.api.tasks import pending_task_count, task_overview
-from campusbridge_agent.clients.generated.api.users import get_user_homepage, search_users
+from campusbridge_agent.clients.generated.api.users import (
+    get_my_profile,
+    get_user_homepage,
+    search_users,
+)
+from campusbridge_agent.clients.generated.api.verifications import get_my_verification
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import BusinessTool, clipped, paged, project
 
@@ -49,6 +55,25 @@ REPUTATION_FIELDS = (
 
 
 def overview_tools(business: BusinessApi) -> list[BusinessTool]:
+    @tool
+    async def get_my_account_overview(runtime: ToolRuntime[AgentRuntimeContext]) -> dict[str, Any]:
+        """读取本人当前账户、实名状态、信用和积分签到情况。"""
+        context = runtime.context
+        profile, points, verification = await asyncio.gather(
+            business.call(context, get_my_profile.asyncio_detailed(client=business.client)),
+            business.call(context, account.asyncio_detailed(client=business.client)),
+            business.call(
+                context, get_my_verification.asyncio_detailed(client=business.client), optional=True
+            ),
+        )
+        return clipped(
+            {
+                **project(profile, "nickname", "campus", "verified"),
+                **project(points, "balance", "frozenBalance", "checkedInToday"),
+                "verification": project(verification, "status", "rejectReason"),
+            }
+        )
+
     @tool
     async def get_user_public_profile(
         user_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
@@ -183,6 +208,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
         }
 
     return [
+        BusinessTool(get_my_account_overview),
         BusinessTool(get_user_public_profile),
         BusinessTool(list_unread_notifications),
         BusinessTool(list_pending_tasks),

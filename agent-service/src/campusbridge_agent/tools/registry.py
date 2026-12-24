@@ -6,6 +6,7 @@ from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.tools.common import Preflight, RestoreApproval, require_verified
 from campusbridge_agent.tools.community import community_tools
+from campusbridge_agent.tools.drafts import draft_tools
 from campusbridge_agent.tools.fulfillment import fulfillment_tools
 from campusbridge_agent.tools.matching import matching_tools
 from campusbridge_agent.tools.overview import overview_tools
@@ -23,6 +24,7 @@ class ToolRegistry:
     def build(cls, business: BusinessApi) -> "ToolRegistry":
         entries = [
             *overview_tools(business),
+            *draft_tools(business),
             *task_tools(business),
             *matching_tools(business),
             *fulfillment_tools(business),

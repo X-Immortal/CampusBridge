@@ -15,14 +15,9 @@ from campusbridge_agent.clients.generated.api.task_applications import (
     withdraw_application,
 )
 from campusbridge_agent.clients.generated.api.tasks import accept_direct
-from campusbridge_agent.clients.generated.api.tasks import list_my_tasks as my_tasks
 from campusbridge_agent.clients.generated.models.create_task_application_request import (
     CreateTaskApplicationRequest,
 )
-from campusbridge_agent.clients.generated.models.list_my_tasks_category import ListMyTasksCategory
-from campusbridge_agent.clients.generated.models.list_my_tasks_role import ListMyTasksRole
-from campusbridge_agent.clients.generated.models.list_my_tasks_sort_by import ListMyTasksSortBy
-from campusbridge_agent.clients.generated.models.list_my_tasks_status import ListMyTasksStatus
 from campusbridge_agent.clients.generated.models.page_my_applications_sort_by import (
     PageMyApplicationsSortBy,
 )
@@ -32,7 +27,6 @@ from campusbridge_agent.clients.generated.models.page_my_applications_status imp
 from campusbridge_agent.clients.generated.models.task_candidate_view_status import (
     TaskCandidateViewStatus,
 )
-from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
 from campusbridge_agent.clients.generated.models.task_detail_view_matching_mode import (
     TaskDetailViewMatchingMode as MatchingMode,
 )
@@ -53,23 +47,6 @@ from campusbridge_agent.tools.common import (
 )
 from campusbridge_agent.tools.tasks import CARD_FIELDS, terms_notice
 
-TASK_FIELDS = (
-    *CARD_FIELDS,
-    "candidateCount",
-    "rejectionReason",
-    "cancellationReason",
-    "escrowStatus",
-    "autoConfirmAt",
-    "cancellationAt",
-    "myRole",
-    "description",
-    "completionStandard",
-    "requesterId",
-    "requesterName",
-    "providerId",
-    "providerName",
-    "createdAt",
-)
 APPLICATION_FIELDS = (
     "id",
     "applicationId",
@@ -81,27 +58,6 @@ APPLICATION_FIELDS = (
     "status",
     "createdAt",
 )
-
-
-def task_projection(task: TaskDetailView) -> dict[str, Any]:
-    data = project(task, *TASK_FIELDS)
-    data["routeHintAvailable"] = bool(task.route_hint)
-    for key, reputation in (
-        ("requesterReputation", task.requester_reputation),
-        ("providerReputation", task.provider_reputation),
-    ):
-        if reputation:
-            data[key] = project(
-                reputation, "userId", "verified", "completedCount", "positiveRate", "reviewCount"
-            )
-    return data
-
-
-def task_reference(task: TaskDetailView) -> dict[str, Any]:
-    ref = {"task_id": required(task.id)}
-    if task.terms_version:
-        ref["terms_version"] = task.terms_version
-    return ref
 
 
 def matching_tools(business: BusinessApi) -> list[BusinessTool]:
@@ -153,41 +109,6 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         if seen and seen != args["application_id"]:
             raise invalid("所选申请已变化，请重新选择")
         return PreparedWrite.from_args("撤回接单申请", args, "撤回后发布者无法选定该申请。")
-
-    @tool
-    async def get_task_detail(
-        task_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
-    ) -> Command:
-        """查看任务需求、发布者和接单者、招募与履约状态。"""
-        task = await load_task(business, runtime.context, task_id)
-        return tool_result(runtime, task_projection(task), active_task_context=task_reference(task))
-
-    @tool
-    async def list_my_tasks(
-        runtime: ToolRuntime[AgentRuntimeContext],
-        role: ListMyTasksRole | None = None,
-        status: ListMyTasksStatus | None = None,
-        category: ListMyTasksCategory | None = None,
-        sort_by: ListMyTasksSortBy | None = None,
-        keyword: str | None = None,
-        page: Page = 1,
-        size: Size = 5,
-    ) -> dict[str, Any]:
-        """按发布者或接单者角色、状态、品类和关键词查询本人任务。"""
-        result = await call(
-            runtime.context,
-            my_tasks.asyncio_detailed(
-                client=business.client,
-                role=role or UNSET,
-                status=status or UNSET,
-                category=category or UNSET,
-                sort_by=sort_by or UNSET,
-                keyword=keyword or UNSET,
-                page=page,
-                size=size,
-            ),
-        )
-        return paged(result, lambda row: project(row, *TASK_FIELDS), size=size)
 
     @tool
     async def list_my_applications(
@@ -332,8 +253,6 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         return tool_result(runtime, project(result, *APPLICATION_FIELDS))
 
     return [
-        BusinessTool(get_task_detail),
-        BusinessTool(list_my_tasks),
         BusinessTool(list_my_applications),
         BusinessTool(
             accept_task_directly,

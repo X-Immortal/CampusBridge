@@ -66,7 +66,7 @@ from campusbridge_agent.tools.common import (
     project,
     tool_result,
 )
-from campusbridge_agent.tools.matching import task_projection, task_reference
+from campusbridge_agent.tools.tasks import task_projection, task_reference
 
 Reason = Annotated[str, Field(min_length=1, max_length=300, pattern=r"\S")]
 PROOF_FIELDS = ("id", "taskId", "deliveryDeadline", "submittedAt", "rejectedAt", "rejectReason")
