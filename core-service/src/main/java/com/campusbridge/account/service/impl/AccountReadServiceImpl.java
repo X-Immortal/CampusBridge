@@ -10,6 +10,9 @@ import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiPaths;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,10 +20,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class AccountReadServiceImpl implements AccountReadService {
+public class AccountReadServiceImpl implements AccountReadService, UserDetailsService {
     private final UserMapper users;
     private final CampusVerificationMapper verifications;
     private final ApiPaths apiPaths;
+
+    @Override
+    public UserDetails loadUserByUsername(String email) {
+        var account = users.byEmail(email);
+        if (account == null) {
+            throw new UsernameNotFoundException("Unknown account");
+        }
+        return org.springframework.security.core.userdetails.User.withUsername(account.getId().toString())
+                .password(account.getPasswordHash()).roles(account.getRole().name())
+                .disabled(!Integer.valueOf(1).equals(account.getEnabled())).build();
+    }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)

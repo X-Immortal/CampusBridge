@@ -146,6 +146,8 @@ class PackageBoundaryTest {
             for (Path file : paths.filter(path -> path.toString().endsWith(".java")).toList()) {
                 Path relative = JAVA_ROOT.relativize(file);
                 String module = relative.getName(0).toString();
+                String source = Files.readString(file);
+                checkModuleReferences(relative, module, source, violations);
                 if (!MODULES.contains(module)) {
                     continue;
                 }
@@ -154,8 +156,6 @@ class PackageBoundaryTest {
                 if (!allowedPackages.contains(layer)) {
                     violations.add(relative + " must belong to one of " + new TreeSet<>(allowedPackages));
                 }
-                String source = Files.readString(file);
-                checkModuleReferences(relative, module, source, violations);
                 checkStorageBoundaries(relative, layer, source, violations);
                 for (String line : source.lines().toList()) {
                     if (!line.startsWith("import com.campusbridge.")) {
@@ -194,10 +194,10 @@ class PackageBoundaryTest {
             if (owner.equals("common")) {
                 violations.add(path + " must not depend on business module " + module);
             }
-            if (!references.group(2).equals("mapper")) {
-                continue;
+            String layer = references.group(2);
+            if (layer.equals("mapper") || (layer.equals("service") && references.group(3).equals("impl"))) {
+                violations.add(path + " must use the owning module service for " + module);
             }
-            violations.add(path + " must use the owning module service for " + references.group(3));
         }
     }
 
