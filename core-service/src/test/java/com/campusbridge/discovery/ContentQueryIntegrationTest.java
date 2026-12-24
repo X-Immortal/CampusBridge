@@ -1,4 +1,4 @@
-package com.campusbridge.integration;
+package com.campusbridge.discovery;
 
 import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.error.BusinessException;
@@ -11,31 +11,22 @@ import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.discovery.enums.ContentSort;
 import com.campusbridge.discovery.mapper.ContentMapper;
 import com.campusbridge.discovery.service.impl.ContentServiceImpl;
+import com.campusbridge.support.MapperTestSupport;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
-import java.sql.Connection;
-import java.sql.DriverManager;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.apache.ibatis.mapping.Environment;
-import org.apache.ibatis.session.Configuration;
-import org.apache.ibatis.session.SqlSession;
-import org.apache.ibatis.session.SqlSessionFactoryBuilder;
-import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class ContentQueryIntegrationTest {
+class ContentQueryIntegrationTest extends MapperTestSupport {
     private static final String INSERT_POST = """
             INSERT INTO posts(author_id,title,content,status,created_at,updated_at)
             VALUES (?,?,'Body',?,?,?)
@@ -53,30 +44,11 @@ class ContentQueryIntegrationTest {
     private long follower;
     private long firstFileId;
     private long secondFileId;
-    private Connection connection;
-    private SqlSession session;
-    private JdbcTemplate jdbc;
     private ContentServiceImpl content;
 
     @BeforeEach
     void initializeFixture() throws Exception {
-        String mysqlUrl = System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL");
-        boolean mysql = mysqlUrl != null && !mysqlUrl.isBlank();
-        connection = mysql
-                ? DriverManager.getConnection(mysqlUrl,
-                        System.getenv().getOrDefault("CAMPUSBRIDGE_TEST_MYSQL_USER", "root"),
-                        System.getenv().getOrDefault("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD", ""))
-                : DriverManager.getConnection(
-                        "jdbc:h2:mem:content_" + keyword + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE", "sa", "");
-        var dataSource = new SingleConnectionDataSource(connection, true);
-        jdbc = new JdbcTemplate(dataSource);
-        if (mysql) {
-            assertThat(connection.getCatalog()).endsWith("_test");
-        } else {
-            createH2Tables();
-        }
-
-        connection.setAutoCommit(false);
+        content = new ContentServiceImpl(openMapper(ContentMapper.class), new ApiPaths(""));
         author = insert("INSERT INTO users(email,password_hash) VALUES (?,'unused')", keyword + "@example.test");
         jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES (?,'同学一')", author);
         follower = insert("INSERT INTO users(email,password_hash) VALUES (?,'unused')", keyword + "+f@example.test");
@@ -84,21 +56,6 @@ class ContentQueryIntegrationTest {
         firstFileId = insertFile("first.png");
         secondFileId = insertFile("second.png");
         baseTime = jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", LocalDateTime.class).withNano(0);
-
-        var configuration = new Configuration(new Environment("test", new JdbcTransactionFactory(), dataSource));
-        configuration.setMapUnderscoreToCamelCase(true);
-        configuration.addMapper(ContentMapper.class);
-        session = new SqlSessionFactoryBuilder().build(configuration).openSession(false);
-        content = new ContentServiceImpl(session.getMapper(ContentMapper.class), new ApiPaths(""));
-    }
-
-    @AfterEach
-    void rollbackFixture() throws Exception {
-        try (var openConnection = connection; var openSession = session) {
-            if (openConnection != null && !openConnection.getAutoCommit()) {
-                openConnection.rollback();
-            }
-        }
     }
 
     @Test
@@ -405,37 +362,5 @@ class ContentQueryIntegrationTest {
             return statement;
         }, key);
         return key.getKey().longValue();
-    }
-
-    private void createH2Tables() {
-        jdbc.execute("CREATE TABLE users(id BIGINT AUTO_INCREMENT PRIMARY KEY,email VARCHAR(120),password_hash TEXT)");
-        jdbc.execute("CREATE TABLE user_profiles(user_id BIGINT PRIMARY KEY,nickname VARCHAR(50),"+
-                "avatar_file_id BIGINT)");
-        jdbc.execute("""
-                CREATE TABLE posts (
-                    id BIGINT AUTO_INCREMENT PRIMARY KEY, author_id BIGINT,
-                    title VARCHAR(100), content TEXT, status VARCHAR(30), comments_closed BOOLEAN DEFAULT FALSE,
-                    reply_count INT, like_count INT, mark_count INT,
-                    created_at TIMESTAMP, updated_at TIMESTAMP)
-                """);
-        jdbc.execute("CREATE TABLE post_tags(post_id BIGINT, tag VARCHAR(20), slot INT)");
-        jdbc.execute("CREATE TABLE post_files(post_id BIGINT, file_id BIGINT, sort_order INT)");
-        jdbc.execute("CREATE TABLE files(id BIGINT AUTO_INCREMENT PRIMARY KEY, uploader_id BIGINT,"
-                + " purpose VARCHAR(30), relative_path VARCHAR(500), file_name VARCHAR(255),"
-                + " content_type VARCHAR(100), size BIGINT)");
-        jdbc.execute("CREATE TABLE post_interactions (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT,"
-                + " target_type VARCHAR(20), target_id BIGINT, type VARCHAR(20))");
-        jdbc.execute("CREATE TABLE user_follows(follower_id BIGINT, followee_id BIGINT)");
-        jdbc.execute("""
-                CREATE TABLE tasks (
-                    id BIGINT AUTO_INCREMENT PRIMARY KEY, requester_id BIGINT, category VARCHAR(30),
-                    matching_mode VARCHAR(20), title VARCHAR(100), description TEXT, status VARCHAR(30),
-                    campus VARCHAR(50), location VARCHAR(120), delivery_location VARCHAR(120),
-                    completion_standard VARCHAR(500),
-                    reward_type VARCHAR(30), reward_description VARCHAR(200), reward_amount INT,
-                    deadline TIMESTAMP, delivery_deadline TIMESTAMP, provider_id BIGINT,
-                    accepted_at TIMESTAMP, cancelled_at TIMESTAMP, cancellation_reason VARCHAR(40),
-                    created_at TIMESTAMP, updated_at TIMESTAMP)
-                """);
     }
 }
