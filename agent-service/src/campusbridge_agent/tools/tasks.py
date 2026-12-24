@@ -19,6 +19,7 @@ from campusbridge_agent.clients.generated.api.tasks import list_my_tasks as my_t
 from campusbridge_agent.clients.generated.api.tasks import (
     list_tasks,
 )
+from campusbridge_agent.clients.generated.models.applied_task_view import AppliedTaskView
 from campusbridge_agent.clients.generated.models.edit_task_request import EditTaskRequest
 from campusbridge_agent.clients.generated.models.list_my_tasks_category import ListMyTasksCategory
 from campusbridge_agent.clients.generated.models.list_my_tasks_role import ListMyTasksRole
@@ -35,9 +36,8 @@ from campusbridge_agent.clients.generated.models.task_detail_view_reward_type im
 )
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
-from campusbridge_agent.clients.generated.models.task_list_item_view_status import (
-    TaskListItemViewStatus as TaskStatus,
-)
+from campusbridge_agent.clients.generated.models.task_list_item_view import TaskListItemView
+from campusbridge_agent.clients.generated.models.task_view import TaskView
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.errors import AgentErrorCode
@@ -46,10 +46,11 @@ from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
+    ToolData,
     check_selected_task,
     invalid,
+    json_fields,
     paged,
-    project,
     require_verified,
     tool_result,
 )
@@ -62,55 +63,75 @@ from campusbridge_agent.tools.state import (
     parallel_calls,
 )
 
-CARD_FIELDS = (
-    "id",
-    "title",
-    "category",
-    "matchingMode",
-    "rewardType",
-    "rewardAmount",
-    "rewardDescription",
-    "campus",
-    "location",
-    "deliveryLocation",
-    "termsVersion",
-    "requiresProof",
-    "deadline",
-    "deliveryDeadline",
-    "status",
-)
+
+def task_card(task: TaskListItemView | TaskDetailView | AppliedTaskView | TaskView) -> ToolData:
+    return json_fields(
+        id=task.id,
+        title=task.title,
+        category=task.category,
+        matching_mode=task.matching_mode,
+        reward_type=task.reward_type,
+        reward_amount=task.reward_amount,
+        reward_description=task.reward_description,
+        campus=task.campus,
+        location=task.location,
+        delivery_location=task.delivery_location,
+        terms_version=task.terms_version,
+        requires_proof=task.requires_proof,
+        deadline=task.deadline,
+        delivery_deadline=task.delivery_deadline,
+        status=task.status,
+    )
 
 
-CANCELLATION_FIELDS = ("status", "termsVersion", "candidateCount")
-TASK_FIELDS = (
-    *CARD_FIELDS,
-    "candidateCount",
-    "rejectionReason",
-    "cancellationReason",
-    "escrowStatus",
-    "autoConfirmAt",
-    "cancellationAt",
-    "myRole",
-    "description",
-    "completionStandard",
-    "requesterId",
-    "requesterName",
-    "providerId",
-    "providerName",
-    "createdAt",
-)
+def task_summary(task: TaskListItemView | TaskDetailView) -> ToolData:
+    return {
+        **task_card(task),
+        **json_fields(
+            candidate_count=task.candidate_count,
+            rejection_reason=task.rejection_reason,
+            cancellation_reason=task.cancellation_reason,
+            description=task.description,
+            completion_standard=task.completion_standard,
+            requester_id=task.requester_id,
+            requester_name=task.requester_name,
+            provider_id=task.provider_id,
+            provider_name=task.provider_name,
+            created_at=task.created_at,
+        ),
+    }
 
 
-def task_projection(task: TaskDetailView) -> dict[str, Any]:
-    data = project(task, *TASK_FIELDS)
+def cancellation_state(task: TaskDetailView) -> ToolData:
+    return json_fields(
+        status=required(task.status),
+        terms_version=required(task.terms_version),
+        candidate_count=task.candidate_count if task.candidate_count is not UNSET else None,
+    )
+
+
+def task_projection(task: TaskDetailView) -> ToolData:
+    data = task_summary(task)
+    data.update(
+        json_fields(
+            escrow_status=task.escrow_status,
+            auto_confirm_at=task.auto_confirm_at,
+            cancellation_at=task.cancellation_at,
+            my_role=task.my_role,
+        )
+    )
     data["routeHintAvailable"] = bool(task.route_hint)
     for key, reputation in (
         ("requesterReputation", task.requester_reputation),
         ("providerReputation", task.provider_reputation),
     ):
         if reputation:
-            data[key] = project(
-                reputation, "userId", "verified", "completedCount", "positiveRate", "reviewCount"
+            data[key] = json_fields(
+                user_id=reputation.user_id,
+                verified=reputation.verified,
+                completed_count=reputation.completed_count,
+                positive_rate=reputation.positive_rate,
+                review_count=reputation.review_count,
             )
     return data
 
@@ -124,9 +145,7 @@ def task_reference(task: TaskDetailView) -> ActiveTaskContext:
     return ref
 
 
-def task_result(
-    runtime: BusinessRuntime, result: dict[str, Any], ref: ActiveTaskContext
-) -> Command:
+def task_result(runtime: BusinessRuntime, result: ToolData, ref: ActiveTaskContext) -> Command:
     if runtime.context.selection.task_id not in (None, ref["task_id"]) or parallel_calls(
         runtime, {"get_task_detail", "get_fulfillment_detail"}
     ):
@@ -152,7 +171,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         sort_by: ListTasksSortBy = ListTasksSortBy.CREATED_AT_DESC,
         page: Page = 1,
         size: Size = 5,
-    ) -> dict[str, Any]:
+    ) -> Command:
         """按关键词、品类、校区和报酬搜索未过招募截止时间的公开任务。"""
         response = await business.call(
             runtime.context,
@@ -167,7 +186,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
                 size=size,
             ),
         )
-        return paged(response, lambda item: project(item, *CARD_FIELDS), size=size)
+        return tool_result(runtime, paged(response, task_card, size=size))
 
     @tool
     async def get_task_detail(task_id: PositiveId, runtime: BusinessRuntime) -> Command:
@@ -185,7 +204,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         keyword: str | None = None,
         page: Page = 1,
         size: Size = 5,
-    ) -> dict[str, Any]:
+    ) -> Command:
         """按发布者或接单者角色、状态、品类和关键词查询本人任务。"""
         result = await business.call(
             runtime.context,
@@ -200,7 +219,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
                 size=size,
             ),
         )
-        return paged(result, lambda row: project(row, *TASK_FIELDS), size=size)
+        return tool_result(runtime, paged(result, task_summary, size=size))
 
     async def owned_task(context: AgentRuntimeContext, task_id: int) -> TaskDetailView:
         task = await load_task(business, context, task_id)
@@ -243,11 +262,15 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         """审批后修改本人招募中的任务，fields 仅传本次修改，不更改报酬类型或金额。"""
         body = approved_params(runtime).copy()
         body.pop("taskId")
-        if body.pop("routeHintAvailable", True):
+        if body.pop("routeHintAvailable"):
             task = await load_task(business, runtime.context, task_id)
             if task.terms_version != body["termsVersion"]:
                 raise BusinessApiError(AgentErrorCode.APPROVAL_STALE, "任务约定已更新，请重新核对")
-            body.update(project(task, "routeHint"))
+            body.update(
+                json_fields(
+                    route_hint=task.route_hint,
+                )
+            )
         result = await business.call(
             runtime.context,
             edit_task_api.asyncio_detailed(
@@ -256,7 +279,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         )
         return tool_result(
             runtime,
-            project(result, *CARD_FIELDS),
+            task_card(result),
             active_task_context={
                 "task_id": task_id,
                 "terms_version": required(result.terms_version),
@@ -303,7 +326,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
             {
                 **args,
                 **editable_fields(task),
-                **project(task, *CANCELLATION_FIELDS),
+                **cancellation_state(task),
             },
             risk,
         )
@@ -318,8 +341,8 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         context = runtime.context
         locked = approved_params(runtime)
         task = await load_task(business, context, task_id)
-        current = project(task, *CANCELLATION_FIELDS)
-        if any(current.get(key) != locked.get(key) for key in CANCELLATION_FIELDS):
+        current = cancellation_state(task)
+        if any(locked.get(key) != value for key, value in current.items()):
             raise BusinessApiError(
                 AgentErrorCode.APPROVAL_STALE, "任务或申请已更新，请重新确认取消"
             )
@@ -328,7 +351,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
             cancel_task_api.asyncio_detailed(client=business.client, task_id=task_id),
             optional=True,
         )
-        outcome: dict[str, Any] = {"taskId": task_id, "status": TaskStatus.CANCELLED}
+        outcome: ToolData = {"taskId": task_id, "status": TaskDetailViewStatus.CANCELLED}
         if not prefill_new_draft:
             return tool_result(runtime, outcome)
         try:

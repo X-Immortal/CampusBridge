@@ -401,8 +401,10 @@ async def test_each_release_decision_requires_approval(agent, action, initiator,
     assert "时间冲突" in str(events)
     assert ("10 元报酬将退回" in str(events)) == (action == "ACCEPT")
     assert not any(url == path for _, url, *_ in stub.calls)
-    await run(client, thread, resume=approval(events))
+    _, done = await run(client, thread, resume=approval(events))
     assert [sent for _, url, sent, _ in stub.calls if url == path] == [body]
+    result = next(json.loads(e["content"]) for e in done if e["type"] == "TOOL_CALL_RESULT")
+    assert result == {"id": 7, "taskId": 69, "status": status}
 
 
 @pytest.mark.parametrize("initiator, status", [(101, "PENDING"), (202, "EXPIRED")])

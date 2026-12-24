@@ -23,6 +23,8 @@ from campusbridge_agent.clients.generated.models.page_my_applications_sort_by im
 from campusbridge_agent.clients.generated.models.page_my_applications_status import (
     PageMyApplicationsStatus,
 )
+from campusbridge_agent.clients.generated.models.task_application_view import TaskApplicationView
+from campusbridge_agent.clients.generated.models.task_candidate_view import TaskCandidateView
 from campusbridge_agent.clients.generated.models.task_candidate_view_status import (
     TaskCandidateViewStatus,
 )
@@ -39,10 +41,11 @@ from campusbridge_agent.tools.common import (
     BusinessTool,
     Preflight,
     PreparedWrite,
-    clipped,
+    ToolData,
     invalid,
+    json_fields,
     paged,
-    project,
+    task_page,
     tool_result,
 )
 from campusbridge_agent.tools.state import (
@@ -51,19 +54,37 @@ from campusbridge_agent.tools.state import (
     approved_params,
     locked_reference,
 )
-from campusbridge_agent.tools.tasks import CARD_FIELDS, terms_notice
+from campusbridge_agent.tools.tasks import task_card, terms_notice
 
-APPLICATION_FIELDS = (
-    "id",
-    "applicationId",
-    "applicantId",
-    "taskId",
-    "message",
-    "termsVersion",
-    "handledAt",
-    "status",
-    "createdAt",
-)
+
+def application_view(application: TaskApplicationView) -> ToolData:
+    return json_fields(
+        id=application.id,
+        applicant_id=application.applicant_id,
+        task_id=application.task_id,
+        message=application.message,
+        terms_version=application.terms_version,
+        handled_at=application.handled_at,
+        status=application.status,
+        created_at=application.created_at,
+    )
+
+
+def candidate_view(candidate: TaskCandidateView) -> ToolData:
+    return json_fields(
+        application_id=candidate.application_id,
+        applicant_id=candidate.applicant_id,
+        message=candidate.message,
+        status=candidate.status,
+        created_at=candidate.created_at,
+        nickname=candidate.nickname,
+        campus=candidate.campus,
+        avatar_url=candidate.avatar_url,
+        verified=candidate.verified,
+        completed_count=candidate.completed_count,
+        positive_rate=candidate.positive_rate,
+        review_count=candidate.review_count,
+    )
 
 
 def matching_tools(business: BusinessApi) -> list[BusinessTool]:
@@ -105,7 +126,13 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 )
                 if not candidate:
                     raise invalid("申请已失效，请重新选择有效候选人")
-                locked.update(project(candidate, "applicantId", "nickname", "message"))
+                locked.update(
+                    json_fields(
+                        applicant_id=candidate.applicant_id,
+                        nickname=candidate.nickname,
+                        message=candidate.message,
+                    )
+                )
             return PreparedWrite.from_args(title, locked, terms_notice(context, task) + risk)
 
         return prepare
@@ -127,7 +154,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         sort_by: PageMyApplicationsSortBy | None = None,
         page: Page = 1,
         size: Size = 5,
-    ) -> dict[str, Any]:
+    ) -> Command:
         """分页查看本人申请记录、留言及当前结果，撤回前定位申请编号。"""
         result = await call(
             runtime.context,
@@ -141,13 +168,16 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 size=size,
             ),
         )
-        return paged(
-            result,
-            lambda row: {
-                "application": project(row.application, *APPLICATION_FIELDS),
-                "task": project(row.task, *CARD_FIELDS),
-            },
-            size=size,
+        return tool_result(
+            runtime,
+            paged(
+                result,
+                lambda row: {
+                    "application": application_view(required(row.application)),
+                    "task": task_card(required(row.task)),
+                },
+                size=size,
+            ),
         )
 
     @tool
@@ -164,7 +194,14 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
             ),
         )
         return tool_result(
-            runtime, project(result, "id", "taskId", "status", "acceptedAt", "title")
+            runtime,
+            json_fields(
+                id=result.id,
+                task_id=task_id,
+                status=result.status,
+                accepted_at=result.accepted_at,
+                title=result.title,
+            ),
         )
 
     @tool
@@ -185,7 +222,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 ),
             ),
         )
-        return tool_result(runtime, project(result, *APPLICATION_FIELDS))
+        return tool_result(runtime, application_view(result))
 
     @tool
     async def withdraw_task_application(
@@ -198,7 +235,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 client=business.client, application_id=application_id
             ),
         )
-        return tool_result(runtime, project(result, *APPLICATION_FIELDS))
+        return tool_result(runtime, application_view(result))
 
     @tool
     async def list_task_applications(
@@ -206,37 +243,13 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
-    ) -> dict[str, Any]:
+    ) -> Command:
         """由任务发布者查询申请及候选人的公开评价、完成数与留言。"""
         context = runtime.context
         candidates = await call(
             context, list_applications.asyncio_detailed(client=business.client, task_id=task_id)
         )
-        start = (page - 1) * size
-        selected = candidates[start : start + size]
-        return clipped(
-            {
-                "taskId": task_id,
-                "items": [
-                    project(
-                        item,
-                        *APPLICATION_FIELDS,
-                        "nickname",
-                        "campus",
-                        "avatarUrl",
-                        "verified",
-                        "completedCount",
-                        "positiveRate",
-                        "reviewCount",
-                    )
-                    for item in selected
-                ],
-                "total": len(candidates),
-                "hasMore": start + size < len(candidates),
-                "page": page,
-                "size": size,
-            }
-        )
+        return tool_result(runtime, task_page(task_id, candidates, page, size, candidate_view))
 
     @tool
     async def select_task_applicant(
@@ -254,7 +267,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 ),
             ),
         )
-        return tool_result(runtime, project(result, *APPLICATION_FIELDS))
+        return tool_result(runtime, application_view(result))
 
     return [
         BusinessTool(list_my_applications),

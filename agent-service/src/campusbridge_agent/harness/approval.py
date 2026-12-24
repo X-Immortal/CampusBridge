@@ -32,7 +32,7 @@ from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApprovalParams, PendingApproval
-from campusbridge_agent.tools.common import check_selected_task, clipped, model_output
+from campusbridge_agent.tools.common import check_selected_task, clipped
 from campusbridge_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -188,18 +188,7 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         if call["name"] not in self.registry.preflight:
             try:
                 self.registry.check_access(call["name"], context)
-                output = await handler(request)
-                if (
-                    call["name"] in self.registry.tools
-                    and isinstance(output, ToolMessage)
-                    and isinstance(output.content, str)
-                ):
-                    try:
-                        payload = json.loads(output.content)
-                    except (ValueError, TypeError):
-                        payload = output.content
-                    return output.model_copy(update={"content": model_output(payload)})
-                return output
+                return await handler(request)
             except BusinessApiError as exc:
                 if exc.http_status == 401:
                     raise

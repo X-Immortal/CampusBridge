@@ -19,6 +19,7 @@ from campusbridge_agent.clients.generated.api.tasks import (
     reject_completion,
     submit_completion_with_images,
 )
+from campusbridge_agent.clients.generated.models.completion_proof_view import CompletionProofView
 from campusbridge_agent.clients.generated.models.completion_reason_request import (
     CompletionReasonRequest,
 )
@@ -60,10 +61,12 @@ from campusbridge_agent.schemas import Deadline, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
+    ToolData,
     confirm,
     invalid,
+    json_fields,
     paged,
-    project,
+    task_page,
     tool_result,
 )
 from campusbridge_agent.tools.state import (
@@ -75,7 +78,17 @@ from campusbridge_agent.tools.state import (
 from campusbridge_agent.tools.tasks import task_projection, task_reference, task_result
 
 Reason = Annotated[str, Field(min_length=1, max_length=300, pattern=r"\S")]
-PROOF_FIELDS = ("id", "taskId", "deliveryDeadline", "submittedAt", "rejectedAt", "rejectReason")
+
+
+def proof_summary(proof: CompletionProofView) -> ToolData:
+    return json_fields(
+        id=proof.id,
+        task_id=proof.task_id,
+        delivery_deadline=proof.delivery_deadline,
+        submitted_at=proof.submitted_at,
+        rejected_at=proof.rejected_at,
+        reject_reason=proof.reject_reason,
+    )
 
 
 class CompletionAction(StrEnum):
@@ -133,7 +146,13 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
             ),
             None,
         )
-        locked = {**args, **project(task, "title", "deliveryDeadline")}
+        locked = {
+            **args,
+            **json_fields(
+                title=task.title,
+                delivery_deadline=task.delivery_deadline,
+            ),
+        }
         refund = ""
         if task.reward_type == TaskDetailViewRewardType.ONLINE:
             refund = f"解除后托管的 {task.reward_amount} 元报酬将退回发布者。"
@@ -151,7 +170,13 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
             raise invalid("发起人可撤回，另一方可同意或拒绝")
         if action != ReleaseAction.REJECT and args.get("rejection_reason") is not None:
             raise invalid("仅拒绝解除申请时可填写拒绝理由")
-        locked.update(project(pending, "reason", "initiatorId", "expiresAt"))
+        locked.update(
+            json_fields(
+                reason=pending.reason,
+                initiator_id=pending.initiator_id,
+                expires_at=pending.expires_at,
+            )
+        )
         if action == ReleaseAction.ACCEPT:
             return PreparedWrite.from_args("同意解除任务", locked, "同意后取消任务。" + refund)
         title = "拒绝解除申请" if action == ReleaseAction.REJECT else "撤回解除申请"
@@ -187,11 +212,18 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
             raise invalid("请在原生履约详情核对本轮图片后再提交操作")
         locked = {
             **args,
-            **project(task, "title", "rewardType", "rewardAmount"),
+            **json_fields(
+                title=task.title,
+                reward_type=task.reward_type,
+                reward_amount=task.reward_amount,
+            ),
             "proof_id": required(proof.id),
             "attachment_count": attachments,
             "description": required(proof.description),
-            **project(proof, "submittedAt", "deliveryDeadline"),
+            **json_fields(
+                submitted_at=proof.submitted_at,
+                delivery_deadline=proof.delivery_deadline,
+            ),
         }
         if args["action"] == CompletionAction.CONFIRM:
             if args.get("reason"):
@@ -224,7 +256,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         status: ListMyTasksStatus = ListMyTasksStatus.IN_PROGRESS,
         page: Page = 1,
         size: Size = 5,
-    ) -> dict[str, Any]:
+    ) -> Command:
         """按本人角色和任务状态查询履约进度，默认查看执行中的任务。"""
         response = await call(
             runtime.context,
@@ -232,19 +264,21 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 client=business.client, role=role or UNSET, status=status, page=page, size=size
             ),
         )
-        return paged(
-            response,
-            lambda row: project(
-                row,
-                "id",
-                "title",
-                "providerId",
-                "requesterId",
-                "acceptedAt",
-                "deliveryDeadline",
-                "status",
+        return tool_result(
+            runtime,
+            paged(
+                response,
+                lambda row: json_fields(
+                    id=row.id,
+                    title=row.title,
+                    provider_id=row.provider_id,
+                    requester_id=row.requester_id,
+                    accepted_at=row.accepted_at,
+                    delivery_deadline=row.delivery_deadline,
+                    status=row.status,
+                ),
+                size=size,
             ),
-            size=size,
         )
 
     @tool
@@ -264,23 +298,28 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 **task_projection(task),
                 "submissions": [
                     {
-                        **project(item.proof, *PROOF_FIELDS),
+                        **proof_summary(required(item.proof)),
                         "attachmentCount": len(or_else(item.attachments, [])),
                     }
                     for item in or_else(task.submissions, [])
                 ],
-                "dispute": project(task.dispute, "id", "status", "ruling"),
+                "dispute": json_fields(
+                    id=task.dispute.id,
+                    status=task.dispute.status,
+                    ruling=task.dispute.ruling,
+                )
+                if task.dispute
+                else {},
                 "negotiations": [
-                    project(
-                        item,
-                        "id",
-                        "status",
-                        "initiatorId",
-                        "expiresAt",
-                        "reason",
-                        "rejectionReason",
-                        "expiryReason",
-                        "handledAt",
+                    json_fields(
+                        id=item.id,
+                        status=item.status,
+                        initiator_id=item.initiator_id,
+                        expires_at=item.expires_at,
+                        reason=item.reason,
+                        rejection_reason=item.rejection_reason,
+                        expiry_reason=item.expiry_reason,
+                        handled_at=item.handled_at,
                     )
                     for item in or_else(task.negotiations, [])
                 ],
@@ -294,32 +333,29 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
-    ) -> dict[str, Any]:
+    ) -> Command:
         """按任务分页查看延期与补交造成的期限变化。"""
         task = await load_task(business, runtime.context, task_id)
         changes = [
             row for row in or_else(task.history, []) if row.original_deadline and row.new_deadline
         ]
-        start = (page - 1) * size
-        return {
-            "taskId": task_id,
-            "page": page,
-            "size": size,
-            "total": len(changes),
-            "hasMore": start + size < len(changes),
-            "items": [
-                project(
-                    row,
-                    "eventType",
-                    "originalDeadline",
-                    "newDeadline",
-                    "note",
-                    "createdAt",
-                    "operatorId",
-                )
-                for row in changes[start : start + size]
-            ],
-        }
+        return tool_result(
+            runtime,
+            task_page(
+                task_id,
+                changes,
+                page,
+                size,
+                lambda row: json_fields(
+                    event_type=row.event_type,
+                    original_deadline=row.original_deadline,
+                    new_deadline=row.new_deadline,
+                    note=row.note,
+                    created_at=row.created_at,
+                    operator_id=row.operator_id,
+                ),
+            ),
+        )
 
     @tool
     async def submit_completion_proof(
@@ -336,7 +372,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 body=SubmitCompletionRequest(description=description),
             ),
         )
-        return tool_result(runtime, project(result, *PROOF_FIELDS))
+        return tool_result(runtime, proof_summary(result))
 
     @tool
     async def handle_completion_proof(
@@ -388,7 +424,14 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 body=ExtendTaskRequest(delivery_deadline=business_time(delivery_deadline)),
             ),
         )
-        return tool_result(runtime, project(result, "id", "status", "deliveryDeadline"))
+        return tool_result(
+            runtime,
+            json_fields(
+                id=result.id,
+                status=result.status,
+                delivery_deadline=result.delivery_deadline,
+            ),
+        )
 
     @tool
     async def handle_task_release(
@@ -410,7 +453,15 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 ),
             ),
         )
-        return tool_result(runtime, project(result, "id", "taskId", "status", "handledAt"))
+        return tool_result(
+            runtime,
+            json_fields(
+                id=result.id,
+                task_id=task_id,
+                status=result.status,
+                handled_at=result.handled_at,
+            ),
+        )
 
     @tool
     async def request_task_release(
@@ -427,7 +478,15 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 body=ProposeNegotiationRequest(reason=reason),
             ),
         )
-        return tool_result(runtime, project(result, "id", "taskId", "status", "expiresAt"))
+        return tool_result(
+            runtime,
+            json_fields(
+                id=result.id,
+                task_id=task_id,
+                status=result.status,
+                expires_at=result.expires_at,
+            ),
+        )
 
     @tool
     async def manage_task_dispute(
@@ -447,7 +506,11 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                     client=business.client, task_id=task_id, body=OpenDisputeRequest(reason=text)
                 ),
             )
-            data = project(result, "id", "taskId", "status")
+            data = json_fields(
+                id=result.id,
+                task_id=result.task_id,
+                status=result.status,
+            )
         else:
             if dispute_id is None:
                 raise invalid("补证须指定争议编号")
@@ -477,7 +540,14 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 body=CreateReviewRequest(rating=rating, comment=comment or UNSET),
             ),
         )
-        return tool_result(runtime, project(result, "id", "taskId", "rating"))
+        return tool_result(
+            runtime,
+            json_fields(
+                id=result.id,
+                task_id=result.task_id,
+                rating=result.rating,
+            ),
+        )
 
     return [
         BusinessTool(list_my_fulfillments),

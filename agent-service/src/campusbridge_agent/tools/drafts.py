@@ -37,9 +37,10 @@ from campusbridge_agent.schemas import ApprovalParams, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
+    ToolData,
     invalid,
+    json_fields,
     paged,
-    project,
     tool_result,
 )
 from campusbridge_agent.tools.state import (
@@ -50,7 +51,7 @@ from campusbridge_agent.tools.state import (
 )
 
 
-def require_publish_fields(fields: dict) -> None:
+def require_publish_fields(fields: ToolData) -> None:
     required_keys = [
         to_camel(field.name)
         for field in attrs.fields(CreateTaskRequest)
@@ -80,7 +81,7 @@ def parallel_drafts(runtime: BusinessRuntime) -> bool:
     return parallel_calls(runtime, {"get_task_draft", "save_task_draft", "copy_task_to_draft"})
 
 
-def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: dict[str, Any]) -> Command:
+def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: ToolData) -> Command:
     return tool_result(
         runtime,
         result,
@@ -147,7 +148,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         sort_by: PageTaskDraftsSortBy | None = None,
         page: Page = 1,
         size: Size = 5,
-    ) -> dict[str, Any]:
+    ) -> Command:
         """按关键词分页查询本人草稿摘要和版本。"""
         drafts = await business.call(
             runtime.context,
@@ -159,13 +160,21 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
                 size=size,
             ),
         )
-        return paged(
-            drafts,
-            lambda draft: {
-                "draftId": required(draft.id),
-                **project(draft, "title", "category", "updatedAt", "draftVersion"),
-            },
-            size=size,
+        return tool_result(
+            runtime,
+            paged(
+                drafts,
+                lambda draft: {
+                    "draftId": required(draft.id),
+                    **json_fields(
+                        title=draft.title,
+                        category=draft.category,
+                        updated_at=draft.updated_at,
+                        draft_version=draft.draft_version,
+                    ),
+                },
+                size=size,
+            ),
         )
 
     @tool
@@ -213,7 +222,11 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             if version != draft.draft_version:
                 return show_draft(runtime, draft)
             values = editable_fields(draft)
-            values.update(project(draft, "routeHint"))
+            values.update(
+                json_fields(
+                    route_hint=draft.route_hint,
+                )
+            )
         values.update(fields.patch())
         body = SaveTaskDraftRequest.from_dict({k: v for k, v in values.items() if v is not None})
         try:
@@ -237,7 +250,12 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         assert draft is not None
         draft_id = required(draft.id)
         body = CreateTaskRequest.from_dict(
-            {**editable_fields(draft), **project(draft, "routeHint")}
+            {
+                **editable_fields(draft),
+                **json_fields(
+                    route_hint=draft.route_hint,
+                ),
+            }
         )
         published = await business.call(
             runtime.context,
@@ -251,14 +269,13 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         return finish_draft(
             runtime,
             draft_id,
-            project(
-                published,
-                "id",
-                "status",
-                "title",
-                "termsVersion",
-                "rewardType",
-                "rewardAmount",
+            json_fields(
+                id=published.id,
+                status=published.status,
+                title=published.title,
+                terms_version=published.terms_version,
+                reward_type=published.reward_type,
+                reward_amount=published.reward_amount,
             ),
         )
 
