@@ -282,3 +282,28 @@ browserTest('解禁二次确认后刷新账号状态', async page => {
   await button(page, '封禁').waitFor()
   assert.deepEqual(writes, ['POST'])
 })
+
+browserTest('普通用户直达管理页面时回到发现，不查询管理数据', async page => {
+  const requests: string[] = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/v1/admin/')) requests.push(path)
+  })
+  await page.goto('/admin/verifications')
+  await page.waitForURL('/')
+  await page.getByRole('link', { name: '发现', exact: true }).first().waitFor()
+  assert.deepEqual(requests, [])
+})
+
+browserTest('管理员直达普通用户任务页时转到运营看板，不读取任务详情', async page => {
+  await signInAdmin(page)
+  const requests: string[] = []
+  await page.route('**/api/v1/tasks/1', route => {
+    requests.push(route.request().url())
+    return result(route, null)
+  })
+  await page.goto('/tasks/1')
+  await page.waitForURL('/admin')
+  await page.getByRole('heading', { name: '运营看板' }).waitFor()
+  assert.deepEqual(requests, [])
+})

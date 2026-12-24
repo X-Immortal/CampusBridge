@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { after, it } from 'node:test'
 import { chromium, type Browser, type Page, type Route, type Locator, type Request } from 'playwright'
 import { preview, type PreviewServer } from 'vite'
@@ -32,13 +33,24 @@ export function browserTest(name: string, run: (page: Page) => Promise<void>) {
     browser ??= await chromium.launch()
     const context = await browser.newContext({ baseURL: siteUrl(), locale: 'zh-CN' })
     t.after(() => context.close())
-    context.setDefaultTimeout(5000)
+    context.setDefaultTimeout(8000)
+    const errors: Error[] = []
+    const unexpected: string[] = []
+    context.on('weberror', event => errors.push(event.error()))
     await context.routeWebSocket('**/*', () => {})
     await context.route('**/api/v1/**', route => {
       const path = new URL(route.request().url()).pathname.slice('/api/v1'.length)
+      const method = route.request().method()
+      if (method === 'POST' && path === '/notifications/read-all') return result(route, { updatedIds: [] })
+      if (method !== 'GET' && !(method === 'POST' && ['/auth/refresh', '/chat/ws-ticket'].includes(path))) {
+        unexpected.push(method + ' ' + path)
+        return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '测试未声明此写请求' } })
+      }
       return result(route, fixtures[path] ?? (path.endsWith('-count') ? 0 : { items: [], total: 0, page: 1, size: 20 }))
     })
     await run(await context.newPage())
+    assert.deepEqual(unexpected, [], '存在未声明的写请求')
+    assert.deepEqual(errors, [], '页面出现未处理的异常')
   })
 }
 

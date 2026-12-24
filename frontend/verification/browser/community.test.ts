@@ -276,3 +276,22 @@ browserTest('调整视口时发现页同步切换新标签打开方式和推荐�
   await recommendation.waitFor()
   assert.equal(await link.getAttribute('target'), '_blank')
 })
+
+browserTest('取消关注失败保留原状态，重试成功后恢复关注按钮', async page => {
+  const writes: string[] = []
+  await page.route('**/api/v1/users/4/profile', route => result(route, {
+    userId: 4, nickname: '小林', followedByCurrentUser: writes.length < 2
+  }))
+  await page.route('**/api/v1/users/4/follow', route => {
+    writes.push(route.request().method())
+    if (writes.length === 1) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '取消关注失败' } })
+    return result(route, null)
+  })
+  await page.goto('/users/4')
+  const following = page.getByRole('button', { name: '已关注' })
+  await following.click()
+  await page.getByText('取消关注失败').waitFor()
+  await following.click()
+  await page.getByRole('button', { name: '关注', exact: true }).waitFor()
+  assert.deepEqual(writes, ['DELETE', 'DELETE'])
+})
