@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from langchain_core.tools import BaseTool
 
 from campusbridge_agent.clients.business_api import BusinessApi
-from campusbridge_agent.memory.threads import Threads
 from campusbridge_agent.tools.common import Preflight
 from campusbridge_agent.tools.community import community_tools
 from campusbridge_agent.tools.fulfillment import fulfillment_tools
@@ -18,11 +17,11 @@ class ToolRegistry:
     preflight: dict[str, Preflight]
 
     @classmethod
-    def build(cls, business: BusinessApi, threads: Threads) -> "ToolRegistry":
+    def build(cls, business: BusinessApi) -> "ToolRegistry":
         tools = overview_tools(business)
         preflight = {}
         for group, restrictions in (
-            task_tools(business, threads),
+            task_tools(business),
             matching_tools(business),
             fulfillment_tools(business),
             community_tools(business),

@@ -76,15 +76,19 @@ class Executions:
                 business_entity_id=result.get("id") or result.get("taskId"),
                 updated_at=func.now(),
             )
+            .returning(write_executions.c.execution_key)
         )
         async with self.engine.begin() as connection:
-            await connection.execute(statement)
+            (await connection.execute(statement)).scalar_one()
 
     async def release_pending(self, context: AgentRuntimeContext, approval_id: str) -> None:
-        async with self.engine.begin() as connection:
-            await connection.execute(
-                delete(write_executions).where(
-                    *self._identity(context, approval_id),
-                    write_executions.c.status == ExecutionStatus.PENDING,
-                )
+        statement = (
+            delete(write_executions)
+            .where(
+                *self._identity(context, approval_id),
+                write_executions.c.status == ExecutionStatus.PENDING,
             )
+            .returning(write_executions.c.execution_key)
+        )
+        async with self.engine.begin() as connection:
+            (await connection.execute(statement)).scalar_one()

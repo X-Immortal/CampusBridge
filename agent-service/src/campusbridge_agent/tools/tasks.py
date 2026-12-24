@@ -24,7 +24,6 @@ from campusbridge_agent.clients.generated.api.tasks import (
 )
 from campusbridge_agent.clients.generated.api.tasks import (
     create_task_draft,
-    get_task_detail,
     list_tasks,
     page_task_drafts,
     publish_task_draft,
@@ -51,8 +50,8 @@ from campusbridge_agent.clients.generated.models.task_list_item_view_status impo
     TaskListItemViewStatus as TaskStatus,
 )
 from campusbridge_agent.clients.generated.types import UNSET
+from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.memory.threads import Threads
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     Preflight,
@@ -129,9 +128,7 @@ def parallel_drafts(runtime: ToolRuntime[AgentRuntimeContext]) -> bool:
     )
 
 
-def task_tools(
-    business: BusinessApi, threads: Threads
-) -> tuple[list[BaseTool], dict[str, Preflight]]:
+def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflight]]:
     async def prepare_draft(
         context: AgentRuntimeContext, state: dict, args: dict, *, publish: bool
     ) -> PreparedWrite:
@@ -165,10 +162,9 @@ def task_tools(
     async def prep_delete(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
         return await prepare_draft(context, state, args, publish=False)
 
-    async def reference(
+    def reference(
         runtime: ToolRuntime[AgentRuntimeContext], draft_id: int | None, result: dict
     ) -> Command:
-        await threads.set_active_draft(runtime.context, draft_id)
         return tool_result(
             runtime,
             result,
@@ -252,11 +248,9 @@ def task_tools(
         """读取本人草稿箱中的最新草稿并选中它。"""
         require_verified(runtime.context)
         draft = await load_draft(business, runtime.context, draft_id)
-        return await show_draft(runtime, draft)
+        return show_draft(runtime, draft)
 
-    async def show_draft(
-        runtime: ToolRuntime[AgentRuntimeContext], draft: TaskDraftView
-    ) -> Command:
+    def show_draft(runtime: ToolRuntime[AgentRuntimeContext], draft: TaskDraftView) -> Command:
         data = {
             **draft_lock(draft),
             **editable_fields(draft),
@@ -269,7 +263,7 @@ def task_tools(
             )
         if parallel_drafts(runtime):
             return tool_result(runtime, data)
-        return await reference(runtime, required(draft.id), data)
+        return reference(runtime, required(draft.id), data)
 
     @tool
     async def save_task_draft(
@@ -293,7 +287,7 @@ def task_tools(
             elif runtime.state.get("active_draft_id") == draft_id:
                 version = runtime.state.get("active_draft_version")
             if version != draft.draft_version:
-                return await show_draft(runtime, draft)
+                return show_draft(runtime, draft)
             values = editable_fields(draft)
             values.update(project(draft, "routeHint"))
         values.update(fields.patch())
@@ -315,14 +309,14 @@ def task_tools(
                 if exc.http_status != 409:
                     raise
                 latest = await load_draft(business, runtime.context, required(draft.id))
-                return await show_draft(runtime, latest)
-        return await reference(runtime, required(saved.id), draft_lock(saved))
+                return show_draft(runtime, latest)
+        return reference(runtime, required(saved.id), draft_lock(saved))
 
-    async def finish_draft(
+    def finish_draft(
         runtime: ToolRuntime[AgentRuntimeContext], draft_id: int, result: dict
     ) -> Command:
         if runtime.state.get("active_draft_id") == draft_id:
-            return await reference(runtime, None, result)
+            return reference(runtime, None, result)
         return tool_result(runtime, result)
 
     @tool
@@ -341,7 +335,7 @@ def task_tools(
             draft_version=locked["draftVersion"],
             body=body,
         )
-        return await finish_draft(
+        return finish_draft(
             runtime,
             locked["draftId"],
             project(
@@ -367,10 +361,10 @@ def task_tools(
             draft_version=runtime.state["pending_approval"]["locked_params"]["draftVersion"],
             optional=True,
         )
-        return await finish_draft(runtime, draft_id, {"id": draft_id, "deleted": True})
+        return finish_draft(runtime, draft_id, {"id": draft_id, "deleted": True})
 
     async def owned_task(context: AgentRuntimeContext, task_id: int) -> TaskDetailView:
-        task = await business.call(get_task_detail.asyncio_detailed, context, task_id=task_id)
+        task = await load_task(business, context, task_id)
         if task.requester_id != context.user_id:
             raise BusinessApiError(AgentErrorCode.ACCESS_DENIED, "仅发布者可操作本人任务")
         return task
@@ -407,7 +401,7 @@ def task_tools(
     ) -> Command:
         """审批后修改本人招募中的任务，fields 仅传本次修改，不更改报酬类型或金额。"""
         locked = runtime.state["pending_approval"]["locked_params"]
-        task = await owned_task(runtime.context, task_id)
+        task = await load_task(business, runtime.context, task_id)
         if task.terms_version != locked["termsVersion"]:
             raise BusinessApiError(AgentErrorCode.APPROVAL_STALE, "任务约定已更新，请重新核对")
         body = {key: value for key, value in locked.items() if key != "taskId"}
@@ -428,15 +422,8 @@ def task_tools(
             },
         )
 
-    async def copy_draft(context: AgentRuntimeContext, task_id: int) -> TaskDraftView:
+    async def copy_draft(context: AgentRuntimeContext, task: TaskDetailView) -> TaskDraftView:
         require_verified(context)
-        task = await owned_task(context, task_id)
-        if task.status not in {
-            TaskDetailViewStatus.REJECTED,
-            TaskDetailViewStatus.CANCELLED,
-            TaskDetailViewStatus.COMPLETED,
-        }:
-            raise invalid("请从已驳回、已取消或已完成的任务复制需求")
         fields = editable_fields(task)
         fields.pop("deadline", None)
         fields.pop("deliveryDeadline", None)
@@ -451,8 +438,15 @@ def task_tools(
         """用户明确要求另存草稿时复制本人已结束的任务，重新填写期限和私密提示，发布须另行确认。"""
         if parallel_drafts(runtime):
             raise invalid("请单独提交一次草稿修改")
-        draft = await copy_draft(runtime.context, task_id)
-        return await reference(
+        task = await owned_task(runtime.context, task_id)
+        if task.status not in {
+            TaskDetailViewStatus.REJECTED,
+            TaskDetailViewStatus.CANCELLED,
+            TaskDetailViewStatus.COMPLETED,
+        }:
+            raise invalid("请从已驳回、已取消或已完成的任务复制需求")
+        draft = await copy_draft(runtime.context, task)
+        return reference(
             runtime, required(draft.id), {**draft_lock(draft), **editable_fields(draft)}
         )
 
@@ -488,7 +482,7 @@ def task_tools(
         """审批后取消本人待审或招募中的任务，可将原字段预填为新草稿。"""
         context = runtime.context
         locked = runtime.state["pending_approval"]["locked_params"]
-        task = await owned_task(context, task_id)
+        task = await load_task(business, context, task_id)
         current = project(task, "status", "termsVersion", "candidateCount")
         if any(
             current.get(key) != locked.get(key)
@@ -504,9 +498,8 @@ def task_tools(
         updates: dict[str, Any] = {"pending_approval": None}
         if prefill_new_draft:
             try:
-                draft = await copy_draft(context, task_id)
+                draft = await copy_draft(context, task)
                 draft_id = required(draft.id)
-                await threads.set_active_draft(context, draft_id)
                 outcome["draftId"] = draft_id
                 updates["active_draft_id"] = draft_id
                 updates["active_draft_version"] = draft.draft_version

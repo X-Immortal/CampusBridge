@@ -19,6 +19,7 @@ from pydantic import BaseModel, ValidationError
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApiError
+from campusbridge_agent.clients.tasks import TaskReadError
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
@@ -237,7 +238,7 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
             unsent = isinstance(
                 exc.__cause__, (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
             )
-            if unsent or exc.http_status == 401:
+            if unsent or isinstance(exc, TaskReadError) or exc.http_status == 401:
                 await self.executions.release_pending(context, approval["approval_id"])
                 self._retry_interrupt(
                     approval, context.write_retry_count + 1, authentication=exc.http_status == 401

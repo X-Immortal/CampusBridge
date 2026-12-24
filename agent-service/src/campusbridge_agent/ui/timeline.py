@@ -13,9 +13,7 @@ def _message_text(content: object) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        parts = [
-            item.get("text", "") if isinstance(item, dict) else str(item) for item in content
-        ]
+        parts = [item.get("text", "") if isinstance(item, dict) else str(item) for item in content]
         return "".join(part for part in parts if isinstance(part, str))
     return str(content)
 
@@ -37,7 +35,9 @@ def thread_timeline(
         if isinstance(message, ToolMessage) and (key := message.response_metadata.get("surfaceId")):
             surface_times[key] = created_at
         user_reply = isinstance(message, ToolMessage) and message.response_metadata.get("userReply")
-        if isinstance(message, HumanMessage) and message.response_metadata.get("internalUserAction"):
+        if isinstance(message, HumanMessage) and message.response_metadata.get(
+            "internalUserAction"
+        ):
             continue
         if not (user_reply or isinstance(message, (HumanMessage, AIMessage))):
             continue
@@ -108,6 +108,7 @@ def thread_timeline(
         "timeline": page,
         "hasMore": more,
         "nextBefore": cursor(page[0]) if more else None,
+        "activeDraftId": values.get("active_draft_id"),
         "activeDraftVersion": values.get("active_draft_version"),
         "activeTaskContext": TaskContextView.model_validate(active).model_dump(
             by_alias=True, exclude_unset=True

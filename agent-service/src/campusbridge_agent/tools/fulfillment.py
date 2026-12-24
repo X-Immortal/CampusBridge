@@ -15,7 +15,6 @@ from campusbridge_agent.clients.generated.api.reviews import create_review
 from campusbridge_agent.clients.generated.api.tasks import (
     confirm_completion,
     extend_task,
-    get_task_detail,
     handle_negotiation,
     list_my_tasks,
     propose_negotiation,
@@ -54,6 +53,7 @@ from campusbridge_agent.clients.generated.models.submit_completion_request impor
 from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.types import UNSET
+from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     Preflight,
@@ -84,7 +84,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     call = business.call
 
     async def executing(context: AgentRuntimeContext, task_id: int) -> TaskDetailView:
-        task = await call(get_task_detail.asyncio_detailed, context, task_id=task_id)
+        task = await load_task(business, context, task_id)
         if task.status != TaskDetailViewStatus.IN_PROGRESS or context.user_id not in (
             task.requester_id,
             task.provider_id,
@@ -152,7 +152,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     async def prepare_handle(
         context: AgentRuntimeContext, state: dict, args: dict
     ) -> PreparedWrite:
-        task = await call(get_task_detail.asyncio_detailed, context, task_id=args["task_id"])
+        task = await load_task(business, context, args["task_id"])
         if (
             task.requester_id != context.user_id
             or task.status != TaskDetailViewStatus.PENDING_CONFIRMATION
@@ -247,7 +247,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         runtime: ToolRuntime[AgentRuntimeContext],
     ) -> Command:
         """按任务编号查询交付记录、退回说明及争议状态。"""
-        task = await call(get_task_detail.asyncio_detailed, runtime.context, task_id=task_id)
+        task = await load_task(business, runtime.context, task_id)
         ref = task_reference(task)
         for submission in or_else(task.submissions, []):
             if submission.proof and not submission.proof.rejected_at:
@@ -290,7 +290,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         size: Size = 5,
     ) -> dict[str, Any]:
         """按任务分页查看延期与补交造成的期限变化。"""
-        task = await call(get_task_detail.asyncio_detailed, runtime.context, task_id=task_id)
+        task = await load_task(business, runtime.context, task_id)
         changes = [
             row for row in or_else(task.history, []) if row.original_deadline and row.new_deadline
         ]
@@ -365,7 +365,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     ) -> Command:
         """发布者审批后延长交付期限。新时间须带时区。"""
         locked = runtime.state["pending_approval"]["locked_params"]
-        task = await executing(runtime.context, task_id)
+        task = await load_task(business, runtime.context, task_id)
         if required(task.delivery_deadline).isoformat() != locked["originalDeadline"]:
             raise invalid("交付期限已变化，请重新查看并确认")
         result = await call(

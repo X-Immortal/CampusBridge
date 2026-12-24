@@ -16,7 +16,6 @@ from campusbridge_agent.clients.generated.api.task_applications import (
     withdraw_application,
 )
 from campusbridge_agent.clients.generated.api.tasks import accept_direct
-from campusbridge_agent.clients.generated.api.tasks import get_task_detail as task_detail_api
 from campusbridge_agent.clients.generated.api.tasks import list_my_tasks as my_tasks
 from campusbridge_agent.clients.generated.models.create_task_application_request import (
     CreateTaskApplicationRequest,
@@ -38,6 +37,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view import TaskDet
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.models.task_version_request import TaskVersionRequest
 from campusbridge_agent.clients.generated.types import UNSET
+from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     Preflight,
@@ -96,15 +96,12 @@ def task_reference(task: TaskDetailView) -> dict[str, Any]:
 def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflight]]:
     call = business.call
 
-    async def lookup(context: AgentRuntimeContext, task_id: int) -> TaskDetailView:
-        return await call(task_detail_api.asyncio_detailed, context, task_id=task_id)
-
     def confirm_terms(title: str, risk: str, mode: MatchingMode) -> Preflight:
         async def prepare(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
             selecting = "application_id" in args
             if not selecting:
                 require_verified(context)
-            task = await lookup(context, args["task_id"])
+            task = await load_task(business, context, args["task_id"])
             if task.status != TaskDetailViewStatus.OPEN or task.matching_mode != mode:
                 raise invalid("任务招募状态或接单方式已变，请重新查看")
             if (task.requester_id == context.user_id) != selecting:
@@ -150,7 +147,7 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
         task_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
     ) -> Command:
         """查看任务需求、发布者和接单者、招募与履约状态。"""
-        task = await lookup(runtime.context, task_id)
+        task = await load_task(business, runtime.context, task_id)
         data = task_projection(task)
         for user_id, role in (
             (task.requester_id, "requesterProfile"),

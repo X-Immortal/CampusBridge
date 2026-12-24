@@ -341,13 +341,17 @@ async def stream_events(
                 )
             )
         else:
-            if (
-                not internal_user_action
-                and input.messages
-                and isinstance(content := input.messages[-1].content, str)
-            ):
+            if agent.final_state is not None:
+                content = (
+                    input.messages[-1].content
+                    if input.messages and not internal_user_action
+                    else None
+                )
+                preview = content[:160] if isinstance(content, str) else None
                 try:
-                    await state.threads.touch(context, content[:160])
+                    await state.threads.touch(
+                        context, preview, agent.final_state.values.get("active_draft_id")
+                    )
                 except SQLAlchemyError as exc:
                     logger.warning(
                         "Thread index update failed trace_id=%s error_type=%s",

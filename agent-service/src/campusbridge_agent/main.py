@@ -88,7 +88,7 @@ def create_app(
                 app.state.executions = executions
                 app.state.runs = {}
                 app.state.active_threads = set()
-                tools = ToolRegistry.build(business, app.state.threads)
+                tools = ToolRegistry.build(business)
                 app.state.tools = tools
                 app.state.graph = build_agent(
                     database,

@@ -47,6 +47,7 @@ class CampusUiAgent(LangGraphAgent):
             emit_subagent_events=False,
         )
         self.context = context
+        self.final_state: StateSnapshot | None = None
         self.internal_user_action = internal_user_action
 
     def _filter_reserved_input_messages(self, messages: list[BaseMessage]) -> list[BaseMessage]:
@@ -90,6 +91,7 @@ class CampusUiAgent(LangGraphAgent):
             if isinstance(event, (StateSnapshotEvent, RunFinishedEvent)):
                 if isinstance(event, RunFinishedEvent):
                     current = await self.graph.aget_state(config)
+                    self.final_state = current
                     values = current.values
                     surfaces = {**values.get("ui_surfaces", {}), **interrupt_surfaces(current)}
                 else:

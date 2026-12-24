@@ -60,7 +60,7 @@ async def test_unverified_users_can_access_community_but_not_drafts_or_recruitme
                 context=AgentRuntimeContext(1, "session", "USER", False, "token", "trace")
             ),
             state={},
-            tools=ToolRegistry.build(business, None).tools,
+            tools=ToolRegistry.build(business).tools,
             messages=[HumanMessage("我能做什么")],
             override=lambda **changes: changes,
         )

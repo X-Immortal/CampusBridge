@@ -147,6 +147,7 @@ async def test_cancel_and_prefill_creates_new_draft_only_after_approval(agent):
     _, completed = await run(client, thread, resume=resume)
     assert completed[-1]["outcome"]["type"] == "success", completed
     assert stub.task["status"] == "CANCELLED"
+    assert sum(call[:2] == ("GET", "/tasks/69") for call in stub.calls) == 2
     data = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()["data"]
     assert "activeDraft" not in data
     assert data["activeDraftId"] == 100

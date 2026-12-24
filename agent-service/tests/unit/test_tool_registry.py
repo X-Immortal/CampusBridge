@@ -46,7 +46,7 @@ HIGH_IMPACT_TOOLS = {
 async def test_all_business_tools_and_approve_or_reject_registry():
     business = BusinessApi("http://business")
     try:
-        registry = ToolRegistry.build(business, None)
+        registry = ToolRegistry.build(business)
         assert {
             tool.name for tool in registry.tools
         } == READ_TOOLS | LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS
